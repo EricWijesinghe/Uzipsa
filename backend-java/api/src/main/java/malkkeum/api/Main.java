@@ -15,6 +15,11 @@ import malkkeum.api.migrate.SqlxMigrator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.boot.support.EnvironmentPostProcessorApplicationListener;
+import org.springframework.context.ApplicationListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.env.MapPropertySource;
 
 /**
  * Process entry: CLI subcommands are dispatched before Spring starts, then config → migrate → serve.
@@ -38,7 +43,6 @@ public final class Main {
             System.err.println(first + ": not available in this build yet");
             System.exit(1);
         }
-        configureLogging();
         Logger log = LoggerFactory.getLogger(Main.class);
         try {
             serve();
@@ -64,16 +68,33 @@ public final class Main {
     }
 
     /** RUST_LOG's default level (`info,sqlx=warn` → info) and LOG_FORMAT=json. */
-    private static void configureLogging() {
+    private static void putLogging(Map<String, Object> props) {
         String rustLog = System.getenv("RUST_LOG");
         if (rustLog != null) {
             for (String part : rustLog.split(",")) {
                 String p = part.strip().toLowerCase(java.util.Locale.ROOT);
-                if (p.matches("trace|debug|info|warn|error|off")) System.setProperty("logging.level.root", p);
+                if (p.matches("trace|debug|info|warn|error|off")) props.put("logging.level.root", p);
             }
         }
         String format = System.getenv("LOG_FORMAT");
-        if (format != null && format.equalsIgnoreCase("json")) System.setProperty("logging.structured.format.console", "logstash");
+        if (format != null && format.equalsIgnoreCase("json")) props.put("logging.structured.format.console", "logstash");
+    }
+
+    /**
+     * Rust reads only BIND_ADDR, RUST_LOG and LOG_FORMAT, so their properties go in front of every other source
+     * (SERVER_PORT-style environment, system properties, SPRING_APPLICATION_JSON, ./config/application.properties).
+     * Ordered after the environment post-processors add those sources and before the logging system reads its levels.
+     */
+    record FirstProperties(Map<String, Object> props) implements ApplicationListener<ApplicationEnvironmentPreparedEvent>, Ordered {
+        static final String NAME = "rust-config";
+
+        @Override
+        public void onApplicationEvent(ApplicationEnvironmentPreparedEvent e) {
+            e.getEnvironment().getPropertySources().addFirst(new MapPropertySource(NAME, props));
+        }
+
+        @Override
+        public int getOrder() { return EnvironmentPostProcessorApplicationListener.DEFAULT_ORDER + 1; }
     }
 
     // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, domains, integrations reload
@@ -96,7 +117,8 @@ public final class Main {
         props.put("logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter", "off");
         props.put("logging.level.org.springframework.boot.autoconfigure.logging.ConditionEvaluationReportLogger", "off");
         props.put("logging.level.org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext", "error");
-        app.setDefaultProperties(props);
+        putLogging(props);
+        app.addListeners(new FirstProperties(props));
         app.addInitializers(ctx -> ctx.getBeanFactory().registerSingleton("config", cfg));
         app.run(); // never the CLI args: `--server.port=…` style arguments would override properties (Rust ignores them)
     }

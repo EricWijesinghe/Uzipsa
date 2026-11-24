@@ -70,4 +70,18 @@ class BodyLimitTest {
 
     @Test
     void defaultIsTwelveMib() { assertEquals(12L * 1024 * 1024, BodyLimit.MAX_BYTES); }
+
+    @Test
+    void allowOnlyWhenTheRouteLacksTheMethod() throws Exception {
+        RouteTable health = new RouteTable(RawPathMappingTest.mapping(new RequestMappingHandlerMapping()));
+        for (String[] c : new String[][] {{"GET", null}, {"HEAD", null}, {"POST", "GET,HEAD"}, {"DELETE", "GET,HEAD"}}) {
+            MockHttpServletRequest req = new MockHttpServletRequest(c[0], "/health") {
+                @Override public long getContentLengthLong() { return LIMIT + 1; }
+            };
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            new BodyLimit(LIMIT, () -> health).doFilter(req, res, (rq, rs) -> { });
+            assertEquals(413, res.getStatus(), c[0]);
+            assertEquals(c[1], res.getHeader("allow"), c[0]);
+        }
+    }
 }

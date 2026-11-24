@@ -58,6 +58,20 @@ class ErrorEnvelopeContractTest {
     }
 
     @Test
+    void percentEncodedLiteralSegmentsAreNotTheRoute() {
+        // matchit matches literal segments raw, so the feature and maintenance gates see the path that was routed.
+        assertEnvelope(t.get("/v1/%63onfig"), 404, "not_found");
+        assertEnvelope(t.send("POST", "/v1/%63onfig", "{}", "content-type", "application/json"), 404, "not_found");
+        assertEnvelope(t.send("POST", "/v1/booking%73", "{}", "content-type", "application/json"), 404, "not_found");
+        assertNull(t.send("OPTIONS", "/v1/%63onfig", null, "origin", "https://evil.example", "access-control-request-method", "GET")
+                .header("allow"), "no route, no allow");
+        // `/{file}` takes the one-segment alias (decoded, as axum decodes path variables) and answers with an ApiError.
+        Target.Response health = t.get("/%68ealth", "x-request-id", "contract-encoded");
+        assertEquals(404, health.status(), health.text());
+        assertEquals("{\"error\":{\"code\":\"not_found\",\"request_id\":\"contract-encoded\"}}", health.text());
+    }
+
+    @Test
     void headersOverEightKibAreAccepted() {
         assertEquals(200, t.get("/health", "x-large", "a".repeat(LARGE_HEADER_BYTES)).status());
     }
@@ -66,9 +80,12 @@ class ErrorEnvelopeContractTest {
     void declaredBodyOverTwelveMibIs413WithoutReadingIt() {
         Target.Response huge = t.raw("POST /health HTTP/1.1\r\ncontent-type: application/json\r\ncontent-length: 99999999");
         assertEnvelope(huge, 413, "payload_too_large");
-        assertEquals("GET,HEAD", huge.header("allow"), "the matched route's methods, as on any matched path");
+        assertEquals("GET,HEAD", huge.header("allow"), "the route lacks the method: axum's method-not-allowed fallback adds allow");
         assertNull(huge.header("x-brand-version"), "refused outside config enforcement");
         assertEnvelope(t.raw("POST /health HTTP/1.1\r\ncontent-length: " + (BODY_LIMIT + 1)), 413, "payload_too_large");
+        Target.Response get = t.raw("GET /health HTTP/1.1\r\ncontent-length: " + (BODY_LIMIT + 1));
+        assertEnvelope(get, 413, "payload_too_large");
+        assertNull(get.header("allow"), "a method the route has gets no allow");
         // At the limit the body is allowed; the route then refuses the method without reading it.
         assertEnvelope(t.raw("POST /health HTTP/1.1\r\ncontent-length: " + BODY_LIMIT), 405, "method_not_allowed");
     }

@@ -50,6 +50,15 @@ class ParityTest {
                 new Case("GET", "/v1%2Fconfig", null, none),
                 new Case("GET", "/health;jsessionid=1", null, none),
                 new Case("GET", "/v1/config;x=1", null, none),
+                // matchit matches literal segments raw: a percent-encoded alias is not the route.
+                new Case("GET", "/v1/%63onfig", null, none),
+                new Case("POST", "/v1/%63onfig", "{}", json),
+                new Case("TRACE", "/v1/%63onfig", null, none),
+                new Case("OPTIONS", "/v1/%63onfig", null, preflight),
+                new Case("GET", "/%68ealth", null, none),
+                new Case("POST", "/%68ealth", "{}", json),
+                new Case("GET", "/v1/%63hat/threads", null, none),
+                new Case("POST", "/v1/booking%73", "{}", json),
                 new Case("GET", "/health", null, new String[] {"x-large", "a".repeat(20 * 1024)}));
     }
 

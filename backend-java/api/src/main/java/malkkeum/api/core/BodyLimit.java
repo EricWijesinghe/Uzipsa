@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -20,7 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Whole-request body cap: a declared {@code Content-Length} over the limit is refused before anything reads the body;
  * a streamed body that grows past it fails the read and the response becomes the same 413 {@code payload_too_large}.
  * rust: routes/mod.rs RequestBodyLimitLayer::new(BODY_LIMIT_BYTES) (12 MiB). The layer sits inside axum's method router,
- * so a matched path's 413 also carries {@code allow}; it sits outside config::enforce, so no {@code x-brand-version}.
+ * so a matched path's 413 for a method the route lacks also carries {@code allow}; it sits outside config::enforce, so
+ * no {@code x-brand-version}.
  */
 public final class BodyLimit extends OncePerRequestFilter {
     public static final long MAX_BYTES = 12L * 1024 * 1024;
@@ -49,8 +51,9 @@ public final class BodyLimit extends OncePerRequestFilter {
     }
 
     private void refuse(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        // axum's MethodRouter adds `allow` only on its method-not-allowed fallback; HEAD is in the list with GET.
         String allow = routes.get().allow(req.getRequestURI());
-        if (allow != null) res.setHeader("allow", allow);
+        if (allow != null && !List.of(allow.split(",")).contains(req.getMethod())) res.setHeader("allow", allow);
         Http.write(res, STATUS, Map.of("error", Map.of("code", ErrorEnvelope.frameworkCode(STATUS))));
     }
 

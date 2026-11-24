@@ -23,7 +23,7 @@ public final class RouteTable {
 
     public RouteTable(RequestMappingHandlerMapping mapping) { this.mapping = mapping; }
 
-    /** `GET,HEAD,PUT`-style value for the route matching this path, or null when no route matches. */
+    /** `GET,HEAD,PUT`-style value for the route matching this raw (undecoded) path, or null when no route matches. */
     public String allow(String path) {
         PathContainer p = PathContainer.parsePath(path);
         // Like the router: the most specific matching pattern wins (a literal beats `/{file}`), then its methods.
@@ -31,7 +31,7 @@ public final class RouteTable {
         for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
             if (info.getPathPatternsCondition() == null) continue;
             for (PathPattern pattern : info.getPathPatternsCondition().getPatterns()) {
-                if (pattern.matches(p) && (best == null || PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best) < 0)) best = pattern;
+                if (pattern.matches(p) && rawLiterals(pattern, path) && (best == null || PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best) < 0)) best = pattern;
             }
         }
         if (best == null) return null;
@@ -45,5 +45,22 @@ public final class RouteTable {
         if (methods.contains(RequestMethod.GET)) j.add("GET").add("HEAD");
         for (RequestMethod m : ORDER) if (methods.contains(m)) j.add(m.name());
         return j.toString();
+    }
+
+    /**
+     * matchit compares literal segments with the raw, still-encoded path ({@code /v1/%63onfig} is not {@code /v1/config});
+     * PathPattern compares them decoded. True when every literal segment of the pattern equals its raw segment.
+     * Variables are still matched (and decoded) by PathPattern, as axum decodes them.
+     */
+    public static boolean rawLiterals(PathPattern pattern, String rawPath) {
+        String[] want = pattern.getPatternString().split("/", -1);
+        String[] got = rawPath.split("/", -1);
+        for (int i = 0; i < want.length && i < got.length; i++) {
+            String w = want[i];
+            if (w.startsWith("{*") || w.equals("**")) return true; // the rest of the path is one variable
+            if (w.indexOf('{') >= 0 || w.indexOf('*') >= 0 || w.indexOf('?') >= 0) continue;
+            if (!w.equals(got[i])) return false;
+        }
+        return true;
     }
 }

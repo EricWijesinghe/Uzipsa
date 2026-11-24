@@ -9,6 +9,7 @@ import malkkeum.api.core.Db;
 import malkkeum.api.core.ErrorEnvelope;
 import malkkeum.api.core.LiteralSemicolons;
 import malkkeum.api.core.MethodGuard;
+import malkkeum.api.core.RawPathMapping;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RouteTable;
 import malkkeum.api.routes.ConfigEnforce;
@@ -20,6 +21,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.boot.tomcat.TomcatContextCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcRegistrations;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -80,6 +82,14 @@ public class App {
     @Bean
     FilterRegistrationBean<BodyLimit> bodyLimitFilter(ObjectProvider<RouteTable> routes) {
         return filter(new BodyLimit(BodyLimit.MAX_BYTES, routes::getObject), ORDER_BODY_LIMIT);
+    }
+
+    /** Literal path segments match raw, as in matchit (RawPathMapping). */
+    @Bean
+    WebMvcRegistrations rawPathRouting() {
+        return new WebMvcRegistrations() {
+            @Override public RequestMappingHandlerMapping getRequestMappingHandlerMapping() { return new RawPathMapping(); }
+        };
     }
 
     @Bean
