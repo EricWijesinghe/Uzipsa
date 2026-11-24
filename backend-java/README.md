@@ -14,6 +14,7 @@ Uzipsa edition: no AI features, Toss only. `SYNCED_FROM` names the Rust commit t
 
 | Path | What |
 |---|---|
+| `domain/` | Pure business rules, one class per `crates/domain` module (`malkkeum.domain.*`); unit tests ported case for case, plus Rust-written golden vectors |
 | `api/` | Spring Boot 4 app. `Main` handles the CLI, loads config, migrates, then starts Spring |
 | `api/.../migrate/SqlxMigrator` | sqlx 0.8.6 `Migrator::run` (same `_sqlx_migrations`, SHA-384, advisory lock, `-- no-transaction`) |
 | `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers |

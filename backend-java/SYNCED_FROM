@@ -4,3 +4,5 @@ backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTI
 routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
 Not yet ported: clean_config dropping a legacy "ai" switch (lands with PUT /v1/admin/config) and the other AI removals,
 which land with the phase that ports each module.
+Domain crate (backend-java/domain, phase 2): backend/crates/domain at this commit, plus the uncommitted working-tree change to
+domain/src/growth.rs that drops the AI reply grounding check (ungrounded_claim and its tests); the Java domain has no AI code.
