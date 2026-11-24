@@ -1,0 +1,109 @@
+package malkkeum.api;
+
+import com.zaxxer.hikari.HikariDataSource;
+import malkkeum.api.core.BodyLimit;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.ContainerErrorValve;
+import malkkeum.api.core.Cors;
+import malkkeum.api.core.Db;
+import malkkeum.api.core.ErrorEnvelope;
+import malkkeum.api.core.LiteralSemicolons;
+import malkkeum.api.core.MethodGuard;
+import malkkeum.api.core.RequestId;
+import malkkeum.api.core.RouteTable;
+import malkkeum.api.routes.ConfigEnforce;
+import org.apache.catalina.core.StandardHost;
+import org.apache.tomcat.util.buf.EncodedSolidusHandling;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
+import org.springframework.boot.tomcat.TomcatContextCustomizer;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * Spring wiring. Config and the migrations are loaded by {@link Main} before Spring starts and handed in as beans.
+ * Filter order mirrors the layer stack in rust: routes/mod.rs::router, outermost first.
+ */
+@SpringBootApplication
+public class App {
+    private static final int ORDER_LITERAL_SEMICOLONS = 0;
+    private static final int ORDER_REQUEST_ID = 1;
+    private static final int ORDER_ERROR_ENVELOPE = 2;
+    private static final int ORDER_CORS = 9;
+    private static final int ORDER_BODY_LIMIT = 11;
+    private static final int ORDER_CONFIG_ENFORCE = 12;
+    private static final int ORDER_METHOD_GUARD = 13;
+    /** Every character Tomcat can be told to allow; httparse accepts all visible ASCII in the request target. */
+    private static final String RELAXED_CHARS = "\"<>[\\]^`{|}";
+
+    @Bean(destroyMethod = "close")
+    HikariDataSource dataSource(Config cfg) {
+        return Db.pool(Db.target(cfg.databaseUrl(), cfg.db()), cfg.db());
+    }
+
+    @Bean
+    FilterRegistrationBean<LiteralSemicolons> literalSemicolonsFilter() { return filter(new LiteralSemicolons(), ORDER_LITERAL_SEMICOLONS); }
+
+    @Bean
+    FilterRegistrationBean<RequestId> requestIdFilter() { return filter(new RequestId(), ORDER_REQUEST_ID); }
+
+    @Bean
+    FilterRegistrationBean<ErrorEnvelope> errorEnvelopeFilter() { return filter(new ErrorEnvelope(), ORDER_ERROR_ENVELOPE); }
+
+    /**
+     * Requests hyper accepts reach the router instead of a Tomcat 400: TRACE (MethodGuard answers it like axum, never
+     * with an echo), encoded slashes and backslashes kept as data, every printable path/query character. The head
+     * size is server.max-http-request-header-size (application.properties).
+     */
+    @Bean
+    TomcatConnectorCustomizer acceptWhatHyperAccepts() {
+        return connector -> {
+            connector.setAllowTrace(true);
+            connector.setEncodedSolidusHandling(EncodedSolidusHandling.PASS_THROUGH.getValue());
+            connector.setEncodedReverseSolidusHandling(EncodedSolidusHandling.PASS_THROUGH.getValue());
+            connector.setAllowBackslash(true); // only Tomcat's own mapping sees `/`; Spring routes on the raw URI
+            connector.setProperty("relaxedPathChars", RELAXED_CHARS);
+            connector.setProperty("relaxedQueryChars", RELAXED_CHARS);
+        };
+    }
+
+    /** What the container itself rejects is answered with the JSON envelope, not Tomcat's HTML error page. */
+    @Bean
+    TomcatContextCustomizer containerErrorsAsEnvelope() {
+        return context -> ((StandardHost) context.getParent()).setErrorReportValveClass(ContainerErrorValve.class.getName());
+    }
+
+    @Bean
+    FilterRegistrationBean<BodyLimit> bodyLimitFilter(ObjectProvider<RouteTable> routes) {
+        return filter(new BodyLimit(BodyLimit.MAX_BYTES, routes::getObject), ORDER_BODY_LIMIT);
+    }
+
+    @Bean
+    RouteTable routeTable(@Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping) { return new RouteTable(mapping); }
+
+    @Bean
+    FilterRegistrationBean<Cors> corsFilter(Config cfg, ObjectProvider<RouteTable> routes) {
+        return filter(new Cors(cfg.allowedOrigins(), routes::getObject), ORDER_CORS);
+    }
+
+    @Bean
+    FilterRegistrationBean<ConfigEnforce> configEnforceFilter(JdbcClient db, Config cfg) {
+        return filter(new ConfigEnforce(db, cfg), ORDER_CONFIG_ENFORCE);
+    }
+
+    @Bean
+    FilterRegistrationBean<MethodGuard> methodGuardFilter(ObjectProvider<RouteTable> routes) {
+        return filter(new MethodGuard(routes::getObject), ORDER_METHOD_GUARD);
+    }
+
+    private static <T extends jakarta.servlet.Filter> FilterRegistrationBean<T> filter(T f, int order) {
+        FilterRegistrationBean<T> r = new FilterRegistrationBean<>(f);
+        r.setOrder(Integer.MIN_VALUE + order);
+        r.addUrlPatterns("/*");
+        return r;
+    }
+}

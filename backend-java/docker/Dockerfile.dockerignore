@@ -1,0 +1,6 @@
+# BuildKit reads this for docker/Dockerfile (context = repo root): send only what the build needs.
+*
+!backend/migrations
+!backend-java
+backend-java/**/build
+backend-java/.gradle

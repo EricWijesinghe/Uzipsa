@@ -1,0 +1,20 @@
+// Black-box HTTP contract suite. Knows nothing about either implementation: it only takes base URLs.
+//   CONTRACT_BASE_URL       server under test (Rust or Java), e.g. http://127.0.0.1:8080
+//   CONTRACT_REFERENCE_URL  optional second server; ParityTest then diffs the two response by response
+//   CONTRACT_ALLOWED_ORIGIN optional origin that is in the server's ALLOWED_ORIGINS
+dependencies {
+    testImplementation(platform(libs.spring.boot.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jackson.databind)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+tasks.test {
+    val base = System.getenv("CONTRACT_BASE_URL")
+    onlyIf("CONTRACT_BASE_URL is set") { !base.isNullOrBlank() }
+    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN").forEach { k ->
+        System.getenv(k)?.let { environment(k, it) }
+    }
+    // A server is external state: never serve a cached result.
+    outputs.upToDateWhen { false }
+}

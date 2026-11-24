@@ -1,0 +1,6 @@
+3629fa9bf19bcc612e8ca59c7ac6e686a132fb90
+Rust reference: G:/Uzipsa backend/ at this commit, plus the uncommitted working-tree change to
+backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTION_DAYS, mirrored in Config) and
+routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
+Not yet ported: clean_config dropping a legacy "ai" switch (lands with PUT /v1/admin/config) and the other AI removals,
+which land with the phase that ports each module.
