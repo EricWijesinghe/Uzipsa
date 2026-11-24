@@ -98,7 +98,8 @@ public final class Main {
     }
 
     // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, domains, integrations reload
-    // and the background jobs are not ported yet; each lands with its module (00-plan.md §11).
+    // and the background jobs are not ported yet; each lands with its module (00-plan.md §11). Setup.ensureSetupCode
+    // exists but must run after seed (a seeded admin means no code), so it is called from here once seed is ported.
     private static void serve() throws Exception {
         Config cfg = Config.fromEnv();
         // Migrations get their own single connection without the statement timeout (index builds can be slow).

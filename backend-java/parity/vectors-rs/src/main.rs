@@ -1,0 +1,831 @@
+//! Golden vectors for the Java port, computed by the Rust `api` crate itself.
+//! `gen <dir>` writes one JSON file per area; `check <file>` verifies artefacts the Java side produced.
+
+use aes_gcm::{
+    Aes256Gcm, Key, Nonce,
+    aead::{Aead, Payload},
+};
+use api::{auth, crypto, lockout, owner, ratelimit, routes::uploads, totp};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
+use hmac::{Hmac, KeyInit, Mac};
+use serde_json::{Value, json};
+use std::net::IpAddr;
+use uuid::Uuid;
+
+const K7: [u8; 32] = [7; 32];
+const K9: [u8; 32] = [9; 32];
+
+fn kseq() -> [u8; 32] {
+    std::array::from_fn(|i| i as u8)
+}
+
+fn hmac256(key: &[u8], msg: &[u8]) -> [u8; 32] {
+    let mut mac = <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(key).expect("hmac");
+    mac.update(msg);
+    mac.finalize().into_bytes().into()
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match (args.get(1).map(String::as_str), args.get(2)) {
+        (Some("gen"), Some(dir)) => gen_all(dir),
+        (Some("check"), Some(file)) => std::process::exit(check(file)),
+        _ => {
+            eprintln!("usage: uzipsa-vectors gen <out-dir> | check <java-artifacts.json>");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn write(dir: &str, name: &str, v: Value) {
+    let path = format!("{dir}/{name}.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&v).expect("json") + "\n").expect("write");
+    println!("wrote {path}");
+}
+
+fn gen_all(dir: &str) {
+    std::fs::create_dir_all(dir).expect("dir");
+    write(dir, "crypto", crypto_vectors());
+    write(dir, "argon2", argon2_vectors());
+    write(dir, "jwt", jwt_vectors());
+    write(dir, "auth", auth_vectors());
+    write(dir, "totp", totp_vectors());
+    write(dir, "uploads", upload_vectors());
+    write(dir, "net", net_vectors());
+}
+
+// ---------------------------------------------------------------- field encryption and digests
+
+const LABELS: [&str; 9] = [
+    crypto::aad::PAYOUT_ACCOUNT,
+    crypto::aad::RECEIPT_IDENTITY,
+    crypto::aad::ACCESS_CODE,
+    crypto::aad::STAFF_TOTP,
+    crypto::aad::SOCIAL_TOKEN,
+    crypto::aad::INTEGRATION,
+    crypto::aad::BILLING_KEY,
+    crypto::aad::PRO_EMERGENCY_CONTACT,
+    crypto::aad::PRO_PAYEE_IDENTIFIER,
+];
+
+fn gcm(key: &[u8; 32], nonce: &[u8; 12], aad: &[u8], pt: &[u8]) -> String {
+    let cipher = <Aes256Gcm as aes_gcm::KeyInit>::new(Key::<Aes256Gcm>::from_slice(key));
+    let ct = cipher.encrypt(Nonce::from_slice(nonce), Payload { msg: pt, aad }).expect("gcm");
+    STANDARD.encode([nonce.to_vec(), ct].concat())
+}
+
+fn crypto_vectors() -> Value {
+    let plaintexts = ["", "110-123-456789", "한글 출입번호 #1234 🔑", "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", &"x".repeat(1000)];
+    let nonce: [u8; 12] = std::array::from_fn(|i| i as u8);
+    let mut fixed = vec![];
+    for key in [K7, kseq()] {
+        for pt in ["110-123-456789", "old-value", ""] {
+            fixed.push(json!({"key": hex::encode(key), "nonce": hex::encode(nonce), "aad": null, "plaintext": pt,
+                "encoded": gcm(&key, &nonce, b"", pt.as_bytes())}));
+            for label in LABELS {
+                fixed.push(json!({"key": hex::encode(key), "nonce": hex::encode(nonce), "aad": label, "plaintext": pt,
+                    "encoded": format!("v1:{}", gcm(&key, &nonce, label.as_bytes(), pt.as_bytes()))}));
+            }
+        }
+    }
+    let mut rust_encrypt = vec![];
+    for key in [K7, kseq()] {
+        for label in LABELS {
+            for pt in plaintexts {
+                let enc = crypto::encrypt(&key, label, pt);
+                assert_eq!(crypto::decrypt(&key, label, &enc).as_deref(), Some(pt));
+                rust_encrypt.push(json!({"key": hex::encode(key), "aad": label, "plaintext": pt, "encoded": enc}));
+            }
+        }
+    }
+    // A body with '+' and '/' in it, to pin the alphabet.
+    let mut alpha_nonce = [0u8; 12];
+    let mut alpha_body = String::new();
+    for i in 0..=255u8 {
+        alpha_nonce = [i; 12];
+        alpha_body = gcm(&K7, &alpha_nonce, crypto::aad::ACCESS_CODE.as_bytes(), b"door 4321");
+        if alpha_body.contains('+') && alpha_body.contains('/') {
+            break;
+        }
+    }
+    let v1 = format!("v1:{}", gcm(&K7, &nonce, crypto::aad::ACCESS_CODE.as_bytes(), b"door 4321"));
+    let legacy = gcm(&K7, &nonce, b"", b"old-value");
+    let non_utf8 = format!("v1:{}", gcm(&K7, &nonce, crypto::aad::ACCESS_CODE.as_bytes(), &[0xff, 0xfe, 0x41]));
+    let legacy_non_utf8 = gcm(&K7, &nonce, b"", &[0xc3, 0x28]);
+    let unpadded = legacy.trim_end_matches('=').to_string();
+    let mut bad_trailing = legacy.clone();
+    {
+        // Flip the low bits of the last data character before the padding (non-canonical encoding).
+        let pos = bad_trailing.trim_end_matches('=').len() - 1;
+        let c = bad_trailing.as_bytes()[pos];
+        let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let idx = alphabet.iter().position(|a| *a == c).expect("b64 char");
+        let flipped = alphabet[idx ^ 1] as char;
+        bad_trailing.replace_range(pos..pos + 1, &flipped.to_string());
+    }
+    let url_safe = format!("v1:{}", alpha_body.replace('+', "-").replace('/', "_"));
+    let mut cases: Vec<(String, &str, String)> = vec![
+        ("v1 right label".into(), crypto::aad::ACCESS_CODE, v1.clone()),
+        ("v1 wrong label".into(), crypto::aad::PAYOUT_ACCOUNT, v1.clone()),
+        ("v1 alphabet".into(), crypto::aad::ACCESS_CODE, format!("v1:{alpha_body}")),
+        ("v1 url-safe alphabet".into(), crypto::aad::ACCESS_CODE, url_safe),
+        ("legacy any label".into(), crypto::aad::PAYOUT_ACCOUNT, legacy.clone()),
+        ("legacy with v1 prefix".into(), crypto::aad::PAYOUT_ACCOUNT, format!("v1:{legacy}")),
+        ("v1 without prefix".into(), crypto::aad::ACCESS_CODE, v1[3..].to_string()),
+        ("uppercase prefix".into(), crypto::aad::ACCESS_CODE, format!("V1:{}", &v1[3..])),
+        ("empty".into(), crypto::aad::ACCESS_CODE, String::new()),
+        ("prefix only".into(), crypto::aad::ACCESS_CODE, "v1:".into()),
+        ("malformed".into(), crypto::aad::ACCESS_CODE, "v1:!!".into()),
+        ("nonce only".into(), crypto::aad::ACCESS_CODE, STANDARD.encode([0u8; 12])),
+        ("nonce plus one".into(), crypto::aad::ACCESS_CODE, STANDARD.encode([0u8; 13])),
+        ("trailing A".into(), crypto::aad::ACCESS_CODE, format!("{v1}A")),
+        ("unpadded".into(), crypto::aad::PAYOUT_ACCOUNT, unpadded),
+        ("non-canonical trailing bits".into(), crypto::aad::PAYOUT_ACCOUNT, bad_trailing),
+        ("inner space".into(), crypto::aad::ACCESS_CODE, format!("{} {}", &v1[..10], &v1[10..])),
+        ("trailing newline".into(), crypto::aad::ACCESS_CODE, format!("{v1}\n")),
+        ("non-utf8 plaintext".into(), crypto::aad::ACCESS_CODE, non_utf8),
+        ("legacy non-utf8".into(), crypto::aad::ACCESS_CODE, legacy_non_utf8),
+        ("plaintext value".into(), crypto::aad::ACCESS_CODE, "1234".into()),
+    ];
+    let _ = alpha_nonce;
+    let mut decrypt = vec![];
+    for (name, label, enc) in cases.drain(..) {
+        for key in [K7, K9] {
+            decrypt.push(json!({"name": name, "key": hex::encode(key), "aad": label, "encoded": enc,
+                "result": crypto::decrypt(&key, label, &enc)}));
+        }
+    }
+    let (sealed, digest) = crypto::seal_billing_key(&K7, "bk_live_1");
+    let mut billing_open = vec![];
+    for (name, stored) in [
+        ("sealed", sealed.clone()),
+        ("plaintext", "bk_live_1".to_string()),
+        ("legacy", gcm(&K7, &nonce, b"", b"bk_legacy")),
+        ("payout column", crypto::encrypt(&K7, crypto::aad::PAYOUT_ACCOUNT, "bk_live_1")),
+        ("fixed v1", format!("v1:{}", gcm(&K7, &nonce, crypto::aad::BILLING_KEY.as_bytes(), b"bk_fixed"))),
+    ] {
+        billing_open.push(json!({"name": name, "key": hex::encode(K7), "stored": stored, "result": crypto::open_billing_key(&K7, &stored)}));
+    }
+    let inputs = ["", "pay_key_test_123", "01012345678", "billing_key_abc", "한글", "a\u{0}b", &"z".repeat(300)];
+    let mut digests = vec![];
+    for key in [K7, K9, kseq()] {
+        for msg in inputs {
+            digests.push(json!({"key": hex::encode(key), "msg": msg,
+                "secret_digest": crypto::secret_digest(&key, msg),
+                "phone_digest": crypto::phone_digest(&key, msg),
+                "billing_key_digest": crypto::billing_key_digest(&key, msg)}));
+        }
+    }
+    json!({
+        "fixed": fixed,
+        "rust_encrypt": rust_encrypt,
+        "decrypt": decrypt,
+        "billing_seal": {"key": hex::encode(K7), "plaintext": "bk_live_1", "sealed": sealed, "digest": digest},
+        "billing_open": billing_open,
+        "digests": digests,
+    })
+}
+
+// ---------------------------------------------------------------- Argon2id
+
+fn argon2_vectors() -> Value {
+    use argon2::{Algorithm, Argon2, AssociatedData, KeyId, ParamsBuilder, PasswordHasher, Version, password_hash::SaltString};
+    let passwords = ["correct horse battery", "", "한글 비밀번호입니다 1234", &"p".repeat(256)];
+    let rust_hashes: Vec<Value> = passwords
+        .iter()
+        .map(|pw| json!({"password": pw, "phc": auth::hash_password(pw).expect("hash")}))
+        .collect();
+    let salt16: Vec<u8> = (0..16).collect();
+    let custom = |alg: Algorithm, ver: Version, m: u32, t: u32, p: u32, len: usize, salt: &[u8], pw: &str| -> String {
+        let params = ParamsBuilder::new().m_cost(m).t_cost(t).p_cost(p).output_len(len).build().expect("params");
+        Argon2::new(alg, ver, params)
+            .hash_password(pw.as_bytes(), &SaltString::encode_b64(salt).expect("salt"))
+            .expect("hash")
+            .to_string()
+    };
+    let d = argon2::Params::DEFAULT_M_COST;
+    let fixed = vec![
+        ("default", Algorithm::Argon2id, Version::V0x13, d, 2, 1, 32, salt16.clone()),
+        ("argon2i", Algorithm::Argon2i, Version::V0x13, d, 2, 1, 32, salt16.clone()),
+        ("argon2d", Algorithm::Argon2d, Version::V0x13, d, 2, 1, 32, salt16.clone()),
+        ("version 16", Algorithm::Argon2id, Version::V0x10, d, 2, 1, 32, salt16.clone()),
+        ("small cost", Algorithm::Argon2id, Version::V0x13, 4096, 3, 2, 32, salt16.clone()),
+        ("output 16", Algorithm::Argon2id, Version::V0x13, 1024, 1, 1, 16, salt16.clone()),
+        ("output 64", Algorithm::Argon2id, Version::V0x13, 1024, 1, 1, 64, salt16.clone()),
+        ("salt 8", Algorithm::Argon2id, Version::V0x13, 1024, 1, 1, 32, (0..8).collect()),
+        ("salt 32", Algorithm::Argon2id, Version::V0x13, 1024, 1, 1, 32, (0..32).collect()),
+        ("p 4", Algorithm::Argon2id, Version::V0x13, 1024, 2, 4, 32, salt16.clone()),
+    ];
+    let fixed: Vec<Value> = fixed
+        .into_iter()
+        .map(|(name, alg, ver, m, t, p, len, salt)| {
+            let phc = custom(alg, ver, m, t, p, len, &salt, "correct horse battery");
+            json!({"name": name, "password": "correct horse battery", "salt": hex::encode(&salt), "phc": phc})
+        })
+        .collect();
+    let base = custom(Algorithm::Argon2id, Version::V0x13, 1024, 1, 1, 32, &salt16, "pw-123456789012");
+    let with_data = {
+        let params = ParamsBuilder::new().m_cost(1024).t_cost(1).p_cost(1).data(AssociatedData::new(&[1, 2, 3]).expect("ad")).build().expect("p");
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+            .hash_password(b"pw-123456789012", &SaltString::encode_b64(&salt16).expect("salt"))
+            .expect("hash")
+            .to_string()
+    };
+    let with_keyid = {
+        let params = ParamsBuilder::new().m_cost(1024).t_cost(1).p_cost(1).keyid(KeyId::new(&[9, 9]).expect("kid")).build().expect("p");
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+            .hash_password(b"pw-123456789012", &SaltString::encode_b64(&salt16).expect("salt"))
+            .expect("hash")
+            .to_string()
+    };
+    let parts: Vec<&str> = base.split('$').collect(); // ["", "argon2id", "v=19", "m=1024,t=1,p=1", salt, hash]
+    let (salt_b64, hash_b64) = (parts[4], parts[5]);
+    let mut tweaked_hash_bits = hash_b64.to_string();
+    {
+        let last = tweaked_hash_bits.pop().expect("char");
+        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let idx = alphabet.find(last).expect("b64");
+        tweaked_hash_bits.push(alphabet.as_bytes()[idx ^ 1] as char);
+    }
+    let pw = "pw-123456789012";
+    let mut verify: Vec<(String, String, String)> = vec![
+        ("base".into(), pw.into(), base.clone()),
+        ("base wrong password".into(), "pw-123456789013".into(), base.clone()),
+        ("no version".into(), pw.into(), base.replace("$v=19", "")),
+        ("version 16 label on v19 hash".into(), pw.into(), base.replace("v=19", "v=16")),
+        ("version 18".into(), pw.into(), base.replace("v=19", "v=18")),
+        ("params reordered".into(), pw.into(), base.replace("m=1024,t=1,p=1", "p=1,t=1,m=1024")),
+        ("unknown param".into(), pw.into(), base.replace("m=1024,t=1,p=1", "m=1024,t=1,p=1,x=1")),
+        ("leading zero param".into(), pw.into(), base.replace("m=1024", "m=01024")),
+        ("m below 8p".into(), pw.into(), base.replace("m=1024,t=1,p=1", "m=7,t=1,p=1")),
+        ("t zero".into(), pw.into(), base.replace("t=1", "t=0")),
+        ("uppercase alg".into(), pw.into(), base.replace("argon2id", "ARGON2ID")),
+        ("unknown alg".into(), pw.into(), base.replace("argon2id", "argon2x")),
+        ("argon2i label on id hash".into(), pw.into(), base.replace("argon2id", "argon2i")),
+        ("salt padded".into(), pw.into(), base.replace(salt_b64, &format!("{salt_b64}=="))),
+        ("hash padded".into(), pw.into(), format!("{base}=")),
+        ("hash trailing bits".into(), pw.into(), base.replace(hash_b64, &tweaked_hash_bits)),
+        ("hash truncated to 8 bytes".into(), pw.into(), base.replace(hash_b64, &hash_b64[..11])),
+        ("salt too short".into(), pw.into(), base.replace(salt_b64, "AAAA")),
+        ("salt 3 chars".into(), pw.into(), base.replace(salt_b64, "AAA")),
+        ("no hash".into(), pw.into(), base.rsplit_once('$').expect("$").0.to_string()),
+        ("no salt".into(), pw.into(), parts[..4].join("$")),
+        ("trailing dollar".into(), pw.into(), format!("{base}$")),
+        ("empty".into(), pw.into(), String::new()),
+        ("garbage".into(), pw.into(), "not a hash".into()),
+        ("with data".into(), pw.into(), with_data.clone()),
+        ("with data wrong password".into(), "nope".into(), with_data),
+        ("with keyid".into(), pw.into(), with_keyid.clone()),
+        ("with keyid wrong password".into(), "nope".into(), with_keyid),
+        ("dummy".into(), "anything at all".into(), "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$0000000000000000000000000000000000000000000".into()),
+        ("dummy empty".into(), String::new(), "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$0000000000000000000000000000000000000000000".into()),
+    ];
+    for f in &fixed {
+        verify.push((format!("fixed {}", f["name"].as_str().expect("n")), "correct horse battery".into(), f["phc"].as_str().expect("phc").into()));
+    }
+    let verify: Vec<Value> = verify
+        .into_iter()
+        .map(|(name, pw, phc)| json!({"name": name, "password": pw, "phc": phc, "result": auth::verify_password(&pw, &phc)}))
+        .collect();
+    json!({"rust_hashes": rust_hashes, "fixed": fixed, "verify": verify})
+}
+
+// ---------------------------------------------------------------- JWT
+
+const NEW: &[u8] = b"new-key-new-key-new-key-new-key-11";
+const OLD: &[u8] = b"old-key-old-key-old-key-old-key-00";
+const FAR: i64 = 4_102_444_800;
+
+fn raw_token(header: &str, payload: &str, secret: &[u8]) -> String {
+    let msg = format!("{}.{}", URL_SAFE_NO_PAD.encode(header), URL_SAFE_NO_PAD.encode(payload));
+    let sig = URL_SAFE_NO_PAD.encode(hmac256(secret, msg.as_bytes()));
+    format!("{msg}.{sig}")
+}
+
+fn hdr(kid: &str) -> String {
+    format!(r#"{{"typ":"JWT","alg":"HS256","kid":"{kid}"}}"#)
+}
+
+fn access_result(keys: &[&[u8]], token: &str) -> Value {
+    match (auth::verify_access(keys, token), auth::token_epoch(keys, token)) {
+        (Ok(a), Ok(ep)) => json!({"sub": a.id.to_string(), "role": a.role.as_str(), "ep": ep}),
+        (Err(_), Err(_)) => Value::Null,
+        _ => panic!("verify_access and token_epoch disagree"),
+    }
+}
+
+fn jwt_vectors() -> Value {
+    let sub = "0190f3a2-7b1c-7cde-8f00-112233445566";
+    let kid_new = auth::key_id(NEW);
+    let kid_old = auth::key_id(OLD);
+    let claims = |extra: &str| -> String {
+        let base = format!(r#""sub":"{sub}","role":"pro","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-api","ep":3"#);
+        if extra.is_empty() { format!("{{{base}}}") } else { format!("{{{base},{extra}}}") }
+    };
+    let without = |field: &str| -> String {
+        let all = [
+            ("sub", format!(r#""sub":"{sub}""#)),
+            ("role", r#""role":"pro""#.to_string()),
+            ("exp", format!(r#""exp":{FAR}"#)),
+            ("iat", r#""iat":1700000000"#.to_string()),
+            ("iss", r#""iss":"malkkeum-api""#.to_string()),
+            ("aud", r#""aud":"malkkeum-api""#.to_string()),
+            ("ep", r#""ep":3"#.to_string()),
+        ];
+        let kept: Vec<String> = all.into_iter().filter(|(k, _)| *k != field).map(|(_, v)| v).collect();
+        format!("{{{}}}", kept.join(","))
+    };
+    let with = |field: &str, value: &str| -> String {
+        let p = without(field);
+        format!("{{\"{field}\":{value},{}", &p[1..])
+    };
+    let good = claims("");
+    let h = hdr(&kid_new);
+    let valid = raw_token(&h, &good, NEW);
+    let mut tampered = valid.clone();
+    let last = tampered.pop().expect("char");
+    tampered.push(if last == 'A' { 'B' } else { 'A' });
+    let mut bad_bits = valid.clone();
+    {
+        let last = bad_bits.pop().expect("c");
+        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        let idx = alphabet.find(last).expect("b64url");
+        bad_bits.push(alphabet.as_bytes()[idx ^ 1] as char);
+    }
+    let segs: Vec<&str> = valid.split('.').collect();
+    let mfa_claims = format!(r#"{{"sub":"{sub}","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-mfa"}}"#);
+    let q = claims(r#""x":"???""#); // its base64url form carries '_'
+    let q_token = raw_token(&h, &q, NEW);
+    let q_std = {
+        let s: Vec<&str> = q_token.split('.').collect();
+        format!("{}.{}.{}", s[0], s[1].replace('_', "/").replace('-', "+"), s[2])
+    };
+    let cases: Vec<(&str, Vec<&[u8]>, String)> = vec![
+        ("valid", vec![NEW], valid.clone()),
+        ("valid with previous listed", vec![NEW, OLD], valid.clone()),
+        ("previous key during rotation", vec![NEW, OLD], raw_token(&hdr(&kid_old), &good, OLD)),
+        ("previous key after rotation", vec![NEW], raw_token(&hdr(&kid_old), &good, OLD)),
+        ("kid names new key, signed with old", vec![NEW, OLD], raw_token(&h, &good, OLD)),
+        ("no kid", vec![NEW], raw_token(r#"{"typ":"JWT","alg":"HS256"}"#, &good, NEW)),
+        ("unknown kid", vec![NEW], raw_token(&hdr("0000000000000000"), &good, NEW)),
+        ("kid null", vec![NEW], raw_token(r#"{"typ":"JWT","alg":"HS256","kid":null}"#, &good, NEW)),
+        ("kid number", vec![NEW], raw_token(r#"{"typ":"JWT","alg":"HS256","kid":5}"#, &good, NEW)),
+        ("kid uppercase", vec![NEW], raw_token(&hdr(&kid_new.to_uppercase()), &good, NEW)),
+        ("no typ", vec![NEW], raw_token(&format!(r#"{{"alg":"HS256","kid":"{kid_new}"}}"#), &good, NEW)),
+        ("odd typ", vec![NEW], raw_token(&format!(r#"{{"typ":"xyz","alg":"HS256","kid":"{kid_new}"}}"#), &good, NEW)),
+        ("unknown header field", vec![NEW], raw_token(&format!(r#"{{"typ":"JWT","alg":"HS256","kid":"{kid_new}","foo":[1]}}"#), &good, NEW)),
+        ("alg HS384", vec![NEW], raw_token(&format!(r#"{{"typ":"JWT","alg":"HS384","kid":"{kid_new}"}}"#), &good, NEW)),
+        ("alg none", vec![NEW], format!("{}.{}.", URL_SAFE_NO_PAD.encode(format!(r#"{{"alg":"none","kid":"{kid_new}"}}"#)), URL_SAFE_NO_PAD.encode(&good))),
+        ("alg lowercase", vec![NEW], raw_token(&format!(r#"{{"typ":"JWT","alg":"hs256","kid":"{kid_new}"}}"#), &good, NEW)),
+        ("alg missing", vec![NEW], raw_token(&format!(r#"{{"typ":"JWT","kid":"{kid_new}"}}"#), &good, NEW)),
+        ("header not json", vec![NEW], format!("{}.{}.{}", URL_SAFE_NO_PAD.encode("nope"), segs[1], segs[2])),
+        ("wrong iss", vec![NEW], raw_token(&h, &with("iss", r#""evil""#), NEW)),
+        ("iss array", vec![NEW], raw_token(&h, &with("iss", r#"["malkkeum-api"]"#), NEW)),
+        ("wrong aud", vec![NEW], raw_token(&h, &with("aud", r#""other-svc""#), NEW)),
+        ("aud array", vec![NEW], raw_token(&h, &with("aud", r#"["malkkeum-api"]"#), NEW)),
+        ("mfa aud", vec![NEW], raw_token(&h, &with("aud", r#""malkkeum-mfa""#), NEW)),
+        ("expired", vec![NEW], raw_token(&h, &with("exp", "1000"), NEW)),
+        ("exp negative", vec![NEW], raw_token(&h, &with("exp", "-5"), NEW)),
+        ("exp float", vec![NEW], raw_token(&h, &with("exp", "4102444800.0"), NEW)),
+        ("exp exponent", vec![NEW], raw_token(&h, &with("exp", "4.1024448e9"), NEW)),
+        ("exp string", vec![NEW], raw_token(&h, &with("exp", r#""4102444800""#), NEW)),
+        ("exp huge", vec![NEW], raw_token(&h, &with("exp", "100000000000000000000"), NEW)),
+        ("exp missing", vec![NEW], raw_token(&h, &without("exp"), NEW)),
+        ("iat missing", vec![NEW], raw_token(&h, &without("iat"), NEW)),
+        ("iat float", vec![NEW], raw_token(&h, &with("iat", "1.5"), NEW)),
+        ("iss missing", vec![NEW], raw_token(&h, &without("iss"), NEW)),
+        ("aud missing", vec![NEW], raw_token(&h, &without("aud"), NEW)),
+        ("sub missing", vec![NEW], raw_token(&h, &without("sub"), NEW)),
+        ("role missing", vec![NEW], raw_token(&h, &without("role"), NEW)),
+        ("ep missing", vec![NEW], raw_token(&h, &without("ep"), NEW)),
+        ("ep negative", vec![NEW], raw_token(&h, &with("ep", "-1"), NEW)),
+        ("ep max", vec![NEW], raw_token(&h, &with("ep", "2147483647"), NEW)),
+        ("ep overflow", vec![NEW], raw_token(&h, &with("ep", "2147483648"), NEW)),
+        ("ep float", vec![NEW], raw_token(&h, &with("ep", "1.0"), NEW)),
+        ("ep null", vec![NEW], raw_token(&h, &with("ep", "null"), NEW)),
+        ("role staff_admin", vec![NEW], raw_token(&h, &with("role", r#""staff_admin""#), NEW)),
+        ("role staff_consultant", vec![NEW], raw_token(&h, &with("role", r#""staff_consultant""#), NEW)),
+        ("role member", vec![NEW], raw_token(&h, &with("role", r#""member""#), NEW)),
+        ("role customer", vec![NEW], raw_token(&h, &with("role", r#""customer""#), NEW)),
+        ("role unknown", vec![NEW], raw_token(&h, &with("role", r#""admin""#), NEW)),
+        ("role uppercase", vec![NEW], raw_token(&h, &with("role", r#""Pro""#), NEW)),
+        ("sub simple form", vec![NEW], raw_token(&h, &with("sub", &format!("\"{}\"", sub.replace('-', ""))), NEW)),
+        ("sub uppercase", vec![NEW], raw_token(&h, &with("sub", &format!("\"{}\"", sub.to_uppercase())), NEW)),
+        ("sub braced", vec![NEW], raw_token(&h, &with("sub", &format!("\"{{{sub}}}\"")), NEW)),
+        ("sub urn", vec![NEW], raw_token(&h, &with("sub", &format!("\"urn:uuid:{sub}\"")), NEW)),
+        ("sub invalid", vec![NEW], raw_token(&h, &with("sub", r#""abc""#), NEW)),
+        ("sub empty", vec![NEW], raw_token(&h, &with("sub", r#""""#), NEW)),
+        ("sub number", vec![NEW], raw_token(&h, &with("sub", "5"), NEW)),
+        ("nbf in future ignored", vec![NEW], raw_token(&h, &claims(r#""nbf":4102444800"#), NEW)),
+        ("extra claim", vec![NEW], raw_token(&h, &claims(r#""foo":{"a":[1,2]}"#), NEW)),
+        ("duplicate sub", vec![NEW], raw_token(&h, &claims(&format!(r#""sub":"{sub}""#)), NEW)),
+        ("escaped iss", vec![NEW], raw_token(&h, &with("iss", r#""malkkeum-api""#), NEW)),
+        ("whitespace json", vec![NEW], raw_token(&format!(" {{ \"typ\" : \"JWT\" , \"alg\":\"HS256\",\"kid\":\"{kid_new}\" }} "), &format!(" {good} "), NEW)),
+        ("payload array", vec![NEW], raw_token(&h, "[1,2]", NEW)),
+        ("payload not json", vec![NEW], raw_token(&h, "hello", NEW)),
+        ("tampered signature", vec![NEW], tampered),
+        ("signature trailing bits", vec![NEW], bad_bits),
+        ("padded header", vec![NEW], format!("{}=.{}.{}", segs[0], segs[1], segs[2])),
+        ("padded signature", vec![NEW], format!("{valid}=")),
+        ("standard alphabet payload", vec![NEW], q_std),
+        ("url-safe payload", vec![NEW], q_token),
+        ("two segments", vec![NEW], format!("{}.{}", segs[0], segs[1])),
+        ("four segments", vec![NEW], format!("{valid}.x")),
+        ("empty", vec![NEW], String::new()),
+        ("mfa token as access", vec![NEW], raw_token(&h, &mfa_claims, NEW)),
+        ("issued mfa as access", vec![NEW], auth::issue_mfa(NEW, Uuid::parse_str(sub).expect("uuid")).expect("mfa")),
+    ];
+    let access: Vec<Value> = cases
+        .iter()
+        .map(|(name, keys, token)| {
+            let keys_hex: Vec<String> = keys.iter().map(|k| hex::encode(k)).collect();
+            json!({"name": name, "keys": keys_hex, "token": token, "result": access_result(keys, token)})
+        })
+        .collect();
+    let mfa_cases: Vec<(&str, Vec<&[u8]>, String)> = vec![
+        ("mfa valid", vec![NEW], raw_token(&h, &mfa_claims, NEW)),
+        ("mfa previous key", vec![NEW, OLD], raw_token(&hdr(&kid_old), &mfa_claims, OLD)),
+        ("mfa with role", vec![NEW], raw_token(&h, &mfa_claims.replace("\"exp\"", "\"role\":\"pro\",\"exp\""), NEW)),
+        ("mfa no kid", vec![NEW], raw_token(r#"{"alg":"HS256"}"#, &mfa_claims, NEW)),
+        ("access token as mfa", vec![NEW], valid.clone()),
+        ("mfa expired", vec![NEW], raw_token(&h, &mfa_claims.replace(&FAR.to_string(), "1000"), NEW)),
+        ("mfa sub invalid", vec![NEW], raw_token(&h, &mfa_claims.replace(sub, "nope"), NEW)),
+        ("mfa iat missing", vec![NEW], raw_token(&h, &mfa_claims.replace(",\"iat\":1700000000", ""), NEW)),
+    ];
+    let mfa: Vec<Value> = mfa_cases
+        .iter()
+        .map(|(name, keys, token)| {
+            let keys_hex: Vec<String> = keys.iter().map(|k| hex::encode(k)).collect();
+            let result = auth::verify_mfa(keys, token).ok().map(|u| u.to_string());
+            json!({"name": name, "keys": keys_hex, "token": token, "result": result})
+        })
+        .collect();
+    let mut issued = vec![];
+    for (role, ep) in [(auth::Role::Customer, 0), (auth::Role::Pro, 0), (auth::Role::Member, 0), (auth::Role::StaffAdmin, 7), (auth::Role::StaffConsultant, -2)] {
+        let id = Uuid::now_v7();
+        let token = auth::issue_access_epoch(NEW, id, role, ep).expect("issue");
+        issued.push(json!({"kind": "access", "secret": hex::encode(NEW), "sub": id.to_string(), "role": role.as_str(), "ep": ep, "token": token}));
+    }
+    let plain = auth::issue_access(b"jwt-secret-for-tests-0000000000000000", Uuid::now_v7(), auth::Role::Pro).expect("issue");
+    issued.push(json!({"kind": "access", "secret": hex::encode(b"jwt-secret-for-tests-0000000000000000"), "role": "pro", "ep": 0, "token": plain}));
+    let id = Uuid::now_v7();
+    issued.push(json!({"kind": "mfa", "secret": hex::encode(NEW), "sub": id.to_string(), "token": auth::issue_mfa(NEW, id).expect("mfa")}));
+    let kids: Vec<Value> = [&b"jwt-secret-for-tests-0000000000000000"[..], NEW, OLD, "비밀키-비밀키-비밀키-비밀키-비밀키".as_bytes()]
+        .iter()
+        .map(|s| json!({"secret": hex::encode(s), "kid": auth::key_id(s)}))
+        .collect();
+    json!({"kids": kids, "issued": issued, "access": access, "mfa": mfa})
+}
+
+// ---------------------------------------------------------------- hashes, OTP, phone, password policy, owner codes
+
+fn auth_vectors() -> Value {
+    let sha: Vec<Value> = ["", "refresh-token-sample", "한글", &"a".repeat(1000)]
+        .iter()
+        .map(|s| json!({"input": s, "hex": auth::sha256_hex(s.as_bytes())}))
+        .collect();
+    let refresh: Vec<Value> = (0..3)
+        .map(|_| {
+            let (t, h) = auth::new_refresh_token();
+            json!({"token": t, "hash": h})
+        })
+        .collect();
+    let mut otp = vec![];
+    for key in [&b"pppppppppppppppppppppppppppppppp"[..], b"serversecret", "페퍼".as_bytes(), b""] {
+        for (phone, code) in [("01012345678", "123456"), ("0101234567", "000000"), ("", ""), ("01099998888", "999999")] {
+            otp.push(json!({"key": hex::encode(key), "phone": phone, "code": code, "hash": auth::otp_hash(key, phone, code)}));
+        }
+    }
+    let phones: Vec<Value> = [
+        "010-1234-5678", "+82 10 1234 5678", "02-123-4567", "0101234", "01012345678", "0161234567", "0121234567",
+        "8201012345678", "82-10-1234-5678", "011 123 4567", "010123456789", "", "abc", "０１０１２３４５６７８", "01912345678",
+        "01512345678", "8282101234567", "82", "8210", "010-1234-567８",
+    ]
+    .iter()
+    .map(|p| json!({"input": p, "result": auth::normalize_phone(p)}))
+    .collect();
+    let names: Vec<Value> = ["김지은", "남궁민수", "이준", "김", "", "John Smith", "😀😀😀"]
+        .iter()
+        .map(|n| json!({"input": n, "result": auth::mask_name(n)}))
+        .collect();
+    let breached: Vec<&str> = include_str!("../../../../backend/crates/api/src/data/breached_passwords.txt").lines().filter(|l| l.len() >= 12).take(5).collect();
+    let mut pw_inputs: Vec<String> = vec![
+        "short-pass1", "Password", "MasterBaiting", "contortionists", "correct horse battery", "aaaaaaaaaaaaaaaa",
+        "123456789012", "12345678901", "가나다라마바사아자차카타", "가나다라마바사아자차카", "ΣΑΣΑΣΑΣΑΣΑΣΑ", "İİİİİİİİİİİİ",
+        "😀😀😀😀😀😀😀😀😀😀😀😀", "😀😀😀😀😀😀😀😀😀😀😀",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    pw_inputs.push("가".repeat(100));
+    pw_inputs.push("a".repeat(256));
+    pw_inputs.push("a".repeat(257));
+    pw_inputs.push("가".repeat(85));
+    pw_inputs.push("가".repeat(86));
+    for b in breached {
+        pw_inputs.push(b.to_string());
+        pw_inputs.push(b.to_uppercase());
+    }
+    let policy: Vec<Value> = pw_inputs
+        .iter()
+        .map(|p| json!({"input": p, "result": auth::check_password_policy(p).err().unwrap_or("ok")}))
+        .collect();
+    let codes: Vec<Value> = (0..5)
+        .map(|_| {
+            let c = owner::new_code();
+            json!({"code": c, "hash": owner::code_hash(&c)})
+        })
+        .collect();
+    let normalize: Vec<Value> = ["abcd-efgh-ijkl-mnop", "ABCD EFGH IJKL MNOP", " a-b_c.d ", "ä1ß2", "", "ＡＢ12"]
+        .iter()
+        .map(|c| json!({"input": c, "normalized": owner::normalize_code(c), "hash": owner::code_hash(c)}))
+        .collect();
+    let masks: Vec<Value> = ["01012345678", "0101", "0101234567", "010123456789", "01012345６78", "abcdefghij"]
+        .iter()
+        .map(|p| json!({"input": p, "result": owner::mask_phone(p)}))
+        .collect();
+    json!({"sha256": sha, "refresh": refresh, "otp_hash": otp, "phones": phones, "mask_name": names,
+        "password_policy": policy, "owner_codes": codes, "code_normalize": normalize, "mask_phone": masks})
+}
+
+// ---------------------------------------------------------------- TOTP
+
+fn totp_vectors() -> Value {
+    let seed = b"12345678901234567890".to_vec();
+    let secrets: Vec<Vec<u8>> = vec![seed.clone(), (0..20).collect(), vec![0xff; 20], vec![1, 2, 3], (0..64).collect(), (0..100).collect()];
+    let mut codes = vec![];
+    for s in &secrets {
+        for c in [0u64, 1, 37037036, 66666666, 41152263, 1 << 32, u64::MAX] {
+            codes.push(json!({"secret": hex::encode(s), "counter": c.to_string(), "code": totp::code_at(s, c)}));
+        }
+    }
+    let code = |s: &[u8], step: i64| format!("{:06}", totp::code_at(s, step as u64));
+    let mut verify = vec![];
+    let now = 1_800_000_015i64;
+    let cur = now / 30;
+    let s = &seed;
+    let cases: Vec<(&str, String, i64, Option<i64>)> = vec![
+        ("current", code(s, cur), now, None),
+        ("previous", code(s, cur - 1), now, None),
+        ("next", code(s, cur + 1), now, None),
+        ("two back", code(s, cur - 2), now, None),
+        ("two ahead", code(s, cur + 2), now, None),
+        ("current after last", code(s, cur), now, Some(cur - 1)),
+        ("current replay", code(s, cur), now, Some(cur)),
+        ("next after current", code(s, cur + 1), now, Some(cur)),
+        ("previous after current", code(s, cur - 1), now, Some(cur)),
+        ("boundary start", code(s, cur), cur * 30, None),
+        ("boundary end", code(s, cur), cur * 30 + 29, None),
+        ("rfc t59", "287082".into(), 59, None),
+        ("step zero", code(s, 0), 0, None),
+        ("negative now", code(s, 0), -1, None),
+        ("negative far", code(s, 0), -60, None),
+        ("empty", String::new(), now, None),
+        ("five digits", "12345".into(), now, None),
+        ("seven digits", "1234567".into(), now, None),
+        ("letter", "28708a".into(), 59, None),
+        ("leading space", " 287082".into(), 59, None),
+        ("fullwidth", "２８７０８２".into(), 59, None),
+        ("arabic digits", "٢٨٧٠٨٢".into(), 59, None),
+    ];
+    for (name, c, n, last) in cases {
+        verify.push(json!({"name": name, "secret": hex::encode(s), "code": c, "now": n, "last_step": last, "result": totp::verify(s, &c, n, last)}));
+    }
+    let b32: Vec<Value> = (0..=21usize)
+        .map(|n| {
+            let bytes: Vec<u8> = (0..n).map(|i| (i * 37 + 11) as u8).collect();
+            json!({"bytes": hex::encode(&bytes), "base32": totp::encode_secret(&bytes)})
+        })
+        .collect();
+    let good = totp::encode_secret(&seed);
+    let mut bad_bits = totp::encode_secret(&[0xff]); // 2 chars, the second carries 2 unused bits
+    bad_bits.pop();
+    bad_bits.push('7');
+    let decode: Vec<Value> = [
+        good.clone(),
+        good.to_lowercase(),
+        format!("{good}===="),
+        "MZXW6===".into(),
+        "MZXW6".into(),
+        "A".into(),
+        "AAA".into(),
+        "AAAAAA".into(),
+        "AB".into(),
+        bad_bits,
+        "MZXW6YQ1".into(),
+        "MZXW 6YQ".into(),
+        String::new(),
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into(),
+    ]
+    .iter()
+    .map(|t| json!({"input": t, "result": totp::decode_secret(t).map(hex::encode)}))
+    .collect();
+    let uris: Vec<Value> = [("Dahae", "a@b.kr"), ("다해 staff", "owner+1@example.com"), ("A B/C?D", "~x._-y"), ("", "")]
+        .iter()
+        .map(|(i, a)| json!({"issuer": i, "account": a, "secret": hex::encode(&seed), "uri": totp::otpauth_uri(i, a, &seed)}))
+        .collect();
+    json!({"codes": codes, "verify": verify, "base32": b32, "decode": decode, "otpauth": uris})
+}
+
+// ---------------------------------------------------------------- signed file URLs
+
+fn upload_vectors() -> Value {
+    let url_keys: Vec<Value> = [K7, K9, kseq()]
+        .iter()
+        .map(|k| json!({"data_key": hex::encode(k), "url_key": hex::encode(hmac256(k, b"malkkeum/file-urls/v1"))}))
+        .collect();
+    let key: [u8; 32] = hmac256(&K7, b"malkkeum/file-urls/v1");
+    let name = "0123456789abcdef0123456789abcdef.jpg";
+    let mut signs = vec![];
+    for (n, exp) in [(name, 1_800_003_600i64), (name, 0), (name, -3600), ("a.png", 1_800_007_200), ("한글.jpg", 5)] {
+        signs.push(json!({"key": hex::encode(key), "name": n, "exp": exp, "sig": uploads::sign(&key, n, exp)}));
+    }
+    let good = uploads::sign(&key, name, 1_800_003_600);
+    let verify_cases: Vec<(&str, i64, String, i64)> = vec![
+        ("valid", 1_800_003_600, good.clone(), 1_800_000_000),
+        ("at expiry", 1_800_003_600, good.clone(), 1_800_003_600),
+        ("past expiry", 1_800_003_600, good.clone(), 1_800_003_601),
+        ("uppercase hex", 1_800_003_600, good.to_uppercase(), 1_800_000_000),
+        ("wrong exp", 1_800_007_200, good.clone(), 1_800_000_000),
+        ("truncated", 1_800_003_600, good[..62].to_string(), 1_800_000_000),
+        ("odd length", 1_800_003_600, good[..63].to_string(), 1_800_000_000),
+        ("not hex", 1_800_003_600, "zz".repeat(32), 1_800_000_000),
+        ("empty", 1_800_003_600, String::new(), 1_800_000_000),
+        ("flipped", 1_800_003_600, format!("{}{}", &good[..63], if good.ends_with('0') { '1' } else { '0' }), 1_800_000_000),
+    ];
+    let verify: Vec<Value> = verify_cases
+        .into_iter()
+        .map(|(n, exp, sig, now)| json!({"name": n, "key": hex::encode(key), "file": name, "exp": exp, "sig": sig, "now": now,
+            "result": uploads::verify(&key, name, exp, &sig, now)}))
+        .collect();
+    let buckets: Vec<Value> = [0i64, 1, 3599, 3600, 3601, 1_800_000_000, -1, -3600, -3601]
+        .iter()
+        .map(|n| json!({"now": n, "exp": uploads::expiry_bucket(*n)}))
+        .collect();
+    let names: Vec<Value> = [
+        name, "a.png", "a.webp", "a.heic", "a.gif", "a.JPG", ".jpg", "a..jpg", "a/b.jpg", "a\\b.jpg", "a b.jpg", "a-b_c.d.jpg",
+        "jpg", "", "한글.jpg", &format!("{}.jpg", "a".repeat(96)), &format!("{}.jpg", "a".repeat(97)), "a.jpg.", "..jpg",
+    ]
+    .iter()
+    .map(|n| json!({"name": n, "result": uploads::safe_name(n)}))
+    .collect();
+    // sign_urls over a JSON document, with a Config read from env.
+    // SAFETY: single-threaded at this point; nothing else reads the environment concurrently.
+    unsafe {
+        std::env::set_var("DATABASE_URL", "postgres://u:p@127.0.0.1:5432/x");
+        std::env::set_var("JWT_SECRET", "jwt-secret-for-tests-0000000000000000");
+        std::env::set_var("DATA_KEY", hex::encode(K7));
+        std::env::set_var("PUBLIC_BASE_URL", "https://api.example.kr");
+    }
+    let config = api::config::Config::from_env().expect("config");
+    let doc = json!({
+        "url": "/files/0123456789abcdef0123456789abcdef.jpg",
+        "image_url": "https://api.example.kr/files/0123456789abcdef0123456789abcdef.png",
+        "logo_url": "https://other.example/files/0123456789abcdef0123456789abcdef.png",
+        "photo": "/files/../etc/passwd.jpg",
+        "photos": ["/files/a.webp", "/files/b.gif", 5, null, {"url": "/files/c.jpg"}],
+        "before": ["/files/d.heic"],
+        "after": "/files/e.png?x=1",
+        "before_photos": [["/files/f.jpg"]],
+        "after_photos": {"nested": "/files/g.jpg", "photo": "/files/h.jpg"},
+        "note": "/files/i.jpg",
+        "items": [{"photo": "/files/j.jpg", "text": "/files/k.jpg"}],
+        "url_list": "/files/l.jpg",
+        "URL": "/files/m.jpg",
+        "image": "/files/n.jpg"
+    });
+    let (now, out) = loop {
+        let before = chrono::Utc::now().timestamp();
+        let mut v = doc.clone();
+        uploads::sign_urls(&config, &mut v);
+        let after = chrono::Utc::now().timestamp();
+        if uploads::expiry_bucket(before) == uploads::expiry_bucket(after) {
+            break (before, v);
+        }
+    };
+    json!({"url_keys": url_keys, "sign": signs, "verify": verify, "expiry": buckets, "safe_name": names,
+        "sign_urls": {"data_key": hex::encode(K7), "public_base_url": "https://api.example.kr", "now": now, "input": doc, "output": out}})
+}
+
+// ---------------------------------------------------------------- IP text forms, rate-limit buckets, lockout keys
+
+fn net_vectors() -> Value {
+    let inputs = [
+        "1.2.3.4", "01.2.3.4", "1.2.3", "1.2.3.4.5", "256.1.1.1", "0.0.0.0", "255.255.255.255", "1.2.3.4 ", " 1.2.3.4", "1.2.3.-4",
+        "1.2.3.+4", "1..3.4", "::", "::1", "0:0:0:0:0:0:0:1", "::ffff:1.2.3.4", "::ffff:0102:0304", "::1.2.3.4", "2001:db8::1",
+        "2001:DB8::1", "2001:0db8:0000:0000:0000:0000:0000:0001", "2001:db8:0:0:1:0:0:1", "2001:db8:0:1:1:1:1:1",
+        "2001:0:0:1:0:0:0:1", "fe80::1%eth0", "[::1]", "::ffff:127.0.0.1", "1::", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8",
+        "1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8:9", "1::2::3", "", ":", ":::", "::ffff:1.2.3.04", "64:ff9b::1.2.3.4", "::ffff:ffff:1.2.3.4",
+        "1:2:3:4:5:6:1.2.3.4", "1:2:3:4:5:6:7:1.2.3.4", "0000:0000::1", "00000::1", "::ffff:0:1.2.3.4", "::0:ffff:1.2.3.4",
+        "1:2:3:4:5:6::8", "1:0:0:0:0:0:0:0", "0:0:0:0:0:0:0:0", "::ffff:0.0.0.0", "::ffff:abcd", "abcd::ef01:2345",
+        "ABCD:EF01::", "1.2.3.4/24", "localhost", "0x7f.0.0.1", "127.1", "::ffff:1.2.3", "1:2:3:4:5:6:7:8:", ":1:2:3:4:5:6:7",
+        "::fffe:1.2.3.4", "0:0:0:0:0:ffff:102:304", "::1:0:0:0", "1:0:0:2:0:0:0:3", "1:0:0:0:2:0:0:3",
+    ];
+    let ips: Vec<Value> = inputs
+        .iter()
+        .map(|s| match s.parse::<IpAddr>() {
+            Ok(ip) => json!({"input": s, "display": ip.to_string(), "canonical": ip.to_canonical().to_string(), "network": ratelimit::network_of(ip)}),
+            Err(_) => json!({"input": s, "display": null}),
+        })
+        .collect();
+    let fwd: Vec<Value> = [
+        "203.0.113.9", "1.1.1.1, 10.2.3.4", "2001:db8::1", "1.1.1.1, not-an-ip", "", " , ", "1.1.1.1,", "1.1.1.1 ,  2.2.2.2  ",
+        "[2001:db8::1]", "1.2.3.4:80", "\t1.2.3.4", "1.2.3.4\t", "1.1.1.1,::ffff:1.2.3.4", "a,b,,", "1.2.3.4\u{a0}", "\u{3000}1.2.3.4",
+    ]
+    .iter()
+    .map(|h| json!({"header": h, "result": ratelimit::forwarded_ip(h).map(|ip| ip.to_string())}))
+    .collect();
+    let peer4: IpAddr = "10.0.0.7".parse().expect("ip");
+    let peer6: IpAddr = "::ffff:10.0.0.8".parse().expect("ip");
+    let mut client = vec![];
+    for peer in [Some(peer4), Some(peer6), None] {
+        for xff in [Some("198.51.100.4"), Some("junk"), None, Some("1.1.1.1, 2001:db8::5")] {
+            for trusted in [true, false] {
+                client.push(json!({"peer": peer.map(|p| p.to_string()), "xff": xff, "trusted": trusted,
+                    "result": ratelimit::client_ip(peer, xff, trusted).to_string()}));
+            }
+        }
+    }
+    let buckets: Vec<Value> = [
+        "/v1/auth/otp", "/v1/auth/social", "/v1/auth", "/v1/authors", "/v1/auth/", "/v1/uploads", "/v1/uploads/extra", "/v1/uploads/",
+        "/v1/bookings", "/health", "/v1/client-errors", "/v1/events", "/v1/address/search", "/v1/webhooks/toss",
+        "/v1/webhooks/tosspayments", "/v1/webhooks/portone", "/v1/events/extra", "/V1/AUTH/otp", "/v1/auth%2Fotp", "",
+    ]
+    .iter()
+    .map(|p| json!({"path": p, "bucket": format!("{:?}", ratelimit::bucket_for(p))}))
+    .collect();
+    let mut keys = vec![];
+    let ips_for_keys: Vec<IpAddr> = ["10.0.0.1", "2001:db8::1", "::ffff:10.0.0.1", "::1"].iter().map(|s| s.parse().expect("ip")).collect();
+    for kind in ["otp", "staff", "owner", "member"] {
+        for ip in &ips_for_keys {
+            for account in [
+                "  Mixed@X.test ", "ÄÖÜ@X.TEST", "İstanbul", "ΣΑΣ", "\u{a0}a\u{a0}", "\u{200b}a", "\u{3000}a\u{3000}", "\u{85}a\u{1680}", "",
+                "0190F3A2-7B1C-7CDE-8F00-112233445566", "ǅ", "ẞ", "\tTab\n",
+            ] {
+                let ks: Vec<Value> = lockout::keys(kind, *ip, account)
+                    .into_iter()
+                    .map(|k| json!({"name": k.name, "free": k.free, "refuse": k.refuse}))
+                    .collect();
+                keys.push(json!({"kind": kind, "ip": ip.to_string(), "account": account, "keys": ks}));
+            }
+        }
+    }
+    let mut backoff = vec![];
+    for free in [0u32, 5, 15] {
+        for fails in (0..=40u32).chain([u32::MAX - 1, u32::MAX]) {
+            backoff.push(json!({"fails": fails, "free": free, "secs": lockout::backoff(fails, free).as_secs()}));
+        }
+    }
+    json!({"ips": ips, "forwarded": fwd, "client_ip": client, "buckets": buckets, "lockout_keys": keys, "backoff": backoff})
+}
+
+// ---------------------------------------------------------------- check artefacts made by Java
+
+fn check(file: &str) -> i32 {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(file).expect("read")).expect("json");
+    let mut failed = 0;
+    let mut ok = 0;
+    let mut expect = |cond: bool, what: String| {
+        if cond {
+            ok += 1;
+        } else {
+            failed += 1;
+            eprintln!("FAIL {what}");
+        }
+    };
+    let keys_of = |e: &Value| -> Vec<Vec<u8>> { e["keys"].as_array().expect("keys").iter().map(|k| hex::decode(k.as_str().expect("k")).expect("hex")).collect() };
+    for e in v["jwt_access"].as_array().into_iter().flatten() {
+        let keys = keys_of(e);
+        let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
+        let r = access_result(&refs, e["token"].as_str().expect("t"));
+        expect(r["sub"] == e["sub"] && r["role"] == e["role"] && r["ep"] == e["ep"], format!("jwt access {e}"));
+    }
+    for e in v["jwt_mfa"].as_array().into_iter().flatten() {
+        let keys = keys_of(e);
+        let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
+        let r = auth::verify_mfa(&refs, e["token"].as_str().expect("t")).ok().map(|u| u.to_string());
+        expect(r.as_deref() == e["sub"].as_str(), format!("jwt mfa {e}"));
+    }
+    for e in v["argon2"].as_array().into_iter().flatten() {
+        let (pw, phc) = (e["password"].as_str().expect("pw"), e["phc"].as_str().expect("phc"));
+        expect(auth::verify_password(pw, phc), format!("argon2 {phc}"));
+        expect(!auth::verify_password(&format!("{pw}x"), phc), format!("argon2 wrong pw {phc}"));
+    }
+    for e in v["field"].as_array().into_iter().flatten() {
+        let key: [u8; 32] = hex::decode(e["key"].as_str().expect("k")).expect("hex").try_into().expect("32");
+        let r = crypto::decrypt(&key, e["aad"].as_str().expect("aad"), e["encoded"].as_str().expect("enc"));
+        expect(r.as_deref() == e["plaintext"].as_str(), format!("field {e}"));
+    }
+    for e in v["totp_secret"].as_array().into_iter().flatten() {
+        let s = totp::decode_secret(e["base32"].as_str().expect("b32")).expect("decode");
+        expect(hex::encode(s) == e["bytes"].as_str().expect("bytes"), format!("totp secret {e}"));
+    }
+    for e in v["codes"].as_array().into_iter().flatten() {
+        expect(owner::code_hash(e["code"].as_str().expect("c")) == e["hash"].as_str().expect("h"), format!("code {e}"));
+    }
+    println!("checked {ok} ok, {failed} failed");
+    i32::from(failed > 0)
+}

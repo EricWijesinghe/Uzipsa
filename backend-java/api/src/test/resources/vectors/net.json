@@ -1,0 +1,4555 @@
+{
+  "backoff": [
+    {
+      "fails": 0,
+      "free": 0,
+      "secs": 30
+    },
+    {
+      "fails": 1,
+      "free": 0,
+      "secs": 60
+    },
+    {
+      "fails": 2,
+      "free": 0,
+      "secs": 120
+    },
+    {
+      "fails": 3,
+      "free": 0,
+      "secs": 240
+    },
+    {
+      "fails": 4,
+      "free": 0,
+      "secs": 480
+    },
+    {
+      "fails": 5,
+      "free": 0,
+      "secs": 960
+    },
+    {
+      "fails": 6,
+      "free": 0,
+      "secs": 1920
+    },
+    {
+      "fails": 7,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 8,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 9,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 10,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 11,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 12,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 13,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 14,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 15,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 16,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 17,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 18,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 19,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 20,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 21,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 22,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 23,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 24,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 25,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 26,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 27,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 28,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 29,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 30,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 31,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 32,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 33,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 34,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 35,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 36,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 37,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 38,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 39,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 40,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967294,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967295,
+      "free": 0,
+      "secs": 3600
+    },
+    {
+      "fails": 0,
+      "free": 5,
+      "secs": 0
+    },
+    {
+      "fails": 1,
+      "free": 5,
+      "secs": 0
+    },
+    {
+      "fails": 2,
+      "free": 5,
+      "secs": 0
+    },
+    {
+      "fails": 3,
+      "free": 5,
+      "secs": 0
+    },
+    {
+      "fails": 4,
+      "free": 5,
+      "secs": 0
+    },
+    {
+      "fails": 5,
+      "free": 5,
+      "secs": 30
+    },
+    {
+      "fails": 6,
+      "free": 5,
+      "secs": 60
+    },
+    {
+      "fails": 7,
+      "free": 5,
+      "secs": 120
+    },
+    {
+      "fails": 8,
+      "free": 5,
+      "secs": 240
+    },
+    {
+      "fails": 9,
+      "free": 5,
+      "secs": 480
+    },
+    {
+      "fails": 10,
+      "free": 5,
+      "secs": 960
+    },
+    {
+      "fails": 11,
+      "free": 5,
+      "secs": 1920
+    },
+    {
+      "fails": 12,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 13,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 14,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 15,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 16,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 17,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 18,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 19,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 20,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 21,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 22,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 23,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 24,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 25,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 26,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 27,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 28,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 29,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 30,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 31,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 32,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 33,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 34,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 35,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 36,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 37,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 38,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 39,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 40,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967294,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967295,
+      "free": 5,
+      "secs": 3600
+    },
+    {
+      "fails": 0,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 1,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 2,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 3,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 4,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 5,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 6,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 7,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 8,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 9,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 10,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 11,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 12,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 13,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 14,
+      "free": 15,
+      "secs": 0
+    },
+    {
+      "fails": 15,
+      "free": 15,
+      "secs": 30
+    },
+    {
+      "fails": 16,
+      "free": 15,
+      "secs": 60
+    },
+    {
+      "fails": 17,
+      "free": 15,
+      "secs": 120
+    },
+    {
+      "fails": 18,
+      "free": 15,
+      "secs": 240
+    },
+    {
+      "fails": 19,
+      "free": 15,
+      "secs": 480
+    },
+    {
+      "fails": 20,
+      "free": 15,
+      "secs": 960
+    },
+    {
+      "fails": 21,
+      "free": 15,
+      "secs": 1920
+    },
+    {
+      "fails": 22,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 23,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 24,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 25,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 26,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 27,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 28,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 29,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 30,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 31,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 32,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 33,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 34,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 35,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 36,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 37,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 38,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 39,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 40,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967294,
+      "free": 15,
+      "secs": 3600
+    },
+    {
+      "fails": 4294967295,
+      "free": 15,
+      "secs": 3600
+    }
+  ],
+  "buckets": [
+    {
+      "bucket": "Auth",
+      "path": "/v1/auth/otp"
+    },
+    {
+      "bucket": "Auth",
+      "path": "/v1/auth/social"
+    },
+    {
+      "bucket": "Auth",
+      "path": "/v1/auth"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/authors"
+    },
+    {
+      "bucket": "Auth",
+      "path": "/v1/auth/"
+    },
+    {
+      "bucket": "Upload",
+      "path": "/v1/uploads"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/uploads/extra"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/uploads/"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/bookings"
+    },
+    {
+      "bucket": "General",
+      "path": "/health"
+    },
+    {
+      "bucket": "Ingest",
+      "path": "/v1/client-errors"
+    },
+    {
+      "bucket": "Ingest",
+      "path": "/v1/events"
+    },
+    {
+      "bucket": "AddressSearch",
+      "path": "/v1/address/search"
+    },
+    {
+      "bucket": "Webhook",
+      "path": "/v1/webhooks/toss"
+    },
+    {
+      "bucket": "Webhook",
+      "path": "/v1/webhooks/tosspayments"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/webhooks/portone"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/events/extra"
+    },
+    {
+      "bucket": "General",
+      "path": "/V1/AUTH/otp"
+    },
+    {
+      "bucket": "General",
+      "path": "/v1/auth%2Fotp"
+    },
+    {
+      "bucket": "General",
+      "path": ""
+    }
+  ],
+  "client_ip": [
+    {
+      "peer": "10.0.0.7",
+      "result": "198.51.100.4",
+      "trusted": true,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": false,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": true,
+      "xff": "junk"
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": false,
+      "xff": "junk"
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": true,
+      "xff": null
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": false,
+      "xff": null
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "2001:db8::5",
+      "trusted": true,
+      "xff": "1.1.1.1, 2001:db8::5"
+    },
+    {
+      "peer": "10.0.0.7",
+      "result": "10.0.0.7",
+      "trusted": false,
+      "xff": "1.1.1.1, 2001:db8::5"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "198.51.100.4",
+      "trusted": true,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": false,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": true,
+      "xff": "junk"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": false,
+      "xff": "junk"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": true,
+      "xff": null
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": false,
+      "xff": null
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "2001:db8::5",
+      "trusted": true,
+      "xff": "1.1.1.1, 2001:db8::5"
+    },
+    {
+      "peer": "::ffff:10.0.0.8",
+      "result": "::ffff:10.0.0.8",
+      "trusted": false,
+      "xff": "1.1.1.1, 2001:db8::5"
+    },
+    {
+      "peer": null,
+      "result": "198.51.100.4",
+      "trusted": true,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": false,
+      "xff": "198.51.100.4"
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": true,
+      "xff": "junk"
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": false,
+      "xff": "junk"
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": true,
+      "xff": null
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": false,
+      "xff": null
+    },
+    {
+      "peer": null,
+      "result": "2001:db8::5",
+      "trusted": true,
+      "xff": "1.1.1.1, 2001:db8::5"
+    },
+    {
+      "peer": null,
+      "result": "0.0.0.0",
+      "trusted": false,
+      "xff": "1.1.1.1, 2001:db8::5"
+    }
+  ],
+  "forwarded": [
+    {
+      "header": "203.0.113.9",
+      "result": "203.0.113.9"
+    },
+    {
+      "header": "1.1.1.1, 10.2.3.4",
+      "result": "10.2.3.4"
+    },
+    {
+      "header": "2001:db8::1",
+      "result": "2001:db8::1"
+    },
+    {
+      "header": "1.1.1.1, not-an-ip",
+      "result": null
+    },
+    {
+      "header": "",
+      "result": null
+    },
+    {
+      "header": " , ",
+      "result": null
+    },
+    {
+      "header": "1.1.1.1,",
+      "result": null
+    },
+    {
+      "header": "1.1.1.1 ,  2.2.2.2  ",
+      "result": "2.2.2.2"
+    },
+    {
+      "header": "[2001:db8::1]",
+      "result": null
+    },
+    {
+      "header": "1.2.3.4:80",
+      "result": null
+    },
+    {
+      "header": "\t1.2.3.4",
+      "result": "1.2.3.4"
+    },
+    {
+      "header": "1.2.3.4\t",
+      "result": "1.2.3.4"
+    },
+    {
+      "header": "1.1.1.1,::ffff:1.2.3.4",
+      "result": "::ffff:1.2.3.4"
+    },
+    {
+      "header": "a,b,,",
+      "result": null
+    },
+    {
+      "header": "1.2.3.4 ",
+      "result": "1.2.3.4"
+    },
+    {
+      "header": "　1.2.3.4",
+      "result": "1.2.3.4"
+    }
+  ],
+  "ips": [
+    {
+      "canonical": "1.2.3.4",
+      "display": "1.2.3.4",
+      "input": "1.2.3.4",
+      "network": "1.2.3.0/24"
+    },
+    {
+      "display": null,
+      "input": "01.2.3.4"
+    },
+    {
+      "display": null,
+      "input": "1.2.3"
+    },
+    {
+      "display": null,
+      "input": "1.2.3.4.5"
+    },
+    {
+      "display": null,
+      "input": "256.1.1.1"
+    },
+    {
+      "canonical": "0.0.0.0",
+      "display": "0.0.0.0",
+      "input": "0.0.0.0",
+      "network": "0.0.0.0/24"
+    },
+    {
+      "canonical": "255.255.255.255",
+      "display": "255.255.255.255",
+      "input": "255.255.255.255",
+      "network": "255.255.255.0/24"
+    },
+    {
+      "display": null,
+      "input": "1.2.3.4 "
+    },
+    {
+      "display": null,
+      "input": " 1.2.3.4"
+    },
+    {
+      "display": null,
+      "input": "1.2.3.-4"
+    },
+    {
+      "display": null,
+      "input": "1.2.3.+4"
+    },
+    {
+      "display": null,
+      "input": "1..3.4"
+    },
+    {
+      "canonical": "::",
+      "display": "::",
+      "input": "::",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "::1",
+      "display": "::1",
+      "input": "::1",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "::1",
+      "display": "::1",
+      "input": "0:0:0:0:0:0:0:1",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "1.2.3.4",
+      "display": "::ffff:1.2.3.4",
+      "input": "::ffff:1.2.3.4",
+      "network": "1.2.3.0/24"
+    },
+    {
+      "canonical": "1.2.3.4",
+      "display": "::ffff:1.2.3.4",
+      "input": "::ffff:0102:0304",
+      "network": "1.2.3.0/24"
+    },
+    {
+      "canonical": "::102:304",
+      "display": "::102:304",
+      "input": "::1.2.3.4",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "2001:db8::1",
+      "display": "2001:db8::1",
+      "input": "2001:db8::1",
+      "network": "2001:db8:0:0::/64"
+    },
+    {
+      "canonical": "2001:db8::1",
+      "display": "2001:db8::1",
+      "input": "2001:DB8::1",
+      "network": "2001:db8:0:0::/64"
+    },
+    {
+      "canonical": "2001:db8::1",
+      "display": "2001:db8::1",
+      "input": "2001:0db8:0000:0000:0000:0000:0000:0001",
+      "network": "2001:db8:0:0::/64"
+    },
+    {
+      "canonical": "2001:db8::1:0:0:1",
+      "display": "2001:db8::1:0:0:1",
+      "input": "2001:db8:0:0:1:0:0:1",
+      "network": "2001:db8:0:0::/64"
+    },
+    {
+      "canonical": "2001:db8:0:1:1:1:1:1",
+      "display": "2001:db8:0:1:1:1:1:1",
+      "input": "2001:db8:0:1:1:1:1:1",
+      "network": "2001:db8:0:1::/64"
+    },
+    {
+      "canonical": "2001:0:0:1::1",
+      "display": "2001:0:0:1::1",
+      "input": "2001:0:0:1:0:0:0:1",
+      "network": "2001:0:0:1::/64"
+    },
+    {
+      "display": null,
+      "input": "fe80::1%eth0"
+    },
+    {
+      "display": null,
+      "input": "[::1]"
+    },
+    {
+      "canonical": "127.0.0.1",
+      "display": "::ffff:127.0.0.1",
+      "input": "::ffff:127.0.0.1",
+      "network": "127.0.0.0/24"
+    },
+    {
+      "canonical": "1::",
+      "display": "1::",
+      "input": "1::",
+      "network": "1:0:0:0::/64"
+    },
+    {
+      "canonical": "1:2:3:4:5:6:7:0",
+      "display": "1:2:3:4:5:6:7:0",
+      "input": "1:2:3:4:5:6:7::",
+      "network": "1:2:3:4::/64"
+    },
+    {
+      "canonical": "0:2:3:4:5:6:7:8",
+      "display": "0:2:3:4:5:6:7:8",
+      "input": "::2:3:4:5:6:7:8",
+      "network": "0:2:3:4::/64"
+    },
+    {
+      "canonical": "1:2:3:4:5:6:7:8",
+      "display": "1:2:3:4:5:6:7:8",
+      "input": "1:2:3:4:5:6:7:8",
+      "network": "1:2:3:4::/64"
+    },
+    {
+      "display": null,
+      "input": "1:2:3:4:5:6:7:8:9"
+    },
+    {
+      "display": null,
+      "input": "1::2::3"
+    },
+    {
+      "display": null,
+      "input": ""
+    },
+    {
+      "display": null,
+      "input": ":"
+    },
+    {
+      "display": null,
+      "input": ":::"
+    },
+    {
+      "display": null,
+      "input": "::ffff:1.2.3.04"
+    },
+    {
+      "canonical": "64:ff9b::102:304",
+      "display": "64:ff9b::102:304",
+      "input": "64:ff9b::1.2.3.4",
+      "network": "64:ff9b:0:0::/64"
+    },
+    {
+      "canonical": "::ffff:ffff:102:304",
+      "display": "::ffff:ffff:102:304",
+      "input": "::ffff:ffff:1.2.3.4",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "1:2:3:4:5:6:102:304",
+      "display": "1:2:3:4:5:6:102:304",
+      "input": "1:2:3:4:5:6:1.2.3.4",
+      "network": "1:2:3:4::/64"
+    },
+    {
+      "display": null,
+      "input": "1:2:3:4:5:6:7:1.2.3.4"
+    },
+    {
+      "canonical": "::1",
+      "display": "::1",
+      "input": "0000:0000::1",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "display": null,
+      "input": "00000::1"
+    },
+    {
+      "canonical": "::ffff:0:102:304",
+      "display": "::ffff:0:102:304",
+      "input": "::ffff:0:1.2.3.4",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "1.2.3.4",
+      "display": "::ffff:1.2.3.4",
+      "input": "::0:ffff:1.2.3.4",
+      "network": "1.2.3.0/24"
+    },
+    {
+      "canonical": "1:2:3:4:5:6:0:8",
+      "display": "1:2:3:4:5:6:0:8",
+      "input": "1:2:3:4:5:6::8",
+      "network": "1:2:3:4::/64"
+    },
+    {
+      "canonical": "1::",
+      "display": "1::",
+      "input": "1:0:0:0:0:0:0:0",
+      "network": "1:0:0:0::/64"
+    },
+    {
+      "canonical": "::",
+      "display": "::",
+      "input": "0:0:0:0:0:0:0:0",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "0.0.0.0",
+      "display": "::ffff:0.0.0.0",
+      "input": "::ffff:0.0.0.0",
+      "network": "0.0.0.0/24"
+    },
+    {
+      "canonical": "::ffff:abcd",
+      "display": "::ffff:abcd",
+      "input": "::ffff:abcd",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "abcd::ef01:2345",
+      "display": "abcd::ef01:2345",
+      "input": "abcd::ef01:2345",
+      "network": "abcd:0:0:0::/64"
+    },
+    {
+      "canonical": "abcd:ef01::",
+      "display": "abcd:ef01::",
+      "input": "ABCD:EF01::",
+      "network": "abcd:ef01:0:0::/64"
+    },
+    {
+      "display": null,
+      "input": "1.2.3.4/24"
+    },
+    {
+      "display": null,
+      "input": "localhost"
+    },
+    {
+      "display": null,
+      "input": "0x7f.0.0.1"
+    },
+    {
+      "display": null,
+      "input": "127.1"
+    },
+    {
+      "display": null,
+      "input": "::ffff:1.2.3"
+    },
+    {
+      "display": null,
+      "input": "1:2:3:4:5:6:7:8:"
+    },
+    {
+      "display": null,
+      "input": ":1:2:3:4:5:6:7"
+    },
+    {
+      "canonical": "::fffe:102:304",
+      "display": "::fffe:102:304",
+      "input": "::fffe:1.2.3.4",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "1.2.3.4",
+      "display": "::ffff:1.2.3.4",
+      "input": "0:0:0:0:0:ffff:102:304",
+      "network": "1.2.3.0/24"
+    },
+    {
+      "canonical": "::1:0:0:0",
+      "display": "::1:0:0:0",
+      "input": "::1:0:0:0",
+      "network": "0:0:0:0::/64"
+    },
+    {
+      "canonical": "1:0:0:2::3",
+      "display": "1:0:0:2::3",
+      "input": "1:0:0:2:0:0:0:3",
+      "network": "1:0:0:2::/64"
+    },
+    {
+      "canonical": "1::2:0:0:3",
+      "display": "1::2:0:0:3",
+      "input": "1:0:0:0:2:0:0:3",
+      "network": "1:0:0:0::/64"
+    }
+  ],
+  "lockout_keys": [
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|σας",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": " a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "​a",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|​a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "　a　",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ǅ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ẞ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|ß",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:10.0.0.1|tab",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|σας",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": " a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "​a",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|​a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "　a　",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ǅ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ẞ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|ß",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:2001:db8::1|tab",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|σας",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": " a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "​a",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|​a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "　a　",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|ß",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::ffff:10.0.0.1|tab",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|σας",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": " a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "​a",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|​a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "　a　",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|a",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|ß",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "otp-ip:::1|tab",
+          "refuse": true
+        }
+      ],
+      "kind": "otp"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:mixed@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:äöü@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:i̇stanbul",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:σας",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": " a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "​a",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:​a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "　a　",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ǅ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ǆ",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ẞ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ß",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:tab",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:mixed@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:äöü@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:i̇stanbul",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:σας",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": " a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "​a",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:​a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "　a　",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ǅ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ǆ",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ẞ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ß",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:2001:db8::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:tab",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:mixed@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:äöü@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:i̇stanbul",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:σας",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": " a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "​a",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:​a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "　a　",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ǆ",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ß",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::ffff:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:tab",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:mixed@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:äöü@x.test",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:i̇stanbul",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:σας",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": " a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "​a",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:​a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "　a　",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:a",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ǆ",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:ß",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "staff-ip:::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "staff:tab",
+          "refuse": false
+        }
+      ],
+      "kind": "staff"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": " a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "​a",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "　a　",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ǅ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ẞ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": " a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "​a",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "　a　",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ǅ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ẞ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:2001:db8::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": " a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "​a",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "　a　",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::ffff:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": " a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "​a",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "　a　",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:a",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "owner-ip:::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "owner:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "owner"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": " a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "​a",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "　a　",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "a ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ǅ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ẞ",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": " a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "​a",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "　a　",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "a ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ǅ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ẞ",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "2001:db8::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:2001:db8::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": " a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "​a",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "　a　",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "a ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::ffff:10.0.0.1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::ffff:10.0.0.1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "  Mixed@X.test ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|mixed@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:mixed@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ÄÖÜ@X.TEST",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|äöü@x.test",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:äöü@x.test",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "İstanbul",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|i̇stanbul",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:i̇stanbul",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ΣΑΣ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|σας",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:σας",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": " a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "​a",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|​a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:​a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "　a　",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "a ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|a",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:a",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "0190F3A2-7B1C-7CDE-8F00-112233445566",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:0190f3a2-7b1c-7cde-8f00-112233445566",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ǅ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|ǆ",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ǆ",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "ẞ",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|ß",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:ß",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    },
+    {
+      "account": "\tTab\n",
+      "ip": "::1",
+      "keys": [
+        {
+          "free": 5,
+          "name": "member-ip:::1|tab",
+          "refuse": true
+        },
+        {
+          "free": 15,
+          "name": "member:tab",
+          "refuse": true
+        }
+      ],
+      "kind": "member"
+    }
+  ]
+}

@@ -1,0 +1,324 @@
+{
+  "fixed": [
+    {
+      "name": "default",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$quyusfeeuAGbpiw09i+j4VKJ+I/5h3mugd4HghmS/x8",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "argon2i",
+      "password": "correct horse battery",
+      "phc": "$argon2i$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$KOYo5qeyQzXPLpPar/EXvnUSUGlgf/JqYkEfh6dBxVM",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "argon2d",
+      "password": "correct horse battery",
+      "phc": "$argon2d$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$Ewp6GwBFr/EhG/+eV4fpyyqD4EZd/hCEE8E6EKUGlxg",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "version 16",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=16$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$Qu5RJ7Za9M87MPkmUQ0BbZ17Y2wco4fgaNe5/M3k6eI",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "small cost",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=4096,t=3,p=2$AAECAwQFBgcICQoLDA0ODw$pGByDgYDM0Q98C36blhRp1vGUMBlC9/xpWzuuoDZEJA",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "output 16",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$VcDOW6U4LlwZYBJFBPfDDA",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "output 64",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$gxLAr6R2KpHqIz+io9Cf5GpdO7vGgblWwIDBfaCac33Q87j7PnqIUeMdoTb2+G113LLziCC96LSBhH3Xw2gX7A",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "name": "salt 8",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgc$G7/3Glc0Amu4GCkQUCYF8CdwdthrzXnKKe/0CO3+OBc",
+      "salt": "0001020304050607"
+    },
+    {
+      "name": "salt 32",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8$ESCot22iGCFAzZc47iGaxzEHI9IVPfytwJPAtyVEQM8",
+      "salt": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    },
+    {
+      "name": "p 4",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=2,p=4$AAECAwQFBgcICQoLDA0ODw$5c+Wizxy/xU051J8BjiFDKLEeU8nWLJ+MrKnvqYTkn4",
+      "salt": "000102030405060708090a0b0c0d0e0f"
+    }
+  ],
+  "rust_hashes": [
+    {
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$+8NRxgmw3D4vmFugTOM+jw$u1oGCX+C9Tv3NtO3JALhxutfkimP3Fc63qgAzzEBriA"
+    },
+    {
+      "password": "",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$E7y3PY8O7a8wCmNyclb5Tw$vkzCm3/PVNLN4Thbvpu3MuUkgI7cDxNU9C0qQeh0V4A"
+    },
+    {
+      "password": "한글 비밀번호입니다 1234",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$Zf/bJ2fP1DVFNAV3U9hYCA$12B2q4jZmDfs1P1/iFy7QRxsj/t/EnYErSTLUpiTnI0"
+    },
+    {
+      "password": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$79p6qJ4TMJ/+w3BcUJUDZQ$MKw1rOV7ZwRfAoeuojRrkMYZ6jKJHfs+QQ1LMzgXo1Q"
+    }
+  ],
+  "verify": [
+    {
+      "name": "base",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": true
+    },
+    {
+      "name": "base wrong password",
+      "password": "pw-123456789013",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "no version",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": true
+    },
+    {
+      "name": "version 16 label on v19 hash",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=16$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "version 18",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=18$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "params reordered",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$p=1,t=1,m=1024$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": true
+    },
+    {
+      "name": "unknown param",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1,x=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "leading zero param",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=01024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "m below 8p",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=7,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "t zero",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=0,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "uppercase alg",
+      "password": "pw-123456789012",
+      "phc": "$ARGON2ID$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "unknown alg",
+      "password": "pw-123456789012",
+      "phc": "$argon2x$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "argon2i label on id hash",
+      "password": "pw-123456789012",
+      "phc": "$argon2i$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "salt padded",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw==$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "hash padded",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E=",
+      "result": false
+    },
+    {
+      "name": "hash trailing bits",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9F",
+      "result": false
+    },
+    {
+      "name": "hash truncated to 8 bytes",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9pr",
+      "result": false
+    },
+    {
+      "name": "salt too short",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAAA$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "salt 3 chars",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAA$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "no hash",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw",
+      "result": false
+    },
+    {
+      "name": "no salt",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1",
+      "result": false
+    },
+    {
+      "name": "trailing dollar",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E$",
+      "result": false
+    },
+    {
+      "name": "empty",
+      "password": "pw-123456789012",
+      "phc": "",
+      "result": false
+    },
+    {
+      "name": "garbage",
+      "password": "pw-123456789012",
+      "phc": "not a hash",
+      "result": false
+    },
+    {
+      "name": "with data",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1,data=AQID$AAECAwQFBgcICQoLDA0ODw$dRfwzOW+cYZ5lu19AzE3O5jj1ZVz/L93r0uAHRS1eSI",
+      "result": true
+    },
+    {
+      "name": "with data wrong password",
+      "password": "nope",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1,data=AQID$AAECAwQFBgcICQoLDA0ODw$dRfwzOW+cYZ5lu19AzE3O5jj1ZVz/L93r0uAHRS1eSI",
+      "result": false
+    },
+    {
+      "name": "with keyid",
+      "password": "pw-123456789012",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1,keyid=CQk$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": true
+    },
+    {
+      "name": "with keyid wrong password",
+      "password": "nope",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1,keyid=CQk$AAECAwQFBgcICQoLDA0ODw$rwRUv2Fo9prZEcCD8DSroGyfg4IrQJdvyIMcZT6cq9E",
+      "result": false
+    },
+    {
+      "name": "dummy",
+      "password": "anything at all",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$0000000000000000000000000000000000000000000",
+      "result": false
+    },
+    {
+      "name": "dummy empty",
+      "password": "",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$0000000000000000000000000000000000000000000",
+      "result": false
+    },
+    {
+      "name": "fixed default",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$quyusfeeuAGbpiw09i+j4VKJ+I/5h3mugd4HghmS/x8",
+      "result": true
+    },
+    {
+      "name": "fixed argon2i",
+      "password": "correct horse battery",
+      "phc": "$argon2i$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$KOYo5qeyQzXPLpPar/EXvnUSUGlgf/JqYkEfh6dBxVM",
+      "result": true
+    },
+    {
+      "name": "fixed argon2d",
+      "password": "correct horse battery",
+      "phc": "$argon2d$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$Ewp6GwBFr/EhG/+eV4fpyyqD4EZd/hCEE8E6EKUGlxg",
+      "result": true
+    },
+    {
+      "name": "fixed version 16",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=16$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$Qu5RJ7Za9M87MPkmUQ0BbZ17Y2wco4fgaNe5/M3k6eI",
+      "result": true
+    },
+    {
+      "name": "fixed small cost",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=4096,t=3,p=2$AAECAwQFBgcICQoLDA0ODw$pGByDgYDM0Q98C36blhRp1vGUMBlC9/xpWzuuoDZEJA",
+      "result": true
+    },
+    {
+      "name": "fixed output 16",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$VcDOW6U4LlwZYBJFBPfDDA",
+      "result": true
+    },
+    {
+      "name": "fixed output 64",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$gxLAr6R2KpHqIz+io9Cf5GpdO7vGgblWwIDBfaCac33Q87j7PnqIUeMdoTb2+G113LLziCC96LSBhH3Xw2gX7A",
+      "result": true
+    },
+    {
+      "name": "fixed salt 8",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgc$G7/3Glc0Amu4GCkQUCYF8CdwdthrzXnKKe/0CO3+OBc",
+      "result": true
+    },
+    {
+      "name": "fixed salt 32",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=1,p=1$AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8$ESCot22iGCFAzZc47iGaxzEHI9IVPfytwJPAtyVEQM8",
+      "result": true
+    },
+    {
+      "name": "fixed p 4",
+      "password": "correct horse battery",
+      "phc": "$argon2id$v=19$m=1024,t=2,p=4$AAECAwQFBgcICQoLDA0ODw$5c+Wizxy/xU051J8BjiFDKLEeU8nWLJ+MrKnvqYTkn4",
+      "result": true
+    }
+  ]
+}

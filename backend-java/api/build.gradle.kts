@@ -4,12 +4,14 @@ plugins {
 
 val appVersion = (findProperty("appVersion") as String?) ?: System.getenv("APP_VERSION") ?: "dev"
 val migrationsDir = rootProject.file("../backend/migrations")
+val breachedPasswords = rootProject.file("../backend/crates/api/src/data/breached_passwords.txt")
 
 dependencies {
     implementation(platform(libs.spring.boot.bom))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.jackson.databind)
+    implementation(libs.bcprov)
     runtimeOnly(libs.postgresql)
     compileOnly(libs.postgresql)
 
@@ -39,6 +41,7 @@ tasks.processResources {
         into("db/migrations")
     }
     from(migrationIndex)
+    from(breachedPasswords) { into("data") }
 }
 
 tasks.test {

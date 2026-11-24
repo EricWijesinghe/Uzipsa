@@ -6,3 +6,6 @@ Not yet ported: clean_config dropping a legacy "ai" switch (lands with PUT /v1/a
 which land with the phase that ports each module.
 Domain crate (backend-java/domain, phase 2): backend/crates/domain at this commit, plus the uncommitted working-tree change to
 domain/src/growth.rs that drops the AI reply grounding check (ungrounded_claim and its tests); the Java domain has no AI code.
+Phase 1 (security primitives): crypto.rs, auth.rs, totp.rs, owner.rs, lockout.rs, ratelimit.rs, idempotency.rs,
+realtime_ticket.rs, entropy.rs, routes/uploads.rs (signing) and the setup-code part of routes/setup.rs, all unchanged in the
+working tree at this commit; golden vectors in api/src/test/resources/vectors were generated from this commit.

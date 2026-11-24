@@ -8,6 +8,10 @@ migration runner on the unchanged SQL files, `/health`, `/ready`, `GET /v1/confi
 codes), request ids, CORS (tower-http behaviour), feature-flag/maintenance enforcement with `x-brand-version`, Dockerfile,
 12 MiB body limit (413), Tomcat set to accept what hyper accepts with container rejections answered as the JSON envelope,
 JVM and DB session forced to UTC (checked at startup), no CLI args to Spring, one-line fatal startup log.
+Phase 1 (security primitives, `api/.../security`): field encryption v1 + legacy read, DATA_KEY digests, Argon2id PHC,
+HS256 JWT with kid/epoch/rotation, refresh tokens and socket tickets, OTP hash, TOTP, recovery/owner/setup codes, signed
+file URLs, Rust's IP text forms, the rate limiter (wired as a filter) and lockout SQL, `Idempotency-Key` replay (a filter
+for handlers marked `@Replayable`). Golden vectors in `api/src/test/resources/vectors/` come from the Rust code itself.
 Uzipsa edition: no AI features, Toss only. `SYNCED_FROM` names the Rust commit this tree matches.
 
 ## Layout
@@ -16,6 +20,8 @@ Uzipsa edition: no AI features, Toss only. `SYNCED_FROM` names the Rust commit t
 |---|---|
 | `domain/` | Pure business rules, one class per `crates/domain` module (`malkkeum.domain.*`); unit tests ported case for case, plus Rust-written golden vectors |
 | `api/` | Spring Boot 4 app. `Main` handles the CLI, loads config, migrates, then starts Spring |
+| `api/.../security/` | crypto.rs, auth.rs, totp.rs, owner.rs, lockout.rs, ratelimit.rs, idempotency.rs (+ `Ip`, `Jwt`, `Codec`) |
+| `api/.../core/Sql` | Runs SQL written as in the Rust file (`$1` placeholders, repeats rebound) on JdbcClient |
 | `api/.../migrate/SqlxMigrator` | sqlx 0.8.6 `Migrator::run` (same `_sqlx_migrations`, SHA-384, advisory lock, `-- no-transaction`) |
 | `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers |
 | `docker/` | `Dockerfile` (context = repo root), `api` sh wrapper installed as `/usr/local/bin/api` |

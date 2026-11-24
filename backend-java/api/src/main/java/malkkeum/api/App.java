@@ -13,6 +13,8 @@ import malkkeum.api.core.RawPathMapping;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RouteTable;
 import malkkeum.api.routes.ConfigEnforce;
+import malkkeum.api.security.Idempotency;
+import malkkeum.api.security.RateLimitFilter;
 import org.apache.catalina.core.StandardHost;
 import org.apache.tomcat.util.buf.EncodedSolidusHandling;
 import org.springframework.beans.factory.ObjectProvider;
@@ -35,10 +37,12 @@ public class App {
     private static final int ORDER_LITERAL_SEMICOLONS = 0;
     private static final int ORDER_REQUEST_ID = 1;
     private static final int ORDER_ERROR_ENVELOPE = 2;
+    private static final int ORDER_RATE_LIMIT = 7;
     private static final int ORDER_CORS = 9;
     private static final int ORDER_BODY_LIMIT = 11;
     private static final int ORDER_CONFIG_ENFORCE = 12;
     private static final int ORDER_METHOD_GUARD = 13;
+    private static final int ORDER_IDEMPOTENCY = 14;
     /** Every character Tomcat can be told to allow; httparse accepts all visible ASCII in the request target. */
     private static final String RELAXED_CHARS = "\"<>[\\]^`{|}";
 
@@ -103,6 +107,16 @@ public class App {
     @Bean
     FilterRegistrationBean<ConfigEnforce> configEnforceFilter(JdbcClient db, Config cfg) {
         return filter(new ConfigEnforce(db, cfg), ORDER_CONFIG_ENFORCE);
+    }
+
+    @Bean
+    FilterRegistrationBean<RateLimitFilter> rateLimitFilter(Config cfg, JdbcClient db) { return filter(new RateLimitFilter(cfg, db), ORDER_RATE_LIMIT); }
+
+    /** Route layer of the replayable POSTs: after every global layer, before the handler reads the body. */
+    @Bean
+    FilterRegistrationBean<Idempotency> idempotencyFilter(JdbcClient db, Config cfg,
+            @Qualifier("requestMappingHandlerMapping") ObjectProvider<RequestMappingHandlerMapping> mapping) {
+        return filter(new Idempotency(db, cfg, Idempotency.annotated(mapping::getObject)), ORDER_IDEMPOTENCY);
     }
 
     @Bean
