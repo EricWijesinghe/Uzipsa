@@ -22,8 +22,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * Toss Payments is the only payment gateway.
  */
 public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAdminKey, Optional<String> naverClientId,
-        Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, boolean appleSignin,
-        Optional<TossPayments> tossPayments, boolean solapi, boolean fcm, boolean backup, Optional<String> jusoConfmKey,
+        Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, Optional<Config.AppleSignIn> appleSignin,
+        Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, boolean fcm, boolean backup, Optional<String> jusoConfmKey,
         Optional<String> payoutMode, boolean payoutTossReady) {
     private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
     public static final String TOSS = "tosspayments";
@@ -67,7 +67,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
 
     public static Integrations fromConfig(Config c) {
         return new Integrations(c.kakaoAppId(), c.kakaoAdminKey(), Optional.empty(), Optional.empty(), c.googleClientIds(), c.appleClientIds(),
-                c.appleSignin().isPresent(), Optional.empty(), c.solapi().isPresent(), c.fcm().isPresent(), c.instanceBackup().isPresent(),
+                c.appleSignin(), Optional.empty(), c.solapi(), c.fcm().isPresent(), c.instanceBackup().isPresent(),
                 Optional.empty(), Optional.empty(), false);
     }
 
@@ -85,7 +85,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         return switch (s) {
             case PORTONE -> false;
             case TOSS_PAYMENTS -> tossPayments.isPresent();
-            case SOLAPI -> solapi;
+            case SOLAPI -> solapi.isPresent();
             case PUSH -> fcm;
             case KAKAO -> kakaoAppId.isPresent();
             case NAVER -> naverClientId.isPresent() && naverClientSecret.isPresent();
@@ -172,9 +172,9 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         Optional<String> naverSecret = naverClientSecret;
         List<String> google = googleClientIds;
         List<String> apple = appleClientIds;
-        boolean appleKey = appleSignin;
+        Optional<Config.AppleSignIn> appleKey = appleSignin;
         Optional<TossPayments> toss = tossPayments;
-        boolean sms = solapi;
+        Optional<Config.Solapi> sms = solapi;
         boolean push = fcm;
         boolean s3 = backup;
         Optional<String> juso = jusoConfmKey;
@@ -184,10 +184,11 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             case SOLAPI -> {
                 String sender = digits(required(v, "sender"));
                 if (sender.length() < 8 || sender.length() > 12) throw new Invalid("invalid_sender");
-                if (!stringMap(v, "templates").keySet().stream().allMatch(TEMPLATE_KEYS::contains)) throw new Invalid("unknown_template_key");
-                required(v, "api_key");
-                required(v, "api_secret");
-                sms = true;
+                Map<String, Object> templates = new java.util.TreeMap<>();
+                stringMap(v, "templates").forEach((k, x) -> templates.put(k, RustStr.trim((String) x)));
+                // A misspelled key would silently fall back to SMS for that alert, so refuse it here.
+                if (!templates.keySet().stream().allMatch(TEMPLATE_KEYS::contains)) throw new Invalid("unknown_template_key");
+                sms = Optional.of(new Config.Solapi(required(v, "api_key"), required(v, "api_secret"), sender, Optional.ofNullable(text(v, "pf_id")), templates));
             }
             case TOSS_PAYMENTS -> toss = Optional.of(tossPayments(v));
             case PUSH -> {
@@ -329,16 +330,17 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         }
     }
 
-    private static boolean appleKey(Map<String, Object> v) throws Invalid {
+    private static Optional<Config.AppleSignIn> appleKey(Map<String, Object> v) throws Invalid {
         String team = text(v, "team_id");
         String key = text(v, "key_id");
         String pem = text(v, "private_key");
-        if (team == null && key == null && pem == null) return false;
+        if (team == null && key == null && pem == null) return Optional.empty();
         if (team == null || key == null || pem == null) throw new Invalid("missing_field");
         if (!appleId(team)) throw new Invalid("invalid_team_id");
         if (!appleId(key)) throw new Invalid("invalid_key_id");
-        if (!Config.isEcPkcs8Pem(RustStr.trim(pem).replace("\\n", "\n"))) throw new Invalid("invalid_private_key");
-        return true;
+        String clean = RustStr.trim(pem).replace("\\n", "\n");
+        if (!Config.isEcPkcs8Pem(clean)) throw new Invalid("invalid_private_key");
+        return Optional.of(new Config.AppleSignIn(team, key, clean));
     }
 
     private static boolean appleId(String s) {

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** The SQL of lockout, rate limits, tickets, staff epochs and owner codes on a migrated scratch database (TEST_DATABASE_URL). */
+/** The SQL of lockout, rate limits, tickets, staff epochs, the step-up and owner gates and owner codes on a migrated scratch database (TEST_DATABASE_URL). */
 class SecurityDbTest {
     static final Map<String, String> ENV = Map.of(
             "DATABASE_URL", "postgres://u:p@127.0.0.1:5432/x",
@@ -45,7 +44,7 @@ class SecurityDbTest {
 
     @BeforeEach
     void clean() {
-        for (String table : List.of("auth_lockouts", "rate_limits", "realtime_tickets", "refresh_tokens", "staff_recovery_codes", "owner_reset_codes", "idempotency_keys")) {
+        for (String table : List.of("auth_lockouts", "rate_limits", "realtime_tickets", "refresh_tokens", "owner_reset_codes", "idempotency_keys")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff").update();
@@ -134,40 +133,75 @@ class SecurityDbTest {
         assertEquals(401, assertThrows(ApiError.class, () -> Auth.liveStaffRole(db, consultant)).status());
     }
 
+    /** A step-up header for {@code staff} at {@code epoch}, signed with the test secret. */
+    private String step(UUID staff, int epoch) { return Auth.issueStepup(cfg.jwtSecret(), staff, epoch); }
+
     @Test
-    void ownerTotpIsCheckedBurntOnceAndCountsFailures() {
-        UUID owner = staff("admin", true);
-        byte[] secret = Totp.newSecret();
-        Owner o = new Owner(db, cfg, new Lockout(db));
-        Auth.Caller caller = new Auth.Caller(owner, Auth.Role.STAFF_ADMIN);
-        String code = String.format("%06d", Totp.codeAt(secret, Math.floorDiv(Instant.now().getEpochSecond(), Totp.STEP_SECS)));
-        assertEquals("second_factor_required", assertThrows(ApiError.class, () -> o.verifyOwner(caller, code, ip, false)).code());
-        Sql.on(db, "UPDATE staff SET totp_secret = $2, totp_enabled_at = now() WHERE id = $1", owner,
-                Crypto.encrypt(cfg.dataKey(), Crypto.Aad.STAFF_TOTP, Totp.encodeSecret(secret))).update();
-        assertEquals("recovery_unconfirmed", assertThrows(ApiError.class, () -> o.verifyOwner(caller, code, ip, true)).code());
-        assertEquals("totp_invalid", assertThrows(ApiError.class, () -> o.verifyOwner(caller, "000000".equals(code) ? "111111" : "000000", ip, false)).code());
-        assertTrue(db.sql("SELECT count(*) FROM auth_lockouts").query(Long.class).single() > 0, "failure counted");
-        o.verifyOwner(caller, " " + code + " ", ip, false);
-        assertEquals(0L, db.sql("SELECT count(*) FROM auth_lockouts").query(Long.class).single(), "success clears the owner keys");
-        assertEquals("totp_reused", assertThrows(ApiError.class, () -> o.verifyOwner(caller, code, ip, false)).code());
-        assertEquals(403, assertThrows(ApiError.class, () -> o.verifyOwner(new Auth.Caller(owner, Auth.Role.STAFF_CONSULTANT), code, ip, false)).status());
-        assertTrue(o.isOwner(owner));
-        assertFalse(o.isOwner(staff("admin", false)));
+    void stepUpBelongsToOneActiveAdminAtTheCurrentEpoch() {
+        UUID admin = staff("admin", false);
+        Auth.Caller caller = new Auth.Caller(admin, Auth.Role.STAFF_ADMIN);
+        StepUp.requireRecentStepup(db, cfg, caller, step(admin, 0));
+        StepUp.requireRecentStepup(db, cfg, caller, "  " + step(admin, 0) + "	");
+        for (String bad : new String[] {null, "", "   ", "x.y.z", step(admin, 1), step(UUID.randomUUID(), 0), "é" + step(admin, 0),
+                Auth.issueAccessEpoch(cfg.jwtSecret(), admin, Auth.Role.STAFF_ADMIN, 0), Auth.issueStepup(Codec.utf8("other-secret-other-secret-other-secret"), admin, 0)}) {
+            ApiError e = assertThrows(ApiError.class, () -> StepUp.requireRecentStepup(db, cfg, caller, bad), String.valueOf(bad));
+            assertEquals("stepup_required", e.code());
+            assertEquals(403, e.status());
+        }
+        UUID other = staff("admin", false);
+        assertEquals("stepup_required", assertThrows(ApiError.class, () -> StepUp.requireRecentStepup(db, cfg, new Auth.Caller(other, Auth.Role.STAFF_ADMIN), step(admin, 0))).code(), "another caller's token");
+        t.tx().executeWithoutResult(s -> Owner.endSessionsTx(db, admin));
+        assertEquals("stepup_required", assertThrows(ApiError.class, () -> StepUp.requireRecentStepup(db, cfg, caller, step(admin, 0))).code(), "dies with the sessions");
+        StepUp.requireRecentStepup(db, cfg, caller, step(admin, 1));
+        Sql.on(db, "UPDATE staff SET role = 'consultant' WHERE id = $1", admin).update();
+        assertEquals("stepup_required", assertThrows(ApiError.class, () -> StepUp.requireRecentStepup(db, cfg, caller, step(admin, 1))).code(), "admins only, read live");
+        Sql.on(db, "UPDATE staff SET role = 'admin', active = FALSE WHERE id = $1", admin).update();
+        assertEquals("stepup_required", assertThrows(ApiError.class, () -> StepUp.requireRecentStepup(db, cfg, caller, step(admin, 1))).code(), "active only");
     }
 
     @Test
-    void recoveryAndResetCodesStoreOnlyHashes() {
+    void ownerGateChecksRoleAndLiveFlagBeforeTheStepUp() {
+        Owner o = new Owner(db, cfg, new Lockout(db), null);
         UUID owner = staff("admin", true);
-        List<String> codes = t.tx().execute(s -> Owner.insertRecoveryCodes(db, owner));
-        assertEquals(Owner.RECOVERY_CODE_COUNT, codes.size());
-        assertEquals(1, Sql.on(db, "UPDATE staff_recovery_codes SET used_at = now() WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
-                owner, Owner.codeHash(codes.get(0).toLowerCase())).update());
+        UUID plain = staff("admin", false);
+        o.requireOwner(new Auth.Caller(owner, Auth.Role.STAFF_ADMIN), step(owner, 0));
+        assertEquals("stepup_required", assertThrows(ApiError.class, () -> o.requireOwner(new Auth.Caller(owner, Auth.Role.STAFF_ADMIN), null)).code());
+        assertEquals("forbidden", assertThrows(ApiError.class, () -> o.requireOwner(new Auth.Caller(plain, Auth.Role.STAFF_ADMIN), step(plain, 0))).code(),
+                "a step-up does not make a non-owner the owner");
+        assertEquals("forbidden", assertThrows(ApiError.class, () -> o.requireOwner(new Auth.Caller(plain, Auth.Role.STAFF_ADMIN), null)).code(),
+                "a non-owner is refused before any password prompt");
+        assertEquals("forbidden", assertThrows(ApiError.class, () -> o.requireOwner(new Auth.Caller(owner, Auth.Role.STAFF_CONSULTANT), step(owner, 0))).code(),
+                "the token's role must be admin");
+        Sql.on(db, "UPDATE staff SET is_owner = FALSE WHERE id = $1", owner).update();
+        assertEquals("forbidden", assertThrows(ApiError.class, () -> o.requireOwner(new Auth.Caller(owner, Auth.Role.STAFF_ADMIN), step(owner, 0))).code(),
+                "the flag is read live");
+        assertFalse(o.isOwner(plain));
+        o.recordFailure(owner, ip);
+        assertEquals(List.of("owner-ip:" + ip + "|" + owner, "owner:" + owner), db.sql("SELECT key FROM auth_lockouts ORDER BY key COLLATE \"C\"").query(String.class).list());
+    }
+
+    @Test
+    void resetCodesStoreOnlyHashesAndTheCliVoidsEarlierOnes() {
+        UUID owner = staff("admin", true);
         String first = Owner.issueResetCode(db, t.tx(), owner);
         String second = Owner.issueResetCode(db, t.tx(), owner);
         assertEquals(1L, Sql.on(db, "SELECT count(*) FROM owner_reset_codes WHERE staff_id = $1 AND used_at IS NULL AND expires_at > now() + interval '59 minutes'",
                 owner).query(Long.class).single(), "earlier unused codes are voided");
         assertEquals(Owner.codeHash(second), Sql.on(db, "SELECT code_hash FROM owner_reset_codes WHERE used_at IS NULL").query(String.class).single());
         assertFalse(first.equals(second));
+        Sql.on(db, "UPDATE staff SET active = FALSE WHERE id = $1", owner).update();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        assertEquals(0, Owner.resetCli(db, t.tx(), new java.io.PrintStream(out, true), new java.io.PrintStream(err, true)));
+        String printed = out.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(printed.startsWith("the owner account was inactive and has been reactivated"), printed);
+        String code = printed.lines().filter(l -> l.startsWith("reset code: ")).findFirst().orElseThrow().substring("reset code: ".length());
+        assertEquals(Owner.codeHash(code), Sql.on(db, "SELECT code_hash FROM owner_reset_codes WHERE used_at IS NULL").query(String.class).single());
+        assertTrue(Sql.on(db, "SELECT active FROM staff WHERE id = $1", owner).query(Boolean.class).single());
+        db.sql("DELETE FROM owner_reset_codes").update();
+        db.sql("DELETE FROM staff").update();
+        assertEquals(1, Owner.resetCli(db, t.tx(), new java.io.PrintStream(out, true), new java.io.PrintStream(err, true)));
+        assertTrue(err.toString(java.nio.charset.StandardCharsets.UTF_8).contains("error: no owner is set"));
     }
 
     @Test

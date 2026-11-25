@@ -55,6 +55,10 @@ public class App {
         return Db.pool(Db.target(cfg.databaseUrl(), cfg.db()), cfg.db());
     }
 
+    /** Login, OTP, step-up and owner lockout counters (Postgres, shared by every replica). */
+    @Bean
+    malkkeum.api.security.Lockout lockout(JdbcClient db) { return new malkkeum.api.security.Lockout(db); }
+
     @Bean
     FilterRegistrationBean<LiteralSemicolons> literalSemicolonsFilter() { return filter(new LiteralSemicolons(), ORDER_LITERAL_SEMICOLONS); }
 

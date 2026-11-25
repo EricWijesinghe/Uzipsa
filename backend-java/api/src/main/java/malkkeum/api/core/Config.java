@@ -36,7 +36,6 @@ public record Config(
         Path hostJobsDir,
         String publicBaseUrl,
         boolean devMode,
-        boolean staffMfaRequired,
         List<String> allowedOrigins,
         Optional<SeedAdmin> seedAdmin,
         Optional<String> setupCode,
@@ -105,6 +104,12 @@ public record Config(
         static ConfigError invalid(String key, String why) { return new ConfigError("invalid env var " + key + ": " + why); }
     }
 
+    /** Key that hashes new sign-in codes: OTP_PEPPER, else the JWT secret. */
+    public byte[] otpKey() { return otpPepper.orElse(jwtSecret); }
+
+    /** Keys a stored code may have been hashed with: the pepper (when set), then the JWT secret (codes from before it). */
+    public List<byte[]> otpKeys() { return otpPepper.map(p -> List.of(p, jwtSecret)).orElse(List.of(jwtSecret)); }
+
     @Override public String toString() { return "Config[bind=" + bind + ", publicBaseUrl=" + publicBaseUrl + ", devMode=" + devMode + "]"; }
 
     public static Config fromEnv() throws ConfigError { return from(System::getenv); }
@@ -137,7 +142,6 @@ public record Config(
         Optional<AppleSignIn> appleSignin = appleSignin(e, appleTeamId);
         String databaseUrl = e.req("DATABASE_URL");
         InetSocketAddress bind = parseSocketAddr(bindRaw).orElseThrow(() -> ConfigError.invalid("BIND_ADDR", bindRaw));
-        boolean staffMfa = staffMfaRequiredFrom(e.raw("STAFF_MFA_REQUIRED").orElse(null), devMode);
         List<String> origins = e.raw("ALLOWED_ORIGINS").map(Config::splitList).orElse(List.of());
         Optional<String> setupCode = e.opt("SETUP_CODE").map(c -> c.toUpperCase(Locale.ROOT).replace("-", "").replace(" ", ""));
         Optional<String> setupAtRaw = e.opt("SETUP_CODE_AT");
@@ -171,7 +175,7 @@ public record Config(
         long noshow = e.number("NOSHOW_GRACE_MINUTES", 30, 1, U32_MAX);
         return new Config(databaseUrl, bind, jwtSecret, jwtPrevious, otpPepper, dataKey,
                 Path.of(e.raw("UPLOAD_DIR").orElse("./data/uploads")), Path.of(e.raw("HOST_JOBS_DIR").orElse("/jobs")),
-                publicBaseUrl, devMode, staffMfa, origins, seedAdmin, setupCode, setupCodeAt,
+                publicBaseUrl, devMode, origins, seedAdmin, setupCode, setupCodeAt,
                 e.opt("KAKAO_APP_ID"), e.opt("KAKAO_ADMIN_KEY"), e.list("GOOGLE_CLIENT_IDS"), e.list("APPLE_CLIENT_IDS"),
                 portone, solapi, fcm, trustedProxy, rateAuth, rateUpload, rateGeneral, uploadQuota, openQuotes,
                 reportThreshold, threadsPerDay, reconcile, paymentDiff, android, appleTeamId, appleSignin,
@@ -181,7 +185,7 @@ public record Config(
     /** This config with another CORS and link-host list (domains startup adds the former domains). */
     public Config withAllowedOrigins(List<String> origins) {
         return new Config(databaseUrl, bind, jwtSecret, jwtPreviousSecret, otpPepper, dataKey, uploadDir, hostJobsDir, publicBaseUrl,
-                devMode, staffMfaRequired, List.copyOf(origins), seedAdmin, setupCode, setupCodeAt, kakaoAppId, kakaoAdminKey,
+                devMode, List.copyOf(origins), seedAdmin, setupCode, setupCodeAt, kakaoAppId, kakaoAdminKey,
                 googleClientIds, appleClientIds, portone, solapi, fcm, trustedProxy, rateAuthPerMin, rateUploadPerMin, rateGeneralPerMin,
                 uploadDailyQuota, maxOpenQuoteRequests, reviewReportThreshold, maxThreadsPerDay, reconcileIntervalSecs,
                 paymentDiffIntervalSecs, androidCertSha256, appleTeamId, appleSignin, uploadOrphanDays, db, metricsToken,
@@ -282,13 +286,6 @@ public record Config(
         } catch (UnknownHostException ex) {
             return Optional.empty();
         }
-    }
-
-    /** Staff second factors are on unless STAFF_MFA_REQUIRED=0/false, which only DEV_MODE allows. */
-    static boolean staffMfaRequiredFrom(String raw, boolean devMode) throws ConfigError {
-        boolean required = raw == null || (!raw.equals("0") && !raw.equals("false"));
-        if (!required && !devMode) throw ConfigError.invalid("STAFF_MFA_REQUIRED", "0 is only allowed with DEV_MODE=1");
-        return required;
     }
 
     /** Upper-cased `AA:BB:..` form, 32 hex pairs, as Android's assetlinks.json expects. */

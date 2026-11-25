@@ -30,6 +30,18 @@ public final class Sql {
         return db.sql(r.jdbc()).params(params);
     }
 
+    /** A jsonb parameter holding {@code value} in serde_json form (sqlx binds serde_json::Value as jsonb); null binds SQL NULL. */
+    public static org.postgresql.util.PGobject jsonb(Object value) {
+        org.postgresql.util.PGobject o = new org.postgresql.util.PGobject();
+        o.setType("jsonb");
+        try {
+            o.setValue(value == null ? null : SerdeJson.write(value)); // null is SQL NULL (Option::None), not JSON null
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        return o;
+    }
+
     public static Rewritten rewrite(String sql) { return CACHE.computeIfAbsent(sql, Sql::tokenize); }
 
     private static Rewritten tokenize(String sql) {

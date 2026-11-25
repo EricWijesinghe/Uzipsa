@@ -44,7 +44,9 @@ public class ApiErrorAdvice {
             headers.putAll(er.getHeaders());
             headers.remove(HttpHeaders.ALLOW);
             // An extractor rejection (Query/Json, raised as ResponseStatusException) carries no allow, except a body over the limit.
-            boolean extractor = e instanceof org.springframework.web.server.ResponseStatusException && er.getStatusCode().value() != 413;
+            // The router's 12 MiB layer is the exception: its 413 keeps allow. The extractor's own limit (Body.EXTRACTOR_LIMIT) does not.
+            boolean extractor = e instanceof org.springframework.web.server.ResponseStatusException rse
+                    && (er.getStatusCode().value() != 413 || Body.EXTRACTOR_LIMIT.equals(rse.getReason()));
             String allow = extractor ? null : routes.allow(req.getRequestURI());
             if (allow != null) headers.set("allow", allow);
             return ResponseEntity.status(er.getStatusCode()).headers(headers).build();

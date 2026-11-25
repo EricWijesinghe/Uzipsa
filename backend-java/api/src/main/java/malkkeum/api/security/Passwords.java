@@ -74,6 +74,21 @@ public final class Passwords {
         }
     }
 
+    /** hashPassword under the same cap as verifyPasswordBlocking. */
+    public static String hashPasswordBlocking(String password) {
+        try {
+            LIMIT.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw ApiError.internal("interrupted waiting for a password hash", e);
+        }
+        try {
+            return hashPassword(password);
+        } finally {
+            LIMIT.release();
+        }
+    }
+
     /** False for a wrong password and for any string password-hash or argon2 would refuse to parse. */
     public static boolean verifyPassword(String password, String phc) {
         Optional<Parsed> p = parse(phc);

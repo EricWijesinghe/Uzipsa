@@ -13,6 +13,11 @@ import malkkeum.api.core.Config;
 import malkkeum.api.core.Db;
 import malkkeum.api.migrate.SqlxMigrator;
 import malkkeum.api.routes.Domains;
+import malkkeum.api.security.Owner;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
@@ -37,10 +42,11 @@ public final class Main {
         switch (first) {
             case "--health" -> System.exit(probe("/health"));
             case "--ready" -> System.exit(probe("/ready"));
+            case "owner-reset" -> System.exit(ownerReset());
             default -> { }
         }
-        // shortcut: keys-open, backup-*, demo and owner-reset are not ported yet (phases 6 and 8); they fail loudly.
-        if (first.equals("keys-open") || first.startsWith("backup-") || first.equals("demo") || first.equals("owner-reset")) {
+        // shortcut: keys-open, backup-* and demo are not ported yet (phases 6 and 8); they fail loudly.
+        if (first.equals("keys-open") || first.startsWith("backup-") || first.equals("demo")) {
             System.err.println(first + ": not available in this build yet");
             System.exit(1);
         }
@@ -52,6 +58,37 @@ public final class Main {
             log.error("fatal error={}", oneLine(e));
             System.exit(1);
         }
+    }
+
+    /**
+     * {@code api owner-reset}: prints a one-time password reset code for the current owner. rust: owner.rs::reset_cli
+     * (config, then a small pool, then migrations, then the code). There is no HTTP path that issues a code.
+     */
+    static int ownerReset() {
+        Config cfg;
+        try {
+            cfg = Config.fromEnv();
+        } catch (Exception e) {
+            return cliFail("config: " + oneLine(e));
+        }
+        try (Connection c = Db.connect(Db.migrationTarget(cfg.databaseUrl(), cfg.db()))) {
+            try {
+                SqlxMigrator.run(c, SqlxMigrator.embedded());
+            } catch (Exception e) {
+                return cliFail("migrate: " + oneLine(e));
+            }
+        } catch (Exception e) {
+            return cliFail("database: " + oneLine(e));
+        }
+        Db.Target t = Db.target(cfg.databaseUrl(), cfg.db());
+        DriverManagerDataSource ds = new DriverManagerDataSource(t.jdbcUrl());
+        ds.setConnectionProperties(t.props());
+        return Owner.resetCli(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), System.out, System.err);
+    }
+
+    private static int cliFail(String msg) {
+        System.err.println("error: " + msg);
+        return 1;
     }
 
     /** Container probe: GET 127.0.0.1:<port of BIND_ADDR><path>, exit 0 on 2xx. The image's sh wrapper probes without a JVM. */

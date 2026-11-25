@@ -4551,5 +4551,197 @@
       ],
       "kind": "member"
     }
+  ],
+  "otp_keys": [
+    {
+      "ip": "1.2.3.4",
+      "ip_key": "otp_ip:1.2.3.4",
+      "net_key": "otp_net:1.2.3.0/24"
+    },
+    {
+      "ip": "0.0.0.0",
+      "ip_key": "otp_ip:0.0.0.0",
+      "net_key": "otp_net:0.0.0.0/24"
+    },
+    {
+      "ip": "255.255.255.255",
+      "ip_key": "otp_ip:255.255.255.255",
+      "net_key": "otp_net:255.255.255.0/24"
+    },
+    {
+      "ip": "::",
+      "ip_key": "otp_ip:::",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::1",
+      "ip_key": "otp_ip:::1",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::1",
+      "ip_key": "otp_ip:::1",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::ffff:1.2.3.4",
+      "ip_key": "otp_ip:1.2.3.4",
+      "net_key": "otp_net:1.2.3.0/24"
+    },
+    {
+      "ip": "::ffff:1.2.3.4",
+      "ip_key": "otp_ip:1.2.3.4",
+      "net_key": "otp_net:1.2.3.0/24"
+    },
+    {
+      "ip": "::102:304",
+      "ip_key": "otp_ip:::102:304",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "2001:db8::1",
+      "ip_key": "otp_ip:2001:db8::1",
+      "net_key": "otp_net:2001:db8:0:0::/64"
+    },
+    {
+      "ip": "2001:db8::1",
+      "ip_key": "otp_ip:2001:db8::1",
+      "net_key": "otp_net:2001:db8:0:0::/64"
+    },
+    {
+      "ip": "2001:db8::1",
+      "ip_key": "otp_ip:2001:db8::1",
+      "net_key": "otp_net:2001:db8:0:0::/64"
+    },
+    {
+      "ip": "2001:db8::1:0:0:1",
+      "ip_key": "otp_ip:2001:db8::1:0:0:1",
+      "net_key": "otp_net:2001:db8:0:0::/64"
+    },
+    {
+      "ip": "2001:db8:0:1:1:1:1:1",
+      "ip_key": "otp_ip:2001:db8:0:1:1:1:1:1",
+      "net_key": "otp_net:2001:db8:0:1::/64"
+    },
+    {
+      "ip": "2001:0:0:1::1",
+      "ip_key": "otp_ip:2001:0:0:1::1",
+      "net_key": "otp_net:2001:0:0:1::/64"
+    },
+    {
+      "ip": "::ffff:127.0.0.1",
+      "ip_key": "otp_ip:127.0.0.1",
+      "net_key": "otp_net:127.0.0.0/24"
+    },
+    {
+      "ip": "1::",
+      "ip_key": "otp_ip:1::",
+      "net_key": "otp_net:1:0:0:0::/64"
+    },
+    {
+      "ip": "1:2:3:4:5:6:7:0",
+      "ip_key": "otp_ip:1:2:3:4:5:6:7:0",
+      "net_key": "otp_net:1:2:3:4::/64"
+    },
+    {
+      "ip": "0:2:3:4:5:6:7:8",
+      "ip_key": "otp_ip:0:2:3:4:5:6:7:8",
+      "net_key": "otp_net:0:2:3:4::/64"
+    },
+    {
+      "ip": "1:2:3:4:5:6:7:8",
+      "ip_key": "otp_ip:1:2:3:4:5:6:7:8",
+      "net_key": "otp_net:1:2:3:4::/64"
+    },
+    {
+      "ip": "64:ff9b::102:304",
+      "ip_key": "otp_ip:64:ff9b::102:304",
+      "net_key": "otp_net:64:ff9b:0:0::/64"
+    },
+    {
+      "ip": "::ffff:ffff:102:304",
+      "ip_key": "otp_ip:::ffff:ffff:102:304",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "1:2:3:4:5:6:102:304",
+      "ip_key": "otp_ip:1:2:3:4:5:6:102:304",
+      "net_key": "otp_net:1:2:3:4::/64"
+    },
+    {
+      "ip": "::1",
+      "ip_key": "otp_ip:::1",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::ffff:0:102:304",
+      "ip_key": "otp_ip:::ffff:0:102:304",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::ffff:1.2.3.4",
+      "ip_key": "otp_ip:1.2.3.4",
+      "net_key": "otp_net:1.2.3.0/24"
+    },
+    {
+      "ip": "1:2:3:4:5:6:0:8",
+      "ip_key": "otp_ip:1:2:3:4:5:6:0:8",
+      "net_key": "otp_net:1:2:3:4::/64"
+    },
+    {
+      "ip": "1::",
+      "ip_key": "otp_ip:1::",
+      "net_key": "otp_net:1:0:0:0::/64"
+    },
+    {
+      "ip": "::",
+      "ip_key": "otp_ip:::",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::ffff:0.0.0.0",
+      "ip_key": "otp_ip:0.0.0.0",
+      "net_key": "otp_net:0.0.0.0/24"
+    },
+    {
+      "ip": "::ffff:abcd",
+      "ip_key": "otp_ip:::ffff:abcd",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "abcd::ef01:2345",
+      "ip_key": "otp_ip:abcd::ef01:2345",
+      "net_key": "otp_net:abcd:0:0:0::/64"
+    },
+    {
+      "ip": "abcd:ef01::",
+      "ip_key": "otp_ip:abcd:ef01::",
+      "net_key": "otp_net:abcd:ef01:0:0::/64"
+    },
+    {
+      "ip": "::fffe:102:304",
+      "ip_key": "otp_ip:::fffe:102:304",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "::ffff:1.2.3.4",
+      "ip_key": "otp_ip:1.2.3.4",
+      "net_key": "otp_net:1.2.3.0/24"
+    },
+    {
+      "ip": "::1:0:0:0",
+      "ip_key": "otp_ip:::1:0:0:0",
+      "net_key": "otp_net:0:0:0:0::/64"
+    },
+    {
+      "ip": "1:0:0:2::3",
+      "ip_key": "otp_ip:1:0:0:2::3",
+      "net_key": "otp_net:1:0:0:2::/64"
+    },
+    {
+      "ip": "1::2:0:0:3",
+      "ip_key": "otp_ip:1::2:0:0:3",
+      "net_key": "otp_net:1:0:0:0::/64"
+    }
   ]
 }

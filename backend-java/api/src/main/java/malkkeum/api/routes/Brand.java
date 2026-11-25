@@ -87,6 +87,18 @@ public class Brand {
     /** rust: setup.rs::brand_name — the Korean name. */
     public static String brandName(JdbcClient db) { return nameFor(Business.value(db), "ko"); }
 
+    /** rust: brand.rs::short_brand — the SMS prefix; a failed lookup uses the default brand. */
+    public static String shortBrand(JdbcClient db) {
+        Object b;
+        try {
+            b = Business.value(db);
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(Brand.class).warn("brand lookup failed; using default brand: {}", e.toString());
+            b = new java.util.TreeMap<String, Object>();
+        }
+        return shortOf(b);
+    }
+
     /** `GET /v1/brand`: the stored profile, its version and public assets. rust: brand.rs::get_brand. */
     @GetMapping("/v1/brand")
     public ResponseEntity<byte[]> getBrand() {

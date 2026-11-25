@@ -1,5 +1,6 @@
 package malkkeum.api.core;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,12 +48,17 @@ class ConfigTest {
     }
 
     @Test
-    void staffSecondFactorCannotBeSwitchedOffOutsideDevMode() throws Exception {
-        assertTrue(Config.staffMfaRequiredFrom(null, false));
-        assertTrue(Config.staffMfaRequiredFrom("1", false));
-        assertFalse(Config.staffMfaRequiredFrom("0", true));
-        assertThrows(Config.ConfigError.class, () -> Config.staffMfaRequiredFrom("0", false));
-        assertThrows(Config.ConfigError.class, () -> Config.staffMfaRequiredFrom("false", false));
+    void anOldStaffMfaSwitchIsIgnoredAndOtpKeysPutThePepperFirst() throws Exception {
+        Map<String, String> env = base();
+        env.put("STAFF_MFA_REQUIRED", "0"); // installs whose .env still sets it keep booting, even outside dev mode
+        Config c = load(env);
+        assertEquals(1, c.otpKeys().size());
+        assertArrayEquals(c.jwtSecret(), c.otpKey(), "without a pepper the JWT secret is the key");
+        env.put("OTP_PEPPER", "otp-pepper-otp-pepper-otp-pepper-0000");
+        Config p = load(env);
+        assertArrayEquals("otp-pepper-otp-pepper-otp-pepper-0000".getBytes(java.nio.charset.StandardCharsets.UTF_8), p.otpKey());
+        assertEquals(2, p.otpKeys().size());
+        assertArrayEquals(p.jwtSecret(), p.otpKeys().get(1), "codes hashed before the pepper still verify");
     }
 
     @Test
@@ -70,7 +76,6 @@ class ConfigTest {
         assertEquals(8080, c.bind().getPort());
         assertEquals("http://127.0.0.1:8080", c.publicBaseUrl());
         assertFalse(c.devMode());
-        assertTrue(c.staffMfaRequired());
         assertEquals(20, c.rateAuthPerMin());
         assertEquals(300, c.rateGeneralPerMin());
         assertEquals(60, c.reconcileIntervalSecs());

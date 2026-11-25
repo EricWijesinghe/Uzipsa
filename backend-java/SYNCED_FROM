@@ -26,3 +26,19 @@ contract suite (ParityTest public surface, 143 cases) showed no diffs. Review fi
 domains.rs::startup read half (former domains join ALLOWED_ORIGINS), serde_json body rules in core/Body.java, sign_json
 holding only JSON; rerun with both servers on RATE_GENERAL_PER_MIN=100000: ParityTest 186 cases (phase 0 + public surface
 with the body-rule and former-domain Host/Origin cases), no diffs.
+Phase 4 (auth, no two-factor): G:/Uzipsa-2fa backend/ at 762b53a4b08ddccf3f0ccfe8dc44fbc0a907d270 (branch no-2fa: AI removal
+7240db1a, then 2FA removal 2330e90f, 71d26ba9, 762b53a4), clean tree. Files: routes/auth.rs, routes/staff_stepup.rs,
+routes/owner.rs, routes/staff_sms.rs, routes/admin_content.rs (list_staff, create_staff, set_staff_active), routes/setup.rs
+(create_admin and the review-code helpers), owner.rs (gate, notify, end_sessions_tx, codes, reset_cli), auth.rs
+(step-up token, extractors), realtime_ticket.rs (issue route), privacy.rs (signup consents, apple_notification except the
+deletions), acquisition.rs::clean, providers/social.rs, providers/apple.rs (client secret, code exchange, notifications),
+providers/sms.rs + providers.rs::send_sms, sms_outbox.rs (retry_once, enqueue), ops.rs (auth_abuse, record), config.rs
+(STAFF_MFA_REQUIRED gone, otp_key/otp_keys), integrations.rs (solapi and Apple key kept as configs), crypto.rs (no
+staff.totp_secret label). The phase 1 TOTP, MFA-token and recovery-code code is removed to match: totp.rs is gone on
+this branch. Vectors in api/src/test/resources/vectors were regenerated from 762b53a4 (parity/vectors-rs built against
+G:/Uzipsa-2fa/backend/crates/api; step-up tokens replace MFA tokens, totp.json dropped, OTP budget keys added to
+net.json); `uzipsa-vectors check` accepts the Java-made access and step-up tokens, Argon2 hashes, ciphertexts and codes.
+Phases 1-3 above stay as ported from 3629fa9b + the AI removal; none of the phase 3 files changed in 2330e90f..762b53a4.
+Contract run: the Rust api built from 762b53a4 and this Java build (-PrustBackend=G:/Uzipsa-2fa/backend) on one scratch
+database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY: the ported auth suites green on both servers; AuthParityTest,
+CrossServerAuthTest and the earlier ParityTest cases show no diffs except GET /v1/payments/methods (dev mode, Toss only).

@@ -32,28 +32,29 @@ class ExportForRustTest {
                         "sub", id.toString(), "role", role.asStr(), "ep", (long) ep));
             }
         }
-        UUID staff = UUID.randomUUID();
-        List<Object> mfa = List.of(Map.of("keys", List.of(Codec.hex(cur)), "token", Auth.issueMfa(cur, staff), "sub", staff.toString()));
+        List<Object> stepup = new ArrayList<>();
+        for (int epoch : new int[] {0, 7, -2, Integer.MAX_VALUE}) {
+            UUID staff = UUID.randomUUID();
+            for (byte[] signer : List.of(cur, prev)) {
+                stepup.add(Map.of("keys", List.of(Codec.hex(cur), Codec.hex(prev)), "token", Auth.issueStepup(signer, staff, epoch),
+                        "sub", staff.toString(), "ep", (long) epoch));
+            }
+        }
         List<Object> argon = new ArrayList<>();
         for (String pw : List.of("correct horse battery", "", "한글 비밀번호입니다 1234")) argon.add(Map.of("password", pw, "phc", Passwords.hashPassword(pw)));
         List<Object> field = new ArrayList<>();
         byte[] key = Codec.random(32);
-        for (String aad : List.of(Crypto.Aad.PAYOUT_ACCOUNT, Crypto.Aad.STAFF_TOTP, Crypto.Aad.BILLING_KEY)) {
+        for (String aad : List.of(Crypto.Aad.PAYOUT_ACCOUNT, Crypto.Aad.SOCIAL_TOKEN, Crypto.Aad.BILLING_KEY)) {
             for (String pt : List.of("", "110-123-456789", "한글 출입번호 #1234 🔑")) {
                 field.add(Map.of("key", Codec.hex(key), "aad", aad, "plaintext", pt, "encoded", Crypto.encrypt(key, aad, pt)));
             }
-        }
-        List<Object> secrets = new ArrayList<>();
-        for (int n = 0; n <= 21; n++) {
-            byte[] b = Codec.random(n);
-            secrets.add(Map.of("bytes", Codec.hex(b), "base32", Totp.encodeSecret(b)));
         }
         List<Object> codes = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             String c = Owner.newCode();
             codes.add(Map.of("code", c, "hash", Owner.codeHash(c)));
         }
-        Map<String, Object> doc = new TreeMap<>(Map.of("jwt_access", access, "jwt_mfa", mfa, "argon2", argon, "field", field, "totp_secret", secrets, "codes", codes));
+        Map<String, Object> doc = new TreeMap<>(Map.of("jwt_access", access, "jwt_stepup", stepup, "argon2", argon, "field", field, "codes", codes));
         Files.writeString(Path.of(out), SerdeJson.write(doc));
     }
 }

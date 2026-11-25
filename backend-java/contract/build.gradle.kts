@@ -3,17 +3,23 @@
 //   CONTRACT_REFERENCE_URL  optional second server; ParityTest then diffs the two response by response
 //   CONTRACT_ALLOWED_ORIGIN optional origin that is in the server's ALLOWED_ORIGINS
 //   CONTRACT_ADMIN_TOKEN    optional staff-admin bearer valid on both servers (adds the admin-only cases)
+//   CONTRACT_DATABASE_URL   optional postgres:// URL of the server's database (both servers' when diffing). Adds the
+//                           auth suites (the Rust integration tests, ported); they WIPE the account tables before
+//                           each test, so point it only at a scratch database.
+//   CONTRACT_JWT_SECRET     the servers' JWT_SECRET (the auth suites mint tokens as the Rust tests do)
 dependencies {
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.jackson.databind)
+    testImplementation(libs.postgresql)
+    testImplementation(libs.bcprov)
     testRuntimeOnly(libs.junit.launcher)
 }
 
 tasks.test {
     val base = System.getenv("CONTRACT_BASE_URL")
     onlyIf("CONTRACT_BASE_URL is set") { !base.isNullOrBlank() }
-    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN").forEach { k ->
+    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN", "CONTRACT_DATABASE_URL", "CONTRACT_JWT_SECRET").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
     // The former-domain cases send their own Host header, which the JDK client refuses by default.

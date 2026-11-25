@@ -40,9 +40,11 @@ class AuthTest {
             byte[] secret = Vectors.hex(v.get("secret"));
             UUID sub = UUID.fromString(p.get("sub").stringValue());
             long iat = p.get("iat").longValue();
-            if (Vectors.str(v, "kind").equals("mfa")) {
-                assertEquals(token, Auth.issueMfaAt(secret, sub, iat));
-                assertEquals(sub, Auth.verifyMfaAt(List.of(secret), token, iat));
+            if (Vectors.str(v, "kind").equals("stepup")) {
+                int ep = v.get("ep").intValue();
+                assertEquals(token, Auth.issueStepupAt(secret, sub, ep, iat));
+                assertEquals(new Auth.StepUp(sub, ep), Auth.verifyStepupAt(List.of(secret), token, iat));
+                assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(secret), token, iat), "a step-up token is not an access token");
             } else {
                 Auth.Role role = Auth.Role.parse(Vectors.str(v, "role")).orElseThrow();
                 int ep = v.get("ep").intValue();
@@ -72,18 +74,22 @@ class AuthTest {
     }
 
     @Test
-    void mfaVerdictsMatchRust() {
-        for (JsonNode v : Vectors.list(JWT.get("mfa"))) {
+    void stepUpVerdictsMatchRust() {
+        for (JsonNode v : Vectors.list(JWT.get("stepup"))) {
             List<byte[]> keys = Vectors.keys(v.get("keys"));
             String token = Vectors.str(v, "token");
-            Optional<String> want = Vectors.opt(v.get("result"));
-            Optional<String> got;
+            JsonNode want = v.get("result");
+            // Tokens the generator issued live five minutes from generation time: check those at their own iat.
+            long now = Vectors.str(v, "name").startsWith("issued") ? payload(token).get("iat").longValue() : NOW;
+            Auth.StepUp got;
             try {
-                got = Optional.of(Auth.verifyMfaAt(keys, token, NOW).toString());
+                got = Auth.verifyStepupAt(keys, token, now);
             } catch (ApiError e) {
-                got = Optional.empty();
+                assertEquals(401, e.status());
+                got = null;
             }
-            assertEquals(want, got, Vectors.str(v, "name"));
+            Auth.StepUp expected = want.isNull() ? null : new Auth.StepUp(UUID.fromString(Vectors.str(want, "sub")), want.get("ep").intValue());
+            assertEquals(expected, got, Vectors.str(v, "name"));
         }
     }
 
@@ -97,10 +103,13 @@ class AuthTest {
         long exp = NOW + Auth.ACCESS_TTL_MIN * 60;
         assertEquals(Auth.Role.PRO, Auth.decodeClaims(List.of(NEW), t, exp + Auth.CLOCK_SKEW_SECS).caller().role(), "expired within clock skew");
         assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(NEW), t, exp + Auth.CLOCK_SKEW_SECS + 1), "expired beyond skew");
-        String mfa = Auth.issueMfaAt(NEW, id, NOW);
-        assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(NEW), mfa, NOW), "an MFA token is not an access token");
-        assertThrows(ApiError.class, () -> Auth.verifyMfaAt(List.of(NEW), t, NOW), "an access token is not an MFA token");
-        assertThrows(ApiError.class, () -> Auth.verifyMfaAt(List.of(NEW), mfa, NOW + Auth.MFA_TTL_MIN * 60 + 31));
+        String step = Auth.issueStepupAt(NEW, id, 3, NOW);
+        assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(NEW), step, NOW), "a step-up token is not an access token");
+        assertThrows(ApiError.class, () -> Auth.verifyStepupAt(List.of(NEW), t, NOW), "an access token is not a step-up token");
+        long stepExp = NOW + Auth.STEPUP_TTL_MIN * 60;
+        assertEquals(new Auth.StepUp(id, 3), Auth.verifyStepupAt(List.of(NEW), step, stepExp + Auth.CLOCK_SKEW_SECS), "within skew");
+        assertThrows(ApiError.class, () -> Auth.verifyStepupAt(List.of(NEW), step, stepExp + Auth.CLOCK_SKEW_SECS + 1), "five minutes, never renewed");
+        assertEquals(new Auth.StepUp(id, 3), Auth.verifyStepupAt(List.of(NEW, OLD), Auth.issueStepupAt(OLD, id, 3, NOW), NOW), "previous key during rotation");
         assertTrue(Auth.verifyAccess(List.of(NEW), Auth.issueAccess(NEW, id, Auth.Role.MEMBER)).role() == Auth.Role.MEMBER);
     }
 

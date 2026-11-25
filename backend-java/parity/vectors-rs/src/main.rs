@@ -5,7 +5,7 @@ use aes_gcm::{
     Aes256Gcm, Key, Nonce,
     aead::{Aead, Payload},
 };
-use api::{auth, crypto, lockout, owner, ratelimit, routes::uploads, totp};
+use api::{auth, crypto, lockout, owner, ratelimit, routes::uploads};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -52,18 +52,16 @@ fn gen_all(dir: &str) {
     write(dir, "argon2", argon2_vectors());
     write(dir, "jwt", jwt_vectors());
     write(dir, "auth", auth_vectors());
-    write(dir, "totp", totp_vectors());
     write(dir, "uploads", upload_vectors());
     write(dir, "net", net_vectors());
 }
 
 // ---------------------------------------------------------------- field encryption and digests
 
-const LABELS: [&str; 9] = [
+const LABELS: [&str; 8] = [
     crypto::aad::PAYOUT_ACCOUNT,
     crypto::aad::RECEIPT_IDENTITY,
     crypto::aad::ACCESS_CODE,
-    crypto::aad::STAFF_TOTP,
     crypto::aad::SOCIAL_TOKEN,
     crypto::aad::INTEGRATION,
     crypto::aad::BILLING_KEY,
@@ -356,7 +354,7 @@ fn jwt_vectors() -> Value {
         bad_bits.push(alphabet.as_bytes()[idx ^ 1] as char);
     }
     let segs: Vec<&str> = valid.split('.').collect();
-    let mfa_claims = format!(r#"{{"sub":"{sub}","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-mfa"}}"#);
+    let step_claims = format!(r#"{{"sub":"{sub}","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-stepup","ep":4}}"#);
     let q = claims(r#""x":"???""#); // its base64url form carries '_'
     let q_token = raw_token(&h, &q, NEW);
     let q_std = {
@@ -386,7 +384,7 @@ fn jwt_vectors() -> Value {
         ("iss array", vec![NEW], raw_token(&h, &with("iss", r#"["malkkeum-api"]"#), NEW)),
         ("wrong aud", vec![NEW], raw_token(&h, &with("aud", r#""other-svc""#), NEW)),
         ("aud array", vec![NEW], raw_token(&h, &with("aud", r#"["malkkeum-api"]"#), NEW)),
-        ("mfa aud", vec![NEW], raw_token(&h, &with("aud", r#""malkkeum-mfa""#), NEW)),
+        ("stepup aud", vec![NEW], raw_token(&h, &with("aud", r#""malkkeum-stepup""#), NEW)),
         ("expired", vec![NEW], raw_token(&h, &with("exp", "1000"), NEW)),
         ("exp negative", vec![NEW], raw_token(&h, &with("exp", "-5"), NEW)),
         ("exp float", vec![NEW], raw_token(&h, &with("exp", "4102444800.0"), NEW)),
@@ -435,8 +433,8 @@ fn jwt_vectors() -> Value {
         ("two segments", vec![NEW], format!("{}.{}", segs[0], segs[1])),
         ("four segments", vec![NEW], format!("{valid}.x")),
         ("empty", vec![NEW], String::new()),
-        ("mfa token as access", vec![NEW], raw_token(&h, &mfa_claims, NEW)),
-        ("issued mfa as access", vec![NEW], auth::issue_mfa(NEW, Uuid::parse_str(sub).expect("uuid")).expect("mfa")),
+        ("stepup token as access", vec![NEW], raw_token(&h, &step_claims, NEW)),
+        ("issued stepup as access", vec![NEW], auth::issue_stepup(NEW, Uuid::parse_str(sub).expect("uuid"), 4).expect("stepup")),
     ];
     let access: Vec<Value> = cases
         .iter()
@@ -445,21 +443,48 @@ fn jwt_vectors() -> Value {
             json!({"name": name, "keys": keys_hex, "token": token, "result": access_result(keys, token)})
         })
         .collect();
-    let mfa_cases: Vec<(&str, Vec<&[u8]>, String)> = vec![
-        ("mfa valid", vec![NEW], raw_token(&h, &mfa_claims, NEW)),
-        ("mfa previous key", vec![NEW, OLD], raw_token(&hdr(&kid_old), &mfa_claims, OLD)),
-        ("mfa with role", vec![NEW], raw_token(&h, &mfa_claims.replace("\"exp\"", "\"role\":\"pro\",\"exp\""), NEW)),
-        ("mfa no kid", vec![NEW], raw_token(r#"{"alg":"HS256"}"#, &mfa_claims, NEW)),
-        ("access token as mfa", vec![NEW], valid.clone()),
-        ("mfa expired", vec![NEW], raw_token(&h, &mfa_claims.replace(&FAR.to_string(), "1000"), NEW)),
-        ("mfa sub invalid", vec![NEW], raw_token(&h, &mfa_claims.replace(sub, "nope"), NEW)),
-        ("mfa iat missing", vec![NEW], raw_token(&h, &mfa_claims.replace(",\"iat\":1700000000", ""), NEW)),
+    let sc = |from: &str, to: &str| step_claims.replace(from, to);
+    let step_cases: Vec<(&str, Vec<&[u8]>, String)> = vec![
+        ("stepup valid", vec![NEW], raw_token(&h, &step_claims, NEW)),
+        ("stepup previous key", vec![NEW, OLD], raw_token(&hdr(&kid_old), &step_claims, OLD)),
+        ("stepup previous key after rotation", vec![NEW], raw_token(&hdr(&kid_old), &step_claims, OLD)),
+        ("stepup with role", vec![NEW], raw_token(&h, &sc("\"exp\"", "\"role\":\"staff_admin\",\"exp\""), NEW)),
+        ("stepup no kid", vec![NEW], raw_token(r#"{"alg":"HS256"}"#, &step_claims, NEW)),
+        ("access token as stepup", vec![NEW], valid.clone()),
+        ("staff access token as stepup", vec![NEW], raw_token(&h, &with("role", r#""staff_admin""#), NEW)),
+        ("stepup wrong iss", vec![NEW], raw_token(&h, &sc("\"iss\":\"malkkeum-api\"", "\"iss\":\"evil\""), NEW)),
+        ("stepup aud api", vec![NEW], raw_token(&h, &sc("malkkeum-stepup", "malkkeum-api"), NEW)),
+        ("stepup old mfa aud", vec![NEW], raw_token(&h, &sc("malkkeum-stepup", "malkkeum-mfa"), NEW)),
+        ("stepup aud array", vec![NEW], raw_token(&h, &sc("\"malkkeum-stepup\"", "[\"malkkeum-stepup\"]"), NEW)),
+        ("stepup expired", vec![NEW], raw_token(&h, &sc(&FAR.to_string(), "1000"), NEW)),
+        ("stepup sub invalid", vec![NEW], raw_token(&h, &sc(sub, "nope"), NEW)),
+        ("stepup sub missing", vec![NEW], raw_token(&h, &sc(&format!(r#""sub":"{sub}","#), ""), NEW)),
+        ("stepup sub simple form", vec![NEW], raw_token(&h, &sc(sub, &sub.replace('-', "")), NEW)),
+        ("stepup iat missing", vec![NEW], raw_token(&h, &sc(",\"iat\":1700000000", ""), NEW)),
+        ("stepup iat float", vec![NEW], raw_token(&h, &sc("\"iat\":1700000000", "\"iat\":1.5"), NEW)),
+        ("stepup ep missing", vec![NEW], raw_token(&h, &sc(",\"ep\":4", ""), NEW)),
+        ("stepup ep null", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":null"), NEW)),
+        ("stepup ep negative", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":-3"), NEW)),
+        ("stepup ep overflow", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":2147483648"), NEW)),
+        ("stepup ep float", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":4.0"), NEW)),
+        ("stepup ep string", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":\"4\""), NEW)),
+        ("stepup exp float", vec![NEW], raw_token(&h, &sc(&FAR.to_string(), "4102444800.0"), NEW)),
+        ("stepup extra claim", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":4,\"x\":[1]"), NEW)),
+        ("stepup duplicate ep", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":4,\"ep\":5"), NEW)),
+        ("stepup tampered", vec![NEW], {
+            let mut t = raw_token(&h, &step_claims, NEW);
+            let last = t.pop().expect("char");
+            t.push(if last == 'A' { 'B' } else { 'A' });
+            t
+        }),
+        ("issued stepup", vec![NEW], auth::issue_stepup(NEW, Uuid::parse_str(sub).expect("uuid"), 9).expect("stepup")),
+        ("issued access as stepup", vec![NEW], auth::issue_access_epoch(NEW, Uuid::parse_str(sub).expect("uuid"), auth::Role::StaffAdmin, 9).expect("access")),
     ];
-    let mfa: Vec<Value> = mfa_cases
+    let stepup: Vec<Value> = step_cases
         .iter()
         .map(|(name, keys, token)| {
             let keys_hex: Vec<String> = keys.iter().map(|k| hex::encode(k)).collect();
-            let result = auth::verify_mfa(keys, token).ok().map(|u| u.to_string());
+            let result = auth::verify_stepup(keys, token).ok().map(|(u, ep)| json!({"sub": u.to_string(), "ep": ep}));
             json!({"name": name, "keys": keys_hex, "token": token, "result": result})
         })
         .collect();
@@ -472,12 +497,12 @@ fn jwt_vectors() -> Value {
     let plain = auth::issue_access(b"jwt-secret-for-tests-0000000000000000", Uuid::now_v7(), auth::Role::Pro).expect("issue");
     issued.push(json!({"kind": "access", "secret": hex::encode(b"jwt-secret-for-tests-0000000000000000"), "role": "pro", "ep": 0, "token": plain}));
     let id = Uuid::now_v7();
-    issued.push(json!({"kind": "mfa", "secret": hex::encode(NEW), "sub": id.to_string(), "token": auth::issue_mfa(NEW, id).expect("mfa")}));
+    issued.push(json!({"kind": "stepup", "secret": hex::encode(NEW), "sub": id.to_string(), "ep": 6, "token": auth::issue_stepup(NEW, id, 6).expect("stepup")}));
     let kids: Vec<Value> = [&b"jwt-secret-for-tests-0000000000000000"[..], NEW, OLD, "비밀키-비밀키-비밀키-비밀키-비밀키".as_bytes()]
         .iter()
         .map(|s| json!({"secret": hex::encode(s), "kid": auth::key_id(s)}))
         .collect();
-    json!({"kids": kids, "issued": issued, "access": access, "mfa": mfa})
+    json!({"kids": kids, "issued": issued, "access": access, "stepup": stepup})
 }
 
 // ---------------------------------------------------------------- hashes, OTP, phone, password policy, owner codes
@@ -549,85 +574,6 @@ fn auth_vectors() -> Value {
         .collect();
     json!({"sha256": sha, "refresh": refresh, "otp_hash": otp, "phones": phones, "mask_name": names,
         "password_policy": policy, "owner_codes": codes, "code_normalize": normalize, "mask_phone": masks})
-}
-
-// ---------------------------------------------------------------- TOTP
-
-fn totp_vectors() -> Value {
-    let seed = b"12345678901234567890".to_vec();
-    let secrets: Vec<Vec<u8>> = vec![seed.clone(), (0..20).collect(), vec![0xff; 20], vec![1, 2, 3], (0..64).collect(), (0..100).collect()];
-    let mut codes = vec![];
-    for s in &secrets {
-        for c in [0u64, 1, 37037036, 66666666, 41152263, 1 << 32, u64::MAX] {
-            codes.push(json!({"secret": hex::encode(s), "counter": c.to_string(), "code": totp::code_at(s, c)}));
-        }
-    }
-    let code = |s: &[u8], step: i64| format!("{:06}", totp::code_at(s, step as u64));
-    let mut verify = vec![];
-    let now = 1_800_000_015i64;
-    let cur = now / 30;
-    let s = &seed;
-    let cases: Vec<(&str, String, i64, Option<i64>)> = vec![
-        ("current", code(s, cur), now, None),
-        ("previous", code(s, cur - 1), now, None),
-        ("next", code(s, cur + 1), now, None),
-        ("two back", code(s, cur - 2), now, None),
-        ("two ahead", code(s, cur + 2), now, None),
-        ("current after last", code(s, cur), now, Some(cur - 1)),
-        ("current replay", code(s, cur), now, Some(cur)),
-        ("next after current", code(s, cur + 1), now, Some(cur)),
-        ("previous after current", code(s, cur - 1), now, Some(cur)),
-        ("boundary start", code(s, cur), cur * 30, None),
-        ("boundary end", code(s, cur), cur * 30 + 29, None),
-        ("rfc t59", "287082".into(), 59, None),
-        ("step zero", code(s, 0), 0, None),
-        ("negative now", code(s, 0), -1, None),
-        ("negative far", code(s, 0), -60, None),
-        ("empty", String::new(), now, None),
-        ("five digits", "12345".into(), now, None),
-        ("seven digits", "1234567".into(), now, None),
-        ("letter", "28708a".into(), 59, None),
-        ("leading space", " 287082".into(), 59, None),
-        ("fullwidth", "２８７０８２".into(), 59, None),
-        ("arabic digits", "٢٨٧٠٨٢".into(), 59, None),
-    ];
-    for (name, c, n, last) in cases {
-        verify.push(json!({"name": name, "secret": hex::encode(s), "code": c, "now": n, "last_step": last, "result": totp::verify(s, &c, n, last)}));
-    }
-    let b32: Vec<Value> = (0..=21usize)
-        .map(|n| {
-            let bytes: Vec<u8> = (0..n).map(|i| (i * 37 + 11) as u8).collect();
-            json!({"bytes": hex::encode(&bytes), "base32": totp::encode_secret(&bytes)})
-        })
-        .collect();
-    let good = totp::encode_secret(&seed);
-    let mut bad_bits = totp::encode_secret(&[0xff]); // 2 chars, the second carries 2 unused bits
-    bad_bits.pop();
-    bad_bits.push('7');
-    let decode: Vec<Value> = [
-        good.clone(),
-        good.to_lowercase(),
-        format!("{good}===="),
-        "MZXW6===".into(),
-        "MZXW6".into(),
-        "A".into(),
-        "AAA".into(),
-        "AAAAAA".into(),
-        "AB".into(),
-        bad_bits,
-        "MZXW6YQ1".into(),
-        "MZXW 6YQ".into(),
-        String::new(),
-        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into(),
-    ]
-    .iter()
-    .map(|t| json!({"input": t, "result": totp::decode_secret(t).map(hex::encode)}))
-    .collect();
-    let uris: Vec<Value> = [("Dahae", "a@b.kr"), ("다해 staff", "owner+1@example.com"), ("A B/C?D", "~x._-y"), ("", "")]
-        .iter()
-        .map(|(i, a)| json!({"issuer": i, "account": a, "secret": hex::encode(&seed), "uri": totp::otpauth_uri(i, a, &seed)}))
-        .collect();
-    json!({"codes": codes, "verify": verify, "base32": b32, "decode": decode, "otpauth": uris})
 }
 
 // ---------------------------------------------------------------- signed file URLs
@@ -779,7 +725,17 @@ fn net_vectors() -> Value {
             backoff.push(json!({"fails": fails, "free": free, "secs": lockout::backoff(fails, free).as_secs()}));
         }
     }
-    json!({"ips": ips, "forwarded": fwd, "client_ip": client, "buckets": buckets, "lockout_keys": keys, "backoff": backoff})
+    // The sign-in code budget keys (routes/auth.rs::otp_network_admit): the canonical address and its network.
+    let otp_keys: Vec<Value> = inputs
+        .iter()
+        .filter_map(|s| s.parse::<IpAddr>().ok())
+        .map(|ip| {
+            let c = ip.to_canonical();
+            json!({"ip": ip.to_string(), "ip_key": format!("{}ip:{c}", ratelimit::OTP_KEY_PREFIX),
+                "net_key": format!("{}net:{}", ratelimit::OTP_KEY_PREFIX, ratelimit::network_of(c))})
+        })
+        .collect();
+    json!({"ips": ips, "forwarded": fwd, "client_ip": client, "buckets": buckets, "lockout_keys": keys, "backoff": backoff, "otp_keys": otp_keys})
 }
 
 // ---------------------------------------------------------------- check artefacts made by Java
@@ -803,11 +759,13 @@ fn check(file: &str) -> i32 {
         let r = access_result(&refs, e["token"].as_str().expect("t"));
         expect(r["sub"] == e["sub"] && r["role"] == e["role"] && r["ep"] == e["ep"], format!("jwt access {e}"));
     }
-    for e in v["jwt_mfa"].as_array().into_iter().flatten() {
+    for e in v["jwt_stepup"].as_array().into_iter().flatten() {
         let keys = keys_of(e);
         let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
-        let r = auth::verify_mfa(&refs, e["token"].as_str().expect("t")).ok().map(|u| u.to_string());
-        expect(r.as_deref() == e["sub"].as_str(), format!("jwt mfa {e}"));
+        let token = e["token"].as_str().expect("t");
+        let r = auth::verify_stepup(&refs, token).ok().map(|(u, ep)| json!({"sub": u.to_string(), "ep": ep}));
+        expect(r == Some(json!({"sub": e["sub"], "ep": e["ep"]})), format!("jwt stepup {e}"));
+        expect(auth::verify_access(&refs, token).is_err(), format!("jwt stepup refused as access {e}"));
     }
     for e in v["argon2"].as_array().into_iter().flatten() {
         let (pw, phc) = (e["password"].as_str().expect("pw"), e["phc"].as_str().expect("phc"));
@@ -818,10 +776,6 @@ fn check(file: &str) -> i32 {
         let key: [u8; 32] = hex::decode(e["key"].as_str().expect("k")).expect("hex").try_into().expect("32");
         let r = crypto::decrypt(&key, e["aad"].as_str().expect("aad"), e["encoded"].as_str().expect("enc"));
         expect(r.as_deref() == e["plaintext"].as_str(), format!("field {e}"));
-    }
-    for e in v["totp_secret"].as_array().into_iter().flatten() {
-        let s = totp::decode_secret(e["base32"].as_str().expect("b32")).expect("decode");
-        expect(hex::encode(s) == e["bytes"].as_str().expect("bytes"), format!("totp secret {e}"));
     }
     for e in v["codes"].as_array().into_iter().flatten() {
         expect(owner::code_hash(e["code"].as_str().expect("c")) == e["hash"].as_str().expect("h"), format!("code {e}"));

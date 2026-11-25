@@ -17,8 +17,12 @@ public final class Auth {
     public static final long REFRESH_TTL_DAYS = 30;
     public static final String JWT_ISS = "malkkeum-api";
     public static final String JWT_AUD = "malkkeum-api";
-    public static final String MFA_AUD = "malkkeum-mfa";
-    public static final long MFA_TTL_MIN = 5;
+    /**
+     * Audience of the short-lived step-up token a staff member gets by entering the password again. Access verification
+     * requires JWT_AUD and the step-up verifier only its own, so neither passes as the other.
+     */
+    public static final String STEPUP_AUD = "malkkeum-stepup";
+    public static final long STEPUP_TTL_MIN = 5;
     /** Tolerated clock drift between the signer and the verifier. */
     static final long CLOCK_SKEW_SECS = 30;
     private static final int KID_CHARS = 16;
@@ -69,22 +73,28 @@ public final class Auth {
         return Jwt.sign(secret, keyId(secret), claims);
     }
 
-    public static String issueMfa(byte[] secret, UUID staff) { return issueMfaAt(secret, staff, Instant.now().getEpochSecond()); }
+    public static String issueStepup(byte[] secret, UUID staff, int epoch) { return issueStepupAt(secret, staff, epoch, Instant.now().getEpochSecond()); }
 
-    static String issueMfaAt(byte[] secret, UUID staff, long now) {
-        String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + MFA_TTL_MIN * SECS_PER_MIN) + ",\"iat\":" + now
-                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + MFA_AUD + "\"}";
+    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now) {
+        String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + STEPUP_TTL_MIN * SECS_PER_MIN) + ",\"iat\":" + now
+                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + STEPUP_AUD + "\",\"ep\":" + epoch + "}";
         return Jwt.sign(secret, keyId(secret), claims);
     }
 
-    /** Staff id from a second-factor challenge token. Any failure is 401. */
-    public static UUID verifyMfa(List<byte[]> keys, String token) { return verifyMfaAt(keys, token, Instant.now().getEpochSecond()); }
+    /** A step-up token's staff id and the session epoch it was issued at. */
+    public record StepUp(UUID staff, int epoch) {}
 
-    static UUID verifyMfaAt(List<byte[]> keys, String token, long now) {
-        JsonNode c = Jwt.verify(keys, token, JWT_ISS, MFA_AUD, now, CLOCK_SKEW_SECS).orElseThrow(ApiError::unauthorized);
-        // serde's MfaClaims: every field required and typed.
+    /** Staff id and session epoch from a step-up token, checked against the same key set as access tokens. Any failure is 401. */
+    public static StepUp verifyStepup(List<byte[]> keys, String token) { return verifyStepupAt(keys, token, Instant.now().getEpochSecond()); }
+
+    static StepUp verifyStepupAt(List<byte[]> keys, String token, long now) {
+        JsonNode c = Jwt.verify(keys, token, JWT_ISS, STEPUP_AUD, now, CLOCK_SKEW_SECS).orElseThrow(ApiError::unauthorized);
+        // serde's StepUpClaims: every field required and typed; ep is an i32 with no default.
         if (!i64(c.get("exp")) || !i64(c.get("iat"))) throw ApiError.unauthorized();
-        return parseUuid(c.get("sub").stringValue()).orElseThrow(ApiError::unauthorized);
+        JsonNode ep = c.get("ep");
+        if (ep == null || !ep.isIntegralNumber() || !ep.canConvertToInt()) throw ApiError.unauthorized();
+        UUID sub = parseUuid(c.get("sub").stringValue()).orElseThrow(ApiError::unauthorized);
+        return new StepUp(sub, ep.intValue());
     }
 
     /** Verifies against the key named by the token's kid. Any failure is 401. */
@@ -109,7 +119,7 @@ public final class Auth {
     private static boolean i64(JsonNode n) { return n != null && n.isIntegralNumber() && n.canConvertToLong(); }
 
     /** uuid::Uuid::parse_str: hyphenated, simple, braced or urn form, either case. */
-    static Optional<UUID> parseUuid(String s) {
+    public static Optional<UUID> parseUuid(String s) {
         boolean wrapped = (s.length() == 45 && s.startsWith("urn:uuid:")) || (s.length() == 38 && s.startsWith("{") && s.endsWith("}"));
         String body = !wrapped ? s : s.length() == 45 ? s.substring(9) : s.substring(1, 37);
         String hex;

@@ -64,9 +64,12 @@ public final class Body {
     // shortcut: every error is ranked after the whole value parses; serde reports a duplicate or a bad value of an
     // outer (non-flattened) field the moment it reads it, so it wins over a syntax error later in the body. Revisit if a
     // client ever depends on that order.
-    public static Parsed struct(HttpServletRequest req, Class<?> type, String... extra) {
+    public static Parsed struct(HttpServletRequest req, Class<?> type, String... extra) { return struct(req, JSON_BODY_LIMIT, type, extra); }
+
+    /** {@link #struct} under a route group's own DefaultBodyLimit (the auth routes take 16 KiB). */
+    public static Parsed struct(HttpServletRequest req, int limit, Class<?> type, String... extra) {
         if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
-        String text = utf8(read(req, JSON_BODY_LIMIT));
+        String text = utf8(read(req, limit));
         // serde_json reads UTF-8 only: no byte order mark, no UTF-16 (Jackson would detect and accept both).
         if (text.startsWith("﻿")) throw status(HttpStatus.BAD_REQUEST);
         Map<String, Type> top = fields(type);
@@ -200,6 +203,12 @@ public final class Body {
         return null;
     }
 
+    /** {@code #[serde(deny_unknown_fields)]}: a top-level field the struct does not declare is 422 (checked before the trailing-text rule). */
+    public static void denyUnknown(Parsed p, Class<?> type) {
+        Map<String, Type> own = fields(type);
+        for (String k : p.node().propertyNames()) if (!own.containsKey(k)) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
     /** Binds part of a body to a serde-profile type; any shape error is 422. */
     public static <T> T bind(JsonNode node, Class<T> type) {
         try {
@@ -221,11 +230,14 @@ public final class Body {
         return sub.equals("json") || sub.endsWith("+json");
     }
 
+    /** axum's {@code Bytes} extractor: the raw body up to the limit (else 413), any content type. */
+    public static byte[] bytes(HttpServletRequest req, int limit) { return read(req, limit); }
+
     private static byte[] read(HttpServletRequest req, int limit) {
-        if (req.getContentLengthLong() > limit) throw status(HttpStatus.CONTENT_TOO_LARGE);
+        if (req.getContentLengthLong() > limit) throw overLimit();
         try (InputStream in = req.getInputStream()) {
             byte[] got = in.readNBytes(limit + 1);
-            if (got.length > limit) throw status(HttpStatus.CONTENT_TOO_LARGE);
+            if (got.length > limit) throw overLimit();
             return got;
         } catch (IOException e) {
             // BodyLimit's stream fails a read past the global cap; anything else is a broken upload.
@@ -234,4 +246,9 @@ public final class Body {
     }
 
     private static ResponseStatusException status(HttpStatus s) { return new ResponseStatusException(s); }
+
+    /** Reason of the extractor's own 413 (DefaultBodyLimit): a rejection, so no allow header, unlike the global layer's. */
+    public static final String EXTRACTOR_LIMIT = "extractor limit";
+
+    private static ResponseStatusException overLimit() { return new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, EXTRACTOR_LIMIT); }
 }

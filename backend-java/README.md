@@ -9,13 +9,20 @@ codes), request ids, CORS (tower-http behaviour), feature-flag/maintenance enfor
 12 MiB body limit (413), Tomcat set to accept what hyper accepts with container rejections answered as the JSON envelope,
 JVM and DB session forced to UTC (checked at startup), no CLI args to Spring, one-line fatal startup log.
 Phase 1 (security primitives, `api/.../security`): field encryption v1 + legacy read, DATA_KEY digests, Argon2id PHC,
-HS256 JWT with kid/epoch/rotation, refresh tokens and socket tickets, OTP hash, TOTP, recovery/owner/setup codes, signed
+HS256 JWT with kid/epoch/rotation, refresh tokens and socket tickets, OTP hash, owner reset/setup codes, signed
 file URLs, Rust's IP text forms, the rate limiter (wired as a filter) and lockout SQL, `Idempotency-Key` replay (a filter
 for handlers marked `@Replayable`). Golden vectors in `api/src/test/resources/vectors/` come from the Rust code itself.
 Phase 3 (read-only public surface, `api/.../routes`, `api/.../integrations`): `/v1/setup`, `/v1/brand` + manifests,
 services, slots, quote estimate, content, guest feed, `/v1/public/*`, both policies, features, service groups, payment
 methods, receipt options, SEO pages (`/c/…`, sitemap, robots, notices, verification files), app links, `tls-ask`,
 `/v1/openapi.json`, the `sign_json` response layer and the integration keys' read path (env + console sections).
+Phase 4 (auth, `api/.../routes`): phone sign-in codes (rate limits per number, address, network and the global ceiling,
+attempt limits, the store-review fixed code), Kakao/Naver/Google/Apple sign-in and Apple's server notifications, staff
+password sign-in, the password step-up (`POST /v1/auth/staff/step-up`, token sent as `X-Step-Up`), the owner gate, owner
+account routes, the owner password reset by server code (`/v1/auth/staff/owner-reset` and `api owner-reset`), staff
+invites and SMS-code resets, staff accounts in the console, first-owner setup, refresh rotation with reuse detection,
+sessions, sign-out, and the socket ticket. Uzipsa has no two-factor authentication: no TOTP, recovery codes, MFA routes,
+`X-Owner-Totp` or server approval code (those routes 404, as on the Rust server).
 Uzipsa edition: no AI features, Toss only. Toss is the only gateway (dev mode answers under `tosspayments`, Rust says
 `portone`), a saved PortOne section is never applied, `uses_portone` reads "not used" and PortOne cash receipts are off;
 these differ from the Rust server only where PortOne is configured. `SYNCED_FROM` names the Rust commit this tree matches.
@@ -26,7 +33,7 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
 |---|---|
 | `domain/` | Pure business rules, one class per `crates/domain` module (`malkkeum.domain.*`); unit tests ported case for case, plus Rust-written golden vectors |
 | `api/` | Spring Boot 4 app. `Main` handles the CLI, loads config, migrates, then starts Spring |
-| `api/.../security/` | crypto.rs, auth.rs, totp.rs, owner.rs, lockout.rs, ratelimit.rs, idempotency.rs (+ `Ip`, `Jwt`, `Codec`) |
+| `api/.../security/` | crypto.rs, auth.rs (+ the request extractors in `Guard`), owner.rs, routes/staff_stepup.rs's gate (`StepUp`), lockout.rs, ratelimit.rs, idempotency.rs (+ `Ip`, `Jwt`, `Codec`) |
 | `api/.../core/Sql` | Runs SQL written as in the Rust file (`$1` placeholders, repeats rebound) on JdbcClient |
 | `api/.../migrate/SqlxMigrator` | sqlx 0.8.6 `Migrator::run` (same `_sqlx_migrations`, SHA-384, advisory lock, `-- no-transaction`) |
 | `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers |
@@ -49,6 +56,12 @@ Without `BACKEND_JAVA_BUILD_DIR`, output goes to `build/` as usual.
 CONTRACT_BASE_URL=http://127.0.0.1:18080 ./gradlew :contract:test                     # Java (or Rust) server under test
 CONTRACT_BASE_URL=http://127.0.0.1:18080 CONTRACT_REFERENCE_URL=http://127.0.0.1:18081 ./gradlew :contract:test   # + parity diff
 ```
+
+The auth suites (the Rust `tests/auth*.rs`, `staff_stepup.rs`, `owner_account.rs`, `staff_sms.rs`, `realtime_ticket.rs`
+ported, plus role guards, cross-server tokens and auth parity) need `CONTRACT_DATABASE_URL` (the servers' scratch
+database: each test empties the account tables) and `CONTRACT_JWT_SECRET`. Run both servers with `DEV_MODE=1` and
+high `RATE_LIMIT_AUTH_PER_MIN` / `RATE_LIMIT_GENERAL_PER_MIN`. With DEV_MODE on, `GET /v1/payments/methods` differs on
+purpose (the Rust dev fake offers PortOne; this edition is Toss only).
 
 For `ParityTest`, start both servers with the same `DATA_KEY`, `JWT_SECRET`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS`,
 and a high `RATE_GENERAL_PER_MIN` (the suite sends a few hundred requests a minute).

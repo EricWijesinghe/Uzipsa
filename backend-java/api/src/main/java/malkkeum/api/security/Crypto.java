@@ -32,7 +32,6 @@ public final class Crypto {
         public static final String PAYOUT_ACCOUNT = "payout_accounts.account_enc";
         public static final String RECEIPT_IDENTITY = "cash_receipts.identity_enc";
         public static final String ACCESS_CODE = "bookings.access_code_enc";
-        public static final String STAFF_TOTP = "staff.totp_secret";
         public static final String SOCIAL_TOKEN = "social_tokens.refresh_token_enc";
         public static final String INTEGRATION = "integration_settings.secret";
         public static final String BILLING_KEY = "payment_methods.billing_key";
