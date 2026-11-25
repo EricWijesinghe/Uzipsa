@@ -64,7 +64,7 @@ The developer builds the apps. You create the store accounts in your company's n
 4. After approval, accept the agreements. Only the account holder can.
 5. In App Store Connect → **Users and Access** → **Integrations** → **App Store Connect API**, click **Request Access** once. Without it the developer cannot create the key used for automatic uploads.
 
-> **Note** The apps are free and payments run through PortOne / Toss web payment, so App Store tax and banking details are normally not needed.
+> **Note** The apps are free and payments run through Toss Payments web payment, so App Store tax and banking details are normally not needed.
 
 ### Invite the developer to App Store Connect
 

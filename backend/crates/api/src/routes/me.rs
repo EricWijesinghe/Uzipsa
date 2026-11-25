@@ -6,11 +6,11 @@
 use super::auth::{PhoneBind, conflict_on_unique, consume_otp};
 use super::booking_core::checked_household;
 use crate::{
-    auth::{Auth, Customer, normalize_phone, sha256_hex},
+    auth::{Auth, Customer, normalize_phone},
     contract::{PageQuery, cursor_part, decode_cursor, encode_cursor, page_limit, paged, ts_key},
     crypto,
     error::{ApiError, ApiResult},
-    providers::{Gateway, ProviderError, portone},
+    providers::Gateway,
     state::AppState,
 };
 use axum::{
@@ -33,9 +33,6 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/me", get(profile).patch(update_profile).delete(delete_account))
         .route("/me/phone", post(bind_phone))
-        .route("/me/identity", post(verify_identity))
-        .route("/me/identity/setup", get(identity_setup))
-        .route("/me/identity/session", post(identity_session))
         .route("/me/addresses", get(list_addresses).post(create_address))
         .route("/me/addresses/{id}", put(update_address).delete(delete_address))
         .route("/me/coupons", get(list_coupons))
@@ -85,96 +82,6 @@ async fn bind_phone(State(s): State<AppState>, Customer(a): Customer, Json(b): J
         .execute(&s.db)
         .await
         .map_err(|e| conflict_on_unique(e, "phone_taken"))?;
-    profile(State(s), Customer(a)).await
-}
-
-#[derive(Deserialize)]
-struct IdentityInput {
-    identity_verification_id: String,
-}
-
-/// Whether PASS can run here: dev mode always, otherwise a store id and an `identity` channel key (env or console).
-fn identity_enabled(s: &AppState) -> bool {
-    let p = &s.providers.integ().portone;
-    s.config.dev_mode || (p.store_id.is_some() && p.channel_keys.contains_key("identity"))
-}
-
-#[derive(Serialize)]
-struct IdentitySetup {
-    enabled: bool,
-}
-
-async fn identity_setup(State(s): State<AppState>, Customer(_): Customer) -> Json<IdentitySetup> {
-    Json(IdentitySetup { enabled: identity_enabled(&s) })
-}
-
-#[derive(Serialize)]
-struct IdentitySession {
-    store_id: String,
-    channel_key: String,
-    identity_verification_id: String,
-}
-
-/// Issues a single-use verification id bound to this customer, before the PASS page opens.
-async fn identity_session(State(s): State<AppState>, Customer(a): Customer) -> ApiResult<Json<IdentitySession>> {
-    if !identity_enabled(&s) {
-        return Err(ApiError::Unavailable("provider_not_configured"));
-    }
-    // Dev ids keep the `dev:` prefix the dev provider accepts; live ids are opaque.
-    let id = if s.config.dev_mode {
-        format!("dev:{}", Uuid::now_v7().simple())
-    } else {
-        format!("idv-{}", Uuid::now_v7().simple())
-    };
-    sqlx::query("INSERT INTO identity_sessions (id, user_id) VALUES ($1, $2)")
-        .bind(&id)
-        .bind(a.id)
-        .execute(&s.db)
-        .await?;
-    let p = &s.providers.integ().portone;
-    Ok(Json(IdentitySession {
-        store_id: p.store_id.clone().unwrap_or_default(),
-        channel_key: p.channel_keys.get("identity").cloned().unwrap_or_default(),
-        identity_verification_id: id,
-    }))
-}
-
-/// PASS / 본인인증: only an id issued to this customer and still unused is checked with PortOne.
-/// The id is burnt on success; only a hash of the CI is kept.
-async fn verify_identity(State(s): State<AppState>, Customer(a): Customer, Json(i): Json<IdentityInput>) -> ApiResult<Json<Profile>> {
-    let id = i.identity_verification_id;
-    let issued: Option<String> = sqlx::query_scalar("SELECT id FROM identity_sessions WHERE id = $1 AND user_id = $2 AND used_at IS NULL")
-        .bind(&id)
-        .bind(a.id)
-        .fetch_optional(&s.db)
-        .await?;
-    if issued.is_none() {
-        return Err(ApiError::BadRequest("identity_not_found"));
-    }
-    let info = s.providers.identity(&id).await.map_err(|e| match e {
-        ProviderError::NotFound => ApiError::BadRequest("identity_not_found"),
-        other => other.into(),
-    })?;
-    let ci = match (info.status.as_str(), info.id == id, info.ci) {
-        ("VERIFIED", true, Some(ci)) => ci,
-        _ => return Err(ApiError::BadRequest("identity_not_verified")),
-    };
-    let mut tx = s.db.begin().await?;
-    let burnt = sqlx::query("UPDATE identity_sessions SET used_at = now() WHERE id = $1 AND used_at IS NULL")
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
-    if burnt.rows_affected() == 0 {
-        return Err(ApiError::BadRequest("identity_not_found"));
-    }
-    sqlx::query("UPDATE users SET identity_verified_at = now(), ci_hash = $2, name = CASE WHEN name = '' THEN COALESCE($3, '') ELSE name END WHERE id = $1 AND deleted_at IS NULL")
-        .bind(a.id)
-        .bind(sha256_hex(ci.as_bytes()))
-        .bind(info.name)
-        .execute(&mut *tx)
-        .await
-        .map_err(|e| conflict_on_unique(e, "identity_taken"))?;
-    tx.commit().await?;
     profile(State(s), Customer(a)).await
 }
 
@@ -385,7 +292,6 @@ struct MethodRow {
 /// (`Integrations::billing_gateway`). Hidden (`enabled: false`) while no gateway can save cards.
 async fn billing_setup(State(s): State<AppState>, Customer(a): Customer, Query(app): Query<super::payments::AppGateways>) -> ApiResult<Json<Value>> {
     let integ = s.providers.integ();
-    let p = &integ.portone;
     let Some(gw) = integ.billing_gateway().filter(|g| app.opens(*g)) else {
         return Ok(Json(json!({ "enabled": false })));
     };
@@ -398,31 +304,11 @@ async fn billing_setup(State(s): State<AppState>, Customer(a): Customer, Query(a
         .bind(a.id)
         .fetch_one(&s.db)
         .await?;
-    if let (Gateway::TossPayments, Some(t)) = (gw, &integ.toss_payments) {
-        let card = t.billing.as_ref().map(|(ck, _)| ck.clone());
-        return Ok(Json(json!({
-            "enabled": true,
-            "gateway": gw.code(),
-            "store_id": null,
-            "channels": { "card": card },
-            "issue_id": issue,
-            "customer_id": a.id,
-        })));
-    }
-    // The app reads the billing channel under "card" and the identity channel under "identity". The one-off
-    // card, cash receipt and other method channels stay server-side.
-    let mut channels = serde_json::Map::new();
-    if let Some(billing) = portone::billing_channel(p) {
-        channels.insert("card".into(), json!(billing));
-    }
-    if let Some(identity) = p.channel_keys.get("identity") {
-        channels.insert("identity".into(), json!(identity));
-    }
+    let card = integ.toss_payments.as_ref().and_then(|t| t.billing.as_ref()).map(|(ck, _)| ck.clone());
     Ok(Json(json!({
         "enabled": true,
         "gateway": gw.code(),
-        "store_id": p.store_id,
-        "channels": channels,
+        "channels": { "card": card },
         "issue_id": issue,
         "customer_id": a.id,
     })))
@@ -446,20 +332,18 @@ struct RegisterMethod {
 }
 
 async fn register_method(State(s): State<AppState>, Customer(a): Customer, Json(r): Json<RegisterMethod>) -> ApiResult<Json<MethodRow>> {
-    if !matches!(r.provider.as_str(), "card" | "kakaopay" | "naverpay" | "tosspay" | "payco") || r.display_name.chars().count() > MAX_NAME_LEN {
+    // Toss 자동결제 saves cards only.
+    if r.provider != "card" || r.display_name.chars().count() > MAX_NAME_LEN {
         return Err(ApiError::BadRequest("invalid_payment_method"));
     }
-    // A card registers with the gateway that saves cards now; none (the owner switched card saving off after the
-    // ticket was issued) refuses, dev mode keeps its fake. Toss 자동결제 saves cards only.
+    // A card registers with Toss while it saves cards; off (the owner switched card saving off after the ticket was
+    // issued) refuses, dev mode keeps its fake.
     let gw = s
         .providers
         .integ()
         .billing_gateway()
-        .or(s.providers.dev().then_some(Gateway::Portone))
+        .or(s.providers.dev().then_some(Gateway::TossPayments))
         .ok_or(ApiError::Unavailable("provider_not_configured"))?;
-    if gw == Gateway::TossPayments && r.provider != "card" {
-        return Err(ApiError::BadRequest("invalid_payment_method"));
-    }
     // Newest open ticket of this customer. Locked and consumed in the same transaction as the insert.
     let mut tx = s.db.begin().await?;
     let issue: Uuid = sqlx::query_scalar(
@@ -471,7 +355,7 @@ async fn register_method(State(s): State<AppState>, Customer(a): Customer, Json(
     .ok_or(ApiError::BadRequest("billing_issue_expired"))?;
     let key = s
         .providers
-        .issue_billing_key(gw, &r.auth_key, &a.id.to_string(), &issue.to_string())
+        .issue_billing_key(gw, &r.auth_key, &issue.to_string())
         .await
         .map_err(|e| ApiError::PaymentFailed(e.to_string()))?;
     sqlx::query("UPDATE billing_issues SET consumed_at = now() WHERE id = $1")
@@ -489,7 +373,8 @@ async fn register_method(State(s): State<AppState>, Customer(a): Customer, Json(
     .bind(digest)
     .bind(&r.display_name)
     .bind(gw.code())
-    .bind((gw == Gateway::TossPayments).then(|| issue.to_string()))
+    // Toss charges the key with the customerKey it was issued for.
+    .bind(issue.to_string())
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

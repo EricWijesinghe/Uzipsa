@@ -14,39 +14,36 @@ import 'checkout.dart';
 import 'i18n.dart';
 import 'payment_launcher.dart';
 
-/// `appScheme` (PortOne; Toss `card.appScheme`) for the in-app WebView: ISP and app-card apps open it to bring the
-/// customer back after authenticating. Registered in the customer iOS Info.plist (check-native.py).
+/// Toss `card.appScheme` for the in-app WebView: ISP and app-card apps open it to bring the customer back after
+/// authenticating. Registered in the customer iOS Info.plist (check-native.py).
 const payAppScheme = 'malkkeumpay://';
 
-/// URL of our hosted payment page for [intent], same domain as the API: website/pay/index.html
-/// (PortOne) or website/pay/toss.html (Toss Payments), by the checkout's gateway.
-/// The PG's payment id (PortOne paymentId, Toss orderId) is the checkout id there: the webhook and
-/// the recovery pass depend on it. [app] is the app's return scheme; only the WebView passes it.
-Uri portOnePageUri(
+/// URL of our hosted Toss Payments page for [intent], same domain as the API: website/pay/toss.html.
+/// The Toss orderId is the checkout id there: the webhook and the recovery pass depend on it.
+/// [app] is the app's return scheme; only the WebView passes it.
+Uri payPageUri(
   String apiBase,
   CheckoutIntent intent, {
   String? phone,
   String? back,
   String? app,
-}) => Uri.parse(intent.isToss ? '$apiBase/pay/toss.html' : '$apiBase/pay/')
-    .replace(
-      queryParameters: {
-        'checkout': intent.id,
-        if (!intent.isToss) 'store': intent.storeId,
-        'channel': intent.channelKey,
-        'amount': '${intent.amount}',
-        'method': intent.method,
-        'name': intent.orderName,
-        'phone': ?phone,
-        'back': ?back,
-        'app': ?app,
-      },
-    );
+}) => Uri.parse('$apiBase/pay/toss.html').replace(
+  queryParameters: {
+    'checkout': intent.id,
+    'channel': intent.channelKey,
+    'amount': '${intent.amount}',
+    'method': intent.method,
+    'name': intent.orderName,
+    'phone': ?phone,
+    'back': ?back,
+    'app': ?app,
+  },
+);
 
 /// Where the web app resumes after the hosted page (same origin, hash route, see customer web_return).
 const webPayReturnPath = '/app/#/pay-return';
 
-/// Result codes PortOne and Toss put on the redirect when the customer backs out.
+/// Result codes Toss puts on the redirect when the customer backs out (older pages used the others).
 const _cancelCodes = {
   'PAY_PROCESS_CANCELED',
   'USER_CANCEL',
@@ -55,7 +52,7 @@ const _cancelCodes = {
 
 /// Reads the redirect to /pay/done.html. Null when the customer cancelled.
 /// Approved only means "ask the server": the payment id is always the checkout id (never the
-/// redirect's), and the server's confirm asks PortOne for the real status and amount.
+/// redirect's), and the server's confirm asks Toss for the real status and amount.
 PaymentOutcome? outcomeFromRedirect(Uri uri, String checkoutId) {
   final code = uri.queryParameters['code'];
   if (code == null || code.isEmpty) return PaymentApproved(checkoutId);
@@ -126,10 +123,10 @@ String? _fallbackOf(String? raw) {
   }
 }
 
-/// Web: the hosted PortOne page replaces this tab. The page sends the customer back to
+/// Web: the hosted Toss page replaces this tab. The page sends the customer back to
 /// [webPayReturnPath] when done, so the app confirms the payment after the reload.
-class PortOneRedirectLauncher extends PaymentLauncher {
-  const PortOneRedirectLauncher(this.apiBase, {this.phone});
+class PayRedirectLauncher extends PaymentLauncher {
+  const PayRedirectLauncher(this.apiBase, {this.phone});
   final String apiBase;
   final String? phone;
 
@@ -141,7 +138,7 @@ class PortOneRedirectLauncher extends PaymentLauncher {
     if (!intent.payable) {
       return const PaymentRejected('provider_not_configured');
     }
-    final uri = portOnePageUri(
+    final uri = payPageUri(
       apiBase,
       intent,
       phone: phone,
@@ -153,9 +150,9 @@ class PortOneRedirectLauncher extends PaymentLauncher {
   }
 }
 
-/// Real PG window: our hosted PortOne page in a WebView.
-class PortOneWebViewLauncher extends PaymentLauncher {
-  const PortOneWebViewLauncher(this.apiBase, {this.phone});
+/// Real PG window: our hosted Toss page in a WebView.
+class PayWebViewLauncher extends PaymentLauncher {
+  const PayWebViewLauncher(this.apiBase, {this.phone});
   final String apiBase;
   final String? phone;
 
@@ -171,7 +168,7 @@ class PortOneWebViewLauncher extends PaymentLauncher {
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => HostedPage<PaymentOutcome?>(
-          uri: portOnePageUri(apiBase, intent, phone: phone, app: payAppScheme),
+          uri: payPageUri(apiBase, intent, phone: phone, app: payAppScheme),
           donePath: '/pay/done.html',
           title: context.t.apPgTitle,
           onDone: (done) => outcomeFromRedirect(done, intent.id),
@@ -181,7 +178,7 @@ class PortOneWebViewLauncher extends PaymentLauncher {
   }
 }
 
-/// Our hosted PortOne page in a WebView. The page ends by redirecting to [donePath]; [onDone]
+/// Our hosted payment page in a WebView. The page ends by redirecting to [donePath]; [onDone]
 /// turns that redirect into the pop result. Card and wallet apps are handed to the OS.
 class HostedPage<T> extends StatefulWidget {
   const HostedPage({
@@ -360,7 +357,10 @@ class _HostedPageState<T> extends State<HostedPage<T>> {
             const SizedBox(height: 12),
             KeepAllText(context.t.errorNetwork, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _retry, child: KeepAllText(context.t.retry)),
+            FilledButton(
+              onPressed: _retry,
+              child: KeepAllText(context.t.retry),
+            ),
           ],
         ),
       ),

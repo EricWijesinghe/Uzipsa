@@ -10,7 +10,7 @@ mod common;
 use api::points;
 use axum::{Router, http::StatusCode};
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
-use common::{Customer, app_with_channels, call, customer, seed_catalog};
+use common::{Customer, app, call, customer, seed_catalog};
 use domain::peak::PeakConfig;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -75,7 +75,7 @@ async fn virtual_account_carries_the_charge_after_points_at_confirm_and_when_lis
                 "expiry_days": 365, "notify_days": 30, "max_use_bps": 10000 }),
     )
     .await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-6410-0001").await;
     let mut conn = pool.acquire().await.expect("conn");
     points::grant(&mut conn, c.user, "grant", 5_000, "seed:va".into()).await.expect("grant");
@@ -93,7 +93,7 @@ async fn virtual_account_carries_the_charge_after_points_at_confirm_and_when_lis
     let va = &done["virtual_account"];
     assert_eq!(va["amount"].as_i64(), Some(charge), "deposit the charge, not the total: {done}");
     assert_eq!(va["account_number"], "123-456-789012", "{done}");
-    assert_eq!(va["bank"], "KOOKMIN", "the real PortOne code, so the app shows 국민은행: {done}");
+    assert_eq!(va["bank"], "KOOKMIN", "the bank code the app labels, so it shows 국민은행: {done}");
 
     // Opened again later (bookings banner, another device): the same amount.
     let (st, list) = call(&app, "GET", "/v1/checkouts?status=awaiting_deposit", token, None).await;
@@ -143,7 +143,7 @@ async fn price_preview_shows_the_peak_surcharge_the_booking_charges(pool: PgPool
 async fn price_preview_shows_the_welcome_offer_and_a_coupon_replaces_it(pool: PgPool) {
     seed_catalog(&pool).await;
     set_setting(&pool, "welcome_offer", json!({ "enabled": true, "kind": "amount", "value": 5000 })).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-6410-0003").await;
     let visit = weekday_in(10);
 

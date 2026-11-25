@@ -218,42 +218,68 @@ async fn owner_saves_business_and_keys_secrets_come_back_masked(pool: PgPool) {
     assert_eq!(brand["company"]["hosting_provider"], "예시호스팅(주)", "seller details are public");
 
     let code = owner_code(&pool, &secret).await;
-    let (st, b) = common::call_owner(&app, "PUT", "/v1/admin/setup/portone", &token, Some(&code), json!({"store_id": "store-1"})).await;
+    let (st, b) = common::call_owner(
+        &app,
+        "PUT",
+        "/v1/admin/setup/tosspayments",
+        &token,
+        Some(&code),
+        json!({"client_key": "test_ck_one0001"}),
+    )
+    .await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "secret is required: {b}");
-    let keys = json!({"store_id": "store-1", "api_secret": "secret-value-9876", "channel_keys": {"card": "channel-key-card"}});
-    let (st, card) = common::call_owner(&app, "PUT", "/v1/admin/setup/portone", &token, Some(&code), keys).await;
+    let keys = json!({"client_key": "test_ck_one0001", "secret_key": "test_sk_secret9876"});
+    let (st, card) = common::call_owner(&app, "PUT", "/v1/admin/setup/tosspayments", &token, Some(&code), keys).await;
     assert_eq!(st, StatusCode::OK, "{card}");
     assert_eq!(card["source"], "console");
-    let api_secret = card["fields"].as_array().unwrap().iter().find(|f| f["name"] == "api_secret").unwrap();
-    assert_eq!(api_secret["preview"], "••••", "a secret shows no part of its value");
-    let raw: String = sqlx::query_scalar("SELECT secret FROM integration_settings WHERE section = 'portone'")
+    let secret_key = card["fields"].as_array().unwrap().iter().find(|f| f["name"] == "secret_key").unwrap();
+    assert_eq!(secret_key["preview"], "••••", "a secret shows no part of its value");
+    let raw: String = sqlx::query_scalar("SELECT secret FROM integration_settings WHERE section = 'tosspayments'")
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert!(!raw.contains("secret-value-9876"), "stored encrypted");
+    assert!(!raw.contains("test_sk_secret9876"), "stored encrypted");
 
-    // Blank secret keeps the saved one; the checkout now hands the app the console's store id.
-    unlock(&app, &pool, &token, &secret, "portone").await;
+    // Blank secret keeps the saved one; the client key is public and shows in full.
+    unlock(&app, &pool, &token, &secret, "tosspayments").await;
     let (st, _) = call(
         &app,
         "PUT",
-        "/v1/admin/setup/portone",
+        "/v1/admin/setup/tosspayments",
         t,
-        Some(json!({"store_id": "store-2", "api_secret": ""})),
+        Some(json!({"client_key": "test_ck_two0002", "secret_key": ""})),
     )
     .await;
     assert_eq!(st, StatusCode::OK);
     let (_, all) = call(&app, "GET", "/v1/admin/setup", t, None).await;
-    let portone = all["integrations"].as_array().unwrap().iter().find(|c| c["code"] == "portone").unwrap().clone();
-    assert_eq!(portone["fields"][0]["preview"], "store-2", "the store id is an identifier and shows in full");
-    assert_eq!(portone["fields"][1]["set"], true);
+    let toss = all["integrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["code"] == "tosspayments")
+        .unwrap()
+        .clone();
+    assert_eq!(toss["fields"][0]["preview"], "test_ck_two0002", "the client key is public and shows in full");
+    assert_eq!(toss["fields"][1]["set"], true);
+    assert!(
+        all["integrations"].as_array().unwrap().iter().all(|c| c["code"] != "portone"),
+        "Toss is the only payment card"
+    );
+    let (st, _) = call(&app, "PUT", "/v1/admin/setup/portone", t, Some(json!({"store_id": "store-1"}))).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "no PortOne card to save");
 
-    unlock(&app, &pool, &token, &secret, "portone").await;
-    let (st, _) = call(&app, "DELETE", "/v1/admin/setup/portone", t, None).await;
+    unlock(&app, &pool, &token, &secret, "tosspayments").await;
+    let (st, _) = call(&app, "DELETE", "/v1/admin/setup/tosspayments", t, None).await;
     assert_eq!(st, StatusCode::OK);
     let (_, all) = call(&app, "GET", "/v1/admin/setup", t, None).await;
-    let portone = all["integrations"].as_array().unwrap().iter().find(|c| c["code"] == "portone").unwrap().clone();
-    assert_eq!(portone["source"], "none");
+    let toss = all["integrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["code"] == "tosspayments")
+        .unwrap()
+        .clone();
+    assert_eq!(toss["source"], "none");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -290,8 +316,10 @@ async fn toss_key_prefix_sets_the_wizard_mode_and_the_key_stays_masked(pool: PgP
     assert_eq!(b["mode"], Value::Null, "an unknown prefix has no mode");
 
     let (_, all) = call(&app, "GET", "/v1/admin/setup", t, None).await;
-    let portone = all["integrations"].as_array().unwrap().iter().find(|c| c["code"] == "portone").unwrap();
-    assert_eq!(portone["mode"], Value::Null, "PortOne ids carry no test or live mode");
+    assert!(
+        all["integrations"].as_array().unwrap().iter().all(|c| c["code"] != "portone"),
+        "no PortOne card"
+    );
 }
 
 /// 64 hex characters, the shape of a Toss 보안 키. Only ever a test value.
@@ -376,7 +404,7 @@ async fn toss_webhook_checks_the_signature_once_a_security_key_is_saved(pool: Pg
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn toss_webhook_is_unavailable_outside_dev_mode_without_a_key(pool: PgPool) {
-    let app = common::prod_app(pool.clone(), "http://127.0.0.1:9");
+    let app = common::prod_app_gateways(pool.clone(), "http://127.0.0.1:9").await.app;
     let signed = toss_signature(SECURITY_KEY, "1800000000", TOSS_BODY);
     assert_eq!(toss_hook(&app, "1800000000", &signed, TOSS_BODY).await, StatusCode::SERVICE_UNAVAILABLE);
 }
@@ -571,33 +599,19 @@ async fn open_toss_transfer_refuses_manual_switch_and_card_clear_until_it_settle
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn env_webhook_secret_shows_as_set_on_the_saved_portone_card(pool: PgPool) {
+async fn a_portone_card_saved_by_an_older_release_is_ignored(pool: PgPool) {
     ensure_setup_code(&pool, Some("ABCD2345EFGH"), None).await.expect("code");
-    let mut cfg = common::test_config();
-    cfg.portone.webhook_secret = Some("whsec_ZW52".into());
-    let app = api::routes::router(api::build_state(pool.clone(), cfg).expect("state"));
+    let app = common::app(pool.clone());
     create_owner(&app, "ABCD2345EFGH").await;
     let (token, _) = owner_session(&app, &pool).await;
-    // The card was saved without a webhook secret: the env one still supplies it.
-    save_card_row(&pool, "portone", json!({"store_id": "store-1"})).await;
+    save_card_row(&pool, "portone", json!({"store_id": "store-1", "api_secret": "secret-value-9876"})).await;
 
-    let (_, all) = call(&app, "GET", "/v1/admin/setup", Some(token.as_str()), None).await;
-    let card = all["integrations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["code"] == "portone")
-        .expect("portone card");
-    let field = card["fields"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|f| f["name"] == "webhook_secret")
-        .expect("webhook field");
-    assert_eq!(field["set"], true, "{card}");
-    assert!(!card.to_string().contains("whsec_ZW52"), "the env secret is never shown");
+    let (st, all) = call(&app, "GET", "/v1/admin/setup", Some(token.as_str()), None).await;
+    assert_eq!(st, StatusCode::OK, "{all}");
+    assert!(all["integrations"].as_array().unwrap().iter().all(|c| c["code"] != "portone"), "{all}");
+    assert!(!all.to_string().contains("store-1"), "nothing of the old card is shown");
+    assert_eq!(all["payment_gateways"], json!([]), "the old row takes no payments");
 }
-
 /// One verify call on the review number with the fixed code.
 async fn verify_fixed(app: &axum::Router, phone: &str, audience: &str) -> (StatusCode, Value) {
     let body = json!({"phone": phone, "code": "123456", "audience": audience, "consents": common::required_consents()});

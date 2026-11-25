@@ -91,7 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae-install/beta/i
 
 ### 설치 뒤 바로 할 일
 1. 브라우저에서 `https://도메인/admin/` 을 열고 설치 코드로 사장님 계정을 만들어요. 설치 코드는 설치할 때 만들어져서 그때부터 7일 동안 쓸 수 있어요. 지났으면 `sudo dahae setup-code --renew` 로 새로 받으세요.
-2. 콘솔 **설정** 에서 결제·문자·로그인 연동을 차례로 넣고 [연결 확인] 을 눌러요 (PortOne 은 [API 키 확인]) ([docs/guide/02-설정-마법사.md](guide/02-설정-마법사.md)).
+2. 콘솔 **설정** 에서 결제·문자·로그인 연동을 차례로 넣고 [연결 확인] 을 눌러요 (토스페이먼츠는 [API 키 확인]) ([docs/guide/02-설정-마법사.md](guide/02-설정-마법사.md)).
 3. `sudo dahae keys-backup` 으로 비밀 키 사본을 만들고, 사본과 비밀번호를 서버 밖에 보관한 뒤 확인 문구를 입력해요.
 4. 외부 백업을 연결해요 (콘솔 **설정 > 외부 백업**, [§6](#6-백업--backups)).
 5. `sudo dahae heartbeat <가동 확인 주소>` 로 외부 가동 확인을 켜요 ([§8](#8-모니터링--monitoring)).
@@ -217,7 +217,7 @@ API 가 탈취되면 스스로 코드를 만들고 도메인 바꾸기를 승인
 - 예전 도메인의 인증서는 처음 접속할 때 Caddy 가 받아요. API 가 예전 도메인 목록에 있는 이름만 허락해요
   (`/internal/tls-ask`, 밖에서는 404). compose 나 `.env` 에는 예전 도메인이 없어요.
 - 실패하면 `.env` 를 되돌리고 `rolled_back` 으로 끝나요. 실패한 새 주소는 예전 도메인 목록에 남아 있어도 해롭지 않아요.
-- 끝난 뒤 콘솔의 체크리스트(PortOne·토스 웹훅, PG 사이트 주소, 네이버 콜백 **추가**, 검색 등록, 스토어 주소, GitHub `store` 변수)를
+- 끝난 뒤 콘솔의 체크리스트(토스페이먼츠 웹훅, PG 사이트 주소, 네이버 콜백 **추가**, 검색 등록, 스토어 주소, GitHub `store` 변수)를
   따라 바꾸세요. 새 스토어 빌드가 나오고 최소 앱 버전을 올린 뒤에만 예전 도메인을 은퇴시키세요. DNS 의 예전 A 레코드도 그때까지 둬요.
 
 ### 데이터 구조 변경 규칙 (엔지니어)
@@ -341,20 +341,19 @@ WAL 보관을 켠 경우(엔지니어 설정) 시점 복원은 `pgbackrest` 명�
 | 자동 백업 | 마지막 백업 26시간 넘으면 노랑, 36시간 넘으면 빨강 | `backup_level` |
 | 서버 오류 (24시간) | 20건 이상 노랑, 100건 이상 빨강 | `errors_level` |
 | 결제 확인 필요 (24시간) | 자동 처리가 멈춘 결제가 있으면 빨강 | `payments` check, `payment_stuck` |
-| PortOne 테스트 채널 결제 (24시간) | 테스트 채널로 들어온 결제나 저장된 카드가 있으면 빨강 | `test_channel` check, `payment_test_channel` |
 | 결제 알림 (웹훅) | 서명 실패 1건 이상 노랑, 3건 이상 빨강 | `signature_level` |
 | 외부 서비스 8종 | 설정 안 됨은 노랑, 최근 24시간 실패 후 성공이 없으면 빨강 | `INTEGRATIONS`, `integration_level` |
 | 백그라운드 작업 | 멈춘 작업이 있는지 | `jobs` |
 | 발송 실패 (재시도 끝) | 시스템 상태 **백그라운드 작업** 의 `notify_outbox` 줄: "발송 실패 N건 (재시도 끝)" | `sms_dead_letters`, [ops.dart](../app/apps/console/lib/screens/ops.dart) `_Jobs` |
 
 디스크와 백업 기준은 콘솔 **설정 > 운영** 에서 더 엄격하게 바꿀 수 있어요 (값은 `settings_registry` 가 정해요, 더 느슨하게는 못 바꿔요).
-외부 서비스 8종은 결제(PortOne), 문자(Solapi), 푸시(Firebase), 카카오·네이버·구글·애플 로그인, 외부 백업이에요.
+외부 서비스 8종은 결제(토스페이먼츠), 문자(Solapi), 푸시(Firebase), 카카오·네이버·구글·애플 로그인, 외부 백업이에요.
 
 ### 사장님 알림
 18개 규칙 (`RULES`, [backend/crates/api/src/ops_alerts.rs](../backend/crates/api/src/ops_alerts.rs)): 문자 발송 실패, 푸시 실패, 결제 연동 실패, 결제 자동 처리 실패,
-PortOne 테스트 채널 결제, 결제사 내역 불일치, 소셜 로그인 실패, 계정 보안 이상, 인증 번호 발송 급증, 자동 백업 누락, 데이터베이스 외부 백업 실패, 외부 백업 미설정,
+결제사 내역 불일치, 소셜 로그인 실패, 계정 보안 이상, 인증 번호 발송 급증, 자동 백업 누락, 데이터베이스 외부 백업 실패, 외부 백업 미설정,
 사진 외부 백업 실패, 디스크 부족, 기사님 미배정 예약, 당일 취소 증가, 부가세 신고 기한, 토스 정산 송금 결과 미확인.
-PortOne 테스트 채널로 들어온 결제는 결제 자동 처리 실패와 따로 `payment_test_channel` 규칙으로 알려요. 문자 재시도를 다 쓴 뒤의 `sms_dead_letter` 알림도 따로 있어요 (`ops_alerts.rs` 의 `evaluate`).
+문자 재시도를 다 쓴 뒤의 `sms_dead_letter` 알림은 따로 있어요 (`ops_alerts.rs` 의 `evaluate`).
 알림은 상담함, 사장님 휴대폰 문자, 직원 앱 푸시로 가요. 같은 문제는 6시간에 한 번만 보내요 (`COOLDOWN_HOURS`).
 조용한 시간(기본 밤 10시 ~ 아침 7시, 한국 시간)에는 보내지 않아요. 조용한 시간이 끝나면 그때 걸려 있는 항목을 규칙별로 한 번씩 보내요. 알림 받을 번호를 비우면 사업장 고객센터 번호로 가요.
 
@@ -430,8 +429,8 @@ AWS 템플릿의 `SystemCheckAlarm` (EC2 시스템 점검 실패 → 자동 복�
 | `DATA_KEY` | 연동 키 암호화, 서버 안·외부 백업 암호화, 사진 링크 서명 | **사장님 절차 없음.** 저장소에 재암호화 명령이 없어요. 바꾸면 저장된 연동 키를 읽지 못하고(해당 연동은 건너뛰어요, `integrations.rs` `load`), 이전 백업을 열 수 없어요. 개발자와 상의 없이 바꾸지 마세요. |
 | `JWT_SECRET` | 로그인 토큰 서명 | 로테이션은 `JWT_PREVIOUS_SECRET` 로 지원해요 ([backend/crates/api/src/config.rs](../backend/crates/api/src/config.rs)), 하지만 설치된 `api` 는 이 변수를 받지 않아요 (`write_compose`). **개발자가 해야 해요.** |
 | `DB_PASSWORD`, `API_DB_PASSWORD` | 데이터베이스 접속 (`app` 관리 계정, `dahae_api` 앱 계정) | `dahae update` 가 `dahae_api` 계정을 `.env` 의 값으로 다시 맞춰요 (`db_roles`). 교체는 개발자 확인 후에 하세요. |
-| 연동 키 (PortOne, Solapi, Toss, FCM, 소셜 로그인, 외부 백업 S3) | 각 서비스 | 서비스 쪽에서 새로 발급하고 콘솔 **설정** 에 다시 입력한 뒤 [연결 확인] 을 눌러요 (PortOne 은 [API 키 확인]). 입력값은 `DATA_KEY` 로 암호화돼요. |
-| 웹훅 시크릿 | 결제 알림 서명 검사 | PortOne 콘솔과 **설정 > 결제** 에서 같은 값으로 맞춰요. |
+| 연동 키 (Solapi, Toss, FCM, 소셜 로그인, 외부 백업 S3) | 각 서비스 | 서비스 쪽에서 새로 발급하고 콘솔 **설정** 에 다시 입력한 뒤 [연결 확인] 을 눌러요 (토스페이먼츠는 [API 키 확인]). 입력값은 `DATA_KEY` 로 암호화돼요. |
+| 보안 키 | 결제 알림 서명 검사 | 토스 개발자센터와 **설정 > 결제 (토스페이먼츠)** 에서 같은 값으로 맞춰요. |
 | 승인 코드 (TOTP) | 서버 작업 승인 | `dahae owner-reset` 후 `dahae host-approval enroll <번호>` 로 새로 만들어요. |
 | 비밀 키 사본 비밀번호 | `keys-backup` 파일 | 새 사본을 만들면 옛 사본은 쓸 수 없어요. 새 사본을 보관하고 옛 것은 기록에 남겨 두세요. |
 | 사장님 세션 | 로그인 | 콘솔 **내 계정 > 모든 기기에서 로그아웃** (`POST /v1/me/sign-out-all`, [backend/crates/api/src/routes/owner.rs](../backend/crates/api/src/routes/owner.rs)). |

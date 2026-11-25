@@ -8,14 +8,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'checkout.dart';
 import 'i18n.dart';
 import 'payment_launcher.dart';
-import 'portone_webview.dart';
+import 'pay_webview.dart';
 
 /// Windows: no WebView plugin, so the hosted payment page opens in the default browser.
 /// The customer comes back and taps "done"; the server then verifies the payment with the gateway
 /// (confirm), so a false tap is rejected there. A Toss payment is captured by the hosted success
 /// page itself, so it does not depend on the app seeing the redirect.
-class PortOneBrowserLauncher extends PaymentLauncher {
-  const PortOneBrowserLauncher(this.apiBase, {this.phone});
+class PayBrowserLauncher extends PaymentLauncher {
+  const PayBrowserLauncher(this.apiBase, {this.phone});
   final String apiBase;
   final String? phone;
 
@@ -27,7 +27,7 @@ class PortOneBrowserLauncher extends PaymentLauncher {
     if (!intent.payable) {
       return const PaymentRejected('provider_not_configured');
     }
-    final uri = portOnePageUri(apiBase, intent, phone: phone);
+    final uri = payPageUri(apiBase, intent, phone: phone);
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened) return const PaymentRejected('payment_failed');
     if (!context.mounted) return null;

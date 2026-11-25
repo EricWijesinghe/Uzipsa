@@ -59,8 +59,7 @@ const ERRORS_WARN: i64 = 20;
 const ERRORS_BAD: i64 = 100;
 const SIGNATURE_BAD: i64 = 3;
 /// Integration codes whose health is shown on the status page (same codes as the setup wizard).
-pub const INTEGRATIONS: [Section; 9] = [
-    Section::Portone,
+pub const INTEGRATIONS: [Section; 8] = [
     Section::TossPayments,
     Section::Solapi,
     Section::Push,
@@ -330,20 +329,12 @@ pub async fn status(s: &AppState) -> ApiResult<Value> {
     let health: Vec<HealthRow> = sqlx::query_as("SELECT integration, last_ok_at, last_fail_at, last_error FROM ops_health")
         .fetch_all(&s.db)
         .await?;
-    let signatures = count_failures(&s.db, "portone_webhook", 24).await? + count_failures(&s.db, "tosspayments_webhook", 24).await?;
+    let signatures = count_failures(&s.db, "tosspayments_webhook", 24).await?;
     let stuck = count_failures(&s.db, "payment_stuck", 24).await?;
-    let test_channel = count_failures(&s.db, "payment_test_channel", 24).await?;
     let sms_dead = crate::sms_outbox::dead_count(&s.db).await?;
     let disk = disk_usage(s.config.upload_dir.clone()).await;
 
     let integ = s.providers.integ();
-    let receipts = match crate::routes::cash_receipts::ops_status(&s.db, integ.portone.cash_receipts).await {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(error = %e, "cash receipt status unavailable");
-            Value::Null
-        }
-    };
     // The photo archive's offsite upload is set up with the database backup, so it shares that setting.
     let rows = INTEGRATIONS
         .iter()
@@ -368,7 +359,6 @@ pub async fn status(s: &AppState) -> ApiResult<Value> {
         check("backup", backup_level(backup_age, &t), backup_age.map(|h| h.round())),
         check("errors", errors_level(errors), errors),
         check("payments", if stuck > 0 { Level::Red } else { Level::Green }, stuck),
-        check("test_channel", if test_channel > 0 { Level::Red } else { Level::Green }, test_channel),
         check("webhook", signature_level(signatures), signatures),
     ];
     // Background jobs of this process. Listed beside the checks (the console has no card for them
@@ -396,7 +386,6 @@ pub async fn status(s: &AppState) -> ApiResult<Value> {
         "backup": backup.map(|b| json!({ "status": b, "age_hours": backup_age })),
         "checks": checks,
         "integrations": integrations,
-        "cash_receipts": receipts,
         "jobs": jobs,
         "sms_dead_letters": sms_dead,
         "flow": flow_status(&s.db).await,

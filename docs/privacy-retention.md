@@ -17,10 +17,10 @@ Source of truth for what the server keeps, purges and deletes. Code: `backend/cr
 | Name, email, phone, CI hash, identity date, attribution, referral code | Cleared; phone set to `deleted:<id>` |
 | Social sign-ins (`user_identities`: provider ids, emails) and stored refresh tokens | Deleted; after commit Apple tokens are revoked, Kakao unlinked (Admin key), Naver tokens deleted. Best effort, logged |
 | Addresses | Hard delete; one still referenced by a subscription is emptied |
-| Saved card (PortOne billing key) | Deleted at PortOne first. If PortOne refuses, nothing changes and the call returns 503 `billing_key_delete_failed`; retry is safe. Card label cleared |
+| Saved card (Toss Payments billing key) | Deleted at Toss Payments first. If Toss refuses, nothing changes and the call returns 503 `billing_key_delete_failed`; retry is safe. A card an older release saved on PortOne is erased here only (delete it in the PortOne console). Card label cleared |
 | Subscriptions, planned visits, waitlist places | Cancelled; waitlist request snapshot cleared |
 | Unpaid checkouts | Booking snapshot and virtual account cleared (failed/cancelled/refunded now; others by the purge after 30 days) |
-| Login codes, PASS sessions, billing tickets | Deleted |
+| Login codes, old identity sessions, billing tickets | Deleted |
 | Push tokens, notifications | Deleted |
 | Refresh tokens | Revoked |
 | Uploaded photos | File and row deleted |

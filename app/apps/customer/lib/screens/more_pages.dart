@@ -340,13 +340,10 @@ class AccountScreen extends StatelessWidget {
             ),
           ),
           divider(),
+          // The number is the sign-in identity; it changes by signing in with the new number.
           _LabelValueRow(
             label: t.accountPhone,
             value: formatKoreanPhone(app.phone),
-            extra: TextButton(
-              onPressed: () => _push(context, const AccountIdentityScreen()),
-              child: KeepAllText(t.change),
-            ),
           ),
           divider(),
           _LabelValueRow(
@@ -412,7 +409,6 @@ class AccountScreen extends StatelessWidget {
             value: app.points == null ? '-' : t.walletPoints('${app.points}'),
           ),
           const FlowBand(),
-          const IdentityEntryTile(),
           ListTile(
             title: KeepAllText(t.pvManage),
             trailing: const Icon(Icons.chevron_right),

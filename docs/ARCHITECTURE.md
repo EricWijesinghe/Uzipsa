@@ -8,8 +8,8 @@
 다해는 청소 업체 한 곳이 자기 서버 한 대에 설치해 운영하는 예약·결제·파트너 배정 시스템입니다.
 
 - **구성**: 고객 앱(모바일·웹 PWA), 파트너(청소 기사) 앱, 사장님 콘솔(관리자 웹·Android), Rust API, PostgreSQL 17, Caddy 웹 서버 한 개로 이루어진 Docker Compose 스택입니다. 설치와 업데이트는 `dahae` 명령(설치 스크립트)으로 합니다.
-- **돈의 흐름**: 결제는 PortOne, 토스페이먼츠(직접 연동), 또는 둘 다가 처리합니다. 사장님이 콘솔에서 설정한 결제사의 결제수단이 모두 고객에게 보이고, 결제수단마다 PortOne 에 채널 키가 있으면 PortOne, 없으면 토스페이먼츠로 갑니다. 결제와 저장 카드는 시작한 결제사에 고정되어 확인·환불·대사가 그 결제사로 갑니다. 서버는 결제 결과를 항상 결제사에 직접 다시 확인하고, 앱이나 웹훅 본문은 금액 근거로 쓰지 않습니다. 기사 정산은 주 1회(수요일) 지급 날짜로 계산하며, 지급대행(Toss)은 아직 샌드박스 검증 전입니다.
-- **비밀 키**: PortOne·Toss·문자 발송 키는 콘솔에서 붙여 넣고, 암호화(AES-256-GCM)해 DB에 저장한 뒤 카드처럼 잠급니다. PortOne 카드, 토스페이먼츠 결제 카드, 토스 지급대행 카드를 처음 저장할 때와 잠금 해제할 때 사장님의 인증 앱 코드를 요구하며, 저장과 해제는 모두 감사 기록됩니다.
+- **돈의 흐름**: 결제는 토스페이먼츠(직접 연동) 하나가 처리합니다. 사장님이 켠 결제수단이 모두 토스페이먼츠로 갑니다. 결제와 저장 카드는 시작한 결제사에 고정되어 확인·환불·대사가 그 결제사로 갑니다. 서버는 결제 결과를 항상 결제사에 직접 다시 확인하고, 앱이나 웹훅 본문은 금액 근거로 쓰지 않습니다. 기사 정산은 주 1회(수요일) 지급 날짜로 계산하며, 지급대행(Toss)은 아직 샌드박스 검증 전입니다.
+- **비밀 키**: Toss·문자 발송 키는 콘솔에서 붙여 넣고, 암호화(AES-256-GCM)해 DB에 저장한 뒤 카드처럼 잠급니다. 토스페이먼츠 결제 카드, 토스 지급대행 카드를 처음 저장할 때와 잠금 해제할 때 사장님의 인증 앱 코드를 요구하며, 저장과 해제는 모두 감사 기록됩니다.
 - **백업**: 매일 03:30 DB와 사진을 덤프해 같은 키에서 파생한 키로 봉인(MKB1)합니다. 봉인이 끝나면 평문은 지웁니다. 외부 S3 호환 저장소 업로드는 선택 사항입니다.
 - **업데이트**: 이미지는 cosign으로 서명되어 있고, 설치·업데이트 때 서명을 확인합니다. DB 백업이 실패하면 업데이트를 시작하지 않고, 새 버전이 응답하지 않으면 직전 버전으로 되돌립니다.
 - **진행 중 (feat/ntd-redesign, 병합 중)**: 홈 4개 서비스 묶음, 개수(counts) 가격, 이사·입주 견적 흐름, 묶음 관리 API와 콘솔 편집이 feat/ntd-redesign 브랜치에 있습니다 (병합 중). 본 문서는 이를 시스템의 일부로 기술합니다. 해당 파일은 병합 후 링크가 연결됩니다.
@@ -20,8 +20,7 @@
 
 | Area | Status in this branch | Evidence |
 |---|---|---|
-| Card payments via PortOne V2 (checkout, confirm, webhook, daily diff) | Built. Live use needs the owner's PortOne keys | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), [`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs), [`routes/checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs) |
-| Payments via Toss Payments (direct; alone or next to PortOne, set up in the console) | Built. Live use needs the owner's Toss contracts and keys; checks that need real test keys are in [payments-setup §6](guide/payments-setup.md#6-토스페이먼츠로-결제받기-단독-또는-portone과-함께) | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `providers/toss_payments.rs`, [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
+| Payments via Toss Payments (direct; the only gateway, set up in the console; checkout, confirm, webhook, daily diff) | Built. Live use needs the owner's Toss contracts and keys; checks that need real test keys are in [payments-setup §6](guide/payments-setup.md) | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `providers/toss_payments.rs`, [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | Partner payouts, manual transfer | Built, default mode | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) |
 | Partner payouts via Toss 지급대행 | Built. **Sandbox verification not done** (see [§7](#7-known-limits-and-open-items)) | [`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification) |
 | Encrypted integration keys with lock and unlock | Built | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
@@ -51,7 +50,7 @@ flowchart LR
     JOBS["Root job runner<br/>deploy script run by systemd"]
   end
 
-  PO["PortOne V2<br/>api.portone.io, cdn.portone.io<br/>payments, cancels, cash receipts, billing keys"]
+  PO["Toss Payments<br/>api.tosspayments.com, js.tosspayments.com<br/>payments, cancels, billing keys"]
   TOSS["Toss Payments<br/>api.tosspayments.com, js.tosspayments.com<br/>payments (when set up), 지급대행"]
   SOL["Solapi<br/>api.solapi.com<br/>SMS and KakaoTalk AlimTalk"]
   FCM["Firebase Cloud Messaging<br/>fcm.googleapis.com"]
@@ -71,7 +70,7 @@ flowchart LR
   JOBS -->|"reads status and progress"| API
   CUS -.->|"payment window"| PO
   API -->|"payment reads, cancels"| PO
-  PO -->|"webhook /v1/webhooks/portone"| API
+  PO -->|"webhook /v1/webhooks/tosspayments"| API
   API -->|"payout transfers, JWE"| TOSS
   CUS -.->|"payment window, when Toss is live"| TOSS
   API -->|"payment confirm, reads, cancels, billing"| TOSS
@@ -87,7 +86,7 @@ flowchart LR
 
 Notes:
 - Only Caddy listens on the public ports (80, 443). `/ready` and `/metrics` return 404 at the edge ([`deploy/Caddyfile`](../deploy/Caddyfile)).
-- Outbound provider calls and their hosts are listed in the code, not in configuration: [`providers/portone.rs`](../backend/crates/api/src/providers/portone.rs) (`API`), [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (`TOSS_API`), [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs), [`providers/social.rs`](../backend/crates/api/src/providers/social.rs), [`address.rs`](../backend/crates/api/src/address.rs).
+- Outbound provider calls and their hosts are listed in the code, not in configuration: [`providers/toss_payments.rs`](../backend/crates/api/src/providers/toss_payments.rs), [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (`TOSS_API`), [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs), [`providers/social.rs`](../backend/crates/api/src/providers/social.rs), [`address.rs`](../backend/crates/api/src/address.rs).
 - Dev mode (`DEV_MODE=1`) replaces these with in-process fakes; the production compose file sets `DEV_MODE: "0"` ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)).
 
 ---
@@ -173,7 +172,7 @@ sequenceDiagram
   participant APP as Customer app
   participant API as API
   participant DB as PostgreSQL
-  participant PO as PortOne
+  participant PO as Toss Payments
   APP->>API: POST /v1/checkouts (Idempotency-Key)
   API->>API: method enabled and has channel key, maintenance off
   API->>DB: insert checkout pending, expires in 30 min
@@ -186,7 +185,7 @@ sequenceDiagram
   API->>API: decide (pure policy): fulfil, refund, or wait
   API->>DB: lock checkout FOR UPDATE, re-check slot and price, insert booking, spend points, record payment, mark paid
   API-->>APP: paid, booking id
-  PO->>API: webhook POST /v1/webhooks/portone (signed)
+  PO->>API: webhook POST /v1/webhooks/tosspayments
   API->>API: verify signature, 5 min tolerance
   API->>DB: locate checkout by payment id or customData checkoutId
   API->>PO: read payment again
@@ -199,15 +198,15 @@ Rules visible in the code:
 - **One payment, one checkout.** `bind` refuses a payment id that belongs to another checkout, before anything is read or refunded ([`checkout_policy.rs`](../backend/crates/api/src/routes/checkout_policy.rs)).
 - **Decision is pure.** `decide` maps (checkout status, expiry, provider status, amount match, binding) to one action: `Fulfil`, `FulfilLate`, `RefundMismatch`, `RefundClosed`, `MarkAwaitingDeposit`, `MarkExpired`, `Nothing` ([`checkout_policy.rs`](../backend/crates/api/src/routes/checkout_policy.rs)).
 - **Money moves only for PAID payments.** A paid payment that cannot be fulfilled is refunded, with the reason stored ([`checkouts.rs`, `unfulfilled`](../backend/crates/api/src/routes/checkouts.rs)).
-- **Webhook responses.** Infrastructure errors return 5xx so PortOne re-sends; business refusals are logged and acknowledged ([`webhooks.rs`, `handle_payment`](../backend/crates/api/src/routes/webhooks.rs)).
+- **Webhook responses.** Infrastructure errors return 5xx so Toss re-sends; business refusals are logged and acknowledged ([`webhooks.rs`, `handle_payment`](../backend/crates/api/src/routes/webhooks.rs)).
 - **Virtual accounts.** A `VIRTUAL_ACCOUNT_ISSUED` status moves the checkout to `awaiting_deposit` (`MarkAwaitingDeposit`).
 - **Idempotency.** `checkouts` POST routes are wrapped in `replayable` ([`idempotency.rs`](../backend/crates/api/src/idempotency.rs)): keys are scoped to the verified user and path, bound to the body hash, and kept for 24 h. Only final answers are stored.
-- **Payment methods.** A method is offered only when an admin switched it on and its PortOne channel key is set ([`payments.rs`, `ensure_enabled`](../backend/crates/api/src/routes/payments.rs)).
+- **Payment methods.** A method is offered only when an admin switched it on and the Toss Payments card is active ([`payments.rs`, `ensure_enabled`](../backend/crates/api/src/routes/payments.rs)).
 - **Checkout lifetime.** `CHECKOUT_TTL_MIN` = 30 ([`checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs)).
 
-**Two optional gateways, pinned per row.** PortOne and Toss Payments sit side by side behind `Providers` (enum dispatch on `Gateway`, codes `portone` and `tosspayments`); an install may set up either one or both. PortOne is configured with an API secret and a store id (env or console) and serves a method only when that method has a channel key. Toss Payments is offered while its console card (integration section `tosspayments`) is saved, valid and has `active` on (a card saved without the switch is stored on with live keys, off with test keys). A new one-off checkout goes to `Integrations::gateway_for(method)`: PortOne when it serves the method, else Toss when offered, else the method is not listed. A new saved card goes to `Integrations::billing_gateway()`: PortOne when `billing_ready` (a `card_billing` or legacy `card` key), else Toss when offered with its 자동결제 pair, else card saving is off. `GET /v1/payments/methods` names each method's gateway (card while saved cards are on: the gateway that saves them; only card is ever `billing`) and leaves Toss out for apps that do not send `?gateways=…tosspayments` (v1.5.1), and `GET /v1/admin/setup` lists `payment_gateways`, PortOne first. These rules only decide where *new* checkouts and newly saved cards go. Each checkout and saved card stores its gateway when it is created (`checkouts.gateway`, `payment_methods.gateway`), and `payments.provider` / `refund_queue.provider` were already per row (`portone`, `tosspayments`, `tosspayments_billing` for saved-card charges on the 자동결제 MID). Confirm, webhooks, reconciliation, refunds and saved-card charges always follow the row, never the switch, so a payment started on PortOne finishes and refunds on PortOne after any setup change. Toss differs in three places: the hosted success page `/pay/toss-success.html` captures the payment through the public `POST /v1/checkouts/{id}/toss-confirm` (the server confirms with its own stored amount), the orderId is always our own id so `paymentKey` is never stored, and the adapter maps Toss statuses into the PortOne-shaped `PaymentInfo`, so `checkout_policy.rs` is unchanged. Identity (PASS) stays on PortOne; cash receipts for Toss payments come from the Toss window. Toss payment webhooks arrive on `/v1/webhooks/tosspayments` (payouts keep `/v1/webhooks/toss`) and are only a hint: the handler re-reads the payment by orderId.
+**One gateway, pinned per row.** Toss Payments sits behind `Providers` (enum dispatch on `Gateway`, one variant, code `tosspayments`). It is offered while its console card (integration section `tosspayments`) is saved, valid and has `active` on (a card saved without the switch is stored on with live keys, off with test keys). A new one-off checkout goes to `Integrations::gateway_for(method)` (Toss for every catalogue method while offered, else the method is not listed); a new saved card goes to `Integrations::billing_gateway()` (Toss when offered with its 자동결제 pair, else card saving is off). Each checkout and saved card keeps its `gateway`; rows an older release stored as `portone` parse to no gateway and are never looked up, refunded or charged (a saved card is declined; refunds fail into the stuck-payment alert). Migration 0503 makes `tosspayments` the column default. Dev mode answers every gateway call from `providers/dev_pg.rs`.
 
-Recovery when the confirm or the webhook never arrives: the reconciler ([`reconciler.rs`](../backend/crates/api/src/reconciler.rs), [`checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs)) runs when a PortOne API secret or a Toss Payments card is configured. It re-checks open checkouts on their own gateway, re-checks checkouts that the gateway reports paid but that are unfinished after 24 h (stopping at 30 days), and runs a daily diff of the previous KST day's payments against local rows per gateway (PortOne, then Toss `/v1/transactions` per MID) (`payment_diff_pass`, interval `PAYMENT_DIFF_INTERVAL_SECS`, default 3600).
+Recovery when the confirm or the webhook never arrives: the reconciler ([`reconciler.rs`](../backend/crates/api/src/reconciler.rs), [`checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs)) runs when a Toss Payments card is configured. It re-checks open checkouts on their own gateway, re-checks checkouts that the gateway reports paid but that are unfinished after 24 h (stopping at 30 days), and runs a daily diff of the previous KST day's payments against local rows (Toss `/v1/transactions` per MID) (`payment_diff_pass`, interval `PAYMENT_DIFF_INTERVAL_SECS`, default 3600).
 
 Settlement to partners happens at job completion (§4.3).
 
@@ -221,8 +220,8 @@ sequenceDiagram
   participant CUS as Customer or staff
   participant API as API
   participant DB as PostgreSQL
-  participant PO as PortOne
-  participant WH as PortOne webhook
+  participant PO as Toss Payments
+  participant WH as Toss webhook
   Note over CUS,PO: A. Cancel in the app
   CUS->>API: POST /v1/bookings/{id}/cancel
   API->>DB: BEGIN, lock booking row
@@ -230,9 +229,9 @@ sequenceDiagram
   API->>DB: refunded_amount, status, audit payment.refund
   API->>DB: cancel tax-invoice request if fully refunded
   API->>DB: booking cancelled, COMMIT
-  Note over CUS,PO: B. Cancel in the PortOne console
+  Note over CUS,PO: B. Cancel in the Toss console
   PO->>WH: cancel event
-  WH->>API: POST /v1/webhooks/portone
+  WH->>API: POST /v1/webhooks/tosspayments
   API->>DB: lock booking and payment rows
   API->>PO: read payment, cancelled amount
   alt cancelled more than recorded
@@ -317,7 +316,7 @@ sequenceDiagram
   API->>DB: lock state of this card
   alt card locked
     API-->>OWN: 409 card_locked
-  else first save of a money card (PortOne card, Toss Payments card, Toss payouts)
+  else first save of a money card (Toss Payments card, Toss payouts)
     API->>API: owner authenticator code checked, spent only after validation
   end
   API->>API: merge with stored values, validate (integrations::apply)
@@ -343,7 +342,6 @@ sequenceDiagram
 - **Unlock is owner-only and time-boxed.** `UNLOCK_TTL_SECS = 300` ([`setup.rs`](../backend/crates/api/src/routes/setup.rs)). Success and failure are audited; the failure record stores the reason code only.
 - **Live reload.** A save reloads the process immediately; other replicas reload every 60 s ([`lib.rs`, `spawn_settings_refresh`](../backend/crates/api/src/lib.rs)).
 - **Empty values.** A cleared card keeps its row, locked and empty, and counts as not saved ([`integrations.rs`, `load`](../backend/crates/api/src/integrations.rs)).
-- **Payment channel keys.** Each PortOne method needs its channel key (`channel-key-*` fields) before it appears to customers (see §4.1).
 
 ### 4.5 Backup: seal, offsite upload, restore
 
@@ -458,7 +456,7 @@ Workspace: [`backend/Cargo.toml`](../backend/Cargo.toml). Two crates: `api` (HTT
 | Secrets and setup | `crypto.rs`, `integrations.rs`, `routes/setup.rs`, `routes/keys.rs`, `keys_bundle.rs`, `totp.rs`, `owner.rs`, `auth.rs`, `lockout.rs` | Encrypted sections and card lock, key bundle, authenticator codes, sign-in |
 | Ops and backup | `backup.rs`, `host_jobs.rs`, `ops.rs`, `ops_alerts.rs`, `renewals.rs`, `metrics.rs`, `lifecycle.rs`, `telemetry.rs`, `client_errors.rs`, `analytics.rs` | Offsite backup, server job queue, owner alerts, status, metrics, graceful stop, app error reports |
 | Background jobs | `jobs.rs` (runner), `reconciler.rs`, `payout_sync.rs`, `renewals.rs`, `retention.rs`, `noshow.rs`, `points.rs`, `marketing.rs`, `quality.rs`, `routes/waitlist.rs`, `routes/subscription_engine.rs`, `sms_outbox.rs`, `realtime.rs` (outbox) | Periodic passes; each is a session advisory lock, so one replica runs a pass at a time |
-| Providers | `providers.rs` (dispatch, fakes in dev mode), `providers/portone.rs`, `portone_cash_receipt.rs`, `toss_payments.rs`, `payout.rs`, `sms.rs`, `fcm.rs`, `social.rs`, `apple.rs` | Adapters behind one interface |
+| Providers | `providers.rs` (dispatch, fakes in dev mode), `providers/dev_pg.rs` (dev gateway), `toss_payments.rs`, `payout.rs`, `sms.rs`, `fcm.rs`, `social.rs`, `apple.rs` | Adapters behind one interface |
 | Notifications and live events | `realtime.rs`, `realtime_ticket.rs`, `realtime_heartbeat.rs`, `sms_outbox.rs` | WebSocket hub, `pg_notify` fan-out, durable outbox, dead-letter after 8 attempts |
 | Edge and limits | `ratelimit.rs`, `idempotency.rs`, `config.rs`, `contract.rs`, `error.rs` | Per-IP and per-user limits, idempotency, env config, error envelope |
 | Public content | `seo.rs`, `app_links.rs`, `address.rs`, `uploads.rs`, `seller` route, `config` route | SEO pages, app links, address search, photo upload with signed links |
@@ -474,7 +472,7 @@ Dart workspace: [`app/pubspec.yaml`](../app/pubspec.yaml) lists `packages/ui`, `
 | Path | Responsibility | Entry points |
 |---|---|---|
 | [`app/packages/ui`](../app/packages/ui) | Design tokens, theme, components, brand scope, contrast checks | [`lib/src/tokens.dart`](../app/packages/ui/lib/src/tokens.dart), [`lib/src/theme.dart`](../app/packages/ui/lib/src/theme.dart), [`lib/src/components/`](../app/packages/ui/lib/src/components) |
-| [`app/packages/core`](../app/packages/core) | API client, session, pager, checkout and payment window, push, realtime, localized strings (ARB files), models | [`lib/src/api.dart`](../app/packages/core/lib/src/api.dart), [`lib/src/checkout_service.dart`](../app/packages/core/lib/src/checkout_service.dart), [`lib/src/payment_launcher.dart`](../app/packages/core/lib/src/payment_launcher.dart), [`lib/src/portone_webview.dart`](../app/packages/core/lib/src/portone_webview.dart), [`lib/src/realtime.dart`](../app/packages/core/lib/src/realtime.dart) |
+| [`app/packages/core`](../app/packages/core) | API client, session, pager, checkout and payment window, push, realtime, localized strings (ARB files), models | [`lib/src/api.dart`](../app/packages/core/lib/src/api.dart), [`lib/src/checkout_service.dart`](../app/packages/core/lib/src/checkout_service.dart), [`lib/src/payment_launcher.dart`](../app/packages/core/lib/src/payment_launcher.dart), [`lib/src/pay_webview.dart`](../app/packages/core/lib/src/pay_webview.dart), [`lib/src/realtime.dart`](../app/packages/core/lib/src/realtime.dart) |
 | [`app/apps/customer`](../app/apps/customer) | Customer app: booking, quote, payments, wallet, chat, subscriptions; web build at `/app/` | [`lib/main.dart`](../app/apps/customer/lib/main.dart), [`lib/screens/`](../app/apps/customer/lib/screens) |
 | [`app/apps/partner`](../app/apps/partner) | Partner (cleaner) app: job feed, accept, quotes, schedule, team | [`lib/main.dart`](../app/apps/partner/lib/main.dart), [`lib/outbox.dart`](../app/apps/partner/lib/outbox.dart) |
 | [`app/apps/console`](../app/apps/console) | Owner console: setup wizard, finance, partners, catalogue, alerts; web at `/admin/`, Android APK | [`lib/main.dart`](../app/apps/console/lib/main.dart), [`lib/screens/setup.dart`](../app/apps/console/lib/screens/setup.dart) |
@@ -506,7 +504,7 @@ Each entry: decision, why (from the code or CHANGELOG), consequence.
 - **Consequence.** One API replica. Per-process rate limits multiply with replicas ([`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) shortcut). Upgrading to several replicas needs the shared counters first.
 
 ### ADR-02 The payment provider is the source of truth
-- **Decision.** `settle` asks PortOne for the payment every time; client and webhook supply only the payment id.
+- **Decision.** `settle` asks Toss Payments for the payment every time; client and webhook supply only the payment id.
 - **Why.** Money decisions must not depend on unsigned or replayed input ([`checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) `settle` comment).
 - **Consequence.** One extra provider call per confirm or webhook. Retries are safe because settlement is idempotent.
 
@@ -582,8 +580,8 @@ Each item is stated as the code and documents state it, with the owner-facing ac
 | 2 | Toss webhook signature: the code verifies HMAC-SHA256 with the security key, but the code's own comment asks for one live test webhook. [`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification) step 6 requires a valid signature, and its line 334 says no signature scheme is documented. Confirm in a live test | [`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) | Open. Confirm once in a sandbox before live payouts |
 | 3 | Rate limits are per process; the general bucket multiplies with replicas | [`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) (shortcut) | Fine for one replica |
 | 4 | No edge rate limit on `/v1/auth/*` (the stock Caddy image has no rate-limit module) | [`deploy/Caddyfile`](../deploy/Caddyfile) (shortcut) | App-level buckets apply; an edge module is a later option |
-| 5 | Card billing: decline codes beyond the spec's error types need one live test charge | [`portone.rs`](../backend/crates/api/src/providers/portone.rs) (shortcut) | Open until a live test charge |
-| 6 | Cash receipts stay off until the owner enables them after the PortOne sandbox check | CHANGELOG Fixed | Owner setting |
+| 5 | Card billing: decline codes beyond the spec's error types need one live test charge | [`toss_payments.rs`](../backend/crates/api/src/providers/toss_payments.rs) | Open until a live test charge |
+| 6 | Cash receipts come from the Toss window (bank transfer, virtual account); no server feature | CHANGELOG Removed | Toss merchant admin |
 | 7 | Customer push depends on the overseas-transfer consent (Google FCM). It is optional at signup and can be withdrawn in the app | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`website/privacy.html`](../website/privacy.html), [`signup_consent.dart`](../app/apps/customer/lib/screens/signup_consent.dart) | Fixed: push checks the consent; legal text and code agree. The AI chat was removed from this edition |
 | 8 | Customer app: move-in and move-out size ranges are rough norms, not confirmed by the owner | NTD branch `quote_size_note.dart` (shortcut) | Open |
 | 9 | Partner app does not show verification status or checklist | CHANGELOG Added | Open |

@@ -33,7 +33,7 @@ Installed servers pick up fixes through the weekly automatic update or `sudo dah
 ## Scope
 
 In scope: this repository's code, the installer and the published container images.
-Out of scope: third-party services (PortOne, Toss Payments, Kakao, Naver, Google, Apple, Solapi,
+Out of scope: third-party services (Toss Payments, Kakao, Naver, Google, Apple, Solapi,
 and the external processors named in the customer privacy notice) and issues that need a compromised
 server or device.
 

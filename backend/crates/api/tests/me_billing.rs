@@ -13,7 +13,7 @@ use api::{
     providers::{FAKE_DECLINE_KEY, Gateway, ProviderError, SavedCard},
 };
 use axum::http::StatusCode;
-use common::{app, call, customer, prod_app, seed_catalog, test_config};
+use common::{app, call, customer, prod_app_toss, seed_catalog, test_config};
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -64,7 +64,7 @@ async fn charge_opens_the_stored_key_before_the_gateway_check(pool: PgPool) {
     let key = test_config().data_key;
     let user = Uuid::now_v7();
     let card = |sealed: &str| SavedCard {
-        gateway: Gateway::Portone,
+        gateway: Gateway::TossPayments,
         sealed_key: sealed.to_string(),
         customer_key: None,
     };
@@ -121,7 +121,7 @@ async fn startup_seals_legacy_plaintext_keys_once(pool: PgPool) {
     assert_eq!(billing_keys::seal_stored(&pool, &key).await.expect("rerun"), 0, "a rerun changes nothing");
 }
 
-/// PortOne stand-in for the billing-key delete: records each request path and answers `status`.
+/// Toss stand-in for the billing-key delete: records each request path and answers `status`.
 async fn gateway_stand_in(status: axum::http::StatusCode) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
@@ -138,12 +138,12 @@ async fn gateway_stand_in(status: axum::http::StatusCode) -> (String, std::sync:
     (format!("http://{addr}"), seen)
 }
 
-/// A customer with one saved card whose sealed billing key is `bk_live_card`.
+/// A customer with one card saved on Toss whose sealed billing key is `bk_live_card`.
 async fn card_with_live_key(pool: &PgPool) -> common::Customer {
     let dev = app(pool.clone());
     let c = customer(&dev, pool, "010-7100-0400").await;
     let (sealed, digest) = seal_billing_key(&test_config().data_key, "bk_live_card");
-    sqlx::query("UPDATE payment_methods SET billing_key = $2, billing_key_digest = $3 WHERE id = $1")
+    sqlx::query("UPDATE payment_methods SET billing_key = $2, billing_key_digest = $3, gateway = 'tosspayments' WHERE id = $1")
         .bind(c.card)
         .bind(sealed)
         .bind(digest)
@@ -157,13 +157,13 @@ async fn card_with_live_key(pool: &PgPool) -> common::Customer {
 async fn deleting_a_saved_card_revokes_its_billing_key_at_the_gateway(pool: PgPool) {
     let c = card_with_live_key(&pool).await;
     let (base, seen) = gateway_stand_in(StatusCode::OK).await;
-    let prod = prod_app(pool.clone(), &base);
+    let prod = prod_app_toss(pool.clone(), &base, true).await.app;
     let (st, body) = call(&prod, "DELETE", &format!("/v1/me/payment-methods/{}", c.card), Some(c.token.as_str()), None).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(
         seen.lock().expect("log").as_slice(),
-        ["DELETE /billing-keys/bk_live_card"],
-        "PortOne told to drop the key"
+        ["DELETE /v1/billing/bk_live_card"],
+        "Toss told to drop the key"
     );
     let (stored, _) = stored_row(&pool, c.card).await;
     assert_eq!(stored, "", "the local copy is erased after the revoke");
@@ -173,7 +173,7 @@ async fn deleting_a_saved_card_revokes_its_billing_key_at_the_gateway(pool: PgPo
 async fn deleting_a_saved_card_fails_closed_when_the_gateway_refuses(pool: PgPool) {
     let c = card_with_live_key(&pool).await;
     let (base, _seen) = gateway_stand_in(StatusCode::INTERNAL_SERVER_ERROR).await;
-    let prod = prod_app(pool.clone(), &base);
+    let prod = prod_app_toss(pool.clone(), &base, true).await.app;
     let (st, body) = call(&prod, "DELETE", &format!("/v1/me/payment-methods/{}", c.card), Some(c.token.as_str()), None).await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     let (stored, _) = stored_row(&pool, c.card).await;

@@ -46,13 +46,6 @@ Json setupCard(
 
 /// The fields each card has (backend integrations.rs), nothing saved.
 final cardFields = <String, List<Json>>{
-  'portone': [
-    field('store_id', 'text', required: true),
-    field('api_secret', 'secret', required: true),
-    field('webhook_secret', 'secret'),
-    field('channel_keys', 'map'),
-    field('cash_receipts', 'toggle'),
-  ],
   'tosspayments': [
     field('client_key', 'text', required: true),
     field('secret_key', 'secret', required: true),
@@ -100,21 +93,6 @@ final cardFields = <String, List<Json>>{
   'juso': [field('confm_key', 'secret', required: true)],
 };
 
-/// A saved PortOne card (store ID and secret saved, card channel key saved).
-List<Json> savedPortoneFields() => [
-  field(
-    'store_id',
-    'text',
-    required: true,
-    set: true,
-    preview: 'store-1a2b…9f0e',
-  ),
-  field('api_secret', 'secret', required: true, set: true, preview: '••••'),
-  field('webhook_secret', 'secret', set: true, preview: '••••'),
-  field('channel_keys', 'map', set: true, preview: {'card': '••••'}),
-  field('cash_receipts', 'toggle'),
-];
-
 List<Json> savedTossFields({bool active = false}) => [
   field(
     'client_key',
@@ -130,7 +108,6 @@ List<Json> savedTossFields({bool active = false}) => [
   field('active', 'toggle', set: active, preview: active),
 ];
 
-const webhookUrl = 'https://api.example.co.kr/v1/webhooks/portone';
 const tossPayoutWebhookUrl = 'https://api.example.co.kr/v1/webhooks/toss';
 const tossPaymentsWebhookUrl =
     'https://api.example.co.kr/v1/webhooks/tosspayments';
@@ -142,7 +119,6 @@ Json freshSetup() => {
   'heartbeat_configured': false,
   'integrations': [
     for (final code in const [
-      'portone',
       'tosspayments',
       'solapi',
       'push',
@@ -158,22 +134,26 @@ Json freshSetup() => {
   ],
   'dev_mode': false,
   'public_base_url': 'https://api.example.co.kr',
-  'webhook_url': webhookUrl,
   'toss_webhook_url': tossPayoutWebhookUrl,
   'toss_payments_webhook_url': tossPaymentsWebhookUrl,
   'payment_gateways': <Json>[],
   'payment_gateway': null,
 };
 
-/// Payment methods showing each row line the manual explains (10.9): card and KakaoPay on PortOne, bank transfer
-/// and the virtual account on Toss Payments, and NaverPay with no gateway.
+/// Payment methods showing each row line the manual explains (10.9): methods on Toss Payments, and NaverPay
+/// switched off.
 List<Json> payMethods() => [
-  {'code': 'card', 'enabled': true, 'configured': true, 'gateway': 'portone'},
+  {
+    'code': 'card',
+    'enabled': true,
+    'configured': true,
+    'gateway': 'tosspayments',
+  },
   {
     'code': 'kakaopay',
     'enabled': true,
     'configured': true,
-    'gateway': 'portone',
+    'gateway': 'tosspayments',
   },
   {'code': 'naverpay', 'enabled': false, 'configured': false, 'gateway': null},
   {

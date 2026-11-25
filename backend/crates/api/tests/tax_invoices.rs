@@ -154,7 +154,7 @@ async fn re_export_skips_rows_never_exported(pool: PgPool) {
     assert_eq!(exported, 0, "re-export must not mark rows exported");
 }
 
-/// A paid booking with its checkout and one PortOne payment; returns (booking, payment, checkout).
+/// A paid booking with its checkout and one Toss payment; returns (booking, payment, checkout).
 async fn paid_booking(db: &PgPool, phone: &str) -> (Uuid, Uuid, Uuid) {
     seed_catalog(db).await;
     let user: Uuid = sqlx::query_scalar("INSERT INTO users (phone, name) VALUES ($1, 'refund') RETURNING id")
@@ -182,7 +182,7 @@ async fn paid_booking(db: &PgPool, phone: &str) -> (Uuid, Uuid, Uuid) {
     .expect("checkout");
     let payment: Uuid = sqlx::query_scalar(
         "INSERT INTO payments (booking_id, amount, kind, status, refunded_amount, provider, provider_tx_id, idempotency_key)
-         VALUES ($1, 110000, 'full', 'paid', 0, 'portone', $2, $2) RETURNING id",
+         VALUES ($1, 110000, 'full', 'paid', 0, 'tosspayments', $2, $2) RETURNING id",
     )
     .bind(booking)
     .bind(format!("tx-{phone}"))
@@ -291,7 +291,7 @@ async fn full_refund_before_settlement_link_cancels_the_pending_request(pool: Pg
     .await
     .expect("request");
     full_refund(&pool, booking).await;
-    api::routes::tax_invoices::on_settled(&pool, checkout, "portone", "tx-01070000304").await;
+    api::routes::tax_invoices::on_settled(&pool, checkout, "tosspayments", "tx-01070000304").await;
     assert_eq!(request_state(&pool, request).await, "cancelled", "the refund ran before the link");
 }
 
@@ -311,7 +311,7 @@ async fn settlement_link_does_not_queue_a_payment_already_refunded(pool: PgPool)
     .fetch_one(&pool)
     .await
     .expect("request");
-    api::routes::tax_invoices::on_settled(&pool, checkout, "portone", "tx-01070000305").await;
+    api::routes::tax_invoices::on_settled(&pool, checkout, "tosspayments", "tx-01070000305").await;
     assert_eq!(request_state(&pool, request).await, "cancelled", "never queued for the owner");
 }
 

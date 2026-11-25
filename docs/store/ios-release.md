@@ -30,7 +30,7 @@ App ids come from the GitHub `store` variables `CUSTOMER_APP_ID` and `PARTNER_AP
 1. 저장소에서 버전 태그를 만들고 (예: `v1.6.1`, [guide 11](../guide/11-앱-직접-빌드.md) 8번) Actions → `store-apps` → Run workflow 에서 `app` = customer 또는 both, `platform` = ios 또는 both, `upload` = true 로 실행해요 (태그가 없으면 pubspec 의 버전을 써요). store 환경에 승인자를 넣었다면 승인 뒤 실행돼요. If the store environment has reviewers, one approves the run.
 2. 워크플로가 하는 일 / The workflow does: `check-native.py`(Info.plist·권한·개인정보 매니페스트 검사) → `flutter build ios --config-only`(난독화, 빌드 번호는 `scripts/ci/build-number.py`) → `xcodebuild archive` 와 `-exportArchive`(자동 서명, App Store Connect 키로 프로필 생성, `-allowProvisioningUpdates`) → `check-native.py --ipa`(서명된 ipa 검사) → `upload` 가 켜져 있으면 `xcrun altool --upload-app` 로 TestFlight 업로드.
 3. 빌드 번호는 시간(분) 기준 증가 값이라 같은 번호가 두 번 나오지 않아요. 직접 올리지 마세요. Build numbers rise by the minute; never set one by hand.
-4. 업로드 후 Apple 처리에 10~30분. TestFlight 내부 테스터로 먼저 실기기 확인: 로그인(전화, 카카오, 네이버, 구글, Apple), 사진 고르기, 결제창(PortOne, 카드 앱 호출), 푸시, 위치.
+4. 업로드 후 Apple 처리에 10~30분. TestFlight 내부 테스터로 먼저 실기기 확인: 로그인(전화, 카카오, 네이버, 구글, Apple), 사진 고르기, 결제창(토스페이먼츠, 카드 앱 호출), 푸시, 위치.
 5. 심사 제출은 **사람이 해요** (워크플로는 심사에 자동 제출하지 않아요): App Store Connect → 버전에 빌드 추가 → `review-notes.md` 내용을 심사 메모에 붙여 넣기 → 개인정보 라벨은 `app-privacy.md` 대로 입력 → 제출. Submission is manual by design.
 
 ## 3. 앱 안에서 이미 해 둔 것 / Already in the app
@@ -38,7 +38,7 @@ App ids come from the GitHub `store` variables `CUSTOMER_APP_ID` and `PARTNER_AP
 - 최소 iOS 15.0 (Firebase, 구글 로그인, image_picker 가 15 이상 필요). 아이폰 전용.
 - Apple 로 로그인 (지침 4.8), 앱 안 계정 삭제 (5.1.1(v)), 후기 신고 (1.2), 개인정보 매니페스트 `PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = false`.
 - 권한 문구는 한국어·영어 2개 언어 (나머지 12개는 `archive/i18n-extra-languages`에 보관). 위치는 "사용 중에만"이고 고객 앱만 (geolocator 는 `BYPASS_PERMISSION_LOCATION_ALWAYS=1` 로 빌드해 항상 허용 요청을 뺐어요). 카메라 문구는 image_picker 가 카메라 API 를 링크하므로 남겨 둔 것이에요 (`review-notes.md` §5).
-- 결제는 PortOne 웹 화면이고 인앱 결제(IAP)가 아니에요: 방문 청소는 앱 밖에서 쓰는 실물 서비스 (지침 3.1.3(e)).
+- 결제는 토스페이먼츠 웹 화면이고 인앱 결제(IAP)가 아니에요: 방문 청소는 앱 밖에서 쓰는 실물 서비스 (지침 3.1.3(e)).
 - 키는 저장소에 없어요. `scripts/ci/native-keys.sh` 가 빌드 때 `keys.json`, `Keys.xcconfig`, `GoogleService-Info.plist` 를 만들고 모두 `.gitignore` 예요.
 
 ## 4. 확인 명령 / Checks
@@ -56,6 +56,4 @@ AASA 는 기기가 Apple CDN 을 거쳐 받아서 바꾼 뒤 반영까지 시간
 Windows 에서는 Xcode 가 없어서 아래는 첫 store-apps 실행과 TestFlight 에서만 알 수 있어요. None of this can be tested without Xcode.
 
 - SwiftPM 플러그인 해석 (Firebase 등을 GitHub 에서 받아요), 서명, 용량.
-- iOS 에서 카드 앱(ISP, KB, 토스 등) 호출과 복귀: 호스팅 결제 페이지(`website/pay/index.html`)는 `redirectUrl` 만 써요. PortOne/PG 가 iOS 에서 앱 복귀용 `appScheme` 을 요구하면 앱 URL 스킴 추가와 페이지 수정이 필요해요. TestFlight 에서 카드 결제를 꼭 한 번 해 보세요.
-- 네이버 로그인 (iOS 17.4+ https 콜백): AASA + `webcredentials` 가 Apple 쪽에서 확인되어야 해요. 17.4 미만은 `dahaenaver://` 스킴을 써요.
-- `GoogleService-Info.plist` 없이 빌드하면 푸시는 꺼져요. 푸시를 쓰려면 7번을 먼저 하세요.
+- iOS 에서 카드 앱(ISP, KB, 토스 등) 호출과 복귀: 호스팅 결제 페이지(`website/pay/toss.html`)는 앱이 넘긴 URL 스킴(`malkkeumpay://`)을 토스페이먼츠 `card.appScheme` 으로 보내요. 실기기에서 카드 앱 복귀를 확인하세요.

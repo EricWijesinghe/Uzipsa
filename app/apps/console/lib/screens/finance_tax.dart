@@ -76,8 +76,6 @@ class TaxSection extends StatelessWidget {
         KeepAllText(t.tTaxLayoutNote, style: context.text.labelSmall),
         const SizedBox(height: Space.md),
         _TaxInvoiceQueue(periodQuery: periodQuery),
-        const SizedBox(height: Space.md),
-        _CashReceiptList(periodQuery: periodQuery),
       ],
     );
   }
@@ -310,78 +308,6 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
         ),
       ],
     );
-  }
-}
-
-/// Cash receipts issued or pending in the period. Only failed issues can be reissued.
-class _CashReceiptList extends StatelessWidget {
-  const _CashReceiptList({required this.periodQuery});
-  final Map<String, String?> periodQuery;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return AsyncView<List<Json>>(
-      key: ValueKey(periodQuery.toString()),
-      load: () async =>
-          (await context.api.get(
-                    '/admin/finance/cash-receipts',
-                    query: periodQuery,
-                  )
-                  as List)
-              .cast<Json>(),
-      builder: (context, rows, reload) => AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KeepAllText(t.tCashReceipts, style: context.text.titleMedium),
-            if (rows.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.sm),
-                child: KeepAllText(t.tQueueEmpty),
-              ),
-            for (final r in rows)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: KeepAllText(
-                  '${r['purpose']} · ****${r['identity_last4']} · ${_stateLabel(t, r['state'] as String)}',
-                ),
-                subtitle: KeepAllText(_receiptLine(r)),
-                trailing: r['state'] == 'failed'
-                    ? TextButton(
-                        onPressed: () => _reissue(context, r, reload),
-                        child: KeepAllText(t.tReissue),
-                      )
-                    : null,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _stateLabel(T t, String state) => switch (state) {
-    'issued' => t.tCashIssued,
-    'failed' => t.tCashFailed,
-    'cancelled' => t.tCashCancelled,
-    _ => t.tCashPending,
-  };
-
-  String _receiptLine(Json r) {
-    final failure = r['failure_reason'];
-    return failure != null ? '$failure' : '${r['issue_number'] ?? ''}';
-  }
-
-  Future<void> _reissue(
-    BuildContext context,
-    Json r,
-    Future<void> Function() reload,
-  ) async {
-    await context.api.post(
-      '/admin/finance/cash-receipts/${r['id']}/reissue',
-      {},
-    );
-    await reload();
   }
 }
 

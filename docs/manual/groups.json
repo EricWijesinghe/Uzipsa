@@ -55,12 +55,11 @@
  },
  {
   "group": 2,
-  "scope": "Part 3a: console tour, how Setup works, business profile, PortOne, Toss Payments",
+  "scope": "Part 3a: console tour, how Setup works, business profile, Toss Payments",
   "chapters": [
    "08-console-tour",
    "09-setup-basics",
    "10-setup-business",
-   "11-setup-portone",
    "12-setup-toss-payments"
   ],
   "files": [
@@ -70,8 +69,6 @@
    "docs/manual/en/09-setup-basics.md",
    "docs/manual/ko/10-setup-business.md",
    "docs/manual/en/10-setup-business.md",
-   "docs/manual/ko/11-setup-portone.md",
-   "docs/manual/en/11-setup-portone.md",
    "docs/manual/ko/12-setup-toss-payments.md",
    "docs/manual/en/12-setup-toss-payments.md"
   ],
@@ -92,11 +89,6 @@
    "console-setup-store-links",
    "console-setup-app-versions",
    "console-setup-pay-methods",
-   "console-setup-portone",
-   "console-setup-portone-channels",
-   "console-setup-portone-webhook",
-   "external-portone-store-id",
-   "external-portone-webhook",
    "console-setup-toss",
    "console-setup-toss-active",
    "console-payments-header-test-keys",

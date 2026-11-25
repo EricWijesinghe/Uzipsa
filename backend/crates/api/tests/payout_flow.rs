@@ -13,7 +13,7 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use chrono::Duration;
-use common::{app, call, prod_app, seed_catalog, test_config};
+use common::{app, call, prod_app_gateways, seed_catalog, test_config};
 use serde_json::json;
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -529,7 +529,7 @@ async fn a_send_refused_for_missing_keys_leaves_the_batch_as_it_was(pool: PgPool
         .expect("seller");
 
     // Production router with no Toss keys: refused before any request leaves, so nothing may be recorded as sent.
-    let prod = prod_app(pool.clone(), "http://127.0.0.1:9");
+    let prod = prod_app_gateways(pool.clone(), "http://127.0.0.1:9").await.app;
     let (_, body) = call(
         &prod,
         "POST",

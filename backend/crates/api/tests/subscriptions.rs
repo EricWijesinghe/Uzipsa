@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Subscriptions over the real router: planning, the day-before charge, declines and pause, partner continuity,
-//! slot capacity, skip and move, cancel, owner edits, policy and metrics. PortOne billing runs in dev mode;
+//! slot capacity, skip and move, cancel, owner edits, policy and metrics. Saved-card billing runs in dev mode;
 //! the `fake_decline` billing key is the mock decline.
 
 mod common;
@@ -141,7 +141,7 @@ async fn due_visit_is_booked_and_charged_at_the_policy_discount(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .expect("payment");
-    assert_eq!(provider, "portone");
+    assert_eq!(provider, "tosspayments_billing", "a saved-card charge is made on the Toss 자동결제 MID");
     let (st, view) = call(&app, "GET", &format!("/v1/subscriptions/{}", sub_id(&body)), Some(c.token.as_str()), None).await;
     assert_eq!(st, StatusCode::OK);
     assert!(visits(&view).iter().any(|v| v["state"] == "booked"), "{view}");

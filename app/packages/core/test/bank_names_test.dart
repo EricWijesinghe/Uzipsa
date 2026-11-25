@@ -10,7 +10,7 @@ void main() {
   final ko = lookupT(const Locale('ko'));
   final en = lookupT(const Locale('en'));
 
-  test('a PortOne bank code reads as the bank customers know', () {
+  test('a bank code reads as the bank customers know', () {
     expect(ko.bankName('KOOKMIN'), '국민은행');
     expect(en.bankName('KOOKMIN'), 'KB Kookmin Bank');
     expect(ko.bankName('DAEGU'), '대구은행(iM뱅크)');

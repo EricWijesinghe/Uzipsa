@@ -16,7 +16,7 @@ import 'web_history_stub.dart'
     if (dart.library.js_interop) 'web_history_web.dart';
 
 /// Web deep links live in the URL hash: /app/#/booking/`<id>`, and /app/#/pay-return?paymentId=..
-/// after the hosted PortOne page. Null when there is no hash (every mobile launch).
+/// after the hosted Toss payment page. Null when there is no hash (every mobile launch).
 Uri? webHashRoute(Uri base) =>
     base.fragment.isEmpty ? null : Uri.parse(base.fragment);
 

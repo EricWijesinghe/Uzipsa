@@ -19,7 +19,7 @@
   <script>
     // Toss successUrl: ?paymentKey=..&orderId=<checkout id>&amount=.. (https://docs.tosspayments.com/sdk/v2/js/payment).
     // Toss captures nothing until the server confirms, so this page asks our API to confirm, then hands over to
-    // done.html like the PortOne page. The server confirms with its own amount; the app then confirms the checkout.
+    // done.html. The server confirms with its own amount; the app then confirms the checkout.
     // Only a decline (402) is reported here: any other answer leaves the outcome to the app's confirm.
     (function () {
       var q = new URLSearchParams(location.search);

@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Checkout payment binding (one PortOne payment backs exactly one checkout) and durable
+//! Checkout payment binding (one Toss payment backs exactly one checkout) and durable
 //! compensating refunds (a failed refund is queued and retried, never reported as done).
 //! Same DB and dev fakes as flows.rs (needs DATABASE_URL, sqlx::test).
 
 mod common;
 
 use axum::{Router, http::StatusCode};
-use common::{Customer, app_with_channels, call, customer, seed_catalog};
+use common::{Customer, app, call, customer, seed_catalog};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -64,7 +64,7 @@ async fn notices(pool: &PgPool, user: Uuid, kind: &str) -> i64 {
         .expect("notices")
 }
 
-/// Checkout A paid with its own id (the app's PortOne paymentId). Returns (checkout A, booking A).
+/// Checkout A paid with its own id (the Toss orderId). Returns (checkout A, booking A).
 async fn paid_checkout(app: &Router, pool: &PgPool, c: &Customer) -> (Uuid, Uuid) {
     let a = new_checkout(app, c, 10).await;
     let (st, done) = confirm(app, c, a, &a.to_string()).await;
@@ -94,7 +94,7 @@ async fn assert_a_untouched(pool: &PgPool, a: Uuid, booking: Uuid, user: Uuid) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_foreign_payment_with_another_amount_is_refused_without_refunding_it(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0001").await;
     let (a, booking) = paid_checkout(&app, &pool, &c).await;
     let b = new_checkout(&app, &c, 12).await;
@@ -114,7 +114,7 @@ async fn a_foreign_payment_with_another_amount_is_refused_without_refunding_it(p
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_foreign_payment_with_the_same_amount_books_nothing(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0002").await;
     let (a, booking) = paid_checkout(&app, &pool, &c).await;
     let b = new_checkout(&app, &c, 12).await;
@@ -131,7 +131,7 @@ async fn a_foreign_payment_with_the_same_amount_books_nothing(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn dev_payment_ids_are_bound_to_their_checkout(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0003").await;
     let first = new_checkout(&app, &c, 10).await;
     let second = new_checkout(&app, &c, 12).await;
@@ -153,26 +153,26 @@ async fn dev_payment_ids_are_bound_to_their_checkout(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn one_portone_payment_cannot_be_recorded_twice(pool: PgPool) {
+async fn one_toss_payment_cannot_be_recorded_twice(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0004").await;
     let (a, booking) = paid_checkout(&app, &pool, &c).await;
-    let dup = sqlx::query("INSERT INTO payments (booking_id, amount, kind, status, provider, provider_tx_id, idempotency_key) VALUES ($1, 1000, 'full', 'paid', 'portone', $2, 'dup')")
+    let dup = sqlx::query("INSERT INTO payments (booking_id, amount, kind, status, provider, provider_tx_id, idempotency_key) VALUES ($1, 1000, 'full', 'paid', 'tosspayments', $2, 'dup')")
         .bind(booking)
         .bind(a.to_string())
         .execute(&pool)
         .await;
-    let err = dup.expect_err("the unique index refuses a second row for one PortOne payment");
+    let err = dup.expect_err("the unique index refuses a second row for one Toss payment");
     assert_eq!(err.as_database_error().and_then(|e| e.code()).as_deref(), Some("23505"), "{err}");
 }
 
-/// PortOne reports a partial cancel for a checkout we already settled: the webhook only re-confirms the
+/// Toss reports a partial cancel for a checkout we already settled: the webhook only re-reads the
 /// payment, so the refund already booked on our side is neither doubled nor reset.
 #[sqlx::test(migrations = "../../migrations")]
 async fn partial_cancel_webhook_leaves_the_refunded_amount_alone(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0005").await;
     let (a, booking) = paid_checkout(&app, &pool, &c).await;
     sqlx::query("UPDATE payments SET refunded_amount = 1000, status = 'partially_refunded' WHERE booking_id = $1")
@@ -181,14 +181,10 @@ async fn partial_cancel_webhook_leaves_the_refunded_amount_alone(pool: PgPool) {
         .await
         .expect("book a partial refund");
 
-    let body = json!({
-        "type": "Transaction.PartialCancelled",
-        "timestamp": "2026-11-16T00:00:00Z",
-        "data": { "storeId": "store-test", "paymentId": a.to_string(), "transactionId": "tx-partial-1" }
-    });
-    let (st, first) = call(&app, "POST", "/v1/webhooks/portone", None, Some(body.clone())).await;
+    let body = json!({ "eventType": "PAYMENT_STATUS_CHANGED", "data": { "orderId": a.to_string(), "status": "PARTIAL_CANCELED" } });
+    let (st, first) = call(&app, "POST", "/v1/webhooks/tosspayments", None, Some(body.clone())).await;
     assert_eq!(st, StatusCode::OK, "{first}");
-    let (st, again) = call(&app, "POST", "/v1/webhooks/portone", None, Some(body)).await;
+    let (st, again) = call(&app, "POST", "/v1/webhooks/tosspayments", None, Some(body)).await;
     assert_eq!(st, StatusCode::OK, "{again}");
 
     let (status, refunded): (String, i64) = sqlx::query_as("SELECT status, refunded_amount FROM payments WHERE booking_id = $1")
@@ -223,7 +219,7 @@ async fn late_payment_on_full_slot(pool: &PgPool, app: &Router, c: &Customer) ->
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_failed_compensating_refund_is_pending_then_retried_until_refunded(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let state = api::build_state(pool.clone(), common::test_config()).expect("state");
     let c = customer(&app, &pool, "010-7100-0005").await;
     let ck = late_payment_on_full_slot(&pool, &app, &c).await;
@@ -283,7 +279,7 @@ async fn a_failed_compensating_refund_is_pending_then_retried_until_refunded(poo
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_compensating_refund_that_lands_is_refunded_at_once(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = app_with_channels(pool.clone(), &["card"]);
+    let app = app(pool.clone());
     let c = customer(&app, &pool, "010-7100-0006").await;
     let ck = late_payment_on_full_slot(&pool, &app, &c).await;
 

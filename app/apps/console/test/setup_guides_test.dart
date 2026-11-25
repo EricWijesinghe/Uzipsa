@@ -13,7 +13,7 @@ void main() {
     var named = 0;
     for (final MapEntry(:key, value: g) in guides.entries) {
       // setup.dart: the payment gateway cards say "API 키 확인", every other card "연결 확인".
-      final (ko, e) = key == 'portone' || key == 'tosspayments'
+      final (ko, e) = key == 'tosspayments'
           ? (koT.cSetupTestApiKey, en.cSetupTestApiKey)
           : (koT.cSetupTest, en.cSetupTest);
       for (final s in g.steps.where(
@@ -26,9 +26,9 @@ void main() {
     }
     expect(
       named,
-      7,
+      6,
       reason:
-          'portone, backup, solapi, push and juso each end with the check; '
+          'backup, solapi, push and juso each end with the check; '
           'tosspayments checks the test keys, then the live keys',
     );
     expect(koT.oActIntegration, contains('[${koT.cSetupTest}]'));
@@ -49,25 +49,19 @@ void main() {
     for (final f in fields) {
       expect(g.fields[f]!.hint, isNotNull, reason: f);
     }
-    // The switch tells the owner which methods Toss takes next to PortOne.
+    // Toss is the only gateway: the switch names no other one.
     final active = g.fields['active']!.hint!;
-    expect(active.ko, contains('PortOne'));
-    expect(active.en, contains('PortOne'));
+    expect(active.ko, isNot(contains('PortOne')));
+    expect(active.en, isNot(contains('PortOne')));
     expect(g.steps.map((s) => s.ko).join(), contains('DEPOSIT_CALLBACK'));
   });
 
-  test('both payment guides say PASS needs PortOne', () {
-    for (final code in ['tosspayments', 'portone']) {
-      final steps = guides[code]!.steps;
-      for (final text in [
-        steps.map((s) => s.ko).join(),
-        steps.map((s) => s.en).join(),
-      ]) {
-        expect(
-          text,
-          allOf(contains('PortOne'), contains('PASS')),
-          reason: code,
-        );
+  test('there is no PortOne guide and no guide names PortOne', () {
+    expect(guides.containsKey('portone'), isFalse);
+    expect(gatewayNames.keys, ['tosspayments']);
+    for (final MapEntry(:key, value: g) in guides.entries) {
+      for (final s in g.steps) {
+        expect('${s.ko}${s.en}', isNot(contains('PortOne')), reason: key);
       }
     }
   });

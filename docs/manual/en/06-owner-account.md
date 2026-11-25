@@ -18,7 +18,7 @@
 > **Warning** The owner must create the owner account **personally**. Do not ask the developer to do it for you.
 
 - Whoever creates the owner account gets the **owner authenticator code** on their phone.
-- That code is needed for the first save of a payment card (PortOne, Toss Payments) and to unlock it (chapter 9).
+- That code is needed for the first save of a payment card (Toss Payments) and to unlock it (chapter 9).
 - If the developer creates the account, that key lands on the developer's phone. So the developer guides you on a call, and you type.
 - Later, you can give the developer a separate admin account under **[Staff]** (chapter 20).
 

@@ -22,8 +22,7 @@ FakeApi _api() {
     ])
     ..reply('GET', '/me/payment-methods/setup', {
       'enabled': true,
-      'gateway': 'portone',
-      'store_id': 'store-1',
+      'gateway': 'tosspayments',
       'channels': {'card': 'ch-card'},
       'issue_id': 'iss-1',
     });
@@ -76,8 +75,8 @@ void main() {
       for (final path in ['/payments/methods', '/me/payment-methods/setup']) {
         expect(
           api.lastCall('GET', path)!.query['gateways'],
-          'portone,tosspayments',
-          reason: 'the server offers Toss only to apps that open its pages',
+          'tosspayments',
+          reason: 'the app opens Toss pages only, so it names Toss alone',
         );
       }
       await unmount(tester);

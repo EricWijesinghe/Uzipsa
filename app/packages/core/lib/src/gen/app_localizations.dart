@@ -62,7 +62,8 @@ import 'app_localizations_ko.dart';
 /// be consistent with the languages listed in the T.supportedLocales
 /// property.
 abstract class T {
-  T(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  T(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -82,17 +83,18 @@ abstract class T {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('ko')
+    Locale('ko'),
   ];
 
   /// No description provided for @addressSearchHint.
@@ -766,60 +768,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'결제 시간이 지났어요. 다시 시도해 주세요.'**
   String get apErrCheckoutExpired;
-
-  /// No description provided for @apIdentityTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'본인인증 (PASS)'**
-  String get apIdentityTitle;
-
-  /// No description provided for @apIdentityBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'휴대폰 명의로 본인을 확인해요. 안전한 거래와 정산에 쓰여요.'**
-  String get apIdentityBody;
-
-  /// No description provided for @apIdentityAction.
-  ///
-  /// In ko, this message translates to:
-  /// **'본인인증하기'**
-  String get apIdentityAction;
-
-  /// No description provided for @apIdentityDone.
-  ///
-  /// In ko, this message translates to:
-  /// **'본인인증이 완료됐어요'**
-  String get apIdentityDone;
-
-  /// No description provided for @apIdentityVerified.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 완료'**
-  String get apIdentityVerified;
-
-  /// No description provided for @apIdentityUnverified.
-  ///
-  /// In ko, this message translates to:
-  /// **'아직 인증하지 않았어요'**
-  String get apIdentityUnverified;
-
-  /// No description provided for @apIdentityDevTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'테스트 본인인증'**
-  String get apIdentityDevTitle;
-
-  /// No description provided for @apIdentityDevBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'개발 환경에서는 실제 인증 없이 통과해요.'**
-  String get apIdentityDevBody;
-
-  /// No description provided for @apIdentityDevPass.
-  ///
-  /// In ko, this message translates to:
-  /// **'통과 처리'**
-  String get apIdentityDevPass;
 
   /// No description provided for @apPayManageTitle.
   ///
@@ -6335,12 +6283,6 @@ abstract class T {
   /// **'이미 후기를 남긴 방문이에요.'**
   String get err_already_reviewed;
 
-  /// No description provided for @err_identity_not_verified.
-  ///
-  /// In ko, this message translates to:
-  /// **'본인인증을 먼저 완료해 주세요.'**
-  String get err_identity_not_verified;
-
   /// No description provided for @err_email_taken.
   ///
   /// In ko, this message translates to:
@@ -6431,30 +6373,6 @@ abstract class T {
   /// **'팀 인원이 가득 찼어요.'**
   String get err_team_full;
 
-  /// No description provided for @err_invalid_store_id.
-  ///
-  /// In ko, this message translates to:
-  /// **'상점 아이디는 store-로 시작해야 해요.'**
-  String get err_invalid_store_id;
-
-  /// No description provided for @err_invalid_api_secret.
-  ///
-  /// In ko, this message translates to:
-  /// **'V2 API Secret 형식이 맞지 않아요. 공백 없이 전체를 붙여넣어 주세요.'**
-  String get err_invalid_api_secret;
-
-  /// No description provided for @err_invalid_channel_key.
-  ///
-  /// In ko, this message translates to:
-  /// **'채널 키는 channel-key-로 시작해야 해요.'**
-  String get err_invalid_channel_key;
-
-  /// No description provided for @err_unknown_channel_key.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 결제수단 칸은 알 수 없어요.'**
-  String get err_unknown_channel_key;
-
   /// No description provided for @err_invalid_secret_key.
   ///
   /// In ko, this message translates to:
@@ -6466,12 +6384,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'보안 키는 0~9, a~f 글자 64개예요. 토스 개발자센터에서 그대로 복사해 붙여넣어 주세요.'**
   String get err_invalid_security_key;
-
-  /// No description provided for @err_invalid_webhook_secret.
-  ///
-  /// In ko, this message translates to:
-  /// **'웹훅 시크릿은 whsec_로 시작해야 해요.'**
-  String get err_invalid_webhook_secret;
 
   /// No description provided for @err_invalid_endpoint.
   ///
@@ -7952,32 +7864,14 @@ abstract class T {
   /// No description provided for @err_gateway_has_refundable_payments.
   ///
   /// In ko, this message translates to:
-  /// **'이 결제사로 받은 결제 중 아직 환불할 수 있는 결제(결제 후 1년 이내)가 있어 연결을 끊을 수 없어요. 연결을 끊으면 그 환불이 실패해요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.'**
+  /// **'이 결제사로 받은 결제 중 아직 환불할 수 있는 결제(결제 후 1년 이내)가 있어 연결을 끊을 수 없어요. 연결을 끊으면 그 환불이 실패해요. 새 결제만 멈추려면 토스페이먼츠의 사용을 끄세요.'**
   String get err_gateway_has_refundable_payments;
 
   /// No description provided for @err_gateway_account_changed.
   ///
   /// In ko, this message translates to:
-  /// **'이 결제사로 받은 결제, 저장된 카드나 남은 환불이 아직 지금 계정(PortOne 상점, 토스페이먼츠 MID)에 있어서 다른 계정으로 바꿀 수 없어요. 바꾸면 그 조회와 환불이 새 계정으로 가서 실패해요. 같은 계정에서 새로 받은 키로 바꾸는 건 돼요.'**
+  /// **'이 결제사로 받은 결제, 저장된 카드나 남은 환불이 아직 지금 계정(토스페이먼츠 MID)에 있어서 다른 계정으로 바꿀 수 없어요. 바꾸면 그 조회와 환불이 새 계정으로 가서 실패해요. 같은 계정에서 새로 받은 키로 바꾸는 건 돼요.'**
   String get err_gateway_account_changed;
-
-  /// No description provided for @oRuleTestChannel.
-  ///
-  /// In ko, this message translates to:
-  /// **'PortOne 테스트 채널로 들어온 결제'**
-  String get oRuleTestChannel;
-
-  /// No description provided for @oCheckTestChannel.
-  ///
-  /// In ko, this message translates to:
-  /// **'PortOne 테스트 채널 결제'**
-  String get oCheckTestChannel;
-
-  /// No description provided for @oActTestChannel.
-  ///
-  /// In ko, this message translates to:
-  /// **'PortOne 테스트 채널로 결제나 카드 저장이 들어왔어요. 실제 돈은 오가지 않았어요. 이 서버의 키가 아닌 테스트 채널로 들어온 건은 거절해서 예약되지 않았어요. 테스트 키로 시험 중이면 괜찮아요. 운영 중이라면 설정 > 결제 (PortOne)의 채널 키가 라이브 채널 키인지 확인하고, PortOne 관리자 화면에서 이 상점의 테스트 채널을 삭제한 뒤, 테스트 결제 내역에서 그 결제를 찾아 예약을 고객과 다시 확인하세요.'**
-  String get oActTestChannel;
 
   /// No description provided for @cSetupAwsAuto.
   ///
@@ -8516,13 +8410,13 @@ abstract class T {
   /// No description provided for @oActPayments.
   ///
   /// In ko, this message translates to:
-  /// **'결제는 됐지만 자동 처리가 안 됐을 수 있어요. PortOne 또는 토스페이먼츠 관리자 화면에서 해당 결제를 확인하고 필요하면 직접 환불하세요.'**
+  /// **'결제는 됐지만 자동 처리가 안 됐을 수 있어요. 토스페이먼츠 상점관리자 화면에서 해당 결제를 확인하고 필요하면 직접 환불하세요.'**
   String get oActPayments;
 
   /// No description provided for @oActWebhook.
   ///
   /// In ko, this message translates to:
-  /// **'결제 알림의 서명 검사가 실패했어요. PortOne은 설정 > 결제 (PortOne)의 웹훅 시크릿, 토스페이먼츠는 설정 > 결제 (토스페이먼츠)의 보안 키를 다시 넣어 주세요.'**
+  /// **'결제 알림의 서명 검사가 실패했어요. 설정 > 결제 (토스페이먼츠)의 보안 키를 다시 넣어 주세요.'**
   String get oActWebhook;
 
   /// No description provided for @oActIntegration.
@@ -8576,7 +8470,7 @@ abstract class T {
   /// No description provided for @oRuleMismatch.
   ///
   /// In ko, this message translates to:
-  /// **'결제사(PortOne/토스페이먼츠) 내역 불일치'**
+  /// **'결제사(토스페이먼츠) 내역 불일치'**
   String get oRuleMismatch;
 
   /// No description provided for @oRuleSocial.
@@ -10521,7 +10415,12 @@ abstract class T {
   ///
   /// In ko, this message translates to:
   /// **'{holder} · {bank} · {account}\n{amount}원을 위 계좌로 보낸 뒤 확인을 눌러 주세요.'**
-  String poAccountBody(String holder, String bank, String account, String amount);
+  String poAccountBody(
+    String holder,
+    String bank,
+    String account,
+    String amount,
+  );
 
   /// No description provided for @poConfirmPaid.
   ///
@@ -11810,7 +11709,7 @@ abstract class T {
   /// No description provided for @cRbStoreOutsideList.
   ///
   /// In ko, this message translates to:
-  /// **'· 카드 명세서의 가맹점 이름 (포트원·토스)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름'**
+  /// **'· 카드 명세서의 가맹점 이름 (토스페이먼츠)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름'**
   String get cRbStoreOutsideList;
 
   /// No description provided for @cRbDomainTitle.
@@ -12016,12 +11915,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'바깥 서비스마다 새 값을 복사해 넣고 체크하세요.'**
   String get cRbChecklistHint;
-
-  /// No description provided for @cRbCheck_portone_webhook.
-  ///
-  /// In ko, this message translates to:
-  /// **'포트원 콘솔 → 웹훅 주소'**
-  String get cRbCheck_portone_webhook;
 
   /// No description provided for @cRbCheck_toss_payments_webhook.
   ///
@@ -13535,12 +13428,6 @@ abstract class T {
   /// **'사이트 열기'**
   String get cSetupOpenSite;
 
-  /// No description provided for @cSetupWebhook.
-  ///
-  /// In ko, this message translates to:
-  /// **'웹훅 주소 (PortOne 콘솔에 붙여넣기)'**
-  String get cSetupWebhook;
-
   /// No description provided for @cSetupTossWebhook.
   ///
   /// In ko, this message translates to:
@@ -13636,12 +13523,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'잘못된 코드가 여러 번 입력됐어요. 잠시 후 다시 시도해 주세요'**
   String get cOwnerCodeLocked;
-
-  /// No description provided for @cIntPortone.
-  ///
-  /// In ko, this message translates to:
-  /// **'결제 (PortOne)'**
-  String get cIntPortone;
 
   /// No description provided for @cIntSolapi.
   ///
@@ -13754,44 +13635,8 @@ abstract class T {
   /// No description provided for @cSetupNeedsKey.
   ///
   /// In ko, this message translates to:
-  /// **'PortOne 채널 키나 토스페이먼츠(사용 켜짐)가 필요해요'**
+  /// **'토스페이먼츠(사용 켜짐)가 필요해요'**
   String get cSetupNeedsKey;
-
-  /// No description provided for @cSetupOtherMethods.
-  ///
-  /// In ko, this message translates to:
-  /// **'기타 결제수단'**
-  String get cSetupOtherMethods;
-
-  /// No description provided for @cSlotHintCard.
-  ///
-  /// In ko, this message translates to:
-  /// **'PortOne 콘솔의 채널 목록에서 일반결제(카드) 채널 키를 복사하세요'**
-  String get cSlotHintCard;
-
-  /// No description provided for @cSlotHintBilling.
-  ///
-  /// In ko, this message translates to:
-  /// **'정기결제(빌링키) 채널 키예요. 비워 두면 카드 채널 키를 써요'**
-  String get cSlotHintBilling;
-
-  /// No description provided for @cSlotHintIdentity.
-  ///
-  /// In ko, this message translates to:
-  /// **'본인인증 채널 키예요. 본인인증 로그인에 쓰여요'**
-  String get cSlotHintIdentity;
-
-  /// No description provided for @cSlotHintCashReceipt.
-  ///
-  /// In ko, this message translates to:
-  /// **'현금영수증 채널 키예요. 서버에서만 쓰고 고객 앱에는 보내지 않아요'**
-  String get cSlotHintCashReceipt;
-
-  /// No description provided for @cSlotHintMethod.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 결제수단의 채널 키를 PortOne 콘솔에서 복사하세요'**
-  String get cSlotHintMethod;
 
   /// No description provided for @sgConsentHint.
   ///
@@ -14381,41 +14226,11 @@ abstract class T {
   /// **'홈택스 실제 양식과 대조한 뒤 올려주세요. 열 구성은 아직 확인되지 않았어요.'**
   String get tTaxLayoutNote;
 
-  /// No description provided for @tCashReceipts.
-  ///
-  /// In ko, this message translates to:
-  /// **'현금영수증'**
-  String get tCashReceipts;
-
-  /// No description provided for @tCashIssued.
-  ///
-  /// In ko, this message translates to:
-  /// **'발급 완료'**
-  String get tCashIssued;
-
-  /// No description provided for @tCashFailed.
-  ///
-  /// In ko, this message translates to:
-  /// **'발급 실패'**
-  String get tCashFailed;
-
   /// No description provided for @tCashPending.
   ///
   /// In ko, this message translates to:
   /// **'대기'**
   String get tCashPending;
-
-  /// No description provided for @tCashCancelled.
-  ///
-  /// In ko, this message translates to:
-  /// **'취소됨'**
-  String get tCashCancelled;
-
-  /// No description provided for @tReissue.
-  ///
-  /// In ko, this message translates to:
-  /// **'재발급'**
-  String get tReissue;
 
   /// No description provided for @tTaxInvoices.
   ///
@@ -14489,78 +14304,6 @@ abstract class T {
   /// **'예상 원천징수 (미지급분 기준)'**
   String get tEstWithholding;
 
-  /// No description provided for @tReceiptOptions.
-  ///
-  /// In ko, this message translates to:
-  /// **'영수증 선택'**
-  String get tReceiptOptions;
-
-  /// No description provided for @tWantCashReceipt.
-  ///
-  /// In ko, this message translates to:
-  /// **'현금영수증 받기'**
-  String get tWantCashReceipt;
-
-  /// No description provided for @tCashForIncome.
-  ///
-  /// In ko, this message translates to:
-  /// **'소득공제용 (휴대폰 번호)'**
-  String get tCashForIncome;
-
-  /// No description provided for @tCashForBusiness.
-  ///
-  /// In ko, this message translates to:
-  /// **'지출증빙용 (사업자번호)'**
-  String get tCashForBusiness;
-
-  /// No description provided for @tWantTaxInvoice.
-  ///
-  /// In ko, this message translates to:
-  /// **'세금계산서 받기 (사업자)'**
-  String get tWantTaxInvoice;
-
-  /// No description provided for @tPhoneForReceipt.
-  ///
-  /// In ko, this message translates to:
-  /// **'휴대폰 번호'**
-  String get tPhoneForReceipt;
-
-  /// No description provided for @tBusinessNumber.
-  ///
-  /// In ko, this message translates to:
-  /// **'사업자등록번호'**
-  String get tBusinessNumber;
-
-  /// No description provided for @tCompanyName.
-  ///
-  /// In ko, this message translates to:
-  /// **'상호'**
-  String get tCompanyName;
-
-  /// No description provided for @tRepresentative.
-  ///
-  /// In ko, this message translates to:
-  /// **'대표자'**
-  String get tRepresentative;
-
-  /// No description provided for @tInvoiceEmail.
-  ///
-  /// In ko, this message translates to:
-  /// **'세금계산서 받을 이메일'**
-  String get tInvoiceEmail;
-
-  /// No description provided for @tReceiptSave.
-  ///
-  /// In ko, this message translates to:
-  /// **'저장하고 결제'**
-  String get tReceiptSave;
-
-  /// No description provided for @tReceiptSaveFailed.
-  ///
-  /// In ko, this message translates to:
-  /// **'영수증 정보를 저장하지 못했어요'**
-  String get tReceiptSaveFailed;
-
   /// No description provided for @tTaxType.
   ///
   /// In ko, this message translates to:
@@ -14579,12 +14322,6 @@ abstract class T {
   /// **'사업자 등록 (원천징수 없음)'**
   String get tTaxBusiness;
 
-  /// No description provided for @tReceiptSettings.
-  ///
-  /// In ko, this message translates to:
-  /// **'영수증 설정'**
-  String get tReceiptSettings;
-
   /// No description provided for @cIntTossPayments.
   ///
   /// In ko, this message translates to:
@@ -14600,7 +14337,7 @@ abstract class T {
   /// No description provided for @cSetupGatewayNone.
   ///
   /// In ko, this message translates to:
-  /// **'지금 결제를 받는 곳이 없어요. PortOne이나 토스페이먼츠를 설정하거나, 토스페이먼츠의 사용을 켜세요.'**
+  /// **'지금 결제를 받는 곳이 없어요. 토스페이먼츠를 설정하고 사용을 켜세요.'**
   String get cSetupGatewayNone;
 
   /// No description provided for @cPayMethodGateway.
@@ -14630,7 +14367,7 @@ abstract class T {
   /// No description provided for @err_gateway_in_use.
   ///
   /// In ko, this message translates to:
-  /// **'이 결제사에 진행 중인 결제, 저장된 카드나 남은 환불이 있어 연결을 끊을 수 없어요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.'**
+  /// **'이 결제사에 진행 중인 결제, 저장된 카드나 남은 환불이 있어 연결을 끊을 수 없어요. 새 결제만 멈추려면 토스페이먼츠의 사용을 끄세요.'**
   String get err_gateway_in_use;
 
   /// No description provided for @err_key_mode_mismatch.
@@ -15141,25 +14878,26 @@ class _TDelegate extends LocalizationsDelegate<T> {
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'ko'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'ko'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_TDelegate old) => false;
 }
 
 T lookupT(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return TEn();
-    case 'ko': return TKo();
+    case 'en':
+      return TEn();
+    case 'ko':
+      return TKo();
   }
 
   throw FlutterError(
     'T.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

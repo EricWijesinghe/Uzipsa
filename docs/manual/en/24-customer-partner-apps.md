@@ -6,7 +6,7 @@ Keep this chapter open when you answer customer questions or train your teams. A
 > **Before you start**
 > - Two phones (or one phone with both apps): the customer app and the partner app. Before the store release, install the test builds from chapter 25 (TestFlight, Play internal testing).
 > - Two different mobile numbers, one for the customer and one for the partner. Do not use the same number for both.
-> - For the test run in 24.3: payments connected with **test keys** (chapters 11 and 12).
+> - For the test run in 24.3: payments connected with **test keys** (chapter 12).
 
 > **Note** Service names, prices, time slots, coupons and banners in the apps all come from your console settings (chapters 18 and 22). The pictures below use sample data.
 
@@ -207,7 +207,7 @@ The partner app's **More** tab has **Earnings**, **Reviews**, **Quality score**,
 
 ## 24.3 A full test run, start to finish
 
-Run one full round yourself before you open. Do this **only with payments connected on test keys** (chapters 11 and 12).
+Run one full round yourself before you open. Do this **only with payments connected on test keys** (chapter 12).
 
 1. **Partner sign-up**: sign up in the partner app with the partner number (24.2).
 2. **Approve the partner**: in the console **[Partners]**, click **[Approve]** on that partner, fill the **Verification checklist** and click **[Approve as active]** (chapter 20).

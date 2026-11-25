@@ -43,14 +43,6 @@ Json _status({required String level}) => {
       'last_error': 'provider_error',
     },
     {
-      'code': 'portone',
-      'configured': false,
-      'level': 'yellow',
-      'last_ok_at': null,
-      'last_fail_at': null,
-      'last_error': null,
-    },
-    {
       'code': 'tosspayments',
       'configured': true,
       'level': 'green',

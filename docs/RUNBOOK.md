@@ -88,32 +88,32 @@ flowchart TD
 **증상:** 고객이 결제하면 오류가 나요. 또는 시스템 상태의 **결제 확인 필요** 가 빨강이에요. 알림 규칙 "결제 연동 실패" 나 "결제 자동 처리 실패" 문자가 와요.
 
 **먼저 확인**
-1. 콘솔 **시스템 상태 > 결제 확인 필요** 의 건수와, 외부 서비스의 **결제 (PortOne)** 줄의 마지막 실패 사유를 봐요 (`last_error` 는 짧은 코드로만 남아요).
-2. PortOne 관리자 화면에서 해당 결제가 **결제 완료**인지 확인해요. 고객이 돈을 냈는지가 기준이에요.
-3. 설정 카드가 바뀌었는지 봐요: 콘솔 **설정 > 결제 (PortOne)** 에서 [API 키 확인] 을 눌러요. 실패하면 키를 다시 입력하세요 ([docs/guide/02-설정-마법사.md](guide/02-설정-마법사.md)).
+1. 콘솔 **시스템 상태 > 결제 확인 필요** 의 건수와, 외부 서비스의 **결제 (토스페이먼츠)** 줄의 마지막 실패 사유를 봐요 (`last_error` 는 짧은 코드로만 남아요).
+2. 토스페이먼츠 상점관리자에서 해당 결제가 **결제 완료**인지 확인해요. 고객이 돈을 냈는지가 기준이에요.
+3. 설정 카드가 바뀌었는지 봐요: 콘솔 **설정 > 결제 (토스페이먼츠)** 에서 [API 키 확인] 을 눌러요. 실패하면 키를 다시 입력하세요 ([docs/guide/02-설정-마법사.md](guide/02-설정-마법사.md)).
 
 **조치**
-- 결제는 됐는데 예약이 없으면: 서버가 1분마다(`reconcile_interval_secs` 기본 60초, [backend/crates/api/src/reconciler.rs](../backend/crates/api/src/reconciler.rs)) 확인해서 예약을 만들어요. 몇 분을 기다려 보세요. 계속 안 되면 PortOne 관리자 화면에서 해당 결제를 **직접 환불**하고 고객에게 알리세요 (콘솔 안내 문구와 같아요).
+- 결제는 됐는데 예약이 없으면: 서버가 1분마다(`reconcile_interval_secs` 기본 60초, [backend/crates/api/src/reconciler.rs](../backend/crates/api/src/reconciler.rs)) 확인해서 예약을 만들어요. 몇 분을 기다려 보세요. 계속 안 되면 토스페이먼츠 상점관리자에서 해당 결제를 **직접 환불**하고 고객에게 알리세요 (콘솔 안내 문구와 같아요).
 - 환불이 실패한 건은 서버가 다시 시도해요 (`refund_queue`). 자동으로 안 풀리면 개발자에게 알리세요.
 - 결제 수단이 안 보이면: 콘솔 **설정 > 결제 수단** 에서 그 수단을 켰는지, 채널 키가 있는지 확인하세요.
 - 점검 모드가 켜져 있으면 예약 결제가 막혀요 ([OPERATIONS.md §10](OPERATIONS.md#10-점검-모드--maintenance-mode)).
 
-**개발자에게 연락할 때:** PortOne 에서 결제 완료인데 예약이 2시간 넘게 안 생길 때, 또는 환불이 연속 실패할 때. 결제 번호와 시각을 보내세요.
+**개발자에게 연락할 때:** 토스페이먼츠에서 결제 완료인데 예약이 2시간 넘게 안 생길 때, 또는 환불이 연속 실패할 때. 결제 번호와 시각을 보내세요.
 
 ---
 
 ## 4. 결제 알림(웹훅)이 오지 않아요 (webhooks not arriving)
 
-**증상:** 시스템 상태의 **결제 알림 (웹훅)** 이 노랑이나 빨강이에요 ("서명 실패 N건"). 또는 PortOne·토스에서 보낸 알림이 반영되지 않아요.
+**증상:** 시스템 상태의 **결제 알림 (웹훅)** 이 노랑이나 빨강이에요 ("서명 실패 N건"). 또는 토스에서 보낸 알림이 반영되지 않아요.
 
 **구조:** 웹훅은 서명을 확인하고, 실제 결제 상태는 공급사에 다시 물어봐요. 알림만으로는 돈을 옮기지 않아요 ([backend/crates/api/src/routes/webhooks.rs](../backend/crates/api/src/routes/webhooks.rs)).
-- PortOne: `https://도메인/v1/webhooks/portone` (서명 시크릿: 콘솔 **설정 > 결제 (PortOne)** 의 웹훅 시크릿).
+- 토스페이먼츠 (결제): `https://도메인/v1/webhooks/tosspayments` (서명: 콘솔 **설정 > 결제 (토스페이먼츠)** 의 보안 키).
 - 토스 지급: `https://도메인/v1/webhooks/toss` (서명 키: 콘솔 **설정 > 파트너 지급** 의 보안 키).
 
 **먼저 확인**
 1. 공급사 관리 화면의 웹훅 주소가 위와 **글자 하나까지** 같은지 봐요 (`https://` 와 도메인 철자).
 2. 콘솔 **설정** 의 웹훅 시크릿을 공급사 화면의 값과 비교해요. 복사할 때 앞뒤 공백이 들어가기 쉬워요.
-3. `sudo dahae logs` 에서 `portone webhook rejected` 또는 `toss webhook rejected: bad signature` 를 찾아요. 이 줄이 있으면 서명이 틀린 거예요.
+3. `sudo dahae logs` 에서 `tosspayments webhook rejected: bad signature` 또는 `toss webhook rejected: bad signature` 를 찾아요. 이 줄이 있으면 서명이 틀린 거예요.
 
 **조치**
 - 시크릿이 틀렸으면: 공급사에서 값을 다시 복사해 콘솔에 넣고 [연결 확인]. 웹훅 시크릿이 없으면 운영 모드에서는 모든 알림을 거절해요 (`provider_not_configured`).
@@ -255,7 +255,7 @@ sudo docker system df                         # 이미지와 볼륨 요약
 **즉시 할 일 (순서대로)**
 1. 콘솔 **내 계정 > 모든 기기에서 로그아웃** 을 눌러요 (사장님 세션 전부 끊어요). 직원 비밀번호도 **직원** 화면에서 재설정하세요.
 2. 새 키가 필요한 것을 정리하세요. 아래 표를 보세요.
-3. 연동 키(결제, 문자, 푸시, 소셜 로그인, 토스 보안 키, 외부 백업 S3)는 각 서비스 화면에서 **새로 발급**하고, 콘솔 **설정** 에 다시 넣고 [연결 확인] 을 누르세요 (PortOne 은 [API 키 확인]). 옛 키는 서비스 화면에서 폐기하세요.
+3. 연동 키(결제, 문자, 푸시, 소셜 로그인, 토스 보안 키, 외부 백업 S3)는 각 서비스 화면에서 **새로 발급**하고, 콘솔 **설정** 에 다시 넣고 [연결 확인] 을 누르세요 (토스페이먼츠는 [API 키 확인]). 옛 키는 서비스 화면에서 폐기하세요.
 4. 서버 승인 코드가 새어 나갔을 수 있으면: `sudo dahae owner-reset` 으로 지우고 `sudo dahae host-approval enroll <사장님 계정 번호>` 로 다시 만드세요. 인증 앱에 새 키를 넣어요.
 5. 바뀐 뒤에는 `sudo dahae keys-backup` 으로 새 사본을 만들고, 옛 사본은 안전하게 버리세요 (확인 문구도 다시 입력해요).
 6. 콘솔 **활동 기록** (감사 기록) 에서 최근 로그인과 설정 변경을 보고, 모르는 항목을 개발자에게 보내세요.
@@ -326,15 +326,15 @@ Open the console **시스템 상태** (system status) and note red items. On the
 <a id="3-payments-failing"></a>
 ## 3. Payments failing
 **Symptoms:** checkout errors; console **결제 확인 필요** is red; "결제 연동 실패" or "결제 자동 처리 실패" alerts.
-**Check:** the console payment item and PortOne's merchant console (is the payment actually completed?); **설정 > 결제 (PortOne)** → API 키 확인.
-**Fix:** a paid checkout without a booking is re-checked by the server every 60 seconds (`reconcile_interval_secs`, default 60); wait a few minutes. If it stays stuck, refund in the PortOne console and tell the customer. Failed refunds are retried from the refund queue.
-**Call the developer** when a payment is completed at PortOne but no booking appears after two hours, or refunds keep failing. Send the payment id and time.
+**Check:** the console payment item and the Toss Payments merchant admin (is the payment actually completed?); **설정 > 결제 (토스페이먼츠)** → API 키 확인.
+**Fix:** a paid checkout without a booking is re-checked by the server every 60 seconds (`reconcile_interval_secs`, default 60); wait a few minutes. If it stays stuck, refund in the Toss Payments merchant admin and tell the customer. Failed refunds are retried from the refund queue.
+**Call the developer** when a payment is completed at Toss Payments but no booking appears after two hours, or refunds keep failing. Send the payment id and time.
 
 <a id="4-webhooks-not-arriving"></a>
 ## 4. Webhooks not arriving
 **Symptoms:** console **결제 알림 (웹훅)** is yellow or red ("서명 실패 N건"); provider changes are not reflected.
-**Endpoints:** PortOne `https://DOMAIN/v1/webhooks/portone` (webhook secret in **설정 > 결제 (PortOne)**); Toss `https://DOMAIN/v1/webhooks/toss` (security key in **설정 > 파트너 지급**).
-**Check:** the URL at the provider matches exactly; the secret matches (watch for pasted spaces); `sudo dahae logs` for `portone webhook rejected` or `toss webhook rejected: bad signature`.
+**Endpoints:** Toss Payments `https://DOMAIN/v1/webhooks/tosspayments` (security key in **설정 > 결제 (토스페이먼츠)**); Toss payouts `https://DOMAIN/v1/webhooks/toss` (security key in **설정 > 파트너 지급**).
+**Check:** the URL at the provider matches exactly; the secret matches (watch for pasted spaces); `sudo dahae logs` for `tosspayments webhook rejected: bad signature` or `toss webhook rejected: bad signature`.
 **Fix:** copy the secret again and run 연결 확인; resend failed events from the provider if it offers that. Replays are safe: the server re-reads the payment and settlement is locked.
 **Call the developer** when signatures look correct but are rejected, or events arrive with no record.
 

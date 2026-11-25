@@ -18,12 +18,11 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
-use std::collections::HashMap;
 
 const SETTING: &str = "payment_methods";
 
-/// (code, kind). `billing` methods are the ones a saved method may name (`register_method`); what customers get is
-/// [`flow`]. `checkout` ones are one-off via the SDK.
+/// (code, kind): every method the Toss Payments window serves. `billing` methods are the ones a saved method may
+/// name (`register_method`); what customers get is [`flow`]. `checkout` ones are one-off via the SDK.
 pub const METHODS: [(&str, &str); 10] = [
     ("card", "billing"),
     ("kakaopay", "billing"),
@@ -54,27 +53,21 @@ pub async fn enabled_codes(db: &PgPool) -> ApiResult<Vec<String>> {
     Ok(stored.map(|j| j.0).unwrap_or_else(|| METHODS.iter().map(|m| m.0.to_string()).collect()))
 }
 
-/// The PortOne channel key for a method; a blank value counts as not configured.
-pub fn channel_key(channel_keys: &HashMap<String, String>, code: &str) -> Option<String> {
-    channel_keys.get(code).map(|k| k.trim()).filter(|k| !k.is_empty()).map(str::to_string)
-}
-
-/// Methods offered to customers, with the gateway each one goes to: switched on by an admin and served by a
-/// gateway (`Integrations::gateway_for`: PortOne with its channel key, else Toss while offered). The dev fake
-/// provider takes no keys, so every enabled method is offered there (a local demo can pay).
+/// Methods offered to customers, with the gateway each one goes to: switched on by an admin and served by Toss
+/// (`Integrations::gateway_for`). The dev fake provider takes no keys, so every enabled method is offered there
+/// (a local demo can pay).
 pub async fn offered(s: &AppState) -> ApiResult<Vec<(String, Gateway)>> {
     let on = enabled_codes(&s.db).await?;
     let integ = s.providers.integ();
     let dev = s.providers.dev();
     Ok(on
         .into_iter()
-        .filter_map(|c| integ.gateway_for(&c).or(dev.then_some(Gateway::Portone)).map(|g| (c, g)))
+        .filter_map(|c| integ.gateway_for(&c).or(dev.then_some(Gateway::TossPayments)).map(|g| (c, g)))
         .collect())
 }
 
-/// A method's flow for customers: card is a saved-card tile while some gateway can save cards; every other method
-/// is a one-off checkout on either gateway. Card setup registers cards only (Toss 자동결제 is card only, and PortOne's
-/// setup hands out the card billing channel only), so an easy-pay tile marked `billing` could never be saved.
+/// A method's flow for customers: card is a saved-card tile while cards can be saved; every other method is a
+/// one-off checkout. Toss 자동결제 registers cards only, so an easy-pay tile marked `billing` could never be saved.
 pub fn flow(code: &str, card_billing: bool) -> &'static str {
     if code == "card" && card_billing { "billing" } else { "checkout" }
 }
@@ -99,7 +92,7 @@ struct Method {
     gateway: &'static str,
 }
 
-/// `?gateways=portone,tosspayments`: the hosted pages the calling app can open.
+/// `?gateways=tosspayments`: the hosted pages the calling app can open.
 #[derive(Deserialize)]
 pub struct AppGateways {
     gateways: Option<String>,
@@ -107,9 +100,9 @@ pub struct AppGateways {
 
 impl AppGateways {
     /// Whether the app opens a page for `gw`. Apps from before Toss Payments (v1.5.1) send nothing and open PortOne
-    /// pages only, so Toss methods and Toss card saving are left out for them.
+    /// pages only, so they are offered no method at all.
     pub fn opens(&self, gw: Gateway) -> bool {
-        gw == Gateway::Portone || self.gateways.as_deref().is_some_and(|l| l.split(',').any(|g| g.trim() == gw.code()))
+        self.gateways.as_deref().is_some_and(|l| l.split(',').any(|g| g.trim() == gw.code()))
     }
 }
 
@@ -142,7 +135,7 @@ struct AdminMethod {
     enabled: bool,
     /// Served by a gateway (or dev mode); without one the method is never shown even when enabled.
     configured: bool,
-    /// The gateway that serves the method: `portone`, `tosspayments`, or null when none does.
+    /// The gateway that serves the method: `tosspayments`, or null when none does.
     gateway: Option<&'static str>,
 }
 
@@ -153,11 +146,7 @@ async fn admin_view(s: &AppState) -> ApiResult<Vec<AdminMethod>> {
     Ok(METHODS
         .iter()
         .map(|&(code, flow)| {
-            // Card shows where it is saved while a gateway saves cards, as customers see it.
-            let gateway = integ
-                .gateway_for(code)
-                .map(|g| if code == "card" { integ.billing_gateway().unwrap_or(g) } else { g })
-                .map(Gateway::code);
+            let gateway = integ.gateway_for(code).map(Gateway::code);
             AdminMethod {
                 code,
                 flow,
@@ -200,28 +189,14 @@ async fn admin_update(State(s): State<AppState>, Admin(a): Admin, Json(u): Json<
 
 #[cfg(test)]
 mod tests {
-    use super::{channel_key, flow};
-    use std::collections::HashMap;
+    use super::flow;
 
     #[test]
     fn only_card_is_saved_and_only_while_a_gateway_saves_cards() {
         assert_eq!(flow("card", true), "billing");
         assert_eq!(flow("card", false), "checkout");
         for code in ["kakaopay", "naverpay", "tosspay", "payco", "transfer"] {
-            assert_eq!(flow(code, true), "checkout", "{code} is paid once, on either gateway");
+            assert_eq!(flow(code, true), "checkout", "{code} is paid once");
         }
-    }
-
-    fn keys(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
-    }
-
-    #[test]
-    fn channel_key_is_trimmed_and_blank_counts_as_missing() {
-        let map = keys(&[("card", " ch-card "), ("kakaopay", "  "), ("tosspay", "")]);
-        assert_eq!(channel_key(&map, "card").as_deref(), Some("ch-card"));
-        assert_eq!(channel_key(&map, "kakaopay"), None);
-        assert_eq!(channel_key(&map, "tosspay"), None);
-        assert_eq!(channel_key(&map, "naverpay"), None);
     }
 }

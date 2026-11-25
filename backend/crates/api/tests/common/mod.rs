@@ -8,7 +8,7 @@
 use api::{
     auth::{self, Role},
     build_state,
-    config::{Config, PortOne},
+    config::Config,
     crypto,
     providers::Providers,
     routes, seed, totp,
@@ -57,7 +57,6 @@ pub fn test_config() -> Config {
         kakao_admin_key: None,
         google_client_ids: Vec::new(),
         apple_client_ids: Vec::new(),
-        portone: PortOne::default(),
         solapi: None,
         fcm: None,
         trusted_proxy: false,
@@ -86,27 +85,6 @@ pub fn app(db: PgPool) -> Router {
     routes::router(state)
 }
 
-/// The API router with PortOne channel keys set for `channels`: a payment method is offered only when its key is here.
-pub fn app_with_channels(db: PgPool, channels: &[&str]) -> Router {
-    let mut cfg = test_config();
-    cfg.portone.channel_keys = channels.iter().map(|c| (c.to_string(), format!("ch-{c}"))).collect();
-    routes::router(build_state(db, cfg).expect("http client"))
-}
-
-/// The API router on the real PortOne gateway (DEV_MODE off, store and API secret set) with channel keys for
-/// `channels`. Payment methods are gated on their keys here; the dev fake offers every enabled method instead.
-pub fn app_real_gateway_with_channels(db: PgPool, channels: &[&str]) -> Router {
-    let mut cfg = test_config();
-    cfg.dev_mode = false;
-    cfg.portone = PortOne {
-        api_secret: Some(PORTONE_SECRET.into()),
-        store_id: Some("store-test".into()),
-        channel_keys: channels.iter().map(|c| (c.to_string(), format!("ch-{c}"))).collect(),
-        ..PortOne::default()
-    };
-    routes::router(build_state(db, cfg).expect("http client"))
-}
-
 /// The API router with staff second factors off, for tests about sessions, lockouts and resets rather than MFA
 /// (MFA itself is covered by auth_mfa and staff_mfa).
 pub fn app_without_staff_mfa(db: PgPool) -> Router {
@@ -114,23 +92,6 @@ pub fn app_without_staff_mfa(db: PgPool) -> Router {
     cfg.staff_mfa_required = false;
     routes::router(build_state(db, cfg).expect("http client"))
 }
-
-/// The API router configured like production (`DEV_MODE` off): PortOne calls go to `portone_api` (a mock).
-/// Sign-in still needs the dev router (OTP codes are only echoed in dev mode); tokens work on both.
-pub fn prod_app(db: PgPool, portone_api: &str) -> Router {
-    let mut cfg = test_config();
-    cfg.dev_mode = false;
-    cfg.portone = PortOne {
-        api_secret: Some(PORTONE_SECRET.into()),
-        ..PortOne::default()
-    };
-    let mut state = build_state(db.clone(), cfg.clone()).expect("http client");
-    state.providers = Arc::new(Providers::new(cfg, db).expect("http client").with_portone_api(portone_api));
-    routes::router(state)
-}
-
-/// API secret `prod_app` sends to the PortOne mock.
-pub const PORTONE_SECRET: &str = "test-portone-secret";
 
 pub mod toss;
 
@@ -140,33 +101,21 @@ pub struct TossEnv {
     pub state: api::state::AppState,
 }
 
-/// Production mode with PortOne (secret, store, a `transfer` channel only) at `portone_api` and the Toss card
-/// (both MIDs and the 보안 키) at `toss_api`, switched on when `active`. The card is stored like a console save,
-/// so `setup::reload` keeps it.
-pub async fn prod_app_toss(db: PgPool, toss_api: &str, portone_api: &str, active: bool) -> TossEnv {
-    let portone = PortOne {
-        api_secret: Some(PORTONE_SECRET.into()),
-        store_id: Some("store-test".into()),
-        // PortOne serves transfer only, so card, kakaopay and saved cards go to Toss while it is on.
-        channel_keys: [("transfer".to_string(), "channel-key-transfer".to_string())].into(),
-        cash_receipts: true,
-        ..PortOne::default()
-    };
-    let env = prod_app_gateways(db, toss_api, portone_api, portone).await;
+/// Production mode (`DEV_MODE` off) with the Toss card (both MIDs and the 보안 키) at `toss_api`, switched on when
+/// `active`. The card is stored like a console save, so `setup::reload` keeps it. Sign-in still needs the dev router
+/// (OTP codes are only echoed in dev mode); tokens work on both.
+pub async fn prod_app_toss(db: PgPool, toss_api: &str, active: bool) -> TossEnv {
+    let env = prod_app_gateways(db, toss_api).await;
     set_toss(&env, toss::card(active)).await;
     env
 }
 
-/// Production mode with the given env PortOne settings and no Toss card saved yet (see `set_toss`).
-pub async fn prod_app_gateways(db: PgPool, toss_api: &str, portone_api: &str, portone: PortOne) -> TossEnv {
+/// Production mode with Toss calls sent to `toss_api` (a mock) and no Toss card saved yet (see `set_toss`).
+pub async fn prod_app_gateways(db: PgPool, toss_api: &str) -> TossEnv {
     let mut cfg = test_config();
     cfg.dev_mode = false;
-    cfg.portone = portone;
     let mut state = build_state(db.clone(), cfg.clone()).expect("http client");
-    let providers = Providers::new(cfg, db)
-        .expect("http client")
-        .with_portone_api(portone_api)
-        .with_toss_api(toss_api);
+    let providers = Providers::new(cfg, db).expect("http client").with_toss_api(toss_api);
     state.providers = Arc::new(providers);
     TossEnv {
         app: routes::router(state.clone()),
@@ -183,6 +132,25 @@ pub async fn set_toss(env: &TossEnv, values: serde_json::Map<String, Value>) {
         .await
         .expect("toss card");
     routes::setup::reload(&env.state).await.expect("reload");
+}
+
+/// A saved card of `user` on the Toss 자동결제 MID, its billing key known to the fake (`toss`) and bound to a random
+/// customerKey, as `register_method` stores it. Returns the payment method id.
+pub async fn toss_saved_card(db: &PgPool, toss: &toss::Shared, user: Uuid) -> Uuid {
+    let (key, customer_key) = (format!("bk_test_{}", user.simple()), Uuid::now_v7().to_string());
+    toss.lock().expect("fake").billing_keys.insert(key.clone(), customer_key.clone());
+    let (sealed, digest) = crypto::seal_billing_key(&test_config().data_key, &key);
+    sqlx::query_scalar(
+        "INSERT INTO payment_methods (user_id, provider, billing_key, billing_key_digest, display_name, gateway, customer_key)
+         VALUES ($1, 'card', $2, $3, 'toss card', 'tosspayments', $4) RETURNING id",
+    )
+    .bind(user)
+    .bind(sealed)
+    .bind(digest)
+    .bind(customer_key)
+    .fetch_one(db)
+    .await
+    .expect("toss card")
 }
 
 /// A live staff row plus a token for it. Returns (token, staff id).

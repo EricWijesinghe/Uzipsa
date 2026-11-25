@@ -33,11 +33,11 @@ ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 KAKAO_AUTH_ACTIVITY = "com.kakao.sdk.flutter.auth.AuthCodeHandlerActivity"
 NAVER_SCHEME = "dahaenaver"  # legacy iOS < 17.4 only
 NAVER_PATH = "/auth/naver/callback"
-# PortOne appScheme: ISP / app-card apps reopen the customer app with it after authenticating (iOS only;
+# Toss Payments appScheme (card.appScheme): ISP / app-card apps reopen the customer app with it after authenticating (iOS only;
 # on Android they return by finishing, and a singleTop MainActivity would start a second copy instead).
 PAY_APP_SCHEME = "malkkeumpay"
 PAY_APPS = {"customer"}
-CORE_WEBVIEW = APPS.parent / "packages" / "core" / "lib" / "src" / "portone_webview.dart"
+CORE_WEBVIEW = APPS.parent / "packages" / "core" / "lib" / "src" / "pay_webview.dart"
 PASSED = [0]
 FAILED = []
 
@@ -143,9 +143,9 @@ def check_info_plist(app, ios):
     for want in ["kakaokompassauth", "kakaolink", "kakaoplus", "naversearchapp", "naversearchthirdlogin"]:
         check(want in queries, f"{app} Info.plist: LSApplicationQueriesSchemes lacks {want}")
     for want in PAY_SCHEMES:
-        check(want in queries, f"{app} Info.plist: LSApplicationQueriesSchemes lacks card/wallet app scheme {want} (PortOne WebView)")
+        check(want in queries, f"{app} Info.plist: LSApplicationQueriesSchemes lacks card/wallet app scheme {want} (Toss payment WebView)")
     if app in PAY_APPS:
-        check(PAY_APP_SCHEME in schemes, f"{app} Info.plist: CFBundleURLSchemes lacks the PortOne appScheme {PAY_APP_SCHEME}")
+        check(PAY_APP_SCHEME in schemes, f"{app} Info.plist: CFBundleURLSchemes lacks the Toss Payments appScheme {PAY_APP_SCHEME}")
     check(info.get("FlutterDeepLinkingEnabled") is False,
           f"{app} Info.plist: FlutterDeepLinkingEnabled must be false (payment {PAY_APP_SCHEME}:// return, Naver Universal Link are not routes)")
     check(len(info.get("LSApplicationQueriesSchemes", [])) <= 50, f"{app} Info.plist: iOS honours at most 50 LSApplicationQueriesSchemes")
@@ -338,8 +338,8 @@ def check_android_platform(app, android, root, gradle):
 # --- Store submission rules: localized permission text, icons, collected data, Play extras ---
 
 IOS_MIN = 15.0
-# Card, wallet and identity apps the PortOne page hands to the OS (portone_webview.dart). iOS only needs these for
-# canOpenURL; PortOne's iOS guide lists them, so a later canLaunchUrl check does not silently fail.
+# Card and wallet apps the Toss payment page hands to the OS (pay_webview.dart). iOS only needs these for
+# canOpenURL; the PG iOS guides list them, so a later canLaunchUrl check does not silently fail.
 PAY_SCHEMES = ["ispmobile", "kftc-bankpay", "kakaotalk", "supertoss", "payco", "shinhan-sr-ansimclick", "smhyundaiansimclick",
                "hdcardappcardansimclick", "lottesmartpay", "lotteappcard", "mpocket.online.ios", "kb-acp", "nhappcardansimclick",
                "nonghyupcardansimclick", "hanawalletmembers", "cloudpay", "newsmartpib", "citimobileapp",
@@ -433,9 +433,8 @@ def check_pay_scheme():
     """The app passes the scheme Info.plist registers, and the hosted pages that open card apps forward it.
     Toss takes it as card.appScheme; its billing window has no appScheme (no app hand-off)."""
     dart = CORE_WEBVIEW.read_text(encoding="utf-8")
-    check(f"const payAppScheme = '{PAY_APP_SCHEME}://';" in dart, f"core portone_webview.dart: payAppScheme must be {PAY_APP_SCHEME}://")
-    for page, line in [("index.html", "req.appScheme = app"), ("billing.html", "req.appScheme = app"),
-                       ("toss.html", "req.card.appScheme = app")]:
+    check(f"const payAppScheme = '{PAY_APP_SCHEME}://';" in dart, f"core pay_webview.dart: payAppScheme must be {PAY_APP_SCHEME}://")
+    for page, line in [("toss.html", "req.card.appScheme = app")]:
         html = (REPO / "website" / "pay" / page).read_text(encoding="utf-8")
         check(line in html, f"website/pay/{page}: the payment request must pass appScheme ({line})")
 

@@ -4,7 +4,7 @@
 // Headless Chromium measurement of the public website against a Lighthouse-style budget.
 // Usage: node scripts/perf/measure_site.js http://127.0.0.1:8099/ [out.json]
 // Playwright comes from SHOT_PLAYWRIGHT (default: the `playwright` package, as scripts/store/frame.js does).
-// External CDN requests (fonts, portone) are aborted so numbers reflect our own files; API calls are stubbed 404.
+// External CDN requests (fonts, Toss Payments) are aborted so numbers reflect our own files; API calls are stubbed 404.
 const fs = require('fs');
 const { chromium } = require(process.env.SHOT_PLAYWRIGHT || 'playwright');
 

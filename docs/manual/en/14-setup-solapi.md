@@ -107,7 +107,6 @@ Common body (copy as is):
 
 > **Warning** The console card currently shows only three template boxes: **booking.status**, **booking.completed** and **booking.reschedule_confirmed**. Of these, the server accepts only **booking.completed**. A value in either of the other two shows **Please check the highlighted value** and nothing is saved, so leave them empty. The other template IDs in the table (`booking.confirmed`, `partner.assigned`, `booking.reminder`, `booking.cancelled` and so on) can't be entered from the console today. Ask your developer to add them (**to be confirmed**). Once a key is saved, it appears as its own box on the card.
 
-> **Note** Under each template box you see "Copy this payment method's channel key from the PortOne console". That hint does not belong to this card. Ignore it.
 
 ### Step 4: try it for real
 

@@ -16,7 +16,6 @@ paths = [
 description = "Fake credentials inside Rust unit tests"
 regexTarget = "line"
 regexes = [
-  '''json!\(\{"store_id": "store-1", "api_secret": "k", "webhook_secret": "whsec_aGVsbG8="''',
   '''"private_key": "-----BEGIN PRIVATE KEY-----\\nx"''',
   '''"secret_key": "test_sk_x", "security_key": "0123456789abcdef"\.repeat\(4\)''',
   '''verify\(&KEY, "fedcba9876543210fedcba9876543210\.jpg"''',
@@ -29,9 +28,7 @@ regexes = [
   '''(token|progress)=0123456789abcdef0123456789abcdef''',
   '''const _token = '0123456789abcdef0123456789abcdef';''',
   '''otpauth://totp/Dahae:server\?secret=(ABCDEFGHIJKLMNOPQRSTUVWXYZ234567|X{32})&issuer=Dahae''',
-  '''"api_secret": "fake-portone-api-secret-000000"''',
   '''"secret_key": "(sk_plain|test_sk_abcdef1234|live_sk_zz9876)"''',
-  '''\('portone', 'webhook_secret', 'whsec_aGVsbG8=', null\)''',
   '''\('payout', 'security_key', '0123456789abcdef'( \* 4, null|, 'invalid_security_key')\)''',
   '''\('tosspayments', 'security_key', 'abcdef0123456789' \* 4, null\)''',
   '''Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==''',

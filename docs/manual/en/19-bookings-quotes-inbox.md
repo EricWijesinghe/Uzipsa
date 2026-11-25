@@ -4,7 +4,7 @@
 
 > **Before you start**
 > - A console account (admin or consultant)
-> - Payments set up ([chapter 11](11-setup-portone.md) or [chapter 12](12-setup-toss-payments.md)) — needed for refunds
+> - Payments set up ([chapter 12](12-setup-toss-payments.md)) — needed for refunds
 > - To practise: sample data ([18.11](18-catalog-prices.md#1811-practice-sample-data))
 
 ## 19.1 Dashboard and the 5-minute morning check
@@ -136,7 +136,7 @@ You should now see: **Done**, and the status is **Cancelled**. In the **Payments
 
 > **Warning**
 > - Cancelling cannot be undone.
-> - The refund goes back through the gateway the customer paid with (PortOne or Toss Payments). That is why you must not delete a gateway's setup card ([chapter 12](12-setup-toss-payments.md)).
+> - The refund goes back through the gateway the customer paid with (Toss Payments). That is why you must not delete a gateway's setup card ([chapter 12](12-setup-toss-payments.md)).
 > - Points the customer used come back in proportion to the refund (all of them on a full cancel).
 > - On a full refund, the coupon the customer used comes back too.
 > - The partner's settlement for this booking goes **On hold** ([chapter 21](21-payments-settlement-finance.md)). If that settlement is already being sent, **This booking's payout is already with the bank, so it can't be cancelled.** appears and nothing is cancelled.

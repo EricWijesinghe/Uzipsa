@@ -77,17 +77,15 @@ pub fn refund_reason(e: &ApiError) -> String {
     }
 }
 
-/// How a payment id relates to a checkout. One PortOne payment backs exactly one checkout: the app
-/// pays with the checkout id as the paymentId. Dev fakes (`dev:<kind>`) have no payer, so they are
+/// How a payment id relates to a checkout. One Toss payment backs exactly one checkout: the app
+/// pays with the checkout id as the orderId. Dev fakes (`dev:<kind>`) have no payer, so they are
 /// bound to the checkout that settles them (`dev:<kind>:<checkout>`).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Binding {
     /// This checkout's payment, stored and refunded under this id.
     Bound(String),
-    /// Another checkout's payment: refused, and never refunded from here.
+    /// Another checkout's payment, or any other id: refused, and never refunded from here.
     Foreign,
-    /// Any other id: only the `checkoutId` in the provider's `customData` can bind it.
-    AskProvider,
 }
 
 pub fn bind(checkout: Uuid, payment_id: &str) -> Binding {
@@ -99,9 +97,7 @@ pub fn bind(checkout: Uuid, payment_id: &str) -> Binding {
         Some(None) => Binding::Bound(format!("{payment_id}:{own}")),
         Some(Some((_, owner))) if owner == own => Binding::Bound(payment_id.to_string()),
         Some(Some(_)) => Binding::Foreign,
-        // Another checkout's id: the browser picks paymentId and customData alike, so customData cannot bind it.
-        None if Uuid::parse_str(payment_id).is_ok() => Binding::Foreign,
-        None => Binding::AskProvider,
+        None => Binding::Foreign,
     }
 }
 
@@ -250,13 +246,9 @@ mod tests {
     fn a_payment_binds_only_to_its_own_checkout() {
         let (ck, other) = (Uuid::now_v7(), Uuid::now_v7());
         assert_eq!(bind(ck, &ck.to_string()), Binding::Bound(ck.to_string()));
-        assert_eq!(
-            bind(ck, &other.to_string()),
-            Binding::Foreign,
-            "another checkout's id: customData cannot bind it"
-        );
+        assert_eq!(bind(ck, &other.to_string()), Binding::Foreign, "another checkout's id");
         assert_eq!(bind(ck, &ck.simple().to_string()), Binding::Foreign, "exact id only");
-        assert_eq!(bind(ck, "pay-123"), Binding::AskProvider);
+        assert_eq!(bind(ck, "pay-123"), Binding::Foreign, "the orderId is always the checkout id");
         assert_eq!(bind(ck, "dev:paid"), Binding::Bound(format!("dev:paid:{ck}")));
         assert_eq!(bind(ck, &format!("dev:paid:{ck}")), Binding::Bound(format!("dev:paid:{ck}")));
         assert_eq!(bind(ck, &format!("dev:paid:{other}")), Binding::Foreign);

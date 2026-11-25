@@ -7,45 +7,7 @@ fn obj(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap()
 }
 
-const FAKE_API_SECRET: &str = "fake-portone-api-secret-000000";
 const KEY: [u8; 32] = [7; 32];
-
-#[test]
-fn portone_channel_slots_and_api_secret_format() {
-    let base = Integrations::default();
-    let slots = json!({"card": "channel-key-1", "card_billing": "channel-key-2", "identity": "channel-key-3", "cash_receipt": "channel-key-4", "kakaopay": "channel-key-5"});
-    let ok = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "channel_keys": slots.to_string()});
-    assert_eq!(apply(&base, Section::Portone, &obj(ok)).unwrap().portone.channel_keys.len(), 5);
-    let unknown = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "channel_keys": "{\"cash\":\"channel-key-1\"}"});
-    assert_eq!(apply(&base, Section::Portone, &obj(unknown)).unwrap_err(), Invalid("unknown_channel_key"));
-    for bad in ["", "short", "has space in the secret value"] {
-        let v = json!({"store_id": "store-1", "api_secret": bad});
-        assert_eq!(
-            apply(&base, Section::Portone, &obj(v)).unwrap_err(),
-            Invalid(if bad.is_empty() { "missing_field" } else { "invalid_api_secret" })
-        );
-    }
-}
-
-#[test]
-fn portone_requires_store_and_secret_and_checks_webhook_format() {
-    let base = Integrations::default();
-    assert_eq!(
-        apply(&base, Section::Portone, &obj(json!({"api_secret": FAKE_API_SECRET}))).unwrap_err(),
-        Invalid("missing_field")
-    );
-    let bad = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "webhook_secret": "nope"});
-    assert_eq!(apply(&base, Section::Portone, &obj(bad)).unwrap_err(), Invalid("invalid_webhook_secret"));
-    let ok = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "webhook_secret": "whsec_aGVsbG8=", "channel_keys": "{\"card\":\"channel-key-1\"}"});
-    let out = apply(&base, Section::Portone, &obj(ok)).unwrap();
-    assert_eq!(out.portone.store_id.as_deref(), Some("store-1"));
-    assert_eq!(out.portone.channel_keys.get("card").map(String::as_str), Some("channel-key-1"));
-    let bad_store = json!({"store_id": "s", "api_secret": FAKE_API_SECRET});
-    assert_eq!(apply(&base, Section::Portone, &obj(bad_store)).unwrap_err(), Invalid("invalid_store_id"));
-    let bad_channel = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "channel_keys": "{\"card\":\"ch-1\"}"});
-    assert_eq!(apply(&base, Section::Portone, &obj(bad_channel)).unwrap_err(), Invalid("invalid_channel_key"));
-    assert!(out.has(Section::Portone));
-}
 
 #[test]
 fn solapi_sender_is_normalised_to_digits() {
@@ -114,41 +76,33 @@ fn apple_key_fields_go_together_and_must_parse() {
 
 #[test]
 fn merge_keeps_blank_secrets_clears_null_and_drops_unknown() {
-    let current = obj(json!({"store_id": "s", "api_secret": "old", "webhook_secret": "whsec_x"}));
-    let incoming = obj(json!({"api_secret": "", "webhook_secret": null, "store_id": "s2", "evil": "x"}));
-    let out = merge(Section::Portone, &current, &incoming);
+    let current = obj(json!({"api_key": "k", "api_secret": "old", "sender": "0212345678", "pf_id": "pf"}));
+    let incoming = obj(json!({"api_secret": "", "pf_id": null, "sender": "0298765432", "evil": "x"}));
+    let out = merge(Section::Solapi, &current, &incoming);
     assert_eq!(out.get("api_secret"), Some(&json!("old")));
-    assert_eq!(out.get("store_id"), Some(&json!("s2")));
-    assert!(!out.contains_key("webhook_secret"));
+    assert_eq!(out.get("sender"), Some(&json!("0298765432")));
+    assert!(!out.contains_key("pf_id"));
     assert!(!out.contains_key("evil"));
 }
 
 #[test]
-fn saving_one_channel_slot_keeps_the_others() {
-    let current =
-        obj(json!({"store_id": "s", "api_secret": "fake-portone-api-secret-000000", "channel_keys": {"card": "channel-key-1", "identity": "channel-key-2"}}));
-    let incoming = obj(json!({"channel_keys": {"payco": "channel-key-3"}}));
-    let out = merge(Section::Portone, &current, &incoming);
+fn saving_one_template_keeps_the_others() {
+    let current = obj(json!({"api_key": "k", "api_secret": "s", "sender": "0212345678", "templates": {"booking.arrival": "T1", "booking.cancel": "T2"}}));
+    let text = obj(json!({"templates": "{\"booking.status\":\"T4\"}"}));
+    let out = merge(Section::Solapi, &current, &text);
     assert_eq!(
-        out.get("channel_keys"),
-        Some(&json!({"card": "channel-key-1", "identity": "channel-key-2", "payco": "channel-key-3"}))
-    );
-    assert_eq!(out.get("api_secret"), current.get("api_secret"));
-    let text = obj(json!({"channel_keys": "{\"card_billing\":\"channel-key-4\"}"}));
-    let out = merge(Section::Portone, &current, &text);
-    assert_eq!(
-        out.get("channel_keys").and_then(Value::as_object).map(|m| m.len()),
+        out.get("templates").and_then(Value::as_object).map(|m| m.len()),
         Some(3),
-        "a JSON text slot merges too"
+        "a JSON text map merges too"
     );
-    let removed = obj(json!({"channel_keys": {"card": null}}));
-    let out = merge(Section::Portone, &current, &removed);
-    assert_eq!(out.get("channel_keys"), Some(&json!({"identity": "channel-key-2"})), "null removes one slot");
-    let blank = obj(json!({"channel_keys": {}}));
-    assert_eq!(merge(Section::Portone, &current, &blank).get("channel_keys"), current.get("channel_keys"));
-    let bad = obj(json!({"channel_keys": "not json"}));
+    let removed = obj(json!({"templates": {"booking.arrival": null}}));
+    let out = merge(Section::Solapi, &current, &removed);
+    assert_eq!(out.get("templates"), Some(&json!({"booking.cancel": "T2"})), "null removes one entry");
+    let blank = obj(json!({"templates": {}}));
+    assert_eq!(merge(Section::Solapi, &current, &blank).get("templates"), current.get("templates"));
+    let bad = obj(json!({"templates": "not json"}));
     assert_eq!(
-        merge(Section::Portone, &current, &bad).get("channel_keys"),
+        merge(Section::Solapi, &current, &bad).get("templates"),
         Some(&json!("not json")),
         "apply refuses it"
     );
@@ -173,7 +127,7 @@ fn preview_masks_secrets_and_shows_key_file_email() {
     );
     assert_eq!(preview(Kind::Text, &json!("test")), json!("test"), "a switch value shows in full");
     assert_eq!(preview(Kind::Text, &Value::Null), Value::Null);
-    assert_eq!(preview(Kind::Map, &json!({"card": "channel-key-1234"})), json!({"card": "••••"}));
+    assert_eq!(preview(Kind::Map, &json!({"booking.status": "T1234"})), json!({"booking.status": "••••"}));
 }
 
 #[test]
@@ -316,47 +270,29 @@ fn every_section_code_round_trips() {
 }
 
 #[test]
-fn cash_receipt_switch_takes_a_bool_and_defaults_to_env() {
-    let base = Integrations::default();
-    let on = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "cash_receipts": true});
-    assert!(apply(&base, Section::Portone, &obj(on)).unwrap().portone.cash_receipts);
-    let text = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "cash_receipts": "on"});
-    assert_eq!(apply(&base, Section::Portone, &obj(text)).unwrap_err(), Invalid("invalid_toggle"));
-    let mut env = Integrations::default();
-    env.portone.cash_receipts = true;
-    let unset = json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET});
-    assert!(apply(&env, Section::Portone, &obj(unset)).unwrap().portone.cash_receipts);
-    assert!(toggle_default(&env, Section::Portone, "cash_receipts"));
-    assert!(!toggle_default(&base, Section::Portone, "cash_receipts"));
-}
-
-#[test]
 fn saved_console_value_beats_env_value() {
-    let mut env = Integrations::default();
-    env.portone.store_id = Some("store-env".into());
-    let saved = json!({"store_id": "store-db", "api_secret": FAKE_API_SECRET});
-    let out = apply(&env, Section::Portone, &obj(saved)).unwrap();
-    assert_eq!(out.portone.store_id.as_deref(), Some("store-db"));
+    let env = Integrations {
+        kakao_app_id: Some("env-app".into()),
+        ..Integrations::default()
+    };
+    let out = apply(&env, Section::Kakao, &obj(json!({"app_id": "db-app"}))).unwrap();
+    assert_eq!(out.kakao_app_id.as_deref(), Some("db-app"));
 }
 
 #[test]
-fn saving_portone_keeps_env_webhook_secret_and_channel_keys() {
-    let env = apply(
-        &Integrations::default(),
-        Section::Portone,
-        &obj(json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "webhook_secret": "whsec_aGVsbG8=", "channel_keys": "{\"card\":\"channel-key-1\"}"})),
-    )
-    .unwrap();
-    // The card form omits the webhook secret and the channel keys it did not set: the env values stay.
-    let out = apply(
-        &env,
-        Section::Portone,
-        &obj(json!({"store_id": "store-1", "api_secret": FAKE_API_SECRET, "channel_keys": "{\"identity\":\"channel-key-3\"}"})),
-    )
-    .unwrap();
-    assert_eq!(out.portone.webhook_secret.as_deref(), Some("whsec_aGVsbG8="));
-    assert_eq!(out.portone.channel_keys.get("card").map(String::as_str), Some("channel-key-1"));
-    assert_eq!(out.portone.channel_keys.get("identity").map(String::as_str), Some("channel-key-3"));
+fn a_toss_switch_takes_a_bool_only() {
+    let mut text = obj(toss_card());
+    text.insert("active".into(), json!("on"));
+    assert_eq!(
+        apply(&Integrations::default(), Section::TossPayments, &text).unwrap_err(),
+        Invalid("invalid_toggle")
+    );
+}
+
+#[test]
+fn portone_is_no_setup_card_and_a_saved_row_is_ignored() {
+    assert_eq!(Section::parse("portone"), None, "an older release's PortOne row is skipped by load");
+    assert!(Section::ALL.iter().all(|s| s.code() != "portone"));
 }
 
 const HEX64: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -408,15 +344,6 @@ fn toss_payments_card_checks_prefixes_pairs_modes_and_the_switch() {
     assert!(t.active, "live keys saved without the switch take payments");
 }
 
-fn portone(keys: &[&str], secret: bool, store: bool) -> PortOne {
-    PortOne {
-        api_secret: secret.then(|| FAKE_API_SECRET.to_string()),
-        store_id: store.then(|| "store-1".to_string()),
-        channel_keys: keys.iter().map(|k| (k.to_string(), format!("channel-key-{k}"))).collect(),
-        ..PortOne::default()
-    }
-}
-
 fn toss(active: Option<bool>, pair: bool) -> Option<TossPayments> {
     let mut c = toss_card();
     let m = c.as_object_mut().unwrap();
@@ -432,26 +359,12 @@ fn toss(active: Option<bool>, pair: bool) -> Option<TossPayments> {
 }
 
 #[test]
-fn each_method_goes_to_portone_when_it_has_a_key_else_to_toss_when_offered() {
-    use Gateway::{Portone as P, TossPayments as T};
+fn every_method_goes_to_toss_while_it_is_offered() {
+    use Gateway::TossPayments as T;
     let all: Vec<String> = ["card", "kakaopay", "transfer"].map(String::from).to_vec();
-    let mut integ = Integrations::default();
+    let integ = Integrations::default();
     assert_eq!((integ.gateway_for("card"), integ.billing_gateway()), (None, None), "nothing set up");
     assert!(integ.payment_gateways(&all).is_empty());
-
-    integ.portone = portone(&["card", "kakaopay"], true, true);
-    assert_eq!(integ.gateway_for("card"), Some(P));
-    assert_eq!(integ.gateway_for("kakaopay"), Some(P));
-    assert_eq!(integ.gateway_for("transfer"), None);
-    assert_eq!(integ.billing_gateway(), Some(P), "the legacy card key saves cards");
-    assert_eq!(integ.payment_gateways(&all), vec![P]);
-    for (secret, store) in [(false, true), (true, false)] {
-        let half = Integrations {
-            portone: portone(&["card"], secret, store),
-            ..Integrations::default()
-        };
-        assert_eq!((half.gateway_for("card"), half.billing_gateway()), (None, None), "keys without secret or store");
-    }
 
     let untouched = Integrations {
         toss_payments: toss(None, true),
@@ -466,7 +379,12 @@ fn each_method_goes_to_portone_when_it_has_a_key_else_to_toss_when_offered() {
         toss_payments: toss(Some(true), true),
         ..Integrations::default()
     };
-    assert!(["card", "kakaopay", "transfer"].iter().all(|m| only.gateway_for(m) == Some(T)));
+    assert!(
+        crate::routes::payments::METHODS.iter().all(|m| only.gateway_for(m.0) == Some(T)),
+        "Toss serves every catalogue method"
+    );
+    assert_eq!(only.gateway_for("bitcoin"), None, "an unknown method is not served");
+    assert_eq!(only.payment_gateways(&all), vec![T]);
     assert_eq!(only.billing_gateway(), Some(T));
     let no_pair = Integrations {
         toss_payments: toss(Some(true), false),
@@ -480,29 +398,13 @@ fn each_method_goes_to_portone_when_it_has_a_key_else_to_toss_when_offered() {
     assert_eq!((off.gateway_for("card"), off.billing_gateway()), (None, None), "사용 off hides Toss");
     assert!(off.payment_gateways(&all).is_empty());
 
-    let mut both = Integrations {
-        portone: portone(&["card", "kakaopay"], true, true),
-        toss_payments: toss(Some(true), true),
-        ..Integrations::default()
-    };
-    assert_eq!(
-        (both.gateway_for("card"), both.gateway_for("transfer"), both.billing_gateway()),
-        (Some(P), Some(T), Some(P))
-    );
-    assert_eq!(both.payment_gateways(&all), vec![P, T], "PortOne first");
-    assert_eq!(both.payment_gateways(&all[..2]), vec![P], "PortOne serves every enabled method and saves cards");
-    both.portone = portone(&["kakaopay"], true, true);
-    assert_eq!(
-        (both.gateway_for("card"), both.gateway_for("kakaopay"), both.billing_gateway()),
-        (Some(T), Some(P), Some(T))
-    );
     let mut bad = toss_card();
     bad["secret_key"] = json!("nope");
     assert!(
         apply(&Integrations::default(), Section::TossPayments, &obj(bad)).is_err(),
         "an invalid card is skipped by load: Toss is not set up"
     );
-    assert!(toggle_default(&Integrations::default(), Section::TossPayments, "active"), "the switch shows on");
+    assert!(toggle_default(Section::TossPayments, "active"), "the switch shows on");
 }
 
 #[test]
@@ -527,7 +429,7 @@ fn toss_payments_save_stores_the_switch_live_keys_on_test_keys_off() {
         json!(false),
         "an older card saved without it"
     );
-    assert!(!merge(Section::Portone, &none, &obj(json!({"api_secret": "x"}))).contains_key("active"));
+    assert!(!merge(Section::Solapi, &none, &obj(json!({"api_key": "x"}))).contains_key("active"));
 }
 
 #[test]

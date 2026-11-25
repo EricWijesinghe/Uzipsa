@@ -1,7 +1,7 @@
 # 12. Payments (Toss Payments)
 
-**In this chapter:** connect Toss Payments (direct integration) so customers can pay through it. This card is optional.
-Toss Payments can run alone, or next to PortOne (chapter 11). Customers see the methods of every gateway you set up.
+**In this chapter:** connect Toss Payments (direct integration) so customers can pay through it.
+The Uzipsa edition takes payments through Toss Payments only. Customers can pay once this card is set up.
 You save and test with test keys, then move to live keys. You also learn what goes where, and how to pause Toss Payments.
 
 > **Before you start**
@@ -9,7 +9,6 @@ You save and test with test keys, then move to live keys. You also learn what go
 > - For saved cards or recurring visits, an **auto-billing** contract too (reviewed separately, with its own MID)
 > - Easy-pay services such as KakaoPay and NaverPay are approved separately, one by one
 > - A login for developers.tosspayments.com (the Toss Payments developer center)
-> - The **Payments (PortOne)** card (chapter 11) only if you need identity checks (PASS), or if you already take payments or save cards with PortOne. If you do, never remove it.
 > - Customer apps new enough to open Toss Payments (chapter 25, **App versions**)
 > - The owner account and authenticator app
 > - An Android phone and an iPhone for testing (to check the hand-off to payment apps and back)
@@ -22,11 +21,9 @@ You save and test with test keys, then move to live keys. You also learn what go
 
 ## 12.1 The big picture
 
-- You can set up PortOne only, Toss Payments only, or both. You never have to pick one: customers are offered the methods of every gateway that is set up.
-- With both set up, each payment method goes to one gateway. A method that has a PortOne channel key goes to PortOne. Every other switched-on method goes to Toss Payments.
+- Toss Payments is the only gateway. Every switched-on payment method goes to Toss Payments.
 - The switch **Active: take payments with Toss Payments (Optional)** at the bottom of the card decides whether Toss Payments takes new payments. If you do not touch it, the first save stores it **off** with test keys and **on** with live keys, and it keeps that value when you change keys later. Turn it off to stop new Toss payments for a while (12.10).
 - Order: ① on a server that already takes payments, keep **Active** off → ② save test keys → ③ check the keys → ④ register the webhook → ⑤ choose payment methods → ⑥ turn **Active** on and test → ⑦ move to live keys. Finish testing **before** you open for business.
-- You can add PortOne or Toss Payments later. 12.9 shows what changes and what stays.
 
 ![The Toss Payments card opened](../img/en/console-setup-toss.png)
 
@@ -53,7 +50,7 @@ You save and test with test keys, then move to live keys. You also learn what go
 
 ## 12.3 Copy the test keys in the developer center
 
-1. In the console **[Setup]** page, open the **Payments (Toss Payments)** card. It is right under **Payments (PortOne)**.
+1. In the console **[Setup]** page, open the **Payments (Toss Payments)** card.
 2. Click **[Open site]**. developers.tosspayments.com opens in a new window. Sign in.
 3. Go to the **API 키** (API keys) menu.
 4. Pick the payment-window store ID (MID).
@@ -71,7 +68,6 @@ You save and test with test keys, then move to live keys. You also learn what go
 ## 12.4 Save the test keys and check them
 
 1. Look at the switch **Active: take payments with Toss Payments (Optional)**. Before the first save it shows on, but test keys are saved with it **off** unless you touch it. Leave it as it is.
-   - If customers already pay on this server (through PortOne), you may also click it **off** to be sure. Nothing changes for customers until 12.7.
 2. Click **[Save]**.
 3. In **Owner authenticator code**, type the 6 digits and click **[Confirm]**. (Asked on the first save only.)
 4. The card header shows **Saved**, **Locked** and **Test**, and the **Active** switch shows off.
@@ -84,7 +80,7 @@ You save and test with test keys, then move to live keys. You also learn what go
 
 > **Warning** **[Check API key]** checks the secret keys only. A client key from another MID shows up only at the first test payment.
 
-> **Warning** If you turn **Active** on yourself before saving and PortOne already takes payments, Toss Payments is offered **at once** for every switched-on method that has no PortOne channel key. On a new install all 10 methods are on. So leave the switch as it is (step 1), or first do 12.6.
+> **Warning** If you turn **Active** on yourself before saving, every switched-on method is offered to customers **at once**. On a new install all 10 methods are on, so leave the switch as it is (step 1) or do 12.6 first.
 
 ---
 
@@ -109,14 +105,13 @@ You save and test with test keys, then move to live keys. You also learn what go
 
 ## 12.6 Choose payment methods (before turning Active on)
 
-While **Active** is on, every switched-on method that has no PortOne channel key is offered to customers through Toss Payments. A customer who picks a method Toss has not approved gets a Toss Payments error.
+While **Active** is on, every switched-on method is offered to customers through Toss Payments. A customer who picks a method Toss Payments has not approved sees a Toss Payments error.
 
 1. Open the **Payment methods** card near the top of **[Setup]** (10.9).
-2. Leave on only the methods that some gateway can take: the ones Toss Payments contracted and approved, and the ones PortOne has a channel key for. Turn the others off.
+2. Leave on only the methods Toss Payments contracted and approved, and switch the rest off.
 
-**You should now see:** once **Active** is on (12.7), each row has a grey line telling you its gateway, for example **Gateway: Toss Payments** or **Gateway: PortOne**. When that method is on, its payments go to that gateway.
+**You should now see:** once **Active** is on (12.7), each row has a grey **Gateway: Toss Payments** line.
 
-> **Tip** With PortOne too: to move a method from PortOne to Toss Payments, press **Clear this slot** on that method's channel key on the PortOne card and save (chapter 11, 11.12).
 
 ---
 
@@ -132,16 +127,15 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 ![Unlocked, with the Active switch on (before saving)](../img/en/console-setup-toss-active.png)
 
 **You should now see:** the line under the **Payments** heading names Toss Payments with a test mark:
-- Toss Payments only: **Payments go to: Toss Payments (test keys: no real money moves)**
-- With PortOne too: **Payments go to: PortOne, Toss Payments (test keys: no real money moves)**
+**Payments go to: Toss Payments (test keys: no real money moves)**
 
 ![The test-keys note under the Payments heading](../img/en/console-payments-header-test-keys.png)
 
-> **Note** If Toss Payments is missing from that line, every switched-on method already has a PortOne channel key, so nothing goes to Toss Payments. See 12.6.
+> **Note** If Toss Payments is missing from that line, **Active** is off or the card was not saved.
 
 > **Warning** Bookings paid through Toss Payments in this state look paid but bring in no real money. Keep it like this only before you open. On a server that is already open, do the tests below quickly, then move to live keys (12.8) or turn **Active** off (12.10).
 
-> **Note** Customer apps from the stores that are older than the first release with Toss Payments cannot open Toss Payments, so the server shows them only the PortOne methods. To give those customers the Toss Payments methods, publish the new apps and raise the customer app's **Minimum version** (chapter 25). The web app is always up to date.
+> **Note** Customer apps from the stores that are older than the first release with Toss Payments cannot open Toss Payments, so the server offers them no payment method. Publish the new app and raise the customer app **Minimum version** (chapter 25). The web app is always current.
 
 **Test with the test keys** (no money moves on test keys)
 
@@ -176,45 +170,32 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 
 **Who takes new payments**
 
-| What is set up | Methods customers see | New saved cards | Line under **Payments** |
+Toss Payments is the only gateway.
+
+| What you set up | Methods customers see | New saved cards | Under the **Payments** heading |
 |---|---|---|---|
-| Nothing | none (customers cannot pay) | not offered | **No gateway takes payments right now. Set up PortOne or Toss Payments, or turn Toss Payments' Active on.** |
-| PortOne only | the switched-on methods that have a PortOne channel key | PortOne (needs the **Recurring billing key** or **Card payment** channel key) | **Payments go to: PortOne** |
-| Toss Payments only, with billing keys | every switched-on method | Toss Payments | **Payments go to: Toss Payments** |
-| Toss Payments only, no billing keys | every switched-on method; cards pay in the payment window each time | not offered | **Payments go to: Toss Payments** |
-| Both | methods with a PortOne channel key go to PortOne; every other switched-on method goes to Toss Payments | PortOne if it can save cards, otherwise Toss Payments if it has billing keys | **Payments go to: PortOne, Toss Payments** |
-| Both, Toss **Active** off | as PortOne only | PortOne | **Payments go to: PortOne** |
+| Nothing, or **Active** off | none (customers cannot pay) | not offered | **No gateway takes payments right now. Set up Toss Payments and turn its Active on.** |
+| With billing keys | every switched-on method | Toss Payments | **Payments go to: Toss Payments** |
+| Without billing keys | every switched-on method; cards pay in the window each time | not offered | **Payments go to: Toss Payments** |
 
-- A method is never offered twice. **Setup > Payment methods** shows each method's gateway (10.9).
-- KakaoPay, NaverPay, TossPay and PAYCO are one-off payments on either gateway (only cards are saved). Easy-pay methods already saved through PortOne keep working.
-- Card is a saved card while some gateway can save cards. While PortOne has the **Recurring billing key** or **Card payment** key, cards are saved on PortOne and the card row shows **Gateway: PortOne**. In the web app and the Windows app, card is paid in the payment window each time.
-- Customers with no saved card cannot start a new recurring visit while no gateway can save cards.
+- **Setup > Payment methods** shows each method's gateway (10.9).
+- KakaoPay, NaverPay, TossPay and PAYCO are one-off payments (only cards are saved).
+- Card is a saved card while the billing keys are set. On the web app and the Windows app, cards also pay in the window each time.
+- Without billing keys, customers with no saved card cannot start a new recurring visit.
+- Customers request cash receipts in the Toss window (bank transfer, virtual account); Toss cancels them with the payment.
+- Partner payouts are separate (the **Partner payouts** card, chapter 13).
 
-**What stays where it started**
+> **Note** If an older Dahae release took payments or saved cards through PortOne, this edition never looks them up, refunds or charges them. Such a saved card is declined and the customer adds a card again. Refund those payments in the PortOne console yourself.
 
-| What | Handled by |
-|---|---|
-| A payment already started | The gateway it started on. Adding or pausing a gateway does not move it |
-| Refunds, payment lookups | The gateway that took the payment (recorded per payment) |
-| Cards already saved, recurring visit charges | The gateway the card was saved with |
-| Identity verification (PASS) | Always PortOne |
-| Cash receipts | PortOne payments as before. Toss payments get them in the Toss window (bank transfer, virtual account), and Toss cancels them with the payment |
-| Partner payouts | Unchanged (the **Partner payouts** card, chapter 13) |
+> **Warning** **Keep every card you have used.** The Toss Payments card is needed while its payments or saved cards remain. The server enforces it: **[Disconnect]** is refused while there are payments in progress, payment windows that expired within the last day, saved cards, open recurring charges or queued refunds (**This gateway still has payments in progress, saved cards or refunds, so it can't be disconnected. …**), and while a payment from the last year can still be refunded (**Payments taken through this gateway can still be refunded (up to a year after payment), so it can't be disconnected …**). Refunds of payments older than a year are not blocked, so deleting the card makes those refunds fail with an alert.
 
-**Adding the second gateway later**
+> **Warning** You cannot move a card in use to **another** Toss Payments MID. Saving a secret key that cannot read this MID's newest payment is refused with **Payments, saved cards or refunds on this gateway still belong to the current account (Toss Payments MID), so it can't switch to another account: …**. A new key from the **same** MID saves as usual. If you really must change the MID, talk to the developer first.
 
-- **Adding Toss Payments to PortOne:** methods PortOne already takes stay on PortOne, and so do saved cards. Toss Payments takes only the switched-on methods without a PortOne channel key. Do 12.6 first.
-- **Adding PortOne to Toss Payments:** every method you give a PortOne channel key moves to PortOne for new payments. New saved cards also go to PortOne once it has the **Card payment** or **Recurring billing key** channel key. Payments and cards already on Toss Payments stay there.
+### What follows along by itself
 
-> **Warning** So **keep every card you have used.** The PortOne card is needed for refunds of PortOne payments, for cards saved through PortOne and for identity checks. The Toss Payments card is needed while any Toss payments or saved cards exist. The server guards this. **[Disconnect]** is refused while the card still has payments in progress, payment windows that expired within the last day, saved cards, open subscription charges or refunds waiting (**This gateway still has payments in progress, saved cards or refunds, so it can't be disconnected. …**), and while it has payments from the last year that can still be refunded (**Payments taken through this gateway can still be refunded (up to a year after payment), so it can't be disconnected: …**). Refunds of payments older than a year are not guarded: removing the card makes them fail and raises an alert.
-
-> **Warning** You cannot move a card in use to **another** Toss Payments MID (or PortOne store). Saving a secret key that cannot read this MID's newest payment is refused with **Payments, saved cards or refunds on this gateway still belong to the current account (PortOne store, Toss Payments MID), so it can't switch to another account: …**. A new key from the **same** MID saves as usual. If you really must change MID, ask your developer first.
-
-### What follows by itself
-
-- The processor table in the website privacy policy: the **토스페이먼츠** (Toss Payments) row shows **이용 중** (in use) once the card is saved. Nothing to edit by hand (chapter 28, 28.6).
-- When a saved card is charged, the order name sent to the payment company uses the **Short name** from **Business profile** (for example `ShortName 예약금` for a deposit, `ShortName 잔금` for a balance). This is the same on either gateway (chapter 28, 28.2).
-- The merchant name on card statements is set in the payment company's admin pages. Check the merchant name in the Toss Payments admin pages too (chapter 28, 28.9).
+- The outsourcing table in the website privacy policy: the **Toss Payments** row turns to **in use** with the saved card. Nothing to edit (chapter 28, 28.6).
+- The order name sent with a saved-card charge is the **short name** from **Business profile** (for example `ShortName deposit`) (chapter 28, 28.2).
+- The merchant name on card statements is set in the Toss Payments admin (chapter 28, 28.9).
 
 ---
 
@@ -224,10 +205,9 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 2. Turn off **Active: take payments with Toss Payments (Optional)**.
 3. Click **[Save]**.
 
-**You should now see:** Toss Payments is gone from the line under **Payments**. With PortOne set up it reads **Payments go to: PortOne**. Without PortOne it reads **No gateway takes payments right now. Set up PortOne or Toss Payments, or turn Toss Payments' Active on.**, and customers cannot pay until you turn **Active** on again.
+**You should now see:** the line under **Payments** reads **No gateway takes payments right now. Set up Toss Payments and turn its Active on.**, and customers cannot pay until you turn **Active** on again.
 
 - Off stops only **new** Toss payments and **new** saved cards. Payments in progress, refunds, saved cards and recurring visit charges keep running on Toss Payments. That is why you only turn the switch off and keep the card.
-- Methods that went to Toss Payments are no longer shown, unless PortOne has a channel key for them.
 - Every change is recorded in the **[Activity log]**.
 
 > **Warning** Rolling the server software back to a release from before Toss Payments is a developer's job. Before it, switch **Active** off and wait until no Toss payment is pending or awaiting deposit and no Toss refund is queued (chapter 33).
@@ -245,13 +225,12 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 | **Fill in every required field.** | One payment-window key is empty, or only one billing key was entered | Fill both payment-window keys; enter both billing keys or neither |
 | **The billing keys were rejected. Check the billing MID's keys** | The auto-billing MID keys are wrong | Pick the auto-billing MID in the developer center and copy its keys again |
 | **The key was rejected. Check the value you copied** | The payment-window secret key is wrong | Copy the payment-window MID's `sk` again |
-| Toss Payments is missing from **Payments go to** | The card was not saved, **Active** is off, or PortOne has a channel key for every switched-on method and can save cards | Save the card with **Active** on (12.7). To send a method to Toss Payments, press **Clear this slot** on its PortOne channel key (chapter 11, 11.12) |
+| Toss Payments is missing from **Payments go to** | The card was not saved, or **Active** is off | Turn **Active** on and save (12.7) |
 | **(test keys: no real money moves)** stays | The keys are still test keys | Move to live keys (12.8) |
 | A customer picks a method and gets a Toss Payments error | A method Toss has not approved is on | Turn it off under **Payment methods** (12.6) |
 | Some customers' phones do not show the Toss Payments methods | Their store app is older than the first release with Toss Payments | Ask them to update; raise **Minimum version** (chapter 25) |
 | After a server update, Toss Payments takes payments although you never turned **Active** on | The card was saved with live keys before the switch was stored; live keys saved without touching it count as on | Turn **Active** off (12.10) if Toss Payments should not take payments yet |
-| After a server update, card or another method goes to PortOne instead of Toss Payments | PortOne still has that method's channel key (for card: the **Recurring billing key** or **Card payment** key) | Unlock the PortOne card, press **Clear this slot** on those keys and save (chapter 11, 11.12) |
 | **This gateway still has payments in progress, saved cards or refunds, so it can't be disconnected.** | The card still has open payments, recently expired payment windows, saved cards, open subscription charges or queued refunds | Keep the card. To stop new Toss payments, turn **Active** off (12.10) |
 | **Payments taken through this gateway can still be refunded (up to a year after payment), so it can't be disconnected: …** | A Toss payment from the last year can still be refunded | Keep the card. To stop new Toss payments, turn **Active** off (12.10) |
-| **Payments, saved cards or refunds on this gateway still belong to the current account (PortOne store, Toss Payments MID), so it can't switch to another account: …** | The new secret key belongs to another MID | Paste the keys of the MID you used before. A new key of the same MID is fine |
-| Customers cannot save a card | No billing keys, and PortOne cannot save cards | After the auto-billing contract, enter the keys in step 7 of 12.3 |
+| **Payments, saved cards or refunds on this gateway still belong to the current account (Toss Payments MID), so it can't switch to another account: …** | The new secret key belongs to another MID | Put back the key of the MID you used before. A new key from the same MID is fine |
+| Customers cannot save a card | No billing keys | After the auto-billing contract, enter the keys in step 7 of 12.3 |

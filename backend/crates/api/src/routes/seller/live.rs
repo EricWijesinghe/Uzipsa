@@ -19,7 +19,7 @@ const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실부터 이�
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 25] = [
+pub const FIELDS: [&str; 24] = [
     "name",
     "name_en",
     "short_name",
@@ -32,7 +32,6 @@ pub const FIELDS: [&str; 25] = [
     "ld_json",
     "cancel_policy",
     "upload_orphan_days",
-    "uses_portone",
     "uses_toss",
     "uses_solapi",
     "uses_fcm",
@@ -224,7 +223,6 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
 pub async fn live_fragment(s: &AppState, field: &str) -> ApiResult<Option<String>> {
     Ok(Some(match field {
         "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" => from_db(s, field).await?,
-        "uses_portone" => used(s, Section::Portone),
         "uses_toss" => used(s, Section::TossPayments),
         "uses_solapi" => used(s, Section::Solapi),
         "uses_fcm" => used(s, Section::Push),

@@ -1,20 +1,19 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Toss Payments next to PortOne, DEV_MODE off, against a fake Toss API (tests/common/toss.rs) and a small PortOne
-//! mock: the checkout intent, the public toss-confirm capture, virtual accounts and their deposit callback, the
-//! reconciler, switching gateways with payments in flight, saved cards on the billing MID, refunds, webhooks, the
-//! console card, cash receipts and the daily diff. Needs DATABASE_URL (sqlx::test).
+//! Toss Payments, the only gateway, DEV_MODE off, against a fake Toss API (tests/common/toss.rs): the checkout
+//! intent, the public toss-confirm capture, virtual accounts and their deposit callback, the reconciler, switching
+//! Toss off with payments in flight, rows left by an older release on PortOne, saved cards on the billing MID,
+//! refunds, webhooks, the console card, tax invoices and the daily diff. Needs DATABASE_URL (sqlx::test).
 
 mod common;
 
 use api::{auth::Role, providers::ProviderError, routes::checkout_recon};
 use axum::{
-    Json, Router,
+    Router,
     body::Body,
-    extract::{ConnectInfo, Path, State},
+    extract::ConnectInfo,
     http::{Request, StatusCode},
-    routing::{get, post},
 };
 use common::{
     Customer, TossEnv, call, call_owner, customer, enrol_owner, prod_app_toss, seed_catalog, set_toss, staff_token,
@@ -22,93 +21,22 @@ use common::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use std::{
-    collections::HashMap,
-    net::SocketAddr,
-    sync::{Arc, Mutex},
-};
+use std::net::SocketAddr;
 use tower::ServiceExt;
 use uuid::Uuid;
-
-/// The PortOne side: payment id -> (total, cancelled), every cancel and every saved-card charge.
-#[derive(Default)]
-struct PortOneMock {
-    payments: HashMap<String, (i64, i64)>,
-    cancels: Vec<String>,
-    charges: Vec<String>,
-    /// The next charge answers 500: `Some(true)` after charging (answer lost), `Some(false)` without charging.
-    fail_next_charge: Option<bool>,
-}
-
-type PortOneShared = Arc<Mutex<PortOneMock>>;
-
-async fn po_payment(State(g): State<PortOneShared>, Path(id): Path<String>) -> (StatusCode, Json<Value>) {
-    let g = g.lock().expect("portone");
-    match g.payments.get(&id) {
-        Some(&(total, cancelled)) => (
-            StatusCode::OK,
-            Json(json!({ "status": if cancelled == 0 { "PAID" } else { "CANCELLED" },
-                         "amount": { "total": total, "cancelled": cancelled }, "currency": "KRW", "method": {} })),
-        ),
-        None => (StatusCode::NOT_FOUND, Json(json!({ "type": "PaymentNotFoundError" }))),
-    }
-}
-
-async fn po_cancel(State(g): State<PortOneShared>, Path(id): Path<String>, Json(b): Json<Value>) -> Json<Value> {
-    let mut g = g.lock().expect("portone");
-    g.cancels.push(id.clone());
-    if let Some(p) = g.payments.get_mut(&id) {
-        p.1 += b["amount"].as_i64().unwrap_or(0);
-    }
-    Json(json!({ "cancellation": { "status": "SUCCEEDED" } }))
-}
-
-async fn po_charge(State(g): State<PortOneShared>, Path(id): Path<String>, Json(b): Json<Value>) -> (StatusCode, Json<Value>) {
-    let mut g = g.lock().expect("portone");
-    g.charges.push(id.clone());
-    let fail = g.fail_next_charge.take();
-    if fail != Some(false) {
-        let total = b["amount"]["total"].as_i64().unwrap_or(0);
-        g.payments.insert(id, (total, 0));
-    }
-    if fail.is_some() {
-        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({})));
-    }
-    (StatusCode::OK, Json(json!({ "payment": { "paidAt": "2026-11-18T00:00:00Z" } })))
-}
-
-async fn po_list() -> Json<Value> {
-    Json(json!({ "items": [], "page": { "totalCount": 0 } }))
-}
-
-async fn start_portone() -> (String, PortOneShared) {
-    let g = PortOneShared::default();
-    let app = Router::new()
-        .route("/payments", get(po_list))
-        .route("/payments/{id}", get(po_payment))
-        .route("/payments/{id}/cancel", post(po_cancel))
-        .route("/payments/{id}/billing-key", post(po_charge))
-        .with_state(g.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind portone mock");
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move { axum::serve(listener, app).await.expect("mock serves") });
-    (format!("http://{addr}"), g)
-}
 
 struct World {
     env: TossEnv,
     toss: Shared,
-    portone: PortOneShared,
     c: Customer,
 }
 
 async fn world(pool: &PgPool, phone: &str, active: bool) -> World {
     seed_catalog(pool).await;
     let (toss_base, toss) = toss::start().await;
-    let (portone_base, portone) = start_portone().await;
     let c = customer(&common::app(pool.clone()), pool, phone).await;
-    let env = prod_app_toss(pool.clone(), &toss_base, &portone_base, active).await;
-    World { env, toss, portone, c }
+    let env = prod_app_toss(pool.clone(), &toss_base, active).await;
+    World { env, toss, c }
 }
 
 /// A booking checkout for a studio clean five days out. Returns (checkout id, amount to charge, intent).
@@ -173,19 +101,32 @@ async fn toss_intent_names_the_gateway_and_its_client_key(pool: PgPool) {
     let w = world(&pool, "010-7600-0001", true).await;
     let (id, _, intent) = checkout(&w, "kakaopay").await;
     assert_eq!(intent["gateway"], "tosspayments");
-    assert_eq!(intent["store_id"], Value::Null);
     assert_eq!(intent["channel_key"], WINDOW_CK);
-    assert_eq!(intent["cash_receipts"], false, "Toss issues receipts in its own window");
+    assert!(
+        intent.get("store_id").is_none() && intent.get("cash_receipts").is_none(),
+        "no PortOne fields: {intent}"
+    );
     assert_eq!(checkout_state(&pool, id).await.1, "tosspayments");
 
-    // A method with a PortOne channel key goes to PortOne, Toss on or off.
+    // Every method starts from the one client key, transfers included (Toss issues cash receipts in its window).
     let (id, _, intent) = checkout(&w, "transfer").await;
     assert_eq!(
         (intent["gateway"].as_str(), intent["channel_key"].as_str()),
-        (Some("portone"), Some("channel-key-transfer"))
+        (Some("tosspayments"), Some(WINDOW_CK))
     );
-    assert_eq!(intent["cash_receipts"], true);
-    assert_eq!(checkout_state(&pool, id).await.1, "portone");
+    assert_eq!(checkout_state(&pool, id).await.1, "tosspayments");
+
+    // 사용 off: no gateway takes the payment, and no row is left.
+    set_toss(&w.env, toss::card(false)).await;
+    let visit = api::util::today_kst() + chrono::Duration::days(5);
+    let body = json!({ "kind": "booking", "method": "card",
+        "booking": { "service_code": "studio", "address_id": w.c.address, "visit_date": visit, "start_hour": 9, "visit_notes": {} } });
+    let (st, out) = call(&w.env.app, "POST", "/v1/checkouts", Some(w.c.token.as_str()), Some(body)).await;
+    assert_eq!(
+        (st, out["error"]["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("payment_method_disabled")),
+        "{out}"
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -314,8 +255,14 @@ async fn an_early_app_confirm_is_pending_not_declined(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn toss_confirm_refuses_a_portone_checkout_and_bad_keys(pool: PgPool) {
-    let w = world(&pool, "010-7600-0004", false).await;
+    let w = world(&pool, "010-7600-0004", true).await;
     let (id, amount, _) = checkout(&w, "transfer").await;
+    // A checkout an older release opened on PortOne is never captured at Toss.
+    sqlx::query("UPDATE checkouts SET gateway = 'portone' WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("legacy row");
     let (st, out) = toss_confirm(&w, id, "pk_x", amount).await;
     assert_eq!((st, out["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("payment_not_for_checkout")));
     let (st, out) = toss_confirm(&w, id, "pk x", amount).await;
@@ -389,31 +336,7 @@ async fn the_reconciler_settles_a_done_order_we_never_confirmed(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_config_change_never_moves_a_row(pool: PgPool) {
-    let w = world(&pool, "010-7600-0007", false).await;
-    // Paid on PortOne, then the owner turns Toss on: the refund still goes to PortOne.
-    let (po, amount, _) = checkout(&w, "transfer").await;
-    w.portone.lock().expect("portone").payments.insert(po.to_string(), (amount, 0));
-    let tok = Some(w.c.token.as_str());
-    let (st, done) = call(
-        &w.env.app,
-        "POST",
-        &format!("/v1/checkouts/{po}/confirm"),
-        tok,
-        Some(json!({ "payment_id": po.to_string() })),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{done}");
-    let po_booking: Uuid = done["booking_id"].as_str().expect("booking").parse().expect("uuid");
-    set_toss(&w.env, toss::card(true)).await;
-    cancel_booking(&w, po_booking).await;
-    assert_eq!(w.portone.lock().expect("portone").cancels, [po.to_string()]);
-    assert!(w.toss.lock().expect("fake").calls_of("cancel").is_empty());
-
-    // A PortOne saved card keeps charging PortOne while Toss serves one-off methods.
-    let (booking, _) = common::book(&w.env.app, &w.c, 6, None).await;
-    assert_eq!(w.portone.lock().expect("portone").charges.len(), 1);
-    assert_eq!(payment_provider(&pool, booking).await.0, "portone");
-
+    let w = world(&pool, "010-7600-0007", true).await;
     // Paid on Toss, then the owner turns 사용 off: the refund still goes to Toss, guarded by the balance.
     let (tc, amount, _) = checkout(&w, "card").await;
     assert_eq!(toss_confirm(&w, tc, "pk_sw", amount).await.0, StatusCode::OK);
@@ -425,16 +348,39 @@ async fn a_config_change_never_moves_a_row(pool: PgPool) {
     assert_eq!(cancels[0].secret, WINDOW_SK);
     assert_eq!(cancels[0].path, "/v1/payments/pk_sw/cancel", "the paymentKey comes from the lookup");
     assert_eq!(cancels[0].body["refundableAmount"].as_i64(), Some(amount));
-    assert_eq!(w.portone.lock().expect("portone").cancels.len(), 1, "PortOne saw only its own refund");
+}
+
+/// Rows an older release left on PortOne: a saved card is declined (the customer adds it again), its payments are
+/// never looked up or refunded at Toss, and deleting the card erases it here without calling anyone.
+#[sqlx::test(migrations = "../../migrations")]
+async fn rows_left_on_portone_never_reach_toss(pool: PgPool) {
+    let w = world(&pool, "010-7600-0016", true).await;
+    sqlx::query("UPDATE payment_methods SET gateway = 'portone' WHERE id = $1")
+        .bind(w.c.card)
+        .execute(&pool)
+        .await
+        .expect("legacy card");
+    let visit = api::util::today_kst() + chrono::Duration::days(6);
+    let body = json!({ "service_code": "studio", "address_id": w.c.address, "visit_date": visit, "start_hour": 9,
+                       "visit_notes": {}, "payment_method_id": w.c.card });
+    let (st, out) = call(&w.env.app, "POST", "/v1/bookings", Some(w.c.token.as_str()), Some(body)).await;
+    assert_eq!(st, StatusCode::PAYMENT_REQUIRED, "{out}");
+    assert_eq!(out["error"]["code"], "payment_failed", "declined like a card the gateway refuses: {out}");
+    let p = &w.env.state.providers;
+    assert!(matches!(p.payment("portone", "po-1", 1000).await, Err(ProviderError::NotConfigured(_))));
+    assert!(matches!(p.refund("portone", "po-1", 1000).await, Err(ProviderError::NotConfigured(_))));
+    let uri = format!("/v1/me/payment-methods/{}", w.c.card);
+    assert_eq!(call(&w.env.app, "DELETE", &uri, Some(w.c.token.as_str()), None).await.0, StatusCode::OK);
+    assert!(w.toss.lock().expect("fake").calls.is_empty(), "Toss is never asked about PortOne rows");
 }
 
 /// Registers a card under Toss. Returns the payment method id and the customerKey (the ticket).
 async fn register_toss_card(w: &World) -> (Uuid, String) {
     let tok = Some(w.c.token.as_str());
-    let (st, setup) = call(&w.env.app, "GET", "/v1/me/payment-methods/setup?gateways=portone,tosspayments", tok, None).await;
+    let (st, setup) = call(&w.env.app, "GET", "/v1/me/payment-methods/setup?gateways=tosspayments", tok, None).await;
     assert_eq!(st, StatusCode::OK, "{setup}");
     assert_eq!(setup["gateway"], "tosspayments");
-    assert_eq!(setup["store_id"], Value::Null);
+    assert!(setup.get("store_id").is_none(), "{setup}");
     assert_eq!(setup["channels"], json!({ "card": toss::BILLING_CK }));
     let issue = setup["issue_id"].as_str().expect("issue").to_string();
     assert_eq!(Uuid::parse_str(&issue).expect("uuid").get_version_num(), 4, "unguessable customerKey");
@@ -448,7 +394,7 @@ async fn register_toss_card(w: &World) -> (Uuid, String) {
 async fn saved_cards_under_toss_use_the_billing_mid(pool: PgPool) {
     let w = world(&pool, "010-7600-0008", true).await;
     let tok = Some(w.c.token.as_str());
-    let (st, methods) = call(&w.env.app, "GET", "/v1/payments/methods?gateways=portone,tosspayments", None, None).await;
+    let (st, methods) = call(&w.env.app, "GET", "/v1/payments/methods?gateways=tosspayments", None, None).await;
     assert_eq!(st, StatusCode::OK);
     let flow = |code: &str| methods.as_array().expect("list").iter().find(|m| m["code"] == code).map(|m| m["flow"].clone());
     assert_eq!(flow("card"), Some(json!("billing")));
@@ -542,7 +488,7 @@ async fn a_refund_whose_answer_was_lost_is_recorded_and_a_moved_balance_is_refus
         .expect("our earlier cancel landed");
     let moved = p.refund_checked("tosspayments", "order-moved", 3_000, 10_000).await;
     assert!(
-        matches!(moved, Err(ProviderError::Declined(ref c)) if c == api::providers::portone::BALANCE_MOVED),
+        matches!(moved, Err(ProviderError::Declined(ref c)) if c == api::providers::toss_payments::BALANCE_MOVED),
         "{moved:?}"
     );
     assert!(w.toss.lock().expect("fake").calls_of("cancel").is_empty(), "neither sent a second cancel");
@@ -670,12 +616,9 @@ async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: Pg
     let (st, overview) = call(app, "GET", "/v1/admin/setup", Some(owner.as_str()), None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(overview["toss_payments_webhook_url"], "http://127.0.0.1:8080/v1/webhooks/tosspayments");
-    assert_eq!(
-        overview["payment_gateways"],
-        json!([{ "code": "portone", "mode": null }]),
-        "사용 off: Toss not listed"
-    );
-    assert_eq!(overview["payment_gateway"], "portone");
+    assert_eq!(overview["payment_gateways"], json!([]), "사용 off: no gateway takes payments");
+    assert_eq!(overview["payment_gateway"], Value::Null);
+    assert!(overview.get("webhook_url").is_none(), "no PortOne webhook address: {overview}");
     let toss_card = overview["integrations"]
         .as_array()
         .expect("cards")
@@ -683,15 +626,20 @@ async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: Pg
         .find(|c| c["code"] == "tosspayments")
         .cloned();
     assert_eq!(toss_card.expect("card")["mode"], "test");
-    assert_eq!(overview["payment_gateway_mode"], Value::Null, "PortOne is live");
+    assert_eq!(overview["payment_gateway_mode"], Value::Null);
+    assert!(
+        overview["integrations"].as_array().expect("cards").iter().all(|c| c["code"] != "portone"),
+        "no PortOne card"
+    );
     set_toss(&w.env, toss::card(true)).await;
     let (_, overview) = call(app, "GET", "/v1/admin/setup", Some(owner.as_str()), None).await;
     assert_eq!(
         overview["payment_gateways"],
-        json!([{ "code": "portone", "mode": null }, { "code": "tosspayments", "mode": "test" }]),
-        "both take payments, PortOne first; Toss on test keys: the console warns"
+        json!([{ "code": "tosspayments", "mode": "test" }]),
+        "Toss on test keys: the console warns"
     );
-    assert_eq!(overview["payment_gateway"], "portone", "older consoles see the first gateway");
+    assert_eq!(overview["payment_gateway"], "tosspayments", "older consoles see the first gateway");
+    assert_eq!(overview["payment_gateway_mode"], "test");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -730,12 +678,11 @@ async fn a_toss_key_of_another_mid_is_refused_while_its_payments_remain(pool: Pg
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn cash_receipts_and_tax_invoices_follow_the_gateway(pool: PgPool) {
+async fn tax_invoices_follow_the_toss_payment_and_cash_receipts_stay_in_its_window(pool: PgPool) {
     let w = world(&pool, "010-7600-0013", true).await;
-    // PortOne serves transfer in this world, so the Toss leg uses the other cash-eligible method.
     let (id, amount, _) = checkout(&w, "virtual_account").await;
     let body = json!({ "purpose": "PERSONAL", "identity": "01076000013" });
-    let (st, out) = call(
+    let (st, _) = call(
         &w.env.app,
         "PUT",
         &format!("/v1/checkouts/{id}/cash-receipt"),
@@ -743,11 +690,7 @@ async fn cash_receipts_and_tax_invoices_follow_the_gateway(pool: PgPool) {
         Some(body),
     )
     .await;
-    assert_eq!(
-        (st, out["error"]["code"].as_str()),
-        (StatusCode::BAD_REQUEST, Some("cash_receipt_method")),
-        "{out}"
-    );
+    assert_eq!(st, StatusCode::NOT_FOUND, "Toss issues cash receipts in its own window: no separate request");
 
     let request: Uuid = sqlx::query_scalar(
         "INSERT INTO tax_invoice_requests (checkout_id, business_number, company_name, email, state)
@@ -772,7 +715,7 @@ async fn the_daily_diff_runs_per_gateway(pool: PgPool) {
     let w = world(&pool, "010-7600-0014", true).await;
     let day = chrono::NaiveDate::from_ymd_opt(2026, 11, 17).expect("day");
     let noon = day.and_hms_opt(3, 0, 0).expect("time").and_utc();
-    // Two Toss checkouts paid that day: one Toss lists, one it does not. PortOne lists nothing.
+    // Two Toss checkouts paid that day: one Toss lists, one it does not.
     for (order, amount) in [("ck-listed", 9000), ("ck-lost", 4000)] {
         sqlx::query(
             "INSERT INTO checkouts (user_id, kind, method, amount, status, provider_payment_id, expires_at, created_at, gateway)
@@ -800,7 +743,7 @@ async fn the_daily_diff_runs_per_gateway(pool: PgPool) {
         .fetch_all(&pool)
         .await
         .expect("codes");
-    assert_eq!(codes, ["missing_at_provider", "missing_locally"], "PortOne does not flag the Toss checkouts");
+    assert_eq!(codes, ["missing_at_provider", "missing_locally"], "one row per difference");
     assert_eq!(found, 2);
     let listed = w.toss.lock().expect("fake").calls_of("transactions");
     assert_eq!(
@@ -852,74 +795,6 @@ async fn a_subscription_visit_charges_its_toss_card_and_retries_the_same_order(p
         .await
         .expect("payment");
     assert_eq!(provider, "tosspayments_billing");
-}
-
-/// Starts a weekly subscription on the customer's PortOne card whose first visit is tomorrow. Returns the visit id.
-async fn portone_subscription(w: &World) -> Uuid {
-    let tomorrow = (chrono::Utc::now() + chrono::Duration::hours(9)).date_naive() + chrono::Duration::days(1);
-    let weekday = chrono::Datelike::weekday(&tomorrow).num_days_from_monday();
-    let body = json!({ "service_code": "studio", "address_id": w.c.address, "payment_method_id": w.c.card,
-                       "cadence_weeks": 1, "weekday": weekday, "start_hour": 9 });
-    let (st, sub) = call(&w.env.app, "POST", "/v1/subscriptions", Some(w.c.token.as_str()), Some(body)).await;
-    assert_eq!(st, StatusCode::OK, "{sub}");
-    sqlx::query_scalar(
-        "SELECT v.id FROM subscription_visits v JOIN subscriptions s ON s.id = v.subscription_id WHERE s.user_id = $1 ORDER BY v.visit_date LIMIT 1",
-    )
-    .bind(w.c.user)
-    .fetch_one(&w.env.state.db)
-    .await
-    .expect("visit")
-}
-
-async fn move_subscription_to(w: &World, card: Uuid) {
-    sqlx::query("UPDATE subscriptions SET payment_method_id = $2 WHERE user_id = $1")
-        .bind(w.c.user)
-        .bind(card)
-        .execute(&w.env.state.db)
-        .await
-        .expect("card change");
-}
-
-/// A visit's charge id stays with the gateway it was sent to, even when the subscription moves to a Toss card.
-#[sqlx::test(migrations = "../../migrations")]
-async fn an_open_subscription_charge_stays_on_its_gateway_after_a_card_change(pool: PgPool) {
-    let w = world(&pool, "010-7600-0017", true).await;
-    let (toss_card, _) = register_toss_card(&w).await;
-    portone_subscription(&w).await;
-    let pass = || api::routes::subscription_engine::pass(&w.env.state);
-
-    // PortOne charged, its answer was lost; then the card changes to Toss. The next pass asks PortOne and books.
-    w.portone.lock().expect("portone").fail_next_charge = Some(true);
-    assert_eq!(pass().await.expect("pass").booked, 0);
-    move_subscription_to(&w, toss_card).await;
-    assert_eq!(pass().await.expect("pass").booked, 1);
-    assert!(w.toss.lock().expect("fake").calls_of("charge").is_empty(), "never charged again at Toss");
-    let provider: String = sqlx::query_scalar("SELECT p.provider FROM payments p JOIN bookings b ON b.id = p.booking_id WHERE b.subscription_id IS NOT NULL")
-        .fetch_one(&pool)
-        .await
-        .expect("payment");
-    assert_eq!(provider, "portone");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn a_charge_unknown_to_its_old_gateway_is_retried_on_the_new_card_under_a_new_id(pool: PgPool) {
-    let w = world(&pool, "010-7600-0018", true).await;
-    let (toss_card, _) = register_toss_card(&w).await;
-    let visit = portone_subscription(&w).await;
-    let pass = || api::routes::subscription_engine::pass(&w.env.state);
-
-    // PortOne never saw the charge. After the card change the stored id is dropped, not sent to Toss.
-    w.portone.lock().expect("portone").fail_next_charge = Some(false);
-    assert_eq!(pass().await.expect("pass").booked, 0);
-    let sent = w.portone.lock().expect("portone").charges.clone();
-    move_subscription_to(&w, toss_card).await;
-    assert_eq!(pass().await.expect("pass").booked, 0);
-    assert!(w.toss.lock().expect("fake").calls_of("charge").is_empty());
-    assert_eq!(pass().await.expect("pass").booked, 1);
-    let charges = w.toss.lock().expect("fake").calls_of("charge");
-    assert_eq!(charges.len(), 1);
-    assert_ne!(charges[0].body["orderId"].as_str(), sent.first().map(String::as_str), "a fresh id");
-    assert!(charges[0].body["orderId"].as_str().expect("id").starts_with(&format!("subvisit-{visit}-")));
 }
 
 /// A queued Toss saved-card refund for a charge Toss never saw stops once Toss would long have answered.

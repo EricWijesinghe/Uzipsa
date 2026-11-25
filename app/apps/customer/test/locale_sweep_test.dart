@@ -65,7 +65,7 @@ FakeApi _richApi() {
   return fake;
 }
 
-/// Saved-card channels (PortOne configured) plus one checkout channel: the picker shows both kinds.
+/// Saved-card channels (Toss saves cards) plus one checkout channel: the picker shows both kinds.
 void _stockPayments(FakeApi fake) {
   fake
     ..reply('GET', '/payments/methods', [
@@ -76,7 +76,7 @@ void _stockPayments(FakeApi fake) {
     ..reply('GET', '/features', {'address_search': true, 'card_billing': true})
     ..reply('GET', '/me/payment-methods/setup', {
       'enabled': true,
-      'store_id': 'store-1',
+      'gateway': 'tosspayments',
       'channels': {'card': 'ch-card', 'kakaopay': 'ch-kp'},
       'issue_id': 'iss-1',
     })

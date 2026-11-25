@@ -50,7 +50,7 @@ extension PayLabels on T {
     PayFailure.unknown => error(ApiException(400, code)),
   };
 
-  /// Bank name for a PortOne V2 `Bank` code (virtual accounts); an unknown code is shown as sent.
+  /// Bank name for a bank code the server sends (virtual accounts); an unknown code is shown as sent.
   String bankName(String code) => switch (code) {
     'KDB' => bankKdb,
     'IBK' => bankIbk,

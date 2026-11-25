@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-const FIELDS: [&str; 24] = [
+const FIELDS: [&str; 23] = [
     "name",
     "name_en",
     "short_name",
@@ -35,7 +35,6 @@ const FIELDS: [&str; 24] = [
     "privacy_email",
     "cancel_policy",
     "upload_orphan_days",
-    "uses_portone",
     "uses_toss",
     "uses_solapi",
     "uses_fcm",

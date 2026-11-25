@@ -117,8 +117,8 @@ const _intent = {
   'amount': 39000,
   'order_name': '욕실 청소',
   'method': 'kakaopay',
-  'store_id': 'store-1',
   'channel_key': 'ch-1',
+  'gateway': 'tosspayments',
 };
 
 /// Captures a BuildContext for calls that need one (no widgets are built beyond a Builder).
@@ -422,7 +422,7 @@ void main() {
       expect(api.session.signedIn, isFalse);
     });
 
-    test('phone attach and identity post to the right routes', () async {
+    test('phone attach posts to the right route', () async {
       final paths = <String>[];
       final api = _client((req) async {
         paths.add(req.url.path);
@@ -434,8 +434,7 @@ void main() {
         phone: '01012345678',
         code: '123456',
       );
-      await submitIdentity(api, 'dev:abc');
-      expect(paths, ['/v1/partner/me/phone', '/v1/me/identity']);
+      expect(paths, ['/v1/partner/me/phone']);
     });
   });
 

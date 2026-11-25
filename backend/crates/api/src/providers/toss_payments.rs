@@ -2,16 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Toss Payments (direct, API 개별 연동 keys): window confirm, lookup by orderId, cancels, billing keys on the
-//! 자동결제 MID and the transaction list for the daily diff. Answers are mapped into the PortOne-shaped
-//! `PaymentInfo` (statuses and the virtual account), so checkout policy and the apps stay gateway-neutral.
+//! 자동결제 MID and the transaction list for the daily diff. Answers are mapped into `PaymentInfo` (the status
+//! names and virtual-account fields checkout policy and the apps read), shared with the dev gateway.
 //! The orderId is always our own id (checkout id or charge pid); the paymentKey is looked up, never stored.
 //! Source: https://docs.tosspayments.com/reference (Payment, 결제 승인/조회/취소, 자동결제, 거래 조회, 에러 코드).
 
-use super::{
-    PaymentInfo, ProviderError, Providers, TOSS,
-    payout::TOSS_API,
-    portone::{BALANCE_MOVED, ProviderPayment, check_id},
-};
+use super::{PaymentInfo, ProviderError, Providers, TOSS, payout::TOSS_API};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::{RequestBuilder, StatusCode, Url, header::AUTHORIZATION};
 use serde_json::{Value, json};
@@ -30,6 +26,23 @@ const TX_MAX_PAGES: usize = 20;
 const KEY_MAX: usize = 200;
 const AUTH_KEY_MAX: usize = 300;
 pub const SETUP_CHECK_ORDER: &str = "dahae-setup-check";
+
+/// The refusal code for a cancel whose balance moved since our books were written. Retrying cannot succeed.
+pub const BALANCE_MOVED: &str = "cancellable_amount_changed";
+
+/// One payment from the daily list: what the reconciliation diff needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderPayment {
+    pub id: String,
+    pub status: String,
+    pub total: i64,
+}
+
+/// An id we put into a URL path: letters, digits, `-` and `_` only, so it cannot change the path.
+pub(crate) fn check_id(id: &str) -> Result<(), ProviderError> {
+    let ok = !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if ok { Ok(()) } else { Err(ProviderError::NotFound) }
+}
 
 /// Which Toss MID a call is made on: the one-time window MID, or the 자동결제 (billing) MID.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,7 +120,7 @@ pub(crate) fn classify(status: StatusCode, body: &Value) -> ProviderError {
     ProviderError::Declined(if code.is_empty() { "payment_declined".into() } else { code.to_string() })
 }
 
-/// Toss status -> the PortOne status names checkout policy reads. Unknown statuses pass through and never settle.
+/// Toss status -> the status names checkout policy reads. Unknown statuses pass through and never settle.
 fn status(s: &str) -> &str {
     match s {
         "DONE" => "PAID",
@@ -120,7 +133,7 @@ fn status(s: &str) -> &str {
     }
 }
 
-/// Toss 은행 코드 (two digits; the three-digit form is accepted too) -> the PortOne `Bank` names the apps label.
+/// Toss 은행 코드 (two digits; the three-digit form is accepted too) -> the bank names the apps label.
 /// Source: https://docs.tosspayments.com/codes/org-codes (은행 코드). An unknown code passes through raw.
 fn bank(code: &str) -> String {
     const BANKS: [(u16, &str); 25] = [
@@ -156,7 +169,7 @@ fn bank(code: &str) -> String {
         .map_or_else(|| code.to_string(), |(_, name)| (*name).to_string())
 }
 
-/// The method object under PortOne's field names. Toss returns no account holder, so `remitteeName` is left out.
+/// The method object under the field names the apps read. Toss returns no account holder, so `remitteeName` is left out.
 fn method(v: &Value) -> Value {
     let va = &v["virtualAccount"];
     if va.is_object() {
@@ -458,6 +471,14 @@ pub fn fold(rows: &[Value]) -> Result<Vec<ProviderPayment>, ProviderError> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn provider_ids_cannot_escape_the_url_path() {
+        assert!(check_id("payment-abc_123").is_ok());
+        assert!(check_id("../identity").is_err());
+        assert!(check_id("x?y=1").is_err());
+        assert!(check_id("").is_err());
+    }
+
     /// Toss puts the billingKey in the path, so a transport error must not carry the URL into logs.
     #[tokio::test]
     async fn transport_errors_never_carry_the_url() {
@@ -502,7 +523,7 @@ mod tests {
     }
 
     #[test]
-    fn virtual_account_takes_portone_field_names() {
+    fn virtual_account_takes_the_app_field_names() {
         let v = json!({ "status": "WAITING_FOR_DEPOSIT", "virtualAccount": {
             "bankCode": "88", "accountNumber": "X1234", "dueDate": "2026-11-19T10:00:00+09:00", "customerName": "payer" } });
         assert_eq!(

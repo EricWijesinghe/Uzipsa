@@ -74,7 +74,7 @@ def login(audience):
 
 
 def add_card(token, auth_key, name):
-    # Cards need an open billing-issue ticket; /v1/me/payment-methods/setup only opens one when PortOne is configured.
+    # Cards need an open billing-issue ticket; /v1/me/payment-methods/setup only opens one while Toss saves cards.
     me = call("GET", "/v1/me", token=token)
     if auth_key == "fake_decline":  # the dev decline key is one live billing key DB-wide: free it so reruns work
         # Stored keys are ciphertext, so match the smoke-only display name instead of the key.
@@ -226,8 +226,8 @@ def raw(method, path, body=None, headers=None):
 
 
 def social_flow(staff, visit):
-    # Social sign-in (dev fake), phone binding, PortOne checkouts and the admin method switch.
-    methods = {m["code"] for m in call("GET", "/v1/payments/methods")}
+    # Social sign-in (dev fake), phone binding, checkouts (dev gateway) and the admin method switch.
+    methods = {m["code"] for m in call("GET", "/v1/payments/methods?gateways=tosspayments")}
     assert {"kakaopay", "virtual_account", "card"} <= methods, methods
     step(f"payment methods catalogue ({len(methods)} enabled)")
 
@@ -270,15 +270,15 @@ def social_flow(staff, visit):
     assert any(c["id"] == va["id"] for c in pending), pending
     step("virtual account -> awaiting_deposit, listed for the customer")
 
-    # Card checkout whose confirm never arrives: the Transaction.Paid webhook settles it.
-    # Dev has no webhook secret, so the unsigned event is accepted (DEV_MODE rule); PortOne is re-read.
+    # Card checkout whose confirm never arrives: the Toss PAYMENT_STATUS_CHANGED webhook settles it.
+    # Dev has no Toss card, so the unsigned event is accepted as a hint; the payment is re-read.
     next_day = (date.fromisoformat(visit) + timedelta(days=1)).isoformat()
     card = call("POST", "/v1/checkouts", {"kind": "booking", "booking": {**body, "start_hour": 9, "visit_date": next_day}, "method": "card"}, sc)
-    status, _ = raw("POST", "/v1/webhooks/portone", {"type": "Transaction.Paid", "data": {"paymentId": card["id"]}})
+    status, _ = raw("POST", "/v1/webhooks/tosspayments", {"eventType": "PAYMENT_STATUS_CHANGED", "data": {"orderId": card["id"], "status": "DONE"}})
     assert status == 200, status
     settled = call("POST", f"/v1/checkouts/{card['id']}/confirm", {"payment_id": card["id"]}, sc)
     assert settled["status"] == "paid" and settled["booking_id"], settled
-    step("card checkout settled by unsigned dev Transaction.Paid webhook (paymentId = checkout id); confirm is idempotent")
+    step("card checkout settled by an unsigned dev Toss webhook (orderId = checkout id); confirm is idempotent")
 
     toss_leg(sc, body, visit)
 
@@ -307,13 +307,12 @@ def social_flow(staff, visit):
 
 
 def toss_leg(sc, body, visit):
-    # Toss Payments checkouts on the dev gateway. Smoke has no owner code to save the Toss card, so the checkout
-    # is flipped to the Toss gateway in the database; everything after that goes through the Toss paths.
+    # Toss Payments checkouts on the dev gateway: every checkout is pinned to Toss, so the Toss paths run as is.
     day = (date.fromisoformat(visit) + timedelta(days=2)).isoformat()
 
     def toss_checkout(hour):
         ck = call("POST", "/v1/checkouts", {"kind": "booking", "booking": {**body, "start_hour": hour, "visit_date": day}, "method": "card"}, sc)
-        sql(f"UPDATE checkouts SET gateway = 'tosspayments' WHERE id = '{ck['id']}'")
+        assert ck["gateway"] == "tosspayments", ck
         return ck
 
     ck = toss_checkout(9)

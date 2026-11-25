@@ -51,7 +51,6 @@ You connect these services under **[Setup]** in the console (Part 3).
 
 | Connection | What it does | Chapter |
 |---|---|---|
-| PortOne V2 | Payments, identity checks | 11 |
 | Toss Payments | Payments (optional), automatic partner payouts (optional) | 12, 13 |
 | Solapi | SMS, KakaoTalk AlimTalk | 14 |
 | Kakao, Naver, Google, Apple | Social sign-in | 15 |
@@ -62,7 +61,7 @@ You connect these services under **[Setup]** in the console (Part 3).
 
 | Role | Label on screen | Uses | What they can do |
 |---|---|---|---|
-| Owner | **Owner** | Console | Every menu. Only the owner can make the first save of a payment card (PortOne, Toss Payments) or unlock it |
+| Owner | **Owner** | Console | Every menu. Only the owner can make the first save of a payment card (Toss Payments) or unlock it |
 | Admin | **Admin** | Console | Every menu (except the owner-only actions) |
 | Consultant | **Consultant** | Console | Only the menus marked "everyone" in the table below |
 | Partner and team member | - | Partner app | Only their own assigned jobs and their own payouts |
@@ -112,8 +111,8 @@ In the same order as the console's side menu. Each menu is explained in chapter 
 - Waitlist, subscriptions with renewals, peak pricing, tips
 
 ### Payments and payouts
-- PortOne V2 checkout: cards, easy-pay, bank transfer, virtual account (turned on and off per channel)
-- Toss Payments checkout (optional: PortOne, Toss Payments or both; customers see the methods of every gateway you set up)
+- Toss Payments checkout: cards, easy-pay, bank transfer, virtual account, phone (switched per method)
+- Toss Payments is the only gateway
 - Payment reconciliation that finds payments that do not match
 - Cash receipts and tax invoices
 - Points and coupons
@@ -148,5 +147,5 @@ In the same order as the console's side menu. Each menu is explained in chapter 
 | If this happens | Do this |
 |---|---|
 | Only a few menus show in the console | You may be signed in as a consultant. Menus marked "Admins and owner" in the table above show only to admins |
-| You cannot save a payment card | Only the owner account can make the first save of a payment card (chapters 9 and 11) |
+| You cannot save a payment card | Only the owner account can make the first save of a payment card (chapters 9 and 12) |
 | A feature your company needs is not in the list | A feature that is not in this book does not exist yet. Ask the developer |

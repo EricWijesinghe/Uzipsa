@@ -454,8 +454,8 @@ List<Json> auditRows() => [
     'actor_id': 'st-1',
     'actor_name': '홍길동',
     'action': 'setup.update',
-    'target': 'portone',
-    'data_text': '{"fields":["store_id","api_secret"]}',
+    'target': 'tosspayments',
+    'data_text': '{"fields":["client_key","secret_key"]}',
     'created_at': _iso(_today.subtract(const Duration(hours: 2))),
   },
   {

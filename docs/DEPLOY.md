@@ -107,7 +107,7 @@ process holds port 80 or 443.
    has a public key in its `authorized_keys`, the installer offers to turn off SSH password login.
    Docker-published ports bypass `ufw`, so keep the cloud
    firewall rules too.
-3. PortOne + PG merchant contracts; keys go into the console wizard.
+3. Toss Payments merchant contract (and auto-billing for saved cards); keys go into the console wizard.
 4. Solapi account, sender-number registration, Kakao channel and approved AlimTalk templates (guide 06).
 5. Kakao / Naver / Google / Apple developer apps for sign-in; Apple Developer and Google Play accounts (guide 03).
 6. Firebase project for push; address-search key in the wizard.
@@ -148,6 +148,7 @@ process holds port 80 or 443.
   pre-update backup. Run one server instance during this update: stop the old container before the new
   one starts, so no old process writes a plaintext key after the seal. The old `payment_methods_billing_key_live`
   index is dropped in the contract migration of the next release.
+- **Toss Payments only (migration 0503) changes column defaults only.** Rolling back to Dahae restores PortOne as an option; rows stay on Toss.
 - **Toss Payments (migrations 0500-0502) is safe for the schema only.** A release from before Toss looks Toss
   checkouts up at PortOne, marks them expired, and cannot refund Toss payments. Before rolling back, switch off the
   Toss card's "Active: take payments with Toss Payments" (it stops only new Toss payments) and wait until no Toss checkout is pending or awaiting deposit and no Toss refund is queued.
@@ -294,122 +295,4 @@ The code has an adapter point for each. Dev mode uses safe fakes until then.
 
 | Service | Purpose | Korean options | Where it plugs in |
 |---|---|---|---|
-| Payment gateway (PortOne V2) | One-off checkout (cards, KakaoPay, NaverPay, TossPay, PayCO, Samsung Pay, Apple Pay, bank transfer, virtual account, phone billing), saved one-tap billing, refunds | PortOne. On a client server the owner account enters these in the console PortOne card (owner code on the first save); the env vars below are only for a server whose owner you are (development, testing). One PortOne channel per method; put the keys in `PORTONE_CHANNEL_KEYS` (`{"kakaopay":"channel-key-…"}`). Also set `PORTONE_API_SECRET`, `PORTONE_WEBHOOK_SECRET` (webhook URL `https://<API_DOMAIN>/v1/webhooks/portone`), `PORTONE_STORE_ID` | `backend/crates/api/src/providers/portone.rs`, `routes/checkouts.rs`, `routes/webhooks.rs`; method switches in console (`/v1/admin/payment-methods`) |
-| Identity (본인인증 / PASS) | Verified name and a CI hash (never the raw CI) | PortOne identity verification (same `PORTONE_API_SECRET`) | `providers/portone.rs::identity`, `POST /v1/me/identity` |
-| Kakao login | Sign-in with Kakao | Kakao Developers app: REST key → `KAKAO_APP_ID` (checked against each token). Optional Admin key (console Kakao card or `KAKAO_ADMIN_KEY`): unlinks the Kakao account when the user deletes theirs | `providers/social.rs::kakao`, `unlink_all` |
-| Naver login | Sign-in with Naver | Naver Developers app: client id + secret in the console wizard (Naver card). The app sends a login code; the server redeems it with the secret, so the token is ours | `providers/social.rs::naver` |
-| Google login | Sign-in with Google | OAuth client ids (one per Android/iOS/web) → `GOOGLE_CLIENT_IDS` | `providers/social.rs::google` |
-| Apple login | Sign in with Apple | Bundle id and Services ID → `APPLE_CLIENT_IDS`; signing keys are fetched from appleid.apple.com and cached. For token revocation on account deletion (Review 5.1.1(v)) add a Sign in with Apple key in the console Apple card (Team ID, Key ID, .p8 contents) or `APPLE_TEAM_ID` + `APPLE_KEY_ID` + `APPLE_PRIVATE_KEY`; without it deletion still works and logs a warning. Server-to-server notification URL to register in the Apple developer account: `https://<API_DOMAIN>/v1/auth/apple/notifications` | `providers/social.rs::apple`, `providers/apple.rs` |
-| SMS | Login codes, invites | NHN Cloud, Aligo, Solapi | `providers.rs::send_sms` |
-| Push | New message, status changes | Firebase (FCM) + APNs | `providers.rs::push`; apps register tokens at `/v1/me/push-token` |
-| Address search | Road-name address lookup | Kakao postcode, juso.go.kr | customer `AddressFormScreen` |
-| Masked phone numbers | Pro ↔ customer calls | 050 virtual-number vendors | partner job detail "call" button |
-| AlimTalk (optional) | KakaoTalk booking notices | Kakao business channel | alongside push in `realtime::notify` |
-| Solapi SMS + AlimTalk (adapter built) | SMS fallback and AlimTalk for customer booking events | Solapi: `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SMS_SENDER`, `ALIMTALK_PF_ID`, `ALIMTALK_TEMPLATES` (kind → approved template id). Env vars in `deploy/.env.example` | `providers/sms.rs`, `Providers::send_sms` / `send_customer_message` |
-| FCM push (adapter built) | Push to customer, pro and team-member devices | Firebase project; service-account key as `FCM_SERVICE_ACCOUNT` (path or JSON). Dead device tokens are pruned on UNREGISTERED | `providers/fcm.rs`, `Providers::push_collect`, `realtime::notify` |
-| Partner payouts (built; default manual) | Weekly pro payouts go requested → sent → paid, or failed (retryable). Default `manual`: owner transfers from the bank app and confirms; no contract needed. Optional `toss`: Toss Payments 지급대행, set in the setup wizard "payout" card (mode `toss` + test or live secret key). Toss mode is built (seller registration, JWE bodies, payouts, status polling) but not yet run against a live sandbox: keep `manual` until the §7 sandbox round-trip passes. Toss also gates payouts behind a contract/application, so check before enabling | `providers/payout.rs`, `routes/payouts.rs`, `payout.rs` (state machine), migration `0014`; owner guide `guide/02` §7 |
-| Team-member login (built) | Team members sign in on the partner app with their invited phone; they see only assigned jobs and never payouts | No external account. Owner invites by phone (`POST /v1/partner/team`) | `routes/member.rs`, `routes/auth.rs::verify_otp`, migration `0006` |
-
-Legal: publish a privacy policy and terms (PIPA). Add them in the console under Coupons & content → Legal (slugs `privacy` and `terms`). The apps show them automatically.
-
-### Sign-in and push SDKs (wired; keys via the store environment, see §3)
-
-The SDKs are wired in code; each one switches on when its key is supplied at build time (store environment, §3) or in the setup wizard. Without a key the feature hides itself.
-
-How it works today:
-- Social sign-in: `packages/core/lib/src/social_native_io.dart` (Kakao, Naver via https App Link, Google, Apple). A provider is offered only when its build keys are set (`SOCIAL_PROVIDERS` narrows the list). Dev API hosts get `DevSocialSignIn`.
-- Payments: `packages/core/lib/src/portone_webview.dart` (`PortOneWebViewLauncher` on iOS/Android, `PortOneRedirectLauncher` on web) and `portone_browser.dart` (Windows) open the hosted PortOne V2 page (`website/pay/`). They answer `provider_not_configured` only while the PortOne store id / channel keys are missing in the setup wizard. Dev hosts use the simulated window.
-- `packages/core/lib/src/identity.dart`: `PortOneIdentityVerifier` for PASS 본인인증.
-
-To wire each provider:
-
-| Provider | Add to `app/apps/customer/pubspec.yaml` and `app/apps/partner/pubspec.yaml` | Native setup | Then |
-|---|---|---|---|
-| Kakao | `kakao_flutter_sdk_user` | Android: `<meta-data android:name="com.kakao.sdk.AppKey" .../>` and the `kakao{NATIVE_APP_KEY}` intent-filter in `AndroidManifest.xml`. Register the Android key hash (debug and release) in the Kakao console. iOS: `KAKAO_NATIVE_APP_KEY` in `Info.plist` plus a `kakao{key}` URL scheme and `LSApplicationQueriesSchemes` (`kakaokompassauth`, `kakaolink`). | `UserApi.instance.loginWithKakaoTalk()` (fallback `loginWithKakaoAccount()`), return `token.accessToken` |
-| Naver | `flutter_web_auth_2` | Client id (`NAVER_CLIENT_ID`) + `APP_LINK_DOMAIN`. Android: `CallbackActivity` `autoVerify` https intent filter (`${appLinkHost}`). iOS: `applinks:$(APP_LINK_HOST)` entitlement; `dahaenaver` URL type only for iOS < 17.4. Browser login returns `code` + `state`; app sends `code:state` | `social_native_io.dart::NaverSocialSignIn` |
-| Google | `google_sign_in` | Android: OAuth client per package and SHA-1 (debug and release). iOS: reversed client id URL scheme and `GIDClientID` | `GoogleSignIn().signIn()`, return the access token the backend expects |
-| Apple | `sign_in_with_apple` | Xcode: enable the *Sign in with Apple* capability; Apple developer console: App ID capability and a Services ID for web/Android | `SignInWithApple.getAppleIDCredential()`, return `identityToken` |
-| PortOne payments | `portone_flutter_v2` (or a WebView) | Store id and channel keys from the PortOne console per method; add the app return scheme | Implement `PortOneLauncher.pay`: return `PaymentApproved(paymentId)` from the callback |
-| PortOne identity (PASS) | the same PortOne package | Identity channel key; mobile return URL | Implement `PortOneIdentityVerifier.verify`: return the identity verification id |
-
-After wiring a provider, add it to `SOCIAL_PROVIDERS` in the release build command. Keep the dev stubs out of release builds: they only appear on dev hosts, but the release API base must never be local.
-
-## 5. Local development
-
-Machine-specific tool locations (Flutter, cargo and pub caches, JDK, Postgres binaries and data
-directory, Playwright) go in `scripts/local.env`, copied from `scripts/local.env.example` (gitignored).
-Without it the tools on `PATH` are used.
-
-```bash
-source scripts/env.sh          # loads scripts/local.env and points SDK caches at DAHAE_TOOLS
-scripts/dev-api.sh             # Postgres on :5433 + API on :8080 (DEV_MODE fakes)
-python -I scripts/smoke.py     # 13 end-to-end business checks
-cd app/apps/customer && flutter run -d windows   # or chrome / an Android device
-```
-
-## 6. Uploaded photos (operators)
-
-- Chat, completion and review photos are no longer public files. Caddy does not route `/files`; the API serves them at `/v1/files/<name>` only with a link signed for one hour. Apps get fresh links on every API read, so nothing to configure.
-- Signing key is derived from `DATA_KEY`. Rotating `DATA_KEY` ends open photo links within an hour; photos and their rows are unaffected.
-- Photos stored before this change keep working as long as `PUBLIC_BASE_URL` stays the same.
-- Backups still take the upload directory as a tar (`uploads-*.tar.gz`); no object storage is used.
-
-## 7. Toss payouts (지급대행): sandbox verification
-
-Toss mode stays off until all of these hold. Anything else keeps payouts on `manual`.
-
-1. The payouts switch is on: the owner turns it on in the console (설정 > 지급대행, owner code), or the env
-   `TOSS_PAYOUTS_ENABLED=1` is set on the API. The env is not in the compose file the installer writes, so on an
-   installed server the console switch is the way; the env stays for development and tests.
-2. From the owner account (steps 2–4; on a client server that is the client's owner), console **Setup → Payouts**: save `secret_key` (sandbox `test_sk_...`) and `security_key` (보안 키, 64 hex) with mode `manual`.
-3. Press **Check connection** on the locked card (no unlock needed). The API calls `GET /v2/balances` with the secret key. It records `sandbox_connected` for a `test_sk_` key or `live_connected` for a `live_sk_` key, only when it returns 200, with a fingerprint of that key. A test pass never unlocks a live key. Changing the key requires testing again.
-4. Unlock the card (owner code) and save mode `toss`. Accepted only when steps 1 and 3 hold; otherwise `toss_unverified`.
-5. Register each pro as a seller: `POST /v1/admin/settlements/toss-sellers/{pro_id}` with `business_type` (`individual` or `company`), `name`, or `representative` + `registration_no` (10 digits), `email`, `phone`. The bank account is the pro's verified payout account. Re-run after a bank-account change; a payout for a stale account is refused (`seller_account_changed`).
-6. Webhook: point Toss at `{PUBLIC_BASE_URL}/v1/webhooks/toss` for `payout.changed` and `seller.changed`. The request must carry a valid `tosspayments-webhook-signature` (HMAC-SHA256 with the 보안 키); a valid call triggers a poll of open payouts, a bad one gets 401.
-
-Not covered by unit tests, so check in the sandbox:
-- The JWE body is accepted: the first `POST /v2/sellers` returns a decodable response. On `INVALID_ENCRYPTION`, check the `security_key`, the `TossPayments-api-security-mode: ENCRYPTION` header and the `text/plain` content type.
-- The payout `amount` object `{currency, value}` and the `Idempotency-Key` header name are accepted (the docs do not spell these out).
-- A sandbox payout reaches `COMPLETED` through the poll path (`payout_sync.rs`).
-
-Not in the docs (do not assume): the webhook signature scheme (none documented, so no signature check) and the seller response `status` field name.
-
-## 8. Uptime monitoring (outside the server)
-
-The server cannot report its own outage, so watch it from outside.
-
-- **Heartbeat (required):** create a check at healthchecks.io (or any compatible service) with period 5 min, grace 15 min, then on the server run `sudo dahae heartbeat <ping URL>` (https only; `sudo dahae heartbeat off` disables it). The command stores the URL, restarts the API so the console checklist item clears, and sends one test ping. Unattended installs can pass `MALKKEUM_HEARTBEAT_URL=` instead. Cron runs `/usr/local/bin/malkkeum-heartbeat` every 5 minutes. It pings only when `https://DOMAIN/health` returns `"ok":true`, so a dead API stops the pings and the service alerts you by email/SMS.
-- **SSH alerts:** the host status file `/opt/malkkeum/host/host.json` carries `ssh_failed` (failed SSH logins counted by fail2ban) and `ssh_banned` (addresses banned right now); `null` means fail2ban is not running. When the banned count rises, the agent runs `dahae alert ssh <count>`, which sends a failure ping to the heartbeat URL (same channel as failed updates, so the check turns red). It sends once per rise, not on every status refresh. Without a heartbeat URL nothing is sent. The counts themselves are not on the heartbeat. Look at them with `sudo cat /opt/malkkeum/host/host.json` or `sudo fail2ban-client status sshd`. Unbanning: `sudo fail2ban-client set sshd unbanip <address>`.
-- **Missing config:** without a heartbeat URL, `sudo dahae status` prints a warning and the heartbeat log says so. Nothing is alerted until the URL is set.
-- **HTTP checks (optional, free tiers):** UptimeRobot or BetterStack, HTTPS `GET https://DOMAIN/health`, expect keyword `"ok":true`, interval 5 min. Use this to catch a crashed proxy as well.
-- Logs: `/opt/malkkeum/backups/heartbeat.log` (rotated weekly, 8 kept). Server metrics and request ids are covered by the ops screens, not here.
-- **Edge access log:** Caddy writes JSON access logs to the `caddylogs` volume (`/var/log/caddy/access.log`, 10 MB per file, 14 kept). Query strings are dropped entirely (admin lookups carry phone numbers, names and addresses), the token in `/ops-progress/<token>` paths is redacted, and entries are kept 3 months at most; Authorization and Cookie headers are dropped. Container logs keep 14 files of 10 MB each per container.
-- **Edge rate limit: not in place.** The stock Caddy image has no `rate_limit` module, so `/v1/auth/*` has only the app-level buckets. Add a custom Caddy build with `mholt/caddy-ratelimit` if abuse shows up in the access log.
-- **Monitoring profile (optional, off by default):** set `COMPOSE_PROFILES=monitoring` in the install folder's `.env`, then `docker compose up -d`. This starts Uptime Kuma on `127.0.0.1:3001` only (reach it through an SSH tunnel); it is not routed by Caddy and does not start unless the profile is set.
-
-## 9. Operations: probes, logs, metrics, shutdown (operators)
-
-- **Liveness** `GET /health` answers while the process is up; it never touches the database.
-- **Readiness** `GET /ready` returns 200 only when the database answers and every migration shipped with the image is applied (503 otherwise). The compose healthcheck runs `api --ready`. Caddy does not route `/ready` or `/metrics` to the internet (404).
-- **Logs.** Production sets `LOG_FORMAT=json`: one JSON object per event, with the request span (`method`, `path`, `request_id`) attached. Local runs keep the readable format; set `LOG_FORMAT=json` to try the production format. `RUST_LOG` still controls the level.
-- **Request ids.** Every response carries `x-request-id`. A client-sent id is kept when it is at most 128 characters of `[A-Za-z0-9-_.:]`; otherwise the API generates one. Error bodies repeat it as `error.request_id`, and it is the value to grep for in the logs. No other internal detail reaches a client.
-- **Metrics** `GET /metrics` (Prometheus text format 0.0.4). Set `METRICS_TOKEN` (32+ characters) in the server environment and scrape with `Authorization: Bearer <token>`. Without a token, only loopback clients can scrape, so a scraper must run on the host or in the same network namespace. Series:
-  - `malkkeum_http_requests_total{method,route,status}` and `malkkeum_http_request_duration_seconds` (histogram). `route` is the route template (`/v1/bookings/{id}`); unmatched paths share `route="unmatched"`, so cardinality stays bounded.
-  - `malkkeum_db_pool_connections{state="open"|"idle"}`.
-  - `malkkeum_payouts_pending`: payouts requested or sent and not yet settled.
-  - `malkkeum_job_last_run_timestamp_seconds{job}`, `malkkeum_job_last_success_timestamp_seconds{job}` and `malkkeum_job_errors_total{job}` for every background job: `settings_refresh`, `reconciler`, `ops_alerts`, `payout_sync`, `retention`, `noshow`, `points`, `marketing`, `quality`, `waitlist`, `subscription_engine`, `notify_outbox`. Alert when a last-success timestamp is older than a few intervals. The API does the same check itself: a stalled job turns the console status page red and sends the `job_stalled` owner alert.
-  - `malkkeum_realtime_listening`: 0 means this replica is not receiving events from the others.
-  - `malkkeum_build_info{version}`, `malkkeum_uptime_seconds`.
-- **Shutdown.** On SIGTERM (`docker stop`) the API stops accepting connections, closes WebSockets with code 1012 so clients reconnect, lets in-flight requests finish (each is bounded by the 30 s request timeout), then stops the background jobs after their current pass (up to 10 s).
-- **Several API replicas.** The general rate-limit bucket is per process, so run one API replica unless you accept that its limit multiplies by the replica count (auth and upload limits are shared through Postgres). Realtime events fan out through Postgres `LISTEN/NOTIFY` (channel `malkkeum_events`). Each replica holds one pooled connection for it. Events larger than about 7 KB are stored in `realtime_events` for a few minutes and fetched by id. After a database failover, sockets receive `{"type":"resync"}` and refetch.
-
-## 10. Uninstall
-
-- `sudo dahae uninstall` (asks for `yes`): stops the stack, removes the cron file, logrotate rule and the
-  `dahae` / `malkkeum` / `malkkeum-heartbeat` commands. Data volumes, `/opt/malkkeum/.env` and
-  `/opt/malkkeum/backups` stay, so re-running the installer resumes the same server.
-- `sudo dahae uninstall --purge` (asks for the domain): also deletes the Docker volumes (database,
-  uploads, certificates) and `/opt/malkkeum` with its backups and keys. Not reversible. Offsite backups
-  are untouched but need the old `DATA_KEY` to decrypt. Docker itself is left installed.
-- `--yes` (or `DAHAE_YES=1`) skips the `yes` prompt for scripts, but never the `--purge` one: a script
-  must pass the domain itself, `sudo dahae uninstall --purge --confirm <domain>`.
+| Payment gateway (Toss Payments, the only one) | One-off checkout (cards, KakaoPay, NaverPay, TossPay, PAYCO, Samsung Pay, Apple Pay, bank transfer, virtual account, phone billing), saved card billing on the 자동결제 MID, refunds | Toss Payments 개별 연동 keys entered by the owner in the console Toss Payments card (owner code on the first save); no env vars. Webhook URL `https://<API_DOMAIN>/v1/webhooks/tosspayments` (PAYMENT_STATUS_CHANGED, DEPOSIT_CALLBACK) | `providers/toss_payments.rs`, `routes/checkouts.rs`, `routes/webhooks.rs` |

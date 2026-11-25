@@ -22,7 +22,7 @@ Chapters 10 to 17 explain what goes into each card. The steps in this chapter wo
 
 **You should now see:** the **Get ready to launch** title, the count, and the **Business profile** card under it.
 
-- The count covers 11 items: the **Business profile**, one payments item and 9 other outside-service cards. **Payments (PortOne)** and **Payments (Toss Payments)** count as one item: saving either one is enough. It goes up when you save the service name or save values on a card. Passing the connection check does not matter here. Cards filled in when the server was installed count too.
+- The count covers 11 items: the **Business profile**, one payments item and 9 other outside-service cards. **Payments (Toss Payments)** is the payments item. It goes up when you save the service name or save values on a card. Passing the connection check does not matter here. Cards filled in when the server was installed count too.
 - When all 11 are done, the title changes to **Everything is ready!**
 - You do not need every card to open for business. See "Must do, can wait" in 9.8.
 
@@ -44,7 +44,6 @@ From top to bottom, the Setup page shows:
 | 6 | **App links** | 15 |
 | 7 | **Domain** | 28 |
 | — | **Payments** (heading) | 11–12 |
-| 8 | **Payments (PortOne)** | 11 |
 | 9 | **Payments (Toss Payments)** | 12 |
 | 10 | **SMS & KakaoTalk (Solapi)** | 14 |
 | 11 | **App push (Firebase)** | 16 |
@@ -109,7 +108,7 @@ Cards 1 to 7 and 19 look a little different and are explained in their own chapt
 6. Click the eye button to check there are no spaces before or after, then click it again to hide the value.
 7. Check there is no red text under any box.
 8. When all required boxes are filled, click **[Save]**.
-9. **Payments (PortOne)**, **Payments (Toss Payments)**, and **Partner payouts** set to Toss ask for the **Owner authenticator code** on the first save.
+9. **Payments (Toss Payments)**, and **Partner payouts** set to Toss ask for the **Owner authenticator code** on the first save.
    Type the 6 digits from your authenticator app into **6-digit code** and click **[Confirm]**.
 
 ![The Owner authenticator code window](../img/en/console-setup-owner-code.png)
@@ -154,7 +153,7 @@ On a locked card the boxes and switches are greyed out and **[Save]** cannot be 
 Checks that the saved values really reach the service. It takes no new values; it uses what is saved.
 
 1. Open the card.
-2. Click **[Check connection]**. On the payment cards (PortOne, Toss Payments) it is called **[Check API key]**.
+2. Click **[Check connection]**. On the payment cards (Toss Payments) it is called **[Check API key]**.
 3. Wait until the small spinner next to the buttons stops.
 
 **You should now see:** a green **Connected** label on the card header.
@@ -191,7 +190,7 @@ Deletes every value saved on a card. You rarely need it.
 
 > **Warning** A disconnected card stays **Locked** and empty. To enter values again it must be unlocked. But the console shows **[Unlock (owner code)]** only on cards with values saved in the console, so a disconnected card has no such button and cannot be filled in again from the console. If this happens, ask your developer. Only disconnect when you really must.
 
-> **Warning** Never disconnect a payment card (PortOne, Toss Payments). Refunds for payments taken through it, and charges on cards saved with it, would fail. See chapters 11 and 12.
+> **Warning** Never disconnect a payment card (Toss Payments). Refunds for payments taken through it, and charges on cards saved with it, would fail. See chapters 11 and 12.
 
 ---
 
@@ -202,7 +201,6 @@ Apply early for anything slow, such as the payment provider's review, and fill i
 | Order | Card | You need | Time | When |
 |---|---|---|---|---|
 | 1 | **Business profile** | Business registration, mail-order registration, logo image | 10 min | Must, first |
-| 2 | **Payments (PortOne)** | Business registration, PortOne account and the PG review | Review time (set by the company) | At least one of 2 / 2-1 (to take payments). PASS needs 2 |
 | 2-1 | **Payments (Toss Payments)** | Toss Payments online-payment contract (and auto-billing for saved cards) | Review time (set by the company) | At least one of 2 / 2-1 (to take payments) |
 | 3 | **SMS & KakaoTalk (Solapi)** | Sender-number registration documents | Set by the company | Must |
 | 4 | **App push (Firebase)** | A Google account | 10 min | Before app release |

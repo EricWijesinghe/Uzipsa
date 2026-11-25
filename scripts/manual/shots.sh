@@ -7,7 +7,7 @@
 # Usage: scripts/manual/shots.sh                 (console, customer, partner)
 #        scripts/manual/shots.sh console         (one app)
 #        SHOT_ONLY=console-login,console-palette scripts/manual/shots.sh console
-# Third-party sites (AWS, Cloudflare, PortOne, Toss, stores) are not rendered: see docs/manual/img/PLACEHOLDERS.md.
+# Third-party sites (AWS, Cloudflare, Toss Payments, stores) are not rendered: see docs/manual/img/PLACEHOLDERS.md.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/scripts/env.sh"

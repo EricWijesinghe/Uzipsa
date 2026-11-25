@@ -57,8 +57,7 @@ Under **Checks** there are seven cards. When a card turns red, red text under it
 | **Automatic backup** | Last backup ○ h ago | Over 26 hours | Over 36 hours, or **No backup yet** | Ask your developer to check the backup; check the offsite backup connection |
 | **Server errors (24 h)** | ○ | 20 or more | 100 or more | If they keep happening, send the details to your developer |
 | **Payments to check** | ○ (24 h) | - | Any at all | Check the payment in the gateway's console and refund it yourself if needed |
-| **PortOne test-channel payments** | ○ (24 h) | - | Any at all | A payment or card save came in through a PortOne test channel, so no real money moved. Fine while you test. When live, make sure the channel keys are live keys and delete the store's test channels in the PortOne console (chapter 11, 11.10) |
-| **Payment webhooks** | Signature failures ○ (24 h) | 1 or 2 | 3 or more | Re-enter the webhook secret (PortOne) or the security key (Toss Payments) |
+| **Payment webhooks** | Signature failures ○ (24 h) | 1 or 2 | 3 or more | Re-enter the security key (Toss Payments) |
 
 Chapter 29 explains in detail what to do when a card is red.
 
@@ -101,7 +100,7 @@ Under **External services** each connected company service has one row.
 
 ![External services: last success and failure per service](../img/en/console-ops-integrations.png)
 
-Services shown: **Payments (PortOne)**, **Payments (Toss Payments)**, **SMS & KakaoTalk (Solapi)**, **App push (Firebase)**, **Kakao login**, **Naver login**, **Google login**, **Apple login**, **Offsite backup (S3-compatible)**, **Offsite photo backup (S3-compatible)**.
+Services shown: **Payments (Toss Payments)**, **SMS & KakaoTalk (Solapi)**, **App push (Firebase)**, **Kakao login**, **Naver login**, **Google login**, **Apple login**, **Offsite backup (S3-compatible)**, **Offsite photo backup (S3-compatible)**.
 
 Read the second line of each row like this.
 
@@ -116,7 +115,7 @@ When a row is red, it says **This connection is failing. Check the keys in Setup
 
 1. Click **[Setup]** in the left menu.
 2. Find the card of the service that was red.
-3. Click **[Check connection]**. On the **Payments (PortOne)** and **Payments (Toss Payments)** cards it is **[Check API key]**. With the owner account you can click it on a locked card without unlocking. Other admins do not see this button on a locked card.
+3. Click **[Check connection]**. On the **Payments (Toss Payments)** card it is **[Check API key]**. With the owner account you can click it on a locked card without unlocking. Other admins do not see this button on a locked card.
 4. If it says **Connected**, you are done.
 5. If not, copy the key again from the company's site. If the card is locked, click **[Unlock (owner code)]** and enter the 6 digits from your authenticator app (chapter 9). Paste the key, click **[Save]** and check again.
 6. Go back to **[System status]** and refresh.
@@ -142,8 +141,7 @@ When something goes wrong, the server leaves an alert in the **Inbox** and texts
 | **Push notifications fail** | Push fails several times |
 | **Payment connection fails** | The gateway connection fails several times |
 | **Payment not processed automatically** | Money came in but the booking was not processed |
-| **Payment on a PortOne test channel** | A payment or saved card came in through a PortOne test channel, so no real money moved (chapter 11, 11.10) |
-| **Payments differ from the gateway (PortOne/Toss Payments)** | The gateway's records and ours differ |
+| **Payments differ from the gateway (Toss Payments)** | The gateway's records and ours differ |
 | **Social sign-in fails** | Kakao, Naver, Google or Apple sign-in fails several times |
 | **Automatic backup missed** | No daily backup for a long time |
 | **Offsite photo backup failed** | Photos could not be copied off the server |

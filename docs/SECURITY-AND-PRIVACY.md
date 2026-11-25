@@ -42,7 +42,7 @@ flowchart LR
     D[("PostgreSQL 17, role dahae_api")]
   end
   subgraph Ext["External services (keys stay server-side)"]
-    PG["PortOne and Toss payments"]
+    PG["Toss Payments"]
     SO["Kakao, Naver, Google, Apple sign-in"]
     MS["SMS, push, S3-compatible backup"]
   end
@@ -98,7 +98,7 @@ The provider refresh token (Naver's, and Apple's from the authorization-code exc
 
 #### 2.3 Identity (PASS 본인인증)
 
-Identity verification uses PortOne. The server only accepts an identity-session id issued to the same customer and unused, re-checks it with PortOne, burns it, and stores `sha256(CI)` as `ci_hash` ([routes/me.rs](../backend/crates/api/src/routes/me.rs), `verify_identity`). See [Known gaps](#known-gaps-and-open-items) for the unkeyed hash.
+There is no identity verification (PASS) in the Uzipsa edition. Old `ci_hash` values and identity sessions stay in the database; nothing writes them, and account deletion clears them.
 
 #### 2.4 Staff (직원): password, TOTP, recovery codes
 
@@ -182,7 +182,7 @@ Step-up is skipped only when second factors are off, which configuration allows 
 
 Every `:id` route that serves a booking, chat thread or partner job is expected to answer 403 or 404 when the caller is not the record's owner. [backend/crates/api/tests/authz.rs](../backend/crates/api/tests/authz.rs) (`cross_owner_requests_are_refused_and_change_nothing`) runs a table of 27 requests from a second customer and a second partner against one record. It first proves the owner can reach the same paths, so a wrong path cannot pass as a refusal. It then checks that the booking row is unchanged. Covered groups: booking routes (customer side), chat thread routes (members only) and partner job routes. Routes outside this table, such as checkout and payment routes, are not exercised by this test.
 
-Checkout payments have their own binding rule: one provider payment backs exactly one checkout. A payment id that is another checkout's id, or a PortOne payment whose `customData.checkoutId` names another checkout, is refused with 400 `payment_not_for_checkout` before anything is read, changed or refunded. A payment already recorded for a booking, or held by another checkout, is never refunded from a second checkout; a `payment_dispute` case is opened instead ([routes/checkout_policy.rs](../backend/crates/api/src/routes/checkout_policy.rs) `bind`, [routes/checkouts.rs](../backend/crates/api/src/routes/checkouts.rs) `bound_payment`, `refund_own`; [tests/payments_e2e.rs](../backend/crates/api/tests/payments_e2e.rs)).
+Checkout payments have their own binding rule: one provider payment backs exactly one checkout. A payment id that is another checkout's id, or any id other than the checkout's own (the Toss orderId), is refused with 400 `payment_not_for_checkout` before anything is read, changed or refunded. A payment already recorded for a booking, or held by another checkout, is never refunded from a second checkout; a `payment_dispute` case is opened instead ([routes/checkout_policy.rs](../backend/crates/api/src/routes/checkout_policy.rs) `bind`, [routes/checkouts.rs](../backend/crates/api/src/routes/checkouts.rs) `bound_payment`, `refund_own`; [tests/payments_e2e.rs](../backend/crates/api/tests/payments_e2e.rs)).
 
 Role-separation tests include: a consultant cannot read the audit log, look up or export customers, or search customers ([tests/authz.rs](../backend/crates/api/tests/authz.rs), [tests/audit.rs](../backend/crates/api/tests/audit.rs) `audit_is_owner_only`, [tests/auth_mfa.rs](../backend/crates/api/tests/auth_mfa.rs)). Note: the audit test is named "owner only", but the handler requires the `Admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs) `list`).
 
@@ -206,12 +206,12 @@ Role-separation tests include: a consultant cannot read the audit log, look up o
 
 #### 4.2 Console-saved integration keys
 
-The setup wizard stores each card (PortOne, Solapi, push, Kakao, Naver, Google, Apple, backups, payouts, Juso) as one encrypted JSON object in `integration_settings` ([integrations.rs](../backend/crates/api/src/integrations.rs) module comment, `save_section`, `load`).
+The setup wizard stores each card (Toss Payments, Solapi, push, Kakao, Naver, Google, Apple, backups, payouts, Juso) as one encrypted JSON object in `integration_settings` ([integrations.rs](../backend/crates/api/src/integrations.rs) module comment, `save_section`, `load`).
 
 - **Masking**: secrets and map values are shown as `••••`; identifiers and switches show in full ([integrations.rs `preview`](../backend/crates/api/src/integrations.rs)). Service-account files show only the client e-mail.
 - **Keys are server-side only**: the public config endpoint returns feature flags, maintenance text and app versions, nothing else ([routes/config.rs `public_document`](../backend/crates/api/src/routes/config.rs)).
 - **Lock and unlock**: a saved card is locked. Re-saving needs an owner unlock, which lasts `UNLOCK_TTL_SECS` = 5 minutes, is recorded as `setup.unlock`, and is bound to the owner who unlocked ([routes/setup.rs `unlock_section`, `try_unlock`, `put_section`](../backend/crates/api/src/routes/setup.rs)). The save statement itself checks the open window, so two racing saves cannot both pass ([integrations.rs `save_section`](../backend/crates/api/src/integrations.rs)). Failed unlocks are audited with a reason and no secret. An open window with no recorded owner fails closed ([integrations.rs `lock_state`](../backend/crates/api/src/integrations.rs)).
-- **Money cards**: the first save of a PortOne card or a Toss payout card needs the owner's TOTP ([routes/setup.rs `put_section`](../backend/crates/api/src/routes/setup.rs)).
+- **Money cards**: the first save of the Toss Payments card or a Toss payout card needs the owner's TOTP ([routes/setup.rs `put_section`](../backend/crates/api/src/routes/setup.rs)).
 - **Toss mode gating**: payouts open only when the env switch is on and the last connection test passed for that exact key, in the same mode (`test_` cannot unlock a `live_` key). The test result stores a keyed fingerprint of the key, not the key ([integrations.rs `toss_ready`, `key_fingerprint`](../backend/crates/api/src/integrations.rs)).
 - **Restore keys**: the two secrets a restore cannot run without (`DATA_KEY`, `JWT_SECRET`) can be sealed into a bundle under a random passphrase that the server shows once. The format is AES-256-GCM with a PBKDF2-HMAC-SHA256 key at 600,000 iterations. Creating a bundle needs the owner TOTP ([keys_bundle.rs](../backend/crates/api/src/keys_bundle.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs)).
 
@@ -326,7 +326,7 @@ Set by [deploy/Caddyfile](../deploy/Caddyfile) on every response:
 
 Two Content Security Policies, chosen by path:
 
-- **App policy** (API, apps, console, payment pages): `default-src 'self'`; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.portone.io`; no `unsafe-eval`; `frame-src` and `form-action` allow `https:` because payment windows come from many gateways; `frame-ancestors 'none'`. `script-src` contains `'unsafe-inline'` for the payment pages and the Flutter bootstrap; see [Known gaps](#known-gaps-and-open-items).
+- **App policy** (API, apps, console, payment pages): `default-src 'self'`; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.tosspayments.com`; no `unsafe-eval`; `frame-src` and `form-action` allow `https:` because payment windows come from many gateways; `frame-ancestors 'none'`. `script-src` contains `'unsafe-inline'` for the payment pages and the Flutter bootstrap; see [Known gaps](#known-gaps-and-open-items).
 - **Website policy** (static pages): no `unsafe-inline` scripts; two inline snippets are allowed by SHA-256 hash; `frame-src 'none'`; `connect-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `frame-ancestors 'none'`.
 
 CI checks that the website policy exists and that each inline script on a page has its hash in the policy ([scripts/ci/check-native.py](../scripts/ci/check-native.py), lines 527-541). CORS allows only the origins in `ALLOWED_ORIGINS` and the methods, headers and cursor header the API uses ([routes/mod.rs](../backend/crates/api/src/routes/mod.rs) `router`). With `METRICS_TOKEN` set, only the bearer token is accepted. Without it, only loopback peers are accepted ([metrics.rs `allowed`](../backend/crates/api/src/metrics.rs)).
@@ -402,7 +402,7 @@ The full table, including the 5-year rule for payment and tax records and open q
 
 #### 11.3 Account deletion (탈퇴)
 
-`delete_account` ([privacy.rs](../backend/crates/api/src/privacy.rs)) anonymises the user row and runs one transaction. It removes contact data, sign-in identities, addresses, devices, notifications, uploads and review text, and deletes the saved-card billing key at PortOne first; if that fails, nothing changes and the call returns 503. It ends subscriptions and waitlist places. It keeps payment, tip, receipt, tax-invoice and payout records linked to the anonymised row, keeps the consent log, and keeps the referral phone only as a keyed digest. It is safe to run twice. Provider unlinks (Apple revoke, Kakao unlink, Naver delete) run after commit, best effort.
+`delete_account` ([privacy.rs](../backend/crates/api/src/privacy.rs)) anonymises the user row and runs one transaction. It removes contact data, sign-in identities, addresses, devices, notifications, uploads and review text, and deletes the saved-card billing key at Toss Payments first; if that fails, nothing changes and the call returns 503 (a card an older release saved on PortOne is erased locally only). It ends subscriptions and waitlist places. It keeps payment, tip, receipt, tax-invoice and payout records linked to the anonymised row, keeps the consent log, and keeps the referral phone only as a keyed digest. It is safe to run twice. Provider unlinks (Apple revoke, Kakao unlink, Naver delete) run after commit, best effort.
 
 Partner deletion (`delete_pro`) clears the name, phone, payout account, sign-in identities and sessions, and in the same transaction the console profile (photo, bio, emergency contact) and the verification checklist. After commit it removes the partner's uploads and the profile photo unless a completion report, case or chat message still names them. The payee number (주민등록번호 or 사업자등록번호) stays for the 지급명세서 of payouts already made, but is no longer revealed once the partner is deleted ([routes/pro_verification.rs](../backend/crates/api/src/routes/pro_verification.rs) `reveal_payee_identifier`); its purge date is still open (see [privacy-retention.md](privacy-retention.md)).
 

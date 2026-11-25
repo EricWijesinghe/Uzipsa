@@ -11,8 +11,10 @@ from the release branches; no tags existed for them.
 ### Removed
 - Uzipsa edition: the AI chat is gone. No automatic replies, no AI card in Setup, no AI switch or usage line in the console, no AI label in the apps, and `/v1/config` no longer carries an `ai` flag (an older console that still sends it is answered normally). Chat between customers, partners and staff works as before. The business-hours card, which only the AI used, is gone too.
 - The privacy policy, store notes and manual no longer name Anthropic. Old AI tables stay in the database because earlier migrations made them; nothing writes to them.
+- Uzipsa edition: Toss Payments is the only payment gateway. PortOne is gone: its Setup card, channel keys, webhook (`/v1/webhooks/portone`), daily diff leg, test-channel check and alert, PASS identity check (`/v1/me/identity*` and the app screen), the PortOne cash receipt flow (`/checkouts/{id}/cash-receipt`, the console receipt list and the app receipt step; Toss issues cash receipts in its own window) and the PortOne pages (`/pay/`, `/pay/billing.html`, `/pay/identity.html`). The CSP no longer allows `cdn.portone.io` or `*.portone.io`; the privacy policy lists Toss Payments only.
 
 ### Changed
+- Every payment method in the catalogue goes through Toss Payments while its card is on (사용); with it off, customers see no payment method. Saved cards are Toss 자동결제 cards only. Rows an older release left on PortOne are never charged or looked up at Toss: such a saved card is declined (the customer adds it again), its refunds stay queued for staff, and deleting it erases it here (delete it in the PortOne console). Migration 0503 makes Toss the default gateway of new rows.
 - Sign-up: the overseas-transfer consent now covers only app push (Google FCM) and is optional. A customer who leaves it off signs up normally and gets alerts in the app inbox instead of push; it can be turned on later in Consent settings.
 
 ## [1.6.5] - 2026-11-24

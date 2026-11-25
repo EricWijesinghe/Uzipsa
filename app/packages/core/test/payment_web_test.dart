@@ -11,7 +11,6 @@ const _intent = CheckoutIntent(
   amount: 52000,
   orderName: '화장실 청소',
   method: 'card',
-  storeId: 'store-1',
   channelKey: 'ch-card',
 );
 
@@ -21,11 +20,11 @@ void main() {
     () {
       expect(
         paymentLauncherFor('https://api.example.com', isWeb: true),
-        isA<PortOneRedirectLauncher>(),
+        isA<PayRedirectLauncher>(),
       );
       expect(
         paymentLauncherFor('https://api.example.com', isWeb: false),
-        isA<PortOneWebViewLauncher>(),
+        isA<PayWebViewLauncher>(),
       );
     },
   );
@@ -34,7 +33,7 @@ void main() {
     final launcher = paymentLauncherFor('https://api.example.com');
     expect(
       launcher,
-      kIsWeb ? isA<PortOneRedirectLauncher>() : isA<PortOneWebViewLauncher>(),
+      kIsWeb ? isA<PayRedirectLauncher>() : isA<PayWebViewLauncher>(),
     );
   });
 
@@ -50,11 +49,11 @@ void main() {
   });
 
   test('redirect page carries the return path only when asked', () {
-    final back = portOnePageUri('https://x', _intent, back: webPayReturnPath);
+    final back = payPageUri('https://x', _intent, back: webPayReturnPath);
     expect(back.queryParameters['back'], '/app/#/pay-return');
     expect(back.queryParameters['checkout'], 'ck-1');
     expect(
-      portOnePageUri('https://x', _intent).queryParameters.containsKey('back'),
+      payPageUri('https://x', _intent).queryParameters.containsKey('back'),
       isFalse,
     );
   });
@@ -67,11 +66,10 @@ void main() {
         amount: 52000,
         orderName: '화장실 청소',
         method: 'card',
-        storeId: '',
         channelKey: 'test_ck_1',
         gateway: 'tosspayments',
       );
-      final u = portOnePageUri('https://x', toss, back: webPayReturnPath);
+      final u = payPageUri('https://x', toss, back: webPayReturnPath);
       expect(u.path, '/pay/toss.html');
       expect(u.queryParameters['back'], '/app/#/pay-return');
       expect(u.queryParameters.containsKey('store'), isFalse);
@@ -88,11 +86,10 @@ void main() {
         amount: 1,
         orderName: '',
         method: 'card',
-        storeId: '',
         channelKey: '',
         gateway: 'tosspayments',
       );
-      final out = await const PortOneRedirectLauncher(
+      final out = await const PayRedirectLauncher(
         'https://x',
       ).pay(context: context, intent: keyless);
       expect(

@@ -1,7 +1,7 @@
 # 세무 기능 안내 / Tax features guide
 
 Status: **WIP, untested against live services.** Every feature below is off or unverified until the items in
-"Accountant checklist" are confirmed and the PortOne sandbox run is done. Audience: owner and accountant.
+"Accountant checklist" are confirmed. Audience: owner and accountant.
 
 ---
 
@@ -11,7 +11,7 @@ Status: **WIP, untested against live services.** Every feature below is off or u
 
 | 영역 | 무엇을 하나 | 기본 상태 | 설정 |
 |---|---|---|---|
-| 현금영수증 | 체크아웃에서 고객이 소득공제용(휴대폰) / 지출증빙용(사업자번호)을 선택하면 결제 완료 시 PortOne V2로 발급, 전액 환불 시 취소 | **꺼짐** | `PORTONE_CASH_RECEIPTS=1` |
+| 현금영수증 | 고객이 토스페이먼츠 결제창(계좌이체·가상계좌)에서 신청하면 토스페이먼츠가 발급하고, 결제를 취소하면 함께 취소해요 | 토스페이먼츠 상점관리자 설정 | 서버 설정 없음 |
 | 세금계산서 | 사업자 고객이 체크아웃에서 사업자 정보를 입력하면 결제 완료 후 사장 큐에 등록, 홈택스 업로드용 CSV 내보내기, 발행 승인번호 기록 | 항상 켜짐(요청 시에만 동작) | — |
 | 파트너 원천징수 | 파트너별 세무 유형(`freelancer` / `business` / `unset`)에 따라 지급 시 사업소득 3.3% 원천징수 | `unset` = 원천징수 적용(보수적 기본값) | 콘솔에서 파트너 유형 지정 |
 | 부가세 요약 | 분기별 결제수단 매출, 환불, 플랫폼수수료 및 부가세 추정 CSV | 항상 켜짐 | — |
@@ -20,11 +20,7 @@ Status: **WIP, untested against live services.** Every feature below is off or u
 ### 2. 시스템이 하는 일 (상세)
 
 **현금영수증**
-- 요청: `PUT /v1/checkouts/{id}/cash-receipt` (고객). 계좌이체 / 가상계좌 결제에만 허용. 휴대폰번호(`PERSONAL`) 또는 사업자등록번호(`CORPORATE`)를 검증한 뒤 **암호화하여 저장**한다. 목록에는 뒤 4자리만 보인다.
-- 발급: 결제가 확정되면 PortOne `POST /cash-receipts` 호출. 발급 실패는 결제를 되돌리지 않고 `failed` 상태로 기록되며, 콘솔에서 재발급할 수 있다.
-- 취소: 전액 환불 시 `POST /payments/{paymentId}/cash-receipt/cancel`. 부분 환불은 자동 취소하지 않는다 (ACCOUNTANT 확인 필요).
-- 콘솔: `GET /v1/admin/finance/cash-receipts?from&to`, `POST /v1/admin/finance/cash-receipts/{id}/reissue`.
-- 요청 형식 출처: `@portone/server-sdk` 0.19.0 타입 정의 (`IssueCashReceiptBody`, `IssueCashReceiptCustomerInput`, `CashReceiptClient`). 응답 구조와 오류 응답은 **샌드박스 검증 전**이다.
+- 발급과 취소는 토스페이먼츠가 해요. 발급 내역은 토스페이먼츠 상점관리자에서 확인해요.
 
 **세금계산서**
 - 요청: `PUT /v1/checkouts/{id}/tax-invoice` (고객). 사업자등록번호(체크섬 검증), 상호, 대표자, 업태, 종목, 주소, 이메일.
@@ -83,14 +79,12 @@ Status: **WIP, untested against live services.** Every feature below is off or u
 
 ### 4. 설정과 검증 절차
 
-1. PortOne 샌드박스에서 `PORTONE_CASH_RECEIPTS=1`로 발급·취소를 실행하고, 응답 구조(`cashReceipt.status`, `issueNumber`, `url`)와 오류 응답을 확인한다. 확인 전에는 켜지 않는다.
+1. 토스페이먼츠 테스트 결제(계좌이체·가상계좌)에서 현금영수증 신청과 취소가 되는지 확인한다.
 2. 홈택스 일괄작성 양식을 내려받아 `TAX_INVOICE_HEADERS`를 맞춘다.
 3. 지급명세서 전자파일 양식을 확인한 뒤 열 구성을 맞춘다.
 
 ### 5. 출처
 
-- PortOne V2 현금영수증 API 타입: `@portone/server-sdk` 0.19.0 (`dist/generated/payment/cashReceipt/`). https://unpkg.com/@portone/server-sdk@0.19.0
-- PortOne 현금영수증 API 문서: https://developers.portone.io/api/rest-v2/payment.cashReceipt?v=v2 (요청 필드 전체 목록은 페이지가 잘려 확인하지 못함)
 - 홈택스 일괄작성 양식: 검색으로 확인하지 못함. 블로그 자료는 열 구성을 확인해 주지 않았다.
 - 세법 조문 (소득세법, 부가가치세법, 지방세법): **이 문서 작성 중 확인하지 않았다.** 코드 주석의 조문 번호는 추정이며 회계사가 확인해야 한다.
 
@@ -102,7 +96,7 @@ Status: **WIP, untested against live services.** Every feature below is off or u
 
 | Area | Behaviour | Default | Setting |
 |---|---|---|---|
-| Cash receipt (현금영수증) | Customer picks personal (phone) or business (business number) at checkout. Issued via PortOne V2 on settlement; cancelled on full refund. | **Off** | `PORTONE_CASH_RECEIPTS=1` |
+| Cash receipt (현금영수증) | Requested by the customer in the Toss Payments window (bank transfer, virtual account); Toss issues it and cancels it with the payment | Toss merchant admin settings | No server setting |
 | Tax invoice (세금계산서) | Business customer enters company details at checkout. Queued for the owner after settlement; exported as CSV for 홈택스 upload; owner records the NTS approval number. | On (only acts on requests) | — |
 | Partner withholding | Per partner tax type (`freelancer` / `business` / `unset`). Freelancers withheld 3.3% (3% income tax + 10% local tax). | `unset` = withheld | Owner sets type in console |
 | VAT summary | Quarterly: sales by payment method, refunds, platform fee, estimated VAT. | On | — |
@@ -114,7 +108,7 @@ Status: **WIP, untested against live services.** Every feature below is off or u
 - **Tax invoices**: the request is stored when the customer submits it. The owner exports the `requested` queue (which marks the rows exported) and records the approval number after issuing on 홈택스. The upload layout is unverified.
 - **Withholding**: `payouts.amount` stays the gross settlement total. The transfer amount is gross minus withholding, computed from a tax type snapshotted on each payout. Payouts created before this rule are `untracked` and carry no withholding.
 - **Partner earnings** (`GET /v1/partner/earnings`) add `tax_type` and an estimate of withholding on the pending total. App screens do not show it yet.
-- **Endpoints**: `/v1/admin/finance/export/vat`, `/v1/admin/finance/export/withholding`, `/v1/admin/finance/export/tax-invoices`, `/v1/admin/finance/cash-receipts`, `/v1/admin/settlements/partners/{pro_id}/tax-type`.
+- **Endpoints**: `/v1/admin/finance/export/vat`, `/v1/admin/finance/export/withholding`, `/v1/admin/finance/export/tax-invoices`, `/v1/admin/settlements/partners/{pro_id}/tax-type`.
 
 ### 3. Decisions the owner and accountant must confirm
 
@@ -122,13 +116,11 @@ See the Korean checklist above (items 1 to 13). In short: resident registration 
 
 ### 4. Before enabling
 
-1. Run cash receipt issue and cancel in the PortOne sandbox with `PORTONE_CASH_RECEIPTS=1`. Confirm the response shape and error bodies. Leave it off until then.
+1. Make a Toss Payments test payment (bank transfer, virtual account) and check the cash receipt request and its cancellation.
 2. Download the 홈택스 bulk-issue template and align `TAX_INVOICE_HEADERS`.
 3. Confirm the withholding statement layout and align `WITHHOLDING_HEADERS`.
 
 ### 5. Sources
 
-- PortOne V2 cash receipt request types: `@portone/server-sdk` 0.19.0 generated typings (`dist/generated/payment/cashReceipt/`), https://unpkg.com/@portone/server-sdk@0.19.0
-- PortOne cash receipt API reference: https://developers.portone.io/api/rest-v2/payment.cashReceipt?v=v2 (the full request field list was not visible on the fetched page)
 - 홈택스 bulk-issue template: not verified.
 - Korean tax statutes: **not checked in this work.** Article references in code comments are unverified and must be confirmed by the accountant.

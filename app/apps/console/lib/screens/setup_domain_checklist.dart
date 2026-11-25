@@ -12,7 +12,6 @@ import '../widgets/inline_button.dart';
 
 /// Label for a post-move checklist id (the ids the server sends, `domains.rs`). Unknown ids show as is.
 String checklistLabel(T t, String id) => switch (id) {
-  'portone_webhook' => t.cRbCheck_portone_webhook,
   'toss_payments_webhook' => t.cRbCheck_toss_payments_webhook,
   'toss_payouts_webhook' => t.cRbCheck_toss_payouts_webhook,
   'pg_site_url' => t.cRbCheck_pg_site_url,

@@ -49,8 +49,8 @@ S = {
   ],
   "cRbStoreOutsideTitle": ["다른 곳에서 직접 바꿔야 하는 것", "Change by hand in other consoles"],
   "cRbStoreOutsideList": [
-    "· 카드 명세서의 가맹점 이름 (포트원·토스)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름",
-    "· Merchant name on card statements (PortOne, Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names",
+    "· 카드 명세서의 가맹점 이름 (토스페이먼츠)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름",
+    "· Merchant name on card statements (Toss Payments)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names",
   ],
   # Domain card
   "cRbDomainTitle": ["도메인", "Domain"],
@@ -90,7 +90,6 @@ S = {
   "cRbApprovalEnter": ["승인 코드 넣기", "Enter approval code"],
   "cRbChecklistTitle": ["옮긴 뒤 할 일", "After the move"],
   "cRbChecklistHint": ["바깥 서비스마다 새 값을 복사해 넣고 체크하세요.", "Copy each value into its outside service, then tick it."],
-  "cRbCheck_portone_webhook": ["포트원 콘솔 → 웹훅 주소", "PortOne console → webhook URL"],
   "cRbCheck_toss_payments_webhook": ["토스페이먼츠 개발자센터 → 웹훅", "Toss Payments developer center → webhook"],
   "cRbCheck_toss_payouts_webhook": ["토스 지급대행 웹훅", "Toss payouts webhook"],
   "cRbCheck_pg_site_url": ["PG 계약의 사이트 주소 (다시 심사할 수 있어요)", "Site URL in the PG contract (may be reviewed again)"],

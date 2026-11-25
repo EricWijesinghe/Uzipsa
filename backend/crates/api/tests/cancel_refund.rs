@@ -1,138 +1,51 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Cancellation refunds against a PortOne mock with DEV_MODE off: concurrent cancels refund once, a
+//! Cancellation refunds against the fake Toss API with DEV_MODE off: concurrent cancels refund once, a
 //! cancel that loses to a completion refunds nothing, a retry after a lost commit does not refund twice,
 //! staff money actions check the live role, and the saved-card routes (booking, tip, waitlist accept)
-//! charge through PortOne in production. Needs DATABASE_URL (sqlx::test).
+//! charge on the Toss 자동결제 MID in production. Needs DATABASE_URL (sqlx::test).
 
 mod common;
 
-use api::{auth::Role, build_state, config::PortOne, providers::Providers, util::Refund};
-use axum::{
-    Json, Router,
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
-    routing::{get, post},
+use api::{auth::Role, util::Refund};
+use axum::{Router, http::StatusCode};
+use common::{
+    Customer, book, call, customer, prod_app_toss, seed_catalog, staff_token,
+    toss::{self, Shared},
+    toss_saved_card, verified_pro,
 };
-use common::{Customer, PORTONE_SECRET, book, call, customer, prod_app, seed_catalog, staff_token, test_config, verified_pro};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::time::Duration;
 use uuid::Uuid;
 
-/// What the mock gateway saw: payment id -> (total, cancelled), and every cancel request in order.
-#[derive(Default)]
-struct Gateway {
-    payments: HashMap<String, (i64, i64)>,
-    cancels: Vec<(String, Value)>,
-}
-
-type Shared = Arc<Mutex<Gateway>>;
-type Reply = (StatusCode, Json<Value>);
-
-fn authorized(h: &HeaderMap) -> bool {
-    h.get(AUTHORIZATION).and_then(|v| v.to_str().ok()) == Some(format!("PortOne {PORTONE_SECRET}").as_str())
-}
-
-fn refused(status: StatusCode, kind: &str) -> Reply {
-    (status, Json(json!({ "type": kind })))
-}
-
-/// `POST /payments/{id}/billing-key`, answered like PortOne V2 (`{ payment: { pgTxId, paidAt } }`).
-async fn pay(State(g): State<Shared>, Path(id): Path<String>, h: HeaderMap, Json(b): Json<Value>) -> Reply {
-    if !authorized(&h) {
-        return refused(StatusCode::UNAUTHORIZED, "UnauthorizedError");
-    }
-    let mut g = g.lock().expect("gateway");
-    if g.payments.contains_key(&id) {
-        return refused(StatusCode::CONFLICT, "AlreadyPaidError");
-    }
-    g.payments.insert(id, (b["amount"]["total"].as_i64().unwrap_or(0), 0));
-    (
-        StatusCode::OK,
-        Json(json!({ "payment": { "pgTxId": "pg-tx", "paidAt": "2026-11-13T00:00:00Z" } })),
-    )
-}
-
-/// `POST /payments/{id}/cancel` with PortOne's `currentCancellableAmount` check.
-async fn cancel(State(g): State<Shared>, Path(id): Path<String>, h: HeaderMap, Json(b): Json<Value>) -> Reply {
-    if !authorized(&h) {
-        return refused(StatusCode::UNAUTHORIZED, "UnauthorizedError");
-    }
-    let mut g = g.lock().expect("gateway");
-    g.cancels.push((id.clone(), b.clone()));
-    let Some(entry) = g.payments.get_mut(&id) else {
-        return refused(StatusCode::NOT_FOUND, "PaymentNotFoundError");
-    };
-    let left = entry.0 - entry.1;
-    if b["currentCancellableAmount"].as_i64().is_some_and(|c| c != left) {
-        return refused(StatusCode::CONFLICT, "CancellableAmountConsistencyBrokenError");
-    }
-    let amount = b["amount"].as_i64().unwrap_or(left);
-    if amount > left {
-        return refused(StatusCode::CONFLICT, "CancelAmountExceedsCancellableAmountError");
-    }
-    entry.1 += amount;
-    (
-        StatusCode::OK,
-        Json(json!({ "cancellation": { "status": "SUCCEEDED", "id": "cancel-1", "totalAmount": amount } })),
-    )
-}
-
-async fn payment(State(g): State<Shared>, Path(id): Path<String>, h: HeaderMap) -> Reply {
-    if !authorized(&h) {
-        return refused(StatusCode::UNAUTHORIZED, "UnauthorizedError");
-    }
-    let g = g.lock().expect("gateway");
-    let Some(&(total, cancelled)) = g.payments.get(&id) else {
-        return refused(StatusCode::NOT_FOUND, "PaymentNotFoundError");
-    };
-    let status = match cancelled {
-        0 => "PAID",
-        c if c == total => "CANCELLED",
-        _ => "PARTIAL_CANCELLED",
-    };
-    let body = json!({ "status": status, "amount": { "total": total, "cancelled": cancelled }, "currency": "KRW", "method": {} });
-    (StatusCode::OK, Json(body))
-}
-
-async fn start_gateway() -> (String, Shared) {
-    let g = Shared::default();
-    let app = Router::new()
-        .route("/payments/{id}/billing-key", post(pay))
-        .route("/payments/{id}/cancel", post(cancel))
-        .route("/payments/{id}", get(payment))
-        .with_state(g.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock");
-    let addr = listener.local_addr().expect("mock addr");
-    tokio::spawn(async move { axum::serve(listener, app).await.expect("mock serves") });
-    (format!("http://{addr}"), g)
-}
+/// The saved-card provider code: Toss charges saved cards on its 자동결제 MID.
+const PROVIDER: &str = "tosspayments_billing";
 
 struct World {
     prod: Router,
+    state: api::state::AppState,
     gateway: Shared,
     c: Customer,
 }
 
-/// A customer signed in on the dev router (OTP), then everything else on the production router.
+/// A customer signed in on the dev router (OTP), then everything else on the production router, paying with a
+/// card saved on Toss.
 async fn world(pool: &PgPool, phone: &str) -> World {
     seed_catalog(pool).await;
     let dev = common::app(pool.clone());
     let c = customer(&dev, pool, phone).await;
-    let (base, gateway) = start_gateway().await;
+    let (base, gateway) = toss::start().await;
+    let env = prod_app_toss(pool.clone(), &base, true).await;
+    let card = toss_saved_card(pool, &gateway, c.user).await;
     World {
-        prod: prod_app(pool.clone(), &base),
+        prod: env.app,
+        state: env.state,
         gateway,
-        c,
+        c: Customer { card, ..c },
     }
 }
-
 /// Free 3+ days ahead; 50% for anything closer.
 async fn fee_inside_three_days(db: &PgPool) {
     let policy = json!({ "tiers": [{ "min_days": 3, "percent": 0 }, { "min_days": -100, "percent": 50 }], "min_fee": 0, "reschedule_min_days": 2 });
@@ -145,7 +58,7 @@ async fn fee_inside_three_days(db: &PgPool) {
 
 /// (paid, refunded, provider payment id) of the booking's one payment.
 async fn payment_row(db: &PgPool, booking: Uuid) -> (i64, i64, String) {
-    sqlx::query_as("SELECT amount, refunded_amount, provider_tx_id FROM payments WHERE booking_id = $1 AND provider = 'portone'")
+    sqlx::query_as("SELECT amount, refunded_amount, provider_tx_id FROM payments WHERE booking_id = $1 AND provider = 'tosspayments_billing'")
         .bind(booking)
         .fetch_one(db)
         .await
@@ -176,8 +89,19 @@ async fn refund_audits(db: &PgPool, booking: Uuid) -> i64 {
         .expect("audit")
 }
 
+/// Every cancel sent to Toss, as (paymentKey path, body).
 fn cancels(g: &Shared) -> Vec<(String, Value)> {
-    g.lock().expect("gateway").cancels.clone()
+    g.lock().expect("gateway").calls_of("cancel").into_iter().map(|c| (c.path, c.body)).collect()
+}
+
+/// The amount Toss still holds for an order (`balanceAmount`).
+fn balance(g: &Shared, order: &str) -> i64 {
+    g.lock().expect("gateway").orders[order]["balanceAmount"].as_i64().expect("balance")
+}
+
+/// Sets what Toss still holds for an order, as if a cancel landed outside this request.
+fn set_balance(g: &Shared, order: &str, left: i64) {
+    g.lock().expect("gateway").orders.get_mut(order).expect("charged")["balanceAmount"] = json!(left);
 }
 
 fn ok_and_refused(a: StatusCode, b: StatusCode) {
@@ -206,10 +130,10 @@ async fn concurrent_late_cancels_refund_the_capped_amount_once(pool: PgPool) {
     ok_and_refused(a, b);
     let sent = cancels(&w.gateway);
     assert_eq!(sent.len(), 1, "one provider cancel: {sent:?}");
-    assert_eq!(sent[0].0, pid);
-    assert_eq!(sent[0].1["amount"].as_i64(), Some(paid - fee), "the capped refund");
+    assert_eq!(sent[0].0, format!("/v1/payments/pk_{pid}/cancel"), "the paymentKey comes from the lookup");
+    assert_eq!(sent[0].1["cancelAmount"].as_i64(), Some(paid - fee), "the capped refund");
     assert_eq!(
-        sent[0].1["currentCancellableAmount"].as_i64(),
+        sent[0].1["refundableAmount"].as_i64(),
         Some(paid),
         "amount - refunded_amount before this cancel"
     );
@@ -314,8 +238,8 @@ async fn toss_batch_for(db: &PgPool, booking: Uuid, state: &str) -> Uuid {
     batch
 }
 
-/// A send that is already at Toss must stop the cancel before PortOne is called. The cancel waits on the batch
-/// lock first; the old order called PortOne, then found the batch sent and rolled back.
+/// A send that is already at Toss must stop the cancel before the refund is sent. The cancel waits on the batch
+/// lock first; the old order refunded, then found the batch sent and rolled back.
 #[sqlx::test(migrations = "../../migrations")]
 async fn cancel_never_refunds_while_a_toss_batch_send_is_in_flight(pool: PgPool) {
     let w = world(&pool, "010-7100-0004").await;
@@ -346,38 +270,22 @@ async fn cancel_never_refunds_while_a_toss_batch_send_is_in_flight(pool: PgPool)
         (StatusCode::CONFLICT, Some("settlement_in_transfer")),
         "{body}"
     );
-    assert!(cancels(&w.gateway).is_empty(), "no PortOne refund while the settlement is with Toss");
+    assert!(cancels(&w.gateway).is_empty(), "no refund while the settlement is with Toss");
     assert_eq!(payment_row(&pool, id).await.1, 0, "nothing refunded");
     assert_eq!(status_of(&pool, id).await, before, "the job stays as it was");
 }
 
-/// App state configured like production, with PortOne calls sent to the gateway at `base`.
-fn prod_state(db: &PgPool, base: &str) -> api::state::AppState {
-    let mut cfg = test_config();
-    cfg.dev_mode = false;
-    cfg.portone = PortOne {
-        api_secret: Some(PORTONE_SECRET.into()),
-        ..PortOne::default()
-    };
-    let mut state = build_state(db.clone(), cfg.clone()).expect("state");
-    state.providers = Arc::new(Providers::new(cfg, db.clone()).expect("providers").with_portone_api(base));
-    state
-}
-
 #[sqlx::test(migrations = "../../migrations")]
 async fn queued_refund_asks_the_provider_only_while_the_balance_is_the_amount(pool: PgPool) {
-    seed_catalog(&pool).await;
-    let dev = common::app(pool.clone());
-    let c = customer(&dev, &pool, "010-7100-0011").await;
-    let (base, gateway) = start_gateway().await;
-    let prod = prod_app(pool.clone(), &base);
-    let (id, _) = book(&prod, &c, 10, None).await;
+    let w = world(&pool, "010-7100-0011").await;
+    let (id, _) = book(&w.prod, &w.c, 10, None).await;
     let (paid, _, pid) = payment_row(&pool, id).await;
-    let refund = api::util::refund_durably(&prod_state(&pool, &base), "portone", &pid, paid, None).await;
+    let refund = api::util::refund_durably(&w.state, PROVIDER, &pid, paid, None).await;
     assert_eq!(refund, Refund::Done);
-    let sent = cancels(&gateway);
+    let sent = cancels(&w.gateway);
     let (_, body) = sent.last().expect("one cancel");
-    assert_eq!(body["currentCancellableAmount"], json!(paid), "a queued refund names the balance it expects");
+    assert_eq!(body["refundableAmount"], json!(paid), "a queued refund names the balance it expects");
+    assert_eq!(balance(&w.gateway, &pid), 0);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -385,13 +293,16 @@ async fn retry_after_a_lost_commit_does_not_refund_twice(pool: PgPool) {
     let w = world(&pool, "010-7100-0004").await;
     let (id, _) = book(&w.prod, &w.c, 10, None).await;
     let (paid, _, pid) = payment_row(&pool, id).await;
-    // An earlier cancel landed at PortOne, but its DB commit was lost.
-    w.gateway.lock().expect("gateway").payments.get_mut(&pid).expect("charged").1 = paid;
+    // An earlier cancel landed at Toss, but its DB commit was lost.
+    set_balance(&w.gateway, &pid, 0);
 
     let (st, body) = call(&w.prod, "POST", &format!("/v1/bookings/{id}/cancel"), Some(w.c.token.as_str()), Some(json!({}))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    assert_eq!(cancels(&w.gateway).len(), 1, "the stale cancel was refused by the balance check");
-    assert_eq!(w.gateway.lock().expect("gateway").payments[&pid].1, paid, "refunded once at the provider");
+    assert!(
+        cancels(&w.gateway).is_empty(),
+        "the balance shows the earlier cancel landed: nothing is sent again"
+    );
+    assert_eq!(balance(&w.gateway, &pid), 0, "refunded once at the provider");
     assert_eq!(payment_row(&pool, id).await.1, paid, "and recorded once");
     assert_eq!(status_of(&pool, id).await, -1);
 }
@@ -438,7 +349,7 @@ async fn deactivated_or_demoted_staff_cannot_move_money(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn tip_charges_the_saved_card_through_portone(pool: PgPool) {
+async fn tip_charges_the_saved_card_through_toss(pool: PgPool) {
     let w = world(&pool, "010-7100-0006").await;
     let (id, _) = book(&w.prod, &w.c, 20, None).await;
     let (_, pro) = verified_pro(&common::app(pool.clone()), &pool, "010-7100-0106").await;
@@ -466,16 +377,18 @@ async fn tip_charges_the_saved_card_through_portone(pool: PgPool) {
     )
     .await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    let tip_pid: String = sqlx::query_scalar("SELECT provider_tx_id FROM payments WHERE booking_id = $1 AND kind = 'tip' AND provider = 'portone'")
-        .bind(id)
-        .fetch_one(&pool)
-        .await
-        .expect("tip payment");
-    assert_eq!(w.gateway.lock().expect("gateway").payments.get(&tip_pid), Some(&(5000, 0)));
+    let tip_pid: String =
+        sqlx::query_scalar("SELECT provider_tx_id FROM payments WHERE booking_id = $1 AND kind = 'tip' AND provider = 'tosspayments_billing'")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .expect("tip payment");
+    let charged = w.gateway.lock().expect("gateway").orders[&tip_pid]["totalAmount"].as_i64();
+    assert_eq!(charged, Some(5000));
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn waitlist_accept_charges_the_saved_card_through_portone(pool: PgPool) {
+async fn waitlist_accept_charges_the_saved_card_through_toss(pool: PgPool) {
     let w = world(&pool, "010-7100-0007").await;
     sqlx::query("INSERT INTO slot_capacity (start_hour, capacity) VALUES (9, 1) ON CONFLICT (start_hour) DO UPDATE SET capacity = 1")
         .execute(&pool)
@@ -483,6 +396,10 @@ async fn waitlist_accept_charges_the_saved_card_through_portone(pool: PgPool) {
         .expect("capacity");
     let (first, _) = book(&w.prod, &w.c, 20, None).await;
     let second = customer(&common::app(pool.clone()), &pool, "010-7100-0107").await;
+    let second = Customer {
+        card: toss_saved_card(&pool, &w.gateway, second.user).await,
+        ..second
+    };
     let visit = api::util::today_kst() + chrono::Duration::days(20);
     let join = json!({ "service_code": "studio", "address_id": second.address, "visit_date": visit, "start_hour": 9, "visit_notes": {}, "payment_method_id": second.card });
     let (st, joined) = call(&w.prod, "POST", "/v1/waitlist", Some(second.token.as_str()), Some(join)).await;
@@ -509,7 +426,7 @@ async fn waitlist_accept_charges_the_saved_card_through_portone(pool: PgPool) {
     assert_eq!(st, StatusCode::OK, "{accepted}");
     let booking: Uuid = accepted["booking_id"].as_str().expect("booking").parse().expect("uuid");
     let (paid, _, pid) = payment_row(&pool, booking).await;
-    assert_eq!(w.gateway.lock().expect("gateway").payments.get(&pid), Some(&(paid, 0)));
+    assert_eq!(balance(&w.gateway, &pid), paid);
 }
 
 /// (actor_role, actor_id) of every payment.refund row written for the booking.
@@ -578,7 +495,7 @@ async fn case_for(db: &PgPool, booking: Uuid) -> Uuid {
     .expect("case")
 }
 
-/// A case refund on a job whose settlement may be at Toss is refused before PortOne is called, and the claim is
+/// A case refund on a job whose settlement may be at Toss is refused before the refund is sent, and the claim is
 /// released so staff can refund once Toss settles the batch. Both refusal states: sent, and the owner's not-sent.
 #[sqlx::test(migrations = "../../migrations")]
 async fn case_refund_is_refused_while_the_settlement_is_at_toss(pool: PgPool) {
@@ -605,7 +522,7 @@ async fn case_refund_is_refused_while_the_settlement_is_at_toss(pool: PgPool) {
             (StatusCode::CONFLICT, Some("settlement_in_transfer")),
             "{setup}: {body}"
         );
-        assert!(cancels(&w.gateway).is_empty(), "{setup}: no PortOne refund");
+        assert!(cancels(&w.gateway).is_empty(), "{setup}: no refund sent");
         assert_eq!(payment_row(&pool, id).await.1, 0, "{setup}: nothing refunded");
         let (amount, linked): (i64, Option<Uuid>) =
             sqlx::query_as("SELECT p.amount, s.payout_id FROM settlements s JOIN payouts p ON p.id = $1 WHERE s.booking_id = $2")
@@ -682,18 +599,14 @@ async fn failed_refund_audit_rolls_back_the_local_refund(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn refused_queued_refund_goes_to_staff_instead_of_retrying(pool: PgPool) {
-    seed_catalog(&pool).await;
-    let dev = common::app(pool.clone());
-    let c = customer(&dev, &pool, "010-7100-0012").await;
-    let (base, gateway) = start_gateway().await;
-    let prod = prod_app(pool.clone(), &base);
-    let (id, _) = book(&prod, &c, 10, None).await;
+    let w = world(&pool, "010-7100-0012").await;
+    let (id, _) = book(&w.prod, &w.c, 10, None).await;
     let (paid, _, pid) = payment_row(&pool, id).await;
-    // A cancel made in the PortOne console moved the balance after the payment was recorded.
-    gateway.lock().expect("gateway").payments.get_mut(&pid).expect("charged").1 = 1_000;
-    let state = prod_state(&pool, &base);
+    // A cancel made in the Toss console moved the balance after the payment was recorded.
+    set_balance(&w.gateway, &pid, paid - 1_000);
+    let state = w.state.clone();
 
-    assert_eq!(api::util::refund_durably(&state, "portone", &pid, paid, None).await, Refund::Pending);
+    assert_eq!(api::util::refund_durably(&state, PROVIDER, &pid, paid, None).await, Refund::Pending);
     let (attempts, review): (i32, bool) = sqlx::query_as("SELECT attempts, review_required FROM refund_queue")
         .fetch_one(&pool)
         .await
@@ -711,5 +624,5 @@ async fn refused_queued_refund_goes_to_staff_instead_of_retrying(pool: PgPool) {
         0,
         "the drain leaves it to staff"
     );
-    assert_eq!(cancels(&gateway).len(), 1, "the provider was asked once");
+    assert!(cancels(&w.gateway).is_empty(), "the moved balance is seen on the lookup: no cancel is sent");
 }

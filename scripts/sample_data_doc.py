@@ -43,7 +43,7 @@ MEANING = {
     "services": "What can be booked and its price rules · 서비스 목록과 가격 규칙",
     "bookings": "Every booking, from request to completion · 예약",
     "quotes": "Partner price offers for quote-type jobs · 파트너 견적",
-    "checkouts": "Payment attempts sent to PortOne · 결제 시도",
+    "checkouts": "Payment attempts sent to Toss Payments · 결제 시도",
     "payments": "Money actually received or refunded · 결제·환불 내역",
     "payment_methods": "Saved one-tap cards (PG token only, no card numbers) · 저장된 간편결제",
     "settlements": "What each partner is owed per job · 파트너 정산",

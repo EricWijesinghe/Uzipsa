@@ -27,12 +27,11 @@ use std::{
 };
 use tokio::task::JoinHandle;
 
-pub const RULES: [&str; 18] = [
+pub const RULES: [&str; 17] = [
     "sms_failing",
     "push_failing",
     "payment_failing",
     "payment_stuck",
-    "payment_test_channel",
     "payment_mismatch",
     "social_failing",
     "auth_suspicious",
@@ -72,7 +71,7 @@ const PUSH_FAILURES: i64 = 5;
 const PAYMENT_WINDOW_MIN: i64 = 15;
 const PAYMENT_FAILURES: i64 = 3;
 const STUCK_WINDOW_MIN: i64 = 60;
-/// The daily PortOne diff logs its mismatches once a day; the alert reads the last day of them.
+/// The daily Toss Payments diff logs its mismatches once a day; the alert reads the last day of them.
 const MISMATCH_WINDOW_MIN: i64 = 24 * 60;
 const DEAD_LETTER_WINDOW_MIN: i64 = 60;
 const SOCIAL_WINDOW_MIN: i64 = 30;
@@ -200,25 +199,18 @@ pub async fn evaluate(s: &AppState) -> ApiResult<Vec<Finding>> {
             body: "설정 > 앱 알림(Firebase) 키 파일을 확인하고 연결 테스트를 해 주세요.",
         });
     }
-    if count(db, &["portone", "portone_webhook", "tosspayments", "tosspayments_webhook"], PAYMENT_WINDOW_MIN).await? >= PAYMENT_FAILURES {
+    if count(db, &["tosspayments", "tosspayments_webhook"], PAYMENT_WINDOW_MIN).await? >= PAYMENT_FAILURES {
         out.push(Finding {
             rule: "payment_failing",
             title: "결제 연동에 문제가 생겼어요",
-            body: "설정 > 결제(PortOne/토스페이먼츠)의 키와 웹훅 설정을 확인하세요. 고객 결제가 실패할 수 있어요.",
+            body: "설정 > 결제(토스페이먼츠)의 키와 웹훅 설정을 확인하세요. 고객 결제가 실패할 수 있어요.",
         });
     }
     if count(db, &["payment_stuck"], STUCK_WINDOW_MIN).await? >= 1 {
         out.push(Finding {
             rule: "payment_stuck",
             title: "결제는 됐지만 자동 처리가 안 됐어요",
-            body: "결제(PortOne/토스페이먼츠) 관리자 화면에서 해당 결제를 찾아 예약 생성 또는 환불 여부를 직접 확인하세요.",
-        });
-    }
-    if count(db, &["payment_test_channel"], STUCK_WINDOW_MIN).await? >= 1 {
-        out.push(Finding {
-            rule: "payment_test_channel",
-            title: "PortOne 테스트 채널로 결제가 들어왔어요",
-            body: "PortOne 테스트 채널로 결제나 카드 저장이 들어왔어요. 실제 돈은 오가지 않았어요. 이 서버의 키가 아닌 테스트 채널로 들어온 건은 거절해서 예약되지 않았어요. 테스트 키로 시험 중이면 괜찮아요. 운영 중이라면 설정 > 결제 (PortOne)의 채널 키가 라이브 채널 키인지 확인하고, PortOne 관리자 화면에서 이 상점의 테스트 채널을 삭제한 뒤, 테스트 결제 내역에서 그 결제를 찾아 예약을 고객과 다시 확인하세요.",
+            body: "토스페이먼츠 상점관리자 화면에서 해당 결제를 찾아 예약 생성 또는 환불 여부를 직접 확인하세요.",
         });
     }
     if count(db, &["sms_dead_letter"], DEAD_LETTER_WINDOW_MIN).await? >= 1 {
@@ -232,7 +224,7 @@ pub async fn evaluate(s: &AppState) -> ApiResult<Vec<Finding>> {
         out.push(Finding {
             rule: "payment_mismatch",
             title: "PG 결제 내역이 우리 기록과 달라요",
-            body: "결제(PortOne/토스페이먼츠) 관리자 화면에서 어제 결제 목록을 확인하고, 예약·결제 내역과 금액이 맞지 않는 건을 직접 확인하세요.",
+            body: "토스페이먼츠 상점관리자 화면에서 어제 결제 목록을 확인하고, 예약·결제 내역과 금액이 맞지 않는 건을 직접 확인하세요.",
         });
     }
     if count(db, &SOCIAL_PROVIDERS, SOCIAL_WINDOW_MIN).await? >= SOCIAL_FAILURES {

@@ -76,7 +76,7 @@ Apple 의 연령 등급 설문은 질문이 달라서 `app-privacy.md` 2항에 �
 - `data-safety.md` 의 표대로 입력해요.
 
 ## 8. 정부 앱
-- **아니요.** 정부나 공공기관을 대신해 만든 앱이 아니에요. PASS 본인확인을 쓰지만 정부 서비스 앱은 아니에요.
+- **아니요.** 정부나 공공기관을 대신해 만든 앱이 아니에요.
 
 ## 9. 금융 기능 (Financial features)
 모든 앱이 답해야 해요 (https://support.google.com/googleplay/android-developer/answer/13849271).
@@ -132,7 +132,7 @@ Apple 의 연령 등급 설문은 질문이 달라서 `app-privacy.md` 2항에 �
 - 고객 탈퇴 시 소셜 로그인 연결(`user_identities`)도 지우고, Apple 로그인 토큰은 해지해요 (`privacy.rs`, `providers/apple.rs`).
 
 ## 14. 결제 방식 (참고)
-- 다해는 방문 청소(실물 서비스)만 팔아요. Play 결제 정책은 실물 상품·서비스에 Play 결제 시스템을 쓰지 않도록 하므로 결제대행사(PortOne)를 써요. 정기 청소(구독)와 팁도 같은 실물 서비스 결제예요. 자세한 설명은 `review-notes.md` 4항.
+- 다해는 방문 청소(실물 서비스)만 팔아요. Play 결제 정책은 실물 상품·서비스에 Play 결제 시스템을 쓰지 않도록 하므로 결제대행사(토스페이먼츠)를 써요. 정기 청소(구독)와 팁도 같은 실물 서비스 결제예요. 자세한 설명은 `review-notes.md` 4항.
 
 ## 제출 전 점검
 - [ ] Play Console 앱의 패키지 이름이 빌드의 앱 ID 와 같은지 확인 (DODA: `kr.co.uzipsa.customer`, `kr.co.uzipsa.partner`). 첫 업로드 뒤에는 바꿀 수 없어요

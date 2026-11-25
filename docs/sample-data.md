@@ -122,7 +122,7 @@ Every table in the Dahae database with one example row from the demo data
 | `created_at` | timestamp with time zone | 2026-08-27T16:10:00+09:00 |
 | `ai_paused` | boolean | False |
 
-## `checkouts` — Payment attempts sent to PortOne · 결제 시도
+## `checkouts` — Payment attempts sent to Toss Payments · 결제 시도
 
 209 rows in the demo.
 
@@ -323,7 +323,7 @@ Every new account gets one welcome coupon: 15,000 KRW for any service, valid 14 
 | `kind` | text | deposit |
 | `status` | text | paid |
 | `refunded_amount` | bigint | 0 |
-| `provider` | text | portone |
+| `provider` | text | portone (sample rows; never sent to a gateway) |
 | `provider_tx_id` | text | demo_pay_c508fe66ec909290f068c095 |
 | `failure_code` | text | — |
 | `idempotency_key` | text | •••• (hidden) |

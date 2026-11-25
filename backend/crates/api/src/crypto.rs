@@ -95,7 +95,7 @@ pub fn phone_digest(data_key: &[u8; 32], phone: &str) -> String {
     format!("hmac:{}", peppered_digest(data_key, PHONE_PEPPER_LABEL, phone))
 }
 
-/// Stored form of a PortOne billing key: AAD-bound ciphertext, plus the keyed digest the
+/// Stored form of a gateway billing key: AAD-bound ciphertext, plus the keyed digest the
 /// one-live-card-per-key unique index runs on (ciphertext of one key differs on every write).
 pub fn seal_billing_key(data_key: &[u8; 32], billing_key: &str) -> (String, String) {
     (encrypt(data_key, aad::BILLING_KEY, billing_key), billing_key_digest(data_key, billing_key))

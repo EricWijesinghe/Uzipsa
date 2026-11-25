@@ -6,23 +6,17 @@
 //! replica: each pass claims rows with `FOR UPDATE SKIP LOCKED` and stamps them with a lease, and
 //! settlement itself is idempotent (`fulfil` re-locks the checkout row).
 
-use crate::{
-    error::ApiResult,
-    lifecycle::next_tick,
-    metrics::job_pass,
-    routes::{cash_receipts, checkout_recon},
-    state::AppState,
-};
+use crate::{error::ApiResult, lifecycle::next_tick, metrics::job_pass, routes::checkout_recon, state::AppState};
 use std::time::Duration;
 use tokio::task::JoinHandle;
 
-/// Only against a real gateway account (PortOne or Toss Payments): in dev mode the fake gateway reports every
+/// Only against a real gateway account (Toss Payments): in dev mode the fake gateway reports every
 /// checkout as paid, so reconciling would turn abandoned checkouts into bookings.
 pub fn enabled(_dev_mode: bool, gateway_configured: bool) -> bool {
     gateway_configured
 }
 
-/// Starts the periodic pass. Each tick re-checks the live keys, so PortOne entered later in the
+/// Starts the periodic pass. Each tick re-checks the live keys, so Toss Payments entered later in the
 /// setup wizard switches recovery on without a restart. Errors are logged and the loop goes on.
 pub fn spawn(state: AppState) -> JoinHandle<()> {
     let every = Duration::from_secs(state.config.reconcile_interval_secs);
@@ -31,7 +25,7 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
         let mut tick = tokio::time::interval(every);
         while next_tick(&mut tick, &mut stop).await {
             let integ = state.providers.integ();
-            if !enabled(state.config.dev_mode, integ.portone.api_secret.is_some() || integ.toss_payments.is_some()) {
+            if !enabled(state.config.dev_mode, integ.toss_payments.is_some()) {
                 job_pass("reconciler", true);
                 continue;
             }
@@ -41,8 +35,7 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
             }
             // The diff has its own outcome: a failed daily pull is logged, it does not fail this job.
             log_step("payment diff pass", checkout_recon::payment_diff_pass(&state).await);
-            let receipts_ok = receipt_cancel_pass(&state).await;
-            job_pass("reconciler", ok && receipts_ok);
+            job_pass("reconciler", ok);
         }
     })
 }
@@ -71,17 +64,6 @@ fn tally(steps: &[Option<usize>]) -> (usize, bool) {
     (steps.iter().flatten().sum(), steps.iter().all(Option::is_some))
 }
 
-/// Retries cash-receipt cancels that a refund could not record. Errors are logged; the pass fails.
-async fn receipt_cancel_pass(state: &AppState) -> bool {
-    match cash_receipts::retry_cancels(state).await {
-        Ok(_) => true,
-        Err(e) => {
-            tracing::warn!(error = %e, "cash receipt cancel retry failed");
-            false
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{enabled, tally};
@@ -94,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn runs_only_with_a_real_portone_account() {
+    fn runs_only_with_a_real_gateway_account() {
         assert!(!enabled(true, false), "dev fakes must never auto-settle abandoned checkouts");
         assert!(enabled(false, true));
         assert!(enabled(true, true));

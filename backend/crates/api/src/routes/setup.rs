@@ -14,7 +14,7 @@ use crate::{
     error::{ApiError, ApiResult},
     integrations::{self, Invalid, Kind, LockState, Section},
     owner,
-    providers::{Gateway, fcm, portone, sms, toss_payments},
+    providers::{Gateway, fcm, sms, toss_payments},
     state::AppState,
 };
 use axum::{
@@ -596,7 +596,7 @@ async fn card(s: &AppState, sec: Section, last_test: Option<Value>) -> ApiResult
             let v = saved.get(f.name);
             let preview = match (f.kind, v) {
                 // An unsaved switch shows what it does today (the env default), not "off".
-                (Kind::Toggle, _) => json!(v.and_then(Value::as_bool).unwrap_or_else(|| integrations::toggle_default(&base, sec, f.name))),
+                (Kind::Toggle, _) => json!(v.and_then(Value::as_bool).unwrap_or_else(|| integrations::toggle_default(sec, f.name))),
                 (kind, Some(v)) => integrations::preview(kind, v),
                 (_, None) => Value::Null,
             };
@@ -604,7 +604,7 @@ async fn card(s: &AppState, sec: Section, last_test: Option<Value>) -> ApiResult
                 "name": f.name,
                 "kind": kind_name(f.kind),
                 "required": f.required,
-                "set": v.is_some() || integrations::env_provides(&base, sec, f.name),
+                "set": v.is_some(),
                 "preview": preview,
             })
         })
@@ -621,7 +621,7 @@ async fn card(s: &AppState, sec: Section, last_test: Option<Value>) -> ApiResult
     } else {
         "none"
     };
-    // Toss cards only: the key prefix says whether the saved key moves test or real money. PortOne ids carry no mode.
+    // Toss cards only: the key prefix says whether the saved key moves test or real money.
     let mode = saved
         .get("secret_key")
         .and_then(Value::as_str)
@@ -691,19 +691,18 @@ async fn overview(State(s): State<AppState>, Admin(a): Admin) -> ApiResult<Json<
         // Only a flag: the ping URL is a secret-like address and stays on the host.
         "heartbeat_configured": heartbeat_configured(),
         "public_base_url": s.config.public_base_url,
-        "webhook_url": format!("{}/v1/webhooks/portone", s.config.public_base_url.trim_end_matches('/')),
         "toss_webhook_url": format!("{}/v1/webhooks/toss", s.config.public_base_url.trim_end_matches('/')),
         "toss_payments_webhook_url": format!("{}/v1/webhooks/tosspayments", s.config.public_base_url.trim_end_matches('/')),
-        // Every gateway a new payment can reach, PortOne first; `payment_gateway(_mode)` is the first one, for
-        // consoles built before both could run.
+        // Every gateway a new payment can reach (Toss, or none); `payment_gateway(_mode)` is the first one, for
+        // consoles built before several could run.
         "payment_gateways": gateways,
-        "payment_gateway": gateways.first().map_or(json!("portone"), |g| g["code"].clone()),
+        "payment_gateway": gateways.first().map_or(Value::Null, |g| g["code"].clone()),
         "payment_gateway_mode": gateways.first().map_or(Value::Null, |g| g["mode"].clone()),
     })))
 }
 
 /// `payment_gateways` of the overview: `[{code, mode}]`, `mode` "test" while Toss takes payments on test keys
-/// (bookings get paid with no money behind them), null for PortOne (its ids carry no mode).
+/// (bookings get paid with no money behind them).
 async fn payment_gateways(s: &AppState) -> ApiResult<Vec<Value>> {
     let enabled = super::payments::enabled_codes(&s.db).await?;
     let integ = s.providers.integ();
@@ -711,10 +710,8 @@ async fn payment_gateways(s: &AppState) -> ApiResult<Vec<Value>> {
         .payment_gateways(&enabled)
         .into_iter()
         .map(|g| {
-            let mode = match g {
-                Gateway::Portone => None,
-                Gateway::TossPayments => integ.toss_payments.as_ref().and_then(|t| integrations::toss_key_mode(&t.secret_key)),
-            };
+            let Gateway::TossPayments = g;
+            let mode = integ.toss_payments.as_ref().and_then(|t| integrations::toss_key_mode(&t.secret_key));
             json!({ "code": g.code(), "mode": mode })
         })
         .collect())
@@ -748,11 +745,11 @@ async fn put_section(
     let incoming = input.as_object().ok_or(ApiError::BadRequest("invalid_input"))?;
     let current = integrations::load_section(&s.db, &s.config.data_key, sec).await?;
     let merged = integrations::merge(sec, &current, incoming);
-    // The first save of a card that moves money needs the owner's code: either payment card adds a place checkout
+    // The first save of a card that moves money needs the owner's code: the payment card adds a place checkout
     // money goes, and Toss payouts move real money. An unlock already checked it. The code is checked now and
     // spent only once the values validate, so a typo does not cost a code.
     let money_card = match sec {
-        Section::Portone | Section::TossPayments => true,
+        Section::TossPayments => true,
         Section::Payout => is_toss(&merged),
         _ => false,
     };
@@ -816,21 +813,12 @@ async fn clear_section(State(s): State<AppState>, Admin(a): Admin, Path(code): P
     if sec == Section::Payout && crate::payout_sync::toss_transfers_open(&s.db).await? {
         return Err(ApiError::Conflict("payout_in_transfer"));
     }
-    // Either payment card is optional, but its keys still serve the rows on it; the env copy (PortOne) would stay.
+    // The payment card can be cleared, but its keys still serve the rows on it.
     let gateway = match sec {
-        Section::Portone => Some((Gateway::Portone, vec![Gateway::Portone.code()])),
         Section::TossPayments => Some((Gateway::TossPayments, vec![Gateway::TossPayments.code(), crate::providers::TOSS_BILLING])),
         _ => None,
     };
-    let env = integrations::Integrations::from_config(&s.config);
-    // The env copy serves those rows only when it is the same PortOne store.
-    let env_serves = env.has(sec)
-        && (sec != Section::Portone || {
-            let card = integrations::load_section(&s.db, &s.config.data_key, sec).await?;
-            card.get("store_id").and_then(Value::as_str) == env.portone.store_id.as_deref()
-        });
     if let Some((gw, providers)) = gateway
-        && !env_serves
         && let Some(why) = gateway_in_use(&s.db, gw, &providers).await?
     {
         return Err(ApiError::Conflict(why));
@@ -845,7 +833,7 @@ async fn clear_section(State(s): State<AppState>, Admin(a): Admin, Path(code): P
 }
 
 /// How long a finished payment can still be refunded through its gateway: Toss card and virtual-account cancels
-/// work for a year (transfers 180 days); PortOne passes the PG's own limit through.
+/// work for a year (transfers 180 days).
 const REFUND_WINDOW_DAYS: i32 = 365;
 
 /// Why clearing `gw`'s card would strand money, if it would: checkouts that can still be paid (open, awaiting a
@@ -879,20 +867,12 @@ async fn gateway_in_use(db: &PgPool, gw: Gateway, providers: &[&str]) -> Result<
     })
 }
 
-/// Whether re-saving a payment card with `merged` would send the rows on its gateway to another account: another
-/// PortOne store while the gateway is in use (lookups and refunds would go there), or a Toss secret that cannot read
-/// its MID's newest payment. A new key of the same account passes, so a leaked key can still be replaced.
+/// Whether re-saving the payment card with `merged` would send the rows on its gateway to another account: a Toss
+/// secret that cannot read its MID's newest payment (lookups and refunds would go to another MID). A new key of the same account passes, so a leaked key can still be replaced.
 async fn account_changed(s: &AppState, sec: Section, current: &Map<String, Value>, merged: &Map<String, Value>) -> ApiResult<bool> {
     let field = |m: &Map<String, Value>, k: &str| m.get(k).and_then(Value::as_str).map(str::to_owned);
     let toss = [crate::providers::TOSS, crate::providers::TOSS_BILLING];
     match sec {
-        Section::Portone => {
-            let before = field(current, "store_id").or_else(|| s.config.portone.store_id.clone());
-            if before.is_none() || before == field(merged, "store_id") {
-                return Ok(false);
-            }
-            Ok(gateway_in_use(&s.db, Gateway::Portone, &[Gateway::Portone.code()]).await?.is_some())
-        }
         Section::TossPayments => {
             for (key, provider) in [("secret_key", toss[0]), ("billing_secret_key", toss[1])] {
                 let Some(old) = field(current, key) else { continue };
@@ -1027,13 +1007,6 @@ async fn probe(s: &AppState, sec: Section) -> (bool, &'static str) {
     let integ = s.providers.integ();
     let http = s.providers.http();
     match sec {
-        Section::Portone => match integ.portone.api_secret.as_deref() {
-            None => (false, "not_configured"),
-            Some(secret) => match portone::check(http, secret).await {
-                Ok(st) => check_result(st, &[StatusCode::NOT_FOUND, StatusCode::OK]),
-                Err(_) => (false, "unreachable"),
-            },
-        },
         Section::TossPayments => match integ.toss_payments.as_ref() {
             None => (false, "not_configured"),
             Some(t) => toss_payments_probe(s, t).await,

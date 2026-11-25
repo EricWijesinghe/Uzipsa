@@ -256,7 +256,7 @@ The full steps are in `docs/guide/11-앱-직접-빌드.md`.
 | Kakao or Google sign-in fails (Android) | The Play app signing SHA-1 is missing from the Kakao or Google console |
 | No push | `GoogleService-Info.plist` or the APNs key is missing |
 
-Not yet verified: automatic certificate and profile creation, returning from card apps on iOS (PortOne web payments), the Xcode version in the first run's log.
+Not yet verified: automatic certificate and profile creation, returning from card apps on iOS (Toss Payments web payments), the Xcode version in the first run's log.
 
 ---
 
@@ -266,20 +266,16 @@ Not yet verified: automatic certificate and profile creation, returning from car
 
 | Provider | Webhook path | Check |
 |---|---|---|
-| PortOne | `/v1/webhooks/portone` | Standard Webhooks signature (`webhook-signature`). 401 on failure; PortOne resends |
 | Toss Payments (payments) | `/v1/webhooks/tosspayments` | With a security key and a `tosspayments-webhook-signature` header, HMAC-SHA256. Without the header it is taken as a hint and the payment is looked up again |
 | Toss (payouts) | `/v1/webhooks/toss` | `tosspayments-webhook-signature` (HMAC-SHA256 with the security key) |
 
 - Webhooks never change payment state directly. The server looks the payment up at the gateway again.
 - Reconciliation runs every `reconcile_interval_secs` (default 60 seconds).
-- **PortOne, Toss Payments, or both.** PortOne is configured with an API secret and a store id (env or console) and serves a method only when that method has a channel key. Toss Payments is configured when its card is saved and valid, and is offered while `active` is on. A card saved without the switch stores it on with live keys and off with test keys.
-  - Each method goes to one gateway: PortOne if it serves the method, else Toss Payments if offered, else the method is hidden. Methods keep catalogue order; where gateways are listed, PortOne comes first.
-  - New saved cards: PortOne if it can save cards (`card_billing` or the legacy `card` key), else Toss Payments with its billing key pair, else card saving is off (`POST /v1/me/payment-methods` answers 503 `provider_not_configured`). Only card is ever `flow: billing`; easy-pay methods are one-off on both gateways.
-  - Rows never move: `checkouts`, `payment_methods` and `payments` keep the `gateway` they name, so refunds, webhooks, reconciliation and subscription charges follow the row. `active` off stops only new Toss checkouts and new saved cards.
-  - `GET /v1/payments/methods` and `GET`/`PUT /v1/admin/payment-methods` return `gateway` per method. `GET /v1/admin/setup` returns `payment_gateways: [{code, mode}]`; the old `payment_gateway` and `payment_gateway_mode` stay for older consoles. `GET /v1/payments/methods` and `GET /v1/me/payment-methods/setup` take `?gateways=portone,tosspayments` (current apps send it); without `tosspayments` (v1.5.1 apps) Toss methods and Toss card saving are left out. `DELETE /v1/admin/setup/{portone|tosspayments}` answers 409 `gateway_in_use` while the card has pending or awaiting-deposit checkouts, live saved cards or queued refunds. A PortOne payment or billing key on a `TEST` channel records `payment_stuck` (`portone_test_channel`). There is no migration.
-  - A PortOne channel key set in env without an API secret or store id is no longer listed (it could never be paid).
-  - PASS reads the PortOne store id and identity channel from env or the console (`identity_enabled`); checking a result also needs the V2 API secret.
-- Not yet verified: real PortOne card decline codes, the cash receipt issue response, a measured Toss webhook signature, the Toss payout creation response wrapper (`payments-setup.md` section 5).
+- **Toss Payments only.** Toss Payments is the only gateway. It is configured when its card is saved and valid, and while `active` is on it serves every switched-on catalogue method (`Integrations::gateway_for`); off, methods are hidden.
+  - New saved cards: Toss Payments with its billing key pair, else card saving is off (`POST /v1/me/payment-methods` answers 503 `provider_not_configured`). Only card is ever saved.
+  - `GET /v1/payments/methods` and `GET`/`PUT /v1/admin/payment-methods` return `gateway` per method. `GET /v1/admin/setup` returns `payment_gateways: [{code, mode}]`; the old `payment_gateway` and `payment_gateway_mode` stay for older consoles. Apps send `?gateways=tosspayments`; an app without it (from before Toss) is offered no method.
+  - Rows an older Dahae release left on PortOne (`gateway = 'portone'`) are never looked up, refunded or charged. Such a saved card is declined, and deleting it erases it here only. Migration 0503 makes Toss Payments the default gateway of new rows.
+- Not yet verified: a measured Toss webhook signature, the Toss payout creation response wrapper (`payments-reference.md` section 4).
 
 ---
 

@@ -45,7 +45,7 @@ class _SetupScreenState extends State<SetupScreen> {
       builder: (context, data, reload) {
         final cards = (data['integrations'] as List).cast<Json>();
         final business = (data['business'] as Json?) ?? const {};
-        // PortOne and Toss Payments are one item: either one is enough to take payments.
+        // Toss Payments is the payment item.
         final others = cards.where((c) => !_payCards.contains(c['code']));
         final pay = cards.where((c) => _payCards.contains(c['code']));
         final done =
@@ -89,7 +89,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 const AppCard(child: ApprovalEnrollCard()),
                 for (final c in cards) ...[
                   const SizedBox(height: Space.md),
-                  if (c['code'] == 'portone') ...[
+                  if (c['code'] == 'tosspayments') ...[
                     KeepAllText(
                       t.cPaymentsTitle,
                       style: context.text.titleMedium,
@@ -101,7 +101,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   IntegrationCard(
                     key: ValueKey(c['code']),
                     card: c,
-                    webhookUrl: data['webhook_url'] as String?,
+
                     tossWebhookUrl: data['toss_webhook_url'] as String?,
                     tossPaymentsWebhookUrl:
                         data['toss_payments_webhook_url'] as String?,
@@ -131,9 +131,9 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 }
 
-const _payCards = {'portone', 'tosspayments'};
+const _payCards = {'tosspayments'};
 
-/// Every gateway a new payment can reach, PortOne first, each marked when it runs on test keys.
+/// The gateway a new payment reaches (Toss Payments, or none), marked when it runs on test keys.
 /// A server older than `payment_gateways` sends only its one gateway; one older still (v1.5.1) sends none.
 String? _gatewayLine(T t, Json data, String lang) {
   final gateways = switch (data['payment_gateways']) {
@@ -238,13 +238,13 @@ class IntegrationCard extends StatefulWidget {
     super.key,
     required this.card,
     required this.onChanged,
-    this.webhookUrl,
+
     this.tossWebhookUrl,
     this.tossPaymentsWebhookUrl,
   });
   final Json card;
   final VoidCallback onChanged;
-  final String? webhookUrl;
+
   final String? tossWebhookUrl;
   final String? tossPaymentsWebhookUrl;
 
@@ -271,7 +271,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
 
   String get _code => widget.card['code'] as String;
   // Payment gateway cards: owner code on first save, "API 키 확인" as the check label.
-  bool get _gatewayCard => _code == 'portone' || _code == 'tosspayments';
+  bool get _gatewayCard => _code == 'tosspayments';
   // The server locks a saved card; the screen only reflects it.
   bool get _locked => widget.card['locked'] == true;
   Guide get _guide => guides[_code]!;
@@ -575,8 +575,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
           ),
           children: [
             _Steps(guide: _guide),
-            if (_code == 'portone' && widget.webhookUrl != null)
-              CopyRow(label: t.cSetupWebhook, value: widget.webhookUrl!),
+
             if (_code == 'payout' && widget.tossWebhookUrl != null)
               CopyRow(
                 label: t.cSetupTossWebhook,
@@ -666,10 +665,8 @@ class _IntegrationCardState extends State<IntegrationCard> {
     bool saved,
   ) {
     final t = context.t;
-    // PortOne channel keys say where each key comes from; other maps (Solapi templates) use their field guide.
-    final hint = field == 'channel_keys'
-        ? _slotHint(t, e.key)
-        : _guide.fields[field]?.hint?.of(context.lang);
+    // Map entries (Solapi templates) take their hint from the field guide.
+    final hint = _guide.fields[field]?.hint?.of(context.lang);
     final cleared = _clearedSlots.contains(e.key);
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xs),
@@ -678,7 +675,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
         enabled: !_locked,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          labelText: slotLabels[e.key]?.of(context.lang) ?? e.key,
+          labelText: e.key,
           helperText: !saved
               ? hint
               : cleared
@@ -686,7 +683,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
               : [t.cSetupKeepValue, ?hint].join(' · '),
           isDense: true,
           errorText: _errorFor(field, e.value.text),
-          // A saved slot can be removed alone (e.g. to move that method to Toss Payments).
+          // A saved entry can be removed alone.
           suffixIcon: saved && !_locked
               ? IconButton(
                   tooltip: cleared ? t.cSetupUndoClearSlot : t.cSetupClearSlot,
@@ -726,18 +723,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
             KeepAllText(label, style: context.text.labelLarge),
             const SizedBox(height: Space.xs),
             for (final e in entries)
-              if (!otherSlotKeys.contains(e.key))
-                _slotField(context, name, e, savedSlots.contains(e.key)),
-            if (entries.any((e) => otherSlotKeys.contains(e.key))) ...[
-              const SizedBox(height: Space.xs),
-              KeepAllText(
-                t.cSetupOtherMethods,
-                style: context.text.labelMedium,
-              ),
-              for (final e in entries)
-                if (otherSlotKeys.contains(e.key))
-                  _slotField(context, name, e, savedSlots.contains(e.key)),
-            ],
+              _slotField(context, name, e, savedSlots.contains(e.key)),
           ],
         ),
       );
@@ -777,15 +763,6 @@ class _IntegrationCardState extends State<IntegrationCard> {
     );
   }
 }
-
-/// Where each PortOne channel key comes from. Billing and identity have keys of their own.
-String _slotHint(T t, String slot) => switch (slot) {
-  'card' => t.cSlotHintCard,
-  'card_billing' => t.cSlotHintBilling,
-  'identity' => t.cSlotHintIdentity,
-  'cash_receipt' => t.cSlotHintCashReceipt,
-  _ => t.cSlotHintMethod,
-};
 
 class _Steps extends StatelessWidget {
   const _Steps({required this.guide});

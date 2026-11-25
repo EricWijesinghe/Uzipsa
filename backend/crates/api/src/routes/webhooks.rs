@@ -1,40 +1,31 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Provider callbacks. The Standard Webhooks signature is the gate. Without a configured
-//! secret only dev mode accepts unsigned events (smoke tests); production refuses them.
-//! Events never move money on their own: the payment is re-read from the provider.
+//! Toss Payments callbacks: payment status changes, virtual-account deposits and payout events.
+//! Events never move money on their own: the payment is re-read from Toss with our secret key.
 
 use super::bookings::Actor;
 use super::cases::{self, NewCase};
-use super::checkouts::{CheckoutRow, find_by_id, find_by_payment, settle};
+use super::checkouts::{CheckoutRow, find_by_payment, settle};
 use super::tax_invoices;
 use crate::{
     error::{ApiError, ApiResult},
-    providers::{
-        ProviderError, TOSS, TOSS_BILLING,
-        portone::{self, WebhookError, verify_webhook},
-        toss_webhook,
-    },
+    providers::{ProviderError, TOSS, TOSS_BILLING, toss_webhook},
     state::AppState,
 };
 use axum::{Json, Router, body::Bytes, extract::State, http::HeaderMap, routing::post};
-use chrono::Utc;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const PAYMENT_EVENTS: [&str; 2] = ["Transaction.Paid", "Transaction.VirtualAccountIssued"];
-/// Cancellations PortOne reports: a refund made in its console, or a partial one. They never settle a checkout.
+/// Dispute kinds of a cancellation Toss reports (a refund made in its console, or a partial one). They never settle a
+/// checkout. The names are the ones stored in `disputes.kind` since the first release.
 const CANCEL_EVENTS: [&str; 2] = ["Transaction.Cancelled", "Transaction.PartialCancelled"];
 
-/// Gateway names in staff case summaries.
-const PORTONE_NAME: &str = "PortOne";
+/// The gateway's name in staff case summaries.
 const TOSS_NAME: &str = "Toss Payments";
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/webhooks/portone", post(portone))
         .route("/webhooks/toss", post(toss))
         .route("/webhooks/tosspayments", post(toss_payments))
 }
@@ -99,7 +90,7 @@ async fn toss_payments(State(s): State<AppState>, headers: HeaderMap, body: Byte
     let event: Value = serde_json::from_slice(&body).map_err(|_| ApiError::BadRequest("invalid_event"))?;
     match toss_event(&event) {
         Some((order, Some(kind))) => sync_cancellation(&s, &[TOSS, TOSS_BILLING], &order, kind).await?,
-        Some((order, None)) => handle_payment(&s, &order, false).await?,
+        Some((order, None)) => handle_payment(&s, &order).await?,
         None => {}
     }
     Ok(Json(json!({ "ok": true })))
@@ -135,97 +126,6 @@ fn header<'a>(h: &'a HeaderMap, name: &str) -> &'a str {
     h.get(name).and_then(|v| v.to_str().ok()).unwrap_or("")
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum WebhookAuth {
-    /// A secret is configured: the signature must verify.
-    Verify,
-    /// No secret, dev mode: accept unsigned events.
-    UnsignedDev,
-    /// No secret, not dev mode: refuse everything.
-    Unavailable,
-}
-
-/// The signature rule, as a pure decision. A configured secret always wins, so dev mode
-/// never bypasses a real secret.
-pub fn webhook_auth(dev_mode: bool, secret: Option<&str>) -> WebhookAuth {
-    match (secret, dev_mode) {
-        (Some(_), _) => WebhookAuth::Verify,
-        (None, true) => WebhookAuth::UnsignedDev,
-        (None, false) => WebhookAuth::Unavailable,
-    }
-}
-
-/// Events that can change a checkout's payment state.
-pub fn is_payment_event(kind: &str) -> bool {
-    PAYMENT_EVENTS.contains(&kind)
-}
-
-/// Events that report a cancellation of a payment we hold.
-pub fn is_cancel_event(kind: &str) -> bool {
-    CANCEL_EVENTS.contains(&kind)
-}
-
-#[derive(Deserialize)]
-struct Event {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    data: EventData,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-struct EventData {
-    payment_id: Option<String>,
-}
-
-async fn portone(State(s): State<AppState>, headers: HeaderMap, body: Bytes) -> ApiResult<Json<Value>> {
-    let integ = s.providers.integ();
-    let secret = integ.portone.webhook_secret.as_deref();
-    match (webhook_auth(s.config.dev_mode, secret), secret) {
-        (WebhookAuth::Verify, Some(secret)) => {
-            let verified = verify_webhook(
-                secret,
-                header(&headers, "webhook-id"),
-                header(&headers, "webhook-timestamp"),
-                header(&headers, "webhook-signature"),
-                &body,
-                Utc::now().timestamp(),
-            )
-            .inspect_err(|e: &WebhookError| tracing::warn!(error = ?e, "portone webhook rejected"))
-            .map_err(|_| ApiError::Unauthorized);
-            match verified {
-                Ok(()) => s.providers.observe("portone_webhook", Ok(())).await,
-                Err(e) => {
-                    s.providers.observe("portone_webhook", Err("bad_signature")).await;
-                    return Err(e);
-                }
-            }
-        }
-        (WebhookAuth::UnsignedDev, _) => {
-            tracing::warn!("unsigned portone webhook accepted: DEV_MODE without PORTONE_WEBHOOK_SECRET");
-        }
-        _ => return Err(ApiError::Unavailable("provider_not_configured")),
-    }
-    let event: Event = serde_json::from_slice(&body).map_err(|_| ApiError::BadRequest("invalid_event"))?;
-    dispatch(&s, &event).await?;
-    Ok(Json(json!({ "ok": true })))
-}
-
-/// Hands a verified event to the handler that owns it. Unrelated events are acknowledged and ignored.
-async fn dispatch(s: &AppState, event: &Event) -> ApiResult<()> {
-    let Some(payment_id) = event.data.payment_id.as_deref() else {
-        return Ok(());
-    };
-    if is_cancel_event(&event.kind) {
-        sync_cancellation(s, &["portone"], payment_id, &event.kind).await
-    } else if is_payment_event(&event.kind) {
-        handle_payment(s, payment_id, true).await
-    } else {
-        Ok(())
-    }
-}
-
 /// What a provider cancellation changes on our side.
 #[derive(Debug, PartialEq, Eq)]
 enum CancelPlan {
@@ -235,12 +135,12 @@ enum CancelPlan {
     External { status: &'static str },
 }
 
-/// Pure rule. `provider_cancelled` is the cancelled amount PortOne reports (-1 when it is missing). A missing or
-/// impossible amount is refused, so PortOne re-sends the event instead of the payment being recorded wrongly.
+/// Pure rule. `provider_cancelled` is the cancelled amount Toss reports (-1 when it is missing). A missing or
+/// impossible amount is refused, so Toss re-sends the event instead of the payment being recorded wrongly.
 fn plan_cancellation(amount: i64, recorded: i64, provider_cancelled: i64) -> ApiResult<CancelPlan> {
     if provider_cancelled < 0 || provider_cancelled > amount {
         return Err(ApiError::Internal(format!(
-            "portone cancelled amount {provider_cancelled} does not fit the payment"
+            "gateway cancelled amount {provider_cancelled} does not fit the payment"
         )));
     }
     if provider_cancelled <= recorded {
@@ -250,9 +150,9 @@ fn plan_cancellation(amount: i64, recorded: i64, provider_cancelled: i64) -> Api
     Ok(CancelPlan::External { status })
 }
 
-/// Records a cancellation at the amount PortOne reports, so a replay sets the same values again. A cancel the app
+/// Records a cancellation at the amount Toss reports, so a replay sets the same values again. A cancel the app
 /// already recorded changes nothing. Any other cancel opens a dispute and a staff case once per cumulative
-/// cancelled amount: PortOne's transaction id can be the original payment's on every cancel, so it is not used.
+/// cancelled amount, so a repeated event cannot open a second one.
 /// `providers` are the `payments.provider` codes of the gateway that sent the event.
 async fn sync_cancellation(s: &AppState, providers: &[&str], payment_id: &str, kind: &str) -> ApiResult<()> {
     let mut tx = s.db.begin().await?;
@@ -297,7 +197,7 @@ async fn sync_cancellation(s: &AppState, providers: &[&str], payment_id: &str, k
             kind,
             cancelled,
             status,
-            gateway: if provider == "portone" { PORTONE_NAME } else { TOSS_NAME },
+            gateway: TOSS_NAME,
         },
     )
     .await?;
@@ -352,24 +252,19 @@ async fn record_external_cancel(tx: &mut sqlx::PgConnection, c: Recorded<'_>) ->
     Ok(())
 }
 
-/// Settles the checkout a payment event is about. Unknown payments are acknowledged and ignored. Only PortOne
-/// (`ask_portone`) is asked for the checkout a foreign id was created with; a Toss orderId is the checkout id.
-async fn handle_payment(s: &AppState, payment_id: &str, ask_portone: bool) -> ApiResult<()> {
-    let found = if ask_portone {
-        locate(s, payment_id).await?
-    } else {
-        find_by_payment(&s.db, payment_id).await?
-    };
-    let Some(ck) = found else {
+/// Settles the checkout a payment event is about (a Toss orderId is the checkout id). Unknown payments are
+/// acknowledged and ignored.
+async fn handle_payment(s: &AppState, payment_id: &str) -> ApiResult<()> {
+    let Some(ck) = find_by_payment(&s.db, payment_id).await? else {
         tracing::info!(payment_id, "payment event for an unknown checkout");
         return Ok(());
     };
-    if !ask_portone && ck.status == "paid" {
+    if ck.status == "paid" {
         return deposit_reversed(s, &ck, payment_id).await;
     }
     match settle(s, &ck, payment_id).await {
         Ok(_) => Ok(()),
-        // Retry later: PortOne re-sends on a 5xx.
+        // Retry later: Toss re-sends on a 5xx.
         Err(e @ (ApiError::Db(_) | ApiError::Internal(_) | ApiError::Unavailable(_))) => Err(e),
         // Business refusals (slot full, amount mismatch, not paid yet) are handled inside settle.
         Err(e) => {
@@ -423,28 +318,9 @@ async fn deposit_reversed(s: &AppState, ck: &CheckoutRow, order: &str) -> ApiRes
     Ok(())
 }
 
-/// By checkout id or stored payment id first; then by the `checkoutId` the payment was created with.
-async fn locate(s: &AppState, payment_id: &str) -> ApiResult<Option<CheckoutRow>> {
-    if let Some(ck) = find_by_payment(&s.db, payment_id).await? {
-        return Ok(Some(ck));
-    }
-    match portone::custom_checkout_id(&s.providers, payment_id).await? {
-        Some(checkout) => find_by_id(&s.db, checkout).await,
-        None => Ok(None),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn signature_gate_truth_table() {
-        assert_eq!(webhook_auth(true, Some("whsec_x")), WebhookAuth::Verify);
-        assert_eq!(webhook_auth(false, Some("whsec_x")), WebhookAuth::Verify);
-        assert_eq!(webhook_auth(true, None), WebhookAuth::UnsignedDev);
-        assert_eq!(webhook_auth(false, None), WebhookAuth::Unavailable);
-    }
 
     #[test]
     fn toss_gate_truth_table() {
@@ -470,23 +346,6 @@ mod tests {
         assert_eq!(toss_event(&deposit), Some(("o-2".into(), None)), "DEPOSIT_CALLBACK has no eventType");
         assert_eq!(toss_event(&json!({ "eventType": "BILLING_DELETED", "data": { "billingKey": "k" } })), None);
         assert_eq!(toss_event(&json!({ "eventType": "PAYMENT_STATUS_CHANGED", "data": {} })), None, "no order");
-    }
-
-    #[test]
-    fn only_payment_state_events_are_handled() {
-        assert!(is_payment_event("Transaction.Paid"));
-        assert!(is_payment_event("Transaction.VirtualAccountIssued"));
-        assert!(!is_payment_event("Transaction.Cancelled"), "a cancellation never settles a checkout");
-        assert!(!is_payment_event("Transaction.Ready"));
-        assert!(!is_payment_event("BillingKey.Issued"));
-        assert!(!is_payment_event(""));
-    }
-
-    #[test]
-    fn cancellations_are_routed_apart_from_settlement() {
-        assert!(is_cancel_event("Transaction.Cancelled"));
-        assert!(is_cancel_event("Transaction.PartialCancelled"));
-        assert!(!is_cancel_event("Transaction.Paid"));
     }
 
     #[test]

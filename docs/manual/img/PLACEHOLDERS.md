@@ -25,8 +25,6 @@ picture is wanted later, take it from a real account and blur keys, codes, IPs a
 | aws-ssm-status | 05 | Session Manager terminal after `sudo dahae status` |
 | console-pwa-install | 06 | Chrome/Edge address bar Install app icon and its dialog (browser UI, not ours) |
 | install-finish-terminal | 07 | install.sh finish screen with the admin URL and setup code |
-| external-portone-store-id | 11 | admin.portone.io where the Store ID is shown |
-| external-portone-webhook | 11 | admin.portone.io V2 webhook settings |
 | external-toss-api-keys | 12 | developers.tosspayments.com API keys page |
 | external-toss-webhook | 12 | Toss developer center webhook registration (PAYMENT_STATUS_CHANGED, DEPOSIT_CALLBACK) |
 | external-solapi-apikey | 14 | console.solapi.com API key creation |

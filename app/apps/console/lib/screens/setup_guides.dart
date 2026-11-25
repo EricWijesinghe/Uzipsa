@@ -14,9 +14,8 @@ class Tr {
   String of(String lang) => lang == 'ko' ? ko : en;
 }
 
-/// The payment gateways by brand name, keyed by the server's gateway code.
+/// The payment gateway by brand name, keyed by the server's gateway code.
 const gatewayNames = <Object?, Tr>{
-  'portone': Tr('PortOne', 'PortOne'),
   'tosspayments': Tr('토스페이먼츠', 'Toss Payments'),
 };
 
@@ -25,7 +24,7 @@ class FieldGuide {
   final Tr label;
   final Tr? hint;
 
-  /// For map fields: the keys the server understands (payment methods, event kinds).
+  /// For map fields: the keys the server understands (event kinds).
   final List<String> suggestions;
 }
 
@@ -50,41 +49,6 @@ class Guide {
   final List<Tr> screenshots;
 }
 
-/// PortOne channel slots, in the order the card shows them: the checkout methods, then billing, identity and cash receipts.
-const paymentMethodKeys = [
-  'card',
-  'card_billing',
-  'kakaopay',
-  'naverpay',
-  'tosspay',
-  'virtual_account',
-  'identity',
-  'cash_receipt',
-  'payco',
-  'samsungpay',
-  'applepay',
-  'transfer',
-  'phone',
-];
-
-/// Methods that PayPal-style wallets and bank transfers add to the card. The screen lists them under their own heading.
-const otherSlotKeys = {'payco', 'samsungpay', 'applepay', 'transfer', 'phone'};
-
-const slotLabels = <String, Tr>{
-  'card': Tr('일반결제 (카드)', 'Card payment'),
-  'card_billing': Tr('정기결제 (빌링키)', 'Recurring billing key'),
-  'kakaopay': Tr('카카오페이', 'KakaoPay'),
-  'naverpay': Tr('네이버페이', 'NaverPay'),
-  'tosspay': Tr('토스페이', 'TossPay'),
-  'virtual_account': Tr('가상계좌', 'Virtual account'),
-  'identity': Tr('본인인증', 'Identity verification'),
-  'cash_receipt': Tr('현금영수증', 'Cash receipt'),
-  'payco': Tr('페이코 (기타)', 'PAYCO (other)'),
-  'samsungpay': Tr('삼성페이 (기타)', 'Samsung Pay (other)'),
-  'applepay': Tr('애플페이 (기타)', 'Apple Pay (other)'),
-  'transfer': Tr('계좌이체 (기타)', 'Bank transfer (other)'),
-  'phone': Tr('휴대폰 결제 (기타)', 'Phone bill (other)'),
-};
 const messageEventKeys = [
   'booking.status',
   'booking.completed',
@@ -92,76 +56,6 @@ const messageEventKeys = [
 ];
 
 final guides = <String, Guide>{
-  'portone': Guide(
-    title: (t) => t.cIntPortone,
-    site: 'https://admin.portone.io',
-    steps: const [
-      Tr(
-        'admin.portone.io 에 가입하고 로그인해요. (사업자등록증이 필요해요)',
-        'Sign up at admin.portone.io and log in (business registration required).',
-      ),
-      Tr(
-        '[결제 연동] → [연동 정보] → [식별코드 · API Keys] 에서 "상점 아이디"를 복사해 아래에 붙여넣어요.',
-        'Integration → Info → IDs & API Keys: copy the Store ID below.',
-      ),
-      Tr(
-        '같은 화면에서 [V2 API Secret 발급] 을 누르고 나온 값을 복사해 붙여넣어요.',
-        'On the same page create a V2 API Secret and paste it.',
-      ),
-      Tr(
-        '[결제 연동] → [채널 관리] 에서 결제사 채널(카드, 카카오페이, 네이버페이, 토스페이 등)을 추가하고, 채널 키를 결제수단별로 넣어요.',
-        'Integration → Channels: add each payment channel and enter its channel key per method.',
-      ),
-      Tr(
-        '[결제 연동] → [웹훅] 에서 아래 "웹훅 주소"를 붙여넣고 버전 V2 를 고르면 whsec_ 로 시작하는 시크릿이 나와요. 그 값을 붙여넣어요.',
-        'Integration → Webhooks: paste the webhook URL below (version V2), then paste the whsec_ secret it shows.',
-      ),
-      Tr(
-        '저장한 뒤 [API 키 확인] 을 눌러 초록색이 나오면 끝!',
-        'Save, then press Check API key. Green means done!',
-      ),
-      Tr(
-        'PortOne은 선택이에요. 토스페이먼츠만 써도 되지만, 본인인증(PASS)에는 PortOne 본인인증 채널이 필요해요. 토스페이먼츠와 함께 쓰면 채널 키를 넣은 결제수단만 PortOne으로 가요.',
-        'PortOne is optional: Toss Payments alone works, but identity checks (PASS) need a PortOne identity channel. With Toss Payments as well, only methods that have a PortOne channel key go to PortOne.',
-      ),
-    ],
-    devHelp: true,
-    fields: const {
-      'store_id': FieldGuide(
-        Tr('상점 아이디 (Store ID)', 'Store ID'),
-        hint: Tr(
-          'store-로 시작해요. PortOne 콘솔의 상점 정보에서 복사해요',
-          'Starts with store-. Copy it from the store info in the PortOne console',
-        ),
-      ),
-      'cash_receipts': FieldGuide(
-        Tr('현금영수증 발급', 'Issue cash receipts'),
-        hint: Tr(
-          '꺼 두면 현금영수증을 발급하지 않아요. 켜기 전에 결제사 테스트 환경에서 먼저 확인하세요.',
-          'Off means no cash receipts are issued. Test in the PortOne sandbox before turning it on.',
-        ),
-      ),
-      'api_secret': FieldGuide(
-        Tr('V2 API Secret', 'V2 API Secret'),
-        hint: Tr(
-          'PortOne 콘솔 연동 정보의 V2 API Secret을 복사해요',
-          'Copy the V2 API Secret from the PortOne console integration info',
-        ),
-      ),
-      'webhook_secret': FieldGuide(
-        Tr('웹훅 시크릿', 'Webhook secret'),
-        hint: Tr('whsec_ 로 시작해요', 'Starts with whsec_'),
-      ),
-      'channel_keys': FieldGuide(
-        Tr('결제수단별 채널 키', 'Channel key per payment method'),
-        hint: Tr(
-          'PortOne 콘솔 채널 관리에서 채널 키를 복사해요. 없는 칸은 비워 두세요',
-          'Copy each channel key from PortOne channel settings. Leave unused slots empty',
-        ),
-        suggestions: paymentMethodKeys,
-      ),
-    },
-  ),
   'tosspayments': Guide(
     title: (t) => t.cIntTossPayments,
     site: 'https://developers.tosspayments.com',
@@ -191,16 +85,16 @@ final guides = <String, Guide>{
         '① Save the four test keys (test_) and press Check API key: look for green. Test keys saved without touching Active are stored with Active off, so customers see nothing until you turn it on. Check API key tests the secret keys only; a client key from another MID shows up only at the first test payment.',
       ),
       Tr(
-        '② 영업을 시작하기 전에(이미 영업 중이면 사용을 켜기 전에): 설정 > 결제 수단에서 토스페이먼츠와 계약·승인된 수단만 켜 두세요. 사용이 켜지면 PortOne 채널 키가 없는 켜진 수단이 모두 고객에게 토스페이먼츠로 보여요. 잠금을 풀고 사용을 켠 채 저장한 뒤, 결제수단마다 테스트 결제와 환불을 해 보고 테스트 결제는 모두 환불하세요.',
-        '② Before opening for business (if you are open already, before turning Active on): under Setup > Payment methods, leave on only the methods Toss Payments contracted and approved. With Active on, every switched-on method without a PortOne channel key is offered through Toss Payments. Unlock, save with Active on, make a test payment and refund per method, and refund every test payment.',
+        '② 영업을 시작하기 전에(이미 영업 중이면 사용을 켜기 전에): 설정 > 결제 수단에서 토스페이먼츠와 계약·승인된 수단만 켜 두세요. 사용이 켜지면 켜진 수단이 모두 고객에게 토스페이먼츠로 보여요. 잠금을 풀고 사용을 켠 채 저장한 뒤, 결제수단마다 테스트 결제와 환불을 해 보고 테스트 결제는 모두 환불하세요.',
+        '② Before opening for business (if you are open already, before turning Active on): under Setup > Payment methods, leave on only the methods Toss Payments contracted and approved. With Active on, every switched-on method is offered through Toss Payments. Unlock, save with Active on, make a test payment and refund per method, and refund every test payment.',
       ),
       Tr(
         '③ 잠금을 풀고 네 키를 모두 라이브 키(live_)로 바꿔 사용이 켜진 채 저장한 뒤 [API 키 확인]을 다시 눌러요. 테스트 키로 받는 동안 결제 연결 제목 아래 토스페이먼츠 옆에 "테스트 키"가 보여요. 그동안 받은 예약에는 실제 돈이 들어오지 않아요.',
         '③ Unlock, replace all four keys with live keys (live_), save with Active on, and press Check API key again. While Toss Payments takes payments on test keys, the payments heading shows "test keys" next to it: bookings made then bring in no real money.',
       ),
       Tr(
-        '④ PortOne과 함께 쓰면 PortOne 채널 키가 있는 결제수단은 PortOne으로, 나머지 켜진 수단은 토스페이먼츠로 가요. 설정 > 결제 수단에 수단마다 결제사가 보여요. 한 수단을 토스페이먼츠로 옮기려면 잠금을 풀고 PortOne 카드에서 그 채널 키 칸의 [이 칸 지우기]를 누른 뒤 저장해요. PortOne에 정기결제(빌링키)나 일반결제(카드) 키가 있는 동안 카드는 PortOne에 저장되니, 카드를 토스페이먼츠로 옮기려면 두 칸을 모두 지워요. 본인인증(PASS)은 PortOne이 있어야 해요.',
-        '④ With PortOne as well, a method with a PortOne channel key goes to PortOne and every other switched-on method to Toss Payments. Setup > Payment methods shows each method\'s gateway. To move a method to Toss Payments, unlock the PortOne card, press Clear this slot on that channel key and save. Cards are saved on PortOne while it has the Recurring billing key or Card payment key, so to move card to Toss Payments clear both slots. Identity checks (PASS) need PortOne.',
+        '④ 현금영수증은 계좌이체·가상계좌 결제창에서 고객이 직접 신청하고, 토스페이먼츠가 발급과 취소를 처리해요. 토스페이먼츠 상점관리자에서 현금영수증 자동 발급 설정을 확인하세요.',
+        '④ Cash receipts are requested by the customer in the Toss Payments window for bank transfers and virtual accounts; Toss Payments issues and cancels them. Check the cash receipt settings in the Toss Payments merchant admin.',
       ),
     ],
     devHelp: true,
@@ -243,8 +137,8 @@ final guides = <String, Guide>{
       'active': FieldGuide(
         Tr('사용: 토스페이먼츠로 결제 받기', 'Active: take payments with Toss Payments'),
         hint: Tr(
-          '켜면 PortOne 채널 키가 없는 켜진 결제수단을 토스페이먼츠로 받아요. 새로 저장하는 카드도 토스페이먼츠에 저장해요(자동결제 키가 있고 PortOne에 정기결제나 카드 채널 키가 없을 때). 건드리지 않고 처음 저장하면 라이브 키는 켜지고 테스트 키는 꺼진 채 저장돼요. 끄면 토스페이먼츠의 새 결제와 새 카드 저장만 멈추고 PortOne 결제는 그대로예요. 이미 결제를 받는 서버라면 처음 저장하기 전에 꺼 두세요. 진행 중인 결제, 환불, 저장된 카드와 정기결제는 계속 토스페이먼츠에서 처리하니 이 카드를 지우지 마세요.',
-          'On: switched-on methods without a PortOne channel key are paid through Toss Payments, and new cards are saved with Toss Payments (when it has the billing keys and PortOne has no billing or card channel key). Saved for the first time without touching it, live keys are stored on and test keys off. Off stops only new Toss Payments payments and card saves; PortOne keeps taking its methods. If this server already takes payments, switch it off before the first save. Payments in progress, refunds, saved cards and subscriptions keep running on Toss Payments, so keep this card.',
+          '켜면 켜진 결제수단을 모두 토스페이먼츠로 받아요. 새로 저장하는 카드도 토스페이먼츠에 저장해요(자동결제 키가 있을 때). 건드리지 않고 처음 저장하면 라이브 키는 켜지고 테스트 키는 꺼진 채 저장돼요. 끄면 새 결제와 새 카드 저장이 멈춰요(고객에게 결제수단이 보이지 않아요). 진행 중인 결제, 환불, 저장된 카드와 정기결제는 계속 토스페이먼츠에서 처리하니 이 카드를 지우지 마세요.',
+          'On: every switched-on payment method is paid through Toss Payments, and new cards are saved with Toss Payments (when it has the billing keys). Saved for the first time without touching it, live keys are stored on and test keys off. Off stops new payments and card saves (customers see no payment method). Payments in progress, refunds, saved cards and subscriptions keep running on Toss Payments, so keep this card.',
         ),
       ),
     },
@@ -531,7 +425,6 @@ String setupMessage(T t, String code) => switch (code) {
   'unreachable' || 'provider_error' => t.cSetupUnreachable,
   'not_configured' => t.cSetupNotConnected,
   'weak_password' => t.cWeakPassword,
-  'invalid_webhook_secret' => t.err_invalid_webhook_secret,
   'invalid_endpoint' => t.err_invalid_endpoint,
   'invalid_bucket' => t.err_invalid_bucket,
   'invalid_region' => t.err_invalid_region,
@@ -540,10 +433,6 @@ String setupMessage(T t, String code) => switch (code) {
   'invalid_mode' => t.err_invalid_mode,
   'missing_field' => t.err_missing_field,
   'toss_unverified' => t.err_toss_unverified,
-  'invalid_store_id' => t.err_invalid_store_id,
-  'invalid_api_secret' => t.err_invalid_api_secret,
-  'invalid_channel_key' => t.err_invalid_channel_key,
-  'unknown_channel_key' => t.err_unknown_channel_key,
   'invalid_secret_key' => t.err_invalid_secret_key,
   'invalid_security_key' => t.err_invalid_security_key,
   'invalid_client_key' => t.err_invalid_client_key,

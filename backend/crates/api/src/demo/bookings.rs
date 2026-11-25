@@ -364,7 +364,7 @@ async fn payment(c: &mut Ctx<'_>, booking: Uuid, user: Uuid, p: &Pay, draft: &Va
 }
 
 /// One checkout row. Only settled states are written: pending or expired checkouts would be picked up
-/// by the reconciler and sent to the real PortOne account.
+/// by the reconciler and sent to the real gateway account.
 #[allow(clippy::too_many_arguments)]
 async fn checkout(
     c: &mut Ctx<'_>,

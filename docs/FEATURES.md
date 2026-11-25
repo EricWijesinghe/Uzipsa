@@ -39,7 +39,7 @@ flowchart LR
   W["공개 웹사이트<br/>website/"] --> K
   K --> API["API 서버<br/>backend/crates/api"]
   API --> D[("PostgreSQL")]
-  API --> X["외부 연동<br/>PortOne · 토스 · 문자 · FCM · 주소 · S3"]
+  API --> X["외부 연동<br/>토스페이먼츠 · 문자 · FCM · 주소 · S3"]
   CLI["dahae 명령<br/>deploy/install.sh"] -.업데이트·백업·복원.-> DC["docker compose 스택<br/>deploy/docker-compose.yml"]
 ```
 
@@ -69,21 +69,20 @@ flowchart LR
 | 기능 | 한 줄 설명 | 사용자 | 주요 파일 |
 |---|---|---|---|
 | 결제 수단 목록 | 10가지 결제 수단(카드, 간편결제, 삼성·애플페이, 계좌이체, 가상계좌, 휴대폰)을 목록으로 관리하고 사장님이 켜고 꺼요. | 고객, 사장님 | [`routes/payments.rs`](../backend/crates/api/src/routes/payments.rs) |
-| 결제사: PortOne, 토스페이먼츠, 또는 둘 다 | 둘 다 선택이에요. 고객은 설정된 결제사의 결제수단을 모두 봐요. 결제수단마다 PortOne 에 채널 키가 있으면 PortOne, 없으면 토스페이먼츠로 가고, 결제·저장 카드·환불은 시작한 결제사에 남아요. | 고객, 사장님 | [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`gateway_for`, `billing_gateway`), [`routes/payments.rs`](../backend/crates/api/src/routes/payments.rs) |
-| 일회성 결제 (체크아웃) | 결제 의도를 만들고, 결제 후 서버가 PortOne에서 결제를 확인해 예약을 만들어요. 체크아웃은 30분 뒤 만료돼요. | 고객 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), [`routes/checkout_policy.rs`](../backend/crates/api/src/routes/checkout_policy.rs) |
+| 결제사: 토스페이먼츠 하나 | 결제수단은 모두 토스페이먼츠로 가요. 토스페이먼츠 카드의 사용을 끄면 고객에게 결제수단이 보이지 않아요. 예전 버전이 PortOne에 남긴 행은 조회·환불·청구하지 않아요. | 사장님 | [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`gateway_for`) |
+| 일회성 결제 (체크아웃) | 결제 의도를 만들고, 토스페이먼츠 결제창에서 결제하면 서버가 저장한 금액으로 승인한 뒤 예약을 만들어요. 체크아웃은 30분 뒤 만료돼요. | 고객 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) |
 | 결제 확인 원칙 | 결제 금액과 상태가 맞을 때만 예약을 만들어요. 맞지 않으면 결제를 환불해요. | 시스템 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) (`settle`, `give_back`) |
 | 가상계좌 입금 | 가상계좌를 발급받고 입금 대기 상태를 보여 줘요. | 고객 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `app/apps/customer/lib/screens/virtual_account.dart` |
 | 카드 등록 (정기 결제용) | 빌링키를 등록해 다음 결제에 쓰고, 삭제할 수 있어요. | 고객 | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/billing.html`](../website/pay/billing.html) |
-| 본인인증 | PortOne 본인인증 세션을 만들고 결과를 확인해요. | 고객 | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/identity*`), [`providers/portone.rs`](../backend/crates/api/src/providers/portone.rs), [`website/pay/identity.html`](../website/pay/identity.html) |
 | 예약금 (견적형) | 견적형 서비스는 예약금(기본 10%)을 내야 예약이 확정돼요. | 고객 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`deposit`), [`domain/src/quote.rs`](../backend/crates/domain/src/quote.rs) (`deposit_bps` 기본 1000) |
 | 잔금 | 나머지 금액을 따로 결제해요. | 고객 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`balance`) |
-| 환불 | 전액 환불을 PortOne에 요청해요. 실패하면 알림을 남기고 재시도해요. | 사장님, 직원, 시스템 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) (`refund_durably`) |
+| 환불 | 결제한 토스페이먼츠 MID에 환불을 요청해요(잔액 확인). 실패하면 알림을 남기고 재시도해요. | 사장님, 직원, 시스템 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) |
 | 환불 재시도 큐 | 실패한 보상 환불과 결제 누락 건을 주기적으로 다시 처리해요. | 시스템 | [`reconciler.rs`](../backend/crates/api/src/reconciler.rs), [`routes/checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs) |
-| 결제 웹훅 | PortOne 웹훅을 받아 결제·취소 상태를 맞춰요. 토스 웹훅은 지급 상태 동기화만 다시 실행해요. | 시스템 | [`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs) |
+| 결제 웹훅 | 토스페이먼츠 결제 웹훅(PAYMENT_STATUS_CHANGED, DEPOSIT_CALLBACK)으로 결제·취소 상태를 맞춰요. 토스 지급대행 웹훅은 지급 상태 동기화만 다시 실행해요. | 시스템 | [`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs) |
 | 결제 목록 (콘솔) | 고객별·상태별 체크아웃을 보고 실패 건을 확인해요. | 사장님, 직원 | [`routes/checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs) |
 | 포인트 | 적립·사용·환불 복구·만료·조정을 원장으로 관리해요. 현금 충전은 없어요. | 고객, 사장님 | [`points.rs`](../backend/crates/api/src/points.rs), [`domain/src/points.rs`](../backend/crates/domain/src/points.rs) |
 | 팁 | 완료된 일감에 팁을 주면 저장된 결제 수단으로 결제하고, 전액이 파트너 정산에 더해져요. 프리셋 5,000 / 10,000 / 20,000원, 최대 300,000원. | 고객, 파트너 | [`routes/tips.rs`](../backend/crates/api/src/routes/tips.rs), [`domain/src/tip.rs`](../backend/crates/domain/src/tip.rs) |
-| 현금영수증 | 결제 때 요청받고, 결제 완료 시 발행하고, 전액 환불 시 취소해요. 기본은 꺼져 있고 `PORTONE_CASH_RECEIPTS=1` 또는 콘솔 설정으로 켜요. | 고객, 사장님 | [`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs), [`providers/portone_cash_receipt.rs`](../backend/crates/api/src/providers/portone_cash_receipt.rs) |
+| 현금영수증 | 고객이 토스페이먼츠 결제창(계좌이체·가상계좌)에서 신청하고, 토스페이먼츠가 발급과 취소를 해요. 서버에는 따로 기능이 없어요. | 고객 | [`website/pay/toss.html`](../website/pay/toss.html) |
 | 세금계산서 요청 | 사업자 고객이 요청을 남기면 사장님이 CSV 파일로 내보내 홈택스에서 직접 발행하고, 승인번호를 기록해요. 시스템이 발행하지 않아요. | 고객, 사장님 | [`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs) |
 | 중복 요청 방지 | `Idempotency-Key` 헤더로 결제·예약 POST의 중복 실행을 막고, 같은 응답을 24시간 돌려줘요. | 시스템 | [`idempotency.rs`](../backend/crates/api/src/idempotency.rs) |
 
@@ -252,10 +251,10 @@ flowchart LR
 | 처음 설정 코드 | 설치 때 12자리 코드를 보여 줘요. 7일 안에 사장님 계정을 만들 때 써요. 다시 만들 수 있어요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`setup_code`), [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) |
 | 처음 관리자 만들기 | 설치 코드를 넣고 첫 관리자(사장님) 계정을 만들어요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/admin`) |
 | 설정 마법사 | 연동 카드 10개(결제, 문자, 푸시, 카카오, 네이버, 구글, 애플, 백업, 지급, 주소)를 콘솔에서 입력해요. 키 파일도 올려요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`Section::ALL`), [`app/apps/console/lib/screens/setup.dart`](../app/apps/console/lib/screens/setup.dart) |
-| 연결 테스트 | 카드마다 [연결 확인] (PortOne 은 [API 키 확인]) 을 눌러 연결을 확인해요. 잠긴 카드도 저장된 값으로 확인할 수 있어요. 결과는 저장돼요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/{section}/test`) |
+| 연결 테스트 | 카드마다 [연결 확인] (토스페이먼츠는 [API 키 확인]) 을 눌러 연결을 확인해요. 잠긴 카드도 저장된 값으로 확인할 수 있어요. 결과는 저장돼요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/{section}/test`) |
 | 사업자 정보 | 상호, 고객센터 연락처, 운영 시간 등 판매자 정보를 입력해요. 공개 사이트의 판매자 정보 블록에 나와요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/business`), [`routes/seller.rs`](../backend/crates/api/src/routes/seller.rs) |
 | 앱 링크 | 안드로이드 지문과 애플 팀 ID를 넣으면 네이버 로그인 복귀 주소를 앱으로 연결해요. | 사장님 | [`app_links.rs`](../backend/crates/api/src/app_links.rs), [`setup_app_links.dart`](../app/apps/console/lib/screens/setup_app_links.dart) |
-| 결제 수단 설정 | 결제 수단을 켜고 꺼요. 수단마다 결제사가 보이고, PortOne 채널 키도 토스페이먼츠도 없으면 켤 수 없어요. | 사장님 | [`routes/payments.rs`](../backend/crates/api/src/routes/payments.rs), [`setup_pay_methods.dart`](../app/apps/console/lib/screens/setup_pay_methods.dart) |
+| 결제 수단 설정 | 결제 수단을 켜고 꺼요. 수단마다 결제사(토스페이먼츠)가 보이고, 토스페이먼츠가 꺼져 있으면 고객에게 보이지 않아요. | 사장님 | [`routes/payments.rs`](../backend/crates/api/src/routes/payments.rs) |
 | 심사용 계정 | 앱스토어 심사용 계정과 샘플 데이터를 만들고 기간을 정해요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/review`) |
 | 설정 안내 글 | 마법사 각 단계의 안내 글과 서식을 보여 줘요. | 사장님 | [`setup_guides.dart`](../app/apps/console/lib/screens/setup_guides.dart), [`setup_formats.dart`](../app/apps/console/lib/screens/setup_formats.dart) |
 
@@ -265,7 +264,6 @@ flowchart LR
 
 | 연동 | 무엇에 쓰나 | 콘솔 입력 항목 (코드 기준) | 주요 파일 |
 |---|---|---|---|
-| PortOne V2 결제·본인인증 | 결제, 빌링키, 본인인증, 현금영수증 | 상점 ID, API 시크릿, 웹훅 시크릿, 결제 수단별 채널 키, 현금영수증 켜기 | [`providers/portone.rs`](../backend/crates/api/src/providers/portone.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | 토스페이먼츠 지급대행 | 파트너 정산 지급 | 지급 모드, 시크릿 키, 보안 키(JWE 암호화) | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs), [`providers/toss_jwe.rs`](../backend/crates/api/src/providers/toss_jwe.rs), [`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) |
 | 솔라피 문자·알림톡 | 문자, 알림톡, 인증번호 | API 키, API 시크릿, 발신번호, 카카오 채널 ID, 템플릿 | [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`sms_outbox.rs`](../backend/crates/api/src/sms_outbox.rs) |
 | Firebase 앱 푸시 | 앱 푸시 알림 | 서비스 계정 키 파일 | [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs) |
@@ -284,7 +282,7 @@ flowchart LR
 | 지역·서비스 랜딩 페이지 | 서비스 × 지역 페이지(`/c/...`)를 요청 때마다 DB에서 만들어요. | 방문자 | [`seo.rs`](../backend/crates/api/src/seo.rs) |
 | 사이트맵·robots·공지 피드 | `sitemap.xml`, `robots.txt`, 공지 RSS를 제공해요. | 방문자, 검색 엔진 | [`seo.rs`](../backend/crates/api/src/seo.rs) |
 | 검색 엔진 인증 파일 | 구글·네이버 인증 파일을 설정값으로 제공해요. | 사장님 | [`seo.rs`](../backend/crates/api/src/seo.rs), [`Caddyfile`](../deploy/Caddyfile) (`@verify`) |
-| 결제 페이지 | 카드 등록, 본인인증, 결제 확인을 웹 페이지에서 해요. | 고객 | [`website/pay`](../website/pay) |
+| 결제 페이지 | 토스페이먼츠 결제창, 카드 등록, 결제 확인을 웹 페이지에서 해요. | 고객 | [`website/pay`](../website/pay) |
 | 네이버 로그인 복귀 | `auth/naver` 페이지가 로그인 결과를 앱으로 넘겨요. | 고객 | [`website/auth/naver`](../website/auth/naver) |
 | 앱 연결 파일 | `.well-known`의 Android 앱 링크와 애플 유니버설 링크 파일을 제공해요. | 시스템 | [`app_links.rs`](../backend/crates/api/src/app_links.rs) |
 | 유지보수 페이지 | 점검 중에는 점검 안내 페이지를 보여 줘요. | 방문자 | [`website/maintenance.html`](../website/maintenance.html) |
@@ -427,20 +425,19 @@ The diagram in the Korean part above applies to both languages.
 | Capability | One line | Users | Main file |
 |---|---|---|---|
 | Payment methods | Ten methods (cards, easy-pay, Samsung and Apple Pay, bank transfer, virtual account, phone); owner switches each on or off. | Customer, owner | [`routes/payments.rs`](../backend/crates/api/src/routes/payments.rs) |
-| One-off checkout | Checkout intent, PortOne confirm, the server checks the payment and then creates the booking. Checkouts expire after 30 minutes. | Customer | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), [`routes/checkout_policy.rs`](../backend/crates/api/src/routes/checkout_policy.rs) |
+| One-off checkout | Checkout intent, the Toss Payments window, and a server-side confirm with the stored amount before the booking is created. Checkouts expire after 30 minutes. | Customer | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) |
 | Settlement rule | A booking is created only when amount and status match; otherwise the payment is refunded. | System | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) (`settle`, `give_back`) |
 | Virtual account | Virtual account issued and waiting-for-deposit state shown. | Customer | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `app/apps/customer/lib/screens/virtual_account.dart` |
 | Saved card for recurring payment | Billing key registered, used for later charges, deletable. | Customer | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/billing.html`](../website/pay/billing.html) |
-| Identity verification | PortOne identity session created and result checked. | Customer | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/identity*`), [`providers/portone.rs`](../backend/crates/api/src/providers/portone.rs), [`website/pay/identity.html`](../website/pay/identity.html) |
 | Deposit (quote-based services) | Quote-based bookings are confirmed by a deposit, 10% by default. | Customer | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`deposit`), [`domain/src/quote.rs`](../backend/crates/domain/src/quote.rs) (`deposit_bps` default 1000) |
 | Balance | The remaining amount is paid separately. | Customer | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`balance`) |
-| Refunds | Full refund requested from PortOne; failures raise an alert and are retried. | Owner, staff, system | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) (`refund_durably`) |
+| Refunds | Refunds go to the Toss Payments MID that took the payment, guarded by the balance; failures raise an alert and are retried. | Owner, staff, system | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) |
 | Refund and recovery queue | Failed compensating refunds and unfinished checkouts are retried periodically. | System | [`reconciler.rs`](../backend/crates/api/src/reconciler.rs), [`routes/checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs) |
-| Payment webhooks | PortOne webhooks update payment and cancellation state; Toss webhooks only trigger a payout status sync. | System | [`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs) |
+| Payment webhooks | Toss Payments webhooks (PAYMENT_STATUS_CHANGED, DEPOSIT_CALLBACK) update payment and cancellation state; Toss payout webhooks only trigger a payout status sync. | System | [`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs) |
 | Checkout list (console) | Checkouts by customer and status; failed ones are visible. | Owner, staff | [`routes/checkout_recon.rs`](../backend/crates/api/src/routes/checkout_recon.rs) |
 | Points | Earn, spend, restore on refund, expire and adjust; loyalty only, no cash top-up. | Customer, owner | [`points.rs`](../backend/crates/api/src/points.rs), [`domain/src/points.rs`](../backend/crates/domain/src/points.rs) |
 | Tips | Tip after a completed job, charged to the saved method; the full amount goes into the partner's payout. Presets 5,000, 10,000, 20,000 won; maximum 300,000 won. | Customer, partner | [`routes/tips.rs`](../backend/crates/api/src/routes/tips.rs), [`domain/src/tip.rs`](../backend/crates/domain/src/tip.rs) |
-| Cash receipts | Asked at checkout, issued on settlement, cancelled on full refund. Off by default; enabled by `PORTONE_CASH_RECEIPTS=1` or the console. | Customer, owner | [`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs), [`providers/portone_cash_receipt.rs`](../backend/crates/api/src/providers/portone_cash_receipt.rs) |
+| Cash receipts | Requested by the customer in the Toss Payments window (bank transfer, virtual account); Toss issues and cancels them. No server feature. | Customer | [`website/pay/toss.html`](../website/pay/toss.html) |
 | Tax invoice requests | Business customers leave details; the owner exports a file, issues on the national tax portal by hand, and records the approval number. The system does not issue. | Customer, owner | [`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs) |
 | Idempotency | `Idempotency-Key` stops duplicate payment and booking POSTs; the stored response is replayed for 24 hours. | System | [`idempotency.rs`](../backend/crates/api/src/idempotency.rs) |
 
@@ -559,7 +556,7 @@ This edition (Uzipsa) has no automatic (AI) replies. Customer and partner chats 
 | Upload checks | File type from magic bytes, random names, served only through short signed links. | System | [`routes/uploads.rs`](../backend/crates/api/src/routes/uploads.rs), [`image_meta.rs`](../backend/crates/api/src/image_meta.rs) |
 | Breached-password check | Passwords on a breached list are refused. | System | [`auth.rs`](../backend/crates/api/src/auth.rs) (`BREACHED_PASSWORDS`) |
 | Sessions | Devices and sessions can be listed and ended; sign out everywhere is available. | All users | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs), [`routes/owner.rs`](../backend/crates/api/src/routes/owner.rs) (`sign-out-all`) |
-| Integration-key lock | Each integration card locks after saving; the owner unlocks it for five minutes. The PortOne card, the Toss Payments card and a Toss payout card also need the owner's TOTP code on the first save. Locks and unlocks are audited. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
+| Integration-key lock | Each integration card locks after saving; the owner unlocks it for five minutes. The Toss Payments card and a Toss payout card also need the owner's TOTP code on the first save. Locks and unlocks are audited. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
 | Keys bundle | The two keys a restore needs (`DATA_KEY`, `JWT_SECRET`) sealed under a passphrase with PBKDF2 at 600,000 iterations. | Owner | [`keys_bundle.rs`](../backend/crates/api/src/keys_bundle.rs), [`routes/keys.rs`](../backend/crates/api/src/routes/keys.rs) |
 | Edge headers and blocked paths | Content Security Policy, tokens and signatures redacted from logs; `/metrics` and `/ready` are not public. | System | [`deploy/Caddyfile`](../deploy/Caddyfile) |
 | Hardened containers | Read-only root filesystem, no privilege gain, all Linux capabilities dropped unless listed. | System | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) |
@@ -622,7 +619,6 @@ Every key is entered in the console wizard. Values are encrypted with AES-GCM in
 
 | Integration | Used for | Console fields (per code) | Main file |
 |---|---|---|---|
-| PortOne V2 payments and identity | Payments, billing keys, identity, cash receipts | Store ID, API secret, webhook secret, channel keys per method, cash-receipt switch | [`providers/portone.rs`](../backend/crates/api/src/providers/portone.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | Toss Payments payouts | Partner payouts | Payout mode, secret key, security key (JWE) | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs), [`providers/toss_jwe.rs`](../backend/crates/api/src/providers/toss_jwe.rs), [`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) |
 | Solapi SMS and AlimTalk | SMS, AlimTalk, verification codes | API key, API secret, sender number, Kakao channel id, templates | [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`sms_outbox.rs`](../backend/crates/api/src/sms_outbox.rs) |
 | Firebase push | App push | Service-account key file | [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs) |

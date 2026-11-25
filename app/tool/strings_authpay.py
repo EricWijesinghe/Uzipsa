@@ -60,15 +60,6 @@ S = {
   # errors
   "apErrSlotFullRefunded": ["방금 그 시간이 마감돼서 결제가 자동 취소됐어요", "That slot just filled up, so your payment was cancelled automatically"],
   "apErrCheckoutExpired": ["결제 시간이 지났어요. 다시 시도해 주세요.", "The payment window expired. Please try again."],
-  # identity (PASS)
-  "apIdentityTitle": ["본인인증 (PASS)", "Identity check (PASS)"],
-  "apIdentityBody": ["휴대폰 명의로 본인을 확인해요. 안전한 거래와 정산에 쓰여요.", "Confirms you with your phone carrier. Used for safe trading and payouts."],
-  "apIdentityAction": ["본인인증하기", "Verify identity"],
-  "apIdentityDone": ["본인인증이 완료됐어요", "Identity verified"],
-  "apIdentityVerified": ["인증 완료", "Verified"],
-  "apIdentityUnverified": ["아직 인증하지 않았어요", "Not verified yet"],
-  "apIdentityDevTitle": ["테스트 본인인증", "Test identity check"],
-  "apIdentityDevBody": ["개발 환경에서는 실제 인증 없이 통과해요.", "In development, this passes without a real check."],
-  "apIdentityDevPass": ["통과 처리", "Pass"],
+  # quick-pay
   "apPayManageTitle": ["간편결제 등록", "Register quick-pay"],
 }

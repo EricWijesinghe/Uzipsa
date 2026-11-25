@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(bucket_for("/v1/address/search"), Bucket::AddressSearch);
         assert_eq!(bucket_for("/v1/webhooks/toss"), Bucket::Webhook);
         assert_eq!(bucket_for("/v1/webhooks/tosspayments"), Bucket::Webhook);
-        assert_eq!(bucket_for("/v1/webhooks/portone"), Bucket::General, "only the Toss hooks are tightened");
+        assert_eq!(bucket_for("/v1/webhooks/other"), Bucket::General, "only the Toss hooks are tightened");
         assert_eq!(bucket_for("/v1/events/extra"), Bucket::General);
     }
 

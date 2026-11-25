@@ -5,10 +5,9 @@
 //! whole system runs offline; production adapters plug in behind the same API.
 
 pub mod apple;
+pub mod dev_pg;
 pub mod fcm;
 pub mod payout;
-pub mod portone;
-pub mod portone_cash_receipt;
 pub mod sms;
 pub mod social;
 pub mod toss_jwe;
@@ -67,30 +66,27 @@ pub const TOSS: &str = "tosspayments";
 /// `payments.provider` of a saved-card charge through Toss: it is made on the 자동결제 (billing) MID.
 pub const TOSS_BILLING: &str = "tosspayments_billing";
 
-/// The payment gateway a checkout or saved card is pinned to. New ones follow `Integrations::gateway_for`
-/// (checkouts) and `Integrations::billing_gateway` (saved cards); rows never move.
+/// The payment gateway a checkout or saved card is pinned to. Toss Payments is the only one; rows an older
+/// release stored under another gateway (`portone`) parse to None and are never charged or refunded from here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gateway {
-    Portone,
     TossPayments,
 }
 
 impl Gateway {
     pub const fn code(self) -> &'static str {
         match self {
-            Self::Portone => "portone",
             Self::TossPayments => TOSS,
         }
     }
 
     pub fn parse(code: &str) -> Option<Self> {
-        [Self::Portone, Self::TossPayments].into_iter().find(|g| g.code() == code)
+        (code == TOSS).then_some(Self::TossPayments)
     }
 
     /// `payments.provider` of a saved-card charge: Toss bills on its own MID.
     pub const fn billing_provider(self) -> &'static str {
         match self {
-            Self::Portone => "portone",
             Self::TossPayments => TOSS_BILLING,
         }
     }
@@ -126,15 +122,6 @@ pub struct PaymentInfo {
     pub method: Value,
 }
 
-/// Identity verification result (PASS / 본인인증).
-pub struct IdentityInfo {
-    /// The verification id the provider reports; must equal the id we asked about.
-    pub id: String,
-    pub status: String,
-    pub ci: Option<String>,
-    pub name: Option<String>,
-}
-
 /// Keys in use right now; replaced as a whole when the owner saves the setup wizard.
 struct Live {
     integ: Arc<Integrations>,
@@ -164,7 +151,6 @@ pub struct Providers {
     http: reqwest::Client,
     live: Arc<RwLock<Live>>,
     db: PgPool,
-    portone_api: String,
     /// Toss base URL override; None is the real API.
     toss_api: Option<String>,
 }
@@ -184,25 +170,14 @@ impl Providers {
             http,
             live,
             db,
-            portone_api: portone::API.into(),
             toss_api: None,
         })
     }
 
-    /// Points the PortOne adapter at another base URL. Integration tests use it for a mock gateway.
-    pub fn with_portone_api(mut self, base: &str) -> Self {
-        base.trim_end_matches('/').clone_into(&mut self.portone_api);
-        self
-    }
-
-    /// Points the Toss payout calls at another base URL. Integration tests use it for a mock.
+    /// Points the Toss calls at another base URL. Integration tests use it for a mock.
     pub fn with_toss_api(mut self, base: &str) -> Self {
         self.toss_api = Some(base.trim_end_matches('/').to_string());
         self
-    }
-
-    pub fn portone_api(&self) -> &str {
-        &self.portone_api
     }
 
     /// Feeds the status page and alert rules. Live traffic only: dev fakes never count as health.
@@ -235,13 +210,13 @@ impl Providers {
         &self.http
     }
 
-    /// Dev mode: every provider call is answered by the in-process fake, so no PortOne keys are needed.
+    /// Dev mode: every provider call is answered by the in-process fake, so no gateway keys are needed.
     pub fn dev(&self) -> bool {
         self.cfg.dev_mode
     }
 
     fn require_dev(&self, what: &'static str) -> Result<(), ProviderError> {
-        // shortcut: only the legacy 'pg' gateway has no real adapter; PortOne is wired in portone.rs.
+        // Only Toss has a real adapter; another stored provider (legacy 'pg', 'portone') is served by dev fakes only.
         if self.dev() { Ok(()) } else { Err(ProviderError::NotConfigured(what)) }
     }
 
@@ -290,22 +265,13 @@ impl Providers {
     }
 
     /// Exchange the gateway's card-auth result for a reusable billing key.
-    /// Dev mode fakes it. PortOne: the key must be `ISSUED` and bound to `customer` and `issue` before it is stored.
-    /// Toss: the authKey is exchanged for a billingKey bound to the customerKey `issue`.
-    pub async fn issue_billing_key(&self, gw: Gateway, auth_key: &str, customer: &str, issue: &str) -> Result<String, ProviderError> {
+    /// Dev mode fakes it. Toss: the authKey is exchanged for a billingKey bound to the customerKey `issue`.
+    pub async fn issue_billing_key(&self, gw: Gateway, auth_key: &str, issue: &str) -> Result<String, ProviderError> {
         if !self.dev() {
-            return match gw {
-                Gateway::Portone => {
-                    let verified = portone::verify_billing_key(self, auth_key, customer, issue).await;
-                    self.observe("portone", outcome(&verified)).await;
-                    verified.map(|()| auth_key.to_string())
-                }
-                Gateway::TossPayments => {
-                    let issued = toss_payments::issue_billing_key(self, auth_key, issue).await;
-                    self.observe(TOSS, outcome(&issued)).await;
-                    issued
-                }
-            };
+            let Gateway::TossPayments = gw;
+            let issued = toss_payments::issue_billing_key(self, auth_key, issue).await;
+            self.observe(TOSS, outcome(&issued)).await;
+            return issued;
         }
         if auth_key == FAKE_DECLINE_KEY {
             return Ok(FAKE_DECLINE_KEY.into());
@@ -321,19 +287,11 @@ impl Providers {
             return Err(ProviderError::Declined("billing_key_unreadable".into()));
         };
         if !self.dev() {
-            return match card.gateway {
-                Gateway::Portone => {
-                    let charged = portone::charge_billing(self, &billing_key, payment_id, amount, order, customer).await;
-                    self.observe("portone", outcome(&charged)).await;
-                    charged
-                }
-                Gateway::TossPayments => {
-                    let customer_key = card.customer_key.as_deref().ok_or(ProviderError::Declined("billing_key_not_bound".into()))?;
-                    let charged = toss_payments::charge_billing(self, &billing_key, customer_key, payment_id, amount, order).await;
-                    self.observe(TOSS, outcome(&charged)).await;
-                    charged
-                }
-            };
+            let Gateway::TossPayments = card.gateway;
+            let customer_key = card.customer_key.as_deref().ok_or(ProviderError::Declined("billing_key_not_bound".into()))?;
+            let charged = toss_payments::charge_billing(self, &billing_key, customer_key, payment_id, amount, order).await;
+            self.observe(TOSS, outcome(&charged)).await;
+            return charged;
         }
         if billing_key == FAKE_DECLINE_KEY {
             return Err(ProviderError::Declined("card_declined".into()));
@@ -344,15 +302,13 @@ impl Providers {
 
     /// Stops a saved card at the gateway it was saved on. Takes the opened key.
     pub async fn delete_billing_key(&self, gw: Gateway, key: &str) -> Result<(), ProviderError> {
-        let deleted = match gw {
-            Gateway::Portone => portone::delete_billing_key(self, key).await,
-            Gateway::TossPayments => toss_payments::delete_billing_key(self, key).await,
-        };
-        self.observe(if gw == Gateway::Portone { "portone" } else { TOSS }, outcome(&deleted)).await;
+        let Gateway::TossPayments = gw;
+        let deleted = toss_payments::delete_billing_key(self, key).await;
+        self.observe(TOSS, outcome(&deleted)).await;
         deleted
     }
 
-    /// Whether some gateway can save cards: PortOne's billing channel, or Toss (offered) with its 자동결제 key pair.
+    /// Whether cards can be saved: Toss offered with its 자동결제 key pair.
     pub fn billing_ready(&self) -> bool {
         self.integ().billing_gateway().is_some()
     }
@@ -369,13 +325,8 @@ impl Providers {
     }
 
     async fn cancel_at(&self, provider: &str, tx_id: &str, amount: i64, cancellable: Option<i64>) -> Result<(), ProviderError> {
-        match (provider, toss_mid(provider)) {
-            ("portone", _) if !self.dev() => {
-                let cancelled = portone::cancel(self, tx_id, amount, cancellable).await;
-                self.observe("portone", outcome(&cancelled)).await;
-                cancelled
-            }
-            (_, Some(mid)) if !self.dev() => {
+        match toss_mid(provider) {
+            Some(mid) if !self.dev() => {
                 let cancelled = toss_payments::cancel(self, mid, tx_id, amount, cancellable).await;
                 self.observe(TOSS, outcome(&cancelled)).await;
                 cancelled
@@ -389,18 +340,15 @@ impl Providers {
     }
 
     /// Fetches a payment from the gateway `provider` names (a `payments.provider` or `checkouts.gateway` code).
-    /// Dev mode fakes only `dev:` ids and checkout ids, priced at `dev_total`.
+    /// Dev mode fakes only `dev:` ids and checkout ids, priced at `dev_total`. A provider other than Toss (a row
+    /// from before Toss-only) cannot be looked up: not configured.
     pub async fn payment(&self, provider: &str, payment_id: &str, dev_total: i64) -> Result<PaymentInfo, ProviderError> {
         if self.dev() {
-            return portone::dev_payment(payment_id, dev_total).ok_or(ProviderError::NotFound);
+            return dev_pg::dev_payment(payment_id, dev_total).ok_or(ProviderError::NotFound);
         }
-        if let Some(mid) = toss_mid(provider) {
-            let found = toss_payments::payment(self, mid, payment_id).await;
-            self.observe(TOSS, outcome(&found)).await;
-            return found;
-        }
-        let found = portone::payment(self, payment_id).await;
-        self.observe("portone", outcome(&found)).await;
+        let mid = toss_mid(provider).ok_or(ProviderError::NotConfigured("payments"))?;
+        let found = toss_payments::payment(self, mid, payment_id).await;
+        self.observe(TOSS, outcome(&found)).await;
         found
     }
 
@@ -415,17 +363,7 @@ impl Providers {
         if payment_key == "dev:failed" {
             return Err(ProviderError::Declined("dev_declined".into()));
         }
-        portone::dev_payment("dev:card", amount).ok_or(ProviderError::NotFound)
-    }
-
-    /// Verifies a PortOne identity verification (PASS / 본인인증).
-    pub async fn identity(&self, verification_id: &str) -> Result<IdentityInfo, ProviderError> {
-        if !self.dev() {
-            let verified = portone::identity(self, verification_id).await;
-            self.observe("portone", outcome(&verified)).await;
-            return verified;
-        }
-        portone::dev_identity(verification_id).ok_or(ProviderError::NotFound)
+        dev_pg::dev_payment("dev:card", amount).ok_or(ProviderError::NotFound)
     }
 
     /// Provider for new payouts: `manual` unless the owner configured Toss in the setup wizard.

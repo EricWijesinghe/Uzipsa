@@ -57,18 +57,9 @@ Json _payoutCard({
 const _pass = {'ok': true, 'code': 'sandbox_connected', 'key_fp': 'fp'};
 const _fail = {'ok': false, 'code': 'unreachable', 'key_fp': 'fp'};
 
-Json _portoneCard() => {
-  'code': 'portone',
-  'source': 'none',
-  'configured': false,
-  'fields': [_field('store_id', 'text'), _field('api_secret', 'secret')],
-  'last_test': null,
-};
-
 Future<void> _pump(
   WidgetTester tester,
   Json card, {
-  String? webhookUrl,
   String? tossWebhookUrl,
   String? tossPaymentsWebhookUrl,
   FakeApi? api,
@@ -84,7 +75,6 @@ Future<void> _pump(
         IntegrationCard(
           card: card,
           onChanged: () {},
-          webhookUrl: webhookUrl,
           tossWebhookUrl: tossWebhookUrl,
           tossPaymentsWebhookUrl: tossPaymentsWebhookUrl,
         ),
@@ -167,10 +157,10 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('the PortOne webhook address copies to the clipboard', (
+  testWidgets('the Toss Payments webhook address copies to the clipboard', (
     tester,
   ) async {
-    const url = 'https://api.example.test/v1/webhooks/portone';
+    const url = 'https://api.example.test/v1/webhooks/tosspayments';
     final copied = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -188,8 +178,8 @@ void main() {
       ),
     );
 
-    await _pump(tester, _portoneCard(), webhookUrl: url);
-    expect(find.text(koT.cSetupWebhook), findsOneWidget);
+    await _pump(tester, _tossPaymentsCard(), tossPaymentsWebhookUrl: url);
+    expect(find.text(koT.cSetupTossWebhook), findsOneWidget);
     expect(find.text(url), findsOneWidget);
 
     await tester.tap(find.byTooltip(koT.cCopy));
@@ -200,7 +190,7 @@ void main() {
   });
 
   testWidgets(
-    'the Toss webhook address shows on the payout card and not on PortOne',
+    'the Toss payouts webhook address shows on the payout card and not on the payments card',
     (tester) async {
       const tossUrl = 'https://api.example.test/v1/webhooks/toss';
       // Unconfigured cards open by default, so the copy rows are on screen.
@@ -210,38 +200,58 @@ void main() {
         tossWebhookUrl: tossUrl,
       );
       expect(find.text(tossUrl), findsOneWidget);
-      // Toss's address goes into the Toss developer center, not the PortOne console.
       expect(find.text(koT.cSetupTossWebhook), findsOneWidget);
-      expect(find.text(koT.cSetupWebhook), findsNothing);
       await unmount(tester);
 
-      await _pump(tester, _portoneCard(), tossWebhookUrl: tossUrl);
+      await _pump(tester, _tossPaymentsCard(), tossWebhookUrl: tossUrl);
       expect(find.text(tossUrl), findsNothing);
       await unmount(tester);
     },
   );
 }
 
-Json _lockedPortone({bool unlocked = false, bool canTest = true}) => {
-  'code': 'portone',
+String? _unlockUntil(bool unlocked) => unlocked
+    ? DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String()
+    : null;
+
+Json _lockedToss({bool unlocked = false, bool canTest = true}) => {
+  'code': 'tosspayments',
   'can_test': canTest,
   'source': 'console',
   'configured': true,
   'locked': !unlocked,
-  'unlock_expires_at': unlocked
-      ? DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String()
-      : null,
+  'unlock_expires_at': _unlockUntil(unlocked),
   'fields': [
-    _field(
-      'store_id',
-      'text',
-      set: true,
-      preview: 'store-00000000-0000-0000-0000-000000000000',
-    ),
+    _field('client_key', 'text', set: true, preview: 'test_ck_savedsavedsaved'),
+    _field('secret_key', 'secret', set: true, preview: '••••'),
+    _field('billing_client_key', 'text', required: false),
+    _field('billing_secret_key', 'secret', required: false),
+    _field('security_key', 'secret', required: false),
+    _field('active', 'toggle', required: false),
+  ],
+  'last_test': null,
+};
+
+/// A saved Solapi card with one approved template id: the map field whose entries can be cleared one by one.
+Json _lockedSolapi({bool unlocked = false}) => {
+  'code': 'solapi',
+  'can_test': true,
+  'source': 'console',
+  'configured': true,
+  'locked': !unlocked,
+  'unlock_expires_at': _unlockUntil(unlocked),
+  'fields': [
+    _field('api_key', 'secret', set: true, preview: '••••'),
     _field('api_secret', 'secret', set: true, preview: '••••'),
-    _field('webhook_secret', 'secret'),
-    _field('channel_keys', 'map', set: true, preview: {'card': '••••'}),
-    _field('cash_receipts', 'toggle'),
+    _field('sender', 'text', set: true, preview: '0212345678'),
+    _field('pf_id', 'text', required: false),
+    _field(
+      'templates',
+      'map',
+      set: true,
+      preview: {'booking.status': '••••'},
+      required: false,
+    ),
   ],
   'last_test': null,
 };
@@ -250,7 +260,7 @@ void _lockedTests() {
   testWidgets(
     'a saved card is locked: badge, disabled fields, disabled save, unlock button',
     (tester) async {
-      await _pump(tester, _lockedPortone());
+      await _pump(tester, _lockedToss());
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
@@ -270,11 +280,11 @@ void _lockedTests() {
     'the owner runs the connection test on a locked card with no unlock, no owner code and no values',
     (tester) async {
       final api = FakeApi()
-        ..reply('POST', '/admin/setup/portone/test', {
+        ..reply('POST', '/admin/setup/tosspayments/test', {
           'ok': true,
           'code': 'connected',
         });
-      await _pump(tester, _lockedPortone(), api: api, size: _fullCardSize);
+      await _pump(tester, _lockedToss(), api: api, size: _fullCardSize);
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
@@ -284,10 +294,10 @@ void _lockedTests() {
       await settle(tester);
 
       expect(find.byType(AlertDialog), findsNothing, reason: 'no owner code');
-      final call = api.lastCall('POST', '/admin/setup/portone/test')!;
+      final call = api.lastCall('POST', '/admin/setup/tosspayments/test')!;
       expect(call.body, isNull, reason: 'the server tests the saved values');
       expect(call.headers.keys, isNot(contains('x-owner-totp')));
-      expect(api.callsTo('POST', '/admin/setup/portone/unlock'), isEmpty);
+      expect(api.callsTo('POST', '/admin/setup/tosspayments/unlock'), isEmpty);
       await unmount(tester);
     },
   );
@@ -295,7 +305,7 @@ void _lockedTests() {
   testWidgets(
     'a locked card hides the connection test from a viewer who may not run it',
     (tester) async {
-      await _pump(tester, _lockedPortone(canTest: false), size: _fullCardSize);
+      await _pump(tester, _lockedToss(canTest: false), size: _fullCardSize);
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
@@ -311,19 +321,19 @@ void _lockedTests() {
   testWidgets('saved values are masked and never filled into the paste boxes', (
     tester,
   ) async {
-    await _pump(tester, _lockedPortone());
+    await _pump(tester, _lockedToss());
     await tester.tap(find.byType(ExpansionTile));
     await settle(tester);
 
     expect(
-      find.textContaining('store-00000000-0000-0000-0000-000000000000'),
+      find.textContaining('test_ck_savedsavedsaved'),
       findsOneWidget,
-      reason: 'the store id shows in full',
+      reason: 'the client key is public and shows in full',
     );
     expect(
       find.textContaining('••••'),
       findsWidgets,
-      reason: 'secrets and channel keys show the mask',
+      reason: 'secrets show the mask',
     );
     final store = tester.widget<TextField>(find.byType(TextField).first);
     expect(store.controller!.text, isEmpty);
@@ -333,7 +343,7 @@ void _lockedTests() {
   testWidgets(
     'an unlocked card counts down the minutes left and offers lock-now',
     (tester) async {
-      await _pump(tester, _lockedPortone(unlocked: true));
+      await _pump(tester, _lockedToss(unlocked: true));
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
@@ -348,10 +358,10 @@ void _lockedTests() {
     'a wrong owner code shows the owner copy, not the generic message',
     (tester) async {
       final api = FakeApi()
-        ..reply('POST', '/admin/setup/portone/unlock', {
+        ..reply('POST', '/admin/setup/tosspayments/unlock', {
           'error': {'code': 'totp_invalid'},
         }, status: 400);
-      await _pump(tester, _lockedPortone(), api: api, size: _fullCardSize);
+      await _pump(tester, _lockedToss(), api: api, size: _fullCardSize);
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
@@ -383,32 +393,32 @@ void _lockedTests() {
       final api = FakeApi();
       await _pump(
         tester,
-        _lockedPortone(unlocked: true),
+        _lockedToss(unlocked: true),
         api: api,
         size: _fullCardSize,
       );
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
-      await tester.enterText(find.byType(TextField).first, 'shop-1');
+      await tester.enterText(find.byType(TextField).first, 'test_gck_widget');
       await settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, koT.cSetupSave));
       await settle(tester);
 
-      expect(api.callsTo('PUT', '/admin/setup/portone'), isEmpty);
-      expect(find.text(setupMessage(koT, 'invalid_store_id')), findsWidgets);
+      expect(api.callsTo('PUT', '/admin/setup/tosspayments'), isEmpty);
+      expect(find.text(setupMessage(koT, 'invalid_client_key')), findsWidgets);
       await unmount(tester);
     },
   );
 
-  testWidgets('a saved channel slot can be cleared alone and is sent as null', (
+  testWidgets('a saved map entry can be cleared alone and is sent as null', (
     tester,
   ) async {
     final api = FakeApi()
-      ..reply('PUT', '/admin/setup/portone', _lockedPortone(unlocked: true));
+      ..reply('PUT', '/admin/setup/solapi', _lockedSolapi(unlocked: true));
     await _pump(
       tester,
-      _lockedPortone(unlocked: true),
+      _lockedSolapi(unlocked: true),
       api: api,
       size: _fullCardSize,
     );
@@ -422,16 +432,20 @@ void _lockedTests() {
     await tester.tap(find.widgetWithText(FilledButton, koT.cSetupSave));
     await settle(tester);
 
-    final call = api.lastCall('PUT', '/admin/setup/portone')!;
-    final slots = call.json['channel_keys'] as Map;
-    expect(slots.containsKey('card'), isTrue);
-    expect(slots['card'], isNull, reason: 'null removes the saved slot');
+    final call = api.lastCall('PUT', '/admin/setup/solapi')!;
+    final slots = call.json['templates'] as Map;
+    expect(slots.containsKey('booking.status'), isTrue);
+    expect(
+      slots['booking.status'],
+      isNull,
+      reason: 'null removes the saved entry',
+    );
     expect(find.text(koT.cSetupSlotCleared), findsNothing);
     await unmount(tester);
   });
 
   testWidgets('a locked card offers no slot clear', (tester) async {
-    await _pump(tester, _lockedPortone(), size: _fullCardSize);
+    await _pump(tester, _lockedSolapi(), size: _fullCardSize);
     await tester.tap(find.byType(ExpansionTile));
     await settle(tester);
     expect(find.byTooltip(koT.cSetupClearSlot), findsNothing);
@@ -440,10 +454,10 @@ void _lockedTests() {
 
   testWidgets('after a save the typed values leave the boxes', (tester) async {
     final api = FakeApi()
-      ..reply('PUT', '/admin/setup/portone', _lockedPortone(unlocked: true));
+      ..reply('PUT', '/admin/setup/tosspayments', _lockedToss(unlocked: true));
     await _pump(
       tester,
-      _lockedPortone(unlocked: true),
+      _lockedToss(unlocked: true),
       api: api,
       size: _fullCardSize,
     );
@@ -452,84 +466,64 @@ void _lockedTests() {
 
     await tester.enterText(
       find.byType(TextField).first,
-      'store-00000000-0000-0000-0000-000000000000',
+      'test_ck_newnewnewnew',
     );
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, koT.cSetupSave));
     await settle(tester);
 
-    expect(api.callsTo('PUT', '/admin/setup/portone'), hasLength(1));
+    expect(api.callsTo('PUT', '/admin/setup/tosspayments'), hasLength(1));
     final store = tester.widget<TextField>(find.byType(TextField).first);
     expect(store.controller!.text, isEmpty);
     await unmount(tester);
   });
 
-  testWidgets(
-    'channel slots explain where their key comes from and group the other methods',
-    (tester) async {
-      await _pump(tester, _lockedPortone(unlocked: true));
-      await tester.tap(find.byType(ExpansionTile));
-      await settle(tester);
+  testWidgets('Solapi template boxes carry their own hint', (tester) async {
+    await _pump(tester, {
+      'code': 'solapi',
+      'source': 'none',
+      'configured': false,
+      'fields': [
+        _field('api_key', 'text'),
+        _field(
+          'templates',
+          'map',
+          set: true,
+          preview: {'booking_confirmed': '••••'},
+        ),
+      ],
+      'last_test': null,
+    }, size: _fullCardSize);
+    await tester.tap(find.byType(ExpansionTile));
+    await settle(tester);
 
-      expect(find.textContaining(koT.cSlotHintCard), findsOneWidget);
-      expect(find.text(koT.cSetupOtherMethods), findsOneWidget);
-      await unmount(tester);
-    },
-  );
-
-  testWidgets(
-    'Solapi template boxes carry their own hint, not the PortOne channel key one',
-    (tester) async {
-      await _pump(tester, {
-        'code': 'solapi',
-        'source': 'none',
-        'configured': false,
-        'fields': [
-          _field('api_key', 'text'),
-          _field(
-            'templates',
-            'map',
-            set: true,
-            preview: {'booking_confirmed': '••••'},
-          ),
-        ],
-        'last_test': null,
-      }, size: _fullCardSize);
-      await tester.tap(find.byType(ExpansionTile));
-      await settle(tester);
-
-      expect(find.textContaining(koT.cSlotHintMethod), findsNothing);
-      expect(find.textContaining('승인된 템플릿 ID'), findsWidgets);
-      await unmount(tester);
-    },
-  );
+    expect(find.textContaining('승인된 템플릿 ID'), findsWidgets);
+    await unmount(tester);
+  });
 
   testWidgets('a secret paste box can show and hide what is typed', (
     tester,
   ) async {
-    await _pump(tester, _portoneCard());
-    await tester.tap(find.byType(ExpansionTile));
-    await settle(tester);
+    await _pump(tester, _tossPaymentsCard(), size: _fullCardSize);
 
     final secret = find.byType(TextField).at(1);
     expect(tester.widget<TextField>(secret).obscureText, isTrue);
-    await tester.tap(find.byTooltip(koT.cSetupShow));
+    // The first show button belongs to the first secret box (the secret key).
+    await tester.tap(find.byTooltip(koT.cSetupShow).first);
     await settle(tester);
     expect(tester.widget<TextField>(secret).obscureText, isFalse);
     await unmount(tester);
   });
 
-  testWidgets('a bad store id shows a friendly message under the box', (
+  testWidgets('a bad client key shows a friendly message under the box', (
     tester,
   ) async {
-    await _pump(tester, _portoneCard());
-    await tester.tap(find.byType(ExpansionTile));
+    await _pump(tester, _tossPaymentsCard());
+
+    await tester.enterText(find.byType(TextField).first, 'live_gck_widget');
     await settle(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'shop-1');
-    await settle(tester);
-
-    expect(find.text(koT.err_invalid_store_id), findsOneWidget);
+    expect(find.text(koT.err_invalid_client_key), findsOneWidget);
     await unmount(tester);
   });
 }
@@ -785,9 +779,8 @@ void _tossPaymentsTests() {
       ..reply('GET', '/admin/setup', {
         'business': {'name': 'Dahae'},
         'review_account': null,
-        'integrations': cards ?? [_portoneCard(), _tossPaymentsCard()],
+        'integrations': cards ?? [_tossPaymentsCard()],
         'dev_mode': false,
-        'webhook_url': 'https://api.example.test/v1/webhooks/portone',
         'toss_payments_webhook_url': paymentsUrl,
         ...overview,
       })
@@ -834,17 +827,8 @@ void _tossPaymentsTests() {
     'with no gateway set up, the heading says so',
     (tester) => gatewayHeading(tester, {
       'payment_gateways': <Json>[],
-      'payment_gateway': 'portone',
+      'payment_gateway': null,
     }, koT.cSetupGatewayNone),
-  );
-
-  testWidgets(
-    'PortOne alone is named in the heading',
-    (tester) => gatewayHeading(tester, {
-      'payment_gateways': [
-        {'code': 'portone', 'mode': null},
-      ],
-    }, live('PortOne')),
   );
 
   testWidgets(
@@ -866,16 +850,6 @@ void _tossPaymentsTests() {
   );
 
   testWidgets(
-    'both gateways are listed PortOne first, the test mark next to Toss',
-    (tester) => gatewayHeading(tester, {
-      'payment_gateways': [
-        {'code': 'portone', 'mode': null},
-        {'code': 'tosspayments', 'mode': 'test'},
-      ],
-    }, live('PortOne, 토스페이먼츠 $testKeys')),
-  );
-
-  testWidgets(
     'an older server with one gateway field reads the same',
     (tester) => gatewayHeading(tester, {
       'payment_gateway': 'tosspayments',
@@ -886,8 +860,8 @@ void _tossPaymentsTests() {
   test('the English heading uses the English brand names', () {
     final en = lookupT(const Locale('en'));
     expect(
-      en.cSetupGatewayLive('PortOne, $toss ${en.cSetupGatewayTestKeys}'),
-      'Payments go to: PortOne, Toss Payments (test keys: no real money moves)',
+      en.cSetupGatewayLive('$toss ${en.cSetupGatewayTestKeys}'),
+      'Payments go to: Toss Payments (test keys: no real money moves)',
     );
   });
 
@@ -900,20 +874,17 @@ void _tossPaymentsTests() {
     await unmount(tester);
   });
 
-  testWidgets('one payment gateway set up is enough to finish setup', (
+  testWidgets('the Toss Payments card set up finishes the payment item', (
     tester,
   ) async {
     await setupScreen(
       tester,
       {
         'payment_gateways': [
-          {'code': 'portone', 'mode': null},
+          {'code': 'tosspayments', 'mode': 'live'},
         ],
       },
-      cards: [
-        {..._portoneCard(), 'source': 'console', 'configured': true},
-        _tossPaymentsCard(),
-      ],
+      cards: [_tossPaymentsCard(configured: true)],
     );
     final line = find.text(koT.cSetupProgress('2', '2'));
     await scrollTo(tester, line);

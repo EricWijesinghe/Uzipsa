@@ -48,7 +48,7 @@ Dahae signs users in with a phone number and a one-time code sent by SMS. Review
 | 팁 (선택) | 청소가 끝난 뒤 고객이 원하면 주는 팁. 전액 청소 파트너에게 가요 | `backend/migrations/0076_tips.sql` |
 | 쿠폰 · 포인트 | 청소 요금을 깎아 주는 혜택. **팔지 않아요.** 예약·가입·친구 초대로만 생기고, 현금으로 바꿀 수 없어요 | `coupons`, `points_ledger` |
 
-- 결제는 국내 결제대행사의 결제 화면에서 해요: 콘솔에서 켠 쪽에 따라 PortOne(연동 PG: 토스페이먼츠 등) 또는 토스페이먼츠 직접 연동. 카드 번호는 앱과 서버가 받지 않아요.
+- 결제는 국내 결제대행사의 결제 화면에서 해요: 토스페이먼츠 직접 연동. 카드 번호는 앱과 서버가 받지 않아요.
 - **Apple**: 심사 지침 3.1.3(e) 는 "앱 밖에서 소비되는 실물 상품·서비스"는 인앱 결제가 **아닌** 결제 수단(카드 등)을 써야 한다고 정해요. 그래서 인앱 결제(IAP)를 쓰지 않아요. 3.1.1(인앱 결제 의무)은 앱 안의 기능·콘텐츠를 여는 경우에 적용되는데, 다해에는 그런 상품이 없어요. 3.1.2 의 "자동 갱신 구독"도 인앱 결제 상품에 관한 규정이라 정기 청소에는 해당하지 않아요.
 - **Google**: Play 결제 정책도 실물 상품·서비스 결제에는 Play 결제 시스템을 쓰지 않도록 해요.
 
@@ -59,7 +59,7 @@ PAYMENTS (Guideline 3.1.3(e))
 Everything sold in this app is in-person home cleaning performed at the customer's
 home, i.e. a physical service consumed outside the app. Under Guideline 3.1.3(e) such
 purchases must use a payment method other than in-app purchase, so payments go through
-a Korean payment gateway (PortOne or Toss Payments: card and local wallets) on the
+a Korean payment gateway (Toss Payments: card and local wallets) on the
 gateway's hosted page. The app unlocks no digital content, features or functionality for money, so
 Guideline 3.1.1 does not apply.
 

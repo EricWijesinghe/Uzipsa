@@ -38,10 +38,6 @@ Future<PayChoice?> choosePayMethod(
             selectedSavedId: selectedId,
             onChoose: (c) => Navigator.of(ctx).pop(c),
           ),
-          ReceiptSettingsLine(
-            api: context.appRead.api,
-            memory: ReceiptMemory(),
-          ),
         ],
       ),
     ),
@@ -62,7 +58,7 @@ Future<CheckoutResult> payWithChannel(
   final result = await service.run(context, {
     ...request,
     'method': channel.code,
-  }, beforePay: receiptStep(context, app.api, ReceiptMemory()));
+  });
   if (result is! CheckoutPending || !context.mounted) return result;
   return untilConfirmed(context, service, result);
 }

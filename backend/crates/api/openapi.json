@@ -317,7 +317,6 @@
                 "privacy_email",
                 "cancel_policy",
                 "upload_orphan_days",
-                "uses_portone",
                 "uses_toss",
                 "uses_solapi",
                 "uses_fcm",
@@ -346,7 +345,7 @@
         "tags": [
           "public"
         ],
-        "summary": "Payment methods offered at checkout, [{code, flow, gateway}], in catalogue order, each code once: switched on and served by a gateway. `gateway` (portone | tosspayments) is where POST /v1/checkouts sends the method now: PortOne when it has the method's channel key, else Toss Payments while its card is saved and active. Informational: the checkout intent decides the page. `flow` is `billing` only for card and only while some gateway can save cards (then `gateway` is the one that saves cards); every other method, on either gateway, is `checkout`",
+        "summary": "Payment methods offered at checkout, [{code, flow, gateway}], in catalogue order, each code once: switched on and served by a gateway. `gateway` (tosspayments) is where POST /v1/checkouts sends the method now: Toss Payments while its card is saved and active. Informational: the checkout intent decides the page. `flow` is `billing` only for card and only while Toss Payments can save cards (its billing MID keys are set); every other method is `checkout`",
         "security": [],
         "parameters": [
           {
@@ -356,7 +355,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Comma-separated gateways whose hosted pages the app opens (current apps: portone,tosspayments). Without tosspayments, Toss Payments methods and Toss card saving are left out (v1.5.1 apps open PortOne pages only)"
+            "description": "Comma-separated gateways whose hosted pages the app opens (current apps: tosspayments). Without tosspayments no method and no card saving is offered (apps from before Toss open PortOne pages only)"
           }
         ],
         "responses": {
@@ -493,32 +492,11 @@
         "tags": [
           "public"
         ],
-        "summary": "Feature flags for the apps. card_billing: a gateway can save cards (PortOne first, else Toss Payments with its billing MID keys)",
+        "summary": "Feature flags for the apps. card_billing: Toss Payments can save cards (its billing MID keys are set and the card is active)",
         "security": [],
         "responses": {
           "200": {
             "description": "OK"
-          }
-        }
-      }
-    },
-    "/v1/webhooks/portone": {
-      "post": {
-        "operationId": "portoneWebhook",
-        "tags": [
-          "webhook"
-        ],
-        "summary": "PortOne payment notifications (signature verified)",
-        "security": [],
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -848,26 +826,6 @@
         }
       }
     },
-    "/v1/me/identity": {
-      "post": {
-        "operationId": "verifyIdentity",
-        "tags": [
-          "customer"
-        ],
-        "summary": "Identity verification",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/v1/me/addresses": {
       "get": {
         "operationId": "listAddresses",
@@ -972,7 +930,7 @@
         "tags": [
           "customer"
         ],
-        "summary": "Register a saved card. Body {provider, auth_key, display_name}: auth_key is the PortOne billingKey, or the Toss authKey from requestBillingAuth (the server issues and seals the billing key). The card keeps the gateway it was registered with",
+        "summary": "Register a saved card. Body {provider, auth_key, display_name}: provider is card (Toss saves cards only) and auth_key the Toss authKey from requestBillingAuth (the server issues and seals the billing key)",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -1001,7 +959,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Comma-separated gateways whose hosted pages the app opens (current apps: portone,tosspayments). Without tosspayments, Toss Payments methods and Toss card saving are left out (v1.5.1 apps open PortOne pages only)"
+            "description": "Comma-separated gateways whose hosted pages the app opens (current apps: tosspayments). Without tosspayments no method and no card saving is offered (apps from before Toss open PortOne pages only)"
           }
         ],
         "responses": {
@@ -1645,7 +1603,7 @@
         },
         "responses": {
           "200": {
-            "description": "The intent the hosted pay page starts from (see CheckoutIntent). `gateway` names the hosted page: `portone` opens /pay/, `tosspayments` opens /pay/toss.html. A checkout keeps its gateway for confirm, webhooks, refunds and reconciliation even if the owner changes the payment setup later",
+            "description": "The intent the hosted pay page starts from (see CheckoutIntent). `gateway` is `tosspayments`: the app opens /pay/toss.html. A checkout keeps its gateway for confirm, webhooks, refunds and reconciliation",
             "content": {
               "application/json": {
                 "schema": {
@@ -1694,7 +1652,7 @@
         "tags": [
           "public"
         ],
-        "summary": "Capture a Toss Payments checkout from /pay/toss-success.html. Public: the page holds no session. `amount` must equal the checkout's charge (400 amount_mismatch before any Toss call); the server confirms with its own stored amount, never the client's. Repeats answer the settled state. Not Idempotency-Key replayable: the checkout state makes it idempotent. After it, the app calls POST /v1/checkouts/{id}/confirm as for PortOne",
+        "summary": "Capture a Toss Payments checkout from /pay/toss-success.html. Public: the page holds no session. `amount` must equal the checkout's charge (400 amount_mismatch before any Toss call); the server confirms with its own stored amount, never the client's. Repeats answer the settled state. Not Idempotency-Key replayable: the checkout state makes it idempotent. After it, the app calls POST /v1/checkouts/{id}/confirm with the checkout id",
         "security": [],
         "parameters": [
           {
@@ -3906,7 +3864,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Payment methods and their state: [{code, flow, enabled, configured, gateway}]. gateway (portone | tosspayments | null) serves the method; configured is true in dev mode or when gateway is set",
+        "summary": "Payment methods and their state: [{code, flow, enabled, configured, gateway}]. gateway (tosspayments | null) serves the method; configured is true in dev mode or when gateway is set",
         "responses": {
           "200": {
             "description": "OK"
@@ -3974,7 +3932,7 @@
         "summary": "Setup checklist and state",
         "responses": {
           "200": {
-            "description": "OK. Each integrations[] card carries last_test (the stored passing check, the Toss gate record), last_check (the latest check, passed or failed) and can_test (whether this viewer may run the connection test: the owner only on a locked card). Top level also has toss_payments_webhook_url (\"{public_base_url}/v1/webhooks/tosspayments\", for the Toss developer center) payment_gateways ([{code, mode}], PortOne first: every gateway a new payment can reach, [] when none is set up; mode is test | live for tosspayments, read from the secret key prefix, test meaning bookings are paid with no real money, and null for portone), and for older consoles payment_gateway (the first entry's code, portone when the list is empty) and payment_gateway_mode (its mode). The tosspayments card has fields client_key, secret_key, billing_client_key, billing_secret_key, security_key and active (toggle, on by default), and a mode (test | live | null) read from the secret key prefix"
+            "description": "OK. Each integrations[] card carries last_test (the stored passing check, the Toss gate record), last_check (the latest check, passed or failed) and can_test (whether this viewer may run the connection test: the owner only on a locked card). Top level also has toss_payments_webhook_url (\"{public_base_url}/v1/webhooks/tosspayments\", for the Toss developer center) payment_gateways ([{code, mode}]: [{\"code\": \"tosspayments\", ...}] while Toss takes payments, [] otherwise; mode is test | live, read from the secret key prefix, test meaning bookings are paid with no real money), and for older consoles payment_gateway (the first entry's code, null when the list is empty) and payment_gateway_mode (its mode). The tosspayments card has fields client_key, secret_key, billing_client_key, billing_secret_key, security_key and active (toggle, on by default), and a mode (test | live | null) read from the secret key prefix"
           }
         }
       }
@@ -4148,7 +4106,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Store a setup section. The portone and tosspayments cards need the owner TOTP header on first save and an owner unlock afterwards. tosspayments 400 codes: missing_field, invalid_client_key, invalid_secret_key, invalid_security_key, key_mode_mismatch, invalid_toggle; 409 card_locked. tosspayments `active` (on by default) lets Toss Payments take new payments next to PortOne: methods without a PortOne channel key, and new saved cards when PortOne cannot save cards. Off stops only new Toss payments and new saved cards; webhooks, confirms, refunds and saved-card charges keep running. The setup.integration audit records `gateways`",
+        "summary": "Store a setup section. The tosspayments card needs the owner TOTP header on first save and an owner unlock afterwards. tosspayments 400 codes: missing_field, invalid_client_key, invalid_secret_key, invalid_security_key, key_mode_mismatch, invalid_toggle; 409 card_locked. tosspayments `active` (untouched: on with live keys, off with test keys) lets Toss Payments, the only gateway, take new payments and new saved cards. Off stops only new payments and new saved cards; webhooks, confirms, refunds and saved-card charges keep running. The setup.integration audit records `gateways`",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -4699,84 +4657,6 @@
         }
       }
     },
-    "/v1/checkouts/{id}/cash-receipt": {
-      "put": {
-        "operationId": "requestCashReceipt",
-        "tags": [
-          "customer"
-        ],
-        "summary": "Request a cash receipt for a paid checkout (PortOne checkouts only: a Toss Payments checkout gets its receipt in the Toss window and is refused with cash_receipt_method)",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/receipt-options": {
-      "get": {
-        "operationId": "receiptOptions",
-        "tags": [
-          "customer"
-        ],
-        "summary": "Receipt types available to the customer",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/finance/cash-receipts": {
-      "get": {
-        "operationId": "adminListCashReceipts",
-        "tags": [
-          "admin"
-        ],
-        "summary": "List cash receipts",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/finance/cash-receipts/{id}/reissue": {
-      "post": {
-        "operationId": "adminReissueCashReceipt",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Reissue a cash receipt",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/v1/config": {
       "get": {
         "operationId": "publicConfig",
@@ -4882,40 +4762,6 @@
           },
           "403": {
             "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
-          }
-        }
-      }
-    },
-    "/v1/me/identity/setup": {
-      "get": {
-        "operationId": "identitySetup",
-        "tags": [
-          "customer"
-        ],
-        "summary": "Identity verification setup for the app",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/me/identity/session": {
-      "post": {
-        "operationId": "identitySession",
-        "tags": [
-          "customer"
-        ],
-        "summary": "Start an identity verification session",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -7408,7 +7254,7 @@
               "string",
               "null"
             ],
-            "description": "PortOne bank code"
+            "description": "Bank code (Toss bank codes mapped to these names)"
           },
           "account_number": {
             "type": [
@@ -7435,7 +7281,7 @@
         }
       },
       "CheckoutIntent": {
-        "description": "Parameters for the hosted payment page. New checkouts use the gateway that serves the chosen method: PortOne when it has the method's channel key, else Toss Payments (see GET /v1/payments/methods `gateway`).",
+        "description": "Parameters for the hosted Toss Payments page (/pay/toss.html). Toss Payments is the only gateway.",
         "type": "object",
         "required": [
           "id",
@@ -7445,15 +7291,13 @@
           "order_name",
           "method",
           "gateway",
-          "store_id",
-          "channel_key",
-          "cash_receipts"
+          "channel_key"
         ],
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Checkout id; also the gateway's paymentId (PortOne) or orderId (Toss Payments)"
+            "description": "Checkout id; also the Toss orderId"
           },
           "amount": {
             "type": "integer",
@@ -7474,24 +7318,12 @@
           "gateway": {
             "type": "string",
             "enum": [
-              "portone",
               "tosspayments"
             ]
           },
-          "store_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "PortOne store id; null for Toss Payments"
-          },
           "channel_key": {
             "type": "string",
-            "description": "The key the hosted page starts its SDK with: the PortOne channel key, or the Toss Payments client key (test_ck_/live_ck_ of the payment-window MID)"
-          },
-          "cash_receipts": {
-            "type": "boolean",
-            "description": "Whether the app offers its own cash-receipt request. Always false for Toss Payments: the Toss window issues the receipt"
+            "description": "The Toss Payments client key (test_ck_/live_ck_ of the payment-window MID) the hosted page starts its SDK with; empty in dev mode"
           }
         }
       },
@@ -7516,7 +7348,7 @@
         }
       },
       "BillingSetup": {
-        "description": "Card registration parameters, or {\"enabled\": false} when no gateway can save cards. PortOne first (its billing or card channel), else Toss Payments, which saves card only, with its billing MID keys.",
+        "description": "Card registration parameters, or {\"enabled\": false} when Toss Payments cannot save cards (off, or no billing MID keys). Toss saves card only.",
         "type": "object",
         "required": [
           "enabled"
@@ -7528,23 +7360,15 @@
           "gateway": {
             "type": "string",
             "enum": [
-              "portone",
               "tosspayments"
             ]
-          },
-          "store_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "PortOne store id; null for Toss Payments"
           },
           "channels": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Method code to key: PortOne channel keys, or for Toss Payments {\"card\": <billing MID client key>}"
+            "description": "{\"card\": <billing MID client key>}"
           },
           "issue_id": {
             "type": "string",

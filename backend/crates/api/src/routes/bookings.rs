@@ -151,7 +151,8 @@ pub(crate) async fn saved_card(conn: &mut PgConnection, user: Uuid, method: Uuid
             .fetch_optional(&mut *conn)
             .await?;
     row.map(|(sealed_key, gateway, customer_key)| {
-        let gateway = Gateway::parse(&gateway).ok_or_else(|| ApiError::Internal(format!("saved card on unknown gateway {gateway}")))?;
+        // A card saved on a gateway this edition no longer runs (PortOne) cannot be charged: declined, so the customer adds it again.
+        let gateway = Gateway::parse(&gateway).ok_or_else(|| ApiError::PaymentFailed("saved_card_gateway_retired".into()))?;
         Ok(SavedCard {
             gateway,
             sealed_key,
@@ -162,7 +163,7 @@ pub(crate) async fn saved_card(conn: &mut PgConnection, user: Uuid, method: Uuid
 }
 
 /// Charges a saved card at its gateway and records the payment. Used inside a transaction.
-/// Our payment id is stored as the transaction id (PortOne paymentId, Toss orderId): cancel and lookup are keyed
+/// Our payment id is stored as the transaction id (the Toss orderId): cancel and lookup are keyed
 /// by it. Returns the `payments.provider` it was recorded under, and that id.
 pub async fn charge(
     s: &AppState,
@@ -383,22 +384,6 @@ pub struct Actor<'a> {
     pub id: Option<Uuid>,
 }
 
-/// Payments refunded in full by `refund_locked`; their cash receipts are cancelled after the commit.
-struct Refunds {
-    total: i64,
-    closed: Vec<(Uuid, String)>,
-}
-
-impl Refunds {
-    async fn close_receipts(&self, s: &AppState) {
-        for (pid, tx) in &self.closed {
-            if let Err(e) = super::cash_receipts::on_full_refund(s, *pid, tx).await {
-                tracing::error!(error = %e, payment = %pid, "cash receipt cancel not recorded; counted for a check");
-            }
-        }
-    }
-}
-
 /// Locks the booking row until the transaction ends and returns its status as of now.
 async fn lock_status(conn: &mut PgConnection, id: Uuid) -> ApiResult<i16> {
     sqlx::query_scalar("SELECT status FROM bookings WHERE id = $1 FOR UPDATE")
@@ -415,17 +400,17 @@ pub async fn refund_all(s: &AppState, booking: Uuid, max_amount: Option<i64>, ac
     let mut tx = s.db.begin().await?;
     lock_status(&mut tx, booking).await?;
     payouts::detach_booking(&mut tx, booking).await?;
-    let refunds = refund_locked(s, &mut tx, booking, max_amount, actor).await?;
+    let total = refund_locked(s, &mut tx, booking, max_amount, actor).await?;
     tx.commit().await?;
-    refunds.close_receipts(s).await;
-    Ok(refunds.total)
+    Ok(total)
 }
 
 /// Refunds inside the caller's transaction, which holds the booking row lock (the provider call waits
 /// inside it; the 10 s HTTP timeout is well under the idle-transaction timeout). Each cancel tells the
 /// provider the balance our books expect, so a duplicate, or a retry after a lost commit, never refunds twice.
 /// Each refund writes its audit row on the same connection, so the record commits or rolls back with the money.
-async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max_amount: Option<i64>, actor: Actor<'_>) -> ApiResult<Refunds> {
+/// Returns the amount refunded.
+async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max_amount: Option<i64>, actor: Actor<'_>) -> ApiResult<i64> {
     let pays: Vec<(Uuid, i64, i64, Option<String>, String)> = sqlx::query_as(
         "SELECT id, amount, refunded_amount, provider_tx_id, provider FROM payments WHERE booking_id = $1 AND status IN ('paid','partially_refunded') AND kind <> 'tip' ORDER BY created_at DESC FOR UPDATE",
     )
@@ -433,7 +418,7 @@ async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max
     .fetch_all(&mut *conn)
     .await?;
     let mut left = max_amount.unwrap_or(i64::MAX);
-    let mut out = Refunds { total: 0, closed: Vec::new() };
+    let mut total = 0;
     for (pid, amount, refunded, tx, provider) in pays {
         let amt = (amount - refunded).min(left);
         if amt <= 0 {
@@ -462,12 +447,11 @@ async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max
         .await?;
         if status == "refunded" {
             super::tax_invoices::cancel_for_refunded_payment(conn, pid, actor).await?;
-            out.closed.push((pid, tx));
         }
         left -= amt;
-        out.total += amt;
+        total += amt;
     }
-    Ok(out)
+    Ok(total)
 }
 
 /// Shared by customer and staff cancellation. One transaction holds the booking row lock from the
@@ -479,7 +463,7 @@ pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>,
         return Err(ApiError::Conflict("booking_changed"));
     }
     // Before any money moves: a settlement already at the provider cannot be pulled back. Its batch row lock
-    // waits out a send in flight, so the refusal lands here and never after a PortOne refund.
+    // waits out a send in flight, so the refusal lands here and never after a gateway refund.
     payouts::detach_booking(&mut tx, b.id).await?;
     // The intent commits on its own before the provider call, so a refund that lands just before a crash leaves a trace.
     audit(
@@ -491,7 +475,7 @@ pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>,
         json!({ "status": b.status, "refund_cap": refund_cap }),
     )
     .await?;
-    let refunds = refund_locked(s, &mut tx, b.id, refund_cap, actor).await?;
+    refund_locked(s, &mut tx, b.id, refund_cap, actor).await?;
     sqlx::query(&format!(
         "UPDATE bookings SET status = {}, cancelled_at = now(), updated_at = now() WHERE id = $1",
         BookingStatus::Cancelled.as_i16()
@@ -523,7 +507,6 @@ pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>,
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    refunds.close_receipts(s).await;
     if let Some(t) = b.thread_id {
         best_effort(
             "chat",

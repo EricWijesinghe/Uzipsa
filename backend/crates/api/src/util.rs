@@ -5,7 +5,7 @@
 
 use crate::{
     error::ApiResult,
-    providers::{ProviderError, portone::BALANCE_MOVED},
+    providers::{ProviderError, toss_payments::BALANCE_MOVED},
     routes::cases::{self, NewCase},
     state::AppState,
 };
@@ -201,7 +201,7 @@ async fn attempt_refund(s: &AppState, r: &QueuedRefund) -> Result<(), ProviderEr
         return Err(ProviderError::Upstream("dev refund failure".into()));
     }
     // After an ambiguous failure the gateway may have cancelled it already. Queued refunds are full refunds.
-    let real_gateway = matches!(r.provider.as_str(), "portone" | crate::providers::TOSS | crate::providers::TOSS_BILLING);
+    let real_gateway = matches!(r.provider.as_str(), crate::providers::TOSS | crate::providers::TOSS_BILLING);
     if r.attempts > 0 && real_gateway {
         match s.providers.payment(&r.provider, &r.tx_id, r.amount).await {
             Ok(info) if info.status == "CANCELLED" => return Ok(()),

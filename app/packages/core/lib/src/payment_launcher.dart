@@ -9,8 +9,8 @@ import 'checkout.dart';
 import 'dev_payment_sheet.dart';
 import 'i18n.dart';
 import 'desktop.dart';
-import 'portone_browser.dart';
-import 'portone_webview.dart';
+import 'pay_browser.dart';
+import 'pay_webview.dart';
 import 'social_auth.dart';
 
 /// What the PG window returned. A null PaymentOutcome means the customer closed the window.
@@ -61,7 +61,7 @@ class DevPaymentLauncher extends PaymentLauncher {
   }
 }
 
-/// Dev base: simulated window. Web: the hosted PortOne page in this tab (no WebView on web).
+/// Dev base: simulated window. Web: the hosted Toss page in this tab (no WebView on web).
 /// Windows: the hosted page in the default browser (no WebView plugin there).
 /// Mobile: the hosted page in a WebView. [isWeb] and [isWindows] default to the platform; tests pass them.
 PaymentLauncher paymentLauncherFor(
@@ -70,7 +70,7 @@ PaymentLauncher paymentLauncherFor(
   bool? isWindows,
 }) {
   if (isDevApiBase(apiBase)) return const DevPaymentLauncher();
-  if (isWeb ?? kIsWeb) return PortOneRedirectLauncher(apiBase);
-  if (isWindows ?? isWindowsApp()) return PortOneBrowserLauncher(apiBase);
-  return PortOneWebViewLauncher(apiBase);
+  if (isWeb ?? kIsWeb) return PayRedirectLauncher(apiBase);
+  if (isWindows ?? isWindowsApp()) return PayBrowserLauncher(apiBase);
+  return PayWebViewLauncher(apiBase);
 }

@@ -16,7 +16,7 @@ use api::{
 };
 use axum::http::StatusCode;
 use chrono::{Duration, TimeZone, Utc};
-use common::{SECRET, app, book, call, customer, prod_app, seed_catalog, test_config};
+use common::{SECRET, app, book, call, customer, prod_app_toss, seed_catalog, test_config};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -449,7 +449,7 @@ async fn account_is_not_erased_while_a_saved_card_cannot_be_revoked(pool: PgPool
         .expect("saved card key");
 
     // The gateway is unreachable, so the key cannot be revoked: deletion must stop before anything is erased.
-    let prod = prod_app(pool.clone(), "http://127.0.0.1:9");
+    let prod = prod_app_toss(pool.clone(), "http://127.0.0.1:9", true).await.app;
     let (st, body) = call(&prod, "DELETE", "/v1/me", Some(c.token.as_str()), None).await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     let phone: String = sqlx::query_scalar("SELECT phone FROM users WHERE id = $1")

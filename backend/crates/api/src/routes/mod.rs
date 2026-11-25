@@ -9,7 +9,6 @@ mod auth;
 mod booking_core;
 pub(crate) mod bookings;
 pub mod cases;
-pub mod cash_receipts;
 pub(crate) mod catalog;
 pub(crate) mod chat;
 mod checkout_policy;
@@ -104,7 +103,6 @@ pub fn router(state: AppState) -> Router {
         .merge(uploads::routes().layer(DefaultBodyLimit::max(contract::UPLOAD_BODY_LIMIT)))
         .merge(checkouts::routes())
         .merge(checkouts::public_routes())
-        .merge(cash_receipts::routes())
         .merge(tax_invoices::routes())
         .merge(growth::public_routes())
         .merge(seller::public_routes())
@@ -141,7 +139,6 @@ pub fn router(state: AppState) -> Router {
                 .merge(settings::admin_routes())
                 .merge(crate::client_errors::admin_routes())
                 .merge(finance::routes())
-                .merge(cash_receipts::admin_routes())
                 .merge(tax_invoices::admin_routes())
                 .merge(ops::admin_routes())
                 .merge(cases::admin_routes())

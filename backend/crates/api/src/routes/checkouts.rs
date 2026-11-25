@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! One-off payments through PortOne or Toss Payments: checkout intents, confirm, virtual-account deposits, expiry.
-//! Each checkout keeps the gateway it was created on (`gateway`), so a later switch never moves its payment.
+//! One-off payments through Toss Payments: checkout intents, confirm, virtual-account deposits, expiry.
+//! Each checkout keeps the gateway it was created on (`gateway`); a row from an older release on another gateway is
+//! never looked up or refunded from here.
 //! Money moves only through `settle`: a PAID payment is checked against the checkout, then
 //! fulfilled in one transaction. Any failure after PAID refunds the payment (durably: see
 //! `util::refund_durably`). Recovery and the checkout lists live in `checkout_recon`.
-
-use std::collections::HashMap;
 
 use super::checkout_policy::{Action, Binding, Recovery, bind, decide, dev_lookup, refund_reason};
 use super::checkout_recon::{admin_list, list};
@@ -18,15 +17,12 @@ use super::{
     },
     bookings::{BookingRow, load_booking, owned},
     catalog::load_service,
-    payments::{channel_key, ensure_enabled},
+    payments::ensure_enabled,
 };
 use crate::{
     auth::Customer,
     error::{ApiError, ApiResult},
-    providers::{
-        Gateway, PaymentInfo, ProviderError,
-        portone::{self, dev_method},
-    },
+    providers::{Gateway, PaymentInfo, ProviderError, dev_pg::dev_method},
     realtime::{Recipient, notify},
     state::AppState,
     util::{Refund, best_effort, refund_durably, today_kst},
@@ -137,13 +133,10 @@ struct CheckoutIntent {
     points: i64,
     order_name: &'static str,
     method: String,
-    /// Which hosted page the app opens: `portone` or `tosspayments`.
+    /// Which hosted page the app opens: `tosspayments`.
     gateway: &'static str,
-    store_id: Option<String>,
-    /// The key the hosted page starts its SDK with: the PortOne channel key, or the Toss client key.
+    /// The key the hosted page starts its SDK with: the Toss client key (empty in dev mode).
     channel_key: String,
-    /// 현금영수증 request is offered only when the server has it switched on.
-    cash_receipts: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -159,7 +152,7 @@ pub struct CheckoutRow {
     pub provider_payment_id: Option<String>,
     pub result_booking_id: Option<Uuid>,
     pub expires_at: DateTime<Utc>,
-    /// `portone` or `tosspayments`: confirm, webhooks, reconciliation and refunds always use this one.
+    /// `tosspayments` (`portone` on rows from an older release): confirm, webhooks, reconciliation and refunds use it.
     pub gateway: String,
 }
 
@@ -195,7 +188,7 @@ fn order_name(kind: &str) -> &'static str {
     }
 }
 
-/// The virtual account as the apps show it: PortOne's method fields under the app's names, and
+/// The virtual account as the apps show it: the provider method fields under the app's names, and
 /// `amount`, the exact sum the deposit must be (`charge()`, after points and discounts).
 pub(super) fn virtual_account_view(method: &Value, amount: i64) -> Value {
     json!({
@@ -285,15 +278,12 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
     let method = req.method();
     let integ = s.providers.integ();
     // Checked before the row exists: a gateway that lost its key since `ensure_enabled` must not leave a pending
-    // checkout behind. The fake provider takes no channel key; Toss starts every method from its one client key.
-    let key = match gw {
-        Gateway::TossPayments => integ
-            .toss_payments
-            .as_ref()
-            .map(|t| t.client_key.clone())
-            .ok_or(ApiError::Unavailable("provider_not_configured"))?,
-        Gateway::Portone if s.providers.dev() => channel_key(&integ.portone.channel_keys, method).unwrap_or_default(),
-        Gateway::Portone => channel_key_for(&integ.portone.channel_keys, method)?,
+    // checkout behind. Toss starts every method from its one client key; the dev fake takes none.
+    let Gateway::TossPayments = gw;
+    let key = match &integ.toss_payments {
+        Some(t) => t.client_key.clone(),
+        None if s.providers.dev() => String::new(),
+        None => return Err(ApiError::Unavailable("provider_not_configured")),
     };
     let id = Uuid::now_v7();
     sqlx::query("INSERT INTO checkouts (id, user_id, kind, booking_id, draft, method, amount, points, status, expires_at, gateway) VALUES ($1,$2,$3,$4,$5,$6,$7,$9,'pending',$8,$10)")
@@ -309,9 +299,7 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
         .bind(gw.code())
         .execute(&s.db)
         .await?;
-    let portone = &integ.portone;
-    // Toss issues cash receipts in its own window (and cancels them with the payment), so the app offers none.
-    let toss = gw == Gateway::TossPayments;
+    // Toss issues cash receipts in its own window (and cancels them with the payment).
     Ok(Json(CheckoutIntent {
         id,
         amount: intent.amount - points,
@@ -320,15 +308,8 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
         order_name: order_name(intent.kind),
         method: method.to_string(),
         gateway: gw.code(),
-        store_id: if toss { None } else { portone.store_id.clone() },
         channel_key: key,
-        cash_receipts: portone.cash_receipts && !toss,
     }))
-}
-
-/// The PortOne channel key for a method. `ensure_enabled` only passes methods that have one, so a miss is a config fault.
-fn channel_key_for(channel_keys: &HashMap<String, String>, method: &str) -> ApiResult<String> {
-    channel_key(channel_keys, method).ok_or(ApiError::Unavailable("provider_not_configured"))
 }
 
 /// Validates a new booking exactly like pay-now, then freezes it as a draft.
@@ -410,10 +391,10 @@ async fn toss_confirm(State(s): State<AppState>, Path(id): Path<Uuid>, Json(r): 
 }
 
 /// Verifies a provider payment against a checkout and moves the checkout forward.
-/// Shared by the confirm call, the PortOne webhook and the reconciler. The provider is
+/// Shared by the confirm call, the Toss webhook and the reconciler. The provider is
 /// always asked; the webhook body and the client are never trusted for money.
 pub async fn settle(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<ConfirmResult> {
-    let payment_id = bound_payment(s, ck, payment_id).await?;
+    let payment_id = bound_payment(ck, payment_id)?;
     let payment_id = payment_id.as_str();
     if ck.status == "paid" && ck.provider_payment_id.as_deref() == Some(payment_id) {
         return Ok(ConfirmResult::paid(ck.result_booking_id));
@@ -443,23 +424,11 @@ pub async fn settle(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResu
 
 /// The id this checkout's payment is stored under. A payment of another checkout is refused before
 /// anything is read, changed or refunded: one provider payment backs exactly one checkout. A Toss payment's
-/// orderId is always the checkout id, so only PortOne is asked about any other id.
-async fn bound_payment(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<String> {
-    let foreign = ApiError::BadRequest("payment_not_for_checkout");
+/// orderId is always the checkout id, so any other id is refused.
+fn bound_payment(ck: &CheckoutRow, payment_id: &str) -> ApiResult<String> {
     match bind(ck.id, payment_id) {
-        // A payment made out to another checkout (customData) is that checkout's, even under this id.
-        Binding::Bound(id) if ck.gateway == "portone" && !id.starts_with("dev:") => match portone::custom_checkout_id(&s.providers, &id).await? {
-            Some(owner) if owner != ck.id => Err(foreign),
-            _ => Ok(id),
-        },
         Binding::Bound(id) => Ok(id),
-        Binding::Foreign => Err(foreign),
-        Binding::AskProvider if ck.gateway != "portone" => Err(foreign),
-        Binding::AskProvider => match portone::custom_checkout_id(&s.providers, payment_id).await {
-            Ok(Some(owner)) if owner == ck.id => Ok(payment_id.to_string()),
-            Ok(_) | Err(ProviderError::NotFound) => Err(foreign),
-            Err(e) => Err(e.into()),
-        },
+        Binding::Foreign => Err(ApiError::BadRequest("payment_not_for_checkout")),
     }
 }
 
@@ -786,7 +755,6 @@ async fn fulfil(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<U
         ),
     )
     .await;
-    super::cash_receipts::on_settled(s, ck.id, payment_id).await;
     super::tax_invoices::on_settled(&s.db, ck.id, &ck.gateway, payment_id).await;
     match number {
         Some(n) => after_booking_created(s, booking_id, &n).await,
@@ -829,8 +797,8 @@ pub async fn find_by_id(db: &PgPool, id: Uuid) -> ApiResult<Option<CheckoutRow>>
         .await?)
 }
 
-/// The checkout a provider payment belongs to. The app pays with `checkout.id` as the PortOne
-/// paymentId, so that is tried first; the payment id stored at settlement covers the rest.
+/// The checkout a provider payment belongs to. The app pays with `checkout.id` as the Toss
+/// orderId, so that is tried first; the payment id stored at settlement covers the rest.
 pub async fn find_by_payment(db: &PgPool, payment_id: &str) -> ApiResult<Option<CheckoutRow>> {
     if let Ok(id) = Uuid::parse_str(payment_id)
         && let Some(ck) = find_by_id(db, id).await?
@@ -865,20 +833,6 @@ mod tests {
             currency: currency.into(),
             method: Value::Null,
         }
-    }
-
-    #[test]
-    fn checkout_channel_key_is_the_configured_one_or_a_provider_fault() {
-        let keys = HashMap::from([("card".to_string(), "ch".to_string()), ("naverpay".to_string(), " ".to_string())]);
-        assert!(matches!(channel_key_for(&keys, "card"), Ok(k) if k == "ch"));
-        assert!(matches!(
-            channel_key_for(&keys, "naverpay"),
-            Err(ApiError::Unavailable("provider_not_configured"))
-        ));
-        assert!(matches!(
-            channel_key_for(&keys, "kakaopay"),
-            Err(ApiError::Unavailable("provider_not_configured"))
-        ));
     }
 
     #[test]

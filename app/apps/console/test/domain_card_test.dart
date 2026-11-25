@@ -229,7 +229,7 @@ void main() {
       _server(
         end: const {},
         checklist: [
-          {'id': 'portone_webhook', 'value': 'https://x', 'done': false},
+          {'id': 'toss_payments_webhook', 'value': 'https://x', 'done': false},
         ],
       ),
     );
@@ -256,7 +256,7 @@ void main() {
           null,
         ),
       );
-      const url = 'https://new.example/v1/webhooks/portone';
+      const url = 'https://new.example/v1/webhooks/tosspayments';
       const vars =
           'API_BASE=https://new.example\nAPP_LINK_DOMAIN=new.example,old.example';
       final fake = await _pump(
@@ -267,12 +267,12 @@ void main() {
             {'host': 'old.example', 'since': '2026-11-01T00:00:00Z'},
           ],
           checklist: [
-            {'id': 'portone_webhook', 'value': url, 'done': false},
+            {'id': 'toss_payments_webhook', 'value': url, 'done': false},
             {'id': 'github_store_vars', 'value': vars, 'done': true},
           ],
-        )..reply('PUT', '/admin/domains/checklist/portone_webhook', null),
+        )..reply('PUT', '/admin/domains/checklist/toss_payments_webhook', null),
       );
-      expect(find.text(koT.cRbCheck_portone_webhook), findsOneWidget);
+      expect(find.text(koT.cRbCheck_toss_payments_webhook), findsOneWidget);
       expect(find.text('APP_LINK_DOMAIN'), findsOneWidget);
 
       // One button per value: each variable's value alone, never two lines at once.
@@ -285,7 +285,9 @@ void main() {
       await tester.tap(find.byType(Checkbox).first);
       await settle(tester);
       expect(
-        fake.lastCall('PUT', '/admin/domains/checklist/portone_webhook')!.body,
+        fake
+            .lastCall('PUT', '/admin/domains/checklist/toss_payments_webhook')!
+            .body,
         {'done': true},
       );
       await unmount(tester);

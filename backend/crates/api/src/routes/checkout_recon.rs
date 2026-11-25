@@ -11,9 +11,8 @@ use crate::{
     error::{ApiError, ApiResult},
     ops,
     providers::{
-        Gateway, ProviderError, TOSS, TOSS_BILLING,
-        portone::{self, ProviderPayment},
-        toss_payments::{self, Mid},
+        ProviderError, TOSS, TOSS_BILLING,
+        toss_payments::{self, Mid, ProviderPayment},
     },
     state::AppState,
     util::{QueuedRefund, REFUND_COLS, REFUND_LEASE_MINS, Refund, retry_refund},
@@ -38,11 +37,8 @@ pub(crate) const RECON_MAX_AGE_HOURS: i64 = 24;
 /// is not re-polled forever. Anything older than this needs the owner to look at it by hand.
 const RECON_STALE_MAX_DAYS: i64 = 30;
 const REFUND_BATCH: i64 = 20;
-/// PortOne states that mean money was received for a payment (paid, or paid and later cancelled).
+/// Provider states that mean money was received for a payment (paid, or paid and later cancelled).
 const RECEIVED: [&str; 3] = ["PAID", "PARTIAL_CANCELLED", "CANCELLED"];
-const DIFF_PAGE: u32 = 100;
-/// Caps the daily pull at 20k payments a day. Hitting it fails the pass instead of diffing half a day.
-const DIFF_MAX_PAGES: u32 = 200;
 const DIFF_STATE_KEY: &str = "payment_diff";
 /// The diff waits until this KST hour so webhooks and deposits for the closed day have landed.
 const DIFF_SETTLE_HOUR_KST: u32 = 3;
@@ -135,7 +131,7 @@ async fn refunded_later(s: &AppState, id: Uuid) -> ApiResult<()> {
 }
 
 /// Checkouts with a provider payment that stayed unfinished for more than a day (the 24 h sweep
-/// above never looks at them). Each one that PortOne reports as paid raises the owner's
+/// above never looks at them). Each one that Toss reports as paid raises the owner's
 /// `payment_stuck` alert and gets one more fulfil attempt. Returns how many were checked.
 pub async fn reconcile_stale(s: &AppState) -> ApiResult<usize> {
     let now = Utc::now();
@@ -189,7 +185,7 @@ pub struct LocalPayment {
     pub amount: i64,
 }
 
-/// One disagreement between PortOne and local records. `code` is the ops failure code the owner alert counts.
+/// One disagreement between Toss and local records. `code` is the ops failure code the owner alert counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mismatch {
     pub id: String,
@@ -197,8 +193,8 @@ pub struct Mismatch {
 }
 
 /// Matches provider payments to local records by payment id and reports every disagreement.
-/// A payment PortOne shows as paid but we never recorded is a mismatch. So is a received local
-/// payment PortOne does not list, a differing amount, or a received flag that disagrees.
+/// A payment Toss shows as paid but we never recorded is a mismatch. So is a received local
+/// payment Toss does not list, a differing amount, or a received flag that disagrees.
 pub fn diff_payments(provider: &[ProviderPayment], local: &[LocalPayment]) -> Vec<Mismatch> {
     let by_id: HashMap<&str, &LocalPayment> = local.iter().map(|l| (l.id.as_str(), l)).collect();
     let listed: HashSet<&str> = provider.iter().map(|p| p.id.as_str()).collect();
@@ -247,21 +243,6 @@ fn diff_due(now: DateTime<Utc>, day: NaiveDate, st: &DiffState, interval: Durati
     kst.hour() >= DIFF_SETTLE_HOUR_KST && st.done_day != Some(day) && !st.attempted_at.is_some_and(|t| now - t < interval)
 }
 
-/// Lists every PortOne payment created in the window, following the pages to the end.
-async fn fetch_provider_day(s: &AppState, from: DateTime<Utc>, until: DateTime<Utc>) -> ApiResult<Vec<ProviderPayment>> {
-    let (from, until) = (from.to_rfc3339(), until.to_rfc3339());
-    let mut all = Vec::new();
-    for page in 0..DIFF_MAX_PAGES {
-        let (items, total) = portone::list_payments(&s.providers, &from, &until, page, DIFF_PAGE).await?;
-        let last = items.is_empty();
-        all.extend(items);
-        if last || i64::try_from(all.len()).unwrap_or(i64::MAX) >= total {
-            return Ok(all);
-        }
-    }
-    Err(ApiError::Internal("payment list exceeds the page cap".into()))
-}
-
 /// Lists every transaction of one Toss MID in the window (as KST wall time, which Toss takes), one row per order.
 async fn fetch_toss_day(s: &AppState, mid: Mid, from: DateTime<Utc>, until: DateTime<Utc>) -> ApiResult<Vec<ProviderPayment>> {
     let kst = |t: DateTime<Utc>| (t + Duration::hours(9)).naive_utc().format("%Y-%m-%dT%H:%M:%S").to_string();
@@ -269,8 +250,8 @@ async fn fetch_toss_day(s: &AppState, mid: Mid, from: DateTime<Utc>, until: Date
 }
 
 /// Local records for the window on one gateway leg: checkouts of `checkout_gateway` with a provider payment id,
-/// plus payment rows of `providers` that no checkout covers. One entry per payment id. Without the gateway filter
-/// the PortOne diff would report every Toss checkout as missing at PortOne.
+/// plus payment rows of `providers` that no checkout covers. One entry per payment id. The gateway filter keeps
+/// rows from an older release on another gateway out of the Toss diff.
 async fn local_payments(
     db: &PgPool,
     from: DateTime<Utc>,
@@ -305,7 +286,7 @@ async fn local_payments(
         .collect())
 }
 
-/// One diff per configured gateway leg: PortOne, the Toss window MID (its checkouts and payments), and the Toss
+/// One diff per configured Toss leg: the window MID (its checkouts and payments), and the Toss
 /// billing MID (saved-card charges only). A failing leg is reported and keeps the others' mismatches; the bool says
 /// whether every leg ran.
 async fn diff_day(s: &AppState, day: NaiveDate) -> (Vec<Mismatch>, bool) {
@@ -320,14 +301,6 @@ async fn diff_day(s: &AppState, day: NaiveDate) -> (Vec<Mismatch>, bool) {
             complete = false;
         }
     };
-    if integ.portone.api_secret.is_some() {
-        let r = async {
-            let provider = fetch_provider_day(s, from, until).await?;
-            let local = local_payments(&s.db, from, until, &["portone"], Some(Gateway::Portone.code())).await?;
-            Ok(diff_leg(day, "portone", &provider, &local))
-        };
-        leg("portone", r.await);
-    }
     if let Some(toss) = &integ.toss_payments {
         let r = async {
             let provider = fetch_toss_day(s, Mid::Window, from, until).await?;
@@ -383,7 +356,7 @@ async fn save_diff_state(db: &PgPool, st: &DiffState) -> ApiResult<()> {
     Ok(())
 }
 
-/// Daily PortOne pull: diffs the previous KST day against local payments and checkouts. Each
+/// Daily Toss Payments pull: diffs the previous KST day against local payments and checkouts. Each
 /// mismatch is logged as a `payment_mismatch` failure, which the owner's alert rule counts.
 /// Runs at most once per day after `DIFF_SETTLE_HOUR_KST`, retries after `payment_diff_interval_secs`
 /// when a pass fails, and returns how many mismatches it found (0 when nothing was due).
@@ -460,7 +433,7 @@ pub(super) async fn list(State(s): State<AppState>, Customer(a): Customer, Query
     .bind(limit)
     .fetch_all(&s.db)
     .await?;
-    // Stored as PortOne sent it; shown like the confirm answer, with what is left to deposit.
+    // Stored as the gateway sent it; shown like the confirm answer, with what is left to deposit.
     let rows: Vec<CheckoutView> = rows
         .into_iter()
         .map(|r| CheckoutView {

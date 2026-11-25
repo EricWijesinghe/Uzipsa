@@ -27,7 +27,7 @@ developer-only material lives in chapter 33.
 | Topic | Sources disagree | Check |
 |---|---|---|
 | Setup code lifetime | guide 00 + ARB `cSetupCodeExpired` + backend say **7 days**; guide 10 B-6 says "2 hours after first shown", `--renew` | `backend/crates/api/src/routes/setup.rs` (`SETUP_CODE_TTL_SECS` = 7 days), `deploy/install.sh` (`setup-code`, `--renew`) |
-| Setup card order | guide 00 ⑤ lists business → payments → SMS → push → login | Real order: `setup.dart` (Business, Payment methods, Review demo account, Uptime heartbeat, App links) then server order `Section::ALL` in `backend/crates/api/src/integrations.rs` (PortOne, Toss Payments, Solapi, Push, Kakao, Naver, Google, Apple, Offsite backup, Partner payouts, Address search) |
+| Setup card order | guide 00 ⑤ lists business → payments → SMS → push → login | Real order: `setup.dart` (Business, Payment methods, Review demo account, Uptime heartbeat, App links) then server order `Section::ALL` in `backend/crates/api/src/integrations.rs` (Toss Payments, Solapi, Push, Kakao, Naver, Google, Apple, Offsite backup, Partner payouts, Address search) |
 | Keys backup from the console | guide 00 says not yet in the console, ask developer (`dahae keys-backup`) | grep console for keys-backup; if absent keep "ask your developer" |
 | Photo offsite backup | `cIntBackupPhotos` appears in System status | is there a separate card? `routes/setup.rs`, `ops.dart` |
 | Console host jobs | `deploy/agent.sh` accepts backup-now, rollback, channel, heartbeat…; console shows only **[지금 업데이트]** | `host_update.dart`, backend host job routes; document only what the console shows, rest goes to ch. 33 |
@@ -52,7 +52,7 @@ developer-only material lives in chapter 33.
 - Screenshots: `console-dashboard`, `customer-home`, `partner-jobs`.
 
 ### 02. 시작 전에 준비할 것 · Before you start — `02-before-you-start`
-- 2.1 Accounts checklist (who owns each): AWS (or other cloud), domain/Cloudflare, PortOne and/or Toss Payments,
+- 2.1 Accounts checklist (who owns each): AWS (or other cloud), domain/Cloudflare, Toss Payments,
   Solapi + Kakao channel, Firebase/Google, Kakao/Naver/Google/Apple developer, Google Play, Apple Developer,
   Cloudflare R2 or NCP Object Storage, uptime service (healthchecks.io), authenticator app, password manager.
   Sources: `docs/guide/00` 준비물, `docs/guide/10` 준비물과 역할 나누기, `docs/LAUNCH-PLAN.md` 6–7.
@@ -165,30 +165,20 @@ developer-only material lives in chapter 33.
 - Sources: `docs/guide/02` §1, `setup_formats.dart` (input formats).
 - Screenshots: `console-setup-business`, `console-setup-business-color-warning`, `console-setup-store-links`, `console-setup-app-versions`, `console-setup-pay-methods`.
 
-### 11. 결제 (PortOne) · Payments (PortOne) — `11-setup-portone`
-- 11.1 Prepare: business registration, PortOne signup, PG contract/review (`docs/guide/payments-setup.md` 0–1).
-- 11.2 Step by step from `guides['portone']` in `setup_guides.dart` (steps + field labels): Store ID, V2 API Secret,
-  channel keys per slot (`slotLabels`: card, card_billing, kakaopay, naverpay, tosspay, virtual_account, identity,
-  cash_receipt, other slots `cSetupOtherMethods`, hints `cSlotHint*`), webhook URL `cSetupWebhook` → PortOne V2 → `whsec_…`,
-  cash receipts toggle.
-- 11.3 First save with owner code, **[API 키 확인]**, green result; "결제 연결" header `cPaymentsTitle`,
-  `cSetupGatewayLive`, `cSetupGatewayTestKeys`.
-- 11.4 Webhook check and test payment (`payments-setup.md` 3–4), unconfirmed items (§5 → 확인 필요).
-- Fields: `PORTONE_FIELDS` in `backend/crates/api/src/integrations.rs`.
-- Screenshots: `console-setup-portone`, `console-setup-portone-channels`, `console-setup-portone-webhook`, `external-portone-store-id`, `external-portone-webhook`.
+(Chapter 11 was the PortOne card; the Uzipsa edition has no PortOne, so the chapter is gone.)
 
 ### 12. 결제 (토스페이먼츠) · Payments (Toss Payments) — `12-setup-toss-payments`
-- 12.1 Contracts needed (payment window; auto-billing for saved cards/subscriptions) — `payments-setup.md` 6.
+- 12.1 Contracts needed (payment window; auto-billing for saved cards/subscriptions) — `payments-setup.md` 2.
 - 12.2 Keys from developers.tosspayments.com: API individual integration keys `test_ck_`/`test_sk_` (not widget `gck/gsk`),
   optional billing MID keys and 64-char security key; fields `TOSS_PAYMENTS_FIELDS`.
 - 12.3 Webhook `cSetupTossWebhook` (`…/v1/webhooks/tosspayments`), events `PAYMENT_STATUS_CHANGED`, `DEPOSIT_CALLBACK`.
 - 12.4 Save test keys (owner code) → **[API 키 확인]** (checks secret key only).
-- 12.5 PortOne, Toss Payments or both: each method goes to PortOne when it has a channel key, else to Toss while
-  **사용** (`active`; untouched: on with live keys, off with test keys) is on; what stays (started payments, refunds, saved cards stay on their first
-  gateway; PASS identity stays on PortOne) — `multi-gateway-design.md` §2, `payments-setup.md` §6.
+- 12.5 Toss Payments is the only gateway: every switched-on method goes to Toss while **사용** (`active`; untouched: on with
+  live keys, off with test keys) is on; rows an older release left on PortOne are never looked up, refunded or charged —
+  `payments-setup.md` §4, §7.
 - 12.6 Test each method, refund all tests; then unlock → live keys → check; the "(테스트 키…)" note disappears.
 - 12.7 Pause Toss: unlock → turn **사용** off → save (only new Toss payments and new saved cards stop).
-- Sources: `docs/guide/02` §2-1, `payments-setup.md` 6, `guides['tosspayments']`, CHANGELOG Toss entries.
+- Sources: `docs/guide/02` §2-1, `payments-setup.md`, `guides['tosspayments']`, CHANGELOG Toss entries.
 - Screenshots: `console-setup-toss`, `console-setup-toss-active`, `console-payments-header-test-keys`, `external-toss-api-keys`, `external-toss-webhook`.
 
 ### 13. 파트너 지급 · Partner payouts — `13-setup-payout`

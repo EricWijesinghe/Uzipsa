@@ -3,7 +3,7 @@
 
 import 'package:core/auth_pay.dart';
 import 'package:core/core.dart';
-import 'package:core/src/portone_webview.dart' show HostedPage, subFrameAppLink;
+import 'package:core/src/pay_webview.dart' show HostedPage, subFrameAppLink;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
@@ -128,23 +128,21 @@ const _intent = CheckoutIntent(
   amount: 52000,
   orderName: '화장실 청소',
   method: 'kakaopay',
-  storeId: 'store-1',
   channelKey: 'ch-kakao',
 );
 
 void main() {
   test(
-    'hosted page carries the checkout id as paymentId and every PG field',
+    'hosted Toss page carries the checkout id as orderId and every PG field',
     () {
-      final u = portOnePageUri(
+      final u = payPageUri(
         'https://malkkeum.co.kr',
         _intent,
         phone: '01012345678',
       );
-      expect(u.path, '/pay/');
+      expect(u.path, '/pay/toss.html', reason: 'every checkout goes to Toss');
       expect(u.queryParameters, {
         'checkout': 'ck-1',
-        'store': 'store-1',
         'channel': 'ch-kakao',
         'amount': '52000',
         'method': 'kakaopay',
@@ -152,10 +150,7 @@ void main() {
         'phone': '01012345678',
       });
       expect(
-        portOnePageUri(
-          'https://x',
-          _intent,
-        ).queryParameters.containsKey('phone'),
+        payPageUri('https://x', _intent).queryParameters.containsKey('phone'),
         isFalse,
       );
     },
@@ -196,7 +191,7 @@ void main() {
     () {
       expect(payAppScheme, 'malkkeumpay://');
       expect(
-        portOnePageUri(
+        payPageUri(
           'https://x',
           _intent,
           app: payAppScheme,
@@ -204,7 +199,7 @@ void main() {
         'malkkeumpay://',
       );
       expect(
-        portOnePageUri('https://x', _intent).queryParameters.containsKey('app'),
+        payPageUri('https://x', _intent).queryParameters.containsKey('app'),
         isFalse,
       );
     },
@@ -227,13 +222,12 @@ void main() {
       amount: 52000,
       orderName: '화장실 청소',
       method: 'kakaopay',
-      storeId: '',
       channelKey: 'test_ck_1',
       gateway: 'tosspayments',
     );
 
     test('opens toss.html with the same parameter names, without a store', () {
-      final u = portOnePageUri(
+      final u = payPageUri(
         'https://malkkeum.co.kr',
         toss,
         phone: '01012345678',
@@ -251,39 +245,44 @@ void main() {
       });
     });
 
-    test('the gateway comes from the intent and defaults to PortOne', () {
+    test('the gateway comes from the intent; only Toss is payable here', () {
       final j = {
         'id': 'ck-1',
         'amount': 52000,
         'method': 'card',
-        'store_id': null,
         'channel_key': 'test_ck_1',
       };
-      expect(CheckoutIntent.fromJson(j).isToss, isFalse);
+      expect(
+        CheckoutIntent.fromJson(j).payable,
+        isFalse,
+        reason: 'no gateway named',
+      );
+      final p = CheckoutIntent.fromJson({
+        ...j,
+        'gateway': 'portone',
+        'store_id': 's',
+      });
+      expect(
+        p.payable,
+        isFalse,
+        reason: 'an older server PortOne checkout has no page here',
+      );
       final t = CheckoutIntent.fromJson({...j, 'gateway': 'tosspayments'});
       expect(t.isToss, isTrue);
-      expect(t.gateway, 'tosspayments');
+      expect(t.payable, isTrue);
     });
 
-    test('Toss needs only its client key; PortOne also needs the store', () {
+    test('Toss needs its client key', () {
       expect(toss.payable, isTrue);
       expect(_intent.payable, isTrue);
-      CheckoutIntent intentOf({
-        String store = '',
-        String channel = '',
-        String gw = 'portone',
-      }) => CheckoutIntent(
+      const noKey = CheckoutIntent(
         id: 'x',
         amount: 1,
         orderName: '',
         method: 'card',
-        storeId: store,
-        channelKey: channel,
-        gateway: gw,
+        channelKey: '',
       );
-      expect(intentOf(channel: 'ch').payable, isFalse);
-      expect(intentOf(store: 's').payable, isFalse);
-      expect(intentOf(gw: 'tosspayments').payable, isFalse);
+      expect(noKey.payable, isFalse);
     });
   });
 
@@ -478,7 +477,6 @@ void main() {
           amount: 52000,
           orderName: '청소 예약',
           method: 'card',
-          storeId: '',
           channelKey: 'test_ck_1',
           gateway: 'tosspayments',
         );
@@ -494,7 +492,7 @@ void main() {
               home: const SizedBox(),
             ),
           );
-          final result = const PortOneWebViewLauncher(
+          final result = const PayWebViewLauncher(
             'https://pay.example.com',
           ).pay(context: nav.currentContext!, intent: toss);
           await _settle(tester);

@@ -119,24 +119,13 @@ class CheckoutService {
   final List<Duration> confirmBackoff;
 
   /// [request] is the POST /v1/checkouts body: {kind, booking | booking_id, method}.
-  /// [beforePay] runs once the checkout exists and before the PG window: it may save receipt requests.
-  /// It returns an error code to stop the payment, or null to continue.
-  Future<CheckoutResult> run(
-    BuildContext context,
-    Json request, {
-    Future<String?> Function(CheckoutIntent intent)? beforePay,
-  }) async {
+  Future<CheckoutResult> run(BuildContext context, Json request) async {
     try {
       // Same request, same key: a second tap after a lost reply reopens the same checkout.
       final intent = CheckoutIntent.fromJson(
         await api.postAction('/checkouts', request) as Json,
       );
       if (!context.mounted) return const CheckoutCancelled();
-      if (beforePay != null) {
-        final blocked = await beforePay(intent);
-        if (blocked != null) return CheckoutFailed(blocked);
-        if (!context.mounted) return const CheckoutCancelled();
-      }
       final outcome = await launcher.pay(context: context, intent: intent);
       return switch (outcome) {
         null => const CheckoutCancelled(),

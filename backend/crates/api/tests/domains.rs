@@ -184,19 +184,19 @@ async fn the_list_shows_the_checklist_and_ticks_stick(db: PgPool) {
     assert_eq!(doc["current"], "new.co.kr");
     assert_eq!(doc["aliases"][0]["host"], "old.co.kr");
     let item = |doc: &Value, id: &str| doc["checklist"].as_array().expect("list").iter().find(|i| i["id"] == id).cloned().expect(id);
-    assert_eq!(item(&doc, "portone_webhook")["value"], "https://new.co.kr/v1/webhooks/portone");
-    assert_eq!(item(&doc, "portone_webhook")["done"], false);
+    assert_eq!(item(&doc, "toss_payments_webhook")["value"], "https://new.co.kr/v1/webhooks/tosspayments");
+    assert_eq!(item(&doc, "toss_payments_webhook")["done"], false);
 
     let (st, doc) = call(
         &app,
         "PUT",
-        "/v1/admin/domains/checklist/portone_webhook",
+        "/v1/admin/domains/checklist/toss_payments_webhook",
         Some(&admin),
         Some(json!({ "done": true })),
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(item(&doc, "portone_webhook")["done"], true);
+    assert_eq!(item(&doc, "toss_payments_webhook")["done"], true);
     let (st, _) = call(&app, "PUT", "/v1/admin/domains/checklist/made_up", Some(&admin), Some(json!({ "done": true }))).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
     let (consultant, _) = staff_token(&db, Role::StaffConsultant).await;

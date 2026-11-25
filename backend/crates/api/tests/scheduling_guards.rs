@@ -457,7 +457,7 @@ async fn checkouts_for(pool: &PgPool, booking: Uuid) -> i64 {
 #[sqlx::test(migrations = "../../migrations")]
 async fn deposit_checkout_refuses_a_pro_who_is_booked_at_that_time_before_any_payment(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = common::app_with_channels(pool.clone(), &["card"]);
+    let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0325").await;
     let (pro, pro_id) = verified_pro(&app, &pool, "010-5400-0326").await;
     let _busy = assigned_at(&app, &pool, &c, pro.as_str(), 10, 9).await;
@@ -471,7 +471,7 @@ async fn deposit_checkout_refuses_a_pro_who_is_booked_at_that_time_before_any_pa
 #[sqlx::test(migrations = "../../migrations")]
 async fn deposit_checkout_refuses_a_paused_pro_before_any_payment(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = common::app_with_channels(pool.clone(), &["card"]);
+    let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0327").await;
     let (_, pro_id) = verified_pro(&app, &pool, "010-5400-0328").await;
     sqlx::query("INSERT INTO partner_quality (pro_id, score, status, lift_pause, inputs, computed_at) VALUES ($1, 20, 'paused', FALSE, '{}'::jsonb, now())")
@@ -489,7 +489,7 @@ async fn deposit_checkout_refuses_a_paused_pro_before_any_payment(pool: PgPool) 
 #[sqlx::test(migrations = "../../migrations")]
 async fn deposit_checkout_opens_for_a_free_pro(pool: PgPool) {
     seed_catalog(&pool).await;
-    let app = common::app_with_channels(pool.clone(), &["card"]);
+    let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0329").await;
     let (_, pro_id) = verified_pro(&app, &pool, "010-5400-0330").await;
     let quote = selected_quote(&app, &pool, &c, pro_id).await;

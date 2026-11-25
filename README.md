@@ -66,7 +66,7 @@ curl -fsSL <설치 주소> | sudo bash
 콘솔의 **[설정]** 메뉴에서 카드를 위에서부터 하나씩 채워요.
 
 1. **사업장 정보**: 상호, 대표, 사업자 정보, 대표 색과 로고
-2. **결제 (PortOne)**: 상점 아이디, API 시크릿, 채널 키, 웹훅 시크릿을 붙여넣고 저장해요. 저장한 키는 암호화되어 서버에 보관돼요.
+2. **결제 (토스페이먼츠)**: 클라이언트 키와 시크릿 키(자동결제를 쓰면 자동결제 키도)를 붙여넣고 저장해요. 저장한 키는 암호화되어 서버에 보관돼요.
 3. **문자 · 알림톡 (Solapi)**: API 키와 발신번호
 4. **로그인과 앱 푸시**: 카카오, 네이버, 구글, 애플, Firebase (쓰는 것만)
 5. **백업**: 외부 저장소를 연결하면 매일 암호화된 백업을 한 부 더 보관해요. 안 해도 서버 안 백업(14일)은 계속돼요.
@@ -128,7 +128,7 @@ curl -fsSL <설치 주소> | sudo bash
 - 대기 명단, 정기 구독과 자동 갱신, 성수기 요금, 팁
 
 ### 결제와 정산
-- PortOne V2 결제: 카드, 간편결제, 계좌이체, 가상계좌 (채널 설정에 따라 켜고 꺼요)
+- 토스페이먼츠 결제: 카드, 간편결제, 계좌이체, 가상계좌, 휴대폰 (결제 수단마다 켜고 꺼요). 결제사는 토스페이먼츠 하나예요
 - 서명을 확인한 웹훅 수신과 결제 대사 (맞지 않는 결제를 찾아줘요)
 - 현금영수증과 세금계산서 발행
 - 포인트와 쿠폰
@@ -179,7 +179,7 @@ flowchart LR
   CADDY["Caddy<br/>자동 HTTPS · 웹 파일"]
   API["Rust API<br/>예약 · 결제 · 정산 · 채팅"]
   DB[("PostgreSQL 17")]
-  PO["PortOne V2<br/>결제 · 본인확인"]
+  PO["토스페이먼츠<br/>결제 · 자동결제"]
   TOSS["토스페이먼츠 지급대행<br/>파트너 정산"]
   SOL["Solapi<br/>문자 · 알림톡"]
   FCM["Firebase FCM<br/>앱 푸시"]
@@ -223,11 +223,11 @@ flowchart LR
 ## 자주 묻는 질문
 
 **Q. 비용은 얼마나 드나요?**
-서버와 도메인 비용은 업체 요금표를 따라요. 결제 수수료와 문자·알림톡 요금은 각 회사(PortOne, Solapi 등)의 요금표를 따라요. 이 프로그램의 사용 조건은 저장소의 [LICENSE](LICENSE)를 보고, 도입 전에 개발자와 따로 확인하세요.
+서버와 도메인 비용은 업체 요금표를 따라요. 결제 수수료와 문자·알림톡 요금은 각 회사(토스페이먼츠, Solapi 등)의 요금표를 따라요. 이 프로그램의 사용 조건은 저장소의 [LICENSE](LICENSE)를 보고, 도입 전에 개발자와 따로 확인하세요.
 
 **Q. 설치하기 전에 무엇을 신청해야 하나요?**
 - **사업자등록증과 통신판매업 신고증**: 사업장 정보와 결제 심사에 필요해요.
-- **PortOne (결제)**: 가입하고 PG사 심사를 받아요. 심사 기간은 회사 기준이에요.
+- **토스페이먼츠 (결제)**: 전자결제 계약을 맺어요. 저장 카드 결제에는 자동결제 계약이 따로 필요해요. 심사 기간은 회사 기준이에요.
 - **Solapi (문자)**: 가입하고 발신번호를 등록해요. 알림톡을 쓰려면 카카오 비즈니스 채널과 템플릿 승인도 필요해요 ([06번 안내서](docs/guide/06-알림톡-템플릿-등록.md)).
 - **토스페이먼츠 지급대행**: 파트너 정산을 자동으로 지급할 때만 필요해요. 기본은 직접 이체예요.
 - **Firebase, 카카오·네이버·구글·애플 개발자 계정**: 앱 푸시와 간편 로그인을 쓸 때만 필요해요.
@@ -328,14 +328,14 @@ Screenshots use demo data: sample shop news, bookings, names and dashboard figur
 
 1. **Rent a server and a domain.** Ubuntu 24.04 (22.04 and Debian 12 also work) with 2 vCPU and 4 GB RAM recommended; the installer needs at least 1 GB. Prices vary by provider. Open ports 22, 80 and 443. See [guide 0](docs/guide/00-한번에-설치.md) (Korean).
 2. **Run the installer.** Paste one command on the server, `curl -fsSL <install address> | sudo bash`, where the install address comes from the developer, then enter your domain and an email. If a black terminal is hard to use, the developer can give you an install page that builds the same setup for pasting into the server's "user data" box when you create it (see the "other way" section of [guide 0](docs/guide/00-한번에-설치.md)). Open `https://your-domain/admin/` and create the owner account with the setup code the installer prints. See [guide 0](docs/guide/00-한번에-설치.md) and [guide 1](docs/guide/01-서버-설치.md) (Korean).
-3. **Use the setup wizard.** In the console, open **[Settings]** and fill in business details, PortOne payments (paste the keys and save; they are stored encrypted), Solapi SMS, social sign-in, Firebase push and an optional offsite backup. After saving, the owner presses each card's connection test. See [the setup wizard guide](docs/guide/02-설정-마법사.md) (Korean) and [payment setup](docs/guide/payments-setup.md) (bilingual).
+3. **Use the setup wizard.** In the console, open **[Settings]** and fill in business details, Toss Payments (paste the keys and save; they are stored encrypted), Solapi SMS, social sign-in, Firebase push and an optional offsite backup. After saving, the owner presses each card's connection test. See [the setup wizard guide](docs/guide/02-설정-마법사.md) (Korean) and [payment setup](docs/guide/payments-setup.md) (bilingual).
 
 ## Features
 
 The full list, with code locations and known limits, is in the [feature catalogue](docs/FEATURES.md).
 
 - **Booking:** fixed prices from the catalogue, per-option counts with a multi-item discount for appliance, window and disinfection services, quotes for move-in and move-out with a 10% deposit, rescheduling, cancellation with refunds under the cancellation policy, waitlist, subscriptions with renewals, peak pricing, tips.
-- **Payments and payouts:** PortOne V2 checkout (cards, easy-pay, bank transfer, virtual account; channels set per method), signed webhooks, payment reconciliation, cash receipts, tax invoices, points and coupons. Partner payouts are recorded manually by default, or sent automatically through Toss Payments payouts. VAT and withholding exports as CSV.
+- **Payments and payouts:** Toss Payments checkout, the only gateway (cards, easy-pay, bank transfer, virtual account, phone; switched per method), signed webhooks, payment reconciliation, cash receipts, tax invoices, points and coupons. Partner payouts are recorded manually by default, or sent automatically through Toss Payments payouts. VAT and withholding exports as CSV.
 - **Staff and quality:** staff accounts with two-factor sign-in (TOTP), lockout after repeated failures, partner team invites by phone, ratings and quality records, no-show tracking, audit log.
 - **Security and privacy:** encrypted storage of integration keys, rate limits and escalating lockouts on sign-in and codes, signature checks on webhooks, privacy requests, account deletion that also unlinks social sign-in, retention settings, a breached-password check.
 - **Backups and operations:** daily server backup at 03:30 (14 days kept), encrypted offsite backup to any S3-compatible bucket, weekly automatic update at Monday 04:00 with backup first and rollback if the new version does not respond, signed container images, automatic HTTPS (Caddy), the `dahae` command (status, logs, backup, restore, update, rollback, heartbeat).
@@ -360,7 +360,7 @@ flowchart LR
   CADDY["Caddy<br/>automatic HTTPS · web files"]
   API["Rust API<br/>bookings · payments · payouts · chat"]
   DB[("PostgreSQL 17")]
-  PO["PortOne V2<br/>payments · identity"]
+  PO["Toss Payments<br/>payments · saved cards"]
   TOSS["Toss Payments payouts<br/>partner settlements"]
   SOL["Solapi<br/>SMS · AlimTalk"]
   FCM["Firebase FCM<br/>push"]
@@ -403,9 +403,9 @@ flowchart LR
 
 ## FAQ
 
-**What does it cost?** Server and domain prices depend on the provider. Payment fees and SMS charges follow the rates of PortOne, Solapi and the other providers. For the terms of use of this software, read [LICENSE](LICENSE) and confirm with the developer before you adopt it.
+**What does it cost?** Server and domain prices depend on the provider. Payment fees and SMS charges follow the rates of Toss Payments, Solapi and the other providers. For the terms of use of this software, read [LICENSE](LICENSE) and confirm with the developer before you adopt it.
 
-**What do I need to sign up for?** A business registration and mail-order sales registration (needed for the business details and payment review); a PortOne account with payment-channel review; a Solapi account with a registered sender number, plus a KakaoTalk business channel if you use AlimTalk; a Toss Payments payouts contract only if you want automatic payouts; Firebase and social sign-in developer accounts only if you use push or social sign-in. See [guide 2](docs/guide/02-설정-마법사.md) (Korean).
+**What do I need to sign up for?** A business registration and mail-order sales registration (needed for the business details and payment review); a Toss Payments online-payment contract (plus auto-billing for saved cards); a Solapi account with a registered sender number, plus a KakaoTalk business channel if you use AlimTalk; a Toss Payments payouts contract only if you want automatic payouts; Firebase and social sign-in developer accounts only if you use push or social sign-in. See [guide 2](docs/guide/02-설정-마법사.md) (Korean).
 
 **How do updates work?** The server updates itself every Monday at 04:00. It backs up first and rolls back if the new version does not respond. You can run `sudo dahae update` or `sudo dahae rollback` yourself.
 

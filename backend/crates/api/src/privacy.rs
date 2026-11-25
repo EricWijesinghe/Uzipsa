@@ -266,9 +266,13 @@ pub(crate) async fn revoke_billing_key(s: &AppState, method: Uuid, gateway: &str
     // Deleting a key needs only that gateway's secret, so a store or channel that is off does not matter. Without
     // it the key stays live at the gateway: refuse, so the card is not erased while still billable.
     let integ = s.providers.integ();
-    let gw = Gateway::parse(gateway).unwrap_or(Gateway::Portone);
+    let Some(gw) = Gateway::parse(gateway) else {
+        // A card from an older release on a gateway this edition no longer runs (PortOne): it holds no key we can
+        // call, so it cannot be charged from here. Erased locally; the owner deletes it in that gateway's console.
+        tracing::warn!(payment_method = %method, gateway, "billing key on a retired gateway: erased locally, delete it in the gateway console");
+        return Ok(());
+    };
     let secret_set = match gw {
-        Gateway::Portone => integ.portone.api_secret.is_some(),
         Gateway::TossPayments => integ.toss_payments.as_ref().is_some_and(|t| t.billing.is_some()),
     };
     if !secret_set {

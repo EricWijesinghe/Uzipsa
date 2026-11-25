@@ -46,7 +46,10 @@ class _OpsScreenState extends State<OpsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: KeepAllText(t.cOps, style: context.text.headlineMedium),
+                    child: KeepAllText(
+                      t.cOps,
+                      style: context.text.headlineMedium,
+                    ),
                   ),
                   IconButton(
                     tooltip: t.oRefresh,
@@ -143,7 +146,9 @@ class _Overall extends StatelessWidget {
         children: [
           _Dot(level),
           const SizedBox(width: Space.sm),
-          Expanded(child: KeepAllText(t.oOverall, style: context.text.titleLarge)),
+          Expanded(
+            child: KeepAllText(t.oOverall, style: context.text.titleLarge),
+          ),
           Flexible(
             child: KeepAllText(
               levelLabel(t, level),
@@ -173,7 +178,6 @@ String _checkTitle(T t, String key) => switch (key) {
   'backup' => t.oCheckBackup,
   'errors' => t.oCheckErrors,
   'payments' => t.oCheckPayments,
-  'test_channel' => t.oCheckTestChannel,
   _ => t.oCheckWebhook,
 };
 
@@ -187,7 +191,7 @@ String _checkValue(T t, Json status, Json check) {
     'disk' => v == null ? t.oNoData : t.oCheckDiskValue('$v'),
     'backup' => v == null ? t.oCheckBackupNone : t.oCheckBackupValue('$v'),
     'errors' => t.oCheckErrorsValue('$v'),
-    'payments' || 'test_channel' => t.oCheckPaymentsValue('$v'),
+    'payments' => t.oCheckPaymentsValue('$v'),
     _ => t.oCheckWebhookValue('$v'),
   };
 }
@@ -198,7 +202,6 @@ String? _checkAction(T t, String key) => switch (key) {
   'backup' => t.oActBackup,
   'errors' => t.oActErrors,
   'payments' => t.oActPayments,
-  'test_channel' => t.oActTestChannel,
   'webhook' => t.oActWebhook,
   _ => null,
 };
@@ -292,7 +295,8 @@ class _Jobs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (jobs.isEmpty) return KeepAllText(t.oNoData, style: context.text.bodyMedium);
+    if (jobs.isEmpty)
+      return KeepAllText(t.oNoData, style: context.text.bodyMedium);
     return Wrap(
       spacing: Space.sm,
       runSpacing: Space.sm,
@@ -357,7 +361,6 @@ class _Jobs extends StatelessWidget {
 }
 
 final _integrationNames = <String, String Function(T)>{
-  'portone': (T t) => t.cIntPortone,
   'tosspayments': (T t) => t.cIntTossPayments,
   'solapi': (T t) => t.cIntSolapi,
   'push': (T t) => t.cIntPush,
@@ -445,7 +448,6 @@ final _ruleLabels = <String, String Function(T)>{
   'push_failing': (T t) => t.oRulePush,
   'payment_failing': (T t) => t.oRulePayment,
   'payment_stuck': (T t) => t.oRuleStuck,
-  'payment_test_channel': (T t) => t.oRuleTestChannel,
   'payment_mismatch': (T t) => t.oRuleMismatch,
   'social_failing': (T t) => t.oRuleSocial,
   'backup_stale': (T t) => t.oRuleBackup,

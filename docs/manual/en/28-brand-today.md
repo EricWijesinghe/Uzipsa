@@ -188,7 +188,7 @@ Five items can show as changed.
 
 - **[Open the build page]** works only when **Build page address** holds an `https://` address. It opens that page in a new window.
 - Click **Changes only with a new build** at the bottom of the card to see the full list: app IDs, home screen name, launcher icon and launch screen, store listing text, screenshots and privacy URLs, signing keys and Apple team, Firebase config files, Kakao, Naver and Google app keys, app link hosts (Naver sign-in), the first server address, the built-in brand shown on first open, the languages built into the app.
-- Click **Change by hand in other consoles** to see: merchant name on card statements (PortOne, Toss), Kakao channel name and AlimTalk wording, SMS sender number registration, app name on social sign-in consent screens, store listing names (28.9).
+- Click **Change by hand in other consoles** to see: merchant name on card statements (Toss Payments), Kakao channel name and AlimTalk wording, SMS sender number registration, app name on social sign-in consent screens, store listing names (28.9).
 
 > **Tip** The card takes the values at the moment it first opens as the "last build". So on a server that is already running it starts with **Nothing has changed since the last build**.
 
@@ -321,7 +321,6 @@ At the bottom of the **Domain** card is the **After the move** list: **Copy each
 
 | Screen line | Value to paste (example new domain `new.co.kr`) | Why |
 |---|---|---|
-| **PortOne console → webhook URL** | `https://new.co.kr/v1/webhooks/portone` | PortOne payment results come to the new address (chapter 11, 11.5). Skip it if you do not use PortOne |
 | **Toss Payments developer center → webhook** | `https://new.co.kr/v1/webhooks/tosspayments` | Toss Payments results and virtual-account deposit notices (chapter 12, 12.5). Skip it if you do not use Toss Payments |
 | **Toss payouts webhook** | `https://new.co.kr/v1/webhooks/toss` | Only if you use Toss payouts (chapter 13) |
 | **Site URL in the PG contract (may be reviewed again)** | `https://new.co.kr` | The site address in the payment company contract. The payment company may review it again; whether it really does differs by company and is **to be confirmed**. Ask their sales contact first |
@@ -339,7 +338,7 @@ At the bottom of the **Domain** card is the **After the move** list: **Copy each
 | **Keep the old A record until retiring; delete every AAAA record; add www.<new>** | The old domain and `www.new.co.kr` | On the DNS page: keep the old domain's A record, check that `www.<new domain>` has an A record (28.8.2), and delete any AAAA record (IPv6) on the old domain and on `www.<new domain>`, even one that points to this server ([chapter 5](05-domain-dns.md#53-if-you-use-another-registrar-gabia-whois-cafe24-and-others) says why) |
 | **After the new store builds are live: raise the minimum app version in Business profile** | (no value) | Once apps built with the new address are out in both stores, raise **Minimum version** under **Business profile** → **App versions** to that version (chapter 10, 10.7) |
 
-> **Warning** Do the three webhook lines (PortOne, Toss Payments, Toss payouts) **first**. Webhooks still arrive on the old address, but they stop the moment you retire the old domain.
+> **Warning** Do the two webhook lines (Toss Payments, Toss payouts) **first**. Webhooks still arrive on the old address, but they stop the moment you retire the old domain.
 
 ### 28.8.7 Retire the old domain (last, strictly in this order)
 
@@ -381,7 +380,7 @@ The console cannot change these names. Change them in each company's admin pages
 
 | Where | What to do |
 |---|---|
-| Payment companies (PortOne, Toss, Kakao Pay, Naver Pay and others) | Change the merchant name and the name shown on card statements in their admin pages. Otherwise customers' card statements show the old merchant name. |
+| Payment companies (Toss Payments, Kakao Pay, Naver Pay and others) | Change the merchant name and the name shown on card statements in their admin pages. Otherwise customers' card statements show the old merchant name. |
 | KakaoTalk channel | Change the channel profile name. Until Kakao approves it, AlimTalk messages go out under the old channel name. |
 | AlimTalk templates | `#{brand}` in the body changes by itself. Any template with the old name or address typed in must be registered again and approved (chapter 14). |
 | SMS sender number | If the sender number registration (company name and so on) changed, update it at Solapi (chapter 14). |

@@ -352,68 +352,10 @@
   "id": "console-setup-pay-methods",
   "app": "console",
   "chapter": "10",
-  "what": "Payment methods card with switches; rows showing their gateway (Gateway: PortOne / Gateway: Toss Payments) and one method showing it needs a PortOne channel key or Toss Payments with Active on",
+  "what": "Payment methods card with switches; rows showing their gateway (Gateway: Toss Payments) and one method showing it needs Toss Payments with Active on",
   "lang": [
    "ko",
    "en"
-  ]
- },
- {
-  "id": "console-setup-portone",
-  "app": "console",
-  "chapter": "11",
-  "what": "PortOne card open: Store ID and API Secret fields, guide steps visible (last step: PortOne is optional)",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-setup-portone-channels",
-  "app": "console",
-  "chapter": "11",
-  "what": "PortOne card channel key slots (card, billing, KakaoPay, NaverPay, TossPay, virtual account, identity, cash receipt) and Other methods",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-setup-portone-webhook",
-  "app": "console",
-  "chapter": "11",
-  "what": "PortOne card webhook URL row with copy button and webhook secret field",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-setup-portone-clear-slot",
-  "app": "console",
-  "chapter": "11",
-  "what": "PortOne card unlocked with saved channel keys: bin buttons on each saved slot, the KakaoPay slot cleared (This key is removed when you save, undo button)",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "external-portone-store-id",
-  "app": "external",
-  "chapter": "11",
-  "what": "admin.portone.io screen where the Store ID is shown (IDs blurred)",
-  "lang": [
-   "ko"
-  ]
- },
- {
-  "id": "external-portone-webhook",
-  "app": "external",
-  "chapter": "11",
-  "what": "admin.portone.io V2 webhook settings with the pasted URL (secret blurred)",
-  "lang": [
-   "ko"
   ]
  },
  {
@@ -440,7 +382,7 @@
   "id": "console-payments-header-test-keys",
   "app": "console",
   "chapter": "12",
-  "what": "Payments heading with Payments go to: PortOne, Toss Payments and the test-keys note next to Toss Payments",
+  "what": "Payments heading with Payments go to: Toss Payments and the test-keys note next to it",
   "lang": [
    "ko",
    "en"

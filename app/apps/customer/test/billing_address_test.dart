@@ -31,8 +31,7 @@ FakeApi _apiWith({required bool billing, required bool addressSearch}) {
       billing
           ? {
               'enabled': true,
-              'gateway': 'portone',
-              'store_id': 'store-1',
+              'gateway': 'tosspayments',
               'channels': {'card': 'ch-card'},
               'issue_id': 'iss-1',
             }
@@ -43,7 +42,7 @@ FakeApi _apiWith({required bool billing, required bool addressSearch}) {
 }
 
 void main() {
-  testWidgets('saved-card section is hidden while PortOne is not configured', (
+  testWidgets('saved-card section is hidden while Toss cannot save cards', (
     tester,
   ) async {
     setViewport(tester, phoneSize);
@@ -56,7 +55,7 @@ void main() {
     expect(
       find.text(koT.apPayManageTitle),
       findsNothing,
-      reason: 'no save-card option without a PortOne setup',
+      reason: 'no save-card option without Toss card saving',
     );
     expect(
       find.byWidgetPredicate((w) => w is PayChannelTile && w.code == 'card'),
@@ -66,7 +65,7 @@ void main() {
   });
 
   testWidgets(
-    'saved-card section shows only billing channels once PortOne is configured',
+    'saved-card section shows only billing channels once Toss saves cards',
     (tester) async {
       setViewport(tester, phoneSize);
       final env = await TestEnv.create(
@@ -137,8 +136,7 @@ void main() {
     expect(BillingSetup.fromJson({'enabled': false}).enabled, isFalse);
     final on = BillingSetup.fromJson({
       'enabled': true,
-      'gateway': 'portone',
-      'store_id': 's',
+      'gateway': 'tosspayments',
       'channels': {'card': 'c'},
       'issue_id': 'i',
     });
@@ -149,7 +147,6 @@ void main() {
     final toss = BillingSetup.fromJson({
       'enabled': true,
       'gateway': 'tosspayments',
-      'store_id': null,
       'channels': {'card': 'test_ck_billing'},
       'issue_id': '0b8e6c1e-3f7a-4d2b-9c1d-2a6f0e9b7c45',
       'customer_id': 'u',
@@ -164,9 +161,9 @@ void main() {
     () {
       expect(
         billingKeyFromRedirect(
-          Uri.parse('https://x/pay/billing-done.html?billingKey=bk_1'),
+          Uri.parse('https://x/pay/billing-done.html?authKey=ak_1'),
         ),
-        'bk_1',
+        'ak_1',
       );
       expect(
         billingKeyFromRedirect(
@@ -176,7 +173,7 @@ void main() {
       );
       expect(
         billingKeyFromRedirect(
-          Uri.parse('https://x/pay/billing-done.html?billingKey='),
+          Uri.parse('https://x/pay/billing-done.html?authKey='),
         ),
         isNull,
       );

@@ -42,7 +42,7 @@ FakeApi _api() {
     ])
     ..reply('GET', '/me/payment-methods/setup', {
       'enabled': true,
-      'store_id': 'store-1',
+      'gateway': 'tosspayments',
       'channels': {'card': 'ch-card', 'kakaopay': 'ch-kp'},
       'issue_id': 'iss-1',
     })

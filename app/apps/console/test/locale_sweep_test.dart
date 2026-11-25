@@ -45,12 +45,6 @@ Json _field(String name, String kind, {bool required = false}) => {
 
 /// Setup wizard cards, one per integration section, with the fields the server sends.
 List<Json> _setupCards() => [
-  _card('portone', [
-    _field('store_id', 'text', required: true),
-    _field('api_secret', 'secret', required: true),
-    _field('webhook_secret', 'secret'),
-    _field('channel_keys', 'map'),
-  ]),
   _card('tosspayments', [
     _field('client_key', 'text', required: true),
     _field('secret_key', 'secret', required: true),
@@ -115,14 +109,6 @@ Json _ops() => {
       'last_fail_at': '2026-11-11T01:00:00Z',
       'last_error': 'provider_error',
     },
-    {
-      'code': 'portone',
-      'configured': false,
-      'level': 'yellow',
-      'last_ok_at': null,
-      'last_fail_at': null,
-      'last_error': null,
-    },
   ],
 };
 
@@ -170,12 +156,11 @@ FakeApi _stockedApi() {
       'integrations': _setupCards(),
       'dev_mode': false,
       'public_base_url': 'https://example.test',
-      'webhook_url': 'https://example.test/v1/webhooks/portone',
       'toss_payments_webhook_url':
           'https://example.test/v1/webhooks/tosspayments',
-      'payment_gateway': 'portone',
+      'payment_gateway': 'tosspayments',
       'payment_gateways': [
-        {'code': 'portone', 'mode': null},
+        {'code': 'tosspayments', 'mode': 'live'},
       ],
     })
     ..reply('GET', '/admin/ops/status', _ops())

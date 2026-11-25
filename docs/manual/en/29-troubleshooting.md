@@ -220,8 +220,6 @@ Some cards, such as the social sign-in cards, cannot be tested from the server. 
 
 | Text on screen | How to fix |
 |---|---|
-| **The store ID must start with store-.** | Copy the PortOne store ID again, starting from `store-` |
-| **A channel key starts with channel-key-.** | Copy the PortOne channel key again, starting from `channel-key-` |
 | **The V2 API secret does not look right. Paste the whole value with no spaces.** | Paste the whole value again with no spaces |
 | **The webhook secret must start with whsec_.** | Copy it again, starting from `whsec_` |
 | **The secret key starts with test_sk_ or live_sk_.** | Copy the Toss secret key again |
@@ -243,23 +241,21 @@ Some cards, such as the social sign-in cards, cannot be tested from the server. 
 ### "Payment webhooks" in System status is yellow or red (signature failures)
 
 - **Who:** the owner (you)
-- **Where:** console **[Setup]**, the PortOne or Toss screen
+- **Where:** console **[Setup]**, the Toss Payments developer center
 
 1. Check that the webhook address entered on the gateway's screen matches the address shown on the card **character for character**.
-   - PortOne: `https://domain/v1/webhooks/portone`
    - Toss Payments (payments): `https://domain/v1/webhooks/tosspayments`
 2. Copy the secret (security key) again on the gateway's screen.
 3. In the console's **[Setup]**, unlock that card, paste it and click **[Save]**.
-   - PortOne: the webhook secret on the **Payments (PortOne)** card
    - Toss Payments (payments): the security key on the **Payments (Toss Payments)** card
 4. If the gateway's screen can **resend** failed notifications, use it. The server handles the same notification twice safely.
 
-> **Tip** This card counts only PortOne and Toss Payments payment notifications. Signature failures on Toss payout notifications (`https://domain/v1/webhooks/toss`, the security key on the **Partner payouts** card) do not show here. If payout results are late, see "A partner payout failed" below.
+> **Tip** This card counts only Toss Payments payment notifications. Signature failures on Toss payout notifications (`https://domain/v1/webhooks/toss`, the security key on the **Partner payouts** card) do not show here. If payout results are late, see "A partner payout failed" below.
 
 ### "Payments to check" in System status is red / a customer paid but there is no booking
 
 - **Who:** you
-- **Where:** console, the PortOne or Toss Payments admin screen
+- **Where:** console, the Toss Payments merchant admin screen
 
 1. Wait about 3 minutes. Every minute the server compares with the gateway, finds payments older than 2 minutes that have no booking, and creates the booking.
 2. In the console's **[Bookings]**, search by the customer's phone number.
@@ -267,29 +263,17 @@ Some cards, such as the social sign-in cards, cannot be tested from the server. 
 4. If it is paid but there is no booking, **refund it yourself** in the gateway's admin screen and tell the customer.
 5. If the booking never appears, or you refunded it yourself, send the payment number and time to your developer.
 
-### "PortOne test-channel payments" in System status is red
-
-- **Who:** you
-- **Where:** console **[Setup]** → **Payments (PortOne)**, the PortOne admin site
-
-A payment or card save came in through a PortOne **test** channel. No real money moved. The owner's alert phone also gets the text **PortOne 테스트 채널로 결제가 들어왔어요** ("A payment came in on a PortOne test channel").
-
-1. If you are still testing with test channel keys (chapter 11, 11.9), this is expected. Nothing to do.
-2. If you are live: unlock the **Payments (PortOne)** card and check that every saved channel key is a **live** channel key (chapter 11, 11.10).
-3. On the PortOne admin site, delete this store's test channels.
-4. Find the payment in PortOne's test payment history and check the booking with the customer. A payment on a test channel whose key this server does not hold was refused and booked nothing.
-
 ### Disconnecting or re-saving a payment card is refused
 
 | Screen text | Meaning | What to do |
 |---|---|---|
-| **This gateway still has payments in progress, saved cards or refunds, so it can't be disconnected. …** | Open payments, checkouts that expired within the last day, saved cards, open subscription charges or queued refunds still use this card | Keep the card. To stop new payments only, turn Toss Payments' **Active** off (chapter 12, 12.10) or clear PortOne's channel key slots (chapter 11, 11.12) |
+| **This gateway still has payments in progress, saved cards or refunds, so it can't be disconnected. …** | Open payments, checkouts that expired within the last day, saved cards, open subscription charges or queued refunds still use this card | Keep the card. To stop new payments only, turn Toss Payments' **Active** off (chapter 12, 12.10) |
 | **Payments taken through this gateway can still be refunded (up to a year after payment), so it can't be disconnected: …** | A payment from the last year could still be refunded through this card | Keep the card at least a year after its last payment |
-| **Payments, saved cards or refunds on this gateway still belong to the current account (PortOne store, Toss Payments MID), so it can't switch to another account: …** | You pasted keys of **another** PortOne store or Toss MID into a card that is in use | Put back the keys of the account you used before. A new key of the **same** account saves fine. To move to a new account, ask your developer first |
+| **Payments, saved cards or refunds on this gateway still belong to the current account (Toss Payments MID), so it can't switch to another account: …** | You pasted keys of **another** Toss MID into a card that is in use | Put back the keys of the account you used before. A new key of the **same** account saves fine. To move to a new account, ask your developer first |
 
 ### Many customers say payment does not work
 
-1. **[Setup]** → the **Payments (PortOne)** card → **[Check API key]** (if you use Toss Payments, **[Check API key]** on the **Payments (Toss Payments)** card).
+1. **[Setup]** → the **Payments (Toss Payments)** card → **[Check API key]**.
 2. In **[System status]** → **Feature switches**, check that **Payments** is on and **Maintenance mode** is off.
 3. In **[Setup]** → the **Payment methods** card, check that the method the customer wants is on (chapter 10).
 4. If the payment row in **External services** shows an error code, take a screenshot and send it to your developer.

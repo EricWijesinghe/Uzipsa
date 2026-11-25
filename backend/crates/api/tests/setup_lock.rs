@@ -15,8 +15,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 const TOTP_SEED: &[u8] = b"12345678901234567890";
-const SECRET: &str = "fake-portone-api-secret-000000";
-const PORTONE: &str = "/v1/admin/setup/portone";
+const SECRET: &str = "test_sk_lockfake0000000001";
+const CARD: &str = "/v1/admin/setup/tosspayments";
 /// Shaped like a Toss security key (64 hex characters) and obviously not a real one.
 const SECURITY_KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -47,22 +47,28 @@ fn prev_code() -> String {
     format!("{:06}", totp::code_at(TOTP_SEED, (Utc::now().timestamp() / totp::STEP_SECS - 1) as u64))
 }
 
-fn portone_card(all: &Value) -> Value {
-    all["integrations"].as_array().unwrap().iter().find(|c| c["code"] == "portone").unwrap().clone()
+fn toss_card(all: &Value) -> Value {
+    all["integrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["code"] == "tosspayments")
+        .unwrap()
+        .clone()
 }
 
 fn keys(secret: &str) -> Value {
-    json!({ "store_id": "store-00000000-0000-0000-0000-000000000000", "api_secret": secret })
+    json!({ "client_key": "test_ck_lockfake0000000001", "secret_key": secret })
 }
 
 /// Saves the card once (a first save of an empty section is never locked out).
 async fn save(app: &Router, token: &str, secret: &str) {
-    let (st, body) = common::call_owner(app, "PUT", PORTONE, token, Some(prev_code().as_str()), keys(secret)).await;
+    let (st, body) = common::call_owner(app, "PUT", CARD, token, Some(prev_code().as_str()), keys(secret)).await;
     assert_eq!(st, StatusCode::OK, "first save: {body}");
 }
 
 async fn unlock(app: &Router, token: &str, code: &str) -> (StatusCode, Value) {
-    unlock_section(app, token, "portone", code).await
+    unlock_section(app, token, "tosspayments", code).await
 }
 
 async fn unlock_section(app: &Router, token: &str, section: &str, code: &str) -> (StatusCode, Value) {
@@ -70,7 +76,7 @@ async fn unlock_section(app: &Router, token: &str, section: &str, code: &str) ->
 }
 
 async fn actions(db: &PgPool) -> Vec<String> {
-    sqlx::query_scalar("SELECT action FROM audit_log WHERE target = 'portone' ORDER BY created_at, id")
+    sqlx::query_scalar("SELECT action FROM audit_log WHERE target = 'tosspayments' ORDER BY created_at, id")
         .fetch_all(db)
         .await
         .expect("audit rows")
@@ -82,13 +88,19 @@ async fn save_is_refused_while_locked_and_the_stored_value_is_kept(db: PgPool) {
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), keys("another-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &token, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &token, None, Value::Null).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
 
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &token, None, Value::Null).await;
-    let card = all["integrations"].as_array().unwrap().iter().find(|c| c["code"] == "portone").unwrap().clone();
+    let card = all["integrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["code"] == "tosspayments")
+        .unwrap()
+        .clone();
     assert_eq!(card["locked"], true);
     assert_eq!(card["unlock_expires_at"], Value::Null);
 }
@@ -99,7 +111,7 @@ async fn unlock_needs_a_valid_owner_code(db: PgPool) {
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
 
-    let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/portone/unlock", &token, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/unlock", &token, None, Value::Null).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_required")), "{body}");
     let (st, body) = unlock(&app, &token, "000000").await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_invalid")), "{body}");
@@ -116,9 +128,9 @@ async fn owner_unlock_lets_one_save_through_then_relocks(db: PgPool) {
     assert_eq!(st, StatusCode::OK, "{body}");
     assert!(body["unlocked_until"].is_string(), "{body}");
 
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), keys("another-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
     assert_eq!(st, StatusCode::OK, "unlocked save: {body}");
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), keys("third-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_third00000000001")).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
         (StatusCode::CONFLICT, Some("card_locked")),
@@ -138,7 +150,7 @@ async fn consultant_cannot_unlock(db: PgPool) {
     let (st, body) = unlock(&app, &consultant, &code_now()).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &owner, None, Value::Null).await;
-    assert_eq!(portone_card(&all)["locked"], true, "a refused consultant opens no window");
+    assert_eq!(toss_card(&all)["locked"], true, "a refused consultant opens no window");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -161,7 +173,7 @@ async fn a_used_code_cannot_unlock_twice(db: PgPool) {
     let code = code_now();
 
     assert_eq!(unlock(&app, &token, &code).await.0, StatusCode::OK);
-    let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/portone/lock", &token, None, Value::Null).await;
+    let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK);
     let (st, body) = unlock(&app, &token, &code).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("totp_reused")), "{body}");
@@ -174,11 +186,11 @@ async fn the_card_relocks_once_the_window_has_passed(db: PgPool) {
     save(&app, &token, SECRET).await;
     assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
 
-    sqlx::query("UPDATE integration_settings SET unlocked_until = now() - interval '1 second' WHERE section = 'portone'")
+    sqlx::query("UPDATE integration_settings SET unlocked_until = now() - interval '1 second' WHERE section = 'tosspayments'")
         .execute(&db)
         .await
         .expect("expire window");
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), keys("another-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
 }
 
@@ -233,15 +245,15 @@ async fn other_admins_cannot_change_or_clear_an_open_card(db: PgPool) {
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &admin, Some(prev_code().as_str()), keys("another-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &admin, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &admin, None, Value::Null).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
 
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &admin, None, Value::Null).await;
-    assert_eq!(portone_card(&all)["unlock_expires_at"], Value::Null, "window hidden from non-owners");
+    assert_eq!(toss_card(&all)["unlock_expires_at"], Value::Null, "window hidden from non-owners");
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &owner, None, Value::Null).await;
-    assert!(portone_card(&all)["unlock_expires_at"].is_string(), "owner sees the window");
+    assert!(toss_card(&all)["unlock_expires_at"].is_string(), "owner sees the window");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -250,25 +262,25 @@ async fn clearing_keeps_the_card_locked(db: PgPool) {
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
     assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &admin, Some(prev_code().as_str()), keys("another-fake-secret-000000")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &admin, None, Value::Null).await;
-    assert_eq!(portone_card(&all)["locked"], true);
+    assert_eq!(toss_card(&all)["locked"], true);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn too_short_api_secret_is_refused_before_anything_is_saved(db: PgPool) {
+async fn a_malformed_secret_key_is_refused_before_anything_is_saved(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), keys("abc1")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("abc1")).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
-        (StatusCode::BAD_REQUEST, Some("invalid_api_secret")),
+        (StatusCode::BAD_REQUEST, Some("invalid_secret_key")),
         "{body}"
     );
     assert!(actions(&db).await.is_empty());
@@ -281,7 +293,7 @@ async fn audit_trail_records_save_unlock_failure_unlock_and_lock(db: PgPool) {
     save(&app, &token, SECRET).await;
     assert_eq!(unlock(&app, &token, "000000").await.0, StatusCode::BAD_REQUEST);
     assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
-    let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/portone/lock", &token, None, Value::Null).await;
+    let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK);
 
     assert_eq!(actions(&db).await, ["setup.integration", "setup.unlock_failed", "setup.unlock", "setup.lock"]);
@@ -292,29 +304,27 @@ async fn secrets_never_come_back_in_any_response(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
     let mut bodies = Vec::new();
-    let all_keys = json!({ "store_id": "store-00000000-0000-0000-0000-000000000000", "api_secret": SECRET, "webhook_secret": WEBHOOK_SECRET, "channel_keys": { "card": CHANNEL } });
-    bodies.push(common::call_owner(&app, "PUT", PORTONE, &token, Some(prev_code().as_str()), all_keys).await.1);
+    let all_keys = json!({ "client_key": "test_ck_lockfake0000000001", "secret_key": SECRET,
+                           "billing_client_key": "test_ck_lockbilling000001", "billing_secret_key": BILLING_SECRET, "security_key": SECURITY_KEY });
+    bodies.push(common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), all_keys).await.1);
     bodies.push(common::call_owner(&app, "GET", "/v1/admin/setup", &token, None, Value::Null).await.1);
     bodies.push(unlock(&app, &token, &code_now()).await.1);
     bodies.push(
-        common::call_owner(&app, "POST", "/v1/admin/setup/portone/lock", &token, None, Value::Null)
+        common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null)
             .await
             .1,
     );
     for body in &bodies {
-        for raw in [SECRET, WEBHOOK_SECRET, CHANNEL] {
+        for raw in [SECRET, BILLING_SECRET, SECURITY_KEY] {
             assert!(!body.to_string().contains(raw), "raw secret in response: {body}");
         }
     }
     let card = &bodies[0];
-    let field = card["fields"].as_array().unwrap().iter().find(|f| f["name"] == "api_secret").unwrap();
+    let field = card["fields"].as_array().unwrap().iter().find(|f| f["name"] == "secret_key").unwrap();
     assert_eq!(field["preview"], "••••");
 }
 
-const CHANNEL: &str = "channel-key-00000000-0000-0000-0000-000000000000";
-const WEBHOOK_SECRET: &str = "whsec_ZmFrZS13ZWJob29rLWtleS0wMDAwMDA=";
-const BILLING_CHANNEL: &str = "channel-key-11111111-1111-1111-1111-111111111111";
-const IDENTITY_CHANNEL: &str = "channel-key-22222222-2222-2222-2222-222222222222";
+const BILLING_SECRET: &str = "test_sk_lockbilling000001";
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_payment_card_with_open_payments_cannot_be_cleared(db: PgPool) {
@@ -322,26 +332,25 @@ async fn a_payment_card_with_open_payments_cannot_be_cleared(db: PgPool) {
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
     assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
-    let c = common::customer(&app, &db, "010-7100-0900").await; // with a saved PortOne card
+    let c = common::customer(&app, &db, "010-7100-0900").await; // with a card saved on Toss
     let open: Uuid = sqlx::query_scalar(
         "INSERT INTO checkouts (user_id, kind, method, amount, status, expires_at, gateway)
-         VALUES ($1, 'booking', 'card', 9000, 'pending', now() + interval '1 hour', 'portone') RETURNING id",
+         VALUES ($1, 'booking', 'card', 9000, 'pending', now() + interval '1 hour', 'tosspayments') RETURNING id",
     )
     .bind(c.user)
     .fetch_one(&db)
     .await
     .expect("checkout");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("gateway_in_use")), "{body}");
-    let (st, body) = common::call_owner(&app, "DELETE", "/v1/admin/setup/tosspayments", &owner, None, Value::Null).await;
-    assert_eq!(st, StatusCode::OK, "an unsaved Toss card has nothing to guard: {body}");
 
-    sqlx::query("UPDATE checkouts SET gateway = 'tosspayments' WHERE id = $1")
+    // A checkout an older release left on PortOne is not Toss's; the saved card still is.
+    sqlx::query("UPDATE checkouts SET gateway = 'portone' WHERE id = $1")
         .bind(open)
         .execute(&db)
         .await
-        .expect("move");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
+        .expect("legacy row");
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
         (StatusCode::CONFLICT, Some("gateway_in_use")),
@@ -351,19 +360,19 @@ async fn a_payment_card_with_open_payments_cannot_be_cleared(db: PgPool) {
         .execute(&db)
         .await
         .expect("card deleted");
-    sqlx::query("INSERT INTO refund_queue (provider, tx_id, amount, cancellable) VALUES ('portone', 'tx-1', 100, 100)")
+    sqlx::query("INSERT INTO refund_queue (provider, tx_id, amount, cancellable) VALUES ('tosspayments_billing', 'tx-1', 100, 100)")
         .execute(&db)
         .await
         .expect("refund");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
         (StatusCode::CONFLICT, Some("gateway_in_use")),
         "a queued refund: {body}"
     );
     sqlx::query("UPDATE refund_queue SET done_at = now()").execute(&db).await.expect("done");
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
-    assert_eq!(st, StatusCode::OK, "nothing left on PortOne: {body}");
+    let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
+    assert_eq!(st, StatusCode::OK, "nothing left on Toss: {body}");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -378,13 +387,13 @@ async fn a_payment_card_with_late_payable_checkouts_or_refundable_payments_canno
         .execute(&db)
         .await
         .expect("no saved card");
-    let clear = || common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null);
+    let clear = || common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null);
     let code = |b: &Value| b["error"]["code"].as_str().map(str::to_owned);
 
     // The reconciler still settles a late payment on a checkout that expired within the last day (can_settle).
     let expired: Uuid = sqlx::query_scalar(
         "INSERT INTO checkouts (user_id, kind, method, amount, status, expires_at, gateway, created_at)
-         VALUES ($1, 'booking', 'card', 9000, 'expired', now() - interval '30 minutes', 'portone', now() - interval '1 hour') RETURNING id",
+         VALUES ($1, 'booking', 'card', 9000, 'expired', now() - interval '30 minutes', 'tosspayments', now() - interval '1 hour') RETURNING id",
     )
     .bind(c.user)
     .fetch_one(&db)
@@ -410,7 +419,7 @@ async fn a_payment_card_with_late_payable_checkouts_or_refundable_payments_canno
     let pay = |status: &'static str, refunded: i64, age: &'static str, key: &'static str| {
         sqlx::query(
             "INSERT INTO payments (booking_id, amount, kind, status, refunded_amount, provider, provider_tx_id, idempotency_key, created_at)
-             VALUES ($1, 10000, 'full', $2, $3, 'portone', $4, $4, now() - $5::interval)",
+             VALUES ($1, 10000, 'full', $2, $3, 'tosspayments', $4, $4, now() - $5::interval)",
         )
         .bind(booking)
         .bind(status)
@@ -447,10 +456,10 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
         .execute(&db)
         .await
         .expect("no saved card");
-    let clear = || common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null);
+    let clear = || common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null);
     let code = |b: &Value| b["error"]["code"].as_str().map(str::to_owned);
 
-    // Demo sample data (`api demo load`) books PortOne payments that are not real money.
+    // Demo sample data (`api demo load`) books payments that are not real money.
     let booking: Uuid = sqlx::query_scalar(
         "INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, final_price, list_price, discount)
          VALUES ('BKG-2', $1, 'studio', '{}'::jsonb, '11680', '2026-03-15', 10, 3, 10000, 10000, 0) RETURNING id",
@@ -461,7 +470,7 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
     .expect("booking");
     let demo: Uuid = sqlx::query_scalar(
         "INSERT INTO payments (booking_id, amount, kind, status, refunded_amount, provider, provider_tx_id, idempotency_key)
-         VALUES ($1, 10000, 'full', 'paid', 0, 'portone', 'demo_pay_1', 'demo-1') RETURNING id",
+         VALUES ($1, 10000, 'full', 'paid', 0, 'tosspayments', 'demo_pay_1', 'demo-1') RETURNING id",
     )
     .bind(booking)
     .fetch_one(&db)
@@ -473,7 +482,7 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
         .await
         .expect("demo row");
 
-    // A subscription charge sent before the customer deleted the card (no provider: sent before the column, PortOne).
+    // A subscription charge sent on the Toss card before the customer deleted it.
     let sub: Uuid = sqlx::query_scalar(
         "INSERT INTO subscriptions (user_id, service_code, address_id, payment_method_id, cadence_weeks, weekday, start_hour, anchor_date)
          VALUES ($1, 'studio', $2, $3, 2, 1, 10, '2026-03-16') RETURNING id",
@@ -484,7 +493,7 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
     .fetch_one(&db)
     .await
     .expect("subscription");
-    sqlx::query("INSERT INTO subscription_visits (subscription_id, visit_date, start_hour, payment_ref) VALUES ($1, '2026-03-16', 10, 'sub-charge-1')")
+    sqlx::query("INSERT INTO subscription_visits (subscription_id, visit_date, start_hour, payment_ref, payment_provider) VALUES ($1, '2026-03-16', 10, 'sub-charge-1', 'tosspayments_billing')")
         .bind(sub)
         .execute(&db)
         .await
@@ -504,148 +513,10 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_payment_card_in_use_cannot_switch_to_another_portone_store(db: PgPool) {
-    let app = common::app(db.clone());
-    let (owner, _) = enrolled_owner(&db).await;
-    save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
-    common::customer(&app, &db, "010-7100-0904").await; // with a saved PortOne card
-    let other = json!({ "store_id": "store-11111111-1111-1111-1111-111111111111", "api_secret": SECRET });
-    let code = |b: &Value| b["error"]["code"].as_str().map(str::to_owned);
-
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &owner, None, other.clone()).await;
-    assert_eq!(
-        (st, code(&body).as_deref()),
-        (StatusCode::CONFLICT, Some("gateway_account_changed")),
-        "lookups and refunds would go to the other store: {body}"
-    );
-    sqlx::query("UPDATE payment_methods SET deleted_at = now()")
-        .execute(&db)
-        .await
-        .expect("card deleted");
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &owner, None, other).await;
-    assert_eq!(st, StatusCode::OK, "nothing left on the old store: {body}");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn an_env_portone_store_lets_the_card_go_only_when_it_is_the_same_store(db: PgPool) {
-    let with_env = |store: &str| {
-        let mut cfg = test_config();
-        cfg.portone = api::config::PortOne {
-            api_secret: Some(SECRET.into()),
-            store_id: Some(store.into()),
-            ..Default::default()
-        };
-        api::routes::router(api::build_state(db.clone(), cfg).expect("state"))
-    };
-    let app = with_env("store-env");
-    let (owner, _) = enrolled_owner(&db).await;
-    save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
-    common::customer(&app, &db, "010-7100-0905").await; // with a saved PortOne card on the card's store
-
-    let (st, body) = common::call_owner(&app, "DELETE", PORTONE, &owner, None, Value::Null).await;
-    assert_eq!(
-        (st, body["error"]["code"].as_str()),
-        (StatusCode::CONFLICT, Some("gateway_in_use")),
-        "the env store is another store: {body}"
-    );
-    let same = with_env("store-00000000-0000-0000-0000-000000000000");
-    let (st, body) = common::call_owner(&same, "DELETE", PORTONE, &owner, None, Value::Null).await;
-    assert_eq!(st, StatusCode::OK, "the env copy is the same store: {body}");
-}
-
-/// Saves the PortOne card with these channel keys as the owner (the card must be unlocked first if already saved).
-async fn save_channels(app: &Router, token: &str, channels: Value) {
-    let body = json!({ "store_id": "store-00000000-0000-0000-0000-000000000000", "api_secret": SECRET, "channel_keys": channels });
-    let (st, body) = common::call_owner(app, "PUT", PORTONE, token, Some(prev_code().as_str()), body).await;
-    assert_eq!(st, StatusCode::OK, "{body}");
-}
-
-fn method_codes(body: &Value) -> Vec<&str> {
-    body.as_array().unwrap().iter().map(|m| m["code"].as_str().unwrap()).collect()
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn customers_see_only_methods_that_have_a_channel_key(db: PgPool) {
-    let app = common::prod_app(db.clone(), "http://127.0.0.1:9");
-    let (token, _) = enrolled_owner(&db).await;
-    save_channels(&app, &token, json!({ "card": CHANNEL, "kakaopay": CHANNEL })).await;
-    let (st, body) = common::call(&app, "GET", "/v1/payments/methods", None, None).await;
-    assert_eq!(st, StatusCode::OK);
-    assert_eq!(method_codes(&body), ["card", "kakaopay"]);
-
-    let dev = common::app(db.clone());
-    let (_, all) = common::call(&dev, "GET", "/v1/payments/methods", None, None).await;
-    assert_eq!(all.as_array().unwrap().len(), 10, "dev mode keeps every method open");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn admin_list_says_which_methods_have_a_key(db: PgPool) {
-    let app = common::prod_app(db.clone(), "http://127.0.0.1:9");
-    let (token, _) = enrolled_owner(&db).await;
-    save_channels(&app, &token, json!({ "card": CHANNEL })).await;
-    let (admin, _) = staff_token(&db, api::auth::Role::StaffAdmin).await;
-    let (st, body) = common::call(&app, "GET", "/v1/admin/payment-methods", Some(&admin), None).await;
-    assert_eq!(st, StatusCode::OK);
-    let configured = |code: &str| body.as_array().unwrap().iter().find(|m| m["code"] == code).unwrap()["configured"].clone();
-    assert_eq!((configured("card"), configured("kakaopay")), (json!(true), json!(false)));
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn billing_uses_its_own_channel_or_the_legacy_card_key(db: PgPool) {
-    let app = common::prod_app(db.clone(), "http://127.0.0.1:9");
-    let (token, _) = enrolled_owner(&db).await;
-    save_channels(&app, &token, json!({ "card": CHANNEL })).await;
-    let dev = common::app(db.clone());
-    let c = common::customer(&dev, &db, "010-7100-0002").await;
-    let (_, setup) = common::call(&app, "GET", "/v1/me/payment-methods/setup", Some(&c.token), None).await;
-    assert_eq!(setup["enabled"], true, "an install saved before the billing slot keeps billing on its card key");
-    assert_eq!(setup["channels"]["card"], CHANNEL);
-
-    assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
-    save_channels(
-        &app,
-        &token,
-        json!({ "card": CHANNEL, "card_billing": BILLING_CHANNEL, "identity": IDENTITY_CHANNEL, "cash_receipt": CHANNEL }),
-    )
-    .await;
-    let (_, setup) = common::call(&app, "GET", "/v1/me/payment-methods/setup", Some(&c.token), None).await;
-    assert_eq!(setup["enabled"], true);
-    assert_eq!(setup["channels"]["card"], BILLING_CHANNEL, "the app reads billing under card");
-    assert_eq!(setup["channels"]["identity"], IDENTITY_CHANNEL);
-    assert!(setup["channels"].get("cash_receipt").is_none(), "server-only channels are not sent to the app");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn saving_one_channel_slot_keeps_the_others(db: PgPool) {
-    let app = common::app(db.clone());
-    let (token, _) = enrolled_owner(&db).await;
-    save_channels(&app, &token, json!({ "card": CHANNEL, "identity": IDENTITY_CHANNEL })).await;
-    assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
-    save_channels(&app, &token, json!({ "payco": CHANNEL })).await;
-
-    let (st, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &token, None, Value::Null).await;
-    assert_eq!(st, StatusCode::OK);
-    let slots = portone_card(&all)["fields"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|f| f["name"] == "channel_keys")
-        .unwrap()["preview"]
-        .clone();
-    assert_eq!(
-        slots,
-        json!({ "card": "••••", "identity": "••••", "payco": "••••" }),
-        "earlier slots survive a later save"
-    );
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn first_portone_save_is_owner_only(db: PgPool) {
+async fn first_toss_save_is_owner_only(db: PgPool) {
     let app = common::app(db.clone());
     let (admin, _) = staff_token(&db, api::auth::Role::StaffAdmin).await;
-    let (st, body) = common::call_owner(&app, "PUT", PORTONE, &admin, Some(&code_now()), keys(SECRET)).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(&code_now()), keys(SECRET)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "a non-owner admin cannot point checkout at a merchant: {body}");
 }
 

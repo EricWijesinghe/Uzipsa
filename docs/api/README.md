@@ -138,7 +138,6 @@ Bookings, quotes, checkout, chat, notifications, consents and account deletion.
 | PATCH | `/v1/me` | Update name and preferences | bearer: customer |  |
 | DELETE | `/v1/me` | Delete the account (soft delete, personal data purged) | bearer: customer |  |
 | POST | `/v1/me/phone` | Bind a verified phone number | bearer: customer |  |
-| POST | `/v1/me/identity` | Identity verification | bearer: customer |  |
 | GET | `/v1/me/addresses` | Saved addresses | bearer: customer |  |
 | POST | `/v1/me/addresses` | Save an address | bearer: customer |  |
 | PUT | `/v1/me/addresses/{id}` | Update a saved address | bearer: customer |  |
@@ -178,10 +177,6 @@ Bookings, quotes, checkout, chat, notifications, consents and account deletion.
 | GET | `/v1/bookings/{id}/cancel-preview` | Fee and refund if the booking were cancelled now | bearer: customer |  |
 | PUT | `/v1/bookings/{id}/household` | Update the household profile for a booking | bearer: customer |  |
 | POST | `/v1/bookings/{id}/cases` | Customer opens a case on a booking | bearer: customer |  |
-| PUT | `/v1/checkouts/{id}/cash-receipt` | Request a cash receipt for a paid checkout | bearer: customer |  |
-| GET | `/v1/receipt-options` | Receipt types available to the customer | bearer: customer |  |
-| GET | `/v1/me/identity/setup` | Identity verification setup for the app | bearer: customer |  |
-| POST | `/v1/me/identity/session` | Start an identity verification session | bearer: customer |  |
 | PUT | `/v1/checkouts/{id}/tax-invoice` | Request a tax invoice for a paid checkout | bearer: customer |  |
 | GET | `/v1/me/points` | Points balance, expiring points and recent ledger entries | bearer: customer |  |
 | GET | `/v1/me/points/ledger` | Points ledger, newest first, one page at a time | bearer: customer | paged |
@@ -350,8 +345,6 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | GET | `/v1/admin/cases/{id}` | Case detail | bearer: staff |  |
 | PUT | `/v1/admin/cases/{id}` | Update case status and notes | bearer: staff |  |
 | POST | `/v1/admin/cases/{id}/reassign` | Reassign a no-show booking to another partner | bearer: staff |  |
-| GET | `/v1/admin/finance/cash-receipts` | List cash receipts | bearer: staff |  |
-| POST | `/v1/admin/finance/cash-receipts/{id}/reissue` | Reissue a cash receipt | bearer: staff |  |
 | GET | `/v1/admin/config` | Read app configuration (owner) | bearer: staff |  |
 | PUT | `/v1/admin/config` | Update app configuration (owner) | bearer: staff |  |
 | GET | `/v1/admin/finance/export/vat` | Export VAT summary (CSV) | bearer: staff |  |
@@ -431,7 +424,6 @@ Payment and Apple notifications. Authenticated by the provider's signature, not 
 
 | Method | Path | Summary | Auth | Flags |
 |---|---|---|---|---|
-| POST | `/v1/webhooks/portone` | PortOne payment notifications (signature verified) | signature |  |
 | POST | `/v1/webhooks/toss` | Toss Payments notifications (signature verified) | signature |  |
 | POST | `/v1/auth/apple/notifications` | Sign in with Apple server-to-server notifications (JWS verified against Apple's keys; replays acknowledged once) | signature |  |
 | POST | `/v1/webhooks/tosspayments` | Toss Payments payment-window notifications (HMAC checked when set; the server re-reads the payment by orderId) | signature |  |

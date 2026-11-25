@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 // Manual book images for the 2nd edition: rebranding, the domain move, store build, server settings,
-// business hours, the Toss payouts switch and the PortOne slot clear (chapters 11, 13, 17, 28).
+// business hours and the Toss payouts switch (chapters 13, 17, 28).
 // Excluded from normal runs (tag `manual_screenshots`); see scripts/manual/shots.sh.
 @Tags(['manual_screenshots'])
 library;
@@ -12,10 +12,8 @@ import 'package:console/host_job.dart';
 import 'package:console/main.dart';
 import 'package:console/screens/brand_preview.dart';
 import 'package:console/screens/host_controls.dart';
-import 'package:console/screens/setup.dart';
 import 'package:console/screens/setup_business.dart';
 import 'package:console/screens/setup_domain.dart';
-import 'package:console/screens/setup_guides.dart';
 import 'package:console/screens/setup_operator.dart';
 import 'package:console/screens/setup_store_build.dart';
 import 'package:console/state.dart';
@@ -37,8 +35,6 @@ const _color = Color(0xFF1E6FD9);
 /// A short page for the brand dialogs, so the print is not mostly grey backdrop.
 const _dialogView = ShotDevice('dialog', 1600, 1300, 2);
 
-String _in(Duration d) => DateTime.now().add(d).toUtc().toIso8601String();
-
 Json _named() => {
   ...sampleBusiness(),
   'name_en': 'Malkkeum Cleaning',
@@ -53,11 +49,6 @@ Json _checklist() => {
     {'host': _old, 'since': '2026-11-20T00:00:00Z'},
   ],
   'checklist': [
-    {
-      'id': 'portone_webhook',
-      'value': 'https://$_new/v1/webhooks/portone',
-      'done': true,
-    },
     {
       'id': 'toss_payments_webhook',
       'value': 'https://$_new/v1/webhooks/tosspayments',
@@ -187,57 +178,7 @@ Widget _business(TestEnv env, Json initial) =>
 BuildContext _ctx(WidgetTester tester) =>
     tester.element(find.byType(BusinessCard));
 
-/// A saved PortOne card, unlocked, with channel keys in four slots.
-Json _savedPortone() => setupCard(
-  'portone',
-  [
-    field('store_id', 'text', required: true, set: true, preview: 'store-••••'),
-    field('api_secret', 'secret', required: true, set: true, preview: '••••'),
-    field('webhook_secret', 'secret', set: true, preview: '••••'),
-    field(
-      'channel_keys',
-      'map',
-      set: true,
-      preview: {
-        for (final k in ['card', 'card_billing', 'kakaopay', 'identity'])
-          k: 'channel-key-••••',
-      },
-    ),
-    field('cash_receipts', 'toggle'),
-  ],
-  configured: true,
-  unlockUntil: _in(const Duration(minutes: 4)),
-);
-
 final _shots = <ManualShot>[
-  // 11 PortOne: one slot cleared to move KakaoPay to Toss Payments
-  ManualShot(
-    'console-setup-portone-clear-slot',
-    device: cardView,
-    build: (env) => cardHost(
-      env,
-      IntegrationCard(
-        card: _savedPortone(),
-        onChanged: () {},
-        webhookUrl: webhookUrl,
-        tossWebhookUrl: tossPayoutWebhookUrl,
-        tossPaymentsWebhookUrl: tossPaymentsWebhookUrl,
-      ),
-    ),
-    act: (tester, t) async {
-      await tester.tap(find.byType(ExpansionTile).first);
-      await shotSettle(tester);
-      final kakao = find.widgetWithText(
-        TextField,
-        slotLabels['kakaopay']!.of(t.localeName),
-      );
-      await scrollTo(tester, kakao, alignment: 0.3);
-      await tester.tap(
-        find.descendant(of: kakao, matching: find.byType(IconButton)),
-      );
-      await shotSettle(tester);
-    },
-  ),
   // 13 Partner payouts: the owner switch at the bottom of Setup
   ManualShot(
     'console-setup-payout-switch',

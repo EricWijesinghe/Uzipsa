@@ -20,8 +20,8 @@ class PayChannel {
   );
 }
 
-/// The hosted pages this app opens; servers leave a gateway out for apps that do not name it (v1.5.1: PortOne only).
-const appGateways = {'gateways': 'portone,tosspayments'};
+/// The hosted pages this app opens: Toss Payments only. Servers leave a gateway out for apps that do not name it.
+const appGateways = {'gateways': 'tosspayments'};
 
 Future<List<PayChannel>> fetchPayChannels(ApiClient api) async {
   final list = await api.get('/payments/methods', query: appGateways) as List;
@@ -35,41 +35,34 @@ class CheckoutIntent {
     required this.amount,
     required this.orderName,
     required this.method,
-    required this.storeId,
     required this.channelKey,
-    this.cashReceipts = false,
-    this.gateway = 'portone',
+    this.gateway = 'tosspayments',
   });
 
   final String id;
   final int amount;
   final String orderName;
   final String method;
-  final String storeId;
 
-  /// The key the hosted page starts its SDK with: the PortOne channel key, or the Toss client key.
+  /// The Toss client key the hosted page starts its SDK with.
   final String channelKey;
 
-  /// Gateway the checkout is pinned to: `portone` or `tosspayments`. Picks the hosted page.
+  /// Gateway the checkout is pinned to. Only `tosspayments` has a hosted page in this app.
   final String gateway;
 
   bool get isToss => gateway == 'tosspayments';
 
-  /// The hosted page has what it needs: Toss runs on its client key alone, PortOne also needs the store.
-  bool get payable => channelKey.isNotEmpty && (isToss || storeId.isNotEmpty);
-
-  /// Server has 현금영수증 switched on; receipt options are shown only then.
-  final bool cashReceipts;
+  /// The hosted page has what it needs: a Toss checkout and its client key. Toss issues cash receipts in its own
+  /// window, so the app asks for none.
+  bool get payable => isToss && channelKey.isNotEmpty;
 
   factory CheckoutIntent.fromJson(Json j) => CheckoutIntent(
     id: j['id'] as String,
     amount: (j['amount'] as num).toInt(),
     orderName: j['order_name'] as String? ?? '',
     method: j['method'] as String,
-    storeId: j['store_id'] as String? ?? '',
     channelKey: j['channel_key'] as String? ?? '',
-    cashReceipts: j['cash_receipts'] == true,
-    gateway: j['gateway'] as String? ?? 'portone',
+    gateway: j['gateway'] as String? ?? '',
   );
 }
 

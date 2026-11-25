@@ -210,7 +210,7 @@ void main() {
       expect(
         find.text(koT.apPayManageTitle),
         findsNothing,
-        reason: 'nothing to register without PortOne',
+        reason: 'nothing to register without Toss card saving',
       );
       await unmount(tester);
     },
@@ -230,8 +230,8 @@ void main() {
       expect(find.text(koT.accountLoginPhone), findsOneWidget);
       expect(
         find.text(koT.change),
-        findsOneWidget,
-        reason: 'phone change link',
+        findsNothing,
+        reason: 'no identity check page behind the phone row any more',
       );
       await tester.scrollUntilVisible(
         find.text(koT.deleteAccount),

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 use crate::{db::DbSettings, integrations::S3Config, providers::fcm::ServiceAccount};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{collections::HashMap, env, net::SocketAddr, path::PathBuf};
 
 const MIN_SECRET_BYTES: usize = 32;
@@ -39,7 +38,6 @@ pub struct Config {
     pub kakao_admin_key: Option<String>,
     pub google_client_ids: Vec<String>,
     pub apple_client_ids: Vec<String>,
-    pub portone: PortOne,
     /// Solapi SMS + KakaoTalk AlimTalk. None: no SMS outside dev mode (503 provider_not_configured).
     pub solapi: Option<SolapiConfig>,
     /// Firebase service account for FCM HTTP v1 push. None: no push outside dev mode.
@@ -56,7 +54,7 @@ pub struct Config {
     pub max_threads_per_day: u32,
     /// Checkout reconciler period (seconds).
     pub reconcile_interval_secs: u64,
-    /// Minimum seconds between attempts at the daily PortOne payment diff (a failed day retries after this).
+    /// Minimum seconds between attempts at the daily Toss Payments diff (a failed day retries after this).
     pub payment_diff_interval_secs: u64,
     /// SHA-256 of the Android app signing certificate(s) (Play App Signing key). Empty: no assetlinks.json.
     pub android_cert_sha256: Vec<String>,
@@ -89,19 +87,6 @@ pub struct SolapiConfig {
     pub pf_id: Option<String>,
     /// Event kind (e.g. `booking.status`) -> approved AlimTalk template id.
     pub templates: HashMap<String, String>,
-}
-
-/// PortOne V2 (payments, identity verification, webhooks). All optional until a real account exists.
-#[derive(Clone, Debug, Default)]
-pub struct PortOne {
-    pub api_secret: Option<String>,
-    /// Standard Webhooks secret, `whsec_<base64>`.
-    pub webhook_secret: Option<String>,
-    pub store_id: Option<String>,
-    /// Payment method code -> PortOne channel key.
-    pub channel_keys: HashMap<String, String>,
-    /// 현금영수증 issuing and cancelling. Off by default until verified in the PortOne sandbox.
-    pub cash_receipts: bool,
 }
 
 /// Sign in with Apple private key (.p8) and the ids Apple's client secret is built from.
@@ -206,29 +191,6 @@ fn list(key: &str) -> Vec<String> {
     opt(key)
         .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
         .unwrap_or_default()
-}
-
-fn portone() -> Result<PortOne, ConfigError> {
-    let webhook_secret = opt("PORTONE_WEBHOOK_SECRET");
-    if let Some(w) = &webhook_secret {
-        let raw = w
-            .strip_prefix("whsec_")
-            .ok_or_else(|| ConfigError::Invalid("PORTONE_WEBHOOK_SECRET", "must start with whsec_".into()))?;
-        STANDARD
-            .decode(raw)
-            .map_err(|e| ConfigError::Invalid("PORTONE_WEBHOOK_SECRET", e.to_string()))?;
-    }
-    let channel_keys = match opt("PORTONE_CHANNEL_KEYS") {
-        Some(j) => serde_json::from_str(&j).map_err(|e| ConfigError::Invalid("PORTONE_CHANNEL_KEYS", e.to_string()))?,
-        None => HashMap::new(),
-    };
-    Ok(PortOne {
-        api_secret: opt("PORTONE_API_SECRET"),
-        webhook_secret,
-        store_id: opt("PORTONE_STORE_ID"),
-        channel_keys,
-        cash_receipts: flag("PORTONE_CASH_RECEIPTS"),
-    })
 }
 
 fn solapi() -> Result<Option<SolapiConfig>, ConfigError> {
@@ -370,7 +332,6 @@ impl Config {
             kakao_admin_key: opt("KAKAO_ADMIN_KEY"),
             google_client_ids: list("GOOGLE_CLIENT_IDS"),
             apple_client_ids: list("APPLE_CLIENT_IDS"),
-            portone: portone()?,
             solapi: solapi()?,
             fcm: fcm_account()?,
             trusted_proxy: flag("TRUSTED_PROXY"),

@@ -36,7 +36,7 @@ Dahae is a home-cleaning app that connects you only with professionals who passe
 · Cleaning points, coupons and friend-referral rewards
 
 ■ Easy sign-in
-PASS identity verification in Korea; Kakao, Naver, Google and Apple sign-in
+Kakao, Naver, Google and Apple sign-in
 
 ■ Easy payment
 Credit and debit cards, Kakao Pay, Naver Pay, Toss Pay, PAYCO, Samsung Pay, Apple Pay, bank transfer, virtual account and phone billing.
@@ -87,7 +87,7 @@ First release. Accept jobs, send quotes, manage your schedule and payouts in one
 ```
 This is a home-cleaning marketplace for Korea. Customers book cleaning visits; partner
 cleaners use the separate partner app. Physical services are paid through Korean payment
-gateways (PortOne or Toss Payments), so In-App Purchase does not apply (Guideline 3.1.3(e)).
+gateway (Toss Payments), so In-App Purchase does not apply (Guideline 3.1.3(e)).
 Sign in with Apple is offered next to the other social logins.
 Demo login: phone <demo number>, code <6-digit code> (set in the console under Setup → Store review demo account). Partner app: Sign in with Google, review account <review Google email> / <password> (an approved partner).
 Account deletion: More → Account → Delete account.

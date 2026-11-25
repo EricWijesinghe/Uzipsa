@@ -31,10 +31,9 @@
 
 - [ ] **Business profile**: service name, main colour, logo, business details, support number (chapter 10).
 - [ ] **Payment methods**: only contracted methods are on (chapter 10).
-- [ ] At least one of **Payments (PortOne)** / **Payments (Toss Payments)**: keys saved, **Connected** on **[Check API key]** (chapters 11, 12).
+- [ ] **Payments (Toss Payments)**: keys saved, **Connected** on **[Check API key]** (chapter 12).
 - [ ] The webhook address is entered on the screen of each gateway you use (chapters 11, 12).
 - [ ] **Payment methods**: each switched-on row shows the gateway you expect (**Gateway: …**) (chapter 10, 10.9).
-- [ ] If you use identity checks (PASS): the PortOne **Identity verification** channel key is saved, and identity sign-in works in the app (chapter 11, 11.12).
 - [ ] **Partner payouts**: manual transfer or Toss payouts chosen (chapter 13).
 - [ ] **SMS & KakaoTalk (Solapi)**: **Connected**, sender number approved, AlimTalk templates approved (chapter 14).
 - [ ] The social sign-in cards you use (Kakao, Naver, Google, Apple) are filled, and you signed in from the app yourself (chapter 15).
@@ -99,7 +98,7 @@
 - [ ] In **[Staff]**, accounts of people who left are **[Deactivate]**d (chapter 20).
 - [ ] No unhandled requests in **[Account deletion and data requests]** (chapter 23).
 - [ ] No test payments or refunds are left over (chapter 21).
-- [ ] Check this month's charges from the gateways (PortOne, Toss Payments) and Solapi. Amounts follow each company's price list.
+- [ ] Check this month's charges from the gateways (Toss Payments) and Solapi. Amounts follow each company's price list.
 
 ## 31.5 Yearly, or at renewal time
 

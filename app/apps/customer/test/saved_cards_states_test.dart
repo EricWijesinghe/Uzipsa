@@ -13,7 +13,7 @@ import 'package:test_support/test_support.dart';
 import 'support/customer_host.dart';
 import 'support/customer_routes.dart';
 
-/// PortOne configured for card and kakaopay, so the saved-card section appears.
+/// Toss configured to save cards, so the saved-card section appears.
 FakeApi _api({
   required FutureOr<Object?> Function(ApiCall call)? channels,
   List<Json>? methods,
@@ -30,8 +30,7 @@ FakeApi _api({
   }
   fake.reply('GET', '/me/payment-methods/setup', {
     'enabled': true,
-    'gateway': 'portone',
-    'store_id': 'store-1',
+    'gateway': 'tosspayments',
     'channels': {'card': 'ch-card', 'kakaopay': 'ch-kp'},
     'issue_id': 'iss-1',
   });
@@ -94,7 +93,7 @@ void main() {
   );
 
   testWidgets(
-    'no saved cards shows the empty message and no registration tiles without PortOne',
+    'no saved cards shows the empty message and no registration tiles without Toss card saving',
     (tester) async {
       setViewport(tester, phoneSize);
       final fake = FakeApi()

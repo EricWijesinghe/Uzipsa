@@ -35,7 +35,7 @@ use uuid::Uuid;
 const PASS_MINUTES: i64 = 5;
 const PASS_EVERY: StdDuration = StdDuration::from_secs(PASS_MINUTES as u64 * 60);
 const DUE_BATCH: i64 = 200;
-/// What a dev lookup reports as captured for its mock ids; PortOne itself reports the real amount.
+/// What a dev lookup reports as captured for its mock ids; the gateway itself reports the real amount.
 const DEV_LOOKUP_TOTAL: i64 = 1;
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -75,7 +75,7 @@ pub enum Failure {
     Full,
     /// The slot filled after the charge went through: the charge is refunded, then retried like `Full`.
     FullRefunded,
-    /// PortOne captured another amount than today's price. Refunded and retried; not a card problem either.
+    /// The gateway captured another amount than today's price. Refunded and retried; not a card problem either.
     Repriced,
     Blocked,
     /// The gateway reports CANCELLED for a charge the engine refunded itself after its booking step failed (a deadlock,
@@ -314,7 +314,7 @@ impl Charge<'_> {
     }
 }
 
-/// The PortOne payment id for one try. Stable per visit and attempt count, so a retry reuses it and PortOne cannot charge twice.
+/// The gateway payment id for one try. Stable per visit and attempt count, so a retry reuses it and the gateway cannot charge twice.
 fn charge_ref(visit: Uuid, attempts: i32) -> String {
     format!("subvisit-{visit}-{attempts}")
 }
@@ -340,7 +340,7 @@ fn settle(r: Result<String, ProviderError>) -> Settled {
     }
 }
 
-/// What PortOne's answer for a stored payment id means. `expected` is the price today.
+/// What the gateway's answer for a stored payment id means. `expected` is the price today.
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
     Book,
@@ -542,7 +542,7 @@ async fn finalize(s: &AppState, c: &Charge<'_>, provider: &str, paid: Option<(&s
 }
 
 /// One transaction: lock the subscription, take the slot, insert the paid booking and its payment, then commit.
-/// No row lock is held across the PortOne call; the lock is taken only after money has moved.
+/// No row lock is held across the gateway call; the lock is taken only after money has moved.
 async fn book_visit(s: &AppState, c: &Charge<'_>, provider: &str, paid: Option<(&str, &str)>) -> ApiResult<Attempt> {
     let id = Uuid::now_v7();
     let mut tx = s.db.begin().await?;
@@ -737,7 +737,7 @@ async fn expire(s: &AppState) -> ApiResult<usize> {
 }
 
 /// Visits whose charge id is still stored and that will not be booked (day come, or skipped or cancelled meanwhile):
-/// PortOne is asked once per pass. A capture is refunded, a failure or an unknown id clears the id, an open answer waits.
+/// The gateway is asked once per pass. A capture is refunded, a failure or an unknown id clears the id, an open answer waits.
 async fn settle_open_charges(s: &AppState) -> ApiResult<()> {
     // Asked where the charge was sent (NULL: before Toss, so PortOne), not where the card is now.
     let open: Vec<(Uuid, String, String)> = sqlx::query_as(&format!(

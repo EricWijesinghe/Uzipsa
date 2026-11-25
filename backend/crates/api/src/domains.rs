@@ -294,7 +294,6 @@ pub fn checklist_items(cur: &str, aliases: &[Alias]) -> Vec<(&'static str, Strin
     let keep = old.iter().map(|h| h.to_string()).chain([format!("www.{cur}")]).collect::<Vec<_>>().join(", ");
     let store = format!("{base}/privacy.html\n{base}/delete-account.html");
     vec![
-        ("portone_webhook", format!("{base}/v1/webhooks/portone")),
         ("toss_payments_webhook", format!("{base}/v1/webhooks/tosspayments")),
         ("toss_payouts_webhook", format!("{base}/v1/webhooks/toss")),
         ("pg_site_url", base.clone()),
@@ -473,7 +472,6 @@ mod tests {
             since: t(1),
         }];
         let items: BTreeMap<_, _> = checklist_items("new.co.kr", &aliases).into_iter().collect();
-        assert_eq!(items["portone_webhook"], "https://new.co.kr/v1/webhooks/portone");
         assert_eq!(items["toss_payments_webhook"], "https://new.co.kr/v1/webhooks/tosspayments");
         assert_eq!(items["toss_payouts_webhook"], "https://new.co.kr/v1/webhooks/toss");
         assert_eq!(items["naver_callback"], "https://new.co.kr/auth/naver/callback");
@@ -481,7 +479,7 @@ mod tests {
         assert_eq!(items["dns_keep_old"], "old.co.kr, www.new.co.kr");
         assert_eq!(items["apple_notifications"], "https://new.co.kr/v1/auth/apple/notifications");
         assert!(items["app_store_urls"].starts_with("https://new.co.kr/\n"), "support URL first");
-        assert_eq!(items.len(), 18);
+        assert_eq!(items.len(), 17);
     }
 
     #[test]

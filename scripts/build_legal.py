@@ -125,7 +125,6 @@ PRIVACY = f"""
       <tr><td>고객 회원가입</td><td>휴대전화번호, 이름(선택), 소셜 로그인 식별자(카카오·네이버·구글·애플), 이메일(소셜 제공 시)</td><td>앱 입력, 소셜 로그인</td></tr>
       <tr><td>예약·서비스 제공</td><td>주소(도로명주소 검색 결과 포함), 집 크기·구조 정보, 방문 메모, 청소 전후 사진, 상담 내용</td><td>앱 입력</td></tr>
       <tr><td>결제</td><td>결제 수단 종류, 결제 승인 정보, 가상계좌 입금 정보, 자동결제 키(카드번호는 결제대행사가 처리하며 회사는 저장하지 않음)</td><td>결제대행사</td></tr>
-      <tr><td>본인인증(선택)</td><td>이름, 생년월일, 연계정보(CI는 해시값으로만 저장)</td><td>본인인증기관</td></tr>
       <tr><td>동의 기록</td><td>약관·방침 버전, 동의 또는 철회 여부와 일시, 마케팅 수신 동의 여부</td><td>앱 입력</td></tr>
       <tr><td>파트너(청소 전문가)</td><td>이름, 휴대전화번호, 활동 지역, 정산 계좌(암호화 저장), 팀원 정보</td><td>파트너 앱 입력</td></tr>
       <tr><td>자동 수집</td><td>푸시 알림 토큰, 기기 종류, 접속 IP, 접속 기록, 언어 설정, 오류 보고(앱 버전·오류 내용, 전화번호·이메일 제거 후 14일 보관)</td><td>서비스 이용 과정</td></tr>
@@ -148,7 +147,6 @@ PRIVACY = f"""
       <tr><td>배정된 청소 파트너</td><td>방문 서비스 수행</td><td>예약 정보, 주소, 이름(일부 가림), 방문 메모</td><td>작업 완료 후 30일</td></tr></table>
     <h2>5. 처리 위탁</h2>
     <table><tr><th>수탁자</th><th>위탁 업무</th><th>처리 장소</th><th>이용 여부</th></tr>
-      <tr><td>PortOne 및 각 결제대행사</td><td>결제 처리, 자동결제 키 관리, 본인인증</td><td>국내</td>{status("uses_portone")}</tr>
       <tr><td>토스페이먼츠</td><td>결제 처리, 자동결제 키 관리</td><td>국내</td>{status("uses_toss")}</tr>
       <tr><td>Solapi</td><td>문자 메시지·카카오 알림톡 발송</td><td>국내</td>{status("uses_solapi")}</tr>
       <tr><td>도로명주소 개발자센터(행정안전부, 주소 검색 API)</td><td>주소 검색</td><td>국내</td>{status("uses_juso")}</tr>
@@ -263,10 +261,11 @@ def self_test():
     assert "data-fill" not in page and "data-bizcheck" not in page, "no JavaScript placeholders"
     assert "다해" not in page, "no built-in brand name in the served text"
     privacy = page_html("privacy.html", "t", "d", PRIVACY)
-    for field in ("uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
+    for field in ("uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
                   "upload_orphan_days", "privacy_email"):
         assert "seller-info?field=" + field + '"' in privacy, field
     assert "Anthropic" not in privacy and "AI 상담" not in privacy, "this edition has no AI chat"
+    assert "PortOne" not in privacy and "본인인증" not in privacy, "this edition pays through Toss Payments only"
 
 
 if __name__ == "__main__":

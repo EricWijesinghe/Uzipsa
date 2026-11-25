@@ -11,7 +11,6 @@ import 'package:console/screens/host_controls.dart';
 import 'package:console/screens/setup.dart';
 import 'package:console/screens/setup_app_links.dart';
 import 'package:console/screens/setup_business.dart';
-import 'package:console/screens/setup_guides.dart';
 import 'package:console/screens/setup_pay_methods.dart';
 import 'package:console/screens/setup_review.dart';
 import 'package:core/core.dart';
@@ -60,7 +59,6 @@ Widget _card(TestEnv env, Json card) => cardHost(
   IntegrationCard(
     card: card,
     onChanged: () {},
-    webhookUrl: webhookUrl,
     tossWebhookUrl: tossPayoutWebhookUrl,
     tossPaymentsWebhookUrl: tossPaymentsWebhookUrl,
   ),
@@ -266,23 +264,6 @@ final _shots = <ManualShot>[
     build: (env) => cardHost(env, const PayMethodsCard()),
     act: _expand,
   ),
-  // 11 PortOne
-  _cardShot('console-setup-portone', () => _fresh('portone')),
-  _cardShot(
-    'console-setup-portone-channels',
-    () => _fresh('portone'),
-    act: (tester, t) => scrollTo(
-      tester,
-      find.text(slotLabels['card']!.of(t.localeName)),
-      alignment: 0.15,
-    ),
-  ),
-  _cardShot(
-    'console-setup-portone-webhook',
-    () => _fresh('portone'),
-    act: (tester, t) =>
-        scrollTo(tester, find.text(t.cSetupWebhook), alignment: 0.2),
-  ),
   // 12 Toss Payments
   _cardShot('console-setup-toss', () => _fresh('tosspayments')),
   _cardShot(
@@ -306,11 +287,10 @@ final _shots = <ManualShot>[
     api: (f) => f.reply('GET', '/admin/setup', {
       ...freshSetup(),
       'payment_gateways': [
-        {'code': 'portone', 'mode': null},
         {'code': 'tosspayments', 'mode': 'test'},
       ],
-      'payment_gateway': 'portone',
-      'payment_gateway_mode': null,
+      'payment_gateway': 'tosspayments',
+      'payment_gateway_mode': 'test',
     }),
     act: (tester, t) async {
       await openSection(tester, t.cSetup);

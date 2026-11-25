@@ -107,7 +107,6 @@ Solapi 콘솔이나 카카오 채널 관리자 센터에서 템플릿을 등록�
 
 > **주의** 지금 콘솔 카드에는 템플릿 칸이 **booking.status**, **booking.completed**, **booking.reschedule_confirmed** 세 개만 보여요. 이 중 서버가 받는 이름은 **booking.completed** 하나예요. 나머지 두 칸에 값을 넣으면 **입력값을 확인해 주세요** 가 나오고 저장되지 않아요. 그 두 칸은 비워 두세요. 위 표의 다른 템플릿 ID(`booking.confirmed`, `partner.assigned`, `booking.reminder`, `booking.cancelled` 등)는 지금 콘솔에서 넣을 수 없어요. 개발자에게 넣어 달라고 요청하세요 (**확인 필요**). 한 번 저장된 이름은 그 뒤로 카드에 칸으로 보여요.
 
-> **참고** 템플릿 칸 아래에 "이 결제수단의 채널 키를 PortOne 콘솔에서 복사하세요" 라는 안내가 보여요. 이 카드와 관계없는 문구예요. 무시하세요.
 
 ### 4단계: 실제로 받아 보기
 

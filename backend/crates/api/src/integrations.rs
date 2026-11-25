@@ -9,11 +9,10 @@
 //! Saving swaps the live keys in [`crate::providers::Providers`] without a restart.
 
 use crate::{
-    config::{AppleSignInKey, Config, PortOne, SolapiConfig},
+    config::{AppleSignInKey, Config, SolapiConfig},
     crypto,
     providers::{Gateway, fcm::ServiceAccount},
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
@@ -32,8 +31,7 @@ pub struct Integrations {
     pub apple_client_ids: Vec<String>,
     /// Sign in with Apple key: code exchange at sign-in and token revocation on deletion. Optional.
     pub apple_signin: Option<AppleSignInKey>,
-    pub portone: PortOne,
-    /// Toss Payments (direct). Console-only; while `active` it takes new payments next to PortOne (see `gateway_for`).
+    /// Toss Payments, the only payment gateway. Console-only; while `active` it takes new payments (see `gateway_for`).
     pub toss_payments: Option<TossPayments>,
     pub solapi: Option<SolapiConfig>,
     pub fcm: Option<ServiceAccount>,
@@ -57,7 +55,7 @@ pub struct TossPayments {
     pub billing: Option<(String, String)>,
     /// 보안 키 (64 hex): webhook signatures.
     pub security_key: Option<String>,
-    /// 사용 (unset: on with live keys, off with test keys): Toss takes new payments next to PortOne. Off stops only new Toss checkouts and new
+    /// 사용 (unset: on with live keys, off with test keys): Toss takes new payments. Off stops only new Toss checkouts and new
     /// saved cards; webhooks, confirms, refunds and saved-card charges keep running.
     pub active: bool,
 }
@@ -79,9 +77,6 @@ pub struct PayoutSettings {
 
 /// Env switch that must be on before Toss payouts can be enabled from the console.
 pub const TOSS_ENV: &str = "TOSS_PAYOUTS_ENABLED";
-/// PortOne ids as the console issues them: store ids and channel keys carry these prefixes.
-const PORTONE_STORE_PREFIX: &str = "store-";
-const PORTONE_CHANNEL_PREFIX: &str = "channel-key-";
 /// Toss secret key prefixes. Only these two kinds can pass the connection test that unlocks Toss payouts.
 const TEST_SECRET_PREFIX: &str = "test_sk_";
 const LIVE_SECRET_PREFIX: &str = "live_sk_";
@@ -184,7 +179,6 @@ impl Integrations {
             google_client_ids: c.google_client_ids.clone(),
             apple_client_ids: c.apple_client_ids.clone(),
             apple_signin: c.apple_signin.clone(),
-            portone: c.portone.clone(),
             toss_payments: None,
             solapi: c.solapi.clone(),
             fcm: c.fcm.clone(),
@@ -195,37 +189,27 @@ impl Integrations {
         }
     }
 
-    /// PortOne takes payments: API secret and store id (env or console).
-    fn portone_ready(&self) -> bool {
-        self.has(Section::Portone)
-    }
-
     /// The Toss card while it takes new payments: saved, valid, 사용 on (by default only with live keys).
     pub fn toss_offered(&self) -> Option<&TossPayments> {
         self.toss_payments.as_ref().filter(|t| t.active)
     }
 
-    /// Where a new one-off payment with `method` goes: PortOne when it has that method's channel key, else Toss
-    /// when offered. None: no gateway serves the method, so it is not shown.
+    /// Where a new one-off payment with `method` goes: Toss while offered (its window serves every catalogue
+    /// method). None: no gateway serves it, so it is not shown.
     pub fn gateway_for(&self, method: &str) -> Option<Gateway> {
-        if self.portone_ready() && crate::routes::payments::channel_key(&self.portone.channel_keys, method).is_some() {
-            return Some(Gateway::Portone);
-        }
-        self.toss_offered().map(|_| Gateway::TossPayments)
+        let known = crate::routes::payments::METHODS.iter().any(|m| m.0 == method);
+        self.toss_offered().filter(|_| known).map(|_| Gateway::TossPayments)
     }
 
-    /// Where a new saved card goes: PortOne when it can save cards, else Toss when offered with its 자동결제 pair.
+    /// Where a new saved card goes: Toss while offered with its 자동결제 pair.
     pub fn billing_gateway(&self) -> Option<Gateway> {
-        if crate::providers::portone::billing_ready(&self.portone) {
-            return Some(Gateway::Portone);
-        }
         self.toss_offered().filter(|t| t.billing.is_some()).map(|_| Gateway::TossPayments)
     }
 
-    /// Gateways a new payment can reach with the `enabled` methods, PortOne first.
+    /// Gateways a new payment can reach with the `enabled` methods.
     pub fn payment_gateways(&self, enabled: &[String]) -> Vec<Gateway> {
         let billing = self.billing_gateway();
-        [Gateway::Portone, Gateway::TossPayments]
+        [Gateway::TossPayments]
             .into_iter()
             .filter(|g| billing == Some(*g) || enabled.iter().any(|m| self.gateway_for(m) == Some(*g)))
             .collect()
@@ -234,7 +218,6 @@ impl Integrations {
     /// Whether the env (not the console) already provides this section.
     pub fn has(&self, s: Section) -> bool {
         match s {
-            Section::Portone => self.portone.api_secret.is_some() && self.portone.store_id.is_some(),
             Section::TossPayments => self.toss_payments.is_some(),
             Section::Solapi => self.solapi.is_some(),
             Section::Push => self.fcm.is_some(),
@@ -279,7 +262,6 @@ const fn f(name: &'static str, kind: Kind, required: bool) -> Field {
 /// One card in the setup wizard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
-    Portone,
     TossPayments,
     Solapi,
     Push,
@@ -293,8 +275,7 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 11] = [
-        Self::Portone,
+    pub const ALL: [Section; 10] = [
         Self::TossPayments,
         Self::Solapi,
         Self::Push,
@@ -309,7 +290,6 @@ impl Section {
 
     pub fn code(self) -> &'static str {
         match self {
-            Self::Portone => "portone",
             Self::TossPayments => crate::providers::TOSS,
             Self::Solapi => "solapi",
             Self::Push => "push",
@@ -329,7 +309,6 @@ impl Section {
 
     pub fn fields(self) -> &'static [Field] {
         match self {
-            Self::Portone => &PORTONE_FIELDS,
             Self::TossPayments => &TOSS_PAYMENTS_FIELDS,
             Self::Solapi => &SOLAPI_FIELDS,
             Self::Push => &PUSH_FIELDS,
@@ -344,13 +323,6 @@ impl Section {
     }
 }
 
-const PORTONE_FIELDS: [Field; 5] = [
-    f("store_id", Kind::Text, true),
-    f("api_secret", Kind::Secret, true),
-    f("webhook_secret", Kind::Secret, false),
-    f("channel_keys", Kind::Map, false),
-    f("cash_receipts", Kind::Toggle, false),
-];
 const TOSS_PAYMENTS_FIELDS: [Field; 6] = [
     f("client_key", Kind::Text, true),
     f("secret_key", Kind::Secret, true),
@@ -443,24 +415,6 @@ fn string_map(v: &Map<String, Value>, k: &str) -> Result<HashMap<String, String>
 
 fn digits(s: &str) -> String {
     s.chars().filter(char::is_ascii_digit).collect()
-}
-
-/// Channel slots the PortOne card takes: every checkout method, plus billing, identity and cash receipts.
-fn known_channel_slot(k: &str) -> bool {
-    matches!(k, "card_billing" | "identity" | "cash_receipt") || crate::routes::payments::METHODS.iter().any(|m| m.0 == k)
-}
-
-/// PortOne's secret format is not documented here, so only values that cannot be a key are refused.
-fn check_api_secret(s: &str) -> Result<(), Invalid> {
-    if s.chars().any(char::is_whitespace) || !(16..=200).contains(&s.chars().count()) {
-        return Err(Invalid("invalid_api_secret"));
-    }
-    Ok(())
-}
-
-fn check_webhook_secret(s: &str) -> Result<(), Invalid> {
-    let raw = s.strip_prefix("whsec_").ok_or(Invalid("invalid_webhook_secret"))?;
-    STANDARD.decode(raw).map(|_| ()).map_err(|_| Invalid("invalid_webhook_secret"))
 }
 
 /// Backup targets are public object stores; refuse loopback/private/link-local hosts so a saved
@@ -619,48 +573,10 @@ fn service_account(v: &Map<String, Value>) -> Result<ServiceAccount, Invalid> {
     Ok(acc)
 }
 
-/// True when the env, not the saved card, supplies this field. The card shows such a field as set.
-pub fn env_provides(base: &Integrations, section: Section, field: &str) -> bool {
-    match (section, field) {
-        (Section::Portone, "webhook_secret") => base.portone.webhook_secret.is_some(),
-        (Section::Portone, "channel_keys") => !base.portone.channel_keys.is_empty(),
-        _ => false,
-    }
-}
-
 /// Overlays one console section onto `base`. Fails when a value is missing or malformed.
 pub fn apply(base: &Integrations, section: Section, v: &Map<String, Value>) -> Result<Integrations, Invalid> {
     let mut out = base.clone();
     match section {
-        Section::Portone => {
-            let webhook_secret = text(v, "webhook_secret");
-            if let Some(w) = &webhook_secret {
-                check_webhook_secret(w)?;
-            }
-            let store_id = required(v, "store_id")?;
-            if !store_id.starts_with(PORTONE_STORE_PREFIX) {
-                return Err(Invalid("invalid_store_id"));
-            }
-            let section_keys = string_map(v, "channel_keys")?;
-            if section_keys.keys().any(|k| !known_channel_slot(k)) {
-                return Err(Invalid("unknown_channel_key"));
-            }
-            if section_keys.values().any(|k| !k.starts_with(PORTONE_CHANNEL_PREFIX)) {
-                return Err(Invalid("invalid_channel_key"));
-            }
-            // Keys the card does not set (env-provided) stay; the card's own keys win.
-            let mut channel_keys = base.portone.channel_keys.clone();
-            channel_keys.extend(section_keys);
-            let api_secret = required(v, "api_secret")?;
-            check_api_secret(&api_secret)?;
-            out.portone = PortOne {
-                api_secret: Some(api_secret),
-                webhook_secret: webhook_secret.or_else(|| base.portone.webhook_secret.clone()),
-                store_id: Some(store_id),
-                channel_keys,
-                cash_receipts: toggle(v, "cash_receipts")?.unwrap_or(base.portone.cash_receipts),
-            };
-        }
         Section::Solapi => {
             let sender = digits(&required(v, "sender")?);
             if !(8..=12).contains(&sender.len()) {
@@ -751,7 +667,7 @@ fn merge_map(current: Option<&Value>, incoming: &Value) -> Option<Value> {
     (!out.is_empty()).then_some(Value::Object(out))
 }
 
-/// A map field as an object: a JSON object, or the same object as text (how the wizard sends channel slots).
+/// A map field as an object: a JSON object, or the same object as text (how the wizard sends template ids).
 fn map_entries(v: &Value) -> Option<Map<String, Value>> {
     match v {
         Value::Object(o) => Some(o.clone()),
@@ -763,8 +679,8 @@ fn map_entries(v: &Value) -> Option<Map<String, Value>> {
 
 const MASK: &str = "••••";
 
-/// What the wizard shows for a saved value. Secrets and map values (channel keys, template ids) show only the mask,
-/// so they cannot be read back. Identifiers and switches (store id, toss mode, sender) show in full, so the owner can
+/// What the wizard shows for a saved value. Secrets and map values (template ids) show only the mask,
+/// so they cannot be read back. Identifiers and switches (client key, toss mode, sender) show in full, so the owner can
 /// check which account is connected.
 pub fn preview(kind: Kind, v: &Value) -> Value {
     match kind {
@@ -788,13 +704,9 @@ pub fn preview(kind: Kind, v: &Value) -> Value {
     }
 }
 
-/// The value a toggle shows when nothing is saved: the env default for that switch.
-pub fn toggle_default(base: &Integrations, section: Section, name: &str) -> bool {
-    match (section, name) {
-        (Section::Portone, "cash_receipts") => base.portone.cash_receipts,
-        (Section::TossPayments, "active") => true,
-        _ => false,
-    }
+/// The value a toggle shows when nothing is saved.
+pub fn toggle_default(section: Section, name: &str) -> bool {
+    matches!((section, name), (Section::TossPayments, "active"))
 }
 
 /// Saved console values for one section, decrypted. Empty when nothing was saved.

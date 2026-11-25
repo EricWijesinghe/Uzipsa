@@ -9,7 +9,6 @@ import 'package:ui/ui.dart';
 
 import '../guest.dart';
 import '../state.dart';
-import 'account_identity.dart';
 import 'addresses.dart';
 import 'booking_flow.dart';
 import 'business_info.dart';
@@ -711,7 +710,10 @@ class ContentDetailScreen extends StatelessWidget {
     body: ListView(
       padding: const EdgeInsets.all(Space.gutter),
       children: [
-        KeepAllText(item.title(context.lang), style: context.text.headlineSmall),
+        KeepAllText(
+          item.title(context.lang),
+          style: context.text.headlineSmall,
+        ),
         if (noticeDateLabel(item).isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Space.xs),

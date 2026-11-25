@@ -5,7 +5,7 @@
 > **Before you start**
 > - An **admin** account (settlement buttons and the **[Finance]** menu are shown to admins only)
 > - Your phone's authenticator app (6-digit code) — needed for payouts, showing accounts and downloads
-> - Payments set up ([chapter 11](11-setup-portone.md) or [chapter 12](12-setup-toss-payments.md))
+> - Payments set up ([chapter 12](12-setup-toss-payments.md))
 > - Partner payouts set up ([chapter 13](13-setup-payout.md)) — manual transfer or Toss payouts
 > - For manual transfer: your company's banking app
 > - To download CSV files: the console opened in a web browser on a PC
@@ -31,7 +31,7 @@ The deposit rate is shown under the **[Quote formula]** tab. A new installation 
 
 ![Customer app checkout](../img/en/customer-checkout.png)
 
-- The payment methods offered (card, easy pay, bank transfer, virtual account) depend on your payment setup ([chapter 10](10-setup-business.md), [chapter 11](11-setup-portone.md)).
+- The payment methods offered (card, easy pay, bank transfer, virtual account) depend on your payment setup ([chapter 10](10-setup-business.md), [chapter 12](12-setup-toss-payments.md)).
 - With a **virtual account**, the customer app shows **Your deposit account is ready** with **Bank**, **Account number**, **Account holder**, **Amount** and the deadline. When the money arrives in time it is checked automatically and the booking is confirmed.
 - If confirmation is slow right after paying, the app shows **Checking your payment**. Tell the customer not to pay again. The booking appears once it is confirmed.
 
@@ -47,7 +47,7 @@ Refunds are made in two places:
 
 Good to know:
 
-1. Money goes back through the gateway the customer paid with (PortOne or Toss Payments). This stays true after you add a gateway or pause one, so never delete a gateway's setup card while its payments or saved cards remain ([chapter 12](12-setup-toss-payments.md)).
+1. Money goes back through the gateway the customer paid with (Toss Payments). This stays true after you pause it, so never delete a gateway's setup card while its payments or saved cards remain ([chapter 12](12-setup-toss-payments.md)).
 2. Cancelling a booking puts its partner settlement **On hold**.
 3. A full refund automatically cancels a tax invoice request that has not been exported yet. If it was already exported or issued on 홈택스, cancel it yourself on 홈택스 with an amended tax invoice. A partial refund leaves the request as it is.
 4. A cash receipt is cancelled automatically on a full refund. What to do on a partial refund is **to be confirmed** with your accountant.
@@ -296,7 +296,7 @@ The **Cash receipts** list shows receipts customers asked for. Each row shows th
 1. If a row shows **Failed**, click **[Reissue]**.
 
 > **Tip**
-> Cash receipts are issued only when the **Issue cash receipts** switch on the PortOne card is on. It starts off. Test in the PortOne sandbox before turning it on ([chapter 11](11-setup-portone.md)).
+> Customers request cash receipts in the Toss Payments window (bank transfer, virtual account); Toss Payments issues and cancels them. See them in the Toss Payments merchant admin.
 
 ## 21.6 Payment matching (System status)
 
@@ -304,7 +304,7 @@ Every day the system checks that your payment records match the gateway's. Probl
 
 - **Payments to check**: a payment went through but automatic handling failed. Check it in the gateway's dashboard and refund there if needed.
 - **Payment webhooks**: checking a gateway notification failed. Check the webhook secret on the payment setup card.
-- **Payments differ from the gateway (PortOne/Toss Payments)** alert: an amount differs, or a payment exists on one side only.
+- **Payments differ from the gateway (Toss Payments)** alert: an amount differs, or a payment exists on one side only.
 
 Details and alert settings are in [chapter 26](26-system-status-updates.md).
 
