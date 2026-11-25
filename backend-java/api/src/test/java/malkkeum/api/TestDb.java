@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * A migrated scratch database next to TEST_DATABASE_URL's (named {@code <db>_<suffix>}, created on first use), so DB
  * tests never touch the database the migrator test wipes. Empty when TEST_DATABASE_URL is not set.
  */
-public record TestDb(JdbcClient db, TransactionTemplate tx) {
+public record TestDb(JdbcClient db, TransactionTemplate tx, String url) {
     private static final Config.DbSettings SETTINGS = new Config.DbSettings(4, 30_000, 60_000, 500);
 
     public static Optional<TestDb> open(String suffix) throws Exception {
@@ -40,6 +40,6 @@ public record TestDb(JdbcClient db, TransactionTemplate tx) {
         Db.Target t = Db.target(scratch, SETTINGS);
         DriverManagerDataSource ds = new DriverManagerDataSource(t.jdbcUrl());
         ds.setConnectionProperties(t.props());
-        return Optional.of(new TestDb(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds))));
+        return Optional.of(new TestDb(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), scratch));
     }
 }

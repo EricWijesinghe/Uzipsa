@@ -1,0 +1,151 @@
+package malkkeum.api.security;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import malkkeum.api.App;
+import malkkeum.api.TestDb;
+import malkkeum.api.core.Config;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * The whole app on a real port, as if on Kubernetes: replay through the real handler mapping and filter order, and the
+ * client address staying the TCP peer whatever X-Forwarded-For says (TRUSTED_PROXY is off).
+ */
+class ReplayableAppTest {
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final AtomicInteger CALLS = new AtomicInteger();
+    private static ConfigurableApplicationContext ctx;
+    private static JdbcClient db;
+    private static Config cfg;
+    private static String base;
+
+    /** Test handlers, mounted on the running app's mapping. */
+    public static final class Routes {
+        @Replayable(nest = "/v1")
+        public ResponseEntity<String> book() { return json("{\"n\":" + CALLS.incrementAndGet() + "}"); }
+
+        @Replayable(nest = "/v1/admin")
+        public ResponseEntity<String> enqueue() { return json("{\"queued\":" + CALLS.incrementAndGet() + "}"); }
+
+        public ResponseEntity<String> peer(HttpServletRequest req) { return json("\"" + req.getRemoteAddr() + "\""); }
+
+        private static ResponseEntity<String> json(String body) { return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body); }
+    }
+
+    @BeforeAll
+    static void boot() throws Exception {
+        Optional<TestDb> t = TestDb.open("security");
+        assumeTrue(t.isPresent(), "TEST_DATABASE_URL not set");
+        db = t.get().db();
+        Map<String, String> env = new HashMap<>(SecurityDbTest.ENV);
+        env.put("DATABASE_URL", t.get().url());
+        cfg = Config.from(env::get);
+        SpringApplication app = new SpringApplication(App.class);
+        app.setDefaultProperties(Map.of("server.port", "0", "server.address", "127.0.0.1"));
+        app.addInitializers(c -> {
+            c.getBeanFactory().registerSingleton("config", cfg);
+            // What Spring Boot looks at to decide it runs on Kubernetes (CloudPlatform.KUBERNETES).
+            Map<String, Object> sys = new HashMap<>(System.getenv());
+            sys.put("KUBERNETES_SERVICE_HOST", "10.0.0.1");
+            sys.put("KUBERNETES_SERVICE_PORT", "443");
+            c.getEnvironment().getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                    new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, sys));
+        });
+        ctx = app.run();
+        RequestMappingHandlerMapping mapping = ctx.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
+        Routes routes = new Routes();
+        mount(mapping, routes, "/v1/bookings", RequestMethod.POST, Routes.class.getMethod("book"));
+        mount(mapping, routes, "/v1/admin/host/jobs", RequestMethod.POST, Routes.class.getMethod("enqueue"));
+        mount(mapping, routes, "/v1/peer", RequestMethod.GET, Routes.class.getMethod("peer", HttpServletRequest.class));
+        base = "http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port");
+    }
+
+    private static void mount(RequestMappingHandlerMapping m, Object handler, String path, RequestMethod method, Method h) {
+        m.registerMapping(RequestMappingInfo.paths(path).methods(method).options(m.getBuilderConfiguration()).build(), handler, h);
+    }
+
+    @AfterAll
+    static void stop() {
+        if (ctx != null) ctx.close();
+    }
+
+    private static HttpResponse<String> send(String method, String path, String key, String body, String auth) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).method(method, HttpRequest.BodyPublishers.ofString(body))
+                .header("content-type", "application/json").header("x-forwarded-for", "198.51.100.7");
+        if (key != null) b.header("idempotency-key", key);
+        if (auth != null) b.header("authorization", auth);
+        return HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static long rows(String scope, String key) {
+        return db.sql("SELECT count(*) FROM idempotency_keys WHERE scope = ? AND key = ?").params(scope, key).query(Long.class).single();
+    }
+
+    @Test
+    void replayableRouteStoresAndReplaysThroughTheRealMapping() throws Exception {
+        String key = "app-" + UUID.randomUUID();
+        HttpResponse<String> first = send("POST", "/v1/bookings", key, "{\"a\":1}", null);
+        assertEquals(200, first.statusCode(), first.body());
+        assertTrue(first.headers().firstValue("idempotent-replayed").isEmpty());
+        int ran = CALLS.get();
+        HttpResponse<String> again = send("POST", "/v1/bookings", key, "{\"a\":1}", null);
+        assertEquals(200, again.statusCode());
+        assertEquals("true", again.headers().firstValue("idempotent-replayed").orElse(null));
+        assertEquals(first.body(), again.body());
+        assertEquals(ran, CALLS.get(), "replayed, the handler did not run again");
+        HttpResponse<String> reused = send("POST", "/v1/bookings", key, "{\"a\":2}", null);
+        assertEquals(400, reused.statusCode());
+        assertTrue(reused.body().contains("\"idempotency_key_reused\""), reused.body());
+        assertEquals(1L, rows("anon:/bookings", key), "scoped below the /v1 nest, as Rust stores it");
+    }
+
+    @Test
+    void adminNestIsStrippedFromTheScope() throws Exception {
+        String key = "app-" + UUID.randomUUID();
+        UUID admin = UUID.randomUUID();
+        String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), admin, Auth.Role.STAFF_ADMIN);
+        assertEquals(200, send("POST", "/v1/admin/host/jobs", key, "{}", bearer).statusCode());
+        assertEquals(1L, rows("user:" + admin + ":/host/jobs", key));
+    }
+
+    @Test
+    void routesThatAreNotReplayableAreLeftAlone() throws Exception {
+        String key = "app-" + UUID.randomUUID();
+        HttpResponse<String> wrongMethod = send("POST", "/v1/peer", key, "{}", null);
+        assertEquals(405, wrongMethod.statusCode(), "method mismatch is not a lookup failure");
+        assertEquals(404, send("POST", "/v1/nowhere", key, "{}", null).statusCode());
+        assertEquals(0L, db.sql("SELECT count(*) FROM idempotency_keys WHERE key = ?").param(key).query(Long.class).single());
+    }
+
+    @Test
+    void forwardedForNeverReplacesThePeerOnACloudPlatform() throws Exception {
+        HttpResponse<String> res = send("GET", "/v1/peer", null, "", null);
+        assertEquals(200, res.statusCode(), res.body());
+        assertEquals("\"127.0.0.1\"", res.body());
+    }
+}

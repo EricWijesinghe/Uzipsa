@@ -1,0 +1,41 @@
+{
+  "rows": [
+    {
+      "request": {
+        "body": "{\"kind\":\"nope\",\"arg\":\"\"}",
+        "idempotency_key": "rust-golden-admin",
+        "method": "POST",
+        "nest": "/v1/admin",
+        "path": "/v1/admin/host/jobs",
+        "role": "staff_admin",
+        "user": "0190f3a2-7b1c-7cde-8f00-0000000000a1"
+      },
+      "row": {
+        "body": "{\"error\":{\"code\":\"unknown_job_kind\",\"request_id\":\"01a21327-5d0e-75e2-84e7-57861089ed30\"}}",
+        "key": "rust-golden-admin",
+        "request_hash": "5054fb8496f6e677ef84b13d56d0c90a1a8e12c242062e70fce35f73b9890815",
+        "scope": "user:0190f3a2-7b1c-7cde-8f00-0000000000a1:/host/jobs",
+        "status": 400
+      }
+    },
+    {
+      "request": {
+        "body": "{}",
+        "idempotency_key": "rust-golden-customer",
+        "method": "POST",
+        "nest": "/v1",
+        "path": "/v1/bookings",
+        "role": "customer",
+        "user": "0190f3a2-7b1c-7cde-8f00-0000000000c1"
+      },
+      "row": {
+        "body": "Failed to deserialize the JSON body into the target type: missing field `service_code` at line 1 column 2",
+        "key": "rust-golden-customer",
+        "request_hash": "7204813b88da3469d9b37525eab7411cea611dd13401dd13e609fb07d86ac348",
+        "scope": "user:0190f3a2-7b1c-7cde-8f00-0000000000c1:/bookings",
+        "status": 422
+      }
+    }
+  ],
+  "source": "idempotency_keys rows written by the Rust api server (idempotency.rs at the SYNCED_FROM commit) for the requests below, DATA_KEY = 07 x 32, JWT_SECRET = jwt-secret-for-tests-0000000000000000"
+}

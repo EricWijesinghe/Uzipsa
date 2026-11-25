@@ -14,7 +14,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
@@ -22,6 +22,8 @@ import malkkeum.api.core.Http;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.Sql;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.HttpMediaTypeException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
@@ -30,8 +32,8 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 
 /**
  * {@code Idempotency-Key} replay for {@link Replayable} POST handlers. A key is scoped to the caller (the verified user,
- * not one access token) and path, bound to a DATA_KEY HMAC of the request body, and replays the stored response for 24 h.
- * Only final answers are stored: a 5xx or an auth/rate refusal releases the key (and, as in Rust, its body is dropped).
+ * not one access token) and the path below the route's nest, bound to a DATA_KEY HMAC of the request body, and replays
+ * the stored response for 24 h. Only final answers are stored: a 5xx or an auth/rate refusal releases the key (and, as in Rust, its body is dropped).
  * rust: idempotency.rs.
  */
 public final class Idempotency extends OncePerRequestFilter {
@@ -44,13 +46,13 @@ public final class Idempotency extends OncePerRequestFilter {
 
     private final JdbcClient db;
     private final Config cfg;
-    private final Predicate<HttpServletRequest> replayable;
+    private final Function<HttpServletRequest, Optional<String>> nest;
 
-    /** {@code replayable} picks the routes (see {@link #annotated}); tests pass their own. */
-    public Idempotency(JdbcClient db, Config cfg, Predicate<HttpServletRequest> replayable) {
+    /** {@code nest} gives the nest prefix of the replayable route a request reaches, empty for any other (see {@link #annotated}). */
+    public Idempotency(JdbcClient db, Config cfg, Function<HttpServletRequest, Optional<String>> nest) {
         this.db = db;
         this.cfg = cfg;
-        this.replayable = replayable;
+        this.nest = nest;
     }
 
     /** The stored request fingerprint, keyed with DATA_KEY so a body holding a secret cannot be guessed offline from a dump. */
@@ -77,27 +79,40 @@ public final class Idempotency extends OncePerRequestFilter {
         return user.map(a -> "user:" + a.id()).orElseGet(() -> Codec.sha256Hex(authorization.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    /** True when the request routes to a handler method marked {@link Replayable}. */
-    public static Predicate<HttpServletRequest> annotated(Supplier<RequestMappingHandlerMapping> mapping) {
+    /** The {@link Replayable#nest} of the handler method the request routes to, empty when that method is not replayable. */
+    public static Function<HttpServletRequest, Optional<String>> annotated(Supplier<RequestMappingHandlerMapping> mapping) {
         return req -> {
+            HandlerExecutionChain chain;
             try {
-                HandlerExecutionChain chain = mapping.get().getHandler(req);
-                return chain != null && chain.getHandler() instanceof HandlerMethod hm && hm.hasMethodAnnotation(Replayable.class);
+                chain = mapping.get().getHandler(req);
+            } catch (HttpRequestMethodNotSupportedException | HttpMediaTypeException e) {
+                return Optional.empty(); // the dispatcher answers 405/415/406 without running any handler
             } catch (Exception e) {
-                return false; // no route or wrong method: not a replayable route
+                // Fail closed: a money POST never runs without its replay guard. ErrorEnvelope logs this and answers 500.
+                throw new IllegalStateException("replayable route lookup failed", e);
             }
+            return chain != null && chain.getHandler() instanceof HandlerMethod hm && hm.hasMethodAnnotation(Replayable.class)
+                    ? Optional.of(hm.getMethodAnnotation(Replayable.class).nest()) : Optional.empty();
         };
+    }
+
+    /** The request path below the route's nest, as axum's nest hands it to the replay layer (rust: parts.uri.path()). */
+    static String scopePath(String rawPath, String nest) {
+        if (!rawPath.startsWith(nest + "/")) throw new IllegalStateException("route " + rawPath + " is not under its nest " + nest);
+        return rawPath.substring(nest.length());
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String raw = req.getHeader(HEADER);
-        if (!"POST".equals(req.getMethod()) || raw == null || !replayable.test(req)) {
+        Optional<String> routeNest = "POST".equals(req.getMethod()) && raw != null ? nest.apply(req) : Optional.empty();
+        if (routeNest.isEmpty()) {
             chain.doFilter(req, res);
             return;
         }
+        String path = scopePath(req.getRequestURI(), routeNest.get());
         try {
-            run(req, res, chain, raw);
+            run(req, res, chain, raw, path);
         } catch (ApiError e) {
             if (res.isCommitted()) throw e;
             res.resetBuffer();
@@ -105,14 +120,14 @@ public final class Idempotency extends OncePerRequestFilter {
         }
     }
 
-    private void run(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String raw) throws ServletException, IOException {
+    private void run(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String raw, String path) throws ServletException, IOException {
         String key = validKey(raw).orElseThrow(() -> ApiError.badRequest("invalid_idempotency_key"));
         byte[] body = req.getInputStream().readNBytes(JSON_BODY_LIMIT + 1);
         if (body.length > JSON_BODY_LIMIT) {
             res.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE); // plain status; the envelope filter writes the body
             return;
         }
-        String scope = caller(req.getHeader("authorization")) + ":" + req.getRequestURI();
+        String scope = caller(req.getHeader("authorization")) + ":" + path;
         Optional<Done> done = db(() -> claim(scope, key, bodyHash(cfg.dataKey(), body)));
         if (done.isPresent()) {
             res.setStatus(done.get().status());

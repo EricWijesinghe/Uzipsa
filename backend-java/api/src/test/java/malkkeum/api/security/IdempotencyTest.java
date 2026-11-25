@@ -2,6 +2,7 @@ package malkkeum.api.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -10,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,6 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
 
 /** rust: idempotency.rs (claim, replay, release, scope, key rules) through the filter, on a scratch database. */
 class IdempotencyTest {
@@ -53,8 +56,10 @@ class IdempotencyTest {
         assertEquals(Optional.empty(), Idempotency.validKey("café"));
     }
 
-    private MockHttpServletResponse post(String key, String body, String auth) throws Exception {
-        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/v1/bookings");
+    private MockHttpServletResponse post(String key, String body, String auth) throws Exception { return post("/v1/bookings", "/v1", key, body, auth); }
+
+    private MockHttpServletResponse post(String path, String nest, String key, String body, String auth) throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", path);
         req.setContent(body.getBytes(StandardCharsets.UTF_8));
         if (key != null) req.addHeader("idempotency-key", key);
         if (auth != null) req.addHeader("authorization", auth);
@@ -69,7 +74,7 @@ class IdempotencyTest {
                 s.getOutputStream().write(("{\"n\":" + n + ",\"seen\":" + seen + "}").getBytes(StandardCharsets.UTF_8));
             }
         };
-        new Idempotency(db, cfg, r -> true).doFilter(req, res, new MockFilterChain(handler));
+        new Idempotency(db, cfg, r -> Optional.of(nest)).doFilter(req, res, new MockFilterChain(handler));
         return res;
     }
 
@@ -88,7 +93,7 @@ class IdempotencyTest {
         assertEquals(400, other.getStatus());
         assertTrue(other.getContentAsString().contains("\"idempotency_key_reused\""), other.getContentAsString());
         assertEquals(400, post("bad key", "{}", null).getStatus());
-        assertEquals("anon:/v1/bookings", db.sql("SELECT scope FROM idempotency_keys").query(String.class).single());
+        assertEquals("anon:/bookings", db.sql("SELECT scope FROM idempotency_keys").query(String.class).single());
     }
 
     @Test
@@ -106,7 +111,7 @@ class IdempotencyTest {
 
     @Test
     void inFlightKeyIs409AndScopeFollowsTheVerifiedUser() throws Exception {
-        db.sql("INSERT INTO idempotency_keys (scope, key, request_hash) VALUES ('anon:/v1/bookings', 'k3', ?)")
+        db.sql("INSERT INTO idempotency_keys (scope, key, request_hash) VALUES ('anon:/bookings', 'k3', ?)")
                 .param(Idempotency.bodyHash(cfg.dataKey(), Codec.utf8("{}"))).update();
         MockHttpServletResponse busy = post("k3", "{}", null);
         assertEquals(409, busy.getStatus());
@@ -115,10 +120,52 @@ class IdempotencyTest {
         String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), user, Auth.Role.CUSTOMER);
         post("k4", "{}", bearer);
         post("k5", "{}", "Bearer not-a-token");
-        assertEquals(1L, db.sql("SELECT count(*) FROM idempotency_keys WHERE scope = ?").param("user:" + user + ":/v1/bookings").query(Long.class).single());
+        assertEquals(1L, db.sql("SELECT count(*) FROM idempotency_keys WHERE scope = ?").param("user:" + user + ":/bookings").query(Long.class).single());
         assertEquals(1L, db.sql("SELECT count(*) FROM idempotency_keys WHERE scope = ?")
-                .param(Codec.sha256Hex(Codec.utf8("Bearer not-a-token")) + ":/v1/bookings").query(Long.class).single());
+                .param(Codec.sha256Hex(Codec.utf8("Bearer not-a-token")) + ":/bookings").query(Long.class).single());
         assertEquals(0, Idempotency.purge(db));
+    }
+
+    @Test
+    void scopeIsThePathBelowTheNestAsAxumStripsIt() throws Exception {
+        UUID admin = UUID.randomUUID();
+        String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), admin, Auth.Role.STAFF_ADMIN);
+        post("/v1/admin/host/jobs", "/v1/admin", "k7", "{}", bearer);
+        post("/v1/partner/jobs/0190f3a2-7b1c-7cde-8f00-112233445566/start", "/v1/partner", "k8", "{}", null);
+        assertEquals(List.of("anon:/jobs/0190f3a2-7b1c-7cde-8f00-112233445566/start", "user:" + admin + ":/host/jobs"),
+                db.sql("SELECT scope FROM idempotency_keys ORDER BY scope").query(String.class).list());
+        assertEquals("/bookings/a%2Fb/cancel", Idempotency.scopePath("/v1/bookings/a%2Fb/cancel", "/v1"), "raw path, as uri.path()");
+        assertThrows(IllegalStateException.class, () -> Idempotency.scopePath("/v1/bookings", "/v1/admin"));
+    }
+
+    @Test
+    void routeLookupFailureFailsClosed() {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/v1/bookings");
+        req.addHeader("idempotency-key", "k9");
+        Idempotency f = new Idempotency(db, cfg, Idempotency.annotated(() -> { throw new IllegalArgumentException("no parsed path"); }));
+        assertThrows(IllegalStateException.class, () -> f.doFilter(req, new MockHttpServletResponse(), new MockFilterChain()),
+                "never runs the handler unguarded; ErrorEnvelope turns this into a logged 500");
+    }
+
+    /** Rows the Rust server wrote (vectors/idempotency.json) replay here: same scope, same body hash, stored answer. */
+    @Test
+    void rustWrittenRowsReplay() throws Exception {
+        for (JsonNode v : Vectors.list(Vectors.load("idempotency").get("rows"))) {
+            JsonNode in = v.get("request");
+            JsonNode row = v.get("row");
+            assertEquals(row.get("request_hash").stringValue(), Idempotency.bodyHash(cfg.dataKey(), Codec.utf8(in.get("body").stringValue())));
+            db.sql("INSERT INTO idempotency_keys (scope, key, request_hash, status, body) VALUES (?, ?, ?, ?, ?)")
+                    .params(row.get("scope").stringValue(), row.get("key").stringValue(), row.get("request_hash").stringValue(),
+                            (short) row.get("status").intValue(), row.get("body").stringValue()).update();
+            Auth.Role role = Auth.Role.parse(in.get("role").stringValue()).orElseThrow();
+            String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), UUID.fromString(in.get("user").stringValue()), role);
+            MockHttpServletResponse res = post(in.get("path").stringValue(), in.get("nest").stringValue(),
+                    in.get("idempotency_key").stringValue(), in.get("body").stringValue(), bearer);
+            assertEquals(row.get("status").intValue(), res.getStatus());
+            assertEquals(row.get("body").stringValue(), res.getContentAsString());
+            assertEquals("true", res.getHeader("idempotent-replayed"));
+        }
+        assertEquals(0, calls.get(), "every Rust answer replayed, no handler ran");
     }
 
     @Test
