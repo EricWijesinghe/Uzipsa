@@ -162,6 +162,30 @@ class PublicPagesTest {
         assertEquals(List.of(), Domains.aliasesOf(null));
     }
 
+    private static Object row(String current, String... aliases) {
+        StringBuilder a = new StringBuilder();
+        for (String h : aliases) a.append(a.isEmpty() ? "" : ",").append("{\"host\":\"").append(h).append("\",\"since\":\"2026-01-01T00:00:00Z\"}");
+        return j("{" + (current == null ? "" : "\"current\":\"" + current + "\",") + "\"aliases\":[" + a + "]}");
+    }
+
+    @Test
+    void formerDomainsAreTheAliasesAfterTheMoveToTheBaseHost() {
+        assertEquals("shop.co.kr", Domains.baseHost("https://Shop.co.kr"));
+        assertEquals("shop.co.kr", Domains.baseHost("https://shop.co.kr:8443/x"));
+        assertNull(Domains.baseHost("http://127.0.0.1:8080"));
+        assertNull(Domains.baseHost("http://localhost:8080"));
+        assertNull(Domains.baseHost("not a url"));
+        assertEquals(List.of(), Domains.formerHosts(null, "a.co.kr", null), "first record");
+        assertEquals(List.of("old.co.kr"), Domains.formerHosts(row("a.co.kr", "old.co.kr"), "a.co.kr", null), "same host changes nothing");
+        assertEquals(List.of("a.co.kr"), Domains.formerHosts(row("a.co.kr"), "b.co.kr", null), "a move keeps the old one");
+        assertEquals(List.of("a.co.kr"), Domains.formerHosts(row("a.co.kr", "a.co.kr"), "b.co.kr", null), "once");
+        assertEquals(List.of("b.co.kr"), Domains.formerHosts(row("b.co.kr", "a.co.kr"), "a.co.kr", null), "moving back drops it as an alias");
+        assertEquals(List.of(), Domains.formerHosts(row("b.co.kr", "a.co.kr"), "a.co.kr", "b.co.kr"), "the failed host never becomes one");
+        assertEquals(List.of("a.co.kr", "b.co.kr"), Domains.formerHosts(row("b.co.kr", "a.co.kr"), "c.co.kr", "x.co.kr"));
+        assertEquals(List.of("old.co.kr"), Domains.formerHosts(row(null, "old.co.kr", "a.co.kr"), "a.co.kr", null), "no current: the host stops being an alias");
+        assertEquals(List.of(), Domains.formerHosts(j("{\"current\":1}"), "a.co.kr", null), "an unreadable row counts as empty");
+    }
+
     @Test
     void paymentFlowsAndGatewaysAnAppOpens() {
         assertEquals("billing", PaymentRoutes.flow("card", true));

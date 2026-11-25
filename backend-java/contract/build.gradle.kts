@@ -16,6 +16,8 @@ tasks.test {
     listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
+    // The former-domain cases send their own Host header, which the JDK client refuses by default.
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
     // A server is external state: never serve a cached result.
     outputs.upToDateWhen { false }
 }

@@ -50,7 +50,8 @@ CONTRACT_BASE_URL=http://127.0.0.1:18080 ./gradlew :contract:test               
 CONTRACT_BASE_URL=http://127.0.0.1:18080 CONTRACT_REFERENCE_URL=http://127.0.0.1:18081 ./gradlew :contract:test   # + parity diff
 ```
 
-For `ParityTest`, start both servers with the same `DATA_KEY`, `JWT_SECRET`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS`.
+For `ParityTest`, start both servers with the same `DATA_KEY`, `JWT_SECRET`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS`,
+and a high `RATE_GENERAL_PER_MIN` (the suite sends a few hundred requests a minute).
 The phase 0 cases want each server on its own freshly migrated database; the public-surface cases want both on one
 seeded database (Rust startup + `api demo load` + content and settings). `CONTRACT_ADMIN_TOKEN` (a staff-admin bearer
 signed with the shared `JWT_SECRET`) adds the admin-only `/v1/openapi.json` case. Build the jar with

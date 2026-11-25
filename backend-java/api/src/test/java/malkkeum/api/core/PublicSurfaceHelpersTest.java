@@ -103,27 +103,87 @@ class PublicSurfaceHelpersTest {
         assertFalse(Body.jsonContentType("application/jsonx"));
     }
 
+    private static final String ANSWERS = "\"cleaning_type\":\"standard\",\"luggage\":\"empty\",\"building\":\"apartment\","
+            + "\"layout\":\"two_rooms\",\"duplex\":false,\"bathrooms\":2,\"balconies\":1,\"elevator\":false,\"floor_3_or_higher\":true";
+
+    /** As the estimate handler reads its body: parse, bind the flattened answers, then the trailing check. */
     private static int status(String contentType, String body) {
         org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest("POST", "/x");
         if (contentType != null) req.addHeader("content-type", contentType);
         req.setContent(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         try {
-            Body.json(req);
+            Body.Parsed p = Body.struct(req, malkkeum.domain.quote.Quote.QuoteAnswers.class, "visit_date", "start_hour", "service_code");
+            Body.bind(p.node(), malkkeum.domain.quote.Quote.QuoteAnswers.class);
+            p.end();
             return 200;
         } catch (ResponseStatusException e) {
             return e.getStatusCode().value();
         }
     }
 
+    private static int answers(String more) { return status("application/json", "{" + ANSWERS + more + "}"); }
+
     @Test
     void jsonBodyRejectionsUseAxumStatuses() {
-        assertEquals(200, status("application/json", "{\"a\":1}"));
+        assertEquals(200, answers(""));
         assertEquals(415, status(null, "{}"));
         assertEquals(415, status("text/plain", "{}"));
         assertEquals(400, status("application/json", "{"));
         assertEquals(400, status("application/json", ""));
-        assertEquals(400, status("application/json", "{} x"));
-        assertEquals(422, status("application/json", "{\"a\":1,\"a\":2}"), "serde: duplicate field");
+        assertEquals(400, status("application/json", " \n"));
+        assertEquals(422, status("application/json", "[]"), "serde: a struct is not a sequence");
+        assertEquals(422, status("application/json", "["), "serde names the type before it reads the sequence");
+        assertEquals(422, status("application/json", "1"));
+        assertEquals(400, status("application/json", "\uFEFF{" + ANSWERS + "}"), "no byte order mark");
         assertEquals(413, status("application/json", "1".repeat(Body.JSON_BODY_LIMIT + 1)));
+    }
+
+    @Test
+    void onlyAStructsOwnFieldMayNotRepeat() {
+        assertEquals(422, answers(",\"bathrooms\":2"), "serde: duplicate field");
+        assertEquals(422, answers(",\"service_code\":\"a\",\"service_code\":\"a\""), "an outer field too");
+        assertEquals(422, answers(",\"ac_addons\":[{\"unit\":\"wall\",\"unit\":\"wall\",\"count\":1}]"), "a field of each element");
+        assertEquals(200, answers(",\"zz\":1,\"zz\":2"), "flatten keeps unknown keys, last wins");
+        assertEquals(200, answers(",\"zz\":{\"a\":1,\"a\":2}"));
+        assertEquals(200, answers(",\"ac_addons\":[{\"unit\":\"wall\",\"count\":1,\"x\":1,\"x\":2}]"));
+    }
+
+    @Test
+    void textAfterTheValueIsASyntaxErrorOnceTheValueIsBuilt() {
+        for (String tail : List.of(" x", " {}", " 1", " []", "{}", "}")) assertEquals(400, status("application/json", "{" + ANSWERS + "}" + tail), tail);
+        assertEquals(200, status("application/json", "{" + ANSWERS + "} \r\n\t"));
+        assertEquals(422, status("application/json", "{\"bathrooms\":1} {}"), "the missing fields are found first");
+    }
+
+    @Test
+    void serdeJsonLimitsAreSyntaxErrorsEvenInIgnoredFields() {
+        String deep127 = "[".repeat(126) + "]".repeat(126);
+        assertEquals(200, answers(",\"zz\":" + deep127), "127 levels with the body itself");
+        assertEquals(400, answers(",\"zz\":[" + deep127 + "]"), "the 128th level");
+        assertEquals(400, answers(",\"zz\":1e400"));
+        assertEquals(400, answers(",\"zz\":-1e400"));
+        assertEquals(400, answers(",\"zz\":1" + "0".repeat(400)), "an integer past f64");
+        assertEquals(200, answers(",\"zz\":1e-400"), "underflow is zero");
+        assertEquals(400, answers(",\"zz\":\"\\ud800\""), "lone surrogate escape");
+        assertEquals(400, answers(",\"zz\":\"\\udc00\\ud800\""));
+        assertEquals(200, answers(",\"zz\":\"\\ud83d\\ude00\""), "a pair is fine");
+        assertEquals(400, answers(",\"\\ud800\":1"), "in a key too");
+        assertEquals(400, status("application/json", "{" + ANSWERS + ",\"zz\":\"\u0001\"}"), "raw control character");
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest("POST", "/x");
+        req.addHeader("content-type", "application/json");
+        req.setContent(new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xED, (byte) 0xA0, (byte) 0x80, '"', '}'});
+        assertEquals(400, assertThrows(ResponseStatusException.class, () -> Body.struct(req, Object.class)).getStatusCode().value(),
+                "an encoded surrogate is not UTF-8");
+    }
+
+    @Test
+    void negativeZeroIsAFloatAndNullIsNoList() {
+        assertEquals(422, status("application/json", "{" + ANSWERS.replace("\"bathrooms\":2", "\"bathrooms\":-0") + "}"));
+        assertTrue(Body.integer("-0", java.math.BigInteger.ZERO).isDouble());
+        assertTrue(Body.integer("0", java.math.BigInteger.ZERO).isIntegralNumber());
+        assertTrue(Body.integer("18446744073709551615", new java.math.BigInteger("18446744073709551615")).isIntegralNumber(), "u64::MAX");
+        assertTrue(Body.integer("-9223372036854775809", new java.math.BigInteger("-9223372036854775809")).isDouble(), "below i64 is f64");
+        assertEquals(422, answers(",\"ac_addons\":null"));
+        assertEquals(200, answers(",\"home_type\":null"));
     }
 }

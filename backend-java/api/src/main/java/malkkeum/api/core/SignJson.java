@@ -19,10 +19,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Signs upload paths in every JSON response on the way out: the body is re-read as serde_json::Value, every
  * {@code /files/<name>} under a photo key becomes a signed URL, and the value is written back (keys sorted, as
- * serde_json writes a Value). A body that is not valid JSON passes through unchanged. rust: routes/uploads.rs::sign_json.
+ * serde_json writes a Value). A body that is not valid JSON passes through unchanged. Only a response declared
+ * {@code application/json} when the handler starts writing is held, up to {@link #MAX_JSON_BYTES}; any other type
+ * streams straight through. rust: routes/uploads.rs::sign_json.
  */
 public final class SignJson extends OncePerRequestFilter {
-    private static final int MAX_JSON_BYTES = 16 * 1024 * 1024;
+    static final int MAX_JSON_BYTES = 16 * 1024 * 1024;
 
     private final Config cfg;
 
@@ -30,23 +32,25 @@ public final class SignJson extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
-        Buffered out = new Buffered(res);
+        Held out = new Held(res);
         chain.doFilter(req, out);
-        byte[] body = out.bytes();
-        String type = res.getContentType();
-        if (type == null || !type.startsWith("application/json") || body.length == 0) {
-            out.release(body);
+        if (!out.json()) {
+            out.passDeclared();
             return;
         }
-        if (body.length > MAX_JSON_BYTES) {
+        if (out.overflow) {
             res.resetBuffer();
             Http.write(res, 500, ApiError.internal("response too large to sign", null).body(RequestId.current()));
             return;
         }
+        byte[] body = out.bytes();
         Object value;
         try {
-            value = SerdeJson.parse(new String(body, StandardCharsets.UTF_8));
+            value = body.length == 0 ? null : SerdeJson.parse(new String(body, StandardCharsets.UTF_8));
         } catch (IllegalArgumentException e) {
+            value = null;
+        }
+        if (value == null) {
             out.release(body);
             return;
         }
@@ -54,15 +58,39 @@ public final class SignJson extends OncePerRequestFilter {
         out.release(SerdeJson.bytes(Uploads.signUrls(value, cfg.dataKey(), cfg.publicBaseUrl(), base, Instant.now().getEpochSecond())));
     }
 
-    /** Holds everything the handler writes until the filter decides what goes out. */
-    private static final class Buffered extends HttpServletResponseWrapper {
+    /**
+     * Decides once, when the handler first asks for the body stream (or flushes, or finishes): a JSON response is held
+     * for signing, anything else goes to the real response as it is written. Content-Length is kept back until then,
+     * since signing changes the length.
+     */
+    static final class Held extends HttpServletResponseWrapper {
+        private enum Mode { UNDECIDED, HOLD, PASS }
+
+        private Mode mode = Mode.UNDECIDED;
         private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        private boolean overflow;
         private ServletOutputStream stream;
         private PrintWriter writer;
         /** What the inner layers declared; kept for a HEAD answer, whose body never reaches this wrapper. */
         private long declared = -1;
 
-        Buffered(HttpServletResponse res) { super(res); }
+        Held(HttpServletResponse res) { super(res); }
+
+        private Mode decide() {
+            if (mode == Mode.UNDECIDED) {
+                String type = getContentType();
+                mode = type != null && type.startsWith("application/json") ? Mode.HOLD : Mode.PASS;
+                if (mode == Mode.PASS) passDeclared();
+            }
+            return mode;
+        }
+
+        boolean json() { return decide() == Mode.HOLD; }
+
+        void passDeclared() {
+            if (declared >= 0 && !getResponse().isCommitted()) ((HttpServletResponse) getResponse()).setContentLengthLong(declared);
+            declared = -1;
+        }
 
         byte[] bytes() {
             if (writer != null) writer.flush();
@@ -80,12 +108,23 @@ public final class SignJson extends OncePerRequestFilter {
             res.getOutputStream().write(body);
         }
 
+        private void hold(byte[] b, int off, int len) {
+            if (overflow) return;
+            if (buf.size() + (long) len > MAX_JSON_BYTES) {
+                overflow = true;
+                buf.reset(); // never holds more than the cap
+                return;
+            }
+            buf.write(b, off, len);
+        }
+
         @Override
-        public ServletOutputStream getOutputStream() {
+        public ServletOutputStream getOutputStream() throws IOException {
+            if (decide() == Mode.PASS) return super.getOutputStream();
             if (stream == null) {
                 stream = new ServletOutputStream() {
-                    @Override public void write(int b) { buf.write(b); }
-                    @Override public void write(byte[] b, int off, int len) { buf.write(b, off, len); }
+                    @Override public void write(int b) { hold(new byte[] {(byte) b}, 0, 1); }
+                    @Override public void write(byte[] b, int off, int len) { hold(b, off, len); }
                     @Override public boolean isReady() { return true; }
                     @Override public void setWriteListener(WriteListener l) { throw new UnsupportedOperationException(); }
                 };
@@ -94,28 +133,38 @@ public final class SignJson extends OncePerRequestFilter {
         }
 
         @Override
-        public PrintWriter getWriter() {
+        public PrintWriter getWriter() throws IOException {
+            if (decide() == Mode.PASS) return super.getWriter();
             if (writer == null) writer = new PrintWriter(new OutputStreamWriter(getOutputStream(), StandardCharsets.UTF_8));
             return writer;
         }
 
-        @Override public void setContentLength(int len) { declared = len; }
-        @Override public void setContentLengthLong(long len) { declared = len; }
+        private boolean holdsLength() { return mode != Mode.PASS; }
+
+        @Override public void setContentLength(int len) { setContentLengthLong(len); }
+        @Override public void setContentLengthLong(long len) {
+            if (holdsLength()) declared = len;
+            else super.setContentLengthLong(len);
+        }
         @Override public void setHeader(String name, String value) {
-            if (name.equalsIgnoreCase("content-length")) declared = Long.parseLong(value);
+            if (holdsLength() && name.equalsIgnoreCase("content-length")) declared = Long.parseLong(value);
             else super.setHeader(name, value);
         }
         @Override public void addHeader(String name, String value) {
-            if (name.equalsIgnoreCase("content-length")) declared = Long.parseLong(value);
+            if (holdsLength() && name.equalsIgnoreCase("content-length")) declared = Long.parseLong(value);
             else super.addHeader(name, value);
         }
-        @Override public void flushBuffer() {}
+        @Override public void flushBuffer() throws IOException {
+            if (decide() == Mode.PASS) super.flushBuffer();
+        }
         @Override public void resetBuffer() {
             buf.reset();
+            overflow = false;
             super.resetBuffer();
         }
         @Override public void reset() {
             buf.reset();
+            overflow = false;
             super.reset();
         }
     }

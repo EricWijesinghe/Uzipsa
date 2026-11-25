@@ -4,6 +4,7 @@ import static malkkeum.domain.Errors.err;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -48,6 +49,18 @@ class QuoteTest {
     @Test
     void commercialBuildingParses() {
         assertEquals(BuildingType.COMMERCIAL, Serde.read("\"commercial\"", BuildingType.class));
+    }
+
+    @Test
+    void addOnsMayBeAbsentButNeverNull() {
+        ObjectNode v = (ObjectNode) Serde.tree(answers());
+        v.putNull("ac_addons");
+        assertThrows(tools.jackson.core.JacksonException.class, () -> Serde.read(v, QuoteAnswers.class), "serde: a default Vec refuses null");
+        v.putNull("home_type");
+        v.remove("ac_addons");
+        assertNull(Serde.read(v, QuoteAnswers.class).homeType(), "an Option takes null");
+        v.putArray("ac_addons").addObject().put("unit", "wall").put("count", 2);
+        assertEquals(List.of(addon("wall", 2)), Serde.read(v, QuoteAnswers.class).acAddons());
     }
 
     @Test

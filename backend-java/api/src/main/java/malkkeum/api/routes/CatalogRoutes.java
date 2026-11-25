@@ -146,12 +146,13 @@ public class CatalogRoutes {
     /** With a slot the preview carries its peak surcharge, so it equals the estimate the booking stores. rust: catalog.rs::estimate. */
     @PostMapping("/v1/quote/estimate")
     public ResponseEntity<byte[]> estimate(HttpServletRequest req) {
-        JsonNode body = Body.json(req);
-        if (!body.isObject()) throw Body.invalid();
+        Body.Parsed parsed = Body.struct(req, Quote.QuoteAnswers.class, "visit_date", "start_hour", "service_code");
+        JsonNode body = parsed.node();
         Quote.QuoteAnswers answers = Body.bind(body, Quote.QuoteAnswers.class);
         LocalDate visitDate = optDate(body.get("visit_date"));
         Integer startHour = optU8(body.get("start_hour"));
         String code = optString(body.get("service_code"));
+        parsed.end();
         if (code == null) throw ApiError.badRequest("service_code_required");
         Quote.QuoteFormula formula = loadFormula(db);
         Quote.QuoteAnswers fixed = Quote.fixedAnswersFor(code, answers);

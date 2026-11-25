@@ -5,6 +5,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,6 +19,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Query;
 import malkkeum.api.core.RustStr;
 import malkkeum.api.core.RustTime;
+import malkkeum.api.core.SerdeJson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Caddy's on-demand TLS gate: 200 for a former domain (alias) or a move in progress, 404 otherwise, 503 when the
  * aliases cannot be read. No rate limit (RateLimitFilter exempts the path). rust: domains.rs::tls_ask (+ load, ask_allows,
- * pending_allowed) and host_jobs.rs::valid_domain. Recording the current domain at startup lands with the console phase.
+ * pending_allowed) and host_jobs.rs::valid_domain. At startup the former domains join ALLOWED_ORIGINS
+ * ({@link #withFormerOrigins}); writing the move into the row lands with the console phase.
  */
 @RestController
 public class Domains {
@@ -34,6 +40,8 @@ public class Domains {
     private static final long ASK_TTL_NANOS = 60_000_000_000L;
     /** `dahae domain` writes the host it is about to move to here and checks it over HTTPS before switching. */
     private static final String PENDING_FILE = "out/domain-pending";
+    /** `dahae domain` writes the host it tried here before it moves back. */
+    private static final String ROLLED_BACK_FILE = "out/domain-rolled-back";
     private static final Duration PENDING_TTL = Duration.ofMinutes(15);
     private static final int MAX_DOMAIN = 253;
 
@@ -156,6 +164,68 @@ public class Domains {
 
     /** Forget the cached aliases; called after the row changes. */
     public static void invalidate() { askCache = null; }
+
+    /** The host of PUBLIC_BASE_URL when it is a public domain, else null (dev addresses have no former domains). */
+    static String baseHost(String baseUrl) {
+        String h;
+        try {
+            h = java.net.URI.create(baseUrl).getHost();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        if (h == null) return null;
+        h = asciiLower(h);
+        return validDomain(h) ? h : null;
+    }
+
+    /**
+     * The read half of domains.rs::startup: the stored row as with_current (or after_rollback) leaves it once the
+     * service sits on PUBLIC_BASE_URL's host, its aliases added to ALLOWED_ORIGINS as {@code https://<alias>}. CORS and
+     * response link signing both read that list. A database error is logged and the config is returned unchanged.
+     */
+    // shortcut: the row is not written back, so a fresh move is not recorded until the console phase ports the write half.
+    public static Config withFormerOrigins(Config cfg, Connection c) {
+        String host = baseHost(cfg.publicBaseUrl());
+        if (host == null) return cfg;
+        Object row;
+        try (PreparedStatement st = c.prepareStatement("SELECT value::text FROM settings WHERE key = ?")) {
+            st.setString(1, SETTINGS_KEY);
+            try (ResultSet rs = st.executeQuery()) {
+                row = rs.next() ? SerdeJson.parse(rs.getString(1)) : null;
+            }
+        } catch (SQLException | IllegalArgumentException e) {
+            LOG.warn("service domains not recorded; former domains get no CORS: {}", e.toString());
+            return cfg;
+        }
+        List<String> origins = new ArrayList<>(cfg.allowedOrigins());
+        for (String a : formerHosts(row, host, rolledBackFrom(cfg.hostJobsDir()))) {
+            String o = "https://" + a;
+            if (!origins.contains(o)) origins.add(o);
+        }
+        return cfg.withAllowedOrigins(origins);
+    }
+
+    /** rust: with_current, then after_rollback's removal of the host the service moved back from. */
+    static List<String> formerHosts(Object row, String host, String failed) {
+        List<String> aliases = new ArrayList<>(aliasesOf(row));
+        Object current = row instanceof Map<?, ?> m && wellFormed(m) ? m.get("current") : null;
+        if (host.equals(current)) return aliases;
+        if (current instanceof String old && !aliases.contains(old)) aliases.add(old);
+        aliases.removeIf(host::equals);
+        if (current != null && current.equals(failed)) aliases.removeIf(failed::equals);
+        return aliases;
+    }
+
+    private static String rolledBackFrom(Path jobsDir) {
+        Path path = jobsDir.resolve(ROLLED_BACK_FILE);
+        try {
+            Duration age = Duration.between(Files.getLastModifiedTime(path).toInstant(), Instant.now());
+            String h = RustStr.trim(Files.readString(path, StandardCharsets.UTF_8));
+            return !age.isNegative() && age.compareTo(PENDING_TTL) < 0 && validDomain(h) ? h : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
 
     @GetMapping("/internal/tls-ask")
     public ResponseEntity<Void> tlsAsk(HttpServletRequest req) {

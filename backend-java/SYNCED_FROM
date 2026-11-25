@@ -22,4 +22,7 @@ app_links.rs (public), domains.rs (tls_ask), openapi.rs, routes/uploads.rs (sign
 integrations.rs (load/apply/has, read path), settings_registry.rs (upload_orphan_days).
 Parity run: the Rust api built from that tree and this Java build (-PrustBackend=G:/Uzipsa/backend, so the served
 openapi.json is the working-tree spec) on one database seeded by Rust startup + `api demo load` + phase 3 extras; the
-contract suite (ParityTest public surface, 143 cases) showed no diffs.
+contract suite (ParityTest public surface, 143 cases) showed no diffs. Review fixes, same tree (diff hash unchanged):
+domains.rs::startup read half (former domains join ALLOWED_ORIGINS), serde_json body rules in core/Body.java, sign_json
+holding only JSON; rerun with both servers on RATE_GENERAL_PER_MIN=100000: ParityTest 186 cases (phase 0 + public surface
+with the body-rule and former-domain Host/Origin cases), no diffs.

@@ -2,10 +2,14 @@ package malkkeum.domain;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ValueDeserializer;
@@ -68,5 +72,29 @@ public final class Serde {
             if (!p.hasToken(JsonToken.VALUE_STRING)) return type.cast(ctxt.handleUnexpectedToken(type, p));
             return inner.deserialize(p, ctxt);
         }
+    }
+
+    /**
+     * A {@code #[serde(default)] Vec}: absent is the empty list, an explicit null is refused as serde refuses it.
+     * {@code @JsonSetter(nulls = FAIL)} cannot say this: Jackson applies it to absent values too.
+     */
+    public static final class DefaultList extends ValueDeserializer<List<?>> {
+        private final JavaType type;
+
+        public DefaultList() { this(null); }
+
+        private DefaultList(JavaType type) { this.type = type; }
+
+        @Override
+        public ValueDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) { return new DefaultList(property.getType()); }
+
+        @Override
+        public List<?> deserialize(JsonParser p, DeserializationContext ctxt) { return ctxt.readValue(p, type); }
+
+        @Override
+        public Object getNullValue(DeserializationContext ctxt) { throw DatabindException.from(ctxt, "invalid type: null, expected a sequence"); }
+
+        @Override
+        public Object getAbsentValue(DeserializationContext ctxt) { return List.of(); }
     }
 }

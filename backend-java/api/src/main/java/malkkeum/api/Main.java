@@ -12,6 +12,7 @@ import java.util.Map;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Db;
 import malkkeum.api.migrate.SqlxMigrator;
+import malkkeum.api.routes.Domains;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
@@ -97,15 +98,17 @@ public final class Main {
         public int getOrder() { return EnvironmentPostProcessorApplicationListener.DEFAULT_ORDER + 1; }
     }
 
-    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, domains
+    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, recording the domain move
     // and the background jobs are not ported yet; each lands with its module (00-plan.md §11). Setup.ensureSetupCode
     // exists but must run after seed (a seeded admin means no code), so it is called from here once seed is ported.
     private static void serve() throws Exception {
-        Config cfg = Config.fromEnv();
+        Config env = Config.fromEnv();
+        Config cfg;
         // Migrations get their own single connection without the statement timeout (index builds can be slow).
-        try (Connection c = Db.connect(Db.migrationTarget(cfg.databaseUrl(), cfg.db()))) {
+        try (Connection c = Db.connect(Db.migrationTarget(env.databaseUrl(), env.db()))) {
             Db.requireUtc(c);
             SqlxMigrator.run(c, SqlxMigrator.embedded());
+            cfg = Domains.withFormerOrigins(env, c);
         }
         Files.createDirectories(cfg.uploadDir());
         if (cfg.devMode()) LoggerFactory.getLogger(Main.class).warn("DEV_MODE on: fake SMS, payments and push");

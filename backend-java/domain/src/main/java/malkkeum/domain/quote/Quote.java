@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.Objects;
 import malkkeum.domain.DomainError;
 import malkkeum.domain.Req;
+import malkkeum.domain.Serde;
 import malkkeum.domain.Text;
 import malkkeum.domain.Won;
 import malkkeum.domain.catalog.Catalog;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonNaming;
 
 /**
@@ -116,7 +118,7 @@ public final class Quote {
     public record QuoteAnswers(@Req CleaningType cleaningType, @Req LuggageState luggage, @Req BuildingType building, @Req Layout layout,
             @Req boolean duplex, @Req int bathrooms, @Req int balconies, @Req boolean elevator,
             @JsonProperty(value = "floor_3_or_higher", required = true) @JsonSetter(nulls = Nulls.FAIL) boolean floor3OrHigher,
-            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AcAddon> acAddons,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonDeserialize(using = Serde.DefaultList.class) List<AcAddon> acAddons,
             @JsonInclude(JsonInclude.Include.NON_NULL) HomeType homeType) {
         public QuoteAnswers {
             Text.u8("bathrooms", bathrooms);

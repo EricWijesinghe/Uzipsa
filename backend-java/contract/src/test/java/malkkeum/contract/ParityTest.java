@@ -106,6 +106,29 @@ class ParityTest {
                 "{", "", "[]", "{" + answers + ",\"service_code\":\"move_in\"} x")) {
             cases.add(new Case("POST", est, body, json));
         }
+        // serde_json's body rules: repeated keys, text after the value, its limits, -0 and null for a default Vec.
+        String moveIn = "{" + answers + ",\"service_code\":\"move_in\"";
+        String deep127 = "[".repeat(126) + "]".repeat(126);
+        for (String more : List.of(",\"zz\":1,\"zz\":2", ",\"zz\":{\"a\":1,\"a\":2}", ",\"bathrooms\":2", ",\"service_code\":\"move_in\"",
+                ",\"ac_addons\":[{\"unit\":\"wall\",\"unit\":\"wall\",\"count\":1}]", ",\"ac_addons\":[{\"unit\":\"wall\",\"count\":1,\"x\":1,\"x\":2}]",
+                ",\"zz\":" + deep127, ",\"zz\":[" + deep127 + "]", ",\"zz\":1e400", ",\"zz\":-1e400", ",\"zz\":1" + "0".repeat(400), ",\"zz\":1e-400",
+                ",\"zz\":\"\\ud800\"", ",\"zz\":\"\\udc00\\ud800\"", ",\"zz\":\"\\ud83d\\ude00\"", ",\"\\ud800\":1", ",\"zz\":\"\u0001\"",
+                ",\"bathrooms\":-0", ",\"start_hour\":-0", ",\"start_hour\":-0.0", ",\"ac_addons\":null", ",\"home_type\":null", ",\"visit_date\":null")) {
+            cases.add(new Case("POST", est, moveIn + more + "}", json));
+        }
+        cases.add(new Case("POST", est, "{" + answers + ",\"service_code\":\"\\ud800\"}", json));
+        for (String tail : List.of(" {}", " 1", " []", "}", "{}", " \r\n\t", " \"x\"")) cases.add(new Case("POST", est, moveIn + "}" + tail, json));
+        for (String body : List.of("{\"bathrooms\":1} {}", "[", "1", "\"\\ud800\"", "1e400", "\uFEFF" + moveIn + "}", "  ")) {
+            cases.add(new Case("POST", est, body, json));
+        }
+        // A former domain: links are signed under it and it is an allowed origin.
+        String[] oldHost = {"host", "old.example.com"};
+        cases.add(new Case("GET", "/v1/brand", null, oldHost));
+        cases.add(new Case("HEAD", "/v1/brand", null, oldHost));
+        cases.add(new Case("GET", "/v1/content?kind=notice", null, oldHost));
+        cases.add(new Case("GET", "/v1/brand", null, new String[] {"host", "evil.example"}));
+        cases.add(new Case("GET", "/v1/brand", null, new String[] {"origin", "https://old.example.com"}));
+        cases.add(new Case("OPTIONS", "/v1/brand", null, new String[] {"origin", "https://old.example.com", "access-control-request-method", "GET"}));
         cases.add(new Case("POST", est, "{" + answers + ",\"service_code\":\"move_in\"}", none));
         cases.add(new Case("POST", est, "{" + answers + ",\"service_code\":\"move_in\"}", new String[] {"content-type", "text/plain"}));
         return cases.stream();

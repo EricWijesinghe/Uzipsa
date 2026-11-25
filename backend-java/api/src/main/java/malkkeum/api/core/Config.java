@@ -178,6 +178,16 @@ public record Config(
                 orphanDays, db, metricsToken, backup, noshow);
     }
 
+    /** This config with another CORS and link-host list (domains startup adds the former domains). */
+    public Config withAllowedOrigins(List<String> origins) {
+        return new Config(databaseUrl, bind, jwtSecret, jwtPreviousSecret, otpPepper, dataKey, uploadDir, hostJobsDir, publicBaseUrl,
+                devMode, staffMfaRequired, List.copyOf(origins), seedAdmin, setupCode, setupCodeAt, kakaoAppId, kakaoAdminKey,
+                googleClientIds, appleClientIds, portone, solapi, fcm, trustedProxy, rateAuthPerMin, rateUploadPerMin, rateGeneralPerMin,
+                uploadDailyQuota, maxOpenQuoteRequests, reviewReportThreshold, maxThreadsPerDay, reconcileIntervalSecs,
+                paymentDiffIntervalSecs, androidCertSha256, appleTeamId, appleSignin, uploadOrphanDays, db, metricsToken,
+                instanceBackup, noshowGraceMinutes);
+    }
+
     /** Env lookups with the Rust helper semantics: opt() trims and treats empty as unset; flag() is only 1/true. */
     private record Env(Function<String, String> get) {
         Optional<String> raw(String key) { return Optional.ofNullable(get.apply(key)); }
