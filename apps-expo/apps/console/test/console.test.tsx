@@ -26,7 +26,26 @@ describe('nav', () => {
     expect(consultant).not.toContain('banners');
     expect(consultant).not.toContain('staff');
     expect(findSection('banners', 'staff_consultant')).toBeUndefined();
-    expect(admin).not.toContain('partners');
+    // 더보기 keeps every folded row of the V1 spec, in its order
+    expect(admin.slice(4)).toEqual([
+      'quotes',
+      'marketing',
+      'partners',
+      'customers',
+      'staff',
+      'settlements',
+      'finance',
+      'subscriptions',
+      'account',
+      'settings',
+      'rules',
+      'notify',
+      'ops',
+      'audit',
+      'privacy',
+      'renewals',
+    ]);
+    expect(consultant).not.toContain('finance');
   });
 });
 
@@ -80,6 +99,60 @@ describe('login', () => {
     expect(calls.at(-1)?.body).toEqual({ email: 'owner@uzipsa.kr', password: 'right' });
     expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
     expect(screen.getAllByText('상담함').length).toBeGreaterThan(0);
+  });
+});
+
+describe('shell', () => {
+  it('opens the drawer, unfolds 더보기, moves to a section, closes by the labelled scrim and signs out', async () => {
+    const { api, calls } = fakeApi(() => ({ body: {} }), 'console');
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' });
+    const Layout = () => (
+      <ApiProvider api={api}>
+        <QueryClientProvider client={new QueryClient()}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </QueryClientProvider>
+      </ApiProvider>
+    );
+    await renderRouter(
+      {
+        _layout: Layout,
+        login: Login,
+        '(console)/_layout': ConsoleLayout,
+        '(console)/[section]': SectionPage,
+      },
+      { initialUrl: '/inbox' },
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: '주요 메뉴' }));
+    expect(screen.queryByText('견적 데스크')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /더보기/ }));
+    await fireEvent.press(await screen.findByText('견적 데스크'));
+    expect(await screen.findByText('견적이 필요한 요청을 확인하고 최종 금액을 보냅니다.')).toBeTruthy();
+    expect(screen.getByText('준비 중이에요.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: '주요 메뉴' }));
+    await fireEvent.press(screen.getByRole('button', { name: '메뉴 닫기' }));
+    expect(screen.queryByRole('button', { name: '메뉴 닫기' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: '주요 메뉴' }));
+    await fireEvent.press(screen.getByRole('button', { name: /로그아웃/ }));
+    await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
+    expect(calls.find((c) => c.path === '/v1/auth/logout')?.body).toEqual({ refresh_token: 'r' });
+    expect(await screen.findByLabelText('이메일')).toBeTruthy();
+  });
+
+  it('sends an unknown section to 상담함', async () => {
+    const { api } = fakeApi(() => undefined, 'console');
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_consultant', subject: 'u2' });
+    const Layout = () => (
+      <ApiProvider api={api}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </ApiProvider>
+    );
+    await renderRouter(
+      { _layout: Layout, '(console)/_layout': ConsoleLayout, '(console)/[section]': SectionPage },
+      { initialUrl: '/banners' },
+    );
+    expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
   });
 });
 

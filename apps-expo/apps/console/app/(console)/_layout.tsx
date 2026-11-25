@@ -41,7 +41,12 @@ export default function ConsoleLayout() {
       </View>
       {!wide && drawer ? (
         <View style={StyleSheet.absoluteFill}>
-          <Pressable style={s.scrim} accessibilityRole="button" onPress={() => setDrawer(false)} />
+          <Pressable
+            style={s.scrim}
+            accessibilityRole="button"
+            accessibilityLabel={t('navCloseMenu')}
+            onPress={() => setDrawer(false)}
+          />
           <View style={s.drawer}>
             <Sidebar onNavigate={() => setDrawer(false)} />
           </View>

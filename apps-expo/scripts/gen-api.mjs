@@ -16,12 +16,36 @@ if (!existsSync(spec)) {
   process.exit(1);
 }
 const out = check ? join(mkdtempSync(join(tmpdir(), 'uzipsa-api-')), 'openapi.d.ts') : target;
-// Pinned and run through npx: 7.13.0 declares a TypeScript 5 peer while the apps use the SDK's TypeScript 6.
-execFileSync('npx', ['--yes', 'openapi-typescript@7.13.0', spec, '--empty-objects-unknown', '-o', out], {
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-});
+// From the lockfile (devDependency, pinned): 7.13.0 declares a TypeScript 5 peer, overridden to the SDK's TypeScript 6.
+const cli = join(here, '..', 'node_modules', 'openapi-typescript', 'bin', 'cli.js');
+execFileSync(process.execPath, [cli, spec, '--empty-objects-unknown', '-o', out], { stdio: 'inherit' });
 if (check && readFileSync(out, 'utf8') !== readFileSync(target, 'utf8')) {
   console.error('openapi.d.ts is out of date: run npm run gen:api');
   process.exit(1);
+}
+// `--check` with $OPENAPI_REMOTE (the Java server's published /v1/openapi.json): the local copy must equal it, so the
+// client cannot drift from the server it talks to.
+const remote = process.env.OPENAPI_REMOTE;
+if (check && remote) {
+  const res = await fetch(remote, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) {
+    console.error(`OPENAPI_REMOTE answered ${res.status}`);
+    process.exit(1);
+  }
+  const sorted = (v) =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, sorted(v[k])]),
+          )
+        : v;
+  const same =
+    JSON.stringify(sorted(await res.json())) === JSON.stringify(sorted(JSON.parse(readFileSync(spec, 'utf8'))));
+  if (!same) {
+    console.error(`packages/api/openapi.json differs from ${remote}: copy the server's spec and run npm run gen:api`);
+    process.exit(1);
+  }
 }

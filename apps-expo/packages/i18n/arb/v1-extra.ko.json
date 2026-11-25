@@ -1,7 +1,7 @@
 {
   "v1PriceAfterConsult": "상담 후 확정돼요",
   "consoleName": "{brand} 운영 콘솔",
-  "sectionSoon": "이 화면은 다음 단계에서 옮겨 와요.",
+  "sectionSoon": "준비 중이에요.",
   "signInRequired": "로그인이 필요해요",
   "back": "뒤로",
   "cStepUpTitle": "비밀번호로 한 번 더 확인",
@@ -9,5 +9,19 @@
   "cStepUpWrong": "비밀번호가 맞지 않아요",
   "err_stepup_required": "비밀번호를 다시 입력해 주세요",
   "err_sms_required": "직원 비밀번호는 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.",
-  "cSetupUnlock": "잠금 해제 (비밀번호 확인)"
+  "cSetupUnlock": "잠금 해제 (비밀번호 확인)",
+  "guestFlowTitle": "상담 신청 후 이렇게 진행돼요",
+  "guestFlowQuote": "상담 신청",
+  "guestFlowQuoteBody": "원하는 서비스와 희망 날짜를 알려 주세요",
+  "guestFlowPrice": "금액·날짜 안내",
+  "guestFlowPriceBody": "담당자가 상담 후 금액과 방문 날짜를 채팅으로 알려 드려요",
+  "guestFlowConfirm": "결제하면 확정",
+  "guestFlowConfirmBody": "안내받은 금액을 결제하면 예약이 확정돼요",
+  "guestFlowVisit": "방문",
+  "guestFlowVisitBody": "약속한 날짜에 담당 전문가가 방문해요",
+  "guestFlowDone": "후기",
+  "guestFlowDoneBody": "청소가 끝나면 후기를 남길 수 있어요",
+  "guestFirstQuoteCta": "서비스 둘러보기",
+  "profileLater": "이름을 알려 주세요",
+  "navCloseMenu": "메뉴 닫기"
 }

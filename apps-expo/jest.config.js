@@ -11,5 +11,16 @@ module.exports = {
     '/node_modules/react-native-reanimated/plugin/',
     '/node_modules/@react-native/babel-preset/',
   ],
-  collectCoverageFrom: ['packages/*/src/**/*.{ts,tsx}', '!packages/*/src/gen/**', '!packages/*/src/icons.ts'],
+  collectCoverageFrom: [
+    'packages/*/src/**/*.{ts,tsx}',
+    'apps/*/app/**/*.{ts,tsx}',
+    'apps/*/src/**/*.{ts,tsx}',
+    '!packages/*/src/gen/**',
+    '!packages/*/src/icons.ts',
+    // Platform entry points: native storage and the root layouts are exercised by the native smoke run, not jest.
+    '!packages/api/src/storage.ts',
+    '!apps/*/app/_layout.tsx',
+  ],
+  // The plan's floor, over packages and apps alike.
+  coverageThreshold: { global: { statements: 80, branches: 80, functions: 80, lines: 80 } },
 };

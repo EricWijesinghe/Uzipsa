@@ -9,8 +9,18 @@ import { PrimaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { requireSignIn, type SignInReason } from './sign-in';
 
-/** A tab whose content needs an account: guests get the sign-in prompt, members get `children`. */
-export function SignInGate({ title, reason, children }: { title: string; reason: SignInReason; children?: ReactNode }) {
+/** A tab whose content needs an account: guests get `guest` or the sign-in prompt, members get `children`. */
+export function SignInGate({
+  title,
+  reason,
+  guest,
+  children,
+}: {
+  title: string;
+  reason: SignInReason;
+  guest?: ReactNode;
+  children?: ReactNode;
+}) {
   const { t } = useT();
   const router = useRouter();
   const api = useApi();
@@ -27,6 +37,8 @@ export function SignInGate({ title, reason, children }: { title: string; reason:
             {t('sectionSoon')}
           </Txt>
         ))
+      ) : guest ? (
+        guest
       ) : (
         <View style={s.body}>
           <Txt variant="body" color={light.inkSoft}>

@@ -18,6 +18,7 @@ const config: ExpoConfig = {
   },
   web: {
     output: 'single',
+    lang: 'ko', // Korean UI: screen readers pick a Korean voice
     bundler: 'metro',
   },
   locales: {

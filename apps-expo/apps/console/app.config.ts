@@ -10,6 +10,7 @@ const config: ExpoConfig = {
   platforms: ['web'],
   web: {
     output: 'single',
+    lang: 'ko', // Korean UI: screen readers pick a Korean voice
     bundler: 'metro',
   },
   plugins: ['expo-router'],

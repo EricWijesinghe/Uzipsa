@@ -16,8 +16,12 @@ const rules = [
     pattern: /\bmfa|\btotp|recovery.?code|authenticator|2단계|인증 앱/i,
     everywhere: false,
   },
-  { name: 'old brand', pattern: /malkkeum|kr\.co\.dahae|다해/i, everywhere: false },
+  { name: 'old brand', pattern: /malkkeum|kr\.co\.dahae|다해|\bdahae\b/i, everywhere: true },
 ];
+
+// The one place the old name may appear until the owner rewords it: the copyright notice naming the software's
+// owner (open decision, see README), and the API document's title, which comes from the server.
+const BRAND_EXEMPT = [/^\s*"legalCopyright": /, /^\s*"title": "Dahae API",$/];
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {
@@ -32,12 +36,14 @@ const problems = [];
 for (const top of ['apps', 'packages']) {
   for (const path of files(join(root, top))) {
     const rel = relative(root, path).replace(/\\/g, '/');
-    // Generated copy and the API contract are checked for wording only: legal text names the software's owner.
+    // Generated copy and the API contract hold server wording (error codes, field names): two-factor rules skip them.
     const generated = rel.includes('/locales/') || rel.endsWith('openapi.json') || rel.includes('/gen/');
     const lines = readFileSync(path, 'utf8').split('\n');
     lines.forEach((line, i) => {
       for (const r of rules) {
-        if ((r.everywhere || !generated) && r.pattern.test(line)) problems.push(`${rel}:${i + 1} ${r.name}`);
+        if (!r.everywhere && generated) continue;
+        if (r.name === 'old brand' && generated && BRAND_EXEMPT.some((x) => x.test(line))) continue;
+        if (r.pattern.test(line)) problems.push(`${rel}:${i + 1} ${r.name}`);
       }
     });
   }

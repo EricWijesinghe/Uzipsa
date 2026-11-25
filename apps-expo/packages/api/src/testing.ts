@@ -39,3 +39,33 @@ export function fakeApi(route: Route, namespace: 'customer' | 'console' = 'custo
   const api = createApi({ baseUrl: 'https://api.test', session: new Session(store, namespace), fetch });
   return { api, calls, store };
 }
+
+/**
+ * The server's refresh rules for tests: each refresh token works once and is replaced (rotation); sending a used one
+ * again revokes the whole family, as `reject_reuse` does, after which every token of it is refused.
+ */
+export function rotatingTokens(role = 'customer', subject = 's1') {
+  let n = 0;
+  let current = 'r0';
+  const used = new Set<string>();
+  const issued = new Set<string>();
+  const state = { revoked: false, refreshes: 0 };
+  return {
+    state,
+    /** Access tokens stay valid until they expire (stateless), unless the family was revoked. */
+    accepts: (auth: string | null) => !state.revoked && auth !== null && issued.has(auth),
+    refresh(token: unknown): { status: number; body: unknown } {
+      if (state.revoked || typeof token !== 'string') return { status: 401, body: { error: { code: 'unauthorized' } } };
+      if (token !== current) {
+        if (used.has(token)) state.revoked = true;
+        return { status: 401, body: { error: { code: 'unauthorized' } } };
+      }
+      used.add(token);
+      n += 1;
+      state.refreshes += 1;
+      current = `r${n}`;
+      issued.add(`Bearer a${n}`);
+      return { status: 200, body: { access_token: `a${n}`, refresh_token: current, role, subject } };
+    },
+  };
+}

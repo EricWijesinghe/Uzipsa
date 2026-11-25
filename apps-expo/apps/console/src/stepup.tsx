@@ -86,7 +86,11 @@ function PasswordDialog({ onDone, onCancel }: { onDone: () => void; onCancel: ()
             autoFocus
             onSubmitEditing={() => (password && !busy ? void confirm() : undefined)}
           />
-          {failure ? <Txt color={light.danger}>{failure}</Txt> : null}
+          {failure ? (
+            <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {failure}
+            </Txt>
+          ) : null}
           <PrimaryButton
             label={t('cStepUpConfirm')}
             onPress={() => void confirm()}

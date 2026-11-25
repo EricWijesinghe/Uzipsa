@@ -1,8 +1,14 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
-import { createApi, secureKeyStore, Session, unwrap, useApi } from '@uzipsa/api';
-import { DEFAULT_SERVICE_GROUPS, parseServiceGroups, type Service, type ServiceGroup } from '@uzipsa/domain';
+import { createApi, isApiError, secureKeyStore, Session, unwrap, useApi } from '@uzipsa/api';
+import {
+  DEFAULT_SERVICE_GROUPS,
+  knownServicesOnly,
+  parseServiceGroups,
+  type Service,
+  type ServiceGroup,
+} from '@uzipsa/domain';
 
 /** API origin: EXPO_PUBLIC_API_BASE at build time; the web build defaults to the page's own origin. */
 export function apiBase(): string {
@@ -25,18 +31,24 @@ export function useServices() {
   });
 }
 
-/** Home categories. Offline or on a bad answer the built-in groups keep the app usable (read again next time). */
+/**
+ * Home categories. Only when the server cannot be reached (offline, timeout) do the built-in groups stand in, narrowed
+ * to the services the catalogue has; a server error or a malformed answer is an error, not hidden behind defaults.
+ */
 export function useServiceGroups() {
   const api = useApi();
+  const services = useServices().data;
   return useQuery({
     queryKey: ['service-groups'],
     queryFn: async (): Promise<readonly ServiceGroup[]> => {
       try {
         return parseServiceGroups(await unwrap(api.client.GET('/v1/service-groups')));
-      } catch {
-        return DEFAULT_SERVICE_GROUPS;
+      } catch (e) {
+        if (isApiError(e) && e.status === 0) return DEFAULT_SERVICE_GROUPS;
+        throw e;
       }
     },
+    select: (groups) => (groups === DEFAULT_SERVICE_GROUPS && services ? knownServicesOnly(groups, services) : groups),
   });
 }
 

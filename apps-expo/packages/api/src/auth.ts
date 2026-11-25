@@ -1,6 +1,8 @@
+import { z } from 'zod';
+
 import { unwrap, type Api } from './client';
 import { ApiError, isApiError } from './errors';
-import type { TokenSet } from './session';
+import { parseTokens } from './session';
 
 /** Policy version the signup consents name. Must match the server's CONSENT_VERSION: bump both together. */
 export const SIGNUP_CONSENT_VERSION = '2026-11-17';
@@ -29,8 +31,9 @@ export async function verifyOtp(
   api: Api,
   input: { phone: string; code: string; consents: ReturnType<typeof consentPayload> },
 ): Promise<boolean> {
-  const tokens = await unwrap<TokenSet>(
-    api.client.POST('/v1/auth/verify', { body: { ...input, audience: 'customer', attribution: null } }),
+  const tokens = parseTokens(
+    await unwrap(api.client.POST('/v1/auth/verify', { body: { ...input, audience: 'customer', attribution: null } })),
+    200,
   );
   await api.session.save(tokens);
   return tokens.is_new ?? false;
@@ -38,9 +41,14 @@ export async function verifyOtp(
 
 /** Staff sign-in: email and password only (Uzipsa has no second factor). */
 export async function staffLogin(api: Api, email: string, password: string): Promise<void> {
-  const tokens = await unwrap<TokenSet>(api.client.POST('/v1/auth/staff/login', { body: { email, password } }));
+  const tokens = parseTokens(await unwrap(api.client.POST('/v1/auth/staff/login', { body: { email, password } })), 200);
   await api.session.save(tokens);
 }
+
+const stepUpAnswer = z.object({
+  stepup_token: z.string().min(1),
+  valid_minutes: z.number().positive().optional(),
+});
 
 /**
  * Re-enters the password for sensitive actions: `POST /auth/staff/step-up {password}` answers a short-lived token
@@ -54,9 +62,9 @@ export async function staffStepUp(api: Api, password: string): Promise<void> {
   });
   const body: unknown = await res.json().catch(() => undefined);
   if (!res.ok) throw ApiError.from(res.status, body);
-  const { stepup_token, valid_minutes } = (body ?? {}) as { stepup_token?: unknown; valid_minutes?: unknown };
-  if (typeof stepup_token !== 'string' || stepup_token === '') throw new ApiError(res.status, 'bad_response');
-  api.setStepUp(stepup_token, typeof valid_minutes === 'number' && valid_minutes > 0 ? valid_minutes : 5);
+  const answer = stepUpAnswer.safeParse(body);
+  if (!answer.success) throw new ApiError(res.status, 'bad_response');
+  api.setStepUp(answer.data.stepup_token, answer.data.valid_minutes ?? 5);
 }
 
 /**
@@ -72,11 +80,19 @@ export async function withStepUp<T>(action: () => Promise<T>, confirmPassword: (
   }
 }
 
-/** Clears locally first, then tells the server (best effort: the local sign-out stands either way). */
+/**
+ * Clears locally first, then tells the server (best effort: the local sign-out stands either way). Runs under the
+ * refresh lock and reads the stored token there, so it never sends a token a refresh in this or another tab has
+ * already rotated (the server would take that as token theft).
+ */
 export async function logout(api: Api): Promise<void> {
-  const refreshToken = api.session.refreshToken;
   api.clearStepUp();
-  await api.session.clear();
+  const refreshToken = await api.exclusive(async () => {
+    await api.session.restore();
+    const token = api.session.refreshToken;
+    await api.session.clear();
+    return token;
+  });
   if (!refreshToken) return;
   try {
     // The spec does not list this body yet (spec gap, plan §4.1).

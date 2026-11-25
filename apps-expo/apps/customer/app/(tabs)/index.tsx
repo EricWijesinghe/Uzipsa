@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { groupTitle, type ServiceGroup } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Hairline, Icon, ListRow, Txt, light, radii, space } from '@uzipsa/ui';
+import { Hairline, Icon, ListRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { pick, pickServiceCode, useContent, useServiceGroups, useServices, type ContentItem } from '../../src/api';
 
@@ -52,7 +52,14 @@ export default function Home() {
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         {view === 'all' ? (
           <>
-            <GroupGrid groups={groups.data ?? []} />
+            {groups.isError ? (
+              <View style={s.failed} accessibilityLiveRegion="polite">
+                <Txt color={light.inkMuted}>{t('errorGeneric')}</Txt>
+                <TextButton label={t('retry')} onPress={() => void groups.refetch()} />
+              </View>
+            ) : (
+              <GroupGrid groups={groups.data ?? []} />
+            )}
             <View style={s.gutter}>
               <Hairline />
             </View>
@@ -210,6 +217,7 @@ function PickList() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.surface },
+  failed: { alignItems: 'center', gap: space.sm, padding: space.xl },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

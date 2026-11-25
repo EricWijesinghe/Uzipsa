@@ -168,4 +168,12 @@ export function parseServiceGroups(body: unknown): readonly ServiceGroup[] {
   return groups.filter((g) => g.active !== false).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 
+/** Built-in groups narrowed to the live catalogue: no tile may lead to a service the server does not offer. */
+export function knownServicesOnly(groups: readonly ServiceGroup[], services: readonly Service[]): ServiceGroup[] {
+  const live = new Set(services.map((sv) => sv.code));
+  return groups
+    .map((g) => ({ ...g, services: g.services.filter((code) => live.has(code)) }))
+    .filter((g) => g.services.length > 0);
+}
+
 export const groupTitle = (g: ServiceGroup, lang: string) => g.title[lang] ?? g.title.ko ?? g.code;

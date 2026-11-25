@@ -3,6 +3,11 @@ import {
   countsMinutes,
   countsPrice,
   DEFAULT_SERVICE_GROUPS,
+  knownServicesOnly,
+  SCOPE,
+  SCOPE_GROUPS,
+  scopeGroupFor,
+  isScopeGroup,
   listMinutes,
   listPrice,
   parseServiceGroups,
@@ -91,5 +96,30 @@ describe('parseServiceGroups', () => {
   });
   it('throws on a malformed row', () => {
     expect(() => parseServiceGroups({ groups: [{ code: 'x' }] })).toThrow();
+  });
+});
+
+describe('knownServicesOnly', () => {
+  it('drops built-in services the live catalogue lacks, and groups left empty', () => {
+    const live: Service[] = [
+      { code: 'move_in', pricing: { type: 'fixed', price: 1, minutes: 1 } },
+      { code: 'kitchen', pricing: { type: 'fixed', price: 1, minutes: 1 } },
+    ];
+    const groups = knownServicesOnly(DEFAULT_SERVICE_GROUPS, live);
+    expect(groups.map((g) => [g.code, g.services])).toEqual([
+      ['moving', ['move_in']],
+      ['living', ['kitchen']],
+    ]);
+  });
+});
+
+describe('service scope', () => {
+  it('maps each service to its kind of clean, and every kind lists items', () => {
+    expect(
+      ['move_in', 'move_out', 'bathroom', 'kitchen', 'whole_home', 'window', 'disinfection', 'sofa'].map(scopeGroupFor),
+    ).toEqual(['move', 'move', 'bathKitchen', 'bathKitchen', 'wholeHome', 'window', 'disinfection', 'studio']);
+    for (const g of SCOPE_GROUPS) expect(Object.values(SCOPE[g]).flat().length).toBeGreaterThan(0);
+    expect(isScopeGroup('move')).toBe(true);
+    expect(isScopeGroup('nope')).toBe(false);
   });
 });

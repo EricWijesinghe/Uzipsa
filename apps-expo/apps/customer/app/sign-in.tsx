@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -46,13 +47,17 @@ const CONSENT_NOTE: Partial<Record<ConsentKind, MessageKey>> = {
 
 type Step = { kind: 'phone' } | { kind: 'code'; phone: string; devCode: string | null } | { kind: 'profile' };
 
-/** Phone sign-in sheet (c03, c04): number + consents, six-digit code, then a name for a new account. */
+/**
+ * Phone sign-in sheet (c03, c04): number + consents, six-digit code, then a name for a new account. The name step can
+ * be closed (the account is signed in by then); 더보기 asks again (`?step=profile`).
+ */
 export default function SignIn() {
   const { t } = useT();
   const router = useRouter();
-  const { reason } = useLocalSearchParams<{ reason?: SignInReason }>();
+  const params = useLocalSearchParams<{ reason?: SignInReason; step?: string }>();
+  const reason = params.reason;
   const done = useRef(false);
-  const [step, setStep] = useState<Step>({ kind: 'phone' });
+  const [step, setStep] = useState<Step>(params.step === 'profile' ? { kind: 'profile' } : { kind: 'phone' });
   const [granted, setGranted] = useState<Partial<Record<ConsentKind, boolean>>>({});
 
   // Closing the sheet any other way tells the caller the guest stayed a guest.
@@ -67,12 +72,14 @@ export default function SignIn() {
   return (
     <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.sheetHead}>
-          <Txt variant="title">{t(REASON_TITLE[reason ?? 'generic'] ?? 'guestSheetTitle')}</Txt>
-          <Txt variant="small" color={light.inkSoft}>
-            {t('guestSheetBody')}
-          </Txt>
-        </View>
+        {step.kind !== 'profile' ? (
+          <View style={s.sheetHead}>
+            <Txt variant="title">{t(REASON_TITLE[reason ?? 'generic'] ?? 'guestSheetTitle')}</Txt>
+            <Txt variant="small" color={light.inkSoft}>
+              {t('guestSheetBody')}
+            </Txt>
+          </View>
+        ) : null}
         {step.kind === 'phone' ? (
           <PhoneStep
             granted={granted}
@@ -85,7 +92,11 @@ export default function SignIn() {
             devCode={step.devCode}
             consents={consentPayload(granted)}
             onBack={() => setStep({ kind: 'phone' })}
-            onVerified={(isNew) => (isNew ? setStep({ kind: 'profile' }) : finish())}
+            onVerified={(isNew) => {
+              done.current = true; // signed in from here on, even if the name step is closed
+              if (isNew) setStep({ kind: 'profile' });
+              else finish();
+            }}
           />
         ) : (
           <ProfileStep onSaved={finish} />
@@ -158,7 +169,11 @@ function PhoneStep({
             {t('sgConsentHint')}
           </Txt>
         ) : null}
-        {failure ? <Txt color={light.danger}>{failure}</Txt> : null}
+        {failure ? (
+          <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {failure}
+          </Txt>
+        ) : null}
       </ScrollView>
       <View style={s.footer}>
         <PrimaryButton
@@ -235,7 +250,11 @@ function CodeStep({
           accessibilityLabel={t('loginCodeTitle')}
           onSubmitEditing={() => (code.length === CODE_LENGTH ? void verify() : undefined)}
         />
-        {failure ? <Txt color={light.danger}>{failure}</Txt> : null}
+        {failure ? (
+          <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {failure}
+          </Txt>
+        ) : null}
         <View style={s.center}>
           <TextButton
             label={left > 0 ? `${t('loginResend')} (${left})` : t('loginResend')}
@@ -260,6 +279,7 @@ function CodeStep({
 function ProfileStep({ onSaved }: { onSaved: () => void }) {
   const { t, lang, error } = useT();
   const api = useApi();
+  const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -269,6 +289,7 @@ function ProfileStep({ onSaved }: { onSaved: () => void }) {
     setFailure(null);
     try {
       await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: lang } }));
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
       onSaved();
     } catch (e) {
       setFailure(error(e));
@@ -290,7 +311,11 @@ function ProfileStep({ onSaved }: { onSaved: () => void }) {
           maxLength={40}
           accessibilityLabel={t('profileNameHint')}
         />
-        {failure ? <Txt color={light.danger}>{failure}</Txt> : null}
+        {failure ? (
+          <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {failure}
+          </Txt>
+        ) : null}
       </ScrollView>
       <View style={s.footer}>
         <PrimaryButton label={t('profileDone')} onPress={() => void save()} disabled={name.trim() === ''} busy={busy} />

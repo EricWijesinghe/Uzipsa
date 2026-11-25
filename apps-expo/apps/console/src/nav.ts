@@ -17,8 +17,8 @@ export interface ConsoleGroup {
 }
 
 /**
- * Version 1 sidebar (DODA's nav_sections.dart): four main screens, the rest folded under 더보기.
- * Left out of V1: 견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정 (no partner app, no subscriptions).
+ * Version 1 sidebar (04_화면_명세_관리자): four main screens; everything else stays, folded under 더보기, in the spec's
+ * order. Rows for screens V1 does not use (파트너, 정산, 재무, 정기 청소 구독, 갱신 일정) are kept folded, not removed.
  */
 export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
   {
@@ -34,9 +34,14 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     label: 'navGroupMore',
     collapsible: true,
     sections: [
+      { slug: 'quotes', icon: 'c_quotes', label: 'cQuoteDesk', hint: 'navHintQuotes' },
       { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
+      { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
       { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
+      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments' },
+      { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
+      { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle' },
       { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },
       { slug: 'settings', icon: 'c_settings', label: 'cSetup', hint: 'navHintSettings', adminOnly: true },
       { slug: 'rules', icon: 'c_rules', label: 'rulesTab', hint: 'navHintRules', adminOnly: true },
@@ -44,6 +49,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'ops', icon: 'c_monitor', label: 'cOps' },
       { slug: 'audit', icon: 'c_audit', label: 'cAudit', adminOnly: true },
       { slug: 'privacy', icon: 'c_privacy', label: 'prqTitle' },
+      { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', adminOnly: true },
     ],
   },
 ];

@@ -118,8 +118,8 @@ describe('browse', () => {
     await fireEvent.changeText(screen.getByLabelText('휴대폰 번호를 알려주세요'), '01012345678');
     expect(screen.getByDisplayValue('010-1234-5678')).toBeTruthy();
     expect(screen.getByRole('button', { name: '인증번호 받기', disabled: true })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('checkbox', { name: '이용약관 동의' }));
-    await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용 동의' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: '이용약관 동의, 필수' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용 동의, 필수' }));
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
 
     // the development server returns the code, which fills in

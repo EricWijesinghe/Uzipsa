@@ -2,7 +2,7 @@ import createClient from 'openapi-fetch';
 
 import { ApiError } from './errors';
 import type { paths } from './gen/openapi';
-import type { Session, TokenSet } from './session';
+import { parseTokens, type Session } from './session';
 
 export const TIMEOUT_MS = 20_000;
 
@@ -37,7 +37,41 @@ interface StepUp {
   until: number;
 }
 
+const REFRESH_PATH = '/v1/auth/refresh';
+
 const refreshable = (path: string) => !path.startsWith('/v1/auth/') || REFRESHABLE_AUTH.includes(path);
+
+/** Runs `fn` while holding the lock `name`, across every tab of this origin where the browser allows it. */
+export type LockFn = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+
+const held = new Map<string, Promise<unknown>>();
+
+/** In-process lock: one JS instance (a phone app, a test, a browser without Web Locks). */
+export const localLock: LockFn = (name, fn) => {
+  const run = (held.get(name) ?? Promise.resolve()).then(fn, fn);
+  held.set(
+    name,
+    run.catch(() => undefined),
+  );
+  return run;
+};
+
+interface LockManagerLike {
+  request<T>(name: string, fn: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Web Locks where present (every current browser), so two tabs never send the same refresh token: the server revokes
+ * the whole token family on reuse. shortcut: a browser without Web Locks only narrows the race through the storage
+ * re-read and the `storage` event; upgrade with a BroadcastChannel election if such browsers matter.
+ */
+function defaultLock(): LockFn {
+  const locks = (globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks;
+  return locks ? (name, fn) => locks.request(name, fn) : localLock;
+}
+
+/** Statuses whose answer must have no body. */
+const NULL_BODY = new Set([204, 205, 304]);
 
 export interface ApiOptions {
   /** API origin, e.g. `https://uzipsa.co.kr`; paths carry the `/v1` prefix. */
@@ -45,6 +79,8 @@ export interface ApiOptions {
   session: Session;
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
+  /** Lock around refresh and sign-out; default: Web Locks on the web, an in-process lock elsewhere. */
+  lock?: LockFn;
 }
 
 export type Api = ReturnType<typeof createApi>;
@@ -53,7 +89,13 @@ export type Api = ReturnType<typeof createApi>;
  * Typed client for the HTTP API. Adds the bearer token, a timeout, and on a 401 runs one shared token refresh,
  * then sends the request once more. A refresh refused with 400/401/403 signs out; a network failure keeps the session.
  */
-export function createApi({ baseUrl, session, fetch = globalThis.fetch, timeoutMs = TIMEOUT_MS }: ApiOptions) {
+export function createApi({
+  baseUrl,
+  session,
+  fetch = globalThis.fetch,
+  timeoutMs = TIMEOUT_MS,
+  lock = defaultLock(),
+}: ApiOptions) {
   let refreshing: Promise<boolean> | null = null;
   let stepUp: StepUp | null = null;
 
@@ -61,16 +103,26 @@ export function createApi({ baseUrl, session, fetch = globalThis.fetch, timeoutM
   const liveStepUp = () =>
     stepUp && stepUp.until > Date.now() && stepUp.subject === session.snapshot().subject ? stepUp.token : null;
 
+  /** Refresh and sign-out never overlap, in this tab or another: each reads the stored token inside the lock. */
+  const exclusive = <T>(fn: () => Promise<T>) => lock(`${session.namespace}.refresh`, fn);
+
+  /**
+   * One HTTP exchange. The refresh call carries neither the (expired) bearer nor the step-up token; the step-up token
+   * goes to API routes only, never to /v1/auth/*. The timeout covers the whole body, not only the headers.
+   */
   async function send(request: Request): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = new Headers(request.headers);
+    const path = new URL(request.url).pathname;
     const token = session.accessToken;
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-    const proof = liveStepUp();
+    if (token && path !== REFRESH_PATH) headers.set('Authorization', `Bearer ${token}`);
+    const proof = path.startsWith('/v1/auth/') ? null : liveStepUp();
     if (proof) headers.set('X-Step-Up', proof);
     try {
-      return await fetch(new Request(request, { headers, signal: controller.signal }));
+      const res = await fetch(new Request(request, { headers, signal: controller.signal }));
+      const body = NULL_BODY.has(res.status) ? null : await res.blob();
+      return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
     } catch {
       throw new ApiError(0, controller.signal.aborted ? 'timeout' : 'network');
     } finally {
@@ -79,22 +131,28 @@ export function createApi({ baseUrl, session, fetch = globalThis.fetch, timeoutM
   }
 
   async function doRefresh(): Promise<boolean> {
-    await session.restore(); // another tab or an earlier run may have rotated the token
-    const refreshToken = session.refreshToken;
-    if (!refreshToken) return false;
-    const res = await send(
-      new Request(`${baseUrl}/v1/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      }),
-    );
-    if (res.ok) {
-      await session.save((await res.json()) as TokenSet);
-      return true;
-    }
-    if (res.status === 400 || res.status === 401 || res.status === 403) await session.clear();
-    return false;
+    return exclusive(async () => {
+      // Inside the lock: another tab may have rotated the token while this one waited, so use what is stored now.
+      await session.restore();
+      const refreshToken = session.refreshToken;
+      if (!refreshToken) return false;
+      const generation = session.generation;
+      const res = await send(
+        new Request(`${baseUrl}${REFRESH_PATH}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        }),
+      );
+      if (res.ok) {
+        const body: unknown = await res.json().catch(() => undefined);
+        return session.save(parseTokens(body, res.status), generation);
+      }
+      if ((res.status === 400 || res.status === 401 || res.status === 403) && session.generation === generation) {
+        await session.clear();
+      }
+      return false;
+    });
   }
 
   /** One refresh at a time: requests that fail together wait for the same answer. */
@@ -126,6 +184,8 @@ export function createApi({ baseUrl, session, fetch = globalThis.fetch, timeoutM
     refresh: refreshOnce,
     /** For calls the OpenAPI document does not list yet (spec gap, plan §4.1): same auth, refresh and timeout. */
     request: (path: string, init?: RequestInit) => authFetch(new Request(`${baseUrl}${path}`, init)),
+    /** Runs `fn` under the refresh lock (sign-out uses it so it never races a refresh in this or another tab). */
+    exclusive,
     /** Keeps a step-up token for `validMinutes` (server: 5), for the current account only. */
     setStepUp: (token: string, validMinutes: number) => {
       stepUp = { token, subject: session.snapshot().subject, until: Date.now() + validMinutes * 60_000 };

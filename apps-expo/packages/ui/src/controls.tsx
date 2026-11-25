@@ -123,7 +123,7 @@ export function Field(props: TextInputProps) {
   );
 }
 
-/** Checkbox row with a trailing 필수 / 선택 tag. */
+/** Checkbox row with a trailing 필수 / 선택 tag. Screen readers hear the tag with the label, and the note as a hint. */
 export function CheckRow({
   label,
   note,
@@ -141,7 +141,8 @@ export function CheckRow({
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
-      accessibilityLabel={label}
+      accessibilityLabel={tag ? `${label}, ${tag}` : label}
+      accessibilityHint={note}
       onPress={() => onChange(!checked)}
       style={s.check}
     >

@@ -1,7 +1,7 @@
 {
   "v1PriceAfterConsult": "Confirmed after consultation",
   "consoleName": "{brand} console",
-  "sectionSoon": "This screen moves over in a later step.",
+  "sectionSoon": "Coming soon.",
   "signInRequired": "Please sign in",
   "dfDepositNote": "※ Nothing is charged now. Once the price is set in the consultation, pay it in one go to confirm the booking.",
   "dfPayInfoBody": "The price may change after the consultation. You pay the confirmed amount in one go.",
@@ -11,5 +11,20 @@
   "cStepUpWrong": "That password is not right",
   "err_stepup_required": "Please enter your password again",
   "err_sms_required": "A staff password can only be reset by a text to their own phone.",
-  "cSetupUnlock": "Unlock (password check)"
+  "cSetupUnlock": "Unlock (password check)",
+  "dfBookNow": "Request a consultation",
+  "guestFlowTitle": "How it works after you ask",
+  "guestFlowQuote": "Request a consultation",
+  "guestFlowQuoteBody": "Tell us the service and the date you would like",
+  "guestFlowPrice": "Price and date",
+  "guestFlowPriceBody": "After the consultation we send the price and visit date in the chat",
+  "guestFlowConfirm": "Pay to confirm",
+  "guestFlowConfirmBody": "Paying the quoted price confirms the booking",
+  "guestFlowVisit": "Visit",
+  "guestFlowVisitBody": "Our cleaner arrives on the agreed date",
+  "guestFlowDone": "Review",
+  "guestFlowDoneBody": "Once the job is done you can leave a review",
+  "guestFirstQuoteCta": "Browse services",
+  "profileLater": "Tell us your name",
+  "navCloseMenu": "Close menu"
 }

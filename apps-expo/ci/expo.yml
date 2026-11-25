@@ -16,19 +16,22 @@ jobs:
       run:
         working-directory: apps-expo
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
       - run: npm run gen:api -- --check
+        env:
+          # The Java server's published /v1/openapi.json; empty until it is deployed.
+          OPENAPI_REMOTE: ${{ vars.OPENAPI_REMOTE }}
       - run: npm run i18n -- --check
       - run: npm run check:banned
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test -- --ci
+      - run: npm test -- --ci --coverage # enforces the 80% floor in jest.config.js
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build:customer
       - run: npm run build:console

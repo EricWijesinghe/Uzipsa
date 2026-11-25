@@ -63,7 +63,7 @@ export default function Login() {
           onSubmitEditing={() => (ready ? void submit() : undefined)}
         />
         {failure ? (
-          <Txt color={light.danger} accessibilityLiveRegion="polite">
+          <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
             {failure}
           </Txt>
         ) : null}

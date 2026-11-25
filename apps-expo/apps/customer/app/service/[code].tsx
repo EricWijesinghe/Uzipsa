@@ -1,3 +1,4 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -5,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useApi, useSession } from '@uzipsa/api';
-import { countCap, listMinutes, listPrice, type Service } from '@uzipsa/domain';
+import { countCap, listMinutes, listPrice, scopeGroupFor, type Service } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Icon, ListRow, MIN_TOUCH, PrimaryButton, Txt, light, radii, serviceTint, space } from '@uzipsa/ui';
 
@@ -39,6 +40,25 @@ export default function ServiceScreen() {
   );
 }
 
+/** "ⓘ 서비스 범위" in the header (design p07): what this kind of clean includes. */
+function ScopeLink({ code }: { code: string }) {
+  const { t } = useT();
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push({ pathname: '/scope', params: { group: scopeGroupFor(code) } })}
+      style={st.scopeLink}
+      hitSlop={8}
+    >
+      <MaterialIcons name="info" size={20} color={light.brand} />
+      <Txt variant="label" color={light.ink} numberOfLines={1}>
+        {t('moreScope')}
+      </Txt>
+    </Pressable>
+  );
+}
+
 function Detail({ s }: { s: Service }) {
   const { t, service, serviceDesc, serviceNotes, unitTitle, unit, duration, won } = useT();
   const router = useRouter();
@@ -62,7 +82,7 @@ function Detail({ s }: { s: Service }) {
 
   return (
     <SafeAreaView style={st.screen}>
-      <BackHeader />
+      <BackHeader right={<ScopeLink code={s.code} />} />
       <ScrollView contentContainerStyle={st.scroll}>
         <View style={st.head}>
           <Txt variant="headline">{type === 'fixed' || type === 'quote' ? service(s.code) : unitTitle(s.code)}</Txt>
@@ -257,6 +277,14 @@ function Stepper({
 }
 
 const st = StyleSheet.create({
+  scopeLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    maxWidth: '50%',
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: space.sm,
+  },
   screen: { flex: 1, backgroundColor: light.surface },
   scroll: { paddingBottom: space.xxxl, gap: space.lg },
   head: { paddingHorizontal: space.gutter, gap: space.sm },
