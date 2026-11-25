@@ -142,9 +142,6 @@ In the same order as the console's side menu. Each menu is explained in chapter 
 ### Chat and notifications
 - Real-time chat between customers, partners and the owner, with quote cards
 - App push, SMS, KakaoTalk AlimTalk
-- **Support helper (optional):** answers customer chat when staff are away, or always first if set so. You can turn it off in setup (chapter 16)
-
-> **Warning** With the support helper on, what customers write in chat is sent to an external response API provider (the privacy policy names it as a US company). That is why customers agree to the cross-border transfer when they sign up. Withdrawing that consent is not yet possible in the app.
 
 ## If something goes wrong
 

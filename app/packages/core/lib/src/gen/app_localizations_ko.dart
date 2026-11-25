@@ -33,58 +33,10 @@ class TKo extends T {
   String get cIntJuso => '주소 검색 (도로명주소)';
 
   @override
-  String get aiLabel => 'AI 상담원';
-
-  @override
-  String get aiBadge => 'AI';
-
-  @override
-  String get aiCardHint => '고객 채팅에 자동으로 답변해요. 메시지마다 API 요금이 발생해요.';
-
-  @override
-  String get aiModeOffline => '상담원이 없을 때만 답변';
-
-  @override
-  String get aiModeAlways => '항상 AI가 먼저 답변';
-
-  @override
-  String get aiPause => 'AI 일시중지';
-
-  @override
-  String get aiResume => 'AI 재개';
-
-  @override
-  String get aiPausedNote => 'AI가 이 대화에 답변하지 않아요';
-
-  @override
-  String aiUsageMonth(String count) {
-    return '이번 달 AI 호출 $count회';
-  }
-
-  @override
-  String get aiNotConfigured => 'AI 상담원이 꺼져 있어요';
-
-  @override
-  String get aiCapThreadLabel => '대화당 시간당 답변 한도';
-
-  @override
-  String get aiCapMemberLabel => '고객 한 명당 하루 답변 한도';
-
-  @override
-  String get aiCapDailyLabel => '하루 전체 답변 한도';
-
-  @override
-  String get aiCapHint => '숫자만 입력해요. 비워두면 기본값을 써요.';
-
-  @override
-  String get aiOutageBanner => 'AI 답변 연결에 문제가 있어요. 상담원이 직접 응대해 주세요.';
-
-  @override
   String get cAppLinkTitle => '앱 링크';
 
   @override
-  String get cAppLinkHint =>
-      '네이버 로그인 후 앱으로 돌아오게 하는 연결 정보예요. 저장하면 바로 적용돼요. 잘 모르면 개발자에게 맡기세요.';
+  String get cAppLinkHint => '네이버 로그인 후 앱으로 돌아오게 하는 연결 정보예요. 저장하면 바로 적용돼요. 잘 모르면 개발자에게 맡기세요.';
 
   @override
   String get cAppLinkAndroidLabel => '안드로이드 서명 지문 (SHA-256)';
@@ -569,8 +521,7 @@ class TKo extends T {
   String get cntTitle => '수량 선택 가격';
 
   @override
-  String get cntHelp =>
-      '고객이 항목마다 수량을 골라요. 두 개 이상 고르면 할인이 적용돼요. 가격은 예시이니 자유롭게 바꿀 수 있어요';
+  String get cntHelp => '고객이 항목마다 수량을 골라요. 두 개 이상 고르면 할인이 적용돼요. 가격은 예시이니 자유롭게 바꿀 수 있어요';
 
   @override
   String get cntAddOption => '항목 추가';
@@ -748,8 +699,7 @@ class TKo extends T {
   String get cgDemoTitle => '데모용 샘플 데이터';
 
   @override
-  String get cgDemoBody =>
-      '시연이나 교육용으로 가짜 고객, 파트너, 예약을 넣어요. 실제 예약이 있으면 넣을 수 없어요.';
+  String get cgDemoBody => '시연이나 교육용으로 가짜 고객, 파트너, 예약을 넣어요. 실제 예약이 있으면 넣을 수 없어요.';
 
   @override
   String get cgDemoLoad => '샘플 데이터 넣기';
@@ -758,8 +708,7 @@ class TKo extends T {
   String get cgDemoClear => '샘플 데이터 지우기';
 
   @override
-  String get cgDemoClearBody =>
-      '샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 인증 앱에 보이는 6자리 코드를 입력하세요.';
+  String get cgDemoClearBody => '샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 인증 앱에 보이는 6자리 코드를 입력하세요.';
 
   @override
   String get cgDemoOwnerCode => '인증 앱 6자리 코드';
@@ -1308,8 +1257,7 @@ class TKo extends T {
   String get cServerTitle => '서버 주소 입력';
 
   @override
-  String get cServerBody =>
-      '설치할 때 안내받은 https:// 로 시작하는 서버 주소를 입력하세요. 한 번만 입력하면 돼요.';
+  String get cServerBody => '설치할 때 안내받은 https:// 로 시작하는 서버 주소를 입력하세요. 한 번만 입력하면 돼요.';
 
   @override
   String get cServerSave => '저장하고 계속';
@@ -1416,8 +1364,7 @@ class TKo extends T {
   String get countSelect => '선택';
 
   @override
-  String get svcNotes_disinfection =>
-      '가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요';
+  String get svcNotes_disinfection => '가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요';
 
   @override
   String get ok => '확인';
@@ -1504,8 +1451,7 @@ class TKo extends T {
   String get err_payment_method_required => '결제수단을 선택해 주세요';
 
   @override
-  String get err_cancellation_window_closed =>
-      '이 시점부터는 앱에서 취소할 수 없어요. 상담팀에 문의해 주세요';
+  String get err_cancellation_window_closed => '이 시점부터는 앱에서 취소할 수 없어요. 상담팀에 문의해 주세요';
 
   @override
   String get err_address_required => '방문할 주소를 등록해 주세요';
@@ -1648,20 +1594,16 @@ class TKo extends T {
   String get svcDesc_move_in => '새 집에 들어가기 전, 전문 청소팀이 장비를 가지고 방문해 실내를 청소해요.';
 
   @override
-  String get svcNotes_bathroom =>
-      '배수구·변기 막힘이 있으면 서비스가 제한될 수 있어요\n특수 약품이 필요한 청소, 천장·환풍기 청소는 제공하지 않아요\n오래된 곰팡이·찌든 때는 완전히 제거되지 않을 수 있어요';
+  String get svcNotes_bathroom => '배수구·변기 막힘이 있으면 서비스가 제한될 수 있어요\n특수 약품이 필요한 청소, 천장·환풍기 청소는 제공하지 않아요\n오래된 곰팡이·찌든 때는 완전히 제거되지 않을 수 있어요';
 
   @override
-  String get svcNotes_mattress =>
-      '싱글부터 킹 사이즈까지 같은 금액이에요\n세척 후 완전 건조까지 4~6시간 걸려요\n스프링 손상, 꺼짐 등 구조적인 문제는 개선되지 않아요';
+  String get svcNotes_mattress => '싱글부터 킹 사이즈까지 같은 금액이에요\n세척 후 완전 건조까지 4~6시간 걸려요\n스프링 손상, 꺼짐 등 구조적인 문제는 개선되지 않아요';
 
   @override
-  String get svcNotes_aircon =>
-      '제조 10년 이상 제품은 분해 세척이 어려울 수 있어요\n실외기 청소는 포함되지 않아요\n세척 전후 정상 작동 여부를 함께 확인해요';
+  String get svcNotes_aircon => '제조 10년 이상 제품은 분해 세척이 어려울 수 있어요\n실외기 청소는 포함되지 않아요\n세척 전후 정상 작동 여부를 함께 확인해요';
 
   @override
-  String get svcNotes_sofa =>
-      '가죽 소파는 클리닝과 보습 코팅으로 진행돼요\n오래된 얼룩·이염은 완전히 제거되지 않을 수 있어요\n완전 건조까지 4~6시간 걸려요';
+  String get svcNotes_sofa => '가죽 소파는 클리닝과 보습 코팅으로 진행돼요\n오래된 얼룩·이염은 완전히 제거되지 않을 수 있어요\n완전 건조까지 4~6시간 걸려요';
 
   @override
   String get unitTitle_bathroom => '화장실 개수';
@@ -1981,8 +1923,7 @@ class TKo extends T {
   String get needMethod => '결제수단을 등록해 주세요';
 
   @override
-  String get dfCancelNote =>
-      '방문 2일 전까지 무료로 취소할 수 있어요. 결제시 이용약관 및 취소 규정에 동의한 것으로 간주합니다.';
+  String get dfCancelNote => '방문 2일 전까지 무료로 취소할 수 있어요. 결제시 이용약관 및 취소 규정에 동의한 것으로 간주합니다.';
 
   @override
   String get doneTitle => '예약이 완료됐어요';
@@ -2191,9 +2132,6 @@ class TKo extends T {
 
   @override
   String get chatEmpty => '궁금한 점이 있으면 언제든 물어보세요';
-
-  @override
-  String get chatAiNotice => 'AI 상담이 답변하면 입력한 대화 내용이 미국의 Anthropic, PBC로 전송돼요.';
 
   @override
   String get chatNew => '새 상담';
@@ -3059,8 +2997,7 @@ class TKo extends T {
   }
 
   @override
-  String get dfReviewNote =>
-      '※ 예약 신청 후 상담 채팅방이 열려요. 상담팀과 견적·일정을 확정한 뒤 예약금을 결제하면 예약이 확정돼요.';
+  String get dfReviewNote => '※ 예약 신청 후 상담 채팅방이 열려요. 상담팀과 견적·일정을 확정한 뒤 예약금을 결제하면 예약이 확정돼요.';
 
   @override
   String get dfHomeInfo => '집 정보';
@@ -3099,8 +3036,7 @@ class TKo extends T {
   String get dfNote2 => '최종 금액은 상담 채팅에서 확정되며, 잔금은 서비스 후 결제해요.';
 
   @override
-  String get dfNote3 =>
-      '방문 당일 연락이 닿지 않아 입실하지 못하면 30분 대기 후 철수해요. 출입 방법을 미리 확인해 주세요.';
+  String get dfNote3 => '방문 당일 연락이 닿지 않아 입실하지 못하면 30분 대기 후 철수해요. 출입 방법을 미리 확인해 주세요.';
 
   @override
   String get dfNoteWarn => '매니저가 직거래를 요구하면 피해가 생길 수 있어요. 바로 고객센터로 알려주세요.';
@@ -3305,8 +3241,7 @@ class TKo extends T {
   String get err_checkout_refunded => '이 결제는 취소되어 환불됐어요.';
 
   @override
-  String get err_checkout_refund_pending =>
-      '결제를 취소하고 환불을 진행하고 있어요. 환불이 끝나면 알려드릴게요.';
+  String get err_checkout_refund_pending => '결제를 취소하고 환불을 진행하고 있어요. 환불이 끝나면 알려드릴게요.';
 
   @override
   String get err_payment_not_for_checkout => '이 결제는 지금 주문과 맞지 않아요. 다시 결제해 주세요.';
@@ -3321,8 +3256,7 @@ class TKo extends T {
   String get err_payment_method_disabled => '지금은 이 결제수단을 쓸 수 없어요.';
 
   @override
-  String get err_payment_methods_empty =>
-      '결제 수단을 하나 이상 켜 주세요. 모두 끄면 고객이 결제할 수 없어요.';
+  String get err_payment_methods_empty => '결제 수단을 하나 이상 켜 주세요. 모두 끄면 고객이 결제할 수 없어요.';
 
   @override
   String get err_invalid_payment_method => '선택한 결제수단을 쓸 수 없어요. 다른 방법을 골라 주세요.';
@@ -3346,12 +3280,10 @@ class TKo extends T {
   String get err_reschedule_changed => '고객이 일정 변경 요청을 바꿨어요. 새 요청을 확인해 주세요.';
 
   @override
-  String get err_reschedule_expired =>
-      '요청한 날짜로는 이제 옮길 수 없어요. 거절한 뒤 고객과 다시 조율해 주세요.';
+  String get err_reschedule_expired => '요청한 날짜로는 이제 옮길 수 없어요. 거절한 뒤 고객과 다시 조율해 주세요.';
 
   @override
-  String get err_too_many_open_requests =>
-      '진행 중인 요청이 너무 많아요. 하나를 마무리한 뒤 다시 시도해 주세요.';
+  String get err_too_many_open_requests => '진행 중인 요청이 너무 많아요. 하나를 마무리한 뒤 다시 시도해 주세요.';
 
   @override
   String get err_already_reviewed => '이미 후기를 남긴 방문이에요.';
@@ -3408,8 +3340,7 @@ class TKo extends T {
   String get err_invalid_store_id => '상점 아이디는 store-로 시작해야 해요.';
 
   @override
-  String get err_invalid_api_secret =>
-      'V2 API Secret 형식이 맞지 않아요. 공백 없이 전체를 붙여넣어 주세요.';
+  String get err_invalid_api_secret => 'V2 API Secret 형식이 맞지 않아요. 공백 없이 전체를 붙여넣어 주세요.';
 
   @override
   String get err_invalid_channel_key => '채널 키는 channel-key-로 시작해야 해요.';
@@ -3421,8 +3352,7 @@ class TKo extends T {
   String get err_invalid_secret_key => '시크릿 키는 test_sk_ 또는 live_sk_로 시작해야 해요.';
 
   @override
-  String get err_invalid_security_key =>
-      '보안 키는 0~9, a~f 글자 64개예요. 토스 개발자센터에서 그대로 복사해 붙여넣어 주세요.';
+  String get err_invalid_security_key => '보안 키는 0~9, a~f 글자 64개예요. 토스 개발자센터에서 그대로 복사해 붙여넣어 주세요.';
 
   @override
   String get err_invalid_webhook_secret => '웹훅 시크릿은 whsec_로 시작해야 해요.';
@@ -3443,10 +3373,7 @@ class TKo extends T {
   String get err_invalid_service_account => '서비스 계정 파일이 올바르지 않아요.';
 
   @override
-  String get err_invalid_mode => 'AI 응답 모드를 다시 골라 주세요.';
-
-  @override
-  String get err_invalid_model => 'AI 모델 이름이 올바르지 않아요.';
+  String get err_invalid_mode => '방식을 다시 골라 주세요.';
 
   @override
   String get err_missing_field => '필수 항목을 모두 입력해 주세요.';
@@ -3473,8 +3400,7 @@ class TKo extends T {
   String get err_payout_provider => '이 지급 방식은 지금 쓸 수 없어요.';
 
   @override
-  String get err_payout_in_transfer =>
-      '이 정산은 이미 송금되었을 수 있어 지금 바꿀 수 없어요. 상태를 확인해 주세요.';
+  String get err_payout_in_transfer => '이 정산은 이미 송금되었을 수 있어 지금 바꿀 수 없어요. 상태를 확인해 주세요.';
 
   @override
   String get err_payout_checked => '토스에서 답을 받아 상태를 새로 반영했어요. 목록을 확인해 주세요.';
@@ -3492,9 +3418,6 @@ class TKo extends T {
   String get err_toss_unverified => '토스 지급대행은 아직 연결할 수 없어요. 직접 이체를 써 주세요.';
 
   @override
-  String get err_invalid_cap => '한도는 정해진 범위 안의 숫자로 입력해 주세요.';
-
-  @override
   String get err_invalid_capacity => '정원은 숫자로 입력해 주세요.';
 
   @override
@@ -3504,8 +3427,7 @@ class TKo extends T {
   String get err_payout_account_unverified => '확인된 정산 계좌가 없어요. 먼저 계좌를 확인해 주세요.';
 
   @override
-  String get err_sms_required =>
-      '인증 앱을 아직 등록하지 않은 직원은 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.';
+  String get err_sms_required => '인증 앱을 아직 등록하지 않은 직원은 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.';
 
   @override
   String get err_invite_pending => '아직 비밀번호를 정하지 않은 초대예요. 직원이 인증번호를 입력하면 켜져요.';
@@ -3867,8 +3789,7 @@ class TKo extends T {
   String get referralSettingsTitle => '친구 추천 보상';
 
   @override
-  String get referralSettingsBody =>
-      '친구가 첫 예약을 완료하고 결제까지 끝나면 지급돼요. 본인 추천, 같은 번호 중복은 막아요.';
+  String get referralSettingsBody => '친구가 첫 예약을 완료하고 결제까지 끝나면 지급돼요. 본인 추천, 같은 번호 중복은 막아요.';
 
   @override
   String get referralRewardAmount => '보상 금액(원)';
@@ -4066,8 +3987,7 @@ class TKo extends T {
   String get quoteSentChip => '견적 발송';
 
   @override
-  String get legalCopyright =>
-      '다해 소프트웨어 © 2026 Eric Wijesinghe. All rights reserved.';
+  String get legalCopyright => '다해 소프트웨어 © 2026 Eric Wijesinghe. All rights reserved.';
 
   @override
   String get locUseCurrent => '현재 위치로 찾기';
@@ -4076,8 +3996,7 @@ class TKo extends T {
   String get locConsentTitle => '위치기반서비스 이용약관 동의';
 
   @override
-  String get locConsentBody =>
-      '현재 위치로 주소를 찾으려면 위치기반서비스 이용약관에 동의해 주세요. 위치는 \'현재 위치로 찾기\'를 누를 때 한 번만 확인하고, 주소를 제안하는 데만 써요. 위치 좌표는 서버에 저장하지 않아요. 동의는 동의 관리에서 언제든지 철회할 수 있어요.';
+  String get locConsentBody => '현재 위치로 주소를 찾으려면 위치기반서비스 이용약관에 동의해 주세요. 위치는 \'현재 위치로 찾기\'를 누를 때 한 번만 확인하고, 주소를 제안하는 데만 써요. 위치 좌표는 서버에 저장하지 않아요. 동의는 동의 관리에서 언제든지 철회할 수 있어요.';
 
   @override
   String get locConsentAgree => '동의하고 계속';
@@ -4231,12 +4150,10 @@ class TKo extends T {
   }
 
   @override
-  String get err_gateway_has_refundable_payments =>
-      '이 결제사로 받은 결제 중 아직 환불할 수 있는 결제(결제 후 1년 이내)가 있어 연결을 끊을 수 없어요. 연결을 끊으면 그 환불이 실패해요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.';
+  String get err_gateway_has_refundable_payments => '이 결제사로 받은 결제 중 아직 환불할 수 있는 결제(결제 후 1년 이내)가 있어 연결을 끊을 수 없어요. 연결을 끊으면 그 환불이 실패해요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.';
 
   @override
-  String get err_gateway_account_changed =>
-      '이 결제사로 받은 결제, 저장된 카드나 남은 환불이 아직 지금 계정(PortOne 상점, 토스페이먼츠 MID)에 있어서 다른 계정으로 바꿀 수 없어요. 바꾸면 그 조회와 환불이 새 계정으로 가서 실패해요. 같은 계정에서 새로 받은 키로 바꾸는 건 돼요.';
+  String get err_gateway_account_changed => '이 결제사로 받은 결제, 저장된 카드나 남은 환불이 아직 지금 계정(PortOne 상점, 토스페이먼츠 MID)에 있어서 다른 계정으로 바꿀 수 없어요. 바꾸면 그 조회와 환불이 새 계정으로 가서 실패해요. 같은 계정에서 새로 받은 키로 바꾸는 건 돼요.';
 
   @override
   String get oRuleTestChannel => 'PortOne 테스트 채널로 들어온 결제';
@@ -4245,22 +4162,19 @@ class TKo extends T {
   String get oCheckTestChannel => 'PortOne 테스트 채널 결제';
 
   @override
-  String get oActTestChannel =>
-      'PortOne 테스트 채널로 결제나 카드 저장이 들어왔어요. 실제 돈은 오가지 않았어요. 이 서버의 키가 아닌 테스트 채널로 들어온 건은 거절해서 예약되지 않았어요. 테스트 키로 시험 중이면 괜찮아요. 운영 중이라면 설정 > 결제 (PortOne)의 채널 키가 라이브 채널 키인지 확인하고, PortOne 관리자 화면에서 이 상점의 테스트 채널을 삭제한 뒤, 테스트 결제 내역에서 그 결제를 찾아 예약을 고객과 다시 확인하세요.';
+  String get oActTestChannel => 'PortOne 테스트 채널로 결제나 카드 저장이 들어왔어요. 실제 돈은 오가지 않았어요. 이 서버의 키가 아닌 테스트 채널로 들어온 건은 거절해서 예약되지 않았어요. 테스트 키로 시험 중이면 괜찮아요. 운영 중이라면 설정 > 결제 (PortOne)의 채널 키가 라이브 채널 키인지 확인하고, PortOne 관리자 화면에서 이 상점의 테스트 채널을 삭제한 뒤, 테스트 결제 내역에서 그 결제를 찾아 예약을 고객과 다시 확인하세요.';
 
   @override
   String get cSetupAwsAuto => 'AWS S3 (자동)';
 
   @override
-  String get cSetupNoInstanceRole =>
-      '서버 역할로 AWS 저장소에 접속하지 못했어요. AWS 템플릿으로 만든 서버인지, AWS 관리자가 launch.sh --admin 을 한 번 다시 실행했는지 확인하세요.';
+  String get cSetupNoInstanceRole => '서버 역할로 AWS 저장소에 접속하지 못했어요. AWS 템플릿으로 만든 서버인지, AWS 관리자가 launch.sh --admin 을 한 번 다시 실행했는지 확인하세요.';
 
   @override
   String get srTitle => '복구';
 
   @override
-  String get srRollbackBody =>
-      '업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 사장님 코드와 서버 승인 코드가 필요해요.';
+  String get srRollbackBody => '업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 사장님 코드와 서버 승인 코드가 필요해요.';
 
   @override
   String get srRollbackButton => '이전 버전으로 되돌리기';
@@ -4272,23 +4186,19 @@ class TKo extends T {
   String get srRunning => '진행 중이에요. 이 화면을 닫아도 서버에서 계속돼요.';
 
   @override
-  String get srRollbackDone =>
-      '이전 버전으로 되돌렸어요. 새 버전이 나올 때까지 자동 업데이트는 이 버전을 지켜요.';
+  String get srRollbackDone => '이전 버전으로 되돌렸어요. 새 버전이 나올 때까지 자동 업데이트는 이 버전을 지켜요.';
 
   @override
-  String get srApprovalCancelled =>
-      '서버 승인 코드를 넣지 않아서 되돌리지 않았어요. 기다리던 작업은 10분 뒤에 저절로 취소돼요.';
+  String get srApprovalCancelled => '서버 승인 코드를 넣지 않아서 되돌리지 않았어요. 기다리던 작업은 10분 뒤에 저절로 취소돼요.';
 
   @override
-  String get srApprovalNoSummary =>
-      '서버가 보낸 요약이 되돌리기가 아니어서 승인 코드를 보내지 않았어요. 아래 최근 작업을 확인해 주세요.';
+  String get srApprovalNoSummary => '서버가 보낸 요약이 되돌리기가 아니어서 승인 코드를 보내지 않았어요. 아래 최근 작업을 확인해 주세요.';
 
   @override
   String get srStillRunning => '아직 진행 중이에요. 결과는 아래 최근 작업에서 보세요.';
 
   @override
-  String get srOldTools =>
-      '서버의 관리 도구가 예전 버전이라 이 작업을 몰라요. 설치 줄을 한 번 다시 실행하세요 (안내서 10 C-5).';
+  String get srOldTools => '서버의 관리 도구가 예전 버전이라 이 작업을 몰라요. 설치 줄을 한 번 다시 실행하세요 (안내서 10 C-5).';
 
   @override
   String srFailed(String reason) {
@@ -4299,8 +4209,7 @@ class TKo extends T {
   String get srKeysTitle => '비밀 키 사본 내려받기';
 
   @override
-  String get srKeysBody =>
-      '서버를 잃어도 외부 백업을 풀 수 있게, 서버의 비밀 키를 비밀번호로 잠근 파일을 내려받아요. 파일과 비밀번호는 서버 밖에 따로 보관하세요. 만든 파일은 한 번만 내려받을 수 있어요.';
+  String get srKeysBody => '서버를 잃어도 외부 백업을 풀 수 있게, 서버의 비밀 키를 비밀번호로 잠근 파일을 내려받아요. 파일과 비밀번호는 서버 밖에 따로 보관하세요. 만든 파일은 한 번만 내려받을 수 있어요.';
 
   @override
   String get srKeysPass => '잠금 비밀번호 (12자 이상)';
@@ -4327,12 +4236,10 @@ class TKo extends T {
   String get srKeysKept => '서버 밖에 보관했어요';
 
   @override
-  String get srKeysKeptConfirm =>
-      '내려받은 파일을 USB 나 비밀번호 관리자처럼 서버 밖에 옮겨 두었고, 비밀번호도 따로 적어 두었나요? 그래야 서버를 잃어도 백업을 풀 수 있어요.';
+  String get srKeysKeptConfirm => '내려받은 파일을 USB 나 비밀번호 관리자처럼 서버 밖에 옮겨 두었고, 비밀번호도 따로 적어 두었나요? 그래야 서버를 잃어도 백업을 풀 수 있어요.';
 
   @override
-  String get srKeysNotKept =>
-      '내려받았어요. 서버 밖 보관은 아직 기록하지 않았어요: 옮겨 둔 뒤 사본을 다시 만들어 확인해 주세요.';
+  String get srKeysNotKept => '내려받았어요. 서버 밖 보관은 아직 기록하지 않았어요: 옮겨 둔 뒤 사본을 다시 만들어 확인해 주세요.';
 
   @override
   String get srKeysSaveFailed => '파일을 저장하지 못했어요. 사본을 다시 만들어 주세요.';
@@ -4355,8 +4262,7 @@ class TKo extends T {
   String get ntNavLabel => '알림 문구';
 
   @override
-  String get ntIntro =>
-      '고객과 청소팀이 앱 알림과 알림함에서 보는 문구를 바꿀 수 있어요. 비워 두면 기본 문구를 써요.';
+  String get ntIntro => '고객과 청소팀이 앱 알림과 알림함에서 보는 문구를 바꿀 수 있어요. 비워 두면 기본 문구를 써요.';
 
   @override
   String get ntLangKo => '한국어';
@@ -4433,8 +4339,7 @@ class TKo extends T {
   String get svcShort_disinfection => '방역·소독';
 
   @override
-  String get svcNote_studio_limit =>
-      '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
+  String get svcNote_studio_limit => '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
 
   @override
   String get cOps => '시스템 상태';
@@ -4545,23 +4450,19 @@ class TKo extends T {
   String get oActDisk => '디스크 여유 공간이 10% 아래예요. 오래된 백업 파일을 지우거나 서버 디스크를 늘려 주세요.';
 
   @override
-  String get oActBackup =>
-      '자동 백업이 오래됐어요. 개발사에 백업 확인을 요청하세요. 외부 백업을 켜 두었다면 설정 > 외부 백업 (S3 호환)에서 연결 상태를 확인하세요.';
+  String get oActBackup => '자동 백업이 오래됐어요. 개발사에 백업 확인을 요청하세요. 외부 백업을 켜 두었다면 설정 > 외부 백업 (S3 호환)에서 연결 상태를 확인하세요.';
 
   @override
   String get oActErrors => '서버 오류가 많아요. 반복되면 오류 내용을 개발사에 전달하세요.';
 
   @override
-  String get oActPayments =>
-      '결제는 됐지만 자동 처리가 안 됐을 수 있어요. PortOne 또는 토스페이먼츠 관리자 화면에서 해당 결제를 확인하고 필요하면 직접 환불하세요.';
+  String get oActPayments => '결제는 됐지만 자동 처리가 안 됐을 수 있어요. PortOne 또는 토스페이먼츠 관리자 화면에서 해당 결제를 확인하고 필요하면 직접 환불하세요.';
 
   @override
-  String get oActWebhook =>
-      '결제 알림의 서명 검사가 실패했어요. PortOne은 설정 > 결제 (PortOne)의 웹훅 시크릿, 토스페이먼츠는 설정 > 결제 (토스페이먼츠)의 보안 키를 다시 넣어 주세요.';
+  String get oActWebhook => '결제 알림의 서명 검사가 실패했어요. PortOne은 설정 > 결제 (PortOne)의 웹훅 시크릿, 토스페이먼츠는 설정 > 결제 (토스페이먼츠)의 보안 키를 다시 넣어 주세요.';
 
   @override
-  String get oActIntegration =>
-      '연동이 실패하고 있어요. 설정 화면에서 키를 다시 확인하고 [연결 확인] 을 누르세요.';
+  String get oActIntegration => '연동이 실패하고 있어요. 설정 화면에서 키를 다시 확인하고 [연결 확인] 을 누르세요.';
 
   @override
   String get oActNotSet => '아직 설정되지 않았어요. 설정 화면에서 키를 입력하세요.';
@@ -4570,8 +4471,7 @@ class TKo extends T {
   String get oAlerts => '알림 설정';
 
   @override
-  String get oAlertsHint =>
-      '문제가 생기면 상담함과 사장님 휴대폰(문자)으로 알려 드려요. 같은 문제는 6시간에 한 번만 보내요.';
+  String get oAlertsHint => '문제가 생기면 상담함과 사장님 휴대폰(문자)으로 알려 드려요. 같은 문제는 6시간에 한 번만 보내요.';
 
   @override
   String get oRuleSms => '문자(SMS) 발송 실패';
@@ -4788,8 +4688,7 @@ class TKo extends T {
   String get hjTitle => '서버 업데이트';
 
   @override
-  String get hjBody =>
-      '새 버전을 받아 설치해요. 설치하는 동안 잠깐 접속이 끊길 수 있어요. 실패하면 이전 버전으로 자동으로 되돌아가요.';
+  String get hjBody => '새 버전을 받아 설치해요. 설치하는 동안 잠깐 접속이 끊길 수 있어요. 실패하면 이전 버전으로 자동으로 되돌아가요.';
 
   @override
   String get hjUpdateNow => '지금 업데이트';
@@ -4810,8 +4709,7 @@ class TKo extends T {
   String get hjStateUnclaimed => '서버 작업 실행기가 가져가지 않았어요';
 
   @override
-  String get hjAgentSilent =>
-      '서버 작업 실행기가 몇 분째 이 작업을 가져가지 않아요. 다른 작업(백업 등)이 끝나기를 기다리는 중이거나 실행기가 멈췄을 수 있어요. 결과는 아래 최근 서버 작업에서 보세요.';
+  String get hjAgentSilent => '서버 작업 실행기가 몇 분째 이 작업을 가져가지 않아요. 다른 작업(백업 등)이 끝나기를 기다리는 중이거나 실행기가 멈췄을 수 있어요. 결과는 아래 최근 서버 작업에서 보세요.';
 
   @override
   String get hjStateRunning => '진행 중';
@@ -4838,8 +4736,7 @@ class TKo extends T {
   String get err_second_factor_required => '2단계 인증과 복구 코드 저장을 먼저 마쳐 주세요';
 
   @override
-  String get err_recovery_unconfirmed =>
-      '복구 코드 저장 확인이 아직이에요. 내 계정에서 \'복구 코드를 종이에 적어 보관했어요\'를 눌러 코드 한 개를 입력해 주세요';
+  String get err_recovery_unconfirmed => '복구 코드 저장 확인이 아직이에요. 내 계정에서 \'복구 코드를 종이에 적어 보관했어요\'를 눌러 코드 한 개를 입력해 주세요';
 
   @override
   String get err_owner_transfer_self => '자기 자신에게는 소유자를 넘길 수 없어요';
@@ -4872,8 +4769,7 @@ class TKo extends T {
   String get oaClaimTitle => '소유자 지정';
 
   @override
-  String get oaClaimBody =>
-      '지금은 소유자가 없어요. 본인이 소유자가 되면 계정 보안과 서버 설정을 관리할 수 있어요.';
+  String get oaClaimBody => '지금은 소유자가 없어요. 본인이 소유자가 되면 계정 보안과 서버 설정을 관리할 수 있어요.';
 
   @override
   String get oaClaim => '내가 소유자 되기';
@@ -4936,8 +4832,7 @@ class TKo extends T {
   String get oaRecoveryCodes => '복구 코드 다시 만들기';
 
   @override
-  String get oaRecoveryBody =>
-      '기존 복구 코드는 모두 쓸 수 없게 돼요. 새 코드를 종이에 적어 안전한 곳에 보관하세요.';
+  String get oaRecoveryBody => '기존 복구 코드는 모두 쓸 수 없게 돼요. 새 코드를 종이에 적어 안전한 곳에 보관하세요.';
 
   @override
   String get oaRecoveryShown => '새 복구 코드';
@@ -4946,8 +4841,7 @@ class TKo extends T {
   String get oaTransfer => '소유자 넘기기';
 
   @override
-  String get oaTransferBody =>
-      '넘겨받을 관리자가 본인 인증 번호도 입력해야 해요. 넘기면 이 계정은 소유자 기능을 잃어요.';
+  String get oaTransferBody => '넘겨받을 관리자가 본인 인증 번호도 입력해야 해요. 넘기면 이 계정은 소유자 기능을 잃어요.';
 
   @override
   String get oaTransferTarget => '넘겨받을 관리자';
@@ -5004,8 +4898,7 @@ class TKo extends T {
   String get err_totp_reused => '이 인증 번호는 이미 썼어요. 30초쯤 뒤 새로 나온 번호를 입력해 주세요';
 
   @override
-  String get err_owner_cannot_deactivate =>
-      '소유자 계정은 끌 수 없어요. 먼저 소유자를 다른 관리자에게 넘겨 주세요';
+  String get err_owner_cannot_deactivate => '소유자 계정은 끌 수 없어요. 먼저 소유자를 다른 관리자에게 넘겨 주세요';
 
   @override
   String get pTabJobs => '일감';
@@ -5158,8 +5051,7 @@ class TKo extends T {
   String get pAcceptConfirm => '이 일감을 수락할까요?';
 
   @override
-  String get pAcceptBody =>
-      '수락하면 일정에 추가되고 고객에게 팀 배정 알림이 가요. 방문 2일 전부터는 취소가 어려워요.';
+  String get pAcceptBody => '수락하면 일정에 추가되고 고객에게 팀 배정 알림이 가요. 방문 2일 전부터는 취소가 어려워요.';
 
   @override
   String get pAccepted => '일감을 수락했어요';
@@ -5524,8 +5416,7 @@ class TKo extends T {
   String get payConfirmingTitle => '결제 확인 중';
 
   @override
-  String get payConfirmingBody =>
-      '결제가 카드사에 접수되어 확인하고 있어요. 다시 결제하지 마세요. 이 화면을 나가도 확인이 끝나면 예약 내역에 표시돼요.';
+  String get payConfirmingBody => '결제가 카드사에 접수되어 확인하고 있어요. 다시 결제하지 마세요. 이 화면을 나가도 확인이 끝나면 예약 내역에 표시돼요.';
 
   @override
   String get apPgPickMethod => '결제 수단을 골라 주세요';
@@ -5597,12 +5488,7 @@ class TKo extends T {
   String get poAccountTitle => '이체 정보';
 
   @override
-  String poAccountBody(
-    String holder,
-    String bank,
-    String account,
-    String amount,
-  ) {
+  String poAccountBody(String holder, String bank, String account, String amount) {
     return '$holder · $bank · $account\n$amount원을 위 계좌로 보낸 뒤 확인을 눌러 주세요.';
   }
 
@@ -5683,8 +5569,7 @@ class TKo extends T {
   String get poCheckToss => 'Toss에서 확인하기';
 
   @override
-  String get poCheckPending =>
-      '토스 기록에서 이 송금을 찾지 못했어요. 몇 분 뒤 다시 확인하거나, 토스 상점관리자를 직접 확인해 주세요.';
+  String get poCheckPending => '토스 기록에서 이 송금을 찾지 못했어요. 몇 분 뒤 다시 확인하거나, 토스 상점관리자를 직접 확인해 주세요.';
 
   @override
   String get poNotSent => '송금되지 않았음을 확인';
@@ -5713,8 +5598,7 @@ class TKo extends T {
   String get cgPeakFixedScope => '정해진 가격·정기 청소에도 할증 적용';
 
   @override
-  String get cgPeakFixedScopeHint =>
-      '끄면 정해진 가격과 정기 청소는 기본 가격으로 예약돼요. 견적은 항상 할증을 보여줘요';
+  String get cgPeakFixedScopeHint => '끄면 정해진 가격과 정기 청소는 기본 가격으로 예약돼요. 견적은 항상 할증을 보여줘요';
 
   @override
   String get popularServices => '인기 서비스';
@@ -5741,9 +5625,6 @@ class TKo extends T {
   String get oFlagChat => '채팅';
 
   @override
-  String get oFlagAi => 'AI 상담';
-
-  @override
   String get oFlagPayments => '결제';
 
   @override
@@ -5759,8 +5640,7 @@ class TKo extends T {
   String get oClientErrors => '앱 오류 보고';
 
   @override
-  String get oClientErrorsHint =>
-      '웹·Windows·콘솔에서 보고된 최근 오류예요. 개인정보는 자동으로 가려져요.';
+  String get oClientErrorsHint => '웹·Windows·콘솔에서 보고된 최근 오류예요. 개인정보는 자동으로 가려져요.';
 
   @override
   String get oClientErrorsEmpty => '최근 오류가 없어요';
@@ -5820,8 +5700,7 @@ class TKo extends T {
   String get prqTitle => '탈퇴·개인정보 요청';
 
   @override
-  String get prqIntro =>
-      '고객이 자료 사본을 받고 싶다거나 탈퇴를 원하면 전화번호로 찾아 처리하세요. 모든 처리는 기록에 남아요. 탈퇴는 되돌릴 수 없어요.';
+  String get prqIntro => '고객이 자료 사본을 받고 싶다거나 탈퇴를 원하면 전화번호로 찾아 처리하세요. 모든 처리는 기록에 남아요. 탈퇴는 되돌릴 수 없어요.';
 
   @override
   String get prqPhone => '고객 전화번호';
@@ -5848,8 +5727,7 @@ class TKo extends T {
   String get prqDeleteAdminOnly => '탈퇴 처리는 관리자만 할 수 있어요.';
 
   @override
-  String get prqDeleteAsk =>
-      '고객 전화번호를 다시 입력하면 탈퇴가 처리돼요. 이름과 연락처 등 개인 정보는 지워지고, 되돌릴 수 없어요. 예약·결제 기록은 법에 따라 남아요.';
+  String get prqDeleteAsk => '고객 전화번호를 다시 입력하면 탈퇴가 처리돼요. 이름과 연락처 등 개인 정보는 지워지고, 되돌릴 수 없어요. 예약·결제 기록은 법에 따라 남아요.';
 
   @override
   String get prqPhoneAgain => '고객 전화번호 다시 입력';
@@ -5957,8 +5835,7 @@ class TKo extends T {
   String get cPfPayee => '주민등록번호 또는 사업자등록번호';
 
   @override
-  String get cPfPayeeHelp =>
-      '지급명세서 작성에만 쓰며 암호화하여 보관해요. 파트너 동의를 받은 뒤 입력하세요. 열람할 때마다 기록이 남아요.';
+  String get cPfPayeeHelp => '지급명세서 작성에만 쓰며 암호화하여 보관해요. 파트너 동의를 받은 뒤 입력하세요. 열람할 때마다 기록이 남아요.';
 
   @override
   String cPfPayeeSaved(String masked) {
@@ -5975,8 +5852,7 @@ class TKo extends T {
   String get cPfPayeeRevealBody => '열람 기록이 남았어요. 화면을 닫은 뒤에는 다시 볼 수 없어요.';
 
   @override
-  String get err_invalid_payee_identifier =>
-      '주민등록번호(13자리) 또는 사업자등록번호(10자리)를 확인해 주세요.';
+  String get err_invalid_payee_identifier => '주민등록번호(13자리) 또는 사업자등록번호(10자리)를 확인해 주세요.';
 
   @override
   String get cPfSaveProfile => '프로필 저장';
@@ -6057,12 +5933,10 @@ class TKo extends T {
   String get pTipReduceComplaints => '접수된 불만을 줄여 주세요';
 
   @override
-  String get err_quality_paused =>
-      '이 파트너는 품질 점수 때문에 일감을 받을 수 없어요. 다른 파트너를 골라 주세요.';
+  String get err_quality_paused => '이 파트너는 품질 점수 때문에 일감을 받을 수 없어요. 다른 파트너를 골라 주세요.';
 
   @override
-  String get err_training_required =>
-      '필수 교육을 마치지 않은 파트너예요. 교육을 끝낸 파트너를 골라 주세요.';
+  String get err_training_required => '필수 교육을 마치지 않은 파트너예요. 교육을 끝낸 파트너를 골라 주세요.';
 
   @override
   String get err_no_partner_available => '지금 이 일감을 맡을 수 있는 파트너가 없어요.';
@@ -6173,8 +6047,7 @@ class TKo extends T {
   String get cRbNameEn => '영문 이름';
 
   @override
-  String get cRbShortName =>
-      '짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 예약금)·알림 채널 이름, 홈 화면 이름)';
+  String get cRbShortName => '짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 예약금)·알림 채널 이름, 홈 화면 이름)';
 
   @override
   String get cRbTagline => '한 줄 소개';
@@ -6189,8 +6062,7 @@ class TKo extends T {
   String get cRbLetterMark => '글자 로고 만들기';
 
   @override
-  String get cRbNoLogoWarn =>
-      '로고가 없어서 기본 로고가 보여요. 로고를 올리거나 이름 첫 글자로 글자 로고를 만드세요.';
+  String get cRbNoLogoWarn => '로고가 없어서 기본 로고가 보여요. 로고를 올리거나 이름 첫 글자로 글자 로고를 만드세요.';
 
   @override
   String get cRbPreviewTitle => '이렇게 보여요';
@@ -6225,8 +6097,7 @@ class TKo extends T {
   String get cRbAppliedTitle => '저장했어요. 이렇게 적용돼요';
 
   @override
-  String get cRbAppliedList =>
-      '· 바로: 문자·알림톡·결제 이름, 검색 페이지\n· 다음에 열 때: 홈페이지·약관 페이지, 아이콘, 공유 이미지, 예전 버전 앱\n· 다음 요청 때: 웹 앱과 이번 버전 이후 앱 (고객·파트너·관리)\n· 스토어 빌드 후: 앱 이름·아이콘·앱 ID (스토어 앱 빌드 카드)\n· 직접 바꿔야 해요: PG 가맹점 이름, 카카오 채널 이름, 스토어 등록 정보';
+  String get cRbAppliedList => '· 바로: 문자·알림톡·결제 이름, 검색 페이지\n· 다음에 열 때: 홈페이지·약관 페이지, 아이콘, 공유 이미지, 예전 버전 앱\n· 다음 요청 때: 웹 앱과 이번 버전 이후 앱 (고객·파트너·관리)\n· 스토어 빌드 후: 앱 이름·아이콘·앱 ID (스토어 앱 빌드 카드)\n· 직접 바꿔야 해요: PG 가맹점 이름, 카카오 채널 이름, 스토어 등록 정보';
 
   @override
   String get cRbStoreTitle => '스토어 앱 빌드';
@@ -6278,15 +6149,13 @@ class TKo extends T {
   String get cRbStoreBuildTimeTitle => '새 빌드를 올려야 바뀌는 것';
 
   @override
-  String get cRbStoreBuildTimeList =>
-      '· 앱 ID (새 ID는 새 스토어 앱이에요)\n· 홈 화면 이름, 앱 아이콘, 시작 화면\n· 스토어 등록 문구, 스크린샷, 개인정보 주소\n· 서명 키와 애플 팀\n· Firebase 설정 파일 (콘솔의 FCM 키와 같은 프로젝트)\n· 카카오·네이버·구글 앱 키\n· 앱 링크 주소 (네이버 로그인)\n· 처음 접속하는 서버 주소 (이후 이동은 앱이 알아서 따라가요)\n· 처음 열 때 잠깐 보이는 기본 브랜드\n· 앱에 들어 있는 언어';
+  String get cRbStoreBuildTimeList => '· 앱 ID (새 ID는 새 스토어 앱이에요)\n· 홈 화면 이름, 앱 아이콘, 시작 화면\n· 스토어 등록 문구, 스크린샷, 개인정보 주소\n· 서명 키와 애플 팀\n· Firebase 설정 파일 (콘솔의 FCM 키와 같은 프로젝트)\n· 카카오·네이버·구글 앱 키\n· 앱 링크 주소 (네이버 로그인)\n· 처음 접속하는 서버 주소 (이후 이동은 앱이 알아서 따라가요)\n· 처음 열 때 잠깐 보이는 기본 브랜드\n· 앱에 들어 있는 언어';
 
   @override
   String get cRbStoreOutsideTitle => '다른 곳에서 직접 바꿔야 하는 것';
 
   @override
-  String get cRbStoreOutsideList =>
-      '· 카드 명세서의 가맹점 이름 (포트원·토스)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름';
+  String get cRbStoreOutsideList => '· 카드 명세서의 가맹점 이름 (포트원·토스)\n· 카카오 채널 이름과 알림톡 문구 (카카오 승인)\n· 문자 발신번호 등록\n· 소셜 로그인 동의 화면의 앱 이름\n· 스토어 등록 이름';
 
   @override
   String get cRbDomainTitle => '도메인';
@@ -6306,8 +6175,7 @@ class TKo extends T {
   String get cRbDomainNew => '새 도메인 (예: example.co.kr)';
 
   @override
-  String get cRbDomainInvalid =>
-      '도메인 형식이 아니거나 지금 주소와 같아요. https:// 없이 example.co.kr 처럼 넣어 주세요. 한글 도메인은 xn--로 시작하는 주소로 넣어 주세요';
+  String get cRbDomainInvalid => '도메인 형식이 아니거나 지금 주소와 같아요. https:// 없이 example.co.kr 처럼 넣어 주세요. 한글 도메인은 xn--로 시작하는 주소로 넣어 주세요';
 
   @override
   String get cRbDomainCheck => 'DNS 확인';
@@ -6335,8 +6203,7 @@ class TKo extends T {
   String get cRbDomainWhatTitle => '무엇이 바뀌나요';
 
   @override
-  String get cRbDomainWhatList =>
-      '· 홈페이지와 웹 앱 주소가 새 도메인으로 옮겨가요\n· 서비스가 30초쯤 멈춰요\n· 설치된 앱은 예전 주소로 계속 작동해요. 다음 스토어 빌드부터 나오는 앱은 다음 실행 때 새 주소로 자동으로 옮겨가요\n· 바깥 서비스(결제·로그인·검색)에 새 주소를 넣어야 해요. 옮긴 뒤 목록을 보여 드려요\n· 예전 주소는 직접 닫을 때까지 계속 연결돼요\n· 웹에서는 새 주소에서 다시 로그인해야 해요';
+  String get cRbDomainWhatList => '· 홈페이지와 웹 앱 주소가 새 도메인으로 옮겨가요\n· 서비스가 30초쯤 멈춰요\n· 설치된 앱은 예전 주소로 계속 작동해요. 다음 스토어 빌드부터 나오는 앱은 다음 실행 때 새 주소로 자동으로 옮겨가요\n· 바깥 서비스(결제·로그인·검색)에 새 주소를 넣어야 해요. 옮긴 뒤 목록을 보여 드려요\n· 예전 주소는 직접 닫을 때까지 계속 연결돼요\n· 웹에서는 새 주소에서 다시 로그인해야 해요';
 
   @override
   String get cRbDomainApply => '바꾸기';
@@ -6368,8 +6235,7 @@ class TKo extends T {
   }
 
   @override
-  String get cRbDomainOldAgent =>
-      '서버 프로그램이 예전 버전이에요. 설치 명령을 한 번 다시 실행한 뒤 바꿔 주세요 (클라우드 콘솔의 브라우저 SSH에서, 설치 안내서 00번 명령. 데이터는 그대로예요).';
+  String get cRbDomainOldAgent => '서버 프로그램이 예전 버전이에요. 설치 명령을 한 번 다시 실행한 뒤 바꿔 주세요 (클라우드 콘솔의 브라우저 SSH에서, 설치 안내서 00번 명령. 데이터는 그대로예요).';
 
   @override
   String get cRbDomainNoReason => '이유를 받지 못했어요';
@@ -6400,8 +6266,7 @@ class TKo extends T {
   String get cRbApprovalBody => '인증 앱의 서버 승인 코드 6자리를 넣으세요. 사장님 코드와 달라요.';
 
   @override
-  String get cRbApprovalNoSummary =>
-      '서버가 쓴 작업 내용을 읽지 못했거나 입력한 도메인과 달라요. 승인하지 마세요.';
+  String get cRbApprovalNoSummary => '서버가 쓴 작업 내용을 읽지 못했거나 입력한 도메인과 달라요. 승인하지 마세요.';
 
   @override
   String get cRbApprovalEnter => '승인 코드 넣기';
@@ -6425,8 +6290,7 @@ class TKo extends T {
   String get cRbCheck_pg_site_url => 'PG 계약의 사이트 주소 (다시 심사할 수 있어요)';
 
   @override
-  String get cRbCheck_naver_callback =>
-      '네이버 개발자센터 → Callback URL 추가 (예전 앱이 있는 동안 예전 값도 두세요)';
+  String get cRbCheck_naver_callback => '네이버 개발자센터 → Callback URL 추가 (예전 앱이 있는 동안 예전 값도 두세요)';
 
   @override
   String get cRbCheck_naver_service_url => '네이버 개발자센터 → 서비스 URL';
@@ -6435,20 +6299,16 @@ class TKo extends T {
   String get cRbCheck_kakao_site_domain => '카카오 개발자센터 → 플랫폼 → Web (등록했다면)';
 
   @override
-  String get cRbCheck_google_consent =>
-      'Google Cloud 동의 화면: 홈페이지·개인정보 주소 (설정했다면)';
+  String get cRbCheck_google_consent => 'Google Cloud 동의 화면: 홈페이지·개인정보 주소 (설정했다면)';
 
   @override
-  String get cRbCheck_search_console =>
-      'Google Search Console: 새 속성, 인증 코드는 사업자 정보에';
+  String get cRbCheck_search_console => 'Google Search Console: 새 속성, 인증 코드는 사업자 정보에';
 
   @override
-  String get cRbCheck_naver_search_advisor =>
-      '네이버 서치어드바이저: 새 사이트, 인증 코드는 사업자 정보에';
+  String get cRbCheck_naver_search_advisor => '네이버 서치어드바이저: 새 사이트, 인증 코드는 사업자 정보에';
 
   @override
-  String get cRbCheck_apple_notifications =>
-      'Apple Developer → Sign in with Apple → 서버 알림 주소 (설정했다면)';
+  String get cRbCheck_apple_notifications => 'Apple Developer → Sign in with Apple → 서버 알림 주소 (설정했다면)';
 
   @override
   String get cRbCheck_app_store_urls => 'App Store Connect: 지원·개인정보·계정 삭제 주소';
@@ -6457,8 +6317,7 @@ class TKo extends T {
   String get cRbCheck_play_urls => 'Play Console: 개인정보·계정 삭제 주소';
 
   @override
-  String get cRbCheck_ms_store_urls =>
-      'Microsoft Partner Center: 개인정보·계정 삭제 주소';
+  String get cRbCheck_ms_store_urls => 'Microsoft Partner Center: 개인정보·계정 삭제 주소';
 
   @override
   String get cRbCheck_github_store_vars => 'GitHub store 환경 변수, 그다음 스토어 빌드';
@@ -6574,8 +6433,7 @@ class TKo extends T {
   String get cRbEnrollTitle => '서버 승인 코드';
 
   @override
-  String get cRbEnrollBody =>
-      '도메인 바꾸기 같은 큰 작업은 서버가 이 두 번째 코드를 직접 확인해요. 인증 앱에 한 번만 등록하세요.';
+  String get cRbEnrollBody => '도메인 바꾸기 같은 큰 작업은 서버가 이 두 번째 코드를 직접 확인해요. 인증 앱에 한 번만 등록하세요.';
 
   @override
   String get cRbEnrollStart => '등록하기';
@@ -6601,8 +6459,7 @@ class TKo extends T {
   String get cRbPayoutSwitch => '토스 지급대행 켜기';
 
   @override
-  String get cRbPayoutSwitchHint =>
-      '켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때마다 사장님 코드가 필요해요.';
+  String get cRbPayoutSwitchHint => '켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때마다 사장님 코드가 필요해요.';
 
   @override
   String get cRbPayoutOn => '토스 지급대행을 켰어요';
@@ -6611,36 +6468,19 @@ class TKo extends T {
   String get cRbPayoutOff => '토스 지급대행을 껐어요';
 
   @override
-  String get cRbHoursTitle => '영업시간';
-
-  @override
-  String get cRbHoursHint => 'AI 상담이 영업시간이 아니라고 안내할 때 써요.';
-
-  @override
-  String get cRbHoursOpen => '여는 시각 (HH:MM)';
-
-  @override
-  String get cRbHoursClose => '닫는 시각 (HH:MM)';
-
-  @override
-  String get cRbHoursInvalid => '요일을 하나 이상 고르고, 닫는 시각을 여는 시각보다 늦게 넣어 주세요.';
-
-  @override
   String get cRbAndroidPackages => '안드로이드 패키지 이름 (한 줄에 하나)';
 
   @override
   String get cRbIosBundles => 'iOS 번들 ID (한 줄에 하나)';
 
   @override
-  String get cRbAppIdsHint =>
-      '비워 두면 기본 앱 ID를 써요. 바꾸면 스토어 빌드에도 같은 값을 넣고, 설정 > 애플 로그인의 번들 ID와 카카오·네이버·Google 콘솔의 패키지·번들 ID(키 해시)도 새 값으로 등록하세요. 안 하면 그 로그인이 막혀요.';
+  String get cRbAppIdsHint => '비워 두면 기본 앱 ID를 써요. 바꾸면 스토어 빌드에도 같은 값을 넣고, 설정 > 애플 로그인의 번들 ID와 카카오·네이버·Google 콘솔의 패키지·번들 ID(키 해시)도 새 값으로 등록하세요. 안 하면 그 로그인이 막혀요.';
 
   @override
   String get rnwTitle => '갱신 일정';
 
   @override
-  String get rnwIntro =>
-      '도메인, 호스팅, 앱 스토어와 문자 계정의 갱신 날짜를 적어 두세요. 기한 30일 전과 7일 전에 휴대폰으로 문자를 보내 드려요.';
+  String get rnwIntro => '도메인, 호스팅, 앱 스토어와 문자 계정의 갱신 날짜를 적어 두세요. 기한 30일 전과 7일 전에 휴대폰으로 문자를 보내 드려요.';
 
   @override
   String get rnwAdd => '갱신 항목 추가';
@@ -6708,8 +6548,7 @@ class TKo extends T {
   String get rnwOverdue => '기한이 지났어요';
 
   @override
-  String get rnwSmsNote =>
-      '기한 30일 전과 7일 전에 문자가 가요. 날짜를 바꾸면 새 기한 기준으로 다시 알려 드려요.';
+  String get rnwSmsNote => '기한 30일 전과 7일 전에 문자가 가요. 날짜를 바꾸면 새 기한 기준으로 다시 알려 드려요.';
 
   @override
   String get rnwEdit => '수정';
@@ -6736,8 +6575,7 @@ class TKo extends T {
   String get rnwFailed => '저장하지 못했어요. 입력을 확인하고 다시 시도해 주세요.';
 
   @override
-  String get cSetupColorContrast =>
-      '이 색 위의 흰 글자가 잘 안 보여요. 저장해도 앱에는 적용되지 않아요. 조금 더 진한 색을 고르세요.';
+  String get cSetupColorContrast => '이 색 위의 흰 글자가 잘 안 보여요. 저장해도 앱에는 적용되지 않아요. 조금 더 진한 색을 고르세요.';
 
   @override
   String get safetyEmergency => '긴급 연락처';
@@ -6858,11 +6696,13 @@ class TKo extends T {
   String get err_schedule_overlap => '이 시간에 이미 다른 일정이 있어요';
 
   @override
+  String get servicePhotoSlot => '서비스 대표 사진 자리';
+
+  @override
   String get rulesTab => '운영 규칙';
 
   @override
-  String get rulesIntro =>
-      '여기서 바꾼 값은 바로 적용되거나 서버를 다시 시작할 때 적용돼요. 값을 비워 두면 처음 설정값으로 돌아가요.';
+  String get rulesIntro => '여기서 바꾼 값은 바로 적용되거나 서버를 다시 시작할 때 적용돼요. 값을 비워 두면 처음 설정값으로 돌아가요.';
 
   @override
   String get rulesGroupBusiness => '사업장 한도';
@@ -6943,9 +6783,6 @@ class TKo extends T {
   String get ruleNoshowGraceMinutes => '노쇼 판정 대기 시간 (분)';
 
   @override
-  String get ruleAiChatRetentionDays => 'AI 상담 기록 보관 기간 (일)';
-
-  @override
   String get ruleUploadOrphanDays => '연결 없는 사진 삭제 기간 (일)';
 
   @override
@@ -7000,8 +6837,7 @@ class TKo extends T {
   String get rulesMaxLength => '최대 글자 수';
 
   @override
-  String get rulesDeleteWarning =>
-      '기간을 줄이면 기준보다 오래된 기록이 다음 정리 때 바로 삭제돼요. 삭제한 기록은 되돌릴 수 없어요.';
+  String get rulesDeleteWarning => '기간을 줄이면 기준보다 오래된 기록이 다음 정리 때 바로 삭제돼요. 삭제한 기록은 되돌릴 수 없어요.';
 
   @override
   String get rulesNoshowWarning => '노쇼 판정 대기 시간을 바꾸면 노쇼로 판정되는 기준이 바뀌어요.';
@@ -7010,8 +6846,7 @@ class TKo extends T {
   String get err_tighten_only => '기본값을 넘는 값은 저장할 수 없어요. 기본값 쪽으로만 바꿀 수 있어요.';
 
   @override
-  String get err_threshold_order =>
-      '노란불 기준과 빨간불 기준의 순서가 맞지 않아요. 두 값을 다시 확인해 주세요.';
+  String get err_threshold_order => '노란불 기준과 빨간불 기준의 순서가 맞지 않아요. 두 값을 다시 확인해 주세요.';
 
   @override
   String get err_read_only_setting => '이 값은 여기서 바꿀 수 없어요. 개발자에게 문의해 주세요.';
@@ -7088,15 +6923,13 @@ class TKo extends T {
   String get cSetupPayMethodsHint => '고객 앱에 보여줄 결제 수단을 켜고 꺼요. 바로 적용돼요.';
 
   @override
-  String get cPayMethodNoKey =>
-      '결제 채널이 아직 연결되지 않아 고객에게 보이지 않아요. 설정 담당자에게 문의해 주세요.';
+  String get cPayMethodNoKey => '결제 채널이 아직 연결되지 않아 고객에게 보이지 않아요. 설정 담당자에게 문의해 주세요.';
 
   @override
   String get cReviewTitle => '스토어 심사용 데모 계정';
 
   @override
-  String get cReviewHint =>
-      '앱 심사원은 한국 문자를 받을 수 없어요. 아래 번호와 6자리 코드를 심사 메모에 적어 주세요. 기간이 지나면 자동으로 꺼져요.';
+  String get cReviewHint => '앱 심사원은 한국 문자를 받을 수 없어요. 아래 번호와 6자리 코드를 심사 메모에 적어 주세요. 기간이 지나면 자동으로 꺼져요.';
 
   @override
   String get cReviewPhone => '데모 전화번호';
@@ -7113,12 +6946,10 @@ class TKo extends T {
   String get cReviewEnable => '켜기 (14일)';
 
   @override
-  String get cReviewPhoneInUse =>
-      '이미 고객, 파트너 또는 직원이 쓰는 번호예요. 아무도 쓰지 않는 번호를 넣어 주세요.';
+  String get cReviewPhoneInUse => '이미 고객, 파트너 또는 직원이 쓰는 번호예요. 아무도 쓰지 않는 번호를 넣어 주세요.';
 
   @override
-  String get pDeleteAccountBody =>
-      '팀과 개인정보가 삭제되고 되돌릴 수 없어요. 배정된 작업이 있거나 정산이 남아 있으면 먼저 마무리해 주세요.';
+  String get pDeleteAccountBody => '팀과 개인정보가 삭제되고 되돌릴 수 없어요. 배정된 작업이 있거나 정산이 남아 있으면 먼저 마무리해 주세요.';
 
   @override
   String get err_has_active_jobs => '배정된 작업이 있어요. 작업을 마치거나 상담원에게 이관을 요청해 주세요.';
@@ -7299,8 +7130,7 @@ class TKo extends T {
   String get cFirstRunTitle => '환영합니다! 사장님 계정을 만들어 주세요';
 
   @override
-  String get cFirstRunBody =>
-      '설치할 때 화면에 나온 12자리 설치 코드를 입력하세요. 이 계정으로 모든 설정을 관리해요.';
+  String get cFirstRunBody => '설치할 때 화면에 나온 12자리 설치 코드를 입력하세요. 이 계정으로 모든 설정을 관리해요.';
 
   @override
   String get cFirstRunCode => '설치 코드';
@@ -7315,8 +7145,7 @@ class TKo extends T {
   String get cWrongSetupCode => '설치 코드가 맞지 않아요';
 
   @override
-  String get cSetupCodeExpired =>
-      '설치 코드 유효 기간(7일)이 지났어요. 설치를 도와준 개발자나 설치 담당에게 새 코드를 요청하세요';
+  String get cSetupCodeExpired => '설치 코드 유효 기간(7일)이 지났어요. 설치를 도와준 개발자나 설치 담당에게 새 코드를 요청하세요';
 
   @override
   String get cWeakPassword => '비밀번호는 12자 이상이어야 해요';
@@ -7363,8 +7192,7 @@ class TKo extends T {
   String get err_required_consent => '가입하려면 필수 약관에 모두 동의해 주세요';
 
   @override
-  String get sgOverseasNote =>
-      '서비스 가입에 꼭 필요한 동의예요. 동의하지 않으면 가입할 수 없어요. AI 상담을 쓰면 고객이 입력한 문장과 상담 맥락이 미국의 Anthropic, PBC에 전송되어 AI 답변을 만들어요. 가입 후에는 동의 관리에서 철회할 수 있지만, 철회하면 푸시 알림과 AI 상담을 쓸 수 없어요.';
+  String get sgOverseasNote => '선택 동의예요. 동의하면 예약·상담 알림을 앱 푸시로 받아요. 푸시 알림은 미국 Google LLC의 Firebase Cloud Messaging을 거쳐 전달돼요. 동의하지 않아도 가입할 수 있고, 알림은 앱 안에서 볼 수 있어요. 동의 관리에서 언제든 바꿀 수 있어요.';
 
   @override
   String get cStaffInvite => '직원 초대';
@@ -7373,8 +7201,7 @@ class TKo extends T {
   String get cStaffInviteTitle => '직원 초대하기';
 
   @override
-  String get cStaffInviteBody =>
-      '직원 휴대폰으로 인증번호를 보내요. 직원은 이 번호로 24시간 안에 비밀번호를 정하면 돼요.';
+  String get cStaffInviteBody => '직원 휴대폰으로 인증번호를 보내요. 직원은 이 번호로 24시간 안에 비밀번호를 정하면 돼요.';
 
   @override
   String get cStaffPhone => '휴대폰 번호';
@@ -7395,8 +7222,7 @@ class TKo extends T {
   String get cStaffCodeTitle => '인증번호';
 
   @override
-  String get cStaffCodeBody =>
-      '이 번호를 직원에게 전달하세요. 한 번만 쓸 수 있고 24시간 동안 유효해요. 이 화면을 닫으면 다시 볼 수 없어요.';
+  String get cStaffCodeBody => '이 번호를 직원에게 전달하세요. 한 번만 쓸 수 있고 24시간 동안 유효해요. 이 화면을 닫으면 다시 볼 수 없어요.';
 
   @override
   String get cStaffSentSms => '문자를 보냈어요. 직원은 24시간 안에 입력해야 해요.';
@@ -7441,8 +7267,7 @@ class TKo extends T {
   String get cMfaEnrolTitle => '2단계 인증 설정';
 
   @override
-  String get cMfaEnrolBody =>
-      '관리자는 인증 앱 사용이 필요해요. Google Authenticator, 1Password 같은 앱에 아래 키를 추가한 뒤 앱에 표시된 6자리 코드를 입력하세요.';
+  String get cMfaEnrolBody => '관리자는 인증 앱 사용이 필요해요. Google Authenticator, 1Password 같은 앱에 아래 키를 추가한 뒤 앱에 표시된 6자리 코드를 입력하세요.';
 
   @override
   String get cMfaSecret => '설정 키';
@@ -7493,8 +7318,7 @@ class TKo extends T {
   String get cStaffResetTitle => '재설정 인증번호';
 
   @override
-  String get cStaffResetBody =>
-      '이 인증번호는 24시간 동안 한 번만 쓸 수 있어요. 직원이 비밀번호를 정하면 모든 기기에서 로그아웃돼요.';
+  String get cStaffResetBody => '이 인증번호는 24시간 동안 한 번만 쓸 수 있어요. 직원이 비밀번호를 정하면 모든 기기에서 로그아웃돼요.';
 
   @override
   String get cStepUpTitle => '인증 앱 코드로 한 번 더 확인';
@@ -7656,8 +7480,7 @@ class TKo extends T {
   String get tReExportTitle => '다시 내보내기';
 
   @override
-  String get tReExportConfirm =>
-      '이미 내보낸 세금계산서 요청을 같은 파일로 다시 받아요. 파일을 잃어버렸거나 손상됐을 때만 사용하세요.';
+  String get tReExportConfirm => '이미 내보낸 세금계산서 요청을 같은 파일로 다시 받아요. 파일을 잃어버렸거나 손상됐을 때만 사용하세요.';
 
   @override
   String get tTaxLayoutNote => '홈택스 실제 양식과 대조한 뒤 올려주세요. 열 구성은 아직 확인되지 않았어요.';
@@ -7773,8 +7596,7 @@ class TKo extends T {
   }
 
   @override
-  String get cSetupGatewayNone =>
-      '지금 결제를 받는 곳이 없어요. PortOne이나 토스페이먼츠를 설정하거나, 토스페이먼츠의 사용을 켜세요.';
+  String get cSetupGatewayNone => '지금 결제를 받는 곳이 없어요. PortOne이나 토스페이먼츠를 설정하거나, 토스페이먼츠의 사용을 켜세요.';
 
   @override
   String cPayMethodGateway(String name) {
@@ -7785,20 +7607,16 @@ class TKo extends T {
   String get cSetupGatewayTestKeys => '(테스트 키: 실제 돈이 오가지 않아요)';
 
   @override
-  String get cSetupBillingInvalidKey =>
-      '자동결제(빌링) 키가 올바르지 않아요. 빌링 MID의 키를 확인해 주세요';
+  String get cSetupBillingInvalidKey => '자동결제(빌링) 키가 올바르지 않아요. 빌링 MID의 키를 확인해 주세요';
 
   @override
-  String get err_invalid_client_key =>
-      '클라이언트 키는 test_ck_ 또는 live_ck_로 시작해야 해요.';
+  String get err_invalid_client_key => '클라이언트 키는 test_ck_ 또는 live_ck_로 시작해야 해요.';
 
   @override
-  String get err_gateway_in_use =>
-      '이 결제사에 진행 중인 결제, 저장된 카드나 남은 환불이 있어 연결을 끊을 수 없어요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.';
+  String get err_gateway_in_use => '이 결제사에 진행 중인 결제, 저장된 카드나 남은 환불이 있어 연결을 끊을 수 없어요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.';
 
   @override
-  String get err_key_mode_mismatch =>
-      '테스트 키와 라이브 키를 섞을 수 없어요. 같은 종류의 키를 넣어 주세요.';
+  String get err_key_mode_mismatch => '테스트 키와 라이브 키를 섞을 수 없어요. 같은 종류의 키를 넣어 주세요.';
 
   @override
   String get reviewRuleLine => '욕설, 개인정보, 허위·광고 내용은 금지되며 신고된 후기는 숨겨집니다.';
@@ -7889,8 +7707,7 @@ class TKo extends T {
   String get uUpdateRequiredTitle => '새 버전이 필요해요';
 
   @override
-  String get uUpdateRequiredBody =>
-      '이 버전은 더 이상 쓸 수 없어요. 스토어에서 최신 버전으로 업데이트해 주세요.';
+  String get uUpdateRequiredBody => '이 버전은 더 이상 쓸 수 없어요. 스토어에서 최신 버전으로 업데이트해 주세요.';
 
   @override
   String get uUpdateStore => '스토어에서 업데이트';
@@ -7907,8 +7724,7 @@ class TKo extends T {
   String get uAppVersionTitle => '앱 버전 관리';
 
   @override
-  String get uAppVersionHint =>
-      '최소 버전보다 낮은 앱은 업데이트 화면에서 멈춰요. 최신 버전보다 낮으면 안내 배너가 떠요. 형식: 1.2.0';
+  String get uAppVersionHint => '최소 버전보다 낮은 앱은 업데이트 화면에서 멈춰요. 최신 버전보다 낮으면 안내 배너가 떠요. 형식: 1.2.0';
 
   @override
   String get uMinVersion => '최소 버전';

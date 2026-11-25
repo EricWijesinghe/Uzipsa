@@ -316,13 +316,11 @@
                 "ld_json",
                 "privacy_email",
                 "cancel_policy",
-                "ai_chat_retention_days",
                 "upload_orphan_days",
                 "uses_portone",
                 "uses_toss",
                 "uses_solapi",
                 "uses_fcm",
-                "uses_ai",
                 "uses_backup",
                 "uses_juso",
                 "legal_terms",
@@ -2762,45 +2760,6 @@
         }
       }
     },
-    "/v1/admin/threads/{id}/ai": {
-      "put": {
-        "operationId": "adminSetAiPaused",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Pause or resume the AI assistant on a thread",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Id"
-          }
-        ],
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/ai/usage": {
-      "get": {
-        "operationId": "adminAiUsage",
-        "tags": [
-          "admin"
-        ],
-        "summary": "AI assistant usage",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/v1/admin/services": {
       "get": {
         "operationId": "adminListServices",
@@ -4033,44 +3992,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/setup/business-hours": {
-      "get": {
-        "operationId": "adminGetBusinessHours",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Business hours used by AI offline mode: {weekdays:[0..6] (0 = Monday), open:HH:MM, close:HH:MM}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "put": {
-        "operationId": "adminPutBusinessHours",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Save business hours (open before close)",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "invalid_hours"
           },
           "default": {
             "$ref": "#/components/responses/Error"

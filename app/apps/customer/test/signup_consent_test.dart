@@ -10,25 +10,28 @@ void main() {
     expect(signupRequiredAgreed(granted), isFalse);
 
     granted['terms'] = true;
-    granted['privacy'] = true;
     expect(
       signupRequiredAgreed(granted),
       isFalse,
-      reason: 'overseas transfer is still missing',
+      reason: 'privacy is still missing',
     );
 
-    granted['overseas_transfer'] = true;
+    granted['privacy'] = true;
     expect(signupRequiredAgreed(granted), isTrue);
   });
 
-  test('marketing is optional and does not gate the code', () {
-    final granted = emptySignupConsents()
-      ..['terms'] = true
-      ..['privacy'] = true
-      ..['overseas_transfer'] = true;
-    expect(granted['marketing'], isFalse);
-    expect(signupRequiredAgreed(granted), isTrue);
-  });
+  test(
+    'overseas transfer and marketing are optional and do not gate the code',
+    () {
+      final granted = emptySignupConsents()
+        ..['terms'] = true
+        ..['privacy'] = true;
+      expect(granted['overseas_transfer'], isFalse);
+      expect(granted['marketing'], isFalse);
+      expect(signupRequiredAgreed(granted), isTrue);
+      expect(signupRequiredKinds, isNot(contains('overseas_transfer')));
+    },
+  );
 
   test(
     'payload names every kind with its answer and the policy version shown',

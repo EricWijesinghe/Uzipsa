@@ -23,7 +23,7 @@ use uuid::Uuid;
 pub const CONSENT_VERSION: &str = "2026-11-17";
 
 /// Kind and whether the service cannot run without it once signed up. Overseas transfer, marketing and location
-/// are withdrawable (the public notice promises it); withdrawing overseas transfer stops push and the AI chat.
+/// are withdrawable (the public notice promises it); withdrawing overseas transfer stops push (Google FCM).
 pub const CONSENTS: [(&str, bool); 5] = [
     ("terms", true),
     ("privacy", true),
@@ -32,8 +32,8 @@ pub const CONSENTS: [(&str, bool); 5] = [
     (LOCATION, false),
 ];
 
-/// Kinds a sign-up must grant. Overseas transfer is required to sign up but withdrawable afterwards.
-const SIGNUP_REQUIRED: [&str; 3] = ["terms", "privacy", "overseas_transfer"];
+/// Kinds a sign-up must grant. Overseas transfer (push only) is optional: without it the customer gets no push.
+const SIGNUP_REQUIRED: [&str; 2] = ["terms", "privacy"];
 
 /// 위치기반서비스 이용약관 (위치정보법): asked in the app before the first "use my current location".
 pub const LOCATION: &str = "location";
@@ -70,7 +70,7 @@ pub async fn marketing_allowed(db: &PgPool, user: Uuid) -> sqlx::Result<bool> {
     Ok(effective(&latest(db, user).await?, "marketing"))
 }
 
-/// Whether this customer's data may go abroad now (Google FCM push, Anthropic AI chat).
+/// Whether this customer's data may go abroad now (Google FCM push).
 pub async fn overseas_allowed(db: &PgPool, user: Uuid) -> sqlx::Result<bool> {
     Ok(effective(&latest(db, user).await?, "overseas_transfer"))
 }
@@ -103,7 +103,7 @@ fn state_of(rows: &[Latest]) -> ConsentState {
         })
         .collect();
     // Overseas transfer is withdrawable, but a grant for an older policy text is asked again rather than lapsing:
-    // otherwise push and the AI chat would switch off without the customer ever being told.
+    // otherwise push would switch off without the customer ever being told.
     let stale_overseas = rows.iter().any(|r| r.kind == "overseas_transfer" && r.granted && r.version != CONSENT_VERSION);
     let reconsent_required = stale_overseas || items.iter().any(|i| i.required && !i.granted);
     ConsentState {
@@ -641,7 +641,7 @@ mod tests {
     fn overseas_grant_for_an_older_policy_text_asks_again() {
         let current = |overseas: Latest| vec![row("terms", true, CONSENT_VERSION), row("privacy", true, CONSENT_VERSION), overseas];
         let stale = state_of(&current(row("overseas_transfer", true, "2000-01-01")));
-        assert!(stale.reconsent_required, "push and AI must not switch off silently after a policy change");
+        assert!(stale.reconsent_required, "push must not switch off silently after a policy change");
         assert!(
             !stale.items.iter().any(|i| i.kind == "overseas_transfer" && i.granted),
             "an old grant does not count"
@@ -664,7 +664,7 @@ mod tests {
 
     #[test]
     fn signup_missing_any_required_consent_is_refused() {
-        for kind in ["terms", "privacy", "overseas_transfer"] {
+        for kind in ["terms", "privacy"] {
             let mut set = required_set();
             set.retain(|c| c.kind != kind);
             assert_eq!(refusal(check_signup_consents(&set)), Some("required_consent"), "missing {kind}");
@@ -674,8 +674,18 @@ mod tests {
     #[test]
     fn signup_with_a_required_consent_declined_is_refused() {
         let mut set = required_set();
-        set[2].granted = false;
+        set[1].granted = false;
         assert_eq!(refusal(check_signup_consents(&set)), Some("required_consent"));
+    }
+
+    #[test]
+    fn signup_without_overseas_transfer_passes() {
+        let mut declined = required_set();
+        declined[2].granted = false;
+        assert_eq!(refusal(check_signup_consents(&declined)), None, "declined");
+        let mut absent = required_set();
+        absent.truncate(2);
+        assert_eq!(refusal(check_signup_consents(&absent)), None, "not sent");
     }
 
     #[test]

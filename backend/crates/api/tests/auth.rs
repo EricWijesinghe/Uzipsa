@@ -47,7 +47,7 @@ async fn signup_missing_one_required_consent_is_refused(db: PgPool) {
     let app = common::app(db);
     let phone = "010-7300-0006";
     let code = request_code(&app, phone).await;
-    let partial = json!([grant("terms", true), grant("privacy", true)]);
+    let partial = json!([grant("terms", true), grant("overseas_transfer", true)]);
     let (st, b) = verify(&app, phone, &code, Some(partial)).await;
     assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("required_consent")), "{b}");
 }
@@ -57,9 +57,36 @@ async fn declining_a_required_consent_refuses_signup(db: PgPool) {
     let app = common::app(db);
     let phone = "010-7300-0002";
     let code = request_code(&app, phone).await;
-    let declined = json!([grant("terms", true), grant("privacy", true), grant("overseas_transfer", false)]);
+    let declined = json!([grant("terms", true), grant("privacy", false), grant("overseas_transfer", true)]);
     let (st, b) = verify(&app, phone, &code, Some(declined)).await;
     assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("required_consent")), "{b}");
+}
+
+/// Overseas transfer only carries push (Google FCM) now that the AI chat is gone, so it is optional at signup:
+/// the account opens, and the transfer stays off until the customer grants it.
+#[sqlx::test(migrations = "../../migrations")]
+async fn signup_without_overseas_transfer_opens_the_account_with_it_off(db: PgPool) {
+    let app = common::app(db.clone());
+    let phone = "010-7300-0009";
+    let code = request_code(&app, phone).await;
+    let declined = json!([grant("terms", true), grant("privacy", true), grant("overseas_transfer", false)]);
+    let (st, b) = verify(&app, phone, &code, Some(declined)).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    let token = b["access_token"].as_str().expect("token").to_string();
+    let (_, s) = call(&app, "GET", "/v1/me/consents", Some(&token), None).await;
+    assert_eq!(s["reconsent_required"], false, "{s}");
+    let overseas = s["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|i| i["kind"] == "overseas_transfer")
+        .expect("item");
+    assert_eq!(overseas["granted"], false);
+    let user: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users").fetch_one(&db).await.expect("user");
+    assert!(
+        !api::privacy::overseas_allowed(&db, user).await.expect("lookup"),
+        "no push abroad without the grant"
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -158,7 +185,7 @@ async fn social_signup_without_required_consents_creates_no_account_or_identity(
 #[sqlx::test(migrations = "../../migrations")]
 async fn social_signup_with_a_declined_required_consent_is_refused(db: PgPool) {
     let app = common::app(db.clone());
-    let declined = json!([grant("terms", true), grant("privacy", true), grant("overseas_transfer", false)]);
+    let declined = json!([grant("terms", true), grant("privacy", false), grant("overseas_transfer", true)]);
     let (st, b) = social_signup(&app, "social-declined", Some(declined)).await;
     assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("required_consent")), "{b}");
     let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users").fetch_one(&db).await.expect("users");

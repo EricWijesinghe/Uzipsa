@@ -12,7 +12,6 @@
 - **비밀 키**: PortOne·Toss·문자 발송 키는 콘솔에서 붙여 넣고, 암호화(AES-256-GCM)해 DB에 저장한 뒤 카드처럼 잠급니다. PortOne 카드, 토스페이먼츠 결제 카드, 토스 지급대행 카드를 처음 저장할 때와 잠금 해제할 때 사장님의 인증 앱 코드를 요구하며, 저장과 해제는 모두 감사 기록됩니다.
 - **백업**: 매일 03:30 DB와 사진을 덤프해 같은 키에서 파생한 키로 봉인(MKB1)합니다. 봉인이 끝나면 평문은 지웁니다. 외부 S3 호환 저장소 업로드는 선택 사항입니다.
 - **업데이트**: 이미지는 cosign으로 서명되어 있고, 설치·업데이트 때 서명을 확인합니다. DB 백업이 실패하면 업데이트를 시작하지 않고, 새 버전이 응답하지 않으면 직전 버전으로 되돌립니다.
-- **고객 상담 도우미**: 외부 API(Anthropic Messages API)를 호출하는 상담 응답 기능이 있습니다. 전화번호와 이메일은 전송 전에 가리고, 국외 이전 필수 동의가 가입 때 받아집니다. 상세는 [§5.1](#51-backend-crates-backendcrates)의 `ai.rs`를 보세요.
 - **진행 중 (feat/ntd-redesign, 병합 중)**: 홈 4개 서비스 묶음, 개수(counts) 가격, 이사·입주 견적 흐름, 묶음 관리 API와 콘솔 편집이 feat/ntd-redesign 브랜치에 있습니다 (병합 중). 본 문서는 이를 시스템의 일부로 기술합니다. 해당 파일은 병합 후 링크가 연결됩니다.
 
 ---
@@ -29,7 +28,6 @@
 | Offsite backup to S3-compatible storage | Built, optional | [`backup.rs`](../backend/crates/api/src/backup.rs) |
 | PITR (pgBackRest WAL archive) | Optional, off by default | [`deploy/wal`](../deploy/wal), [`CHANGELOG.md`](../CHANGELOG.md) (Unreleased) |
 | Installer, `dahae` CLI, signed images, rollback | Built | [`deploy/install.sh`](../deploy/install.sh) |
-| Customer support helper | Built, optional, needs the owner's API key | [`backend/crates/api/src/ai.rs`](../backend/crates/api/src/ai.rs) |
 | Home groups, counts pricing, move-in/out quote, console group and counts editor | On `feat/ntd-redesign`, being merged | see [§5.3](#53-the-ntd-redesign-branch-featntd-redesign) |
 
 ---
@@ -59,7 +57,6 @@ flowchart LR
   FCM["Firebase Cloud Messaging<br/>fcm.googleapis.com"]
   SOC["Social sign-in<br/>Kakao, Naver, Google, Apple"]
   JUSO["도로명주소 API<br/>business.juso.go.kr"]
-  ANT["Anthropic Messages API<br/>support helper, optional"]
   S3[("S3-compatible storage<br/>offsite backups, optional")]
   GH["GHCR and sigstore<br/>signed images, checked at install and update"]
 
@@ -84,7 +81,6 @@ flowchart LR
   API --> FCM
   API --> SOC
   API --> JUSO
-  API -->|"support replies, when on"| ANT
   API -->|"sealed backups"| S3
   JOBS -->|"pull and verify"| GH
 ```
@@ -466,19 +462,10 @@ Workspace: [`backend/Cargo.toml`](../backend/Cargo.toml). Two crates: `api` (HTT
 | Notifications and live events | `realtime.rs`, `realtime_ticket.rs`, `realtime_heartbeat.rs`, `sms_outbox.rs` | WebSocket hub, `pg_notify` fan-out, durable outbox, dead-letter after 8 attempts |
 | Edge and limits | `ratelimit.rs`, `idempotency.rs`, `config.rs`, `contract.rs`, `error.rs` | Per-IP and per-user limits, idempotency, env config, error envelope |
 | Public content | `seo.rs`, `app_links.rs`, `address.rs`, `uploads.rs`, `seller` route, `config` route | SEO pages, app links, address search, photo upload with signed links |
-| Support helper | [`ai.rs`](../backend/crates/api/src/ai.rs), `ai/errors.rs`, `routes/chat.rs` | Optional customer support replies (see below) |
 | Settings | `settings_registry.rs`, `routes/settings.rs` | Owner-editable business limits, read from DB with env as the seed |
 | Privacy | `privacy.rs`, `routes/privacy_requests.rs`, `retention.rs`, `demo/` | Consent versions, data requests, retention purge, demo data |
 
 Migrations: [`backend/migrations`](../backend/migrations), 105 files on this branch, latest `0375_pro_payee_identifier.sql`. Migration check in CI: [`scripts/ci/check-migrations.py`](../scripts/ci/check-migrations.py).
-
-**Support helper, as implemented.** When staff are away, or always when the owner chose "always first", the helper replies to a customer's chat message through the Anthropic Messages API (`ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`). Facts from the code:
-- Phone numbers and e-mail addresses are masked before the text leaves the server ([`ai.rs`](../backend/crates/api/src/ai.rs), around the "PIPA overseas transfer" comment).
-- Replies are capped per member per day (default 40) and per shop per day (default 1000); the owner sets these in the console (`DEFAULT_MEMBER_DAILY_CAP`, `DEFAULT_DAILY_CAP`).
-- A reply that states a won amount, refund or discount not found in shop data is replaced by a handoff line ([`ai.rs`](../backend/crates/api/src/ai.rs), CHANGELOG Unreleased).
-- The overseas-transfer consent (`overseas_transfer`) is required at signup and withdrawable later. Withdrawing it stops FCM push and the AI chat for that customer (`privacy::overseas_allowed`, checked in `realtime.rs` `try_push` and `ai.rs` `answer`); the customer app shows its notice ([`privacy.rs`](../backend/crates/api/src/privacy.rs) `CONSENTS`, [`signup_consent.dart`](../app/apps/customer/lib/screens/signup_consent.dart)). The public privacy notice lists the transfer ([`website/privacy.html`](../website/privacy.html), section 6).
-- The helper is off until the owner saves an API key in the setup wizard (`AI_FIELDS`, [`integrations.rs`](../backend/crates/api/src/integrations.rs)).
-- See [§7](#7-known-limits-and-open-items) for a wording conflict on withdrawal.
 
 ### 5.2 App packages (`app/`)
 
@@ -597,7 +584,7 @@ Each item is stated as the code and documents state it, with the owner-facing ac
 | 4 | No edge rate limit on `/v1/auth/*` (the stock Caddy image has no rate-limit module) | [`deploy/Caddyfile`](../deploy/Caddyfile) (shortcut) | App-level buckets apply; an edge module is a later option |
 | 5 | Card billing: decline codes beyond the spec's error types need one live test charge | [`portone.rs`](../backend/crates/api/src/providers/portone.rs) (shortcut) | Open until a live test charge |
 | 6 | Cash receipts stay off until the owner enables them after the PortOne sandbox check | CHANGELOG Fixed | Owner setting |
-| 7 | Customer web push and support helper depend on the overseas-transfer consent. The public privacy notice says the consent can be withdrawn in the app, but `CONSENTS` marks it required and the consent screen says it cannot be withdrawn | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`website/privacy.html`](../website/privacy.html), [`signup_consent.dart`](../app/apps/customer/lib/screens/signup_consent.dart) | Fixed: withdrawal is allowed and push and the AI chat check the consent. Legal text and code agree |
+| 7 | Customer push depends on the overseas-transfer consent (Google FCM). It is optional at signup and can be withdrawn in the app | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`website/privacy.html`](../website/privacy.html), [`signup_consent.dart`](../app/apps/customer/lib/screens/signup_consent.dart) | Fixed: push checks the consent; legal text and code agree. The AI chat was removed from this edition |
 | 8 | Customer app: move-in and move-out size ranges are rough norms, not confirmed by the owner | NTD branch `quote_size_note.dart` (shortcut) | Open |
 | 9 | Partner app does not show verification status or checklist | CHANGELOG Added | Open |
 | 10 | Partner training gate is off by default: partners have no way yet to publish or complete training | CHANGELOG Unreleased | Owner setting, off |

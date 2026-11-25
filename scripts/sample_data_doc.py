@@ -58,7 +58,7 @@ MEANING = {
     "settings": "Shop settings (hours, prices formula, offers) · 매장 설정",
     "integration_settings": "Encrypted keys from the setup wizard · 연동 키(암호화)",
     "otp_codes": "Login codes sent by SMS (hashed) · 로그인 인증번호",
-    "ai_usage": "AI assistant replies and their token cost · AI 상담 사용량",
+    "ai_usage": "Unused (left from the removed AI chat; kept because old migrations made it) · 사용하지 않는 표",
     "demo_rows": "Which rows are sample data (for demo clear) · 체험용 데이터 목록",
 }
 

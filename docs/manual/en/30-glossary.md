@@ -109,7 +109,7 @@ Words in bold are names that appear on the console screen exactly as written.
 | **System status** | **시스템 상태** | The console page that shows whether the server and connected services are healthy | 26 |
 | **Uptime heartbeat** | **업타임 하트비트** | The server sends an "I am alive" signal to an outside service, which warns you when it stops | 17 |
 | **Maintenance mode** | **점검 모드** | A switch that shows a maintenance banner at the top of the apps and stops new bookings. The apps and the console keep working | 26 |
-| **Feature switches** | **기능 스위치** | Switches that turn bookings, chat, AI assistant and payments off and on separately | 26 |
+| **Feature switches** | **기능 스위치** | Switches that turn bookings, chat and payments off and on separately | 26 |
 | **Background jobs** | **백그라운드 작업** | Work the server does out of sight at set intervals | 26 |
 
 ## 30.8 Operations pages

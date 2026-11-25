@@ -176,19 +176,6 @@ class _ChatListTabState extends State<ChatListTab> {
                 ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.gutter,
-              0,
-              Space.gutter,
-              Space.gutter,
-            ),
-            child: KeepAllText(
-              t.chatAiNotice,
-              style: ctx.text.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-          ),
         ],
       ),
     );

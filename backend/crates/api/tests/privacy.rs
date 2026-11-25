@@ -596,7 +596,7 @@ async fn regranting_at_the_new_policy_version_clears_reconsent(pool: PgPool) {
     assert_eq!(body["reconsent_required"], false, "{body}");
     let (_, s) = call(&app, "GET", "/v1/me/consents", Some(c.token.as_str()), None).await;
     assert_eq!(s["reconsent_required"], false, "{s}");
-    assert!(privacy::overseas_allowed(&pool, c.user).await.expect("overseas"), "push and AI chat are back");
+    assert!(privacy::overseas_allowed(&pool, c.user).await.expect("overseas"), "push is back");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -719,7 +719,7 @@ async fn seed_money_and_contact(app: &axum::Router, db: &PgPool, c: &common::Cus
         sqlx::query("INSERT INTO chat_messages (thread_id, sender, kind, body) VALUES ($1, $2, 'text', $3)")
             .bind(thread)
             .bind(sender)
-            .bind(json!({ "text": text, "ai": sender == "staff" }))
+            .bind(json!({ "text": text }))
             .execute(db)
             .await
             .expect("message");

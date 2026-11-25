@@ -115,7 +115,6 @@ pub const SPECS: &[Spec] = &[
     int("max_threads_per_day", "business", 1, 1_000, 10),
     tightened(int("review_report_threshold", "business", 1, 50, 3), Tighten::Up),
     int("noshow_grace_minutes", "business", 10, 240, 30),
-    int("ai_chat_retention_days", "business", 30, 3_650, 180),
     int("upload_orphan_days", "business", 7, 365, 30),
     Spec {
         read_only: true,
@@ -157,7 +156,6 @@ fn seed(cfg: &Config, key: &str) -> Option<i64> {
         "max_threads_per_day" => i64::from(cfg.max_threads_per_day),
         "review_report_threshold" => i64::from(cfg.review_report_threshold),
         "noshow_grace_minutes" => i64::from(cfg.noshow_grace_minutes),
-        "ai_chat_retention_days" => i64::from(cfg.ai_chat_retention_days),
         "upload_orphan_days" => i64::from(cfg.upload_orphan_days),
         "reconcile_interval_secs" => i64::try_from(cfg.reconcile_interval_secs).ok()?,
         _ => return None,
@@ -436,8 +434,6 @@ mod tests {
 
     #[test]
     fn destructive_floors_refuse_values_that_delete_too_soon() {
-        assert!(validate(by_key("ai_chat_retention_days"), &json!(29)).is_err());
-        assert!(validate(by_key("ai_chat_retention_days"), &json!(30)).is_ok());
         assert!(validate(by_key("upload_orphan_days"), &json!(6)).is_err());
         assert!(validate(by_key("noshow_grace_minutes"), &json!(9)).is_err());
     }

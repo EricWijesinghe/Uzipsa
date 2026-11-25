@@ -76,7 +76,7 @@ pwsh scripts/store/build-msix.ps1 -Store -ApiBase https://도메인
 - 패키지 기능은 `internetClient` 하나만 써요. 카메라·위치·알림 기능은 선언하지 않아요. / The package requests only `internetClient`. No camera, location or notification capability.
 - Windows 버전은 소셜 로그인(카카오·네이버·구글·애플)과 푸시 알림을 쓰지 않아요. 로그인은 휴대폰 번호 인증이에요. / The Windows build has no social login and no push; sign-in is by phone code.
 - **결제 (정책 10.8.2)**: 방문 청소는 실물 서비스라서 외부 결제(PortOne)를 써요. Windows 에서는 결제 페이지가 기본 브라우저에서 열려요 (`payment_launcher.dart`). 제출할 때 Partner Center 의 "보안 제3자 구매 API 사용" 항목에 **예**로 표시하고, 인증 테스트 메모에 아래 영어 문장을 넣으세요. / Physical service, paid through a third-party gateway opened in the default browser. Declare the third-party purchase API in Partner Center.
-- **생성형 AI (정책 11.16)**: 운영자가 AI 상담을 켜면 채팅에서 AI 가 답해요. 제출할 때 "실시간 생성형 AI 사용"을 **예**로 표시하고, 스토어 설명에 한 줄("상담 채팅에서 AI 가 먼저 답할 수 있어요")을 넣으세요. AI 상담을 쓰지 않을 거면 **아니요**로 두고 콘솔에서 AI 상담을 꺼 두세요. **확인 필요**: 이 정책은 사용자가 부적절한 AI 답변을 신고할 방법도 요구해요. 지금은 같은 채팅에서 운영팀에 말하는 방법뿐이에요. / If AI chat is enabled, disclose live generative AI in the listing and in Partner Center. The policy also asks for a way to report inappropriate AI output; today that is the same chat with the operations team.
+- **생성형 AI (정책 11.16)**: 이 앱에는 생성형 AI 기능이 없어요. 제출할 때 "실시간 생성형 AI 사용"을 **아니요**로 표시하세요. / The app has no generative AI; answer **No** in Partner Center.
 
 인증 테스트 메모(Notes for certification)에 넣을 문장. `<…>` 자리는 제출할 때 채워요 (`review-notes.md` 참고). / Paste into "Notes for certification"; fill the placeholders at submission time.
 

@@ -159,9 +159,7 @@ curl -fsSL <설치 주소> | sudo bash
 ### 대화와 알림
 - 고객, 파트너, 사장님 사이 실시간 채팅과 견적 카드
 - 앱 푸시 (FCM), 문자 (Solapi SMS), 카카오 알림톡
-- **상담 도우미 (선택 기능)**: 직원이 없을 때, 또는 설정에 따라 항상 먼저, 고객 채팅에 답해요. 끄는 것도 설정에서 해요.
-  - 답을 만들기 위해 고객이 채팅에 쓴 내용이 외부 응답 API 제공사로 전송돼요. 개인정보 처리방침은 이 제공사를 미국 법인으로 적어요. 그래서 가입할 때 고객에게 **국외 이전 동의**를 받아요. 가입할 때 동의는 필수이고, 철회는 아직 앱에서 할 수 없어요 ([알려진 한계](docs/SECURITY-AND-PRIVACY.md#known-gaps-and-open-items)).
-  - 자세한 내용은 [개인정보 처리방침](website/privacy.html)의 국외 이전 항목을 보세요.
+- 상담 채팅은 직원이 직접 답해요 (자동 응답 없음). 앱 푸시는 Google FCM(미국)을 거치므로 가입할 때 **국외 이전 동의**를 선택으로 받아요. 동의하지 않아도 가입할 수 있고, 그때는 푸시 없이 앱 알림함으로 알려요 ([개인정보 처리방침](website/privacy.html) 6항).
 
 ## 보안 한눈에 보기
 
@@ -342,7 +340,7 @@ The full list, with code locations and known limits, is in the [feature catalogu
 - **Security and privacy:** encrypted storage of integration keys, rate limits and escalating lockouts on sign-in and codes, signature checks on webhooks, privacy requests, account deletion that also unlinks social sign-in, retention settings, a breached-password check.
 - **Backups and operations:** daily server backup at 03:30 (14 days kept), encrypted offsite backup to any S3-compatible bucket, weekly automatic update at Monday 04:00 with backup first and rollback if the new version does not respond, signed container images, automatic HTTPS (Caddy), the `dahae` command (status, logs, backup, restore, update, rollback, heartbeat).
 - **Messaging:** real-time chat with quote cards, app push (FCM), SMS and KakaoTalk AlimTalk through Solapi, Korean and English.
-- **Support helper (optional):** answers customer chat when staff are away, or first when the owner chooses. It can be turned off in settings. Chat text is sent to an external response API provider to produce replies. The privacy policy names this provider as a US company, so customers are asked to consent to the cross-border transfer when they sign up. Consent is required to sign up, and withdrawing it is not yet possible in the app ([known gaps](docs/SECURITY-AND-PRIVACY.md#known-gaps-and-open-items)). See the [privacy policy](website/privacy.html).
+- Chat is answered by staff (no automatic replies). App push goes through Google FCM (USA), so sign-up asks for an **optional** cross-border transfer consent; without it the customer gets in-app notifications only ([privacy policy](website/privacy.html), section 6).
 
 ## Security at a glance
 

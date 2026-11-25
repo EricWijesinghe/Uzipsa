@@ -6,7 +6,6 @@
 
 pub mod acquisition;
 pub mod address;
-pub mod ai;
 pub mod analytics;
 pub mod app_links;
 pub mod auth;
@@ -76,7 +75,6 @@ pub fn build_state(db: PgPool, config: Config) -> Result<AppState, reqwest::Erro
         lockout: Arc::new(lockout::Lockout::new(db.clone())),
         db,
         config: Arc::new(config),
-        ai_debounce: Default::default(),
         address_search: Default::default(),
         review_reports: Default::default(),
     })

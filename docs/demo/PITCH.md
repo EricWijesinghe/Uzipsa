@@ -61,13 +61,13 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 ### 6. 사장님 도구
 **화면**
 - 대시보드: 오늘 작업, 견적 대기, 미배정, 안 읽은 상담, 서비스별 예약, 평균 평점
-- 상담함: 고객·파트너 채팅, 단축키 / AI 상담원 (Claude, 키를 넣으면 켜짐, 대화별 일시중지, 월 사용량 표시)
+- 상담함: 고객·파트너 채팅, 단축키 (직원이 직접 답해요)
 - 카탈로그·가격: 저장하면 앱과 웹사이트 가격이 바로 바뀜
 - 시스템 상태(초록·노랑·빨강), 문제 시 사장님 휴대폰 문자, 자동 백업과 외부 백업
 - 한 줄 설치, 업데이트 실패 시 자동 되돌리기, 안정/베타 채널
 
 **발표자 노트**
-"사장님은 아침 5분 대시보드만 보시면 됩니다. AI 상담원은 Claude API 키를 넣으면 켜지고, 비용은 쓴 만큼 나오며 콘솔에 사용량이 보입니다."
+"사장님은 아침 5분 대시보드만 보시면 됩니다."
 
 ### 7. 재무와 세무
 **화면**
@@ -165,13 +165,13 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 ### 6. Owner tools
 **Slide**
 - Dashboard: today's jobs, open quotes, unassigned, unread chats, bookings by service, average rating
-- Inbox: customer and partner chats, shortcuts / AI agent (Claude; on once a key is added; pause per thread; monthly usage)
+- Inbox: customer and partner chats, shortcuts (answered by staff)
 - Catalog and prices: saving updates the apps and website at once
 - System status (green/yellow/red), SMS alerts to the owner, automatic and offsite backups
 - One-line install, automatic rollback on a failed update, stable/beta channels
 
 **Speaker notes**
-"Five minutes on the dashboard each morning is enough. The AI agent runs once a Claude API key is entered; it is pay-per-use and the console shows usage."
+"Five minutes on the dashboard each morning is enough."
 
 ### 7. Finance and tax
 **Slide**

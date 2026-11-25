@@ -27,7 +27,7 @@ developer-only material lives in chapter 33.
 | Topic | Sources disagree | Check |
 |---|---|---|
 | Setup code lifetime | guide 00 + ARB `cSetupCodeExpired` + backend say **7 days**; guide 10 B-6 says "2 hours after first shown", `--renew` | `backend/crates/api/src/routes/setup.rs` (`SETUP_CODE_TTL_SECS` = 7 days), `deploy/install.sh` (`setup-code`, `--renew`) |
-| Setup card order | guide 00 ⑤ lists business → payments → SMS → push → login | Real order: `setup.dart` (Business, Payment methods, Review demo account, Uptime heartbeat, App links) then server order `Section::ALL` in `backend/crates/api/src/integrations.rs` (PortOne, Toss Payments, Solapi, Push, Kakao, Naver, Google, Apple, AI, Offsite backup, Partner payouts, Address search) |
+| Setup card order | guide 00 ⑤ lists business → payments → SMS → push → login | Real order: `setup.dart` (Business, Payment methods, Review demo account, Uptime heartbeat, App links) then server order `Section::ALL` in `backend/crates/api/src/integrations.rs` (PortOne, Toss Payments, Solapi, Push, Kakao, Naver, Google, Apple, Offsite backup, Partner payouts, Address search) |
 | Keys backup from the console | guide 00 says not yet in the console, ask developer (`dahae keys-backup`) | grep console for keys-backup; if absent keep "ask your developer" |
 | Photo offsite backup | `cIntBackupPhotos` appears in System status | is there a separate card? `routes/setup.rs`, `ops.dart` |
 | Console host jobs | `deploy/agent.sh` accepts backup-now, rollback, channel, heartbeat…; console shows only **[지금 업데이트]** | `host_update.dart`, backend host job routes; document only what the console shows, rest goes to ch. 33 |
@@ -218,12 +218,10 @@ developer-only material lives in chapter 33.
 - Sources: `guides['kakao'|'naver'|'google'|'apple']`, `docs/guide/02` §5, `docs/guide/11` §7.
 - Screenshots: `console-setup-kakao`, `console-setup-naver`, `console-setup-google`, `console-setup-apple`, `console-setup-app-links`, `customer-login-social`.
 
-### 16. 앱 푸시, AI 상담원, 주소 검색 · Push, AI assistant, address search — `16-setup-push-ai-juso`
+### 16. 앱 푸시, 주소 검색 · Push, address search — `16-setup-push-juso`
 - 16.1 Firebase push: project, service account, **새 비공개 키 생성**, paste the whole JSON (`PUSH_FIELDS`, `err_invalid_service_account`).
-- 16.2 AI assistant (`guides['ai']`, `AI_FIELDS`, `localFields`: `aiCapThreadLabel`, `aiCapMemberLabel`, `aiCapDailyLabel`, `aiCapHint`);
-  what it does in the Inbox (ch. 19), switch off via System status flag `oFlagAi`. Prices: none stated → provider price list.
-- 16.3 Address search (도로명주소, `guides['juso']`, `confm_key`), what happens without it (확인 필요).
-- Screenshots: `console-setup-push`, `console-setup-ai`, `console-setup-juso`.
+- 16.2 Address search (도로명주소, `guides['juso']`, `confm_key`), what happens without it (확인 필요).
+- Screenshots: `console-setup-push`, `console-setup-juso`.
 
 ### 17. 외부 백업, 업타임 하트비트, 심사용 데모 계정 · Offsite backup, heartbeat, review demo account — `17-setup-backup-heartbeat-review`
 - 17.1 Offsite backup card `cIntBackup` (`BACKUP_FIELDS`): Cloudflare R2 steps and NCP Object Storage steps
@@ -231,7 +229,6 @@ developer-only material lives in chapter 33.
   encryption tied to `DATA_KEY` (keep keys backup).
 - 17.2 Uptime heartbeat card `oHeartbeat` (`HeartbeatCard` in `host_controls.dart`): `cRbHeartbeatOff`/`oHeartbeatOn`,
   URL field `cRbHeartbeatUrl` (owner code, `heartbeat` job); healthchecks.io.
-- 17.4 Business hours card (`BusinessHoursCard` in `setup_operator.dart`, `cRbHours*`), used by the AI offline mode.
 - 17.3 Store review demo account card (`setup_review.dart`): `cReviewTitle`, `cReviewHint`, `cReviewEnable`,
   `cReviewPhone`, `cReviewCode`, `cReviewActiveUntil`, auto switch-off; link to ch. 25.
 - Screenshots: `console-setup-backup`, `console-setup-heartbeat`, `console-setup-review-account`, `external-r2-token`.
@@ -253,10 +250,9 @@ developer-only material lives in chapter 33.
   `cMarkDone`, `cCancelRefund` (`cRefundAmount`), statuses.
 - 19.3 Quote desk: `cEstimateCalc`, `cFinalPrice`, `cQuoteNote`, `cSendQuote`, override approval (`cQuoteOverride`,
   `cQuoteNeedsAdmin`), partner quotes `cProQuotes`, resend/revise (`docs/guide/04` 견적).
-- 19.4 Inbox (`inbox.dart`, `inbox_booking_card.dart`): customer/partner tabs, reply `cReplyHint`, `cOpenBooking`,
-  AI badge, `aiPause`/`aiResume`, `aiOutageBanner`, `aiUsageMonth`.
+- 19.4 Inbox (`inbox.dart`, `inbox_booking_card.dart`): customer/partner tabs, reply `cReplyHint`, `cOpenBooking`.
 - 19.5 Subscriptions (`subscriptions.dart`): cadence, `cgSubEdit`, pause/resume.
-- Screenshots: `console-dashboard`, `console-bookings-list`, `console-booking-detail`, `console-booking-refund`, `console-quote-desk`, `console-inbox`, `console-inbox-ai`, `console-subscriptions`.
+- Screenshots: `console-dashboard`, `console-bookings-list`, `console-booking-detail`, `console-booking-refund`, `console-quote-desk`, `console-inbox`, `console-subscriptions`.
 
 ### 20. 파트너, 고객, 직원 · Partners, customers, staff — `20-partners-staff`
 - 20.1 Partner approval (`people.dart` PartnersScreen, `member_approvals.dart`): statuses `cPro_*`, `cVerify`, `cSuspend`.
@@ -341,7 +337,7 @@ developer-only material lives in chapter 33.
   webhook), `oIntegrations` per service, `oJobs` background jobs (`oJob_*`), uptime/version, actions `oAct*`.
 - 26.2 Alerts (`oAlerts`): rule list `oRule*`, phone `oAlertPhone`, quiet hours `oQuietHours`, save; 6-hour de-dup and
   reconciliation note (`docs/guide/04` 시스템 상태). Thresholds live in Operating rules (ch. 23).
-- 26.3 Feature switches and maintenance (`platform.dart`: `oFlags` booking/chat/payments/AI, `oMaintenance`,
+- 26.3 Feature switches and maintenance (`platform.dart`: `oFlags` booking/chat/payments, `oMaintenance`,
   `oMaintenanceMessage`), app error reports `oClientErrors`.
 - 26.4 Server update (`host_update.dart`): `hjTitle`, `hjBody`, **[지금 업데이트]** `hjUpdateNow`, job states `hjState*`,
   auto rollback; weekly auto update schedule (guide 00 끝!).

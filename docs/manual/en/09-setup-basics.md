@@ -22,8 +22,8 @@ Chapters 10 to 17 explain what goes into each card. The steps in this chapter wo
 
 **You should now see:** the **Get ready to launch** title, the count, and the **Business profile** card under it.
 
-- The count covers 12 items: the **Business profile**, one payments item and 10 other outside-service cards. **Payments (PortOne)** and **Payments (Toss Payments)** count as one item: saving either one is enough. It goes up when you save the service name or save values on a card. Passing the connection check does not matter here. Cards filled in when the server was installed count too.
-- When all 12 are done, the title changes to **Everything is ready!**
+- The count covers 11 items: the **Business profile**, one payments item and 9 other outside-service cards. **Payments (PortOne)** and **Payments (Toss Payments)** count as one item: saving either one is enough. It goes up when you save the service name or save values on a card. Passing the connection check does not matter here. Cards filled in when the server was installed count too.
+- When all 11 are done, the title changes to **Everything is ready!**
 - You do not need every card to open for business. See "Must do, can wait" in 9.8.
 
 > **Warning** If the line **Test mode: no real payments or messages are sent** appears under the progress bar, the server runs in test mode. If you see it on your real business server, tell your developer.
@@ -38,29 +38,27 @@ From top to bottom, the Setup page shows:
 |---|---|---|
 | 1 | **Business profile** | 10, 28 |
 | 2 | **Store app build** | 28 |
-| 3 | **Business hours** | 17 |
-| 4 | **Payment methods** | 10 |
-| 5 | **Store review demo account** | 17 |
-| 6 | **Uptime heartbeat** | 17 |
-| 7 | **App links** | 15 |
-| 8 | **Domain** | 28 |
+| 3 | **Payment methods** | 10 |
+| 4 | **Store review demo account** | 17 |
+| 5 | **Uptime heartbeat** | 17 |
+| 6 | **App links** | 15 |
+| 7 | **Domain** | 28 |
 | — | **Payments** (heading) | 11–12 |
-| 9 | **Payments (PortOne)** | 11 |
-| 10 | **Payments (Toss Payments)** | 12 |
-| 11 | **SMS & KakaoTalk (Solapi)** | 14 |
-| 12 | **App push (Firebase)** | 16 |
-| 13 | **Kakao login** | 15 |
-| 14 | **Naver login** | 15 |
-| 15 | **Google login** | 15 |
-| 16 | **Apple login** | 15 |
-| 17 | **AI assistant** | 16 |
-| 18 | **Offsite backup (S3-compatible)** | 17 |
-| 19 | **Partner payouts** | 13 |
-| 20 | **Address search (juso.go.kr)** | 16 |
-| 21 | **Turn on Toss payouts** (one switch) | 13 |
+| 8 | **Payments (PortOne)** | 11 |
+| 9 | **Payments (Toss Payments)** | 12 |
+| 10 | **SMS & KakaoTalk (Solapi)** | 14 |
+| 11 | **App push (Firebase)** | 16 |
+| 12 | **Kakao login** | 15 |
+| 13 | **Naver login** | 15 |
+| 14 | **Google login** | 15 |
+| 15 | **Apple login** | 15 |
+| 16 | **Offsite backup (S3-compatible)** | 17 |
+| 17 | **Partner payouts** | 13 |
+| 18 | **Address search (juso.go.kr)** | 16 |
+| 19 | **Turn on Toss payouts** (one switch) | 13 |
 
-Cards 9 to 20 are the "outside-service cards". Sections 9.3 to 9.7 describe these 12 cards.
-Cards 1 to 8 and 21 look a little different and are explained in their own chapters.
+Cards 8 to 18 are the "outside-service cards". Sections 9.3 to 9.7 describe these 11 cards.
+Cards 1 to 7 and 19 look a little different and are explained in their own chapters.
 
 ---
 
@@ -211,7 +209,7 @@ Apply early for anything slow, such as the payment provider's review, and fill i
 | 5 | **Kakao / Naver / Google / Apple login** | A developer account for each | 10–20 min each | Before app release |
 
 - **Partner payouts**: without it you pay partners by manual transfer, so it can wait (chapter 13).
-- **Offsite backup**, **AI assistant**, **Address search**: read chapters 16 and 17, then decide.
+- **Offsite backup**, **Address search**: read chapters 16 and 17, then decide.
 - **Store review demo account**, **App links**: when you publish the apps (chapters 15, 17, 25).
 
 ---

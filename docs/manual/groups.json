@@ -106,12 +106,12 @@
  },
  {
   "group": 3,
-  "scope": "Part 3b: payouts, Solapi/AlimTalk, social login + app links, push/AI/address, backup/heartbeat/review account",
+  "scope": "Part 3b: payouts, Solapi/AlimTalk, social login + app links, push/address, backup/heartbeat/review account",
   "chapters": [
    "13-setup-payout",
    "14-setup-solapi",
    "15-setup-social-login",
-   "16-setup-push-ai-juso",
+   "16-setup-push-juso",
    "17-setup-backup-heartbeat-review"
   ],
   "files": [
@@ -121,8 +121,8 @@
    "docs/manual/en/14-setup-solapi.md",
    "docs/manual/ko/15-setup-social-login.md",
    "docs/manual/en/15-setup-social-login.md",
-   "docs/manual/ko/16-setup-push-ai-juso.md",
-   "docs/manual/en/16-setup-push-ai-juso.md",
+   "docs/manual/ko/16-setup-push-juso.md",
+   "docs/manual/en/16-setup-push-juso.md",
    "docs/manual/ko/17-setup-backup-heartbeat-review.md",
    "docs/manual/en/17-setup-backup-heartbeat-review.md"
   ],
@@ -139,7 +139,6 @@
    "console-setup-app-links",
    "customer-login-social",
    "console-setup-push",
-   "console-setup-ai",
    "console-setup-juso",
    "console-setup-backup",
    "console-setup-heartbeat",
@@ -182,7 +181,6 @@
    "console-booking-refund",
    "console-quote-desk",
    "console-inbox",
-   "console-inbox-ai",
    "console-subscriptions",
    "console-partners-list",
    "console-partner-profile-checklist",

@@ -195,13 +195,6 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (m.isAi)
-              KeepAllText(
-                t.aiLabel,
-                style: context.text.labelSmall?.copyWith(
-                  color: mine ? Colors.white70 : c.ink.withValues(alpha: 0.6),
-                ),
-              ),
             KeepAllText(
               m.body['text'] as String? ?? '',
               style: context.text.bodyMedium?.copyWith(

@@ -9,7 +9,7 @@ import '../state.dart';
 import 'confirm_action.dart';
 
 /// Keys that delete records or open cases when lowered. Saving them asks the owner first.
-const _deleteKeys = {'ai_chat_retention_days', 'upload_orphan_days'};
+const _deleteKeys = {'upload_orphan_days'};
 const _noshowKey = 'noshow_grace_minutes';
 
 /// 운영 규칙: the limits and thresholds the owner may change, one tab per group. Values come from
@@ -197,7 +197,6 @@ class _RuleRowState extends State<_RuleRow> {
       'max_threads_per_day' => t.ruleMaxThreadsPerDay,
       'review_report_threshold' => t.ruleReviewReportThreshold,
       'noshow_grace_minutes' => t.ruleNoshowGraceMinutes,
-      'ai_chat_retention_days' => t.ruleAiChatRetentionDays,
       'upload_orphan_days' => t.ruleUploadOrphanDays,
       'reconcile_interval_secs' => t.ruleReconcileIntervalSecs,
       'freq_cap_per_week' => t.ruleFreqCapPerWeek,

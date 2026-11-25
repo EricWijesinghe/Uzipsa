@@ -172,32 +172,16 @@ flowchart LR
 | 알림 문구 편집 | 알림 종류와 언어별 문구를 사장님이 고치고 미리보기 해요. | 사장님 | [`routes/notify_templates.rs`](../backend/crates/api/src/routes/notify_templates.rs), [`i18n.rs`](../backend/crates/api/src/i18n.rs) |
 | 인앱 알림함 | 알림 목록을 보고 읽음 처리해요. | 모든 앱 | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/notifications`) |
 | 고객·파트너 상담 채팅 | 고객과 파트너는 각각 직원과만 대화해요. 사진을 보낼 수 있어요. | 고객, 파트너, 직원 | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs), [`uploads.rs`](../backend/crates/api/src/routes/uploads.rs) |
-| 고객 문의 도우미 | 직원이 없을 때 또는 항상 먼저, 문의에 답하는 도우미예요. 아래 [고객 문의 도우미](#9-고객-문의-도우미) 를 보세요. | 고객, 파트너, 직원 | [`ai.rs`](../backend/crates/api/src/ai.rs) |
 
-### 9. 고객 문의 도우미
+### 9. 상담 채팅
 
-이 기능은 다해가 제공하는 **고객 문의 도우미**예요. 사장님 설정(콘솔 → 설정 마법사 → 도우미 카드)에서 API 키를 넣고 켜요. 키가 없으면 꺼져 있고, 채팅 화면에는 "AI 상담원이 꺼져 있어요"라고 나와요 ([`app_ko.arb`](../app/packages/core/lib/l10n/app_ko.arb)).
-
-| 항목 | 코드가 하는 일 | 주요 파일 |
-|---|---|---|
-| 응답 시점 | `offline`: 직원이 없거나 영업시간 밖일 때만 답해요. `always_first`: 항상 먼저 답하고, 직원이 답하거나 일시 중지하면 물러나요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`Mode`, `should_answer`) |
-| 답변 범위 | 매장 정보와 이 고객의 예약 정보만 근거로 써요. 가격, 할인, 일정, 직원 이름을 지어내지 말라고 규칙에 적어 둬요. 답은 평문 최대 5문장이에요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`RULES`) |
-| 할 수 없는 일 | 예약을 바꾸거나 취소하거나 새로 잡을 수 없어요. 환불, 할인, 보상을 약속하지 않아요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`RULES`) |
-| 사람에게 넘기기 | 규칙이 불만, 환불, 취소 수수료 분쟁, 파손, 부상, 결제 문제를 사람에게 넘기라고 지시해요. 모델이 넘기거나 근거 검사에 걸리면 직원이 확인하겠다고 답하고 사건 한 건을 열어요. 주제를 분류하는 것은 코드가 하지 않아요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`handoff_text`), [`routes/cases.rs`](../backend/crates/api/src/routes/cases.rs) (`open_from_ai`) |
-| 근거 검사 | 답변에 매장 정보나 예약에 없는 금액, 또는 환불·할인 표현이 있으면 버리고 사람에게 넘겨요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`check_reply`), [`growth.rs`](../backend/crates/domain/src/growth.rs) (`ungrounded_claim`) |
-| 연락처 가리기 | 고객이 쓴 전화번호 같은 연락처는 외부 응답 API에 보내기 전에 가려요. | [`growth.rs`](../backend/crates/domain/src/growth.rs) (`redact_contacts`), [`ai.rs`](../backend/crates/api/src/ai.rs) (주석) |
-| 사용량 한도 | 대화방당 시간당 12회, 회원(고객·파트너)당 하루 40회, 매장 하루 1,000회가 기본이에요. 콘솔에서 바꿔요. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`DEFAULT_*_CAP`) |
-| 일시 중지 | 직원이 대화방별로 도우미를 멈출 수 있어요. 바꾼 기록은 감사 로그에 남아요. | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) (`threads/{id}/ai`) |
-| 표시 | 도우미 답변에는 "AI" 표시가 붙어요. 메시지에 `ai: true` 표시가 있어요. | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs), `app/packages/core/lib/l10n/app_ko.arb` (`aiBadge`) |
-| 보관 기간 | 도우미 대화는 기본 180일 뒤 지워요. 설정 키는 `ai_chat_retention_days`예요. | [`retention.rs`](../backend/crates/api/src/retention.rs), [`settings_registry.rs`](../backend/crates/api/src/settings_registry.rs) |
-| 국외 이전 고지 | 응답은 미국에 있는 외부 응답 API 제공사를 거쳐 만들어요. 보내는 것은 고객이 입력한 문장과 상담 맥락이에요. 고지 내용은 개인정보처리방침 6항에 있어요. | [`website/privacy.html`](../website/privacy.html) |
-| 동의 | 가입 때 "국외 이전" 동의를 필수로 받아요. 이 동의는 철회할 수 없어요. 아래 [확인이 필요한 점](#확인이-필요한-점)을 보세요. | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`CONSENTS`, `update_consents`), `app/apps/customer/lib/screens/signup_consent.dart` |
+이 판(우집사)에는 자동 응답(AI)이 없어요. 고객·파트너 채팅은 콘솔 **상담함**에서 직원이 직접 답해요 ([`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs)). 외부 응답 API로 대화를 보내지 않아요.
 
 ### 10. 개인정보와 동의
 
 | 기능 | 한 줄 설명 | 사용자 | 주요 파일 |
 |---|---|---|---|
-| 동의 기록 | 약관, 개인정보, 국외 이전은 필수, 마케팅과 위치 정보는 선택이에요. 동의는 추가만 되고 지우지 않아요. 최신 정책 버전(`CONSENT_VERSION`)과 다르면 인정하지 않아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/consents`) |
+| 동의 기록 | 약관, 개인정보는 필수, 국외 이전(앱 푸시), 마케팅, 위치 정보는 선택이에요. 동의는 추가만 되고 지우지 않아요. 최신 정책 버전(`CONSENT_VERSION`)과 다르면 인정하지 않아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/consents`) |
 | 위치 정보 동의 | 위치기반서비스 이용약관은 "현재 위치 사용" 전에 따로 받아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`LOCATION`) |
 | 내 정보 내려받기 | 고객이 자기 데이터를 JSON으로 받아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`export`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/export`) |
 | 계정 삭제 | 고객이 계정을 지우면 개인정보를 익명화하고, 세션과 기기와 업로드 파일을 지워요. 종료된 예약 기록은 주소와 방문 메모 등을 지운 채 남아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`delete_account`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs), [`website/delete-account.html`](../website/delete-account.html) |
@@ -267,7 +251,7 @@ flowchart LR
 | `dahae` 명령 | 상태, 업데이트, 백업, 복원, 되돌리기, 로그, 채널, 알림 설정을 한 명령으로 해요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`write_cli`) |
 | 처음 설정 코드 | 설치 때 12자리 코드를 보여 줘요. 7일 안에 사장님 계정을 만들 때 써요. 다시 만들 수 있어요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`setup_code`), [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) |
 | 처음 관리자 만들기 | 설치 코드를 넣고 첫 관리자(사장님) 계정을 만들어요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/admin`) |
-| 설정 마법사 | 연동 카드 11개(결제, 문자, 푸시, 카카오, 네이버, 구글, 애플, 도우미, 백업, 지급, 주소)를 콘솔에서 입력해요. 키 파일도 올려요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`Section::ALL`), [`app/apps/console/lib/screens/setup.dart`](../app/apps/console/lib/screens/setup.dart) |
+| 설정 마법사 | 연동 카드 10개(결제, 문자, 푸시, 카카오, 네이버, 구글, 애플, 백업, 지급, 주소)를 콘솔에서 입력해요. 키 파일도 올려요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`Section::ALL`), [`app/apps/console/lib/screens/setup.dart`](../app/apps/console/lib/screens/setup.dart) |
 | 연결 테스트 | 카드마다 [연결 확인] (PortOne 은 [API 키 확인]) 을 눌러 연결을 확인해요. 잠긴 카드도 저장된 값으로 확인할 수 있어요. 결과는 저장돼요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/{section}/test`) |
 | 사업자 정보 | 상호, 고객센터 연락처, 운영 시간 등 판매자 정보를 입력해요. 공개 사이트의 판매자 정보 블록에 나와요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/business`), [`routes/seller.rs`](../backend/crates/api/src/routes/seller.rs) |
 | 앱 링크 | 안드로이드 지문과 애플 팀 ID를 넣으면 네이버 로그인 복귀 주소를 앱으로 연결해요. | 사장님 | [`app_links.rs`](../backend/crates/api/src/app_links.rs), [`setup_app_links.dart`](../app/apps/console/lib/screens/setup_app_links.dart) |
@@ -291,7 +275,6 @@ flowchart LR
 | 네이버 로그인 | 소셜 로그인 | 클라이언트 ID, 클라이언트 시크릿 | [`providers/social.rs`](../backend/crates/api/src/providers/social.rs) |
 | 구글 로그인 | 소셜 로그인 | 클라이언트 ID 목록 | [`providers/social.rs`](../backend/crates/api/src/providers/social.rs) |
 | 애플 로그인 | 소셜 로그인, 탈퇴 때 토큰 취소 | 클라이언트 ID 목록, 팀 ID, 키 ID, 개인 키(선택) | [`providers/apple.rs`](../backend/crates/api/src/providers/apple.rs) |
-| 고객 문의 도우미 | 문의 응답 | API 키, 모델, 응답 모드, 사용량 한도 | [`ai.rs`](../backend/crates/api/src/ai.rs) |
 
 ### 16. 공개 웹사이트와 검색
 
@@ -371,25 +354,22 @@ flowchart LR
 
 아래는 코드와 문서가 어긋나거나 아직 검증되지 않은 부분이에요. 오픈 전에 확인하세요.
 
-1. **국외 이전 동의 확인 시점.** 가입 때 국외 이전 동의는 필수이고 철회할 수 없어요 ([`privacy.rs`](../backend/crates/api/src/privacy.rs) `CONSENTS`, `update_consents`). 그런데 도우미 응답 함수 [`ai.rs`](../backend/crates/api/src/ai.rs) `answer()`는 응답 전에 고객의 동의 상태를 확인하지 않아요. 개인정보처리방침 6항([`website/privacy.html`](../website/privacy.html) 82행)은 "동의하지 않으면 해당 기능(푸시 알림, AI 상담)을 사용할 수 없고"라고 쓰지만, 코드는 푸시와 AI 응답 모두 동의 상태를 확인하지 않아요. FCM(Google, 미국)은 방침 72행과 79행에서 국외 이전으로 적혀 있어요.
-2. **세무 내보내기.** 세법 규칙은 `ACCOUNTANT` 표시가 있고 회계사 확인이 필요해요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
-3. **세금계산서·지급명세서 양식.** 홈택스 업로드 양식은 확인되지 않았다고 코드에 적혀 있어요 ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). 지급명세서·간이지급명세서 양식도 미검증이에요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) 177행, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) 25행). 주민등록번호는 아직 받지 않아요 (`tax.rs` 178행).
-4. **현금영수증.** 샌드박스 검증 전이라 기본은 꺼져 있어요 ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
-5. **토스 지급대행은 미검증.** 샌드박스에서 지급 한 건을 끝까지 검증하지 않았어요. 요청 본문의 금액 필드, 멱등성 헤더 이름, 암호화 본문 형식은 문서에 없어서 미검증이에요 ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) 상단 `shortcut` 주석). 웹훅은 보안 키로 서명을 확인한 뒤 지급 상태 동기화만 다시 실행해요 ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). 서명 규격과 키 바이트는 실 웹훅으로 확인하기 전까지 미검증이에요 ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) 3행). 보안 키가 없고 개발 모드(`DEV_MODE`)이면 서명 없이 받아요 (`routes/webhooks.rs` 51행).
-6. **외부 백업 저장소의 국외 가능성.** 개인정보처리방침은 백업 저장소가 국외일 수 있다고 적어요. 실제 위치는 운영자가 정해요.
-7. **알림톡 채널.** 코드 주석은 Solapi 공지를 근거로 친구톡이 2025-12-31에 끝났다고 해요. 운영 전 확인하세요. 그래서 광고는 푸시와 문자만 써요 ([`marketing.rs`](../backend/crates/api/src/marketing.rs) 상단 주석).
-8. **국외 이전 동의 철회.** 방침은 국외 이전 동의를 거절하고 철회할 수 있다고 쓰지만([`website/privacy.html`](../website/privacy.html) 82행), 코드는 가입 때 이 동의를 필수로 받고 ([`privacy.rs`](../backend/crates/api/src/privacy.rs) 161–167행 `check_signup_consents`), 필수 동의의 철회 요청을 거부해요 (같은 파일 134–137행). 방침과 코드를 맞춰야 해요.
-9. **요청 제한은 서버 프로세스마다.** 일반 요청 제한 버킷과 채팅 푸시 간격은 프로세스 메모리에 있어서, API 서버를 여러 대 띄우면 한도가 서버 수만큼 늘어요 ([`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) 7행, [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) 143행). 인증·업로드 제한은 DB에도 남아요.
-10. **엣지 요청 제한 없음.** `/v1/auth/*`에는 Caddy 단계 요청 제한이 없어요. 그래서 [11. 보안](#11-보안)의 "요청 제한"은 앱 안의 제한만 말해요 ([`deploy/Caddyfile`](../deploy/Caddyfile) 30행).
-11. **2027–2028 휴일 표.** 이 두 해의 공휴일은 법령과 음력 달력을 보고 손으로 계산했고, 한국천문연구원 공개 표와는 아직 대조하지 않았어요 ([`domain/src/peak.rs`](../backend/crates/domain/src/peak.rs) 29행).
-12. **부가세 납부 기한.** 모든 사업자에게 법인 분기 달을 쓰고 있어요. 코드 주석은 개인 사업자는 1·7월에만 신고한다고 하며, 그 달을 설정으로 바꾸라고 적어 두었어요 ([`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) 254–255행).
-13. **개편 전 화면 사진.** README 홈 사진(`docs/assets/readme/customer-home.webp`)과 스토어 사진(`docs/store/screenshots/`)은 개편 전 홈을 보여 줘요. 스토어 사진은 `scripts/store/generate.sh`로 다시 만들어요.
+1. **세무 내보내기.** 세법 규칙은 `ACCOUNTANT` 표시가 있고 회계사 확인이 필요해요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
+2. **세금계산서·지급명세서 양식.** 홈택스 업로드 양식은 확인되지 않았다고 코드에 적혀 있어요 ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). 지급명세서·간이지급명세서 양식도 미검증이에요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) 177행, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) 25행). 주민등록번호는 아직 받지 않아요 (`tax.rs` 178행).
+3. **현금영수증.** 샌드박스 검증 전이라 기본은 꺼져 있어요 ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
+4. **토스 지급대행은 미검증.** 샌드박스에서 지급 한 건을 끝까지 검증하지 않았어요. 요청 본문의 금액 필드, 멱등성 헤더 이름, 암호화 본문 형식은 문서에 없어서 미검증이에요 ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) 상단 `shortcut` 주석). 웹훅은 보안 키로 서명을 확인한 뒤 지급 상태 동기화만 다시 실행해요 ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). 서명 규격과 키 바이트는 실 웹훅으로 확인하기 전까지 미검증이에요 ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) 3행). 보안 키가 없고 개발 모드(`DEV_MODE`)이면 서명 없이 받아요 (`routes/webhooks.rs` 51행).
+5. **외부 백업 저장소의 국외 가능성.** 개인정보처리방침은 백업 저장소가 국외일 수 있다고 적어요. 실제 위치는 운영자가 정해요.
+6. **알림톡 채널.** 코드 주석은 Solapi 공지를 근거로 친구톡이 2025-12-31에 끝났다고 해요. 운영 전 확인하세요. 그래서 광고는 푸시와 문자만 써요 ([`marketing.rs`](../backend/crates/api/src/marketing.rs) 상단 주석).
+7. **요청 제한은 서버 프로세스마다.** 일반 요청 제한 버킷과 채팅 푸시 간격은 프로세스 메모리에 있어서, API 서버를 여러 대 띄우면 한도가 서버 수만큼 늘어요 ([`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) 7행, [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) 143행). 인증·업로드 제한은 DB에도 남아요.
+8. **엣지 요청 제한 없음.** `/v1/auth/*`에는 Caddy 단계 요청 제한이 없어요. 그래서 [11. 보안](#11-보안)의 "요청 제한"은 앱 안의 제한만 말해요 ([`deploy/Caddyfile`](../deploy/Caddyfile) 30행).
+9. **2027–2028 휴일 표.** 이 두 해의 공휴일은 법령과 음력 달력을 보고 손으로 계산했고, 한국천문연구원 공개 표와는 아직 대조하지 않았어요 ([`domain/src/peak.rs`](../backend/crates/domain/src/peak.rs) 29행).
+10. **부가세 납부 기한.** 모든 사업자에게 법인 분기 달을 쓰고 있어요. 코드 주석은 개인 사업자는 1·7월에만 신고한다고 하며, 그 달을 설정으로 바꾸라고 적어 두었어요 ([`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) 254–255행).
+11. **개편 전 화면 사진.** README 홈 사진(`docs/assets/readme/customer-home.webp`)과 스토어 사진(`docs/store/screenshots/`)은 개편 전 홈을 보여 줘요. 스토어 사진은 `scripts/store/generate.sh`로 다시 만들어요.
 
 ## 의도적으로 뺀 것
 
 - 코드에 없는 기능(예: 자동 세금계산서 발행, 급여 계산, 현금 충전, 파트너 간 채팅).
 - 특정 고객사, 인증, 수치 성과, 가격, 연락처.
-- 도우미의 모델 이름과 벤더 이름은 본문에 쓰지 않았어요. 방침 문서(`website/privacy.html`) 6항에 있어요.
 - 개발용 가짜 결제 제공자(`dev` 경로)와 테스트 데이터 세부.
 
 ---
@@ -549,32 +529,16 @@ The diagram in the Korean part above applies to both languages.
 | Notification text editor | Owner edits and previews text per event and language. | Owner | [`routes/notify_templates.rs`](../backend/crates/api/src/routes/notify_templates.rs), [`i18n.rs`](../backend/crates/api/src/i18n.rs) |
 | In-app inbox | List and mark notifications read. | All apps | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/notifications`) |
 | Customer and partner chat | Each talks only to staff; photos can be sent. | Customer, partner, staff | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs), [`uploads.rs`](../backend/crates/api/src/routes/uploads.rs) |
-| Customer support helper | Answers enquiries when staff are away, or first if the owner chose so. Described in section 9. | Customer, partner, staff | [`ai.rs`](../backend/crates/api/src/ai.rs) |
 
-### 9. Customer support helper
+### 9. Chat
 
-This is Dahae's **customer support helper**. The owner turns it on in the setup wizard (console, helper card) by entering an API key. Without a key it stays off; the chat screen then says the helper is off ([`app_ko.arb`](../app/packages/core/lib/l10n/app_ko.arb)).
-
-| Item | What the code does | Main file |
-|---|---|---|
-| When it answers | `offline`: only when no staff is connected or outside business hours. `always_first`: always answers first; staff take over by replying or pausing it. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`Mode`, `should_answer`) |
-| What it may use | Only the shop's facts and this customer's booking. The rules forbid inventing prices, discounts, availability or staff names. Replies are plain text, at most five short sentences. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`RULES`) |
-| What it cannot do | Cannot change, cancel or book. Never promises refunds, discounts or compensation. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`RULES`) |
-| Handing to people | The rules tell the model to hand off complaints, refunds, cancellation-fee disputes, damage, injury and payment problems. When the model hands off, or the grounding check trips, the reply says staff will check and a case is opened. The code does not classify topics. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`handoff_text`), [`routes/cases.rs`](../backend/crates/api/src/routes/cases.rs) (`open_from_ai`) |
-| Grounding check | A reply that states an amount not found in the shop data or booking, or a refund or discount term, is discarded and handed to staff. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`check_reply`), [`growth.rs`](../backend/crates/domain/src/growth.rs) (`ungrounded_claim`) |
-| Contact masking | Contact numbers the customer typed are masked before anything goes to the external response API. | [`growth.rs`](../backend/crates/domain/src/growth.rs) (`redact_contacts`), [`ai.rs`](../backend/crates/api/src/ai.rs) (comment) |
-| Usage caps | Defaults: 12 replies per thread per hour, 40 per member (customer or partner) per day, 1,000 per shop per day. Owner-editable. | [`ai.rs`](../backend/crates/api/src/ai.rs) (`DEFAULT_*_CAP`) |
-| Pause | Staff can pause the helper per thread; the change is audited. | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) (`threads/{id}/ai`) |
-| Labelling | Helper replies carry an "AI" badge and an `ai: true` marker. | [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs), `app/packages/core/lib/l10n/app_ko.arb` (`aiBadge`) |
-| Retention | Helper conversations are deleted after 180 days by default (`ai_chat_retention_days`). | [`retention.rs`](../backend/crates/api/src/retention.rs), [`settings_registry.rs`](../backend/crates/api/src/settings_registry.rs) |
-| Cross-border notice | Replies are produced through an external response API provider based in the United States. What is sent is the text the customer typed and the conversation context. The notice is section 6 of the privacy policy. | [`website/privacy.html`](../website/privacy.html) |
-| Consent | Overseas-transfer consent is required at sign-up and cannot be withdrawn. See "Known limits" below. | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`CONSENTS`, `update_consents`), `app/apps/customer/lib/screens/signup_consent.dart` |
+This edition (Uzipsa) has no automatic (AI) replies. Customer and partner chats are answered by staff in the console **Inbox** ([`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs)). No conversation is sent to an external response API.
 
 ### 10. Privacy and consents
 
 | Capability | One line | Users | Main file |
 |---|---|---|---|
-| Consent records | Terms, privacy and overseas transfer are required at signup; overseas transfer, marketing and location can be withdrawn later (withdrawing overseas transfer stops push and the AI chat). Records are appended, never deleted; a stale policy version does not count. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/consents`) |
+| Consent records | Terms and privacy are required at signup; overseas transfer (app push), marketing and location are optional and can be withdrawn later (without overseas transfer there is no push). Records are appended, never deleted; a stale policy version does not count. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/consents`) |
 | Location consent | Location terms are asked separately before "use my current location". | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`LOCATION`) |
 | Data export | Customer downloads their data as JSON. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`export`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/export`) |
 | Account deletion | Personal data is anonymised, sessions, devices and uploads are removed; closed booking records stay with address and visit notes removed. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`delete_account`), [`website/delete-account.html`](../website/delete-account.html) |
@@ -644,7 +608,7 @@ This is Dahae's **customer support helper**. The owner turns it on in the setup 
 | `dahae` command | Status, update, backup, restore, rollback, logs, channel, alert settings. | Owner | [`deploy/install.sh`](../deploy/install.sh) (`write_cli`) |
 | First setup code | A 12-character code shown at install, valid seven days for creating the owner account; can be renewed. | Owner | [`deploy/install.sh`](../deploy/install.sh) (`setup_code`), [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) |
 | First admin | Create the first admin (owner) account with the setup code. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/admin`) |
-| Setup wizard | Eleven integration cards (payments, SMS, push, Kakao, Naver, Google, Apple, helper, backup, payouts, address); key files can be uploaded. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`Section::ALL`), [`setup.dart`](../app/apps/console/lib/screens/setup.dart) |
+| Setup wizard | Ten integration cards (payments, SMS, push, Kakao, Naver, Google, Apple, backup, payouts, address); key files can be uploaded. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) (`Section::ALL`), [`setup.dart`](../app/apps/console/lib/screens/setup.dart) |
 | Connection test | Each card has a test button; the result is saved. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/{section}/test`) |
 | Business details | Company name, support phone and email, support hours; shown in the seller-information block on the public site. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`setup/business`), [`routes/seller.rs`](../backend/crates/api/src/routes/seller.rs) |
 | App links | Android fingerprint and Apple team id link the Naver sign-in return address to the app. | Owner | [`app_links.rs`](../backend/crates/api/src/app_links.rs), [`setup_app_links.dart`](../app/apps/console/lib/screens/setup_app_links.dart) |
@@ -668,7 +632,6 @@ Every key is entered in the console wizard. Values are encrypted with AES-GCM in
 | Naver sign-in | Social sign-in | Client id, client secret | [`providers/social.rs`](../backend/crates/api/src/providers/social.rs) |
 | Google sign-in | Social sign-in | Client id list | [`providers/social.rs`](../backend/crates/api/src/providers/social.rs) |
 | Apple sign-in | Social sign-in; token revocation on deletion | Client id list, team id, key id, private key (optional) | [`providers/apple.rs`](../backend/crates/api/src/providers/apple.rs) |
-| Customer support helper | Enquiry replies | API key, model, response mode, usage caps | [`ai.rs`](../backend/crates/api/src/ai.rs) |
 
 ### 16. Public website and search
 
@@ -748,23 +711,20 @@ These are being merged from the `feat/ntd-redesign` branch. The master branch do
 
 Items where code and documents disagree, or where behaviour is not yet verified. Check before opening.
 
-1. **Consent is not checked before push or the helper.** The privacy policy ([`website/privacy.html`](../website/privacy.html) line 82) says that declining the overseas transfer means push notifications and the helper cannot be used. The code checks no overseas-transfer consent before FCM push or the helper's `answer()` ([`ai.rs`](../backend/crates/api/src/ai.rs)). FCM (Google, US) is also listed as an overseas transfer at lines 72 and 79.
-2. **Tax rules need an accountant.** Rules marked `ACCOUNTANT` are not verified against statute text ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
-3. **Tax-invoice and withholding-statement layouts are unverified.** The 홈택스 upload layout for tax invoices is unverified ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). The withholding statement layouts (지급명세서, 간이지급명세서) are unverified too ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) line 177, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) line 25). The payee's resident registration number is not collected yet (`tax.rs` line 178).
-4. **Cash receipts are off by default** until sandbox verification ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
-5. **Toss payouts are unverified.** Not tested end to end in a sandbox. The request amount fields, the idempotency header name and the encrypted body format are not documented, so they are unverified ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs), `shortcut` note at the top). Webhooks are checked against the security key and then only trigger a payout status sync ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). The signature scheme and key bytes stay unverified until one live webhook is checked ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) line 3). With no security key in development mode (`DEV_MODE`), unsigned webhooks are accepted (`routes/webhooks.rs` line 51).
-6. **Backup storage location** may be outside Korea; the privacy policy says so and the operator chooses it.
-7. **Advertising channel.** The code comment says, citing a Solapi notice, that AlimTalk friend-talk ended on 2025-12-31, so campaigns use push and SMS only. Confirm before go-live ([`marketing.rs`](../backend/crates/api/src/marketing.rs) header).
-8. **Overseas-transfer consent cannot be withdrawn in code.** The policy says it can be declined and withdrawn ([`website/privacy.html`](../website/privacy.html) line 82). The code requires it at sign-up ([`privacy.rs`](../backend/crates/api/src/privacy.rs) `check_signup_consents`, lines 161–167) and refuses to withdraw a required consent (`update_consents`, lines 134–137). The policy and the code must be aligned.
-9. **Rate limits are per process.** The general request bucket and the chat push gap live in process memory, so N API replicas allow about N times the limit ([`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) line 7, [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) line 143). Auth and upload limits also keep counters in Postgres.
-10. **No edge rate limit on `/v1/auth/*`.** The stock Caddy image has no rate-limit module, so [11. Security](#11-security) "Request rate limits" covers app-level limits only ([`deploy/Caddyfile`](../deploy/Caddyfile) line 30).
-11. **2027–2028 holiday table.** These two years are hand-derived from the statute and the lunar calendar and are not yet checked against the KASI published table ([`domain/src/peak.rs`](../backend/crates/domain/src/peak.rs) line 29).
-12. **VAT due dates.** Everyone gets the corporate quarter months. The code comment says individual taxpayers file in January and July only, and that the months should become a setting; until then they are fixed ([`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) lines 254–255).
-13. **Pre-redesign screenshots.** The README home image (`docs/assets/readme/customer-home.webp`) and the store screenshots (`docs/store/screenshots/`) show the old home. Regenerate the store set with `scripts/store/generate.sh`.
+1. **Tax rules need an accountant.** Rules marked `ACCOUNTANT` are not verified against statute text ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
+2. **Tax-invoice and withholding-statement layouts are unverified.** The 홈택스 upload layout for tax invoices is unverified ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). The withholding statement layouts (지급명세서, 간이지급명세서) are unverified too ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) line 177, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) line 25). The payee's resident registration number is not collected yet (`tax.rs` line 178).
+3. **Cash receipts are off by default** until sandbox verification ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
+4. **Toss payouts are unverified.** Not tested end to end in a sandbox. The request amount fields, the idempotency header name and the encrypted body format are not documented, so they are unverified ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs), `shortcut` note at the top). Webhooks are checked against the security key and then only trigger a payout status sync ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). The signature scheme and key bytes stay unverified until one live webhook is checked ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) line 3). With no security key in development mode (`DEV_MODE`), unsigned webhooks are accepted (`routes/webhooks.rs` line 51).
+5. **Backup storage location** may be outside Korea; the privacy policy says so and the operator chooses it.
+6. **Advertising channel.** The code comment says, citing a Solapi notice, that AlimTalk friend-talk ended on 2025-12-31, so campaigns use push and SMS only. Confirm before go-live ([`marketing.rs`](../backend/crates/api/src/marketing.rs) header).
+7. **Rate limits are per process.** The general request bucket and the chat push gap live in process memory, so N API replicas allow about N times the limit ([`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) line 7, [`routes/chat.rs`](../backend/crates/api/src/routes/chat.rs) line 143). Auth and upload limits also keep counters in Postgres.
+8. **No edge rate limit on `/v1/auth/*`.** The stock Caddy image has no rate-limit module, so [11. Security](#11-security) "Request rate limits" covers app-level limits only ([`deploy/Caddyfile`](../deploy/Caddyfile) line 30).
+9. **2027–2028 holiday table.** These two years are hand-derived from the statute and the lunar calendar and are not yet checked against the KASI published table ([`domain/src/peak.rs`](../backend/crates/domain/src/peak.rs) line 29).
+10. **VAT due dates.** Everyone gets the corporate quarter months. The code comment says individual taxpayers file in January and July only, and that the months should become a setting; until then they are fixed ([`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) lines 254–255).
+11. **Pre-redesign screenshots.** The README home image (`docs/assets/readme/customer-home.webp`) and the store screenshots (`docs/store/screenshots/`) show the old home. Regenerate the store set with `scripts/store/generate.sh`.
 
 ## Left out on purpose
 
 - Features not in code (automatic tax-invoice issuance, payroll calculation, cash top-up, partner-to-partner chat).
 - Customer names, certifications, performance figures, prices and contact details.
-- The helper's model and vendor names are not in the body; the privacy policy (`website/privacy.html`, section 6) names the processor.
 - The development-only fake payment provider and sample-data details.

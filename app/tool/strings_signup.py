@@ -7,5 +7,5 @@
 S = {
   "sgConsentHint": ["필수 항목에 동의해야 인증번호를 받을 수 있어요.", "Agree to the required items to get a verification code."],
   "err_required_consent": ["가입하려면 필수 약관에 모두 동의해 주세요", "Please agree to all required terms to sign up"],
-  "sgOverseasNote":["서비스 가입에 꼭 필요한 동의예요. 동의하지 않으면 가입할 수 없어요. AI 상담을 쓰면 고객이 입력한 문장과 상담 맥락이 미국의 Anthropic, PBC에 전송되어 AI 답변을 만들어요. 가입 후에는 동의 관리에서 철회할 수 있지만, 철회하면 푸시 알림과 AI 상담을 쓸 수 없어요.", "This consent is needed to sign up. Without it you cannot sign up. AI chat sends the sentences you type, with the chat context, to Anthropic, PBC (USA), which writes the AI replies. After signing up you can withdraw it in Consent settings, but then push notifications and the AI chat stop."],
+  "sgOverseasNote":["선택 동의예요. 동의하면 예약·상담 알림을 앱 푸시로 받아요. 푸시 알림은 미국 Google LLC의 Firebase Cloud Messaging을 거쳐 전달돼요. 동의하지 않아도 가입할 수 있고, 알림은 앱 안에서 볼 수 있어요. 동의 관리에서 언제든 바꿀 수 있어요.", "Optional. With it, booking and chat alerts reach you as app push notifications, delivered through Firebase Cloud Messaging by Google LLC (USA). You can sign up without it and still see alerts inside the app. You can change it any time in Consent settings."],
 }

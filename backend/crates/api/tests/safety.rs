@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Launch safety: encrypted entry codes, check-in/out, cases, no-show and reassignment, AI handoff
-//! cases. Same DB and fakes as the other flow tests.
+//! Launch safety: encrypted entry codes, check-in/out, cases, no-show and reassignment.
+//! Same DB and fakes as the other flow tests.
 
 mod common;
 
@@ -734,29 +734,6 @@ async fn manual_no_show_after_an_auto_case_is_a_conflict(pool: PgPool) {
         .await
         .expect("count");
     assert_eq!(n, 1);
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn ai_handoff_on_a_job_opens_one_complaint_case(pool: PgPool) {
-    seed_catalog(&pool).await;
-    let app = common::app(pool.clone());
-    let c = customer(&app, &pool, "010-5400-0007").await;
-    let (id, _) = book(&app, &c, 10, None).await;
-    api::routes::cases::open_from_ai(&pool, Some(id), Some(c.user), Uuid::now_v7())
-        .await
-        .expect("first handoff");
-    api::routes::cases::open_from_ai(&pool, Some(id), Some(c.user), Uuid::now_v7())
-        .await
-        .expect("second handoff");
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM cases WHERE booking_id = $1 AND source = 'ai' AND kind = 'complaint'")
-        .bind(id)
-        .fetch_one(&pool)
-        .await
-        .expect("count");
-    assert_eq!(n, 1, "one open AI case per job");
-    api::routes::cases::open_from_ai(&pool, None, None, Uuid::now_v7())
-        .await
-        .expect("no job, no case");
 }
 
 async fn pro_id(pool: &PgPool, booking: Uuid) -> Uuid {

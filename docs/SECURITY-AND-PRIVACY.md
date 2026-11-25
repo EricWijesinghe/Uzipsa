@@ -18,7 +18,7 @@ Related: [root SECURITY.md](../SECURITY.md) (how to report a vulnerability), [pr
 - **개인정보**: 필요한 항목만 받고, 보관 기간이 지난 값은 매시간 자동으로 지우며, 탈퇴하면 주문 기록은 남기되 개인 식별 정보는 지웁니다. 동의는 버전별로 기록하고, 국외 이전 항목은 동의 대상입니다. 열람과 삭제 요청은 콘솔에서 처리하고 모두 기록합니다.
 - **서버 설치**: 방화벽(22·80·443만 열기), fail2ban, 자동 보안 업데이트, SSH 비밀번호 로그인 끄기 점검을 설치 프로그램이 합니다. 이미지는 서명을 확인한 뒤에만 실행합니다.
 - **공급망**: 기반 이미지와 GitHub 액션을 고정(digest·커밋 SHA), cargo-deny, gitleaks, 이미지 취약점 검사, cosign 키리스 서명, SBOM·출처 증명, 설치 매니페스트에 서명합니다. 설치 프로그램은 이 서명을 확인하지 않습니다.
-- **확인이 필요한 부분**: 상담 도우미가 고객 동의를 기능 단위로 확인하는 코드는 없습니다. 웹소켓의 구 방식(주소창 토큰) 경로는 직원 세션 종료를 확인하지 않습니다. 머지 예정인 고객 앱 리디자인 브랜치는 가입 화면에서 필수 동의 수집을 뺐습니다. 자세한 목록은 [알려진 한계](#known-gaps-and-open-items) 절에 있습니다.
+- **확인이 필요한 부분**: 웹소켓의 구 방식(주소창 토큰) 경로는 직원 세션 종료를 확인하지 않습니다. 머지 예정인 고객 앱 리디자인 브랜치는 가입 화면에서 필수 동의 수집을 뺐습니다. 자세한 목록은 [알려진 한계](#known-gaps-and-open-items) 절에 있습니다.
 - **취약점 신고**: 공개 이슈를 만들지 말고 저장소의 비공개 취약점 신고를 쓰세요. 절차는 [SECURITY.md](../SECURITY.md)에 있습니다.
 
 ---
@@ -45,7 +45,6 @@ flowchart LR
     PG["PortOne and Toss payments"]
     SO["Kakao, Naver, Google, Apple sign-in"]
     MS["SMS, push, S3-compatible backup"]
-    SH["Support helper model API"]
   end
   U -->|"HTTPS 443"| C
   C -->|"reverse_proxy api:8080 for /v1 and /health"| A
@@ -53,7 +52,6 @@ flowchart LR
   A --> PG
   A --> SO
   A --> MS
-  A --> SH
   PG -->|"signed webhooks"| A
 ```
 
@@ -208,7 +206,7 @@ Role-separation tests include: a consultant cannot read the audit log, look up o
 
 #### 4.2 Console-saved integration keys
 
-The setup wizard stores each card (PortOne, Solapi, push, Kakao, Naver, Google, Apple, support helper, backups, payouts, Juso) as one encrypted JSON object in `integration_settings` ([integrations.rs](../backend/crates/api/src/integrations.rs) module comment, `save_section`, `load`).
+The setup wizard stores each card (PortOne, Solapi, push, Kakao, Naver, Google, Apple, backups, payouts, Juso) as one encrypted JSON object in `integration_settings` ([integrations.rs](../backend/crates/api/src/integrations.rs) module comment, `save_section`, `load`).
 
 - **Masking**: secrets and map values are shown as `••••`; identifiers and switches show in full ([integrations.rs `preview`](../backend/crates/api/src/integrations.rs)). Service-account files show only the client e-mail.
 - **Keys are server-side only**: the public config endpoint returns feature flags, maintenance text and app versions, nothing else ([routes/config.rs `public_document`](../backend/crates/api/src/routes/config.rs)).
@@ -395,7 +393,6 @@ Note the verification split: the reference verifier is [scripts/release/verify-m
 | Login codes | Older than 1 day |
 | Refresh tokens | Expired, or revoked more than 1 day ago |
 | Analytics events | Older than 90 days (`analytics::RETENTION_DAYS`) |
-| Chat messages in threads the helper answered | Older than `AI_CHAT_RETENTION_DAYS`, default 180 |
 | Orphan uploads | Older than `UPLOAD_ORPHAN_DAYS`, default 30; file removed before its row |
 | Unpaid checkout snapshots of deleted customers | Older than 30 days: booking snapshot and virtual account cleared; row kept ([retention.rs](../backend/crates/api/src/retention.rs) lines 35-42) |
 | Closed bookings of deleted customers | Personal fields cleared (street address, answers, visit notes, household, team memo) |
@@ -418,40 +415,30 @@ A direct partner deletion blocked by an open job or payout returns 409 and is no
 
 #### 11.5 Cross-border transfer and processors
 
-- The customer notice lists the processors and transfers in sections 5 and 6 ([website/privacy.html](../website/privacy.html) lines 67-81): Google (push, United States), the support helper's model provider (United States), and the backup storage operator (location set by the operator).
-- Signup asks for `overseas_transfer` as a required consent. The server checks only that the kind is listed as required and granted for the current version ([privacy.rs `CONSENTS`](../backend/crates/api/src/privacy.rs)); it does not check the wording of the text shown.
-
-### 12. Customer support helper (상담 도우미)
-
-The helper answers customer chat when staff are away, or always first if the owner chooses ([ai.rs](../backend/crates/api/src/ai.rs) module comment, `Mode`). It is off unless the owner saves its integration card with a key ([ai.rs `answer`](../backend/crates/api/src/ai.rs)).
-
-- What is sent: the customer's chat text, with runs of four or more digits and e-mail-shaped words replaced by `***` ([domain growth.rs `redact_contacts`](../backend/crates/domain/src/growth.rs)), the thread's booking summary, and shop data such as prices and hours. Staff messages go through the same redaction ([ai.rs](../backend/crates/api/src/ai.rs) around lines 205-215; test `customer_contact_numbers_are_masked_before_the_model_sees_them`).
-- Limits: reply caps (`Caps`, `within_caps`); a reached cap stops the model call, not the chat.
-- Consent: see [Known gaps](#known-gaps-and-open-items). The README and the customer notice say the feature needs the overseas-transfer consent, and the signup flow requires that consent, but the answer path does not check consent for each customer.
-- Retention of its messages: `AI_CHAT_RETENTION_DAYS` (section 11.2).
+- The customer notice lists the processors and transfers in sections 5 and 6 ([website/privacy.html](../website/privacy.html) lines 67-81): Google (push, United States) and the backup storage operator (location set by the operator).
+- Signup offers `overseas_transfer` (push via Google FCM) as an optional consent; push to a customer is sent only while it is granted for the current version ([privacy.rs `SIGNUP_REQUIRED`, `overseas_allowed`](../backend/crates/api/src/privacy.rs)). The server does not check the wording of the text shown.
 
 ### Known gaps and open items
 
 Each item states what the code does. None is fixed in this document.
 
-1. **Helper consent is not checked per use.** [ai.rs `answer`](../backend/crates/api/src/ai.rs) does not read `user_consents`. Consent for `overseas_transfer` is required at signup, so every new customer has it, but a customer who signed up before a version bump, or a future change to the consent rule, would not be stopped. The README sentence "동의하지 않으면 이 기능을 쓸 수 없어요" ([README.md](../README.md) line 158) describes a per-feature check that is not in the code. Either add the check or change the sentence.
-2. **Customer app redesign drops signup consent (merge risk).** On `feat/ntd-redesign` the phone and social sign-in screens no longer send `consents`, and `signup_consent.dart` is removed from the tree ([app/apps/customer/lib/screens/auth.dart](../app/apps/customer/lib/screens/auth.dart) on that branch). The backend on `docs/industry-docs` returns `required_consent` for a new customer without them ([privacy.rs `check_signup_consents`](../backend/crates/api/src/privacy.rs)). The redesign branch's [routes/auth.rs](../backend/crates/api/src/routes/auth.rs) has no consent handling at all, so the mismatch appears only after the merge. Verify the merged signup path before release.
-3. **Non-staff sessions end in steps.** Sign-out everywhere, customer account deletion, partner deletion and team-member removal revoke the refresh tokens. Sockets of customers, partners and members then close at the next check (within a minute, `EPOCH_RECHECK`) and unspent tickets are refused ([realtime.rs `LiveSession`](../backend/crates/api/src/realtime.rs), [realtime_ticket.rs](../backend/crates/api/src/realtime_ticket.rs)). Their access tokens carry no epoch and keep working until expiry (at most 15 minutes). Signing out one device leaves that device's socket open while another device is still signed in, until the socket's own 15-minute lifetime. The deprecated `?token=` socket path uses the epoch inside the verified token; a shortcut comment in `realtime_ticket.rs` marks the branch for removal.
-4. **`ci_hash` is an unkeyed SHA-256** ([routes/me.rs](../backend/crates/api/src/routes/me.rs) line 167). Elsewhere the code uses keyed digests for values an attacker could guess. The CI value is opaque and carrier-issued, so the practical risk is lower, but the pattern differs.
-5. **Debug output of secrets.** `Config` and `Integrations` derive `Debug` with no redaction ([config.rs](../backend/crates/api/src/config.rs) line 8, [integrations.rs](../backend/crates/api/src/integrations.rs) line 21). A search found no place that logs them. Redacting `Debug` would make this safe by construction.
-6. **Content Security Policy allows inline scripts in the app policy.** `script-src` has `'unsafe-inline'` for the payment pages and Flutter's bootstrap ([deploy/Caddyfile](../deploy/Caddyfile)). No hashes are possible because Flutter rewrites its bootstrap on each build.
-7. **No edge rate limit on `/v1/auth/*`.** Declared as a shortcut in [deploy/Caddyfile](../deploy/Caddyfile). Application buckets apply.
-8. **Audit and consent rows are not purged, and no period is set.** [privacy-retention.md](privacy-retention.md) says the retention period for money-action rows awaits accountant review.
-9. **Refund ordering.** A refund goes to the gateway before its audit row is written. If the audit write then fails, the gateway may have refunded while the local books show payment. [privacy-retention.md](privacy-retention.md) records this.
-10. **Owner-only wording.** The audit viewer and the audit test say "owner only", but the code checks the `staff_admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs)). Decide which is intended.
-11. **Store-review account** can be set to a fixed phone and code for up to 30 days ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs)). It is audited and needs the owner's code, and the fixed code signs in only the review customer account, but it is a deliberate bypass of SMS for a named phone; close it after review.
-12. **Image tags not digest-pinned in Compose.** `postgres:17` and `louislam/uptime-kuma:2.1.1` are tags ([deploy/docker-compose.yml](../deploy/docker-compose.yml)).
-13. **Manifest consumer lives outside this repository.** [scripts/release/verify-manifest.sh](../scripts/release/verify-manifest.sh) is in this repository, but the desktop helper that holds the public key and runs the check is not, and [deploy/install.sh](../deploy/install.sh) runs no manifest check. See section 10.
-14. **`CONSENT_VERSION` is `2026-11-17`** ([privacy.rs](../backend/crates/api/src/privacy.rs) line 23), the 시행일 of the published privacy, terms and location terms pages. Bump it with any text change, because every stored consent with another version stops counting.
-15. **Health endpoint is public.** `/health` is proxied to the API. `/ready` and `/metrics` are not ([deploy/Caddyfile](../deploy/Caddyfile) lines 82-87).
-16. **Order of work pending.** The 34 hardening work-package list referred to in the review brief was not found in this worktree, so this document does not cite it.
+1. **Customer app redesign drops signup consent (merge risk).** On `feat/ntd-redesign` the phone and social sign-in screens no longer send `consents`, and `signup_consent.dart` is removed from the tree ([app/apps/customer/lib/screens/auth.dart](../app/apps/customer/lib/screens/auth.dart) on that branch). The backend on `docs/industry-docs` returns `required_consent` for a new customer without them ([privacy.rs `check_signup_consents`](../backend/crates/api/src/privacy.rs)). The redesign branch's [routes/auth.rs](../backend/crates/api/src/routes/auth.rs) has no consent handling at all, so the mismatch appears only after the merge. Verify the merged signup path before release.
+2. **Non-staff sessions end in steps.** Sign-out everywhere, customer account deletion, partner deletion and team-member removal revoke the refresh tokens. Sockets of customers, partners and members then close at the next check (within a minute, `EPOCH_RECHECK`) and unspent tickets are refused ([realtime.rs `LiveSession`](../backend/crates/api/src/realtime.rs), [realtime_ticket.rs](../backend/crates/api/src/realtime_ticket.rs)). Their access tokens carry no epoch and keep working until expiry (at most 15 minutes). Signing out one device leaves that device's socket open while another device is still signed in, until the socket's own 15-minute lifetime. The deprecated `?token=` socket path uses the epoch inside the verified token; a shortcut comment in `realtime_ticket.rs` marks the branch for removal.
+3. **`ci_hash` is an unkeyed SHA-256** ([routes/me.rs](../backend/crates/api/src/routes/me.rs) line 167). Elsewhere the code uses keyed digests for values an attacker could guess. The CI value is opaque and carrier-issued, so the practical risk is lower, but the pattern differs.
+4. **Debug output of secrets.** `Config` and `Integrations` derive `Debug` with no redaction ([config.rs](../backend/crates/api/src/config.rs) line 8, [integrations.rs](../backend/crates/api/src/integrations.rs) line 21). A search found no place that logs them. Redacting `Debug` would make this safe by construction.
+5. **Content Security Policy allows inline scripts in the app policy.** `script-src` has `'unsafe-inline'` for the payment pages and Flutter's bootstrap ([deploy/Caddyfile](../deploy/Caddyfile)). No hashes are possible because Flutter rewrites its bootstrap on each build.
+6. **No edge rate limit on `/v1/auth/*`.** Declared as a shortcut in [deploy/Caddyfile](../deploy/Caddyfile). Application buckets apply.
+7. **Audit and consent rows are not purged, and no period is set.** [privacy-retention.md](privacy-retention.md) says the retention period for money-action rows awaits accountant review.
+8. **Refund ordering.** A refund goes to the gateway before its audit row is written. If the audit write then fails, the gateway may have refunded while the local books show payment. [privacy-retention.md](privacy-retention.md) records this.
+9. **Owner-only wording.** The audit viewer and the audit test say "owner only", but the code checks the `staff_admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs)). Decide which is intended.
+10. **Store-review account** can be set to a fixed phone and code for up to 30 days ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs)). It is audited and needs the owner's code, and the fixed code signs in only the review customer account, but it is a deliberate bypass of SMS for a named phone; close it after review.
+11. **Image tags not digest-pinned in Compose.** `postgres:17` and `louislam/uptime-kuma:2.1.1` are tags ([deploy/docker-compose.yml](../deploy/docker-compose.yml)).
+12. **Manifest consumer lives outside this repository.** [scripts/release/verify-manifest.sh](../scripts/release/verify-manifest.sh) is in this repository, but the desktop helper that holds the public key and runs the check is not, and [deploy/install.sh](../deploy/install.sh) runs no manifest check. See section 10.
+13. **`CONSENT_VERSION` is `2026-11-17`** ([privacy.rs](../backend/crates/api/src/privacy.rs) line 23), the 시행일 of the published privacy, terms and location terms pages. Bump it with any text change, because every stored consent with another version stops counting.
+14. **Health endpoint is public.** `/health` is proxied to the API. `/ready` and `/metrics` are not ([deploy/Caddyfile](../deploy/Caddyfile) lines 82-87).
+15. **Order of work pending.** The 34 hardening work-package list referred to in the review brief was not found in this worktree, so this document does not cite it.
 
-### 13. Verification
+### 12. Verification
 
 Tests named in this document, under [backend/crates/api/tests](../backend/crates/api/tests) and in `src` `#[cfg(test)]` modules:
 
@@ -460,7 +447,6 @@ Tests named in this document, under [backend/crates/api/tests](../backend/crates
 - Encryption and payouts: `payee_identifier.rs`, `payouts.rs`, `payout_flow.rs`, `payment_integrity.rs`, [crypto.rs](../backend/crates/api/src/crypto.rs) tests, [backup.rs](../backend/crates/api/src/backup.rs) tests.
 - Privacy: `account_deletion.rs`, `privacy.rs`, `privacy_requests.rs`.
 - Secrets and setup: `setup.rs`, `setup_lock.rs`, `settings_registry.rs`, [integrations/tests.rs](../backend/crates/api/src/integrations/tests.rs), [config.rs](../backend/crates/api/src/config.rs) tests.
-- Helper: `ai.rs` (fake model endpoint; masking test in [ai.rs](../backend/crates/api/src/ai.rs)).
 - Release tooling: [scripts/release/test-release-tools.sh](../scripts/release/test-release-tools.sh) (tampered manifest and missing signature cases).
 
 Run in CI: `ci.yml` (backend tests against a migrated database, clippy, cargo-deny, gitleaks), `e2e.yml` (image scan and installer end-to-end), `release-tools.yml` (signing scripts and workflow pins).

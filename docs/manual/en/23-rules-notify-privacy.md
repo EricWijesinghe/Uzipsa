@@ -35,7 +35,7 @@ The limits and thresholds you are allowed to set, in one place.
 2. Type the new number in the card's field (or click the switch).
 3. Change other settings on the same tab if you need to. They are saved together.
 4. Click **[Save]** at the bottom of the tab.
-5. If you changed a setting that deletes records (**AI chat retention (days)**, **Delete unlinked photos after (days)**) or the **No-show grace period (minutes)**, a confirmation dialog opens. Read it and click **[Save]** again.
+5. If you changed a setting that deletes records (**Delete unlinked photos after (days)**) or the **No-show grace period (minutes)**, a confirmation dialog opens. Read it and click **[Save]** again.
 
 **You should now see:** **Saved**, and the card's **Value source** changes to **Changed here**.
 
@@ -62,7 +62,6 @@ The limits and thresholds you are allowed to set, in one place.
 | **Daily chat threads per customer** | 1 – 1,000 | 10 | |
 | **Review reports before hiding** | 1 – 50 | 3 | Can only be raised |
 | **No-show grace period (minutes)** | 10 – 240 | 30 | Changes when a partner counts as a no-show |
-| **AI chat retention (days)** | 30 – 3,650 | 180 | Shortening it deletes older records |
 | **Delete unlinked photos after (days)** | 7 – 365 | 30 | Shortening it deletes older photos |
 | **Payment reconciliation interval (seconds)** | 10 – 3,600 | 60 | Cannot be changed here (ask the developer) |
 

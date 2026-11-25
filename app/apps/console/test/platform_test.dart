@@ -11,7 +11,7 @@ import 'package:ui/ui.dart';
 import 'support/console_host.dart';
 
 const _config = <String, Object?>{
-  'flags': {'booking': true, 'chat': true, 'ai': true, 'payments': true},
+  'flags': {'booking': true, 'chat': true, 'payments': true},
   'maintenance': {'on': false, 'message': ''},
 };
 
@@ -76,7 +76,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text(koT.oFlagAi), findsOneWidget);
+    expect(find.text(koT.oFlagChat), findsOneWidget);
     expect(find.widgetWithText(PrimaryButton, koT.oSave), findsNothing);
     await unmount(tester);
   });

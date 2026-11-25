@@ -17,7 +17,6 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 |---|---|
 | 결제 단계에서 카카오페이·네이버페이·토스페이 등 **새 결제수단으로 결제** | 키트 앱은 서버 주소가 `172.25.243.168` 로 빌드돼서 데모 결제창 대신 실제 PortOne 결제 페이지를 열려고 해요. 그 페이지는 데모 서버에 없어요. **저장된 "데모 카드 1234"로만 결제하세요.** 결제수단 목록을 펼쳐서 보여 주는 것까지는 괜찮아요. |
 | 더보기 → 청소 포인트 | 화면만 있고 적립 기능은 아직 없어요 (0 P 로 표시) |
-| 콘솔 상담함의 AI 상담원 | 데모 서버에는 Claude API 키가 없어서 "AI 상담원이 꺼져 있어요" 로 보여요 |
 | 본인인증(PASS), 카카오·네이버 로그인 | 실제 계약 키가 필요해요. 키트에는 버튼이 나오지 않아요 |
 
 **시연 30분 전**
@@ -160,7 +159,6 @@ staff two-factor sign-in) are **not in the kit**. This script only uses screens 
 |---|---|
 | Paying with a **new** method (KakaoPay, NaverPay, TossPay, ...) at checkout | The kit apps were built against `172.25.243.168`, so instead of the demo payment sheet they try to open the real PortOne page, which the demo server does not host. **Pay only with the saved "데모 카드 1234".** Opening the method list to show it is fine. |
 | More → 청소 포인트 (Points) | Screen only, no earning logic yet (shows 0 P) |
-| AI agent in the console inbox | No Claude API key on the demo server, so it shows "AI support is off" |
 | PASS identity check, Kakao/Naver sign-in | Need real contract keys; the kit does not show these buttons |
 
 **30 minutes before**

@@ -21,7 +21,7 @@ Every table in the Dahae database with one example row from the demo data
 | `created_at` | timestamp with time zone | 2026-05-29T23:18:40.845049+09:00 |
 | `deleted_at` | timestamp with time zone | — |
 
-## `ai_usage` — AI assistant replies and their token cost · AI 상담 사용량
+## `ai_usage` — Unused (left from the removed AI chat; kept because old migrations made it) · 사용하지 않는 표
 
 0 rows in the demo.
 

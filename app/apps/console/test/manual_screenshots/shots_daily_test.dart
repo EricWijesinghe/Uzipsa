@@ -85,11 +85,6 @@ void _daily(FakeApi f) {
     ..reply('GET', '/admin/bookings', bookingRows())
     ..reply('GET', '/admin/threads', threads())
     ..reply('POST', '/admin/threads/.*/read', null)
-    ..reply('GET', '/admin/ai/usage', {
-      'configured': true,
-      'mode': 'auto',
-      'month': {'calls': 42},
-    })
     ..reply('GET', '/admin/subscriptions', [
       subscription('sub-1', 'bathroom', 1, 'active'),
       subscription('sub-2', 'kitchen', 3, 'active'),
@@ -275,13 +270,6 @@ final _shots = <ManualShot>[
     'console-inbox',
     (t) => t.cInbox,
     api: (f) => f.reply('GET', '/admin/threads/th-1/messages', chatMessages()),
-    then: (tester, t) => _tapRow(tester, t.service('bathroom')),
-  ),
-  _page(
-    'console-inbox-ai',
-    (t) => t.cInbox,
-    api: (f) =>
-        f.reply('GET', '/admin/threads/th-1/messages', chatMessages(ai: true)),
     then: (tester, t) => _tapRow(tester, t.service('bathroom')),
   ),
   _page(

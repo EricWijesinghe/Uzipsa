@@ -203,42 +203,6 @@ void main() {
     await unmount(tester);
   });
 
-  test('business hours need a day and a close after the open', () {
-    expect(validBusinessHours({0, 4}, '09:00', '18:00'), isTrue);
-    expect(validBusinessHours({}, '09:00', '18:00'), isFalse);
-    expect(validBusinessHours({0}, '18:00', '09:00'), isFalse);
-    expect(validBusinessHours({0}, '9:00', '18:00'), isFalse);
-  });
-
-  testWidgets('business hours load and save as weekdays and HH:MM', (
-    tester,
-  ) async {
-    setViewport(tester, tallPhoneSize);
-    final fake = FakeApi()
-      ..reply('GET', '/admin/setup/business-hours', {
-        'weekdays': [0, 1, 2, 3, 4],
-        'open': '09:00',
-        'close': '18:00',
-      })
-      ..reply('PUT', '/admin/setup/business-hours', null);
-    final env = await TestEnv.create(fake: fake, role: 'staff_admin');
-    await pumpConsoleScreen(tester, env, _scrolled(const BusinessHoursCard()));
-    await settle(tester);
-    await tester.tap(find.text(koT.cRbDays.split(',')[5])); // Saturday on
-    await tester.enterText(
-      find.widgetWithText(TextField, koT.cRbHoursClose),
-      '20:00',
-    );
-    await tester.tap(find.text(koT.save));
-    await settle(tester);
-    expect(fake.lastCall('PUT', '/admin/setup/business-hours')!.body, {
-      'weekdays': [0, 1, 2, 3, 4, 5],
-      'open': '09:00',
-      'close': '20:00',
-    });
-    await unmount(tester);
-  });
-
   testWidgets(
     'the app links card saves the store app IDs as lists, with the owner code',
     (tester) async {

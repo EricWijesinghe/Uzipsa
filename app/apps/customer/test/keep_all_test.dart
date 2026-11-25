@@ -214,8 +214,8 @@ void main() {
   test('keepAll joins only inside Korean words of multi-word text', () {
     expect(keepAll('그대로 남아요'), '그$_joiner대$_joiner로 남$_joiner아$_joiner요');
     expect(
-      keepAll('AI가 답변해요.'),
-      'AI$_joiner가 답$_joiner변$_joiner해$_joiner요$_joiner.',
+      keepAll('OK가 답변해요.'),
+      'OK$_joiner가 답$_joiner변$_joiner해$_joiner요$_joiner.',
     );
     expect(keepAll('그대로'), '그대로', reason: 'one word has nowhere else to break');
     expect(keepAll('Kept as shown'), 'Kept as shown');

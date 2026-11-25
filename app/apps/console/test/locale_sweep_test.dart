@@ -71,14 +71,6 @@ List<Json> _setupCards() => [
   _card('naver', [_field('client_id', 'text', required: true)]),
   _card('google', [_field('client_ids', 'list', required: true)]),
   _card('apple', [_field('client_ids', 'list', required: true)]),
-  _card('ai', [
-    _field('api_key', 'secret', required: true),
-    _field('model', 'text'),
-    _field('mode', 'text'),
-    _field('thread_hourly_cap', 'text'),
-    _field('member_daily_cap', 'text'),
-    _field('daily_cap', 'text'),
-  ]),
   _card('juso', [_field('confm_key', 'secret', required: true)]),
   _card('payout', [_field('mode', 'text'), _field('secret_key', 'secret')]),
   _card('backup', [
@@ -162,14 +154,6 @@ FakeApi _stockedApi() {
       ),
     ])
     ..reply('GET', '/admin/threads/th-1/messages', const <Json>[])
-    ..reply('GET', '/admin/ai/usage', {
-      'calls': 12,
-      'answered': 10,
-      'input_tokens': 5000,
-      'output_tokens': 900,
-      'cache_read_tokens': 0,
-      'cache_write_tokens': 0,
-    })
     ..reply('GET', '/admin/pros', const <Json>[])
     ..reply('GET', '/admin/settlements', const <Json>[])
     ..reply('GET', '/admin/settlements/payouts', payoutRows)
@@ -263,7 +247,7 @@ final _screens = <(String, Widget)>[
   ('customers', const CustomersScreen()),
   ('staff', const StaffScreen()),
   (
-    'setup (business, pay methods, review, AI and every integration card)',
+    'setup (business, pay methods, review and every integration card)',
     const SetupScreen(),
   ),
   ('growth', const GrowthSettings()),

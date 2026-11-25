@@ -20,7 +20,6 @@ class FlagsCard extends StatefulWidget {
 final _flagLabels = <String, String Function(T)>{
   'booking': (T t) => t.oFlagBooking,
   'chat': (T t) => t.oFlagChat,
-  'ai': (T t) => t.oFlagAi,
   'payments': (T t) => t.oFlagPayments,
 };
 

@@ -32,7 +32,6 @@ S = {
   "ruleMaxThreadsPerDay": ["하루 고객 대화방 개설 한도", "Daily chat threads per customer"],
   "ruleReviewReportThreshold": ["후기 신고 몇 명이면 숨길지", "Review reports before hiding"],
   "ruleNoshowGraceMinutes": ["노쇼 판정 대기 시간 (분)", "No-show grace period (minutes)"],
-  "ruleAiChatRetentionDays": ["AI 상담 기록 보관 기간 (일)", "AI chat retention (days)"],
   "ruleUploadOrphanDays": ["연결 없는 사진 삭제 기간 (일)", "Delete unlinked photos after (days)"],
   "ruleReconcileIntervalSecs": ["결제 대사 주기 (초)", "Payment reconciliation interval (seconds)"],
   "ruleFreqCapPerWeek": ["고객 한 명에게 일주일 최대 광고 수", "Ads per customer per week"],

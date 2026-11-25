@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Operator settings that used to need the terminal or the database: the Toss payouts switch, business hours
-//! (AI offline mode) and the store-build notice (what changed since the last store build).
+//! Operator settings that used to need the terminal or the database: the Toss payouts switch
+//! and the store-build notice (what changed since the last store build).
 
 use super::{audit, brand, business};
 use crate::{
@@ -13,12 +13,11 @@ use crate::{
     state::AppState,
 };
 use axum::{Json, extract::State};
-use chrono::{NaiveTime, Utc};
+use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-const HOURS_KEY: &str = "business_hours";
 const STORE_BUILD_KEY: &str = "store_build";
 const MAX_BUILD_URL: usize = 500;
 
@@ -62,44 +61,6 @@ pub(super) async fn put_payout_switch(State(s): State<AppState>, owner::OwnerTot
     )
     .await?;
     super::reload(&s).await?;
-    Ok(Json(value))
-}
-
-fn clock(v: &Value) -> Option<NaiveTime> {
-    v.as_str().filter(|s| s.len() == 5).and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok())
-}
-
-/// `{"weekdays":[0..6] (0 = Monday, as ai.rs reads it), "open":"HH:MM", "close":"HH:MM"}`, open before close.
-pub fn clean_hours(input: &Value) -> Result<Value, ApiError> {
-    let bad = || ApiError::BadRequest("invalid_hours");
-    let days = input["weekdays"].as_array().ok_or_else(bad)?;
-    let mut weekdays = Vec::with_capacity(days.len());
-    for d in days {
-        let n = d.as_u64().filter(|n| *n <= 6).ok_or_else(bad)?;
-        if !weekdays.contains(&n) {
-            weekdays.push(n);
-        }
-    }
-    weekdays.sort_unstable();
-    let (open, close) = (clock(&input["open"]).ok_or_else(bad)?, clock(&input["close"]).ok_or_else(bad)?);
-    if open >= close {
-        return Err(bad());
-    }
-    Ok(json!({ "weekdays": weekdays, "open": open.format("%H:%M").to_string(), "close": close.format("%H:%M").to_string() }))
-}
-
-pub(super) async fn get_hours(State(s): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Value>> {
-    Ok(Json(
-        load(&s.db, HOURS_KEY)
-            .await?
-            .unwrap_or_else(|| json!({ "weekdays": [], "open": null, "close": null })),
-    ))
-}
-
-pub(super) async fn put_hours(State(s): State<AppState>, Admin(a): Admin, Json(input): Json<Value>) -> ApiResult<Json<Value>> {
-    let value = clean_hours(&input)?;
-    save(&s.db, HOURS_KEY, &value).await?;
-    audit(&s.db, a.role.as_str(), Some(a.id), "setup.business_hours", HOURS_KEY, value.clone()).await?;
     Ok(Json(value))
 }
 
@@ -183,19 +144,6 @@ pub(super) async fn ack_store_build(State(s): State<AppState>, Admin(a): Admin, 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn hours_are_validated_and_normalised() {
-        let v = clean_hours(&json!({"weekdays": [4, 0, 0, 2], "open": "09:00", "close": "18:30"})).unwrap();
-        assert_eq!(v, json!({"weekdays": [0, 2, 4], "open": "09:00", "close": "18:30"}));
-        let bad = |v: Value| clean_hours(&v).is_err();
-        assert!(bad(json!({"weekdays": [7], "open": "09:00", "close": "18:00"})), "weekday out of range");
-        assert!(bad(json!({"weekdays": [-1], "open": "09:00", "close": "18:00"})));
-        assert!(bad(json!({"weekdays": [0], "open": "9:00", "close": "18:00"})), "HH:MM only");
-        assert!(bad(json!({"weekdays": [0], "open": "18:00", "close": "09:00"})), "open before close");
-        assert!(bad(json!({"weekdays": [0], "open": "25:00", "close": "26:00"})));
-        assert!(bad(json!({"open": "09:00", "close": "18:00"})), "weekdays required");
-    }
 
     #[test]
     fn store_build_diff_names_each_changed_item() {

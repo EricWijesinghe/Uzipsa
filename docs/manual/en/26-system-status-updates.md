@@ -189,12 +189,11 @@ You should now see: **Alert settings saved** briefly at the bottom of the screen
 
 ### Feature switches
 
-**Feature switches** has the switches **Bookings**, **Chat**, **AI assistant** and **Payments**. They all start on. Turning one off stops that feature in the customer and partner apps.
+**Feature switches** has the switches **Bookings**, **Chat** and **Payments**. They all start on. Turning one off stops that feature in the customer and partner apps.
 
 When to use them:
 - **Payments**: the gateway has a problem and you want to stop payments for a while.
 - **Chat**: nobody can answer and you want to close chat for a while.
-- **AI assistant**: you want to switch the AI assistant off for a while.
 - **Bookings**: you want to pause the whole booking feature for a while.
 
 > **Warning** Turning a switch off stops that whole feature. For example, with **Bookings** off, customers cannot even see their own bookings, not only make new ones. To pause only new bookings, use **Maintenance mode** below.

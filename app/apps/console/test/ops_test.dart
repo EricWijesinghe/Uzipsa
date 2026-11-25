@@ -106,7 +106,7 @@ const _alerts = <String, Object?>{
 };
 
 const _config = <String, Object?>{
-  'flags': {'booking': true, 'chat': true, 'ai': true, 'payments': true},
+  'flags': {'booking': true, 'chat': true, 'payments': true},
   'maintenance': {'on': false, 'message': ''},
 };
 

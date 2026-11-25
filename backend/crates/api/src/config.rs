@@ -58,8 +58,6 @@ pub struct Config {
     pub reconcile_interval_secs: u64,
     /// Minimum seconds between attempts at the daily PortOne payment diff (a failed day retries after this).
     pub payment_diff_interval_secs: u64,
-    /// Anthropic API root for the AI support agent (tests point it at a fake server).
-    pub anthropic_base_url: String,
     /// SHA-256 of the Android app signing certificate(s) (Play App Signing key). Empty: no assetlinks.json.
     pub android_cert_sha256: Vec<String>,
     /// Apple Team ID. None: no apple-app-site-association.
@@ -67,8 +65,6 @@ pub struct Config {
     /// Sign in with Apple key (`APPLE_KEY_ID` + `APPLE_PRIVATE_KEY`, with `APPLE_TEAM_ID`): code exchange and token
     /// revocation on account deletion. None: neither runs (deletion still succeeds, with a warning).
     pub apple_signin: Option<AppleSignInKey>,
-    /// Retention purge (see `retention.rs`): AI-assisted chat messages older than this many days are deleted.
-    pub ai_chat_retention_days: u32,
     /// Retention purge: uploads not attached to any record after this many days are deleted.
     pub upload_orphan_days: u32,
     /// Database pool size and server-side timeouts (see `db.rs`).
@@ -387,11 +383,9 @@ impl Config {
             max_threads_per_day: number("MAX_CHAT_THREADS_PER_DAY", 10, 1)?,
             reconcile_interval_secs: number("RECONCILE_INTERVAL_SECS", 60, 10)?,
             payment_diff_interval_secs: number("PAYMENT_DIFF_INTERVAL_SECS", 3600, 300)?,
-            anthropic_base_url: opt("ANTHROPIC_BASE_URL").unwrap_or_else(|| "https://api.anthropic.com".into()),
             android_cert_sha256: cert_fingerprints("ANDROID_CERT_SHA256", list("ANDROID_CERT_SHA256"))?,
             apple_team_id,
             apple_signin,
-            ai_chat_retention_days: number("AI_CHAT_RETENTION_DAYS", 180, 1)?,
             upload_orphan_days: number("UPLOAD_ORPHAN_DAYS", 30, 1)?,
             db: DbSettings {
                 max_connections: number("DB_MAX_CONNECTIONS", 20, 1)?,

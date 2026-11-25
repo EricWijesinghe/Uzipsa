@@ -175,7 +175,7 @@ List<Json> threads() => [
   ),
 ];
 
-List<Json> chatMessages({bool ai = false}) => [
+List<Json> chatMessages() => [
   chatMessageJson(
     id: 'm1',
     sender: 'customer',
@@ -194,12 +194,6 @@ List<Json> chatMessages({bool ai = false}) => [
     kind: 'text',
     body: {'text': '욕실 줄눈 청소도 같이 가능한가요?'},
   ),
-  if (ai)
-    chatMessageJson(
-      id: 'm4',
-      kind: 'text',
-      body: {'text': '네, 줄눈 청소는 추가 옵션으로 가능해요. 담당자가 견적을 보내드릴게요.', 'ai': true},
-    ),
 ];
 
 Json subscription(String id, String service, int weekday, String status) => {
@@ -400,7 +394,6 @@ Json businessRules() => {
     _rule('max_threads_per_day', 10, 1, 1000, 'default'),
     _rule('review_report_threshold', 3, 1, 50, 'default', tighten: 'up'),
     _rule('noshow_grace_minutes', 30, 10, 240, 'env'),
-    _rule('ai_chat_retention_days', 180, 30, 3650, 'default'),
     _rule('upload_orphan_days', 30, 7, 365, 'default'),
     {
       ..._rule('reconcile_interval_secs', 60, 10, 3600, 'default'),

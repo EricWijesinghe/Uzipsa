@@ -66,7 +66,6 @@ pub fn admin_routes() -> Router<AppState> {
     Router::new()
         .route("/setup", get(overview))
         .route("/setup/business", put(put_business))
-        .route("/setup/business-hours", get(operator::get_hours).put(operator::put_hours))
         .route("/setup/payout/switch", put(operator::put_payout_switch))
         .route("/setup/store-build/ack", post(operator::ack_store_build))
         .route("/setup/review", put(put_review).delete(clear_review))
@@ -1051,13 +1050,6 @@ async fn probe(s: &AppState, sec: Section) -> (bool, &'static str) {
             Some(acc) => match fcm::exchange(http, acc, Utc::now().timestamp()).await {
                 Ok(_) => (true, "connected"),
                 Err(_) => (false, "invalid_key"),
-            },
-        },
-        Section::Ai => match integ.ai.as_ref() {
-            None => (false, "not_configured"),
-            Some(cfg) => match crate::ai::check(http, &s.config.anthropic_base_url, &cfg.api_key).await {
-                Ok(st) => check_result(st, &[StatusCode::OK]),
-                Err(_) => (false, "unreachable"),
             },
         },
         Section::Backup => match integ.backup.as_ref() {

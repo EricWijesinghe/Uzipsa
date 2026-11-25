@@ -156,11 +156,6 @@ S = {
   "cRbPayoutOn": ["토스 지급대행을 켰어요", "Toss payouts turned on"],
   "cRbPayoutOff": ["토스 지급대행을 껐어요", "Toss payouts turned off"],
   # Business hours
-  "cRbHoursTitle": ["영업시간", "Business hours"],
-  "cRbHoursHint": ["AI 상담이 영업시간이 아니라고 안내할 때 써요.", "Used when the AI chat tells customers you are closed."],
-  "cRbHoursOpen": ["여는 시각 (HH:MM)", "Opens (HH:MM)"],
-  "cRbHoursClose": ["닫는 시각 (HH:MM)", "Closes (HH:MM)"],
-  "cRbHoursInvalid": ["요일을 하나 이상 고르고, 닫는 시각을 여는 시각보다 늦게 넣어 주세요.", "Pick at least one day, and a closing time after the opening time."],
   # App IDs (app links card)
   "cRbAndroidPackages": ["안드로이드 패키지 이름 (한 줄에 하나)", "Android package names (one per line)"],
   "cRbIosBundles": ["iOS 번들 ID (한 줄에 하나)", "iOS bundle IDs (one per line)"],

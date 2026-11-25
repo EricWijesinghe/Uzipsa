@@ -290,36 +290,6 @@ async fn toss_payout_switch_needs_the_owner_code_and_opens_the_gate(pool: PgPool
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn business_hours_round_trip_with_validation(pool: PgPool) {
-    let app = common::app(pool.clone());
-    let (admin, _) = common::staff_token(&pool, Role::StaffAdmin).await;
-    let uri = "/v1/admin/setup/business-hours";
-    let (st, b) = call(
-        &app,
-        "PUT",
-        uri,
-        Some(&admin),
-        Some(json!({"weekdays": [5, 0], "open": "10:00", "close": "09:00"})),
-    )
-    .await;
-    assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
-    let (st, b) = call(
-        &app,
-        "PUT",
-        uri,
-        Some(&admin),
-        Some(json!({"weekdays": [5, 0], "open": "10:00", "close": "20:00"})),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{b}");
-    let (_, got) = call(&app, "GET", uri, Some(&admin), None).await;
-    assert_eq!(got, json!({"weekdays": [0, 5], "open": "10:00", "close": "20:00"}));
-    let (customer, _) = common::staff_token(&pool, Role::StaffConsultant).await;
-    let (st, _) = call(&app, "PUT", uri, Some(&customer), Some(got)).await;
-    assert_eq!(st, StatusCode::FORBIDDEN, "admin only");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn store_build_notice_lists_changes_until_the_owner_acks(pool: PgPool) {
     let app = common::app(pool.clone());
     let token = owner(&pool).await;

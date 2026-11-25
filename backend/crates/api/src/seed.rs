@@ -88,10 +88,6 @@ pub async fn run(db: &PgPool, config: &Config) -> Result<(), Box<dyn std::error:
         .bind(sqlx::types::Json(QuoteFormula::default()))
         .execute(db)
         .await?;
-    sqlx::query("INSERT INTO settings (key, value) VALUES ('business_hours', $1) ON CONFLICT DO NOTHING")
-        .bind(json!({ "weekdays": [0,1,2,3,4], "open": "09:00", "close": "18:00" }))
-        .execute(db)
-        .await?;
     // Every payment method starts enabled; admin switches them off in the console.
     let methods: Vec<&str> = crate::routes::payments::METHODS.iter().map(|m| m.0).collect();
     sqlx::query("INSERT INTO settings (key, value) VALUES ('payment_methods', $1) ON CONFLICT DO NOTHING")

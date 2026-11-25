@@ -104,7 +104,6 @@ PRIVACY_CONTACT = seller("privacy_email") + " · " + SUPPORT_PHONE
 # 공정거래위원회 통신판매사업자 조회.
 BIZCHECK = seller("bizcheck")
 # Retention windows from the console's rules screen (settings registry), live.
-AI_DAYS = seller("ai_chat_retention_days")
 ORPHAN_DAYS = seller("upload_orphan_days")
 
 
@@ -125,7 +124,6 @@ PRIVACY = f"""
       <tr><th>구분</th><th>항목</th><th>수집 방법</th></tr>
       <tr><td>고객 회원가입</td><td>휴대전화번호, 이름(선택), 소셜 로그인 식별자(카카오·네이버·구글·애플), 이메일(소셜 제공 시)</td><td>앱 입력, 소셜 로그인</td></tr>
       <tr><td>예약·서비스 제공</td><td>주소(도로명주소 검색 결과 포함), 집 크기·구조 정보, 방문 메모, 청소 전후 사진, 상담 내용</td><td>앱 입력</td></tr>
-      <tr><td>AI 상담</td><td>고객이 AI 상담에 입력한 문장과 AI 응답, 상담 기록</td><td>앱 입력</td></tr>
       <tr><td>결제</td><td>결제 수단 종류, 결제 승인 정보, 가상계좌 입금 정보, 자동결제 키(카드번호는 결제대행사가 처리하며 회사는 저장하지 않음)</td><td>결제대행사</td></tr>
       <tr><td>본인인증(선택)</td><td>이름, 생년월일, 연계정보(CI는 해시값으로만 저장)</td><td>본인인증기관</td></tr>
       <tr><td>동의 기록</td><td>약관·방침 버전, 동의 또는 철회 여부와 일시, 마케팅 수신 동의 여부</td><td>앱 입력</td></tr>
@@ -134,7 +132,7 @@ PRIVACY = f"""
     </table>
     <p>회사는 기기의 위치(GPS) 좌표를 수집하거나 저장하지 않습니다. 고객 앱에서 이용자가 위치기반서비스 이용약관에 동의하고 [현재 위치로 찾기]를 누른 때에만 기기에서 위치를 한 번 확인해 주소를 제안하며, 좌표는 회사 서버로 전송되지 않습니다. 저장되는 주소는 이용자가 직접 입력하거나 확인해 저장한 값뿐입니다.</p>
     <h2>2. 이용 목적</h2>
-    <ul><li>회원 식별, 로그인, 부정 이용 방지</li><li>예약, 견적, 파트너 배정, 방문 서비스 제공과 상담(AI 상담 포함)</li><li>결제, 환불, 정산</li><li>예약 알림(문자, 카카오 알림톡, 앱 푸시) 발송</li><li>마케팅 정보 발송 (마케팅 수신에 동의한 고객에 한함, 언제든지 철회 가능)</li><li>분쟁 처리, 민원 응대, 법령상 의무 이행, 동의 사실 증빙</li></ul>
+    <ul><li>회원 식별, 로그인, 부정 이용 방지</li><li>예약, 견적, 파트너 배정, 방문 서비스 제공과 상담</li><li>결제, 환불, 정산</li><li>예약 알림(문자, 카카오 알림톡, 앱 푸시) 발송</li><li>마케팅 정보 발송 (마케팅 수신에 동의한 고객에 한함, 언제든지 철회 가능)</li><li>분쟁 처리, 민원 응대, 법령상 의무 이행, 동의 사실 증빙</li></ul>
     <h2>3. 보유 및 이용 기간</h2>
     <p>회원 탈퇴 시 지체 없이 파기합니다. 다만 관계 법령에 따라 다음 정보는 정해진 기간 동안 보관합니다.</p>
     <table><tr><th>정보</th><th>보유 기간</th><th>근거</th></tr>
@@ -142,7 +140,6 @@ PRIVACY = f"""
       <tr><td>소비자 불만·분쟁처리 기록</td><td>3년</td><td>전자상거래법</td></tr>
       <tr><td>접속 기록</td><td>3개월</td><td>통신비밀보호법</td></tr>
       <tr><td>동의 기록(버전, 일시, 동의·철회 여부)</td><td>탈퇴 후 5년</td><td>동의 사실 증빙(회사 내부 기준)</td></tr>
-      <tr><td>AI 상담 대화 내용</td><td>상담일로부터 {AI_DAYS}일</td><td>회사 운영 기준 (설정값)</td></tr>
       <tr><td>연결되지 않은 업로드 사진</td><td>업로드일로부터 {ORPHAN_DAYS}일</td><td>회사 운영 기준 (설정값)</td></tr>
       <tr><td>인증번호(OTP)</td><td>발급일로부터 1일</td><td>회사 운영 기준</td></tr>
     </table>
@@ -156,16 +153,14 @@ PRIVACY = f"""
       <tr><td>Solapi</td><td>문자 메시지·카카오 알림톡 발송</td><td>국내</td>{status("uses_solapi")}</tr>
       <tr><td>도로명주소 개발자센터(행정안전부, 주소 검색 API)</td><td>주소 검색</td><td>국내</td>{status("uses_juso")}</tr>
       <tr><td>Google LLC (Firebase Cloud Messaging)</td><td>앱 푸시 알림 발송</td><td>미국 (국외 이전, 아래 6항)</td>{status("uses_fcm")}</tr>
-      <tr><td>Anthropic, PBC</td><td>AI 상담 응답 생성</td><td>미국 (국외 이전, 아래 6항)</td>{status("uses_ai")}</tr>
       <tr><td>서버 호스팅 사업자</td><td>서비스 운영 데이터 보관</td><td>국내</td><td>이용 중</td></tr>
       <tr><td>백업 저장소 사업자(S3 호환)</td><td>데이터베이스 백업 보관</td><td>운영자가 설정한 저장소 위치 (국외일 수 있음, 아래 6항)</td>{status("uses_backup")}</tr></table>
     <p>소셜 로그인(카카오, 네이버, 구글, 애플)은 이용자가 선택한 경우에 한해 각 사에서 본인 확인을 받기 위해 사용하며, 각 사의 개인정보처리방침이 적용됩니다.</p>
     <h2>6. 개인정보의 국외 이전</h2>
     <table><tr><th>이전받는 자</th><th>이전 국가</th><th>이전 항목</th><th>이전 목적</th><th>이전 방법·시기</th><th>보유 기간</th><th>이용 여부</th></tr>
       <tr><td>Google LLC (Firebase)</td><td>미국</td><td>푸시 토큰, 알림 제목·본문</td><td>앱 푸시 알림 발송</td><td>서비스 이용 중 네트워크 전송</td><td>푸시 토큰은 앱 삭제 또는 탈퇴 시까지</td>{status("uses_fcm")}</tr>
-      <tr><td>Anthropic, PBC</td><td>미국</td><td>AI 상담 중 고객이 입력한 문장과 상담 맥락</td><td>AI 상담 응답 생성</td><td>AI 상담 이용 시 네트워크 전송</td><td>회사 보관 기간과 동일(AI 상담 보관 기간 참고). 제공자 정책에 따라 처리</td>{status("uses_ai")}</tr>
       <tr><td>백업 저장소 사업자</td><td>운영자 설정에 따름</td><td>데이터베이스 백업 파일(AES-256-GCM 암호화)</td><td>장애 복구</td><td>정기 백업 실행 시 전송</td><td>백업 보관 기간(운영자 설정, 기본 30일)</td>{status("uses_backup")}</tr></table>
-    <p>이용자는 국외 이전에 동의하지 않을 권리가 있습니다. 동의하지 않으면 해당 기능(푸시 알림, AI 상담)을 사용할 수 없고, 필요한 경우 문자 알림이나 상담원 상담으로 대신합니다. 국외 이전 동의는 앱의 [더보기 → 계정 → 동의 관리]에서 확인하고 철회할 수 있습니다.</p>
+    <p>앱 푸시 알림을 위한 국외 이전 동의는 선택 사항이며, 이용자는 동의하지 않을 권리가 있습니다. 동의하지 않아도 회원가입과 서비스 이용에는 제한이 없고, 앱 푸시 알림만 보내지 않으며 알림은 앱 안의 알림함과 필요한 경우 문자 알림으로 안내합니다. 국외 이전 동의는 앱의 [더보기 → 계정 → 동의 관리]에서 언제든지 동의하거나 철회할 수 있습니다.</p>
     <h2>7. 파기</h2>
     <p>보유 기간이 끝나거나 목적이 달성된 개인정보는 복구할 수 없는 방법으로 지체 없이 파기합니다. 파기는 매일 자동으로 실행되는 정리 작업으로 처리하며, 데이터베이스 백업은 보관 기간이 지나면 자동 삭제합니다.</p>
     <h2>8. 이용자의 권리와 행사 방법</h2>
@@ -209,7 +204,7 @@ DELETE = f"""
     <h2>앱을 쓸 수 없을 때</h2>
     <p>가입한 휴대전화번호로 고객센터({CONTACT})에 요청하면 본인 확인 후 10일 안에 처리합니다.</p>
     <h2>삭제되는 정보와 보관되는 정보</h2>
-    <p>이름·이메일·휴대전화번호, 주소, 자동결제 카드 키, 푸시 토큰, 알림 기록은 삭제됩니다. 상담 대화는 고객을 식별할 수 없도록 연결을 끊고, AI 상담 기록은 보관 기간이 지나면 삭제됩니다. 예약·결제·환불 기록은 전자상거래법에 따라 5년간 따로 보관한 뒤 파기합니다.</p>
+    <p>이름·이메일·휴대전화번호, 주소, 자동결제 카드 키, 푸시 토큰, 알림 기록은 삭제됩니다. 상담 대화는 고객을 식별할 수 없도록 연결을 끊습니다. 예약·결제·환불 기록은 전자상거래법에 따라 5년간 따로 보관한 뒤 파기합니다.</p>
     <h2>In English</h2>
     <p>Open the app → More → Account → Delete account. If you cannot use the app, contact support from the phone number you signed up with and we delete the account within 10 days. Payment records are kept for 5 years as Korean e-commerce law requires. Anything still needed for legal retention is kept only as long as the law requires.</p>
 """
@@ -268,9 +263,10 @@ def self_test():
     assert "data-fill" not in page and "data-bizcheck" not in page, "no JavaScript placeholders"
     assert "다해" not in page, "no built-in brand name in the served text"
     privacy = page_html("privacy.html", "t", "d", PRIVACY)
-    for field in ("uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_ai", "uses_backup", "uses_juso",
-                  "ai_chat_retention_days", "upload_orphan_days", "privacy_email"):
+    for field in ("uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
+                  "upload_orphan_days", "privacy_email"):
         assert "seller-info?field=" + field + '"' in privacy, field
+    assert "Anthropic" not in privacy and "AI 상담" not in privacy, "this edition has no AI chat"
 
 
 if __name__ == "__main__":

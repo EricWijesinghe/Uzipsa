@@ -62,7 +62,7 @@ GET /v1/bookings?limit=20&cursor=<opaque>
 
 ## Tables
 
-Columns: method, path, summary (from the spec; the two support helper rows differ from the spec wording), auth, and flags: **idem** (accepts `Idempotency-Key`),
+Columns: method, path, summary (from the spec), auth, and flags: **idem** (accepts `Idempotency-Key`),
 **paged** (cursor list, returns `X-Next-Cursor`), **deprecated**. Auth labels: `none` (public), `bearer: <role>`
 (role from the operation's tag), `signature` (provider callback), `ticket` (WebSocket).
 
@@ -272,8 +272,6 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | GET | `/v1/admin/threads/{id}/messages` | Thread messages (same paging as customer) | bearer: staff |  |
 | POST | `/v1/admin/threads/{id}/messages` | Send a staff message | bearer: staff |  |
 | POST | `/v1/admin/threads/{id}/read` | Mark a thread read for staff | bearer: staff |  |
-| PUT | `/v1/admin/threads/{id}/ai` | Pause or resume the support helper on a thread | bearer: staff |  |
-| GET | `/v1/admin/ai/usage` | support helper usage | bearer: staff |  |
 | GET | `/v1/admin/services` | All services including inactive | bearer: staff |  |
 | POST | `/v1/admin/services` | Add a service (code, name, fixed price or quote) | bearer: staff |  |
 | PUT | `/v1/admin/services/{code}` | Update a service's pricing and content | bearer: staff |  |
@@ -418,8 +416,6 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | POST | `/v1/admin/me/password` | Change the owner's password; every session ends | bearer: staff |  |
 | POST | `/v1/admin/me/sign-out-all` | End every session of the owner, this one included | bearer: staff |  |
 | POST | `/v1/admin/settlements/payouts/{id}/not-sent` | Owner states an ambiguous Toss send never left (marks it failed, audited) | bearer: staff |  |
-| GET | `/v1/admin/setup/business-hours` | Business hours used by AI offline mode | bearer: staff |  |
-| PUT | `/v1/admin/setup/business-hours` | Save business hours (open before close) | bearer: staff |  |
 | PUT | `/v1/admin/setup/payout/switch` | Owner switch for Toss payouts (owner code required, audited) | bearer: staff |  |
 | POST | `/v1/admin/setup/store-build/ack` | Owner marks a store build with the current brand and domain as out | bearer: staff |  |
 | POST | `/v1/admin/host/jobs/{id}/approve` | Owner hands the server approval code to a held job (domain-set; owner only, logged) | bearer: staff |  |
@@ -456,23 +452,6 @@ Called by the server's own Caddy, never proxied publicly.
 | Method | Path | Summary | Auth | Flags |
 |---|---|---|---|---|
 | GET | `/internal/tls-ask` | Caddy on-demand TLS check: 200 when the host is a former service domain, 404 otherwise | none (local only) |  |
-
-## Support helper endpoints
-
-Two staff routes (`/v1/admin/threads/{id}/ai`, `/v1/admin/ai/usage`) belong to the customer support helper. The
-helper answers chat threads when staff are away, or always when the owner chose that setting
-([`backend/crates/api/src/ai.rs`](../../backend/crates/api/src/ai.rs), module header). Staff can pause it per thread.
-
-- Contact details are removed from text before it goes to the external model API, whoever typed them
-  ([`ai.rs`](../../backend/crates/api/src/ai.rs), comment near the redaction call). The API endpoint is set by
-  `ANTHROPIC_BASE_URL` ([`config.rs`](../../backend/crates/api/src/config.rs)).
-- By default messages go to a third-party model API (`ANTHROPIC_BASE_URL` default in
-  [`config.rs`](../../backend/crates/api/src/config.rs)), which [`ai.rs`](../../backend/crates/api/src/ai.rs) describes as an
-  overseas transfer. Consent coverage is not verified on this page.
-- The customer sign-up consent list includes an overseas-transfer item, `overseas_transfer`
-  ([`signup_consent.dart`](../../app/apps/customer/lib/screens/signup_consent.dart)). Whether that consent covers the
-  helper is not verified on this page; check the consent text before relying on it.
-- Chat retention for helper data: `AI_CHAT_RETENTION_DAYS`, default 180 ([`config.rs`](../../backend/crates/api/src/config.rs)).
 
 ## Contract checks
 

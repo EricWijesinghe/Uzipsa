@@ -9,7 +9,6 @@
 //! Saving swaps the live keys in [`crate::providers::Providers`] without a restart.
 
 use crate::{
-    ai::{self, AiConfig, Caps, Mode},
     config::{AppleSignInKey, Config, PortOne, SolapiConfig},
     crypto,
     providers::{Gateway, fcm::ServiceAccount},
@@ -18,7 +17,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
-use std::{collections::HashMap, ops::RangeInclusive};
+use std::collections::HashMap;
 
 /// Live keys for every external service. Built from env, then overlaid with console sections.
 #[derive(Clone, Debug, Default)]
@@ -38,8 +37,6 @@ pub struct Integrations {
     pub toss_payments: Option<TossPayments>,
     pub solapi: Option<SolapiConfig>,
     pub fcm: Option<ServiceAccount>,
-    /// AI support agent. Console-only (no env fallback).
-    pub ai: Option<AiConfig>,
     pub backup: Option<S3Config>,
     /// 도로명주소 검색 승인키 (juso.go.kr `confmKey`). Console-only.
     pub juso_confm_key: Option<String>,
@@ -191,7 +188,6 @@ impl Integrations {
             toss_payments: None,
             solapi: c.solapi.clone(),
             fcm: c.fcm.clone(),
-            ai: None,
             backup: c.instance_backup.clone(),
             payout: None,
             payout_toss_ready: false,
@@ -246,7 +242,6 @@ impl Integrations {
             Section::Naver => self.naver_client_id.is_some() && self.naver_client_secret.is_some(),
             Section::Google => !self.google_client_ids.is_empty(),
             Section::Apple => !self.apple_client_ids.is_empty(),
-            Section::Ai => self.ai.is_some(),
             Section::Backup => self.backup.is_some(),
             Section::Payout => self.payout.is_some(),
             Section::Juso => self.juso_confm_key.is_some(),
@@ -292,14 +287,13 @@ pub enum Section {
     Naver,
     Google,
     Apple,
-    Ai,
     Backup,
     Payout,
     Juso,
 }
 
 impl Section {
-    pub const ALL: [Section; 12] = [
+    pub const ALL: [Section; 11] = [
         Self::Portone,
         Self::TossPayments,
         Self::Solapi,
@@ -308,7 +302,6 @@ impl Section {
         Self::Naver,
         Self::Google,
         Self::Apple,
-        Self::Ai,
         Self::Backup,
         Self::Payout,
         Self::Juso,
@@ -324,7 +317,6 @@ impl Section {
             Self::Naver => "naver",
             Self::Google => "google",
             Self::Apple => "apple",
-            Self::Ai => "ai",
             Self::Backup => "backup",
             Self::Payout => "payout",
             Self::Juso => "juso",
@@ -345,7 +337,6 @@ impl Section {
             Self::Naver => &NAVER_FIELDS,
             Self::Google => &CLIENT_ID_FIELDS,
             Self::Apple => &APPLE_FIELDS,
-            Self::Ai => &AI_FIELDS,
             Self::Backup => &BACKUP_FIELDS,
             Self::Payout => &PAYOUT_FIELDS,
             Self::Juso => &JUSO_FIELDS,
@@ -385,14 +376,6 @@ const APPLE_FIELDS: [Field; 4] = [
     f("team_id", Kind::Text, false),
     f("key_id", Kind::Text, false),
     f("private_key", Kind::File, false),
-];
-const AI_FIELDS: [Field; 6] = [
-    f("api_key", Kind::Secret, true),
-    f("model", Kind::Text, false),
-    f("mode", Kind::Text, false),
-    f("thread_hourly_cap", Kind::Text, false),
-    f("member_daily_cap", Kind::Text, false),
-    f("daily_cap", Kind::Text, false),
 ];
 const BACKUP_FIELDS: [Field; 6] = [
     f("endpoint", Kind::Text, true),
@@ -456,18 +439,6 @@ fn string_map(v: &Map<String, Value>, k: &str) -> Result<HashMap<String, String>
     obj.iter()
         .map(|(key, val)| val.as_str().map(|s| (key.clone(), s.trim().to_string())).ok_or(Invalid("invalid_map")))
         .collect()
-}
-
-/// An optional reply cap. Blank or missing keeps the default; a number outside `range` is refused.
-fn cap(v: &Map<String, Value>, k: &str, default: u32, range: RangeInclusive<u32>) -> Result<u32, Invalid> {
-    let raw = match v.get(k) {
-        None | Some(Value::Null) => return Ok(default),
-        Some(Value::String(s)) if s.trim().is_empty() => return Ok(default),
-        Some(Value::String(s)) => s.trim().to_string(),
-        Some(Value::Number(n)) => n.to_string(),
-        Some(_) => return Err(Invalid("invalid_cap")),
-    };
-    raw.parse::<u32>().ok().filter(|n| range.contains(n)).ok_or(Invalid("invalid_cap"))
 }
 
 fn digits(s: &str) -> String {
@@ -721,24 +692,6 @@ pub fn apply(base: &Integrations, section: Section, v: &Map<String, Value>) -> R
             out.naver_client_secret = Some(required(v, "client_secret")?);
         }
         Section::Juso => out.juso_confm_key = Some(required(v, "confm_key")?),
-        Section::Ai => {
-            let mode = Mode::parse(text(v, "mode").as_deref()).ok_or(Invalid("invalid_mode"))?;
-            let model = text(v, "model").unwrap_or_else(|| ai::DEFAULT_MODEL.to_string());
-            if model.len() > 64 || !model.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') {
-                return Err(Invalid("invalid_model"));
-            }
-            let caps = Caps {
-                thread_hourly: cap(v, "thread_hourly_cap", ai::DEFAULT_THREAD_HOURLY_CAP, ai::THREAD_HOURLY_RANGE)?,
-                member_daily: cap(v, "member_daily_cap", ai::DEFAULT_MEMBER_DAILY_CAP, ai::MEMBER_DAILY_RANGE)?,
-                daily: cap(v, "daily_cap", ai::DEFAULT_DAILY_CAP, ai::DAILY_RANGE)?,
-            };
-            out.ai = Some(AiConfig {
-                api_key: required(v, "api_key")?,
-                model,
-                mode,
-                caps,
-            });
-        }
         Section::Google | Section::Apple => {
             let ids = list(v, "client_ids");
             if ids.is_empty() {

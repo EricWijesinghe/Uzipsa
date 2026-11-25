@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Launch safety: entry/door codes (encrypted at rest, revealed on the visit day only), emergency
-//! contacts, and the case state machine. Codes never go into push, SMS, AI context or logs.
+//! contacts, and the case state machine. Codes never go into push, SMS or logs.
 
 use crate::{crypto, ops_alerts};
 use chrono::NaiveDate;

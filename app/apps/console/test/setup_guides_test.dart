@@ -26,9 +26,9 @@ void main() {
     }
     expect(
       named,
-      8,
+      7,
       reason:
-          'portone, backup, solapi, push, juso and ai each end with the check; '
+          'portone, backup, solapi, push and juso each end with the check; '
           'tosspayments checks the test keys, then the live keys',
     );
     expect(koT.oActIntegration, contains('[${koT.cSetupTest}]'));

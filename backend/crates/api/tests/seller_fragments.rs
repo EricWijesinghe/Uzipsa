@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-const FIELDS: [&str; 26] = [
+const FIELDS: [&str; 24] = [
     "name",
     "name_en",
     "short_name",
@@ -34,13 +34,11 @@ const FIELDS: [&str; 26] = [
     "ld_json",
     "privacy_email",
     "cancel_policy",
-    "ai_chat_retention_days",
     "upload_orphan_days",
     "uses_portone",
     "uses_toss",
     "uses_solapi",
     "uses_fcm",
-    "uses_ai",
     "uses_backup",
     "uses_juso",
     "legal_terms",
@@ -137,26 +135,19 @@ async fn cancel_policy_and_retention_follow_the_console(pool: PgPool) {
         rows,
         "<li>방문일 5일 전까지 취소: 전액 환불</li><li>방문 당일 취소: 결제 금액의 50% 취소 수수료 (최소 5,000원)</li>"
     );
-    let (_, days) = fragment(&app, "ai_chat_retention_days").await;
-    assert_eq!(days, "180");
+    let (_, days) = fragment(&app, "upload_orphan_days").await;
+    assert_eq!(days, "30");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn provider_status_flips_with_its_card(pool: PgPool) {
     let app = common::app(pool.clone());
     let token = admin(&pool).await;
-    let (_, before) = fragment(&app, "uses_ai").await;
+    let (_, before) = fragment(&app, "uses_juso").await;
     assert_eq!(before, "현재 이용하지 않음");
-    let (st, b) = call(
-        &app,
-        "PUT",
-        "/v1/admin/setup/ai",
-        Some(&token),
-        Some(json!({"api_key": "sk-ant-test-key", "mode": "always_first"})),
-    )
-    .await;
+    let (st, b) = call(&app, "PUT", "/v1/admin/setup/juso", Some(&token), Some(json!({"confm_key": "devU01TX0FVVEgy"}))).await;
     assert_eq!(st, StatusCode::OK, "{b}");
-    let (_, after) = fragment(&app, "uses_ai").await;
+    let (_, after) = fragment(&app, "uses_juso").await;
     assert_eq!(after, "이용 중");
 }
 

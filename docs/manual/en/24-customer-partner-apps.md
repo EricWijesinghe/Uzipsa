@@ -20,9 +20,9 @@ Keep this chapter open when you answer customer questions or train your teams. A
 2. Tap it. The **What's your mobile number?** screen opens. The consent items are below the number field:
    - **Terms of service** (required)
    - **Personal data collection and use** (required)
-   - **Transfer of personal data abroad** (required)
+   - **Transfer of personal data abroad** (optional, for app push)
    - **Marketing messages** (optional)
-3. Enter the number, tick the three required items, then tap **[Send code]** at the bottom. The button stays off until the required items are ticked.
+3. Enter the number, tick the two required items, then tap **[Send code]** at the bottom. The button stays off until the required items are ticked.
 4. Enter the texted code on **Enter the 6-digit code** and tap **[Verify]**. If no text comes, tap **[Resend]**.
 5. On first sign-up, type a name on **What should we call you?** and tap **[Get started]**.
 
@@ -118,7 +118,7 @@ What happens next:
 3. Type a message or use **Send photo**. Quick-reply buttons such as **Hello** and **About the price** are there too.
 4. **Chat hours** show at the top of the chat. They follow **Support hours** in the console **[Setup]** → **Business profile** (empty means the app default **Weekdays 09:00~18:00**).
 
-> **Note** If the AI assistant is on (chapter 16), AI may answer first. Once a staff member replies, AI steps back from that conversation. Customer messages arrive in the console **[Inbox]** (chapter 19).
+> **Note** Customer messages arrive in the console **[Inbox]**, and staff answer them there (chapter 19).
 
 ### More
 

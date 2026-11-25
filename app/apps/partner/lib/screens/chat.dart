@@ -390,17 +390,6 @@ class _OpsRoomState extends State<OpsRoom> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (m.isAi)
-                              KeepAllText(
-                                t.aiLabel,
-                                style: context.text.labelSmall?.copyWith(
-                                  color: mine
-                                      ? context.colors.surface
-                                      : context.colors.ink.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                ),
-                              ),
                             KeepAllText(
                               m.body['text'] as String? ?? '',
                               style: context.text.bodyMedium?.copyWith(

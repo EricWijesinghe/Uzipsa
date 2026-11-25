@@ -36,7 +36,7 @@ Apple 의 기준 (2026-11 확인, https://developer.apple.com/app-store/app-priv
 | 식별자 · 기기 ID | 분석용 설치 ID (임의 값) | `analytics_events.anon_id` | **아니요** | 아니요 | **분석** |
 | 사용 데이터 · 제품 상호작용 | 정해진 이벤트 8가지(앱 열기, 가입, 견적 보기, 예약, 결제, 후기), 화면 이름 | `analytics_events` | **아니요** | 아니요 | **분석** |
 | 사용자 콘텐츠 · 사진 또는 비디오 | 상담·후기·사고 접수 사진 | `uploads`, `reviews.photos`, `cases.photos` | 예 | 아니요 | 앱 기능 |
-| 사용자 콘텐츠 · 고객 지원 | 운영팀·AI 상담 채팅 | `chat_messages` | 예 | 아니요 | 앱 기능 |
+| 사용자 콘텐츠 · 고객 지원 | 운영팀 상담 채팅 | `chat_messages` | 예 | 아니요 | 앱 기능 |
 | 사용자 콘텐츠 · 기타 사용자 콘텐츠 | 후기, 방문 메모·출입 방법, 사고 접수 내용 | `reviews`, `bookings.visit_notes`, `bookings.access_code_enc`, `cases` | 예 | 아니요 | 앱 기능 |
 | 진단 · 충돌 데이터 | 앱이 직접 보내는 오류 보고(외부 SDK 없음): 오류 메시지·스택·앱 버전, 14일 뒤 삭제 | `client_errors` | **아니요** | 아니요 | 앱 기능 |
 
@@ -48,7 +48,6 @@ Apple 의 기준 (2026-11 확인, https://developer.apple.com/app-store/app-priv
 
 **위치**: 고객 앱은 주소 입력 화면에서 [현재 위치로 찾기]를 누를 때만 "앱 사용 중" 위치 권한을 요청해요 (`NSLocationWhenInUseUsageDescription`, 한국어·영어). 좌표는 iPhone 의 주소 변환 기능에만 넘기고 다해 서버로 보내지 않아요. Apple 의 "수집" 정의(우리나 협력사가 볼 수 있게 기기 밖으로 보냄)에 해당하지 않으므로 **위치: 수집하지 않음**이에요. 저장되는 것은 사용자가 확인한 주소(위 "실제 주소")뿐이에요.
 
-**AI 상담 (Anthropic)**: 운영자가 AI 상담을 켠 경우, 고객이 쓴 상담 문장과 해당 예약 요약이 Anthropic API 로 전송돼 답변을 만들어요 (`backend/crates/api/src/ai.rs`). 라벨에서는 "고객 지원" 줄에 들어 있어요. 심사 지침 5.1.2(i) 는 제3자 AI 에 개인정보를 보낼 때 이를 밝히고 동의를 받으라고 해요. 다해는 가입 때 국외 이전 동의(받는 자: Anthropic, Google)를 받고 `privacy.html` 5·6항에 적어요. 고객이 [동의 관리]에서 국외 이전 동의를 철회하면 AI 상담과 푸시 알림이 함께 멈춰요 (v1.5.1).
 
 ### 파트너 앱 (다해 파트너)
 분석 이벤트가 없고 위치 권한도 없어요.

@@ -101,25 +101,6 @@ pub async fn insert_no_show(db: impl sqlx::PgExecutor<'_>, c: NewCase<'_>) -> Ap
     .await?)
 }
 
-/// An AI handoff on a job opens one complaint case, unless one is already open for that job.
-pub async fn open_from_ai(db: &PgPool, booking: Option<Uuid>, customer: Option<Uuid>, thread: Uuid) -> ApiResult<()> {
-    let (Some(booking), Some(customer)) = (booking, customer) else {
-        return Ok(());
-    };
-    sqlx::query(
-        "INSERT INTO cases (booking_id, kind, source, reporter_role, reporter_id, summary, sla_due_at)
-         SELECT $1, 'complaint', 'ai', 'customer', $2, $3, now() + make_interval(hours => $4)
-         WHERE NOT EXISTS (SELECT 1 FROM cases WHERE booking_id = $1 AND source = 'ai' AND status IN ('open', 'investigating'))",
-    )
-    .bind(booking)
-    .bind(customer)
-    .bind(format!("AI 상담 이관 (thread {thread})"))
-    .bind(SLA_HOURS)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
 #[derive(Deserialize)]
 struct NewCaseBody {
     kind: String,

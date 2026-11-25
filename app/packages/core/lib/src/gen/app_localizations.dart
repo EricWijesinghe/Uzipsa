@@ -62,8 +62,7 @@ import 'app_localizations_ko.dart';
 /// be consistent with the languages listed in the T.supportedLocales
 /// property.
 abstract class T {
-  T(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  T(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -83,18 +82,17 @@ abstract class T {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('ko'),
+    Locale('ko')
   ];
 
   /// No description provided for @addressSearchHint.
@@ -144,96 +142,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'주소 검색 (도로명주소)'**
   String get cIntJuso;
-
-  /// No description provided for @aiLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담원'**
-  String get aiLabel;
-
-  /// No description provided for @aiBadge.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI'**
-  String get aiBadge;
-
-  /// No description provided for @aiCardHint.
-  ///
-  /// In ko, this message translates to:
-  /// **'고객 채팅에 자동으로 답변해요. 메시지마다 API 요금이 발생해요.'**
-  String get aiCardHint;
-
-  /// No description provided for @aiModeOffline.
-  ///
-  /// In ko, this message translates to:
-  /// **'상담원이 없을 때만 답변'**
-  String get aiModeOffline;
-
-  /// No description provided for @aiModeAlways.
-  ///
-  /// In ko, this message translates to:
-  /// **'항상 AI가 먼저 답변'**
-  String get aiModeAlways;
-
-  /// No description provided for @aiPause.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 일시중지'**
-  String get aiPause;
-
-  /// No description provided for @aiResume.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 재개'**
-  String get aiResume;
-
-  /// No description provided for @aiPausedNote.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI가 이 대화에 답변하지 않아요'**
-  String get aiPausedNote;
-
-  /// No description provided for @aiUsageMonth.
-  ///
-  /// In ko, this message translates to:
-  /// **'이번 달 AI 호출 {count}회'**
-  String aiUsageMonth(String count);
-
-  /// No description provided for @aiNotConfigured.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담원이 꺼져 있어요'**
-  String get aiNotConfigured;
-
-  /// No description provided for @aiCapThreadLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'대화당 시간당 답변 한도'**
-  String get aiCapThreadLabel;
-
-  /// No description provided for @aiCapMemberLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'고객 한 명당 하루 답변 한도'**
-  String get aiCapMemberLabel;
-
-  /// No description provided for @aiCapDailyLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 전체 답변 한도'**
-  String get aiCapDailyLabel;
-
-  /// No description provided for @aiCapHint.
-  ///
-  /// In ko, this message translates to:
-  /// **'숫자만 입력해요. 비워두면 기본값을 써요.'**
-  String get aiCapHint;
-
-  /// No description provided for @aiOutageBanner.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 답변 연결에 문제가 있어요. 상담원이 직접 응대해 주세요.'**
-  String get aiOutageBanner;
 
   /// No description provided for @cAppLinkTitle.
   ///
@@ -4273,12 +4181,6 @@ abstract class T {
   /// **'궁금한 점이 있으면 언제든 물어보세요'**
   String get chatEmpty;
 
-  /// No description provided for @chatAiNotice.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담이 답변하면 입력한 대화 내용이 미국의 Anthropic, PBC로 전송돼요.'**
-  String get chatAiNotice;
-
   /// No description provided for @chatNew.
   ///
   /// In ko, this message translates to:
@@ -6604,14 +6506,8 @@ abstract class T {
   /// No description provided for @err_invalid_mode.
   ///
   /// In ko, this message translates to:
-  /// **'AI 응답 모드를 다시 골라 주세요.'**
+  /// **'방식을 다시 골라 주세요.'**
   String get err_invalid_mode;
-
-  /// No description provided for @err_invalid_model.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 모델 이름이 올바르지 않아요.'**
-  String get err_invalid_model;
 
   /// No description provided for @err_missing_field.
   ///
@@ -6696,12 +6592,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'토스 지급대행은 아직 연결할 수 없어요. 직접 이체를 써 주세요.'**
   String get err_toss_unverified;
-
-  /// No description provided for @err_invalid_cap.
-  ///
-  /// In ko, this message translates to:
-  /// **'한도는 정해진 범위 안의 숫자로 입력해 주세요.'**
-  String get err_invalid_cap;
 
   /// No description provided for @err_invalid_capacity.
   ///
@@ -10631,12 +10521,7 @@ abstract class T {
   ///
   /// In ko, this message translates to:
   /// **'{holder} · {bank} · {account}\n{amount}원을 위 계좌로 보낸 뒤 확인을 눌러 주세요.'**
-  String poAccountBody(
-    String holder,
-    String bank,
-    String account,
-    String amount,
-  );
+  String poAccountBody(String holder, String bank, String account, String amount);
 
   /// No description provided for @poConfirmPaid.
   ///
@@ -10889,12 +10774,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'채팅'**
   String get oFlagChat;
-
-  /// No description provided for @oFlagAi.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담'**
-  String get oFlagAi;
 
   /// No description provided for @oFlagPayments.
   ///
@@ -12510,36 +12389,6 @@ abstract class T {
   /// **'토스 지급대행을 껐어요'**
   String get cRbPayoutOff;
 
-  /// No description provided for @cRbHoursTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'영업시간'**
-  String get cRbHoursTitle;
-
-  /// No description provided for @cRbHoursHint.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담이 영업시간이 아니라고 안내할 때 써요.'**
-  String get cRbHoursHint;
-
-  /// No description provided for @cRbHoursOpen.
-  ///
-  /// In ko, this message translates to:
-  /// **'여는 시각 (HH:MM)'**
-  String get cRbHoursOpen;
-
-  /// No description provided for @cRbHoursClose.
-  ///
-  /// In ko, this message translates to:
-  /// **'닫는 시각 (HH:MM)'**
-  String get cRbHoursClose;
-
-  /// No description provided for @cRbHoursInvalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'요일을 하나 이상 고르고, 닫는 시각을 여는 시각보다 늦게 넣어 주세요.'**
-  String get cRbHoursInvalid;
-
   /// No description provided for @cRbAndroidPackages.
   ///
   /// In ko, this message translates to:
@@ -12984,6 +12833,12 @@ abstract class T {
   /// **'이 시간에 이미 다른 일정이 있어요'**
   String get err_schedule_overlap;
 
+  /// No description provided for @servicePhotoSlot.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 대표 사진 자리'**
+  String get servicePhotoSlot;
+
   /// No description provided for @rulesTab.
   ///
   /// In ko, this message translates to:
@@ -13151,12 +13006,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'노쇼 판정 대기 시간 (분)'**
   String get ruleNoshowGraceMinutes;
-
-  /// No description provided for @ruleAiChatRetentionDays.
-  ///
-  /// In ko, this message translates to:
-  /// **'AI 상담 기록 보관 기간 (일)'**
-  String get ruleAiChatRetentionDays;
 
   /// No description provided for @ruleUploadOrphanDays.
   ///
@@ -13959,7 +13808,7 @@ abstract class T {
   /// No description provided for @sgOverseasNote.
   ///
   /// In ko, this message translates to:
-  /// **'서비스 가입에 꼭 필요한 동의예요. 동의하지 않으면 가입할 수 없어요. AI 상담을 쓰면 고객이 입력한 문장과 상담 맥락이 미국의 Anthropic, PBC에 전송되어 AI 답변을 만들어요. 가입 후에는 동의 관리에서 철회할 수 있지만, 철회하면 푸시 알림과 AI 상담을 쓸 수 없어요.'**
+  /// **'선택 동의예요. 동의하면 예약·상담 알림을 앱 푸시로 받아요. 푸시 알림은 미국 Google LLC의 Firebase Cloud Messaging을 거쳐 전달돼요. 동의하지 않아도 가입할 수 있고, 알림은 앱 안에서 볼 수 있어요. 동의 관리에서 언제든 바꿀 수 있어요.'**
   String get sgOverseasNote;
 
   /// No description provided for @cStaffInvite.
@@ -15292,26 +15141,25 @@ class _TDelegate extends LocalizationsDelegate<T> {
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'ko'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'ko'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_TDelegate old) => false;
 }
 
 T lookupT(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return TEn();
-    case 'ko':
-      return TKo();
+    case 'en': return TEn();
+    case 'ko': return TKo();
   }
 
   throw FlutterError(
     'T.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

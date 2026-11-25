@@ -29,7 +29,6 @@ const UPLOAD_REFERENCE_TABLES: [&str; 10] = [
 pub struct Report {
     pub otp_codes: u64,
     pub refresh_tokens: u64,
-    pub ai_messages: u64,
     pub uploads: u64,
     pub entry_codes: u64,
     pub analytics_events: u64,
@@ -69,7 +68,6 @@ async fn pass(state: &AppState) -> Result<(), &'static str> {
 
 /// One pass over every purge rule. Stops at the first database error so the run is retried whole.
 pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::error::Error + Send + Sync>> {
-    let ai_days = settings_registry::get(db, cfg, "ai_chat_retention_days").await?;
     let orphan_days = u32::try_from(settings_registry::get(db, cfg, "upload_orphan_days").await?)?;
     let otp_codes = sqlx::query("DELETE FROM otp_codes WHERE created_at < now() - interval '1 day'")
         .execute(db)
@@ -81,13 +79,6 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         .rows_affected();
     crate::ops::prune(db).await?;
     crate::client_errors::prune(db).await?;
-    let ai_messages = sqlx::query(
-        "DELETE FROM chat_messages WHERE created_at < now() - make_interval(days => $1) AND thread_id IN (SELECT DISTINCT thread_id FROM ai_usage WHERE thread_id IS NOT NULL)",
-    )
-    .bind(ai_days as i32)
-    .execute(db)
-    .await?
-    .rows_affected();
     let entry_codes = crate::safety::purge_codes(db).await?;
     let uploads = purge_orphan_uploads(db, &cfg.upload_dir, orphan_days).await?;
     let analytics_events = sqlx::query("DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)")
@@ -110,7 +101,6 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         closed_bookings,
         otp_codes,
         refresh_tokens,
-        ai_messages,
         uploads,
         entry_codes,
         analytics_events,

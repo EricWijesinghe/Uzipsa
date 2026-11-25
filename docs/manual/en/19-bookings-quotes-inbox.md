@@ -194,7 +194,7 @@ If the final price is under 30% or over 300% of the estimate, it is probably a t
 
 ## 19.4 Inbox
 
-All chats with customers and partners come here. If the AI assistant is on ([chapter 16](16-setup-push-ai-juso.md)), it answers first and people take over when needed.
+All chats with customers and partners come here.
 
 ### Reply
 
@@ -211,23 +211,6 @@ You should now see: your reply at the bottom of the chat, and the customer's (or
 
 > **Tip**
 > Press `J` for the next chat and `K` for the previous one. The inbox shows **J/K move · Ctrl+K command**.
-
-### Pause or resume AI replies
-
-Messages written by AI carry an **AI** tag. You can stop the AI in a chat you want to handle yourself.
-
-1. Open the conversation.
-2. Click **[Pause AI]** at the top right of the chat.
-
-You should now see: **AI is paused for this chat** on the left, and the button changes to **[Resume AI]**. To hand the chat back to the AI, click **[Resume AI]**.
-
-![Conversation answered by AI, with the AI tag and Pause AI](../img/en/console-inbox-ai.png)
-
-A line above the list shows the AI status:
-
-- **AI calls this month: (number)**: how many times the AI answered this month
-- **AI support is off**: the AI assistant is not set up ([chapter 16](16-setup-push-ai-juso.md))
-- **AI replies are having trouble connecting. Please answer chats directly.**: recent AI calls failed. Answer chats yourself for now.
 
 ## 19.5 Subscriptions
 
@@ -274,4 +257,3 @@ You should now see: **Saved**, and the row shows the new frequency and time.
 | **Enter a valid amount.** | Quote price must be 10,000–50,000,000 won. A refund amount must be 0 or more |
 | A consultant cannot send a quote | The price is far from the estimate. An admin must send it |
 | **Something went wrong. Please try again.** | Refresh and try again. If it keeps happening, check [chapter 26, System status](26-system-status-updates.md) |
-| No AI tags in the inbox | The AI assistant is off, or AI is paused in that chat |

@@ -337,9 +337,8 @@ final _shots = <ManualShot>[
     device: cardView,
     build: (env) => cardHost(env, const AppLinksCard()),
   ),
-  // 16 Push, AI, address search
+  // 16 Push, address search
   _cardShot('console-setup-push', () => _fresh('push')),
-  _cardShot('console-setup-ai', () => _fresh('ai')),
   _cardShot('console-setup-juso', () => _fresh('juso')),
   // 17 Backup, uptime, store review account
   _cardShot(

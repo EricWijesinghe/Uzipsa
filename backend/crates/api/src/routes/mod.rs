@@ -140,7 +140,6 @@ pub fn router(state: AppState) -> Router {
                 .merge(config::admin_routes())
                 .merge(settings::admin_routes())
                 .merge(crate::client_errors::admin_routes())
-                .merge(chat::admin_routes())
                 .merge(finance::routes())
                 .merge(cash_receipts::admin_routes())
                 .merge(tax_invoices::admin_routes())

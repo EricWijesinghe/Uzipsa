@@ -110,7 +110,7 @@ process holds port 80 or 443.
 3. PortOne + PG merchant contracts; keys go into the console wizard.
 4. Solapi account, sender-number registration, Kakao channel and approved AlimTalk templates (guide 06).
 5. Kakao / Naver / Google / Apple developer apps for sign-in; Apple Developer and Google Play accounts (guide 03).
-6. Firebase project for push; AI and address-search keys in the wizard.
+6. Firebase project for push; address-search key in the wizard.
 7. 사업자등록, 통신판매업 신고, privacy-policy contact.
 8. Optional: offsite backup bucket (wizard), uptime check URL (`dahae heartbeat`, §8).
 

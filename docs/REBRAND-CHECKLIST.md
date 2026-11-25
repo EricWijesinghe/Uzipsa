@@ -13,9 +13,8 @@
 | 서비스 이름, 영문 이름, 짧은 이름(12자), 한 줄 소개, 대표 색 | 설정 > 사업자 정보 | 문자·알림톡·결제 이름은 바로, 웹사이트·약관은 다음 페이지 열 때, 웹 앱과 이번 버전 이후 앱은 다음 요청 때, 예전 버전 앱은 다음에 열 때 |
 | 로고 | 설정 > 사업자 정보 | 저장하면 콘솔이 아이콘·공유 이미지 7가지를 만들어 올려요. 로고가 없으면 [글자 로고 만들기] 로 이름 첫 글자 마크를 만들 수 있어요 |
 | 사업자 정보(상호, 대표, 사업자번호, 통신판매, 주소, 개인정보 책임자·이메일, 호스팅) | 설정 > 사업자 정보 | 웹사이트 바닥글·약관 (전자상거래법) |
-| 결제(PortOne·토스페이먼츠), 문자(Solapi), 푸시, 소셜 로그인, AI, 외부 백업, 주소 검색 | 설정의 각 카드 | 저장 즉시. 약관의 "처리 위탁" 칸도 켠 카드에 맞춰 바뀌어요 |
+| 결제(PortOne·토스페이먼츠), 문자(Solapi), 푸시, 소셜 로그인, 외부 백업, 주소 검색 | 설정의 각 카드 | 저장 즉시. 약관의 "처리 위탁" 칸도 켠 카드에 맞춰 바뀌어요 |
 | 지급대행(토스) 켜기 | 설정 > 지급대행 (사장님 인증) | 저장 즉시 |
-| 영업시간 (AI 상담 꺼짐 시간) | 설정 > 영업시간 | 저장 즉시 |
 | 업데이트 채널·자동 업데이트 시각·지금 백업·재시작 | 시스템 상태 | 서버 작업으로 실행 (사장님 인증) |
 | 외부 가동 확인 주소 (하트비트) | 설정 > 업타임 하트비트 | 서버 작업으로 실행 (사장님 인증) |
 | 앱 링크 (Android 지문, Apple 팀 ID, 스토어 앱 ID) | 설정 > 앱 링크 (사장님 코드) | `/.well-known/*` 파일이 바로 바뀌어요 |
@@ -77,7 +76,7 @@
 ## English
 
 Everything an operator configures (name, English and short name, tagline, colour, logo, company details, gateways,
-SMS, push, social, AI, backup, payouts switch, business hours, server jobs, app links, domain) is changed in the
+SMS, push, social, backup, payouts switch, server jobs, app links, domain) is changed in the
 console and reaches the server texts, the website and legal pages, the web apps and installed apps at once.
 A domain move keeps the old domain serving everything except website and SEO pages (301, not kept by browsers), so installed apps keep working;
 the console then lists the outside consoles to update with copy buttons, and the old domain is retired only after

@@ -132,7 +132,7 @@ In **[Settlements]**, click **[Register seller]** for each partner. To pay, clic
 | The switch shows **Something went wrong. Please try again.** | You are not on the owner account, or you tried to turn it off while **Mode** is `toss`. Sign in as the owner, and save `manual` before turning it off. |
 | **The secret key starts with test_sk_ or live_sk_.** | Copy the payouts secret key, not a payment-window or widget key. Remove spaces at either end. |
 | **The security key is 64 characters, each 0-9 or a-f. …** | Copy the security key again from the Toss developer center. |
-| **Pick a valid AI mode.** | **Mode** has something other than `manual` or `toss`. This box borrows the AI wording for that error. Type the word again in lower case. |
+| **Pick a valid mode.** | **Mode** has something other than `manual` or `toss`. Type the word again in lower case. |
 | **Fill in every required field.** | Mode `toss` needs both the secret key and the security key. |
 | **Too many wrong codes. Try again in a few minutes** | Wait a few minutes, then enter the code your app shows **now**. |
 | Buttons are grey | The card is locked. From the owner account, click **[Unlock (owner code)]** (chapter 9). |

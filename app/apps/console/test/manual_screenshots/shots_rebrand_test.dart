@@ -244,17 +244,6 @@ final _shots = <ManualShot>[
     device: cardView,
     build: (env) => cardHost(env, const TossPayoutSwitchCard(on: false)),
   ),
-  // 17 Business hours
-  ManualShot(
-    'console-setup-business-hours',
-    device: cardView,
-    api: (f) => f.reply('GET', '/admin/setup/business-hours', {
-      'weekdays': [0, 1, 2, 3, 4],
-      'open': '09:00',
-      'close': '18:00',
-    }),
-    build: (env) => cardHost(env, const BusinessHoursCard()),
-  ),
   // 28 Rebranding
   ManualShot(
     'console-setup-business-names',

@@ -539,7 +539,7 @@ def check_store_docs():
     check("<REVIEW_PHONE>" in rn and "<REVIEW_CODE>" in rn, "review-notes.md: keep the phone and code as placeholders")
     check(re.search(r"010[-\s]?\d{4}[-\s]?\d{4}", rn) is None, "review-notes.md: real phone number committed")
     for doc in ["docs/store/data-safety.md", "website/privacy.html"]:
-        check("Anthropic" in (REPO / doc).read_text(encoding="utf-8"), f"{doc}: must disclose the Anthropic AI processor")
+        check("Anthropic" not in (REPO / doc).read_text(encoding="utf-8"), f"{doc}: this edition has no AI chat, so no Anthropic processor")
 
 
 def check_gitignore(app):

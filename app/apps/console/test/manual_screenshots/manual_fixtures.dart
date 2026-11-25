@@ -84,14 +84,6 @@ final cardFields = <String, List<Json>>{
     field('key_id', 'text'),
     field('private_key', 'file'),
   ],
-  'ai': [
-    field('api_key', 'secret', required: true),
-    field('model', 'text'),
-    field('mode', 'text'),
-    field('thread_hourly_cap', 'text'),
-    field('member_daily_cap', 'text'),
-    field('daily_cap', 'text'),
-  ],
   'backup': [
     field('endpoint', 'text', required: true),
     field('region', 'text', required: true),
@@ -158,7 +150,6 @@ Json freshSetup() => {
       'naver',
       'google',
       'apple',
-      'ai',
       'backup',
       'payout',
       'juso',

@@ -72,8 +72,6 @@ class _SetupScreenState extends State<SetupScreen> {
                   StoreBuildCard(data: build, onAcked: _reload),
                 ],
                 const SizedBox(height: Space.md),
-                const BusinessHoursCard(),
-                const SizedBox(height: Space.md),
                 const PayMethodsCard(),
                 const SizedBox(height: Space.md),
                 ReviewAccountCard(
@@ -92,7 +90,10 @@ class _SetupScreenState extends State<SetupScreen> {
                 for (final c in cards) ...[
                   const SizedBox(height: Space.md),
                   if (c['code'] == 'portone') ...[
-                    KeepAllText(t.cPaymentsTitle, style: context.text.titleMedium),
+                    KeepAllText(
+                      t.cPaymentsTitle,
+                      style: context.text.titleMedium,
+                    ),
                     if (_gatewayLine(t, data, context.lang) case final line?)
                       KeepAllText(line, style: context.text.bodyMedium),
                     const SizedBox(height: Space.sm),
@@ -217,7 +218,10 @@ class _Header extends StatelessWidget {
                 const Icon(Icons.science_rounded, size: 18),
                 const SizedBox(width: Space.xs),
                 Expanded(
-                  child: KeepAllText(t.cSetupDevMode, style: context.text.bodySmall),
+                  child: KeepAllText(
+                    t.cSetupDevMode,
+                    style: context.text.bodySmall,
+                  ),
                 ),
               ],
             ),
@@ -707,7 +711,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
     final kind = f['kind'] as String;
     final g = _guide.fields[name];
     final label =
-        '${localFields['$_code.$name']?.label(t) ?? g?.label.of(context.lang) ?? name}${f['required'] == true ? '' : ' (${t.cSetupOptional})'}';
+        '${g?.label.of(context.lang) ?? name}${f['required'] == true ? '' : ' (${t.cSetupOptional})'}';
     final saved = f['set'] == true;
     if (kind == 'map') {
       final entries = _map[name]!.entries;
@@ -726,7 +730,10 @@ class _IntegrationCardState extends State<IntegrationCard> {
                 _slotField(context, name, e, savedSlots.contains(e.key)),
             if (entries.any((e) => otherSlotKeys.contains(e.key))) ...[
               const SizedBox(height: Space.xs),
-              KeepAllText(t.cSetupOtherMethods, style: context.text.labelMedium),
+              KeepAllText(
+                t.cSetupOtherMethods,
+                style: context.text.labelMedium,
+              ),
               for (final e in entries)
                 if (otherSlotKeys.contains(e.key))
                   _slotField(context, name, e, savedSlots.contains(e.key)),
@@ -764,8 +771,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
           suffixIcon: kind == 'secret' ? _revealToggle(name) : null,
           helperText: saved
               ? '${t.cSetupKeepValue} · ${preview ?? ''}'
-              : localFields['$_code.$name']?.hint(t) ??
-                    g?.hint?.of(context.lang),
+              : g?.hint?.of(context.lang),
         ),
       ),
     );
@@ -848,7 +854,10 @@ class _Steps extends StatelessWidget {
               border: Border.all(color: Theme.of(context).dividerColor),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: KeepAllText(shot.of(context.lang), style: context.text.bodySmall),
+            child: KeepAllText(
+              shot.of(context.lang),
+              style: context.text.bodySmall,
+            ),
           ),
       ],
     );

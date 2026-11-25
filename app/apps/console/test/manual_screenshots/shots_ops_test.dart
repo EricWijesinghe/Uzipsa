@@ -110,7 +110,7 @@ const _alerts = <String, Object?>{
 };
 
 Json _config({bool maintenance = false}) => {
-  'flags': {'booking': true, 'chat': true, 'ai': true, 'payments': true},
+  'flags': {'booking': true, 'chat': true, 'payments': true},
   'maintenance': {
     'on': maintenance,
     'message': maintenance ? '서버 점검 중이에요. 오후 3시에 다시 열어요.' : '',

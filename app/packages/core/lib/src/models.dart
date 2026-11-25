@@ -289,7 +289,6 @@ class ChatThread {
   /// Staff inbox only: the customer's name (may be empty) and phone.
   String? get customerName => j['customer_name'] as String?;
   String? get customerPhone => j['customer_phone'] as String?;
-  bool get aiPaused => j['ai_paused'] == true;
   factory ChatThread.fromJson(Json j) => ChatThread(j);
 }
 
@@ -308,9 +307,6 @@ class ChatMessage {
   final String kind;
   final Json body;
   final DateTime createdAt;
-
-  /// Written by the AI support agent (staff sender, body flag).
-  bool get isAi => body['ai'] == true;
 
   factory ChatMessage.fromJson(Json j) => ChatMessage(
     id: j['id'] as String,

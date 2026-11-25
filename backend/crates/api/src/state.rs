@@ -11,7 +11,6 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub providers: Arc<Providers>,
     pub hub: Hub,
-    pub ai_debounce: crate::ai::Debounce,
     pub address_search: Arc<crate::routes::address::SearchGate>,
     pub review_reports: Arc<crate::ratelimit::UserLimiter>,
     pub lockout: Arc<crate::lockout::Lockout>,

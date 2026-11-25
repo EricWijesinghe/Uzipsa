@@ -7,7 +7,6 @@ S = {
   "oFlags": ["기능 스위치", "Feature switches"],
   "oFlagBooking": ["예약", "Bookings"],
   "oFlagChat": ["채팅", "Chat"],
-  "oFlagAi": ["AI 상담", "AI assistant"],
   "oFlagPayments": ["결제", "Payments"],
   "oMaintenance": ["점검 모드", "Maintenance mode"],
   "oMaintenanceHint": ["켜면 고객·파트너 앱이 점검 화면을 보여줘요. 콘솔은 계속 쓸 수 있어요.", "When on, customer and partner apps show a maintenance screen. The console keeps working."],

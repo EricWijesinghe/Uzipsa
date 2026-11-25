@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Removed
+- Uzipsa edition: the AI chat is gone. No automatic replies, no AI card in Setup, no AI switch or usage line in the console, no AI label in the apps, and `/v1/config` no longer carries an `ai` flag (an older console that still sends it is answered normally). Chat between customers, partners and staff works as before. The business-hours card, which only the AI used, is gone too.
+- The privacy policy, store notes and manual no longer name Anthropic. Old AI tables stay in the database because earlier migrations made them; nothing writes to them.
+
+### Changed
+- Sign-up: the overseas-transfer consent now covers only app push (Google FCM) and is optional. A customer who leaves it off signs up normally and gets alerts in the app inbox instead of push; it can be turned on later in Consent settings.
+
 ## [1.6.5] - 2026-11-24
 
 ### Added

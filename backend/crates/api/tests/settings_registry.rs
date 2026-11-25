@@ -193,22 +193,22 @@ async fn destructive_limits_hold_their_floors(pool: PgPool) {
         "PUT",
         "/v1/admin/settings/business",
         Some(&token),
-        Some(json!({ "values": { "ai_chat_retention_days": 29 } })),
+        Some(json!({ "values": { "upload_orphan_days": 6 } })),
     )
     .await;
-    assert_eq!(st, StatusCode::BAD_REQUEST, "chat history cannot be purged inside 30 days");
+    assert_eq!(st, StatusCode::BAD_REQUEST, "orphan uploads cannot be purged inside 7 days");
     let (st, _) = call(
         &app,
         "PUT",
         "/v1/admin/settings/business",
         Some(&token),
-        Some(json!({ "values": { "ai_chat_retention_days": 30 } })),
+        Some(json!({ "values": { "upload_orphan_days": 7 } })),
     )
     .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(
-        settings_registry::get(&pool, &cfg, "ai_chat_retention_days").await.expect("get"),
-        30,
+        settings_registry::get(&pool, &cfg, "upload_orphan_days").await.expect("get"),
+        7,
         "the purge reads the stored value"
     );
     let (st, _) = call(

@@ -32,7 +32,7 @@ use std::{
     borrow::Cow,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -106,7 +106,7 @@ impl Wire {
     }
 }
 
-/// Per-process event hub. Clones share the same channels, presence counter and drain signal.
+/// Per-process event hub. Clones share the same channels and drain signal.
 #[derive(Clone)]
 pub struct Hub {
     node: Uuid,
@@ -115,16 +115,6 @@ pub struct Hub {
     publish: mpsc::Sender<Event>,
     draining: Arc<watch::Sender<bool>>,
     listening: Arc<AtomicBool>,
-    staff: Arc<AtomicUsize>,
-}
-
-/// Counts one open staff socket until dropped (the socket's pump owns it).
-pub struct StaffPresence(Arc<AtomicUsize>);
-
-impl Drop for StaffPresence {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Relaxed);
-    }
 }
 
 impl Hub {
@@ -140,7 +130,6 @@ impl Hub {
             publish,
             draining: Arc::new(watch::channel(false).0),
             listening: Arc::default(),
-            staff: Arc::default(),
         }
     }
 
@@ -182,16 +171,6 @@ impl Hub {
 
     pub fn drain_signal(&self) -> watch::Receiver<bool> {
         self.draining.subscribe()
-    }
-
-    pub fn staff_join(&self) -> StaffPresence {
-        self.staff.fetch_add(1, Ordering::Relaxed);
-        StaffPresence(self.staff.clone())
-    }
-
-    /// Open staff sockets on this node (the AI agent stays quiet while someone is connected).
-    pub fn staff_connected(&self) -> usize {
-        self.staff.load(Ordering::Relaxed)
     }
 }
 
@@ -352,14 +331,13 @@ const SOCKET_LIFETIME: Duration = Duration::from_secs(crate::auth::ACCESS_TTL_MI
 pub async fn ws_handler(State(state): State<AppState>, Query(q): Query<WsQuery>, ws: WebSocketUpgrade) -> ApiResult<Response> {
     let (auth, epoch) = authenticate_socket(&state, &q).await?;
     let rx = state.hub.subscribe();
-    let presence = auth.role.is_staff().then(|| state.hub.staff_join());
     let draining = state.hub.drain_signal();
     let session = LiveSession {
         auth,
         epoch,
         db: state.db.clone(),
     };
-    Ok(ws.on_upgrade(move |socket| pump(socket, rx, draining, session, presence)))
+    Ok(ws.on_upgrade(move |socket| pump(socket, rx, draining, session)))
 }
 
 /// The authenticated socket owner and the session epoch its token was issued at.
@@ -380,13 +358,7 @@ impl LiveSession {
     }
 }
 
-async fn pump(
-    socket: WebSocket,
-    mut rx: broadcast::Receiver<Frame>,
-    mut draining: watch::Receiver<bool>,
-    session: LiveSession,
-    _presence: Option<StaffPresence>,
-) {
+async fn pump(socket: WebSocket, mut rx: broadcast::Receiver<Frame>, mut draining: watch::Receiver<bool>, session: LiveSession) {
     let (id, role) = (session.auth.id, session.auth.role);
     let (mut sink, mut stream) = socket.split();
     let mut ping = tokio::time::interval(PING_EVERY);

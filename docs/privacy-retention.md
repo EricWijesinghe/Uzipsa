@@ -5,7 +5,7 @@ Source of truth for what the server keeps, purges and deletes. Code: `backend/cr
 ## Consent (`user_consents`, migration 0016)
 
 - Append-only. Each change is a row `(user, kind, version, granted, created_at)`. The newest row per kind is the current state.
-- Kinds: `terms`, `privacy`, `overseas_transfer` (required at sign-up); `marketing` (optional). `overseas_transfer` and `marketing` are withdrawable later; withdrawing `overseas_transfer` stops push notifications (Google FCM) and the AI chat (Anthropic) for that customer.
+- Kinds: `terms`, `privacy` (required at sign-up); `overseas_transfer`, `marketing` (optional). Both optional kinds can be granted or withdrawn later; without `overseas_transfer` the customer gets no push notifications (Google FCM), only the in-app inbox.
 - A consent counts only when granted for `CONSENT_VERSION` (privacy.rs). Bumping the version forces re-consent of required kinds (`reconsent_required: true`) and stops marketing until re-asked.
 - API: `GET/PUT /v1/me/consents`. A change with a stale version is rejected. `terms` and `privacy` cannot be withdrawn while the customer uses the service; the other kinds can.
 - Marketing sends: `realtime::notify` drops any `marketing.*` kind unless `marketing_allowed`. Transactional kinds are unaffected.
@@ -53,7 +53,6 @@ JSON: profile, consent history, addresses, payment method labels (no keys), coup
 | `otp_codes` | older than 1 day | fixed |
 | `refresh_tokens` | expired, or revoked over 1 day ago | fixed |
 | Ops failure and HTTP error counters | older than 3 days | fixed (`ops::prune`) |
-| AI-assisted chat messages (threads with an `ai_usage` row) | older than N days | `AI_CHAT_RETENTION_DAYS`, default 180 |
 | Uploads not referenced by bookings, chat, pros, users, cases, completion reports, reviews, pro profiles, content or settings | older than N days; file removed, then row | `UPLOAD_ORPHAN_DAYS`, default 30 |
 | Deleted customers' unpaid checkout snapshots | older than 30 days | fixed |
 | Bookings of deleted customers that are completed or cancelled and still hold an address, answers, visit notes, household or team memo | cleared (see Deletion) | fixed (`privacy::pseudonymise_closed_bookings`) |

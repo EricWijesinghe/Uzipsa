@@ -9,18 +9,15 @@ import 'package:ui/ui.dart';
 /// refuses any other version, so bump both together.
 const String signupConsentVersion = '2026-11-17';
 
-/// Kinds asked at signup, in display order. The first three are required to open an account.
+/// Kinds asked at signup, in display order. Terms and privacy are required to open an account; overseas
+/// transfer (push via Google FCM) and marketing are optional.
 const List<String> signupConsentKinds = [
   'terms',
   'privacy',
   'overseas_transfer',
   'marketing',
 ];
-const List<String> signupRequiredKinds = [
-  'terms',
-  'privacy',
-  'overseas_transfer',
-];
+const List<String> signupRequiredKinds = ['terms', 'privacy'];
 
 /// Nothing ticked yet.
 Map<String, bool> emptySignupConsents() => {
@@ -40,7 +37,7 @@ List<Json> signupConsentPayload(Map<String, bool> granted) => [
     },
 ];
 
-/// Checkboxes on the signup screen: three required items and one optional marketing item.
+/// Checkboxes on the signup screen: two required items, then optional push abroad and marketing.
 class SignupConsentChecks extends StatelessWidget {
   const SignupConsentChecks({
     super.key,
@@ -86,7 +83,10 @@ class SignupConsentChecks extends StatelessWidget {
         t.sgOverseasNote,
         style: context.text.bodySmall,
       ),
-      'marketing' => KeepAllText(t.pvMarketingHint, style: context.text.bodySmall),
+      'marketing' => KeepAllText(
+        t.pvMarketingHint,
+        style: context.text.bodySmall,
+      ),
       _ => null,
     };
   }

@@ -1,9 +1,9 @@
-# 17. Offsite backup, heartbeat, review demo account, business hours
+# 17. Offsite backup, heartbeat, review demo account
 
 **In this chapter**
 You turn on **offsite backup**, so your data survives even if the server breaks.
 You connect the **uptime heartbeat**, so an outside service tells you when the server is down.
-And you learn to turn on the **store review demo account**, so app store reviewers can sign in, and to set the **business hours** the AI assistant uses.
+And you learn to turn on the **store review demo account**, so app store reviewers can sign in.
 
 > **Before you start**
 > - Offsite backup: a Cloudflare account (R2) or a Naver Cloud account (Object Storage). Cost depends on storage used; see each provider's price list. Not needed on a server made with the AWS command (chapter 4): see the tip in 17.1.
@@ -137,28 +137,6 @@ You should now see: **Saved**, and **Active until (date)** under the card title.
 
 You should now see: the date under the card title is gone.
 
-## 17.4 Business hours
-
-The **Business hours** card is used when the AI assistant (chapter 16) tells customers you are closed. The card says: **Used when the AI chat tells customers you are closed.**
-
-![Business hours card](../img/en/console-setup-business-hours.png)
-
-1. On the console's **[Setup]** page, find the **Business hours** card under **Business profile**.
-2. Click the days you are open (**Mon**, **Tue**, **Wed**, **Thu**, **Fri**, **Sat**, **Sun**). A chosen day is filled in. Click it again to remove it.
-3. Type the opening time into **Opens (HH:MM)**. Example: `09:00`
-4. Type the closing time into **Closes (HH:MM)**. Example: `18:00`
-5. Click **[Save]**.
-
-You should now see: **Saved** at the bottom of the screen.
-
-- Times are Korea time, in 24-hour format with two digits each (`09:00`, not `9:00`).
-- The closing time must be later than the opening time. Hours that run past midnight (for example `22:00` to `02:00`) cannot be entered.
-- At first no day is chosen and the boxes hold `09:00` and `18:00`. Nothing is saved yet at that point.
-
-> **Note** When the AI assistant's **operating mode** is `offline` (the default), the AI answers when no staff member is online or when you are closed. If business hours were never saved, it always counts as closed (chapter 16).
-
-> **Tip** Any admin can change this card. On a consultant account **[Save]** cannot be clicked.
-
 ## If something goes wrong
 
 | You see | Do this |
@@ -172,7 +150,6 @@ You should now see: **Saved** at the bottom of the screen.
 | Backup card shows **Please check the highlighted value** (after the check) | Uploading or deleting the test file failed. Check the bucket name and permissions. |
 | Backup card shows **The server role could not reach the AWS bucket. …** (AWS) | Send a screenshot to your developer. They check that the server was made with the AWS template and that the AWS admin ran `launch.sh --admin` once more. |
 | Heartbeat card stays **Not set** | On **[System status]**, check that the `Heartbeat` job under **Recent server jobs** is **Done**, then reload **[Setup]**. If it **Failed**, copy the address in again. |
-| Business hours shows **Pick at least one day, and a closing time after the opening time.** | Pick at least one day, use two-digit times such as `09:00`, and make the closing time later. |
 | **A customer, partner or staff member already uses this number. …** | Use a demo number that nobody uses. |
 | Demo account shows **Please check the highlighted value** | Check the number is a mobile number (010…) and the code is exactly 6 digits. |
 | The code is refused | Enter the code your app shows **now**. A used code can't be reused; wait about 30 seconds for the next one. |

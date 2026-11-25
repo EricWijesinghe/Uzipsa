@@ -19,7 +19,7 @@ const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실부터 이�
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 27] = [
+pub const FIELDS: [&str; 25] = [
     "name",
     "name_en",
     "short_name",
@@ -31,13 +31,11 @@ pub const FIELDS: [&str; 27] = [
     "og_image",
     "ld_json",
     "cancel_policy",
-    "ai_chat_retention_days",
     "upload_orphan_days",
     "uses_portone",
     "uses_toss",
     "uses_solapi",
     "uses_fcm",
-    "uses_ai",
     "uses_backup",
     "uses_juso",
     "legal_terms",
@@ -225,12 +223,11 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
 /// Fields that read live settings. `None` for a field this module does not know.
 pub async fn live_fragment(s: &AppState, field: &str) -> ApiResult<Option<String>> {
     Ok(Some(match field {
-        "cancel_policy" | "ai_chat_retention_days" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" => from_db(s, field).await?,
+        "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" => from_db(s, field).await?,
         "uses_portone" => used(s, Section::Portone),
         "uses_toss" => used(s, Section::TossPayments),
         "uses_solapi" => used(s, Section::Solapi),
         "uses_fcm" => used(s, Section::Push),
-        "uses_ai" => used(s, Section::Ai),
         "uses_backup" => used(s, Section::Backup),
         "uses_juso" => used(s, Section::Juso),
         _ => return Ok(None),

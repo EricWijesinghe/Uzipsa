@@ -8,7 +8,7 @@ Sources: `docs/guide/*`, `docs/finance-tax.md`, `docs/privacy-retention.md`, `do
 ## 한국어
 
 **1. 운영 비용이 얼마나 드나요?**
-고정비는 서버 월 1.5~3만 원, 도메인 연 1~2만 원 정도예요. 쓰는 만큼 나가는 비용은 결제 수수료(PortOne·PG사 계약에 따라 달라요), 문자 요금(Solapi), AI 상담원을 켜면 Claude API 사용료(콘솔에 월 사용량 표시), 외부 백업(월 몇 천 원 수준)이에요. 스토어 등록비는 구글 1회 $25, 애플 연 $99, Microsoft Store 등록비가 따로 있어요.
+고정비는 서버 월 1.5~3만 원, 도메인 연 1~2만 원 정도예요. 쓰는 만큼 나가는 비용은 결제 수수료(PortOne·PG사 계약에 따라 달라요), 문자 요금(Solapi), 외부 백업(월 몇 천 원 수준)이에요. 스토어 등록비는 구글 1회 $25, 애플 연 $99, Microsoft Store 등록비가 따로 있어요.
 
 **2. 고객 정보는 어디에 저장되나요? 개인정보보호법(PIPA)은요?**
 사장님 명의 서버(서울 리전 권장)의 데이터베이스에 저장돼요. 약관·개인정보·국외이전 동의는 기록으로 남고, 마케팅 수신 동의는 고객이 언제든 철회할 수 있어요. 고객은 앱에서 계정을 삭제할 수 있고(최신 버전은 내 정보 내려받기도 지원), 결제·예약 기록은 전자상거래법에 따라 5년 보관해요. 직원이 고객 연락처를 볼 때마다 기록이 남아요. 출시 전에 개인정보처리방침은 변호사 검토를 권해요.
@@ -57,7 +57,7 @@ PortOne과 PG사 계약 조건에 따라 달라서 지금 숫자를 말씀드리
 ## English
 
 **1. What does it cost to run?**
-Fixed: a server at about ₩15–30k/month and a domain at about ₩10–20k/year. Usage-based: payment fees (depend on the PortOne/PG contract), SMS (Solapi), Claude API if the AI agent is on (monthly usage shown in the console), offsite backup (a few thousand won/month). Store fees: Google $25 once, Apple $99/year, plus the Microsoft Store registration fee.
+Fixed: a server at about ₩15–30k/month and a domain at about ₩10–20k/year. Usage-based: payment fees (depend on the PortOne/PG contract), SMS (Solapi), offsite backup (a few thousand won/month). Store fees: Google $25 once, Apple $99/year, plus the Microsoft Store registration fee.
 
 **2. Where is customer data stored? What about PIPA?**
 In the database on the owner's own server (Seoul region recommended). Consent to terms, privacy and overseas transfer is recorded; marketing consent can be withdrawn at any time. Customers can delete their account in the app (the newest build also lets them export their data); booking and payment records are kept 5 years under the E-Commerce Act. Every staff view of customer contact details is logged. We recommend a lawyer reviews the privacy policy before launch.

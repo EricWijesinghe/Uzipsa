@@ -180,7 +180,7 @@ Under the heading **App versions** the card says: **Apps below the minimum stop 
 
 > **Warning** If you leave for another menu item without saving, what you typed is lost.
 
-> **Note** Right under the **Business profile** card are the **Store app build** card (chapter 28, 28.7) and the **Business hours** card (chapter 17, 17.4).
+> **Note** Right under the **Business profile** card are the **Store app build** card (chapter 28, 28.7).
 
 ---
 
@@ -190,7 +190,7 @@ Turn the payment methods in the customer app on or off. Each switch applies at o
 
 ![The Payment methods card: one switch per method](../img/en/console-setup-pay-methods.png)
 
-1. Open the **Payment methods** card, under **Business profile** and right after the **Business hours** card.
+1. Open the **Payment methods** card, under **Business profile**.
 2. The top line says **Turn the methods customers see on or off. Applies instantly.** The number under the card title (for example `4 / 10`) is how many are on out of all.
 3. There are 10 methods: **Credit & debit card**, **KakaoPay**, **NaverPay**, **TossPay**, **PAYCO**, **Samsung Pay**, **Apple Pay**, **Bank transfer**, **Virtual account**, **Mobile bill**.
 4. To turn one on, click the switch at the right of its row so it moves right.

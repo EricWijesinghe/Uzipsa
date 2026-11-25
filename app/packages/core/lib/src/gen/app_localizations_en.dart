@@ -15,12 +15,10 @@ class TEn extends T {
   String get addressSearchButton => 'Search';
 
   @override
-  String get addressSearchOffHint =>
-      'Address search is not ready yet. Please type your address.';
+  String get addressSearchOffHint => 'Address search is not ready yet. Please type your address.';
 
   @override
-  String get addressSearchFailedHint =>
-      'Address search is not working right now. Please type your address.';
+  String get addressSearchFailedHint => 'Address search is not working right now. Please type your address.';
 
   @override
   String get addressSearchMinChars => 'Enter at least 2 characters';
@@ -35,67 +33,16 @@ class TEn extends T {
   String get cIntJuso => 'Address search (juso.go.kr)';
 
   @override
-  String get aiLabel => 'AI assistant';
-
-  @override
-  String get aiBadge => 'AI';
-
-  @override
-  String get aiCardHint =>
-      'Answers customer chats automatically. Each message costs API fees.';
-
-  @override
-  String get aiModeOffline => 'Answer only when staff are away';
-
-  @override
-  String get aiModeAlways => 'AI answers first, always';
-
-  @override
-  String get aiPause => 'Pause AI';
-
-  @override
-  String get aiResume => 'Resume AI';
-
-  @override
-  String get aiPausedNote => 'AI is paused for this chat';
-
-  @override
-  String aiUsageMonth(String count) {
-    return 'AI calls this month: $count';
-  }
-
-  @override
-  String get aiNotConfigured => 'AI support is off';
-
-  @override
-  String get aiCapThreadLabel => 'Replies per chat per hour';
-
-  @override
-  String get aiCapMemberLabel => 'Replies per customer per day';
-
-  @override
-  String get aiCapDailyLabel => 'Replies per day, all chats';
-
-  @override
-  String get aiCapHint => 'Numbers only. Leave empty for the default.';
-
-  @override
-  String get aiOutageBanner =>
-      'AI replies are having trouble connecting. Please answer chats directly.';
-
-  @override
   String get cAppLinkTitle => 'App links';
 
   @override
-  String get cAppLinkHint =>
-      'These links let Naver sign-in return to the app. Saving applies them right away. If unsure, ask your developer.';
+  String get cAppLinkHint => 'These links let Naver sign-in return to the app. Saving applies them right away. If unsure, ask your developer.';
 
   @override
   String get cAppLinkAndroidLabel => 'Android signing fingerprint (SHA-256)';
 
   @override
-  String get cAppLinkAndroidHint =>
-      'One per line: 32 hex pairs separated by colons. Up to 8.';
+  String get cAppLinkAndroidHint => 'One per line: 32 hex pairs separated by colons. Up to 8.';
 
   @override
   String get cAppLinkTeamLabel => 'Apple Team ID (10 characters)';
@@ -119,8 +66,7 @@ class TEn extends T {
   String get cAppLinkIosOff => 'iPhone app links: off';
 
   @override
-  String get cAppLinkNone =>
-      'With no values both links are off, and Naver sign-in may not return to the app.';
+  String get cAppLinkNone => 'With no values both links are off, and Naver sign-in may not return to the app.';
 
   @override
   String get cAppLinkChecked => 'Checked. Not saved yet.';
@@ -132,8 +78,7 @@ class TEn extends T {
   String get cAudit => 'Activity log';
 
   @override
-  String get audIntro =>
-      'Who did what and when, newest first. Records cannot be deleted.';
+  String get audIntro => 'Who did what and when, newest first. Records cannot be deleted.';
 
   @override
   String get audPeriodToday => 'Today';
@@ -268,15 +213,13 @@ class TEn extends T {
   String get apLoginApple => 'Continue with Apple';
 
   @override
-  String get apDevSocialNote =>
-      'Dev mode: signs in to a test account, not a real social account.';
+  String get apDevSocialNote => 'Dev mode: signs in to a test account, not a real social account.';
 
   @override
   String get apSocialFailed => 'Quick sign-in failed. Please try again.';
 
   @override
-  String get apProviderNotConfigured =>
-      'This sign-in method isn\'t available yet';
+  String get apProviderNotConfigured => 'This sign-in method isn\'t available yet';
 
   @override
   String get apPhoneTaken => 'This number is already linked to another account';
@@ -285,8 +228,7 @@ class TEn extends T {
   String get apPhoneAttachTitle => 'Verify your mobile number';
 
   @override
-  String get apPhoneAttachBody =>
-      'We use this number for bookings and pro contact. One-time check.';
+  String get apPhoneAttachBody => 'We use this number for bookings and pro contact. One-time check.';
 
   @override
   String get apPayAllTitle => 'Choose a payment method';
@@ -307,8 +249,7 @@ class TEn extends T {
   String get apPayRegistering => 'Registering…';
 
   @override
-  String get apPayManageHint =>
-      'Pay in one tap with saved methods. Add quick-pay methods here.';
+  String get apPayManageHint => 'Pay in one tap with saved methods. Add quick-pay methods here.';
 
   @override
   String get apMethodCard => 'Credit & debit card';
@@ -350,8 +291,7 @@ class TEn extends T {
   String get apVaWaiting => 'Waiting for your deposit';
 
   @override
-  String get apVaBody =>
-      'Your booking is confirmed once the deposit arrives. We check it automatically.';
+  String get apVaBody => 'Your booking is confirmed once the deposit arrives. We check it automatically.';
 
   @override
   String get apVaBank => 'Bank';
@@ -391,8 +331,7 @@ class TEn extends T {
   String get apPgTitle => 'Payment window';
 
   @override
-  String get apPgDevNote =>
-      'Development-only payment simulation. No real charge happens.';
+  String get apPgDevNote => 'Development-only payment simulation. No real charge happens.';
 
   @override
   String apPgPay(String amount) {
@@ -406,19 +345,16 @@ class TEn extends T {
   String get apPgCancel => 'Cancel payment';
 
   @override
-  String get apErrSlotFullRefunded =>
-      'That slot just filled up, so your payment was cancelled automatically';
+  String get apErrSlotFullRefunded => 'That slot just filled up, so your payment was cancelled automatically';
 
   @override
-  String get apErrCheckoutExpired =>
-      'The payment window expired. Please try again.';
+  String get apErrCheckoutExpired => 'The payment window expired. Please try again.';
 
   @override
   String get apIdentityTitle => 'Identity check (PASS)';
 
   @override
-  String get apIdentityBody =>
-      'Confirms you with your phone carrier. Used for safe trading and payouts.';
+  String get apIdentityBody => 'Confirms you with your phone carrier. Used for safe trading and payouts.';
 
   @override
   String get apIdentityAction => 'Verify identity';
@@ -436,8 +372,7 @@ class TEn extends T {
   String get apIdentityDevTitle => 'Test identity check';
 
   @override
-  String get apIdentityDevBody =>
-      'In development, this passes without a real check.';
+  String get apIdentityDevBody => 'In development, this passes without a real check.';
 
   @override
   String get apIdentityDevPass => 'Pass';
@@ -586,8 +521,7 @@ class TEn extends T {
   String get cntTitle => 'Counted pricing';
 
   @override
-  String get cntHelp =>
-      'Customers pick a count for each option. Two or more items get the discount. Prices are examples you can change';
+  String get cntHelp => 'Customers pick a count for each option. Two or more items get the discount. Prices are examples you can change';
 
   @override
   String get cntAddOption => 'Add option';
@@ -636,8 +570,7 @@ class TEn extends T {
   String get cntNeedName => 'Enter a name for every option';
 
   @override
-  String get cntNeedPrice =>
-      'Enter a price and time above zero for every option';
+  String get cntNeedPrice => 'Enter a price and time above zero for every option';
 
   @override
   String get cntMaxEachInvalid => 'Max per option must be 1 to 20';
@@ -664,8 +597,7 @@ class TEn extends T {
   String get cgServiceCode => 'Service code (lowercase letters)';
 
   @override
-  String get cgServiceCodeHint =>
-      'Lowercase letters, digits and _ only. It cannot be changed later';
+  String get cgServiceCodeHint => 'Lowercase letters, digits and _ only. It cannot be changed later';
 
   @override
   String get cgServiceName => 'Name shown to customers';
@@ -740,8 +672,7 @@ class TEn extends T {
   String get cgSubStartHour => 'Start time';
 
   @override
-  String get cgSubEditHint =>
-      'Tomorrow\'s visit stays as booked. Later planned visits are rebooked on the new schedule';
+  String get cgSubEditHint => 'Tomorrow\'s visit stays as booked. Later planned visits are rebooked on the new schedule';
 
   @override
   String get cgWeekdayMon => 'Mon';
@@ -768,8 +699,7 @@ class TEn extends T {
   String get cgDemoTitle => 'Demo sample data';
 
   @override
-  String get cgDemoBody =>
-      'Adds fake customers, partners and bookings for demos or training. Not possible when real bookings exist.';
+  String get cgDemoBody => 'Adds fake customers, partners and bookings for demos or training. Not possible when real bookings exist.';
 
   @override
   String get cgDemoLoad => 'Add sample data';
@@ -778,8 +708,7 @@ class TEn extends T {
   String get cgDemoClear => 'Remove sample data';
 
   @override
-  String get cgDemoClearBody =>
-      'Removes only the sample data; real records stay. Enter the 6-digit code from your authenticator app.';
+  String get cgDemoClearBody => 'Removes only the sample data; real records stay. Enter the 6-digit code from your authenticator app.';
 
   @override
   String get cgDemoOwnerCode => '6-digit authenticator code';
@@ -791,22 +720,19 @@ class TEn extends T {
   String get cgDemoCleared => 'Sample data removed';
 
   @override
-  String get cgDemoRealData =>
-      'Real bookings exist, so sample data cannot be added';
+  String get cgDemoRealData => 'Real bookings exist, so sample data cannot be added';
 
   @override
   String get cgDemoAlready => 'Sample data is already in place';
 
   @override
-  String get cgCodeWrong =>
-      'The code is wrong or already used. Enter the current code';
+  String get cgCodeWrong => 'The code is wrong or already used. Enter the current code';
 
   @override
   String get cgTabGroups => 'Service groups';
 
   @override
-  String get cgGroupsHelp =>
-      'The four big tiles on the app\'s home screen. Change titles, order and member services here';
+  String get cgGroupsHelp => 'The four big tiles on the app\'s home screen. Change titles, order and member services here';
 
   @override
   String get cgGroupTitleKo => 'Title (Korean)';
@@ -833,22 +759,19 @@ class TEn extends T {
   String get cgChooserDirect => 'Open the service directly';
 
   @override
-  String get cgChooserMoveHelp =>
-      'Asks whether the home is new or old, then the home size';
+  String get cgChooserMoveHelp => 'Asks whether the home is new or old, then the home size';
 
   @override
   String get cgChooserListHelp => 'Shows the member services as a list';
 
   @override
-  String get cgChooserDirectHelp =>
-      'With one service, goes straight to its screen';
+  String get cgChooserDirectHelp => 'With one service, goes straight to its screen';
 
   @override
   String get cgGroupMembers => 'Member services (shown in this order)';
 
   @override
-  String get cgGroupMembersHelp =>
-      'A service in another group must be removed from that group first';
+  String get cgGroupMembersHelp => 'A service in another group must be removed from that group first';
 
   @override
   String cgMemberOtherGroup(String group) {
@@ -900,23 +823,19 @@ class TEn extends T {
   String get cgGroupErrDirect => 'Open directly needs exactly one service';
 
   @override
-  String get cgGroupErrMove =>
-      'Pick the new-home and older-home services and at least one home size';
+  String get cgGroupErrMove => 'Pick the new-home and older-home services and at least one home size';
 
   @override
-  String get cgGroupErrOtherGroup =>
-      'A service is already in another group. Remove it there first';
+  String get cgGroupErrOtherGroup => 'A service is already in another group. Remove it there first';
 
   @override
   String get cgGroupErrIcon => 'Pick the picture again';
 
   @override
-  String get cgGroupErrUnknown =>
-      'Could not save. Check the details and try again';
+  String get cgGroupErrUnknown => 'Could not save. Check the details and try again';
 
   @override
-  String get checkoutPriceChanged =>
-      'The amount to pay changed. Check the new amount and pay again.';
+  String get checkoutPriceChanged => 'The amount to pay changed. Check the new amount and pay again.';
 
   @override
   String get cTitle => 'Operations console';
@@ -1039,8 +958,7 @@ class TEn extends T {
   String get cMarkDone => 'Mark completed';
 
   @override
-  String get cMarkDoneAsk =>
-      'Only mark a booking completed once the cleaning is done. This cannot be undone.';
+  String get cMarkDoneAsk => 'Only mark a booking completed once the cleaning is done. This cannot be undone.';
 
   @override
   String get cConfirm => 'Mark confirmed';
@@ -1145,8 +1063,7 @@ class TEn extends T {
   String get cTabCancelPolicy => 'Cancellation policy';
 
   @override
-  String get cPolicyDefaultBanner =>
-      'This is the built-in default. Review it and save to confirm.';
+  String get cPolicyDefaultBanner => 'This is the built-in default. Review it and save to confirm.';
 
   @override
   String get cPolicyDaysBefore => 'Days before visit (from)';
@@ -1161,8 +1078,7 @@ class TEn extends T {
   String get cPolicyReschedule => 'Reschedule allowed (days before visit)';
 
   @override
-  String get cPolicyHint =>
-      'Applies to the customer app cancel screen right away. Terms update on the next legal build.';
+  String get cPolicyHint => 'Applies to the customer app cancel screen right away. Terms update on the next legal build.';
 
   @override
   String get f_base_studio => 'Base: studio';
@@ -1277,8 +1193,7 @@ class TEn extends T {
   String get cProsEmpty => 'No partners yet';
 
   @override
-  String get cProsEmptyBody =>
-      'Partners sign up in the partner app. Once they do, you review and approve them here.';
+  String get cProsEmptyBody => 'Partners sign up in the partner app. Once they do, you review and approve them here.';
 
   @override
   String get cRunPayouts => 'Run payouts';
@@ -1342,15 +1257,13 @@ class TEn extends T {
   String get cServerTitle => 'Enter your server address';
 
   @override
-  String get cServerBody =>
-      'Enter the server address that starts with https:// from your setup notes. You only need to do this once.';
+  String get cServerBody => 'Enter the server address that starts with https:// from your setup notes. You only need to do this once.';
 
   @override
   String get cServerSave => 'Save and continue';
 
   @override
-  String get cServerInvalid =>
-      'That is not a valid address. Enter a server address that starts with https://.';
+  String get cServerInvalid => 'That is not a valid address. Enter a server address that starts with https://.';
 
   @override
   String get cServerChange => 'Change server address';
@@ -1362,12 +1275,10 @@ class TEn extends T {
   String get svc_disinfection => 'Pest control & disinfection';
 
   @override
-  String get svcDesc_window =>
-      'Inside and outside of windows, priced per window size';
+  String get svcDesc_window => 'Inside and outside of windows, priced per window size';
 
   @override
-  String get svcDesc_disinfection =>
-      'Choose the pest control and disinfection you need';
+  String get svcDesc_disinfection => 'Choose the pest control and disinfection you need';
 
   @override
   String get unitTitle_window => 'Choose window sizes\nand counts.';
@@ -1453,8 +1364,7 @@ class TEn extends T {
   String get countSelect => 'Select';
 
   @override
-  String get svcNotes_disinfection =>
-      'Prices assume about 30 pyeong\nLarger homes are adjusted in chat';
+  String get svcNotes_disinfection => 'Prices assume about 30 pyeong\nLarger homes are adjusted in chat';
 
   @override
   String get ok => 'OK';
@@ -1517,12 +1427,10 @@ class TEn extends T {
   String get err_rate_limited => 'Too many attempts. Try again later.';
 
   @override
-  String get err_studio_too_large =>
-      'Studio cleaning is for homes up to 10 pyeong.';
+  String get err_studio_too_large => 'Studio cleaning is for homes up to 10 pyeong.';
 
   @override
-  String get err_date_out_of_range =>
-      'Pick a date from tomorrow up to 60 days ahead';
+  String get err_date_out_of_range => 'Pick a date from tomorrow up to 60 days ahead';
 
   @override
   String get err_slot_full => 'That time just filled up. Pick another.';
@@ -1534,8 +1442,7 @@ class TEn extends T {
   String get err_coupon_used => 'This coupon was already used';
 
   @override
-  String get err_coupon_wrong_service =>
-      'This coupon isn\'t valid for this service';
+  String get err_coupon_wrong_service => 'This coupon isn\'t valid for this service';
 
   @override
   String get err_payment_failed => 'Payment was declined. Try another method.';
@@ -1544,8 +1451,7 @@ class TEn extends T {
   String get err_payment_method_required => 'Choose a payment method';
 
   @override
-  String get err_cancellation_window_closed =>
-      'This booking can no longer be cancelled in the app. Please contact our team';
+  String get err_cancellation_window_closed => 'This booking can no longer be cancelled in the app. Please contact our team';
 
   @override
   String get err_address_required => 'Add the visit address';
@@ -1601,8 +1507,7 @@ class TEn extends T {
   String get loginVerify => 'Verify';
 
   @override
-  String get loginTerms =>
-      'By continuing you agree to the Terms and Privacy Policy';
+  String get loginTerms => 'By continuing you agree to the Terms and Privacy Policy';
 
   @override
   String get profileTitle => 'What should we call you?';
@@ -1665,52 +1570,40 @@ class TEn extends T {
   String get svcShort_move_in => 'Move-in';
 
   @override
-  String get svcDesc_studio =>
-      'A 2-hour clean of a studio up to 10 pyeong: one room and one bathroom.';
+  String get svcDesc_studio => 'A 2-hour clean of a studio up to 10 pyeong: one room and one bathroom.';
 
   @override
-  String get svcDesc_kitchen =>
-      'Focused kitchen clean: sink, stove, hood exterior and counters.';
+  String get svcDesc_kitchen => 'Focused kitchen clean: sink, stove, hood exterior and counters.';
 
   @override
-  String get svcDesc_bathroom =>
-      'Shelves, taps, basin and toilet inside and out, finished with a dry floor.';
+  String get svcDesc_bathroom => 'Shelves, taps, basin and toilet inside and out, finished with a dry floor.';
 
   @override
-  String get svcDesc_mattress =>
-      'Pro equipment extracts dust, mites and stains, then steam-sanitises.';
+  String get svcDesc_mattress => 'Pro equipment extracts dust, mites and stains, then steam-sanitises.';
 
   @override
-  String get svcDesc_aircon =>
-      'Disassembled, then coil, fan and filter pressure-washed and sanitised.';
+  String get svcDesc_aircon => 'Disassembled, then coil, fan and filter pressure-washed and sanitised.';
 
   @override
-  String get svcDesc_sofa =>
-      'Fabric-matched cleaner breaks down dirt, then wet extraction lifts it out.';
+  String get svcDesc_sofa => 'Fabric-matched cleaner breaks down dirt, then wet extraction lifts it out.';
 
   @override
-  String get svcDesc_move_out =>
-      'Before you move out, a pro team brings equipment and cleans the empty home.';
+  String get svcDesc_move_out => 'Before you move out, a pro team brings equipment and cleans the empty home.';
 
   @override
-  String get svcDesc_move_in =>
-      'Before you move in, a pro team brings equipment and cleans the new home.';
+  String get svcDesc_move_in => 'Before you move in, a pro team brings equipment and cleans the new home.';
 
   @override
-  String get svcNotes_bathroom =>
-      'Blocked drains or toilets may limit the service\nNo special-chemical, ceiling or vent cleaning\nOld mould and set-in grime may not fully come off';
+  String get svcNotes_bathroom => 'Blocked drains or toilets may limit the service\nNo special-chemical, ceiling or vent cleaning\nOld mould and set-in grime may not fully come off';
 
   @override
-  String get svcNotes_mattress =>
-      'Same price from single to king\nFully dry in 4–6 hours\nSpring damage or sagging can\'t be fixed';
+  String get svcNotes_mattress => 'Same price from single to king\nFully dry in 4–6 hours\nSpring damage or sagging can\'t be fixed';
 
   @override
-  String get svcNotes_aircon =>
-      'Units over 10 years old may not be safe to disassemble\nOutdoor unit not included\nWe check it works before and after';
+  String get svcNotes_aircon => 'Units over 10 years old may not be safe to disassemble\nOutdoor unit not included\nWe check it works before and after';
 
   @override
-  String get svcNotes_sofa =>
-      'Leather sofas get cleaning plus conditioning\nOld stains or dye transfer may not fully lift\nFully dry in 4–6 hours';
+  String get svcNotes_sofa => 'Leather sofas get cleaning plus conditioning\nOld stains or dye transfer may not fully lift\nFully dry in 4–6 hours';
 
   @override
   String get unitTitle_bathroom => 'Number of bathrooms';
@@ -1858,8 +1751,7 @@ class TEn extends T {
   }
 
   @override
-  String get studioBlockedBody =>
-      'Our team will suggest the right service for your home.';
+  String get studioBlockedBody => 'Our team will suggest the right service for your home.';
 
   @override
   String get consultCta => 'Ask our team';
@@ -2031,8 +1923,7 @@ class TEn extends T {
   String get needMethod => 'Add a payment method first';
 
   @override
-  String get dfCancelNote =>
-      'Free cancellation up to 2 days before the visit. Paying means you agree to the terms and the cancellation policy.';
+  String get dfCancelNote => 'Free cancellation up to 2 days before the visit. Paying means you agree to the terms and the cancellation policy.';
 
   @override
   String get doneTitle => 'You\'re booked!';
@@ -2041,15 +1932,13 @@ class TEn extends T {
   String get doneConfirmedTitle => 'Your booking is confirmed';
 
   @override
-  String get doneBody =>
-      'We\'ll send you a notification once a manager is assigned.';
+  String get doneBody => 'We\'ll send you a notification once a manager is assigned.';
 
   @override
   String get doneQuoteTitle => 'Request received';
 
   @override
-  String get doneQuoteBody =>
-      'Our team will send a final quote. Find it in the Chat tab.';
+  String get doneQuoteBody => 'Our team will send a final quote. Find it in the Chat tab.';
 
   @override
   String get goHome => 'Home';
@@ -2070,8 +1959,7 @@ class TEn extends T {
   String get bookingsEmpty => 'No bookings yet';
 
   @override
-  String get bookingsEmptyBody =>
-      'Welcome coupons are waiting for your first booking';
+  String get bookingsEmptyBody => 'Welcome coupons are waiting for your first booking';
 
   @override
   String get bookNow => 'Book a clean';
@@ -2157,8 +2045,7 @@ class TEn extends T {
   String get rescheduled => 'Rescheduled';
 
   @override
-  String get rescheduleRequested =>
-      'Change requested. We\'ll let you know once the pro confirms.';
+  String get rescheduleRequested => 'Change requested. We\'ll let you know once the pro confirms.';
 
   @override
   String get reschedulePending => 'Waiting for the pro to confirm';
@@ -2247,10 +2134,6 @@ class TEn extends T {
   String get chatEmpty => 'Questions? Ask us anytime';
 
   @override
-  String get chatAiNotice =>
-      'When AI replies, the chat text you type is sent to Anthropic, PBC (USA).';
-
-  @override
   String get chatNew => 'New chat';
 
   @override
@@ -2332,8 +2215,7 @@ class TEn extends T {
   }
 
   @override
-  String get sys_reschedule_declined =>
-      'The pro can\'t make the new time. Our team will sort it out.';
+  String get sys_reschedule_declined => 'The pro can\'t make the new time. Our team will sort it out.';
 
   @override
   String get moreTitle => 'More';
@@ -2398,8 +2280,7 @@ class TEn extends T {
   String get deleteAccount => 'Delete account';
 
   @override
-  String get deleteAccountBody =>
-      'Your personal data will be erased. This can\'t be undone. Cancel active bookings first.';
+  String get deleteAccountBody => 'Your personal data will be erased. This can\'t be undone. Cancel active bookings first.';
 
   @override
   String get couponsEmpty => 'No coupons yet';
@@ -2548,8 +2429,7 @@ class TEn extends T {
   String get quoteEstimateTitle => 'Here\'s your estimate';
 
   @override
-  String get quoteEstimateBody =>
-      'The final price is set in chat after we see photos';
+  String get quoteEstimateBody => 'The final price is set in chat after we see photos';
 
   @override
   String get quoteG1 => 'Final price agreed with you in chat';
@@ -2671,8 +2551,7 @@ class TEn extends T {
   }
 
   @override
-  String get cQuoteNeedsAdmin =>
-      'This price is far from the estimate: an admin needs to approve it';
+  String get cQuoteNeedsAdmin => 'This price is far from the estimate: an admin needs to approve it';
 
   @override
   String get quick_reschedule => 'Change the schedule';
@@ -2944,8 +2823,7 @@ class TEn extends T {
   String get dfDue => 'Amount to pay';
 
   @override
-  String get dfPgNotice =>
-      'Payments are processed by a licensed payment gateway (PG).';
+  String get dfPgNotice => 'Payments are processed by a licensed payment gateway (PG).';
 
   @override
   String get dfRefundPolicy => 'Cancellation & refund policy';
@@ -2984,8 +2862,7 @@ class TEn extends T {
   String get dfAfter => 'AFTER';
 
   @override
-  String get dfBasicBody =>
-      'These details are required and can affect the price.';
+  String get dfBasicBody => 'These details are required and can affect the price.';
 
   @override
   String get building_commercial => 'Commercial space';
@@ -3049,8 +2926,7 @@ class TEn extends T {
   }
 
   @override
-  String get dfAcAddonNote =>
-      'You\'ll see the discounted price in your estimate';
+  String get dfAcAddonNote => 'You\'ll see the discounted price in your estimate';
 
   @override
   String get dfAcCouponCta => 'Get coupon';
@@ -3061,8 +2937,7 @@ class TEn extends T {
   }
 
   @override
-  String get dfAcCouponClaimed =>
-      'Coupon saved. Use it when you book AC cleaning.';
+  String get dfAcCouponClaimed => 'Coupon saved. Use it when you book AC cleaning.';
 
   @override
   String dfEstAddons(String pct) {
@@ -3089,8 +2964,7 @@ class TEn extends T {
   String get dfRecommended => 'Recommended';
 
   @override
-  String get dfEstimateVat =>
-      'Estimate (VAT incl.) · may change after consultation';
+  String get dfEstimateVat => 'Estimate (VAT incl.) · may change after consultation';
 
   @override
   String get dfBenefit1 => 'Done by a trained, certified team';
@@ -3123,8 +2997,7 @@ class TEn extends T {
   }
 
   @override
-  String get dfReviewNote =>
-      '※ A consultation chat opens after you send the request. Agree the quote and schedule there, then pay the deposit to confirm.';
+  String get dfReviewNote => '※ A consultation chat opens after you send the request. Agree the quote and schedule there, then pay the deposit to confirm.';
 
   @override
   String get dfHomeInfo => 'Home';
@@ -3157,20 +3030,16 @@ class TEn extends T {
   String get dfNotes => 'Good to know';
 
   @override
-  String get dfNote1 =>
-      'Free cancellation during consultation or up to 2 days before the visit.';
+  String get dfNote1 => 'Free cancellation during consultation or up to 2 days before the visit.';
 
   @override
-  String get dfNote2 =>
-      'The final price is set in chat; the balance is paid after the service.';
+  String get dfNote2 => 'The final price is set in chat; the balance is paid after the service.';
 
   @override
-  String get dfNote3 =>
-      'If we can\'t reach you to get in on the day, the team leaves after 30 minutes. Please check how to get in beforehand.';
+  String get dfNote3 => 'If we can\'t reach you to get in on the day, the team leaves after 30 minutes. Please check how to get in beforehand.';
 
   @override
-  String get dfNoteWarn =>
-      'If a manager asks you to pay them directly, please tell our support team right away.';
+  String get dfNoteWarn => 'If a manager asks you to pay them directly, please tell our support team right away.';
 
   @override
   String get dfSubmitRequest => 'Send booking request';
@@ -3179,8 +3048,7 @@ class TEn extends T {
   String get dfRequested => 'Consultation requested.';
 
   @override
-  String get dfStatusNote =>
-      '※ Our team sends the final quote in chat. Paying the deposit confirms the booking.';
+  String get dfStatusNote => '※ Our team sends the final quote in chat. Paying the deposit confirms the booking.';
 
   @override
   String dfPayInfoBody(String pct) {
@@ -3209,8 +3077,7 @@ class TEn extends T {
   String get dfRequestDone => 'Request sent';
 
   @override
-  String get dfRequestDoneBody =>
-      'Your consultation chat is open.\nOur team will send the final quote.';
+  String get dfRequestDoneBody => 'Your consultation chat is open.\nOur team will send the final quote.';
 
   @override
   String get dfAcUpsell => 'Clean the air conditioners after the move too?';
@@ -3261,8 +3128,7 @@ class TEn extends T {
   String get welcomePackTitle => 'Sign-up welcome coupons';
 
   @override
-  String get welcomePackBody =>
-      'Issued once when a customer finishes sign-up. Remove all to switch it off.';
+  String get welcomePackBody => 'Issued once when a customer finishes sign-up. Remove all to switch it off.';
 
   @override
   String get welcomePackAmount => 'Coupon amount (KRW)';
@@ -3366,43 +3232,34 @@ class TEn extends T {
   String get themeTip => 'Change theme';
 
   @override
-  String get err_price_changed =>
-      'The price changed. Review the new quote and try again.';
+  String get err_price_changed => 'The price changed. Review the new quote and try again.';
 
   @override
-  String get err_checkout_closed =>
-      'This payment is no longer open. Start again.';
+  String get err_checkout_closed => 'This payment is no longer open. Start again.';
 
   @override
-  String get err_checkout_refunded =>
-      'This payment was cancelled and refunded.';
+  String get err_checkout_refunded => 'This payment was cancelled and refunded.';
 
   @override
-  String get err_checkout_refund_pending =>
-      'We cancelled this payment and the refund is on its way. We\'ll let you know once it\'s done.';
+  String get err_checkout_refund_pending => 'We cancelled this payment and the refund is on its way. We\'ll let you know once it\'s done.';
 
   @override
-  String get err_payment_not_for_checkout =>
-      'This payment doesn\'t match this order. Please pay again.';
+  String get err_payment_not_for_checkout => 'This payment doesn\'t match this order. Please pay again.';
 
   @override
   String get err_already_paid => 'This is already paid.';
 
   @override
-  String get err_quote_not_payable =>
-      'This quote can\'t be paid yet. Check with our team.';
+  String get err_quote_not_payable => 'This quote can\'t be paid yet. Check with our team.';
 
   @override
-  String get err_payment_method_disabled =>
-      'This payment method isn\'t available right now.';
+  String get err_payment_method_disabled => 'This payment method isn\'t available right now.';
 
   @override
-  String get err_payment_methods_empty =>
-      'Keep at least one payment method on. With none on, customers can\'t pay.';
+  String get err_payment_methods_empty => 'Keep at least one payment method on. With none on, customers can\'t pay.';
 
   @override
-  String get err_invalid_payment_method =>
-      'That payment method can\'t be used. Choose another.';
+  String get err_invalid_payment_method => 'That payment method can\'t be used. Choose another.';
 
   @override
   String get err_balance_not_due => 'The balance isn\'t due yet.';
@@ -3411,27 +3268,22 @@ class TEn extends T {
   String get err_invalid_slot => 'That time isn\'t offered for this service.';
 
   @override
-  String get err_booking_changed =>
-      'The booking changed. Refresh and check the details.';
+  String get err_booking_changed => 'The booking changed. Refresh and check the details.';
 
   @override
   String get err_booking_closed => 'This booking can\'t be changed anymore.';
 
   @override
-  String get err_reschedule_closed =>
-      'The visit can\'t be rescheduled now. Contact our team.';
+  String get err_reschedule_closed => 'The visit can\'t be rescheduled now. Contact our team.';
 
   @override
-  String get err_reschedule_changed =>
-      'The customer changed the request. Check the new one.';
+  String get err_reschedule_changed => 'The customer changed the request. Check the new one.';
 
   @override
-  String get err_reschedule_expired =>
-      'The requested day can no longer be booked. Decline it and agree a new time with the customer.';
+  String get err_reschedule_expired => 'The requested day can no longer be booked. Decline it and agree a new time with the customer.';
 
   @override
-  String get err_too_many_open_requests =>
-      'You have too many open requests. Finish one first.';
+  String get err_too_many_open_requests => 'You have too many open requests. Finish one first.';
 
   @override
   String get err_already_reviewed => 'You already reviewed this visit.';
@@ -3446,38 +3298,31 @@ class TEn extends T {
   String get err_invalid_email => 'Check the email address.';
 
   @override
-  String get err_file_too_large =>
-      'That file is too large. Upload a smaller one.';
+  String get err_file_too_large => 'That file is too large. Upload a smaller one.';
 
   @override
-  String get err_unsupported_image =>
-      'This photo format isn\'t supported. Upload a JPG or PNG.';
+  String get err_unsupported_image => 'This photo format isn\'t supported. Upload a JPG or PNG.';
 
   @override
-  String get err_upload_quota =>
-      'Upload limit reached for today. Try again tomorrow.';
+  String get err_upload_quota => 'Upload limit reached for today. Try again tomorrow.';
 
   @override
-  String get err_provider_unreachable =>
-      'Couldn\'t reach the service. Try again shortly.';
+  String get err_provider_unreachable => 'Couldn\'t reach the service. Try again shortly.';
 
   @override
   String get err_invalid_token => 'Sign-in didn\'t go through. Try again.';
 
   @override
-  String get err_invalid_transition =>
-      'The status can\'t be changed that way right now.';
+  String get err_invalid_transition => 'The status can\'t be changed that way right now.';
 
   @override
   String get err_job_not_started => 'Start the job first.';
 
   @override
-  String get err_not_checked_in =>
-      'The arrival isn\'t recorded. Check in first, or give a reason.';
+  String get err_not_checked_in => 'The arrival isn\'t recorded. Check in first, or give a reason.';
 
   @override
-  String get err_override_reason_too_long =>
-      'Keep the reason to 200 characters or fewer.';
+  String get err_override_reason_too_long => 'Keep the reason to 200 characters or fewer.';
 
   @override
   String get err_job_not_active => 'This job isn\'t active.';
@@ -3495,28 +3340,22 @@ class TEn extends T {
   String get err_invalid_store_id => 'The store ID must start with store-.';
 
   @override
-  String get err_invalid_api_secret =>
-      'The V2 API secret does not look right. Paste the whole value with no spaces.';
+  String get err_invalid_api_secret => 'The V2 API secret does not look right. Paste the whole value with no spaces.';
 
   @override
-  String get err_invalid_channel_key =>
-      'A channel key starts with channel-key-.';
+  String get err_invalid_channel_key => 'A channel key starts with channel-key-.';
 
   @override
-  String get err_unknown_channel_key =>
-      'This payment method slot is not known.';
+  String get err_unknown_channel_key => 'This payment method slot is not known.';
 
   @override
-  String get err_invalid_secret_key =>
-      'The secret key starts with test_sk_ or live_sk_.';
+  String get err_invalid_secret_key => 'The secret key starts with test_sk_ or live_sk_.';
 
   @override
-  String get err_invalid_security_key =>
-      'The security key is 64 characters, each 0-9 or a-f. Copy it from the Toss developer center as is.';
+  String get err_invalid_security_key => 'The security key is 64 characters, each 0-9 or a-f. Copy it from the Toss developer center as is.';
 
   @override
-  String get err_invalid_webhook_secret =>
-      'The webhook secret must start with whsec_.';
+  String get err_invalid_webhook_secret => 'The webhook secret must start with whsec_.';
 
   @override
   String get err_invalid_endpoint => 'The endpoint must start with https://.';
@@ -3531,14 +3370,10 @@ class TEn extends T {
   String get err_invalid_retention => 'The retention period is out of range.';
 
   @override
-  String get err_invalid_service_account =>
-      'The service account file isn\'t valid.';
+  String get err_invalid_service_account => 'The service account file isn\'t valid.';
 
   @override
-  String get err_invalid_mode => 'Pick a valid AI mode.';
-
-  @override
-  String get err_invalid_model => 'The AI model name isn\'t valid.';
+  String get err_invalid_mode => 'Pick a valid mode.';
 
   @override
   String get err_missing_field => 'Fill in every required field.';
@@ -3547,79 +3382,61 @@ class TEn extends T {
   String get err_invalid_amount => 'Enter a valid amount.';
 
   @override
-  String get err_cannot_deactivate_self =>
-      'You can\'t deactivate your own account.';
+  String get err_cannot_deactivate_self => 'You can\'t deactivate your own account.';
 
   @override
   String get err_invalid_coupon => 'This coupon isn\'t valid.';
 
   @override
-  String get err_settlement_state =>
-      'The settlement can\'t be changed right now.';
+  String get err_settlement_state => 'The settlement can\'t be changed right now.';
 
   @override
   String get err_deposit_required => 'The deposit must be paid first.';
 
   @override
-  String get err_payout_state =>
-      'The payout status changed. Refresh and check again.';
+  String get err_payout_state => 'The payout status changed. Refresh and check again.';
 
   @override
-  String get err_payout_provider =>
-      'This payout method isn\'t available right now.';
+  String get err_payout_provider => 'This payout method isn\'t available right now.';
 
   @override
-  String get err_payout_in_transfer =>
-      'This payout may already be with the bank, so it can\'t be changed right now. Check its status.';
+  String get err_payout_in_transfer => 'This payout may already be with the bank, so it can\'t be changed right now. Check its status.';
 
   @override
-  String get err_payout_checked =>
-      'Toss answered, so the status now comes from Toss. Check the list.';
+  String get err_payout_checked => 'Toss answered, so the status now comes from Toss. Check the list.';
 
   @override
-  String get err_settlement_in_transfer =>
-      'This booking\'s payout is already with the bank, so it can\'t be cancelled.';
+  String get err_settlement_in_transfer => 'This booking\'s payout is already with the bank, so it can\'t be cancelled.';
 
   @override
-  String get err_checkout_not_open =>
-      'This payment has already been processed or closed, so it can\'t be changed now.';
+  String get err_checkout_not_open => 'This payment has already been processed or closed, so it can\'t be changed now.';
 
   @override
   String get err_unsupported_bank => 'This bank isn\'t supported for payouts.';
 
   @override
-  String get err_toss_unverified =>
-      'Toss payouts aren\'t available yet. Use manual transfer.';
-
-  @override
-  String get err_invalid_cap => 'Enter a number within the allowed range.';
+  String get err_toss_unverified => 'Toss payouts aren\'t available yet. Use manual transfer.';
 
   @override
   String get err_invalid_capacity => 'Enter a valid capacity.';
 
   @override
-  String get err_seller_declined =>
-      'Toss did not approve the seller registration. Check the business details.';
+  String get err_seller_declined => 'Toss did not approve the seller registration. Check the business details.';
 
   @override
-  String get err_payout_account_unverified =>
-      'This partner has no verified payout account yet. Verify the account first.';
+  String get err_payout_account_unverified => 'This partner has no verified payout account yet. Verify the account first.';
 
   @override
-  String get err_sms_required =>
-      'A staff member without an authenticator app can only reset by a text to their own phone.';
+  String get err_sms_required => 'A staff member without an authenticator app can only reset by a text to their own phone.';
 
   @override
-  String get err_invite_pending =>
-      'This invitation has no password yet. It turns on when the staff member enters the code.';
+  String get err_invite_pending => 'This invitation has no password yet. It turns on when the staff member enters the code.';
 
   @override
-  String get err_phone_taken =>
-      'Another staff member already uses this phone number.';
+  String get err_phone_taken => 'Another staff member already uses this phone number.';
 
   @override
-  String get err_code_invalid =>
-      'The code is wrong or has expired. Ask the admin for a new one.';
+  String get err_code_invalid => 'The code is wrong or has expired. Ask the admin for a new one.';
 
   @override
   String get err_no_phone => 'There is no phone number on file. Enter one.';
@@ -3628,8 +3445,7 @@ class TEn extends T {
   String get guestSheetTitle => 'Sign in to continue';
 
   @override
-  String get guestSheetBody =>
-      'Everything you entered is kept. You continue right where you left off.';
+  String get guestSheetBody => 'Everything you entered is kept. You continue right where you left off.';
 
   @override
   String get greetMorning => 'Good morning';
@@ -3747,8 +3563,7 @@ class TEn extends T {
   String get fVatEstimate => 'VAT estimate';
 
   @override
-  String get fVatNote =>
-      'Estimate: 10% of the platform fee. Confirm with your accountant.';
+  String get fVatNote => 'Estimate: 10% of the platform fee. Confirm with your accountant.';
 
   @override
   String get fAov => 'Avg order value';
@@ -3935,8 +3750,7 @@ class TEn extends T {
   String get err_self_referral => 'You can\'t use your own code';
 
   @override
-  String get err_referee_already_booked =>
-      'Codes can only be added before your first booking';
+  String get err_referee_already_booked => 'Codes can only be added before your first booking';
 
   @override
   String get err_already_referred => 'A referral code is already applied';
@@ -3948,15 +3762,13 @@ class TEn extends T {
   String get err_referral_disabled => 'Referrals are paused right now';
 
   @override
-  String get err_invalid_photos =>
-      'Only photos uploaded in this app can be attached';
+  String get err_invalid_photos => 'Only photos uploaded in this app can be attached';
 
   @override
   String get welcomeOfferTitle => 'First-booking offer';
 
   @override
-  String get welcomeOfferBody =>
-      'Applied automatically to a new customer\'s first booking. Not combined with coupons.';
+  String get welcomeOfferBody => 'Applied automatically to a new customer\'s first booking. Not combined with coupons.';
 
   @override
   String get offerKindAmount => 'Fixed (won)';
@@ -3977,8 +3789,7 @@ class TEn extends T {
   String get referralSettingsTitle => 'Referral reward';
 
   @override
-  String get referralSettingsBody =>
-      'Paid once a friend\'s first booking is completed and paid. Self-referrals and duplicate phones are blocked.';
+  String get referralSettingsBody => 'Paid once a friend\'s first booking is completed and paid. Self-referrals and duplicate phones are blocked.';
 
   @override
   String get referralRewardAmount => 'Reward amount (won)';
@@ -4024,8 +3835,7 @@ class TEn extends T {
   String get guestReasonChat => 'Sign in to chat with our team';
 
   @override
-  String get guestReasonAccount =>
-      'Sign in to see your coupons, points and bookings';
+  String get guestReasonAccount => 'Sign in to see your coupons, points and bookings';
 
   @override
   String get guestAccountHint => 'Sign in to view';
@@ -4051,8 +3861,7 @@ class TEn extends T {
   String get guestFlowQuote => 'Quote';
 
   @override
-  String get guestFlowQuoteBody =>
-      'Tell us about your home and see the price right away';
+  String get guestFlowQuoteBody => 'Tell us about your home and see the price right away';
 
   @override
   String get guestFlowConfirm => 'Booking confirmed';
@@ -4122,8 +3931,7 @@ class TEn extends T {
   String get hgEstimateOnly => 'Estimate';
 
   @override
-  String get hgEstimateNote =>
-      'This is an estimate. We confirm the final quote after a consultation.';
+  String get hgEstimateNote => 'This is an estimate. We confirm the final quote after a consultation.';
 
   @override
   String get hgFloorTitle => 'Which floor is it on?';
@@ -4179,8 +3987,7 @@ class TEn extends T {
   String get quoteSentChip => 'Quote sent';
 
   @override
-  String get legalCopyright =>
-      'Dahae software © 2026 Eric Wijesinghe. All rights reserved.';
+  String get legalCopyright => 'Dahae software © 2026 Eric Wijesinghe. All rights reserved.';
 
   @override
   String get locUseCurrent => 'Use my current location';
@@ -4189,8 +3996,7 @@ class TEn extends T {
   String get locConsentTitle => 'Location-based service terms';
 
   @override
-  String get locConsentBody =>
-      'To find your address from your current location, please agree to the location-based service terms. We check your location once, only when you tap \"Use my current location\", and use it only to suggest an address. Your coordinates are not stored on our servers. You can withdraw this consent any time in Consent settings.';
+  String get locConsentBody => 'To find your address from your current location, please agree to the location-based service terms. We check your location once, only when you tap \"Use my current location\", and use it only to suggest an address. Your coordinates are not stored on our servers. You can withdraw this consent any time in Consent settings.';
 
   @override
   String get locConsentAgree => 'Agree and continue';
@@ -4202,31 +4008,25 @@ class TEn extends T {
   String get locUseAddress => 'Use this address';
 
   @override
-  String get locDenied =>
-      'Location permission is off. Please enter your address yourself.';
+  String get locDenied => 'Location permission is off. Please enter your address yourself.';
 
   @override
-  String get locServicesOff =>
-      'Location services are turned off on this device. Please enter your address yourself.';
+  String get locServicesOff => 'Location services are turned off on this device. Please enter your address yourself.';
 
   @override
-  String get locTimeout =>
-      'Finding your location is taking too long. Please enter your address yourself.';
+  String get locTimeout => 'Finding your location is taking too long. Please enter your address yourself.';
 
   @override
-  String get locNoAddress =>
-      'We could not find an address for your location. Please enter your address yourself.';
+  String get locNoAddress => 'We could not find an address for your location. Please enter your address yourself.';
 
   @override
   String get uMaintenanceTitle => 'We are under maintenance';
 
   @override
-  String get uMaintenanceBody =>
-      'We are improving the service. Please come back shortly.';
+  String get uMaintenanceBody => 'We are improving the service. Please come back shortly.';
 
   @override
-  String get uMaintenanceBookingPaused =>
-      'New bookings are paused during maintenance.';
+  String get uMaintenanceBookingPaused => 'New bookings are paused during maintenance.';
 
   @override
   String get cmTab => 'Campaigns';
@@ -4350,12 +4150,10 @@ class TEn extends T {
   }
 
   @override
-  String get err_gateway_has_refundable_payments =>
-      'Payments taken through this gateway can still be refunded (up to a year after payment), so it can\'t be disconnected: those refunds would fail. To stop new payments only, turn Toss Payments\' Active off, or clear PortOne\'s channel key slots.';
+  String get err_gateway_has_refundable_payments => 'Payments taken through this gateway can still be refunded (up to a year after payment), so it can\'t be disconnected: those refunds would fail. To stop new payments only, turn Toss Payments\' Active off, or clear PortOne\'s channel key slots.';
 
   @override
-  String get err_gateway_account_changed =>
-      'Payments, saved cards or refunds on this gateway still belong to the current account (PortOne store, Toss Payments MID), so it can\'t switch to another account: their lookups and refunds would go to the new one and fail. A new key from the same account is fine.';
+  String get err_gateway_account_changed => 'Payments, saved cards or refunds on this gateway still belong to the current account (PortOne store, Toss Payments MID), so it can\'t switch to another account: their lookups and refunds would go to the new one and fail. A new key from the same account is fine.';
 
   @override
   String get oRuleTestChannel => 'Payment on a PortOne test channel';
@@ -4364,53 +4162,43 @@ class TEn extends T {
   String get oCheckTestChannel => 'PortOne test-channel payments';
 
   @override
-  String get oActTestChannel =>
-      'A payment or card save came in through a PortOne test channel, so no real money moved. Ones on a test channel whose key this server does not hold were refused and booked nothing. If you are testing with test keys, this is fine. If you are live, make sure the channel keys under Setup > Payments (PortOne) are live channel keys, delete this store\'s test channels in the PortOne console, then find the payment in PortOne\'s test payment history and check the booking with the customer.';
+  String get oActTestChannel => 'A payment or card save came in through a PortOne test channel, so no real money moved. Ones on a test channel whose key this server does not hold were refused and booked nothing. If you are testing with test keys, this is fine. If you are live, make sure the channel keys under Setup > Payments (PortOne) are live channel keys, delete this store\'s test channels in the PortOne console, then find the payment in PortOne\'s test payment history and check the booking with the customer.';
 
   @override
   String get cSetupAwsAuto => 'AWS S3 (automatic)';
 
   @override
-  String get cSetupNoInstanceRole =>
-      'The server role could not reach the AWS bucket. Check that this server was made with the AWS template and that the AWS admin ran launch.sh --admin once more.';
+  String get cSetupNoInstanceRole => 'The server role could not reach the AWS bucket. Check that this server was made with the AWS template and that the AWS admin ran launch.sh --admin once more.';
 
   @override
   String get srTitle => 'Recovery';
 
   @override
-  String get srRollbackBody =>
-      'If something breaks after an update, go back to the version before. It backs up first and keeps your data. It does not run while a Toss payout is still waiting for its result. After a rollback, automatic updates leave that version alone until a newer one comes out. Needs your owner code and the server approval code.';
+  String get srRollbackBody => 'If something breaks after an update, go back to the version before. It backs up first and keeps your data. It does not run while a Toss payout is still waiting for its result. After a rollback, automatic updates leave that version alone until a newer one comes out. Needs your owner code and the server approval code.';
 
   @override
   String get srRollbackButton => 'Roll back to the previous version';
 
   @override
-  String get srRollbackConfirm =>
-      'Roll back to the previous version? The service restarts for a few minutes.';
+  String get srRollbackConfirm => 'Roll back to the previous version? The service restarts for a few minutes.';
 
   @override
-  String get srRunning =>
-      'Running. It keeps going on the server even if you close this screen.';
+  String get srRunning => 'Running. It keeps going on the server even if you close this screen.';
 
   @override
-  String get srRollbackDone =>
-      'Rolled back to the previous version. Automatic updates keep it until a newer version comes out.';
+  String get srRollbackDone => 'Rolled back to the previous version. Automatic updates keep it until a newer version comes out.';
 
   @override
-  String get srApprovalCancelled =>
-      'No server approval code was entered, so nothing was rolled back. The held job cancels itself after 10 minutes.';
+  String get srApprovalCancelled => 'No server approval code was entered, so nothing was rolled back. The held job cancels itself after 10 minutes.';
 
   @override
-  String get srApprovalNoSummary =>
-      'The server\'s summary was not a rollback, so no approval code was sent. Check the recent jobs below.';
+  String get srApprovalNoSummary => 'The server\'s summary was not a rollback, so no approval code was sent. Check the recent jobs below.';
 
   @override
-  String get srStillRunning =>
-      'Still running. See the result under recent jobs below.';
+  String get srStillRunning => 'Still running. See the result under recent jobs below.';
 
   @override
-  String get srOldTools =>
-      'The server\'s tools are older and do not know this job. Run the install line once more (guide 10 C-5).';
+  String get srOldTools => 'The server\'s tools are older and do not know this job. Run the install line once more (guide 10 C-5).';
 
   @override
   String srFailed(String reason) {
@@ -4421,8 +4209,7 @@ class TEn extends T {
   String get srKeysTitle => 'Download the secret key copy';
 
   @override
-  String get srKeysBody =>
-      'Download the server\'s secret keys locked with a passphrase, so offsite backups can be opened even if the server is lost. Keep the file and the passphrase apart, off the server. Each copy downloads once.';
+  String get srKeysBody => 'Download the server\'s secret keys locked with a passphrase, so offsite backups can be opened even if the server is lost. Keep the file and the passphrase apart, off the server. Each copy downloads once.';
 
   @override
   String get srKeysPass => 'Passphrase (12 characters or more)';
@@ -4449,16 +4236,13 @@ class TEn extends T {
   String get srKeysKept => 'Kept off the server';
 
   @override
-  String get srKeysKeptConfirm =>
-      'Did you move the downloaded file off the server (a USB stick or a password manager) and write the passphrase down separately? Only then can backups be opened if the server is lost.';
+  String get srKeysKeptConfirm => 'Did you move the downloaded file off the server (a USB stick or a password manager) and write the passphrase down separately? Only then can backups be opened if the server is lost.';
 
   @override
-  String get srKeysNotKept =>
-      'Downloaded. Not yet recorded as kept off the server: move it, then make a new copy to confirm.';
+  String get srKeysNotKept => 'Downloaded. Not yet recorded as kept off the server: move it, then make a new copy to confirm.';
 
   @override
-  String get srKeysSaveFailed =>
-      'The file could not be saved. Make a new copy.';
+  String get srKeysSaveFailed => 'The file could not be saved. Make a new copy.';
 
   @override
   String srKeysFailed(String reason) {
@@ -4478,8 +4262,7 @@ class TEn extends T {
   String get ntNavLabel => 'Notification text';
 
   @override
-  String get ntIntro =>
-      'Change the text customers and cleaning teams see in app alerts and the inbox. Without a change, the built-in text is used.';
+  String get ntIntro => 'Change the text customers and cleaning teams see in app alerts and the inbox. Without a change, the built-in text is used.';
 
   @override
   String get ntLangKo => 'Korean';
@@ -4523,8 +4306,7 @@ class TEn extends T {
   String get ntRestored => 'Restored to the built-in text';
 
   @override
-  String get ntErrVar =>
-      'A value that is not allowed is in the text. Only use the values listed above inside braces.';
+  String get ntErrVar => 'A value that is not allowed is in the text. Only use the values listed above inside braces.';
 
   @override
   String get ntErrBraces => 'The curly brackets do not match.';
@@ -4533,12 +4315,10 @@ class TEn extends T {
   String get ntErrEmpty => 'Enter both a title and a message.';
 
   @override
-  String get ntErrLong =>
-      'Too long. Titles allow 40 characters and messages 120.';
+  String get ntErrLong => 'Too long. Titles allow 40 characters and messages 120.';
 
   @override
-  String get ntErrChars =>
-      'Line breaks and control characters are not allowed.';
+  String get ntErrChars => 'Line breaks and control characters are not allowed.';
 
   @override
   String get unit_mattress => 'Mattress';
@@ -4559,8 +4339,7 @@ class TEn extends T {
   String get svcShort_disinfection => 'Disinfection';
 
   @override
-  String get svcNote_studio_limit =>
-      'Homes over 10 pyeong can\'t book studio cleaning. We\'ll suggest the right service in chat.';
+  String get svcNote_studio_limit => 'Homes over 10 pyeong can\'t book studio cleaning. We\'ll suggest the right service in chat.';
 
   @override
   String get cOps => 'System status';
@@ -4665,32 +4444,25 @@ class TEn extends T {
   String get oIntNever => 'No traffic yet';
 
   @override
-  String get oActDb =>
-      'The database is unreachable. If this continues, ask your developer to check the server.';
+  String get oActDb => 'The database is unreachable. If this continues, ask your developer to check the server.';
 
   @override
-  String get oActDisk =>
-      'Less than 10% disk space is free. Delete old backup files or add disk space.';
+  String get oActDisk => 'Less than 10% disk space is free. Delete old backup files or add disk space.';
 
   @override
-  String get oActBackup =>
-      'The automatic backup is overdue. Ask your developer to check the backup. If offsite backup is on, check its connection under Setup > Offsite backup (S3-compatible).';
+  String get oActBackup => 'The automatic backup is overdue. Ask your developer to check the backup. If offsite backup is on, check its connection under Setup > Offsite backup (S3-compatible).';
 
   @override
-  String get oActErrors =>
-      'Many server errors. If they keep happening, send the error details to your developer.';
+  String get oActErrors => 'Many server errors. If they keep happening, send the error details to your developer.';
 
   @override
-  String get oActPayments =>
-      'A payment may have gone through without being processed. Check it in the PortOne or Toss Payments console and refund it yourself if needed.';
+  String get oActPayments => 'A payment may have gone through without being processed. Check it in the PortOne or Toss Payments console and refund it yourself if needed.';
 
   @override
-  String get oActWebhook =>
-      'Payment webhook signature checks are failing. Re-enter the webhook secret under Setup > Payments (PortOne) for PortOne, or the security key under Setup > Payments (Toss Payments) for Toss Payments.';
+  String get oActWebhook => 'Payment webhook signature checks are failing. Re-enter the webhook secret under Setup > Payments (PortOne) for PortOne, or the security key under Setup > Payments (Toss Payments) for Toss Payments.';
 
   @override
-  String get oActIntegration =>
-      'This connection is failing. Check the keys in Setup and press Check connection.';
+  String get oActIntegration => 'This connection is failing. Check the keys in Setup and press Check connection.';
 
   @override
   String get oActNotSet => 'Not set up yet. Enter the keys in Setup.';
@@ -4699,8 +4471,7 @@ class TEn extends T {
   String get oAlerts => 'Alert settings';
 
   @override
-  String get oAlertsHint =>
-      'Problems show in the inbox and are texted to the owner\'s phone. The same problem is sent once every 6 hours.';
+  String get oAlertsHint => 'Problems show in the inbox and are texted to the owner\'s phone. The same problem is sent once every 6 hours.';
 
   @override
   String get oRuleSms => 'SMS sending fails';
@@ -4715,8 +4486,7 @@ class TEn extends T {
   String get oRuleStuck => 'Payment not processed automatically';
 
   @override
-  String get oRuleMismatch =>
-      'Payments differ from the gateway (PortOne/Toss Payments)';
+  String get oRuleMismatch => 'Payments differ from the gateway (PortOne/Toss Payments)';
 
   @override
   String get oRuleSocial => 'Social sign-in fails';
@@ -4743,8 +4513,7 @@ class TEn extends T {
   String get oRuleAuth => 'Suspicious sign-in activity';
 
   @override
-  String get oRuleUnassigned =>
-      'Confirmed bookings with no pro for a long time';
+  String get oRuleUnassigned => 'Confirmed bookings with no pro for a long time';
 
   @override
   String get oRuleSameDayCancel => 'High same-day cancellations';
@@ -4753,8 +4522,7 @@ class TEn extends T {
   String get oRuleTaxDeadline => 'VAT filing deadline approaching';
 
   @override
-  String get oRulePayoutUnconfirmed =>
-      'Toss payout result unknown for over 30 minutes';
+  String get oRulePayoutUnconfirmed => 'Toss payout result unknown for over 30 minutes';
 
   @override
   String get oQuietHours => 'Quiet hours';
@@ -4771,15 +4539,13 @@ class TEn extends T {
   }
 
   @override
-  String get oQuietHint =>
-      'No alerts during these hours; you get one message after they end.';
+  String get oQuietHint => 'No alerts during these hours; you get one message after they end.';
 
   @override
   String get oAlertPhone => 'Phone for alerts';
 
   @override
-  String get oAlertPhoneHint =>
-      'Leave empty to use the support number from business info.';
+  String get oAlertPhoneHint => 'Leave empty to use the support number from business info.';
 
   @override
   String get oSave => 'Save';
@@ -4797,8 +4563,7 @@ class TEn extends T {
   String get oBackupOffsite => 'Offsite backup (S3)';
 
   @override
-  String get oBackupOffsiteOff =>
-      'Off. Turn it on under Setup > Offsite backup.';
+  String get oBackupOffsiteOff => 'Off. Turn it on under Setup > Offsite backup.';
 
   @override
   String get oLastBackup => 'Last backup';
@@ -4923,8 +4688,7 @@ class TEn extends T {
   String get hjTitle => 'Server update';
 
   @override
-  String get hjBody =>
-      'Installs the newest version. The site may drop for a few minutes. If it fails, the server goes back to the previous version by itself.';
+  String get hjBody => 'Installs the newest version. The site may drop for a few minutes. If it fails, the server goes back to the previous version by itself.';
 
   @override
   String get hjUpdateNow => 'Update now';
@@ -4945,8 +4709,7 @@ class TEn extends T {
   String get hjStateUnclaimed => 'The server agent never picked it up';
 
   @override
-  String get hjAgentSilent =>
-      'The server agent has not picked this job up for several minutes. It may be waiting for another job (such as a backup) to finish, or it may have stopped. See the result under recent server jobs below.';
+  String get hjAgentSilent => 'The server agent has not picked this job up for several minutes. It may be waiting for another job (such as a backup) to finish, or it may have stopped. See the result under recent server jobs below.';
 
   @override
   String get hjStateRunning => 'In progress';
@@ -4958,8 +4721,7 @@ class TEn extends T {
   String get hjStateFailed => 'Failed';
 
   @override
-  String get hjStateRolledBack =>
-      'Failed, so it went back to the previous version';
+  String get hjStateRolledBack => 'Failed, so it went back to the previous version';
 
   @override
   String get hjStateCheck => 'Needs a check';
@@ -4971,20 +4733,16 @@ class TEn extends T {
   String get err_owner_exists => 'An owner is already set';
 
   @override
-  String get err_second_factor_required =>
-      'Finish two-step sign-in and saving recovery codes first';
+  String get err_second_factor_required => 'Finish two-step sign-in and saving recovery codes first';
 
   @override
-  String get err_recovery_unconfirmed =>
-      'Your recovery codes are not confirmed yet. In My account, tap \'I wrote down my recovery codes\' and type one code';
+  String get err_recovery_unconfirmed => 'Your recovery codes are not confirmed yet. In My account, tap \'I wrote down my recovery codes\' and type one code';
 
   @override
-  String get err_owner_transfer_self =>
-      'You cannot hand the owner role to yourself';
+  String get err_owner_transfer_self => 'You cannot hand the owner role to yourself';
 
   @override
-  String get err_owner_target_invalid =>
-      'The new owner must be an active admin';
+  String get err_owner_target_invalid => 'The new owner must be an active admin';
 
   @override
   String get err_wrong_password => 'The current password is wrong';
@@ -4996,8 +4754,7 @@ class TEn extends T {
   String get err_reset_code_invalid => 'The reset code is wrong or has expired';
 
   @override
-  String get err_sms_failed =>
-      'The SMS could not be sent, so the number was not changed. Try again shortly';
+  String get err_sms_failed => 'The SMS could not be sent, so the number was not changed. Try again shortly';
 
   @override
   String get oaTitle => 'My account';
@@ -5006,15 +4763,13 @@ class TEn extends T {
   String get oaOwnerBadge => 'Owner';
 
   @override
-  String get oaNotOwner =>
-      'Only the owner can change account security and server settings.';
+  String get oaNotOwner => 'Only the owner can change account security and server settings.';
 
   @override
   String get oaClaimTitle => 'Claim the owner role';
 
   @override
-  String get oaClaimBody =>
-      'No owner is set. As owner you manage account security and server settings.';
+  String get oaClaimBody => 'No owner is set. As owner you manage account security and server settings.';
 
   @override
   String get oaClaim => 'Make me the owner';
@@ -5023,8 +4778,7 @@ class TEn extends T {
   String get oaClaimDone => 'You are now the owner';
 
   @override
-  String get oaTwoFactorHint =>
-      'Finish two-step sign-in and saving your recovery codes before owner actions open up.';
+  String get oaTwoFactorHint => 'Finish two-step sign-in and saving your recovery codes before owner actions open up.';
 
   @override
   String get oaConfirmCodes => 'I wrote down my recovery codes';
@@ -5036,8 +4790,7 @@ class TEn extends T {
   String get oaAlertPhone => 'Alert phone';
 
   @override
-  String get oaAlertPhoneNone =>
-      'Not set. Add one to get important alerts by SMS.';
+  String get oaAlertPhoneNone => 'Not set. Add one to get important alerts by SMS.';
 
   @override
   String get oaChangePhone => 'Change number';
@@ -5055,8 +4808,7 @@ class TEn extends T {
   String get oaPassword => 'Change password';
 
   @override
-  String get oaPasswordNote =>
-      'Changing it signs out every device. Sign in again with the new password.';
+  String get oaPasswordNote => 'Changing it signs out every device. Sign in again with the new password.';
 
   @override
   String get oaCurrentPassword => 'Current password';
@@ -5071,8 +4823,7 @@ class TEn extends T {
   String get oaSignOutAll => 'Sign out everywhere';
 
   @override
-  String get oaSignOutAllBody =>
-      'Every device is signed out, this one included. This cannot be undone.';
+  String get oaSignOutAllBody => 'Every device is signed out, this one included. This cannot be undone.';
 
   @override
   String get oaSessions => 'Signed-in devices';
@@ -5081,8 +4832,7 @@ class TEn extends T {
   String get oaRecoveryCodes => 'Make new recovery codes';
 
   @override
-  String get oaRecoveryBody =>
-      'All old recovery codes stop working. Write the new ones down and keep them somewhere safe.';
+  String get oaRecoveryBody => 'All old recovery codes stop working. Write the new ones down and keep them somewhere safe.';
 
   @override
   String get oaRecoveryShown => 'New recovery codes';
@@ -5091,8 +4841,7 @@ class TEn extends T {
   String get oaTransfer => 'Hand over the owner role';
 
   @override
-  String get oaTransferBody =>
-      'The new owner must also enter a code from their own app. After the handover this account loses owner powers.';
+  String get oaTransferBody => 'The new owner must also enter a code from their own app. After the handover this account loses owner powers.';
 
   @override
   String get oaTransferTarget => 'New owner';
@@ -5104,15 +4853,13 @@ class TEn extends T {
   String get oaTransferNone => 'No other active admin to hand over to';
 
   @override
-  String get oaTransferDone =>
-      'Owner role handed over. This account no longer has owner actions.';
+  String get oaTransferDone => 'Owner role handed over. This account no longer has owner actions.';
 
   @override
   String get oaTotpTitle => 'Enter your code';
 
   @override
-  String get oaTotpBody =>
-      'Enter the 6-digit code from your authenticator app. Each code works once.';
+  String get oaTotpBody => 'Enter the 6-digit code from your authenticator app. Each code works once.';
 
   @override
   String get oaTotpLabel => '6-digit code';
@@ -5133,30 +4880,25 @@ class TEn extends T {
   String get oaRecoveryTypeTitle => 'Confirm you saved the codes';
 
   @override
-  String get oaRecoveryTypeBody =>
-      'To confirm, type one of the recovery codes you were just shown.';
+  String get oaRecoveryTypeBody => 'To confirm, type one of the recovery codes you were just shown.';
 
   @override
   String get oaRecoveryTypeLabel => 'One recovery code';
 
   @override
-  String get err_recovery_code_invalid =>
-      'That code does not match the recovery codes you were just shown';
+  String get err_recovery_code_invalid => 'That code does not match the recovery codes you were just shown';
 
   @override
-  String get err_totp_invalid =>
-      'That code is wrong. Enter the 6-digit code shown in your app';
+  String get err_totp_invalid => 'That code is wrong. Enter the 6-digit code shown in your app';
 
   @override
   String get err_totp_required => 'Enter your 6-digit code';
 
   @override
-  String get err_totp_reused =>
-      'That code was already used. Wait about 30 seconds for the next code';
+  String get err_totp_reused => 'That code was already used. Wait about 30 seconds for the next code';
 
   @override
-  String get err_owner_cannot_deactivate =>
-      'The owner account cannot be turned off. Hand the owner role to another admin first';
+  String get err_owner_cannot_deactivate => 'The owner account cannot be turned off. Hand the owner role to another admin first';
 
   @override
   String get pTabJobs => 'Jobs';
@@ -5171,8 +4913,7 @@ class TEn extends T {
   String get pIntroTitle => 'Jobs, schedule and payouts\nfor cleaning pros';
 
   @override
-  String get pIntroBody =>
-      'Work only where and when you want. Get paid weekly.';
+  String get pIntroBody => 'Work only where and when you want. Get paid weekly.';
 
   @override
   String get pOnbTitle => 'Tell us about you';
@@ -5196,8 +4937,7 @@ class TEn extends T {
   String get pPendingTitle => 'Your account is under review';
 
   @override
-  String get pPendingBody =>
-      'We\'ll notify you once approved. Meanwhile, add your payout account.';
+  String get pPendingBody => 'We\'ll notify you once approved. Meanwhile, add your payout account.';
 
   @override
   String get pSuspended => 'Your account is paused. Please contact operations.';
@@ -5302,8 +5042,7 @@ class TEn extends T {
   String get pClosed => 'Closed';
 
   @override
-  String get pPrivacyNote =>
-      'Exact address and customer details appear after you accept';
+  String get pPrivacyNote => 'Exact address and customer details appear after you accept';
 
   @override
   String get pAccept => 'Accept job';
@@ -5312,8 +5051,7 @@ class TEn extends T {
   String get pAcceptConfirm => 'Accept this job?';
 
   @override
-  String get pAcceptBody =>
-      'It goes on your schedule and the customer is notified. Cancelling within 2 days of the visit is restricted.';
+  String get pAcceptBody => 'It goes on your schedule and the customer is notified. Cancelling within 2 days of the visit is restricted.';
 
   @override
   String get pAccepted => 'Job accepted';
@@ -5380,8 +5118,7 @@ class TEn extends T {
   String get pNoSchedule => 'Nothing scheduled';
 
   @override
-  String get pCancelledBanner =>
-      'This job was cancelled and can\'t be completed.';
+  String get pCancelledBanner => 'This job was cancelled and can\'t be completed.';
 
   @override
   String pRescheduleBanner(String from, String to) {
@@ -5490,8 +5227,7 @@ class TEn extends T {
   String get pCheckInReasonTitle => 'Why there is no arrival record';
 
   @override
-  String get pCheckInReasonHint =>
-      'e.g. Could not tap arrival in the app (confirmed by phone)';
+  String get pCheckInReasonHint => 'e.g. Could not tap arrival in the app (confirmed by phone)';
 
   @override
   String get pCheck1 => 'All requested areas cleaned';
@@ -5660,19 +5396,16 @@ class TEn extends T {
   String get pNavigate => 'Directions';
 
   @override
-  String get pNavHint =>
-      'Opens the visit address in a map app. Without the app, the web map opens.';
+  String get pNavHint => 'Opens the visit address in a map app. Without the app, the web map opens.';
 
   @override
-  String get pOfflineSaved =>
-      'No signal. Saved, and it will send once you\'re back online.';
+  String get pOfflineSaved => 'No signal. Saved, and it will send once you\'re back online.';
 
   @override
   String get pPhotoRetry => 'Retry upload';
 
   @override
-  String get pPhotoWaiting =>
-      'Photos that didn\'t upload will send automatically once you\'re online.';
+  String get pPhotoWaiting => 'Photos that didn\'t upload will send automatically once you\'re online.';
 
   @override
   String pUploadedCount(String total, String done) {
@@ -5683,8 +5416,7 @@ class TEn extends T {
   String get payConfirmingTitle => 'Checking your payment';
 
   @override
-  String get payConfirmingBody =>
-      'Your payment went through to the card company and we\'re confirming it. Don\'t pay again. You can leave this screen; the booking shows up in your bookings once it\'s confirmed.';
+  String get payConfirmingBody => 'Your payment went through to the card company and we\'re confirming it. Don\'t pay again. You can leave this screen; the booking shows up in your bookings once it\'s confirmed.';
 
   @override
   String get apPgPickMethod => 'Choose a payment method';
@@ -5756,12 +5488,7 @@ class TEn extends T {
   String get poAccountTitle => 'Transfer details';
 
   @override
-  String poAccountBody(
-    String holder,
-    String bank,
-    String account,
-    String amount,
-  ) {
+  String poAccountBody(String holder, String bank, String account, String amount) {
     return 'Send $amount won to $holder · $bank · $account, then tap confirm.';
   }
 
@@ -5807,8 +5534,7 @@ class TEn extends T {
   String get poSellerTitle => 'Register as Toss seller';
 
   @override
-  String get poSellerHint =>
-      'Uses the partner\'s verified payout account. Enter business details only.';
+  String get poSellerHint => 'Uses the partner\'s verified payout account. Enter business details only.';
 
   @override
   String get poSellerIndividual => 'Individual';
@@ -5843,8 +5569,7 @@ class TEn extends T {
   String get poCheckToss => 'Check with Toss';
 
   @override
-  String get poCheckPending =>
-      'Toss\'s records don\'t show this payout. Check again in a few minutes, or look in the Toss dashboard yourself.';
+  String get poCheckPending => 'Toss\'s records don\'t show this payout. Check again in a few minutes, or look in the Toss dashboard yourself.';
 
   @override
   String get poNotSent => 'Confirm it was not sent';
@@ -5858,8 +5583,7 @@ class TEn extends T {
   }
 
   @override
-  String get poNotSentWarning =>
-      'If this is wrong, the partner may be paid twice.';
+  String get poNotSentWarning => 'If this is wrong, the partner may be paid twice.';
 
   @override
   String get poNotSentChecked => 'I checked the Toss dashboard myself';
@@ -5871,12 +5595,10 @@ class TEn extends T {
   String get poNotSentDone => 'Marked as failed. You can retry it now.';
 
   @override
-  String get cgPeakFixedScope =>
-      'Apply surcharge to fixed-price and subscription visits';
+  String get cgPeakFixedScope => 'Apply surcharge to fixed-price and subscription visits';
 
   @override
-  String get cgPeakFixedScopeHint =>
-      'When off, fixed-price and subscription visits are booked at the base price. Quotes always show the surcharge';
+  String get cgPeakFixedScopeHint => 'When off, fixed-price and subscription visits are booked at the base price. Quotes always show the surcharge';
 
   @override
   String get popularServices => 'Popular services';
@@ -5903,17 +5625,13 @@ class TEn extends T {
   String get oFlagChat => 'Chat';
 
   @override
-  String get oFlagAi => 'AI assistant';
-
-  @override
   String get oFlagPayments => 'Payments';
 
   @override
   String get oMaintenance => 'Maintenance mode';
 
   @override
-  String get oMaintenanceHint =>
-      'When on, customer and partner apps show a maintenance screen. The console keeps working.';
+  String get oMaintenanceHint => 'When on, customer and partner apps show a maintenance screen. The console keeps working.';
 
   @override
   String get oMaintenanceMessage => 'Maintenance message';
@@ -5922,8 +5640,7 @@ class TEn extends T {
   String get oClientErrors => 'App error reports';
 
   @override
-  String get oClientErrorsHint =>
-      'Recent errors reported by web, Windows and console. Personal data is masked automatically.';
+  String get oClientErrorsHint => 'Recent errors reported by web, Windows and console. Personal data is masked automatically.';
 
   @override
   String get oClientErrorsEmpty => 'No recent errors';
@@ -5932,12 +5649,10 @@ class TEn extends T {
   String get oHeartbeat => 'Uptime heartbeat';
 
   @override
-  String get oHeartbeatOn =>
-      'Connected. An outside service is notified while the server is up.';
+  String get oHeartbeatOn => 'Connected. An outside service is notified while the server is up.';
 
   @override
-  String get oHeartbeatOff =>
-      'Not set: ask your developer to connect the uptime heartbeat.';
+  String get oHeartbeatOff => 'Not set: ask your developer to connect the uptime heartbeat.';
 
   @override
   String get pvManage => 'Consent settings';
@@ -5958,12 +5673,10 @@ class TEn extends T {
   String get pvMarketing => 'Marketing messages';
 
   @override
-  String get pvMarketingHint =>
-      'Get coupon and event news by SMS, KakaoTalk and app push. You can turn this off any time.';
+  String get pvMarketingHint => 'Get coupon and event news by SMS, KakaoTalk and app push. You can turn this off any time.';
 
   @override
-  String get pvReconsent =>
-      'Our privacy policy changed. Please review and agree again.';
+  String get pvReconsent => 'Our privacy policy changed. Please review and agree again.';
 
   @override
   String get pvSaved => 'Consent settings saved';
@@ -5972,8 +5685,7 @@ class TEn extends T {
   String get pvExport => 'Download my data';
 
   @override
-  String get pvExportHint =>
-      'Shows everything we hold about you as JSON. You can copy it and keep it.';
+  String get pvExportHint => 'Shows everything we hold about you as JSON. You can copy it and keep it.';
 
   @override
   String get pvCopy => 'Copy';
@@ -5982,15 +5694,13 @@ class TEn extends T {
   String get pvCopied => 'Copied';
 
   @override
-  String get pvExportFailed =>
-      'Could not load your data. Please try again later.';
+  String get pvExportFailed => 'Could not load your data. Please try again later.';
 
   @override
   String get prqTitle => 'Account deletion and data requests';
 
   @override
-  String get prqIntro =>
-      'When a customer asks for a copy of their data or to delete their account, find them by phone number and handle it here. Every step is logged. Deletion cannot be undone.';
+  String get prqIntro => 'When a customer asks for a copy of their data or to delete their account, find them by phone number and handle it here. Every step is logged. Deletion cannot be undone.';
 
   @override
   String get prqPhone => 'Customer phone number';
@@ -6017,8 +5727,7 @@ class TEn extends T {
   String get prqDeleteAdminOnly => 'Only an admin can delete an account.';
 
   @override
-  String get prqDeleteAsk =>
-      'Type the customer\'s phone number again to confirm. Their name and contact details are erased and this cannot be undone. Bookings and payment records stay, as the law requires.';
+  String get prqDeleteAsk => 'Type the customer\'s phone number again to confirm. Their name and contact details are erased and this cannot be undone. Bookings and payment records stay, as the law requires.';
 
   @override
   String get prqPhoneAgain => 'Type the phone number again';
@@ -6030,8 +5739,7 @@ class TEn extends T {
   String get prqDeleteDone => 'The account was deleted.';
 
   @override
-  String get prqFailed =>
-      'This could not be completed. Please try again shortly.';
+  String get prqFailed => 'This could not be completed. Please try again shortly.';
 
   @override
   String get prqLog => 'Request log';
@@ -6064,8 +5772,7 @@ class TEn extends T {
   String get cPfTabProfile => 'Profile';
 
   @override
-  String get cPfChecklistHelp =>
-      'Every item must be ticked before the pro can be approved as active.';
+  String get cPfChecklistHelp => 'Every item must be ticked before the pro can be approved as active.';
 
   @override
   String get cPfItemIdentity => 'ID document checked';
@@ -6080,8 +5787,7 @@ class TEn extends T {
   String get cPfItemEmergency => 'Emergency contact confirmed';
 
   @override
-  String get cPfLegacyNote =>
-      'Approved before checklists existed, so nothing is recorded yet. Check the items and save.';
+  String get cPfLegacyNote => 'Approved before checklists existed, so nothing is recorded yet. Check the items and save.';
 
   @override
   String get cPfIncomplete => 'Tick every checklist item before approving.';
@@ -6117,8 +5823,7 @@ class TEn extends T {
   String get cPfEmergency => 'Emergency contact';
 
   @override
-  String get cPfEmergencyHelp =>
-      'Digits and hyphens only. Stored encrypted; every view is logged.';
+  String get cPfEmergencyHelp => 'Digits and hyphens only. Stored encrypted; every view is logged.';
 
   @override
   String get cPfHiredOn => 'Hire date';
@@ -6130,8 +5835,7 @@ class TEn extends T {
   String get cPfPayee => 'Resident or business registration number';
 
   @override
-  String get cPfPayeeHelp =>
-      'Used only for the 지급명세서 (payment statement). Stored encrypted. Enter it only after the partner consents. Every view is logged.';
+  String get cPfPayeeHelp => 'Used only for the 지급명세서 (payment statement). Stored encrypted. Enter it only after the partner consents. Every view is logged.';
 
   @override
   String cPfPayeeSaved(String masked) {
@@ -6145,35 +5849,28 @@ class TEn extends T {
   String get cPfPayeeRevealTitle => 'Identifier';
 
   @override
-  String get cPfPayeeRevealBody =>
-      'This view is logged. It cannot be shown again after you close this.';
+  String get cPfPayeeRevealBody => 'This view is logged. It cannot be shown again after you close this.';
 
   @override
-  String get err_invalid_payee_identifier =>
-      'Check the resident number (13 digits) or business number (10 digits).';
+  String get err_invalid_payee_identifier => 'Check the resident number (13 digits) or business number (10 digits).';
 
   @override
   String get cPfSaveProfile => 'Save profile';
 
   @override
-  String get err_checklist_incomplete =>
-      'Tick every checklist item before approving.';
+  String get err_checklist_incomplete => 'Tick every checklist item before approving.';
 
   @override
-  String get err_invalid_checklist =>
-      'Checklist data is out of date. Reload the screen.';
+  String get err_invalid_checklist => 'Checklist data is out of date. Reload the screen.';
 
   @override
-  String get err_invalid_emergency_contact =>
-      'Emergency contact: digits and hyphens only, 30 characters at most.';
+  String get err_invalid_emergency_contact => 'Emergency contact: digits and hyphens only, 30 characters at most.';
 
   @override
-  String get err_invalid_employment_type =>
-      'Pick an employment type from the list.';
+  String get err_invalid_employment_type => 'Pick an employment type from the list.';
 
   @override
-  String get err_invalid_photo =>
-      'Only photos uploaded here can be used. Upload the photo again.';
+  String get err_invalid_photo => 'Only photos uploaded here can be used. Upload the photo again.';
 
   @override
   String get err_invalid_bio => 'Keep the bio to 500 characters.';
@@ -6185,8 +5882,7 @@ class TEn extends T {
   String get pQualityNone => 'No score yet. It appears once you have jobs';
 
   @override
-  String get pQualityReadOnly =>
-      'Scores are recalculated regularly. This screen is read-only';
+  String get pQualityReadOnly => 'Scores are recalculated regularly. This screen is read-only';
 
   @override
   String get pQualityOk => 'Good standing';
@@ -6222,8 +5918,7 @@ class TEn extends T {
   String get pQualityTips => 'Tips to improve';
 
   @override
-  String get pTipImproveRating =>
-      'To raise ratings, check the finish carefully before you leave';
+  String get pTipImproveRating => 'To raise ratings, check the finish carefully before you leave';
 
   @override
   String get pTipCompleteAssigned => 'Finish the jobs you accept';
@@ -6238,20 +5933,16 @@ class TEn extends T {
   String get pTipReduceComplaints => 'Reduce complaints';
 
   @override
-  String get err_quality_paused =>
-      'This partner is paused for quality and cannot take jobs. Choose another partner.';
+  String get err_quality_paused => 'This partner is paused for quality and cannot take jobs. Choose another partner.';
 
   @override
-  String get err_training_required =>
-      'This partner has not finished required training. Choose a partner who has.';
+  String get err_training_required => 'This partner has not finished required training. Choose a partner who has.';
 
   @override
-  String get err_no_partner_available =>
-      'No partner is available for this job right now.';
+  String get err_no_partner_available => 'No partner is available for this job right now.';
 
   @override
-  String get err_reassign_closed =>
-      'This job can no longer be reassigned. Check its status.';
+  String get err_reassign_closed => 'This job can no longer be reassigned. Check its status.';
 
   @override
   String get cQualityScore => 'Quality score';
@@ -6356,8 +6047,7 @@ class TEn extends T {
   String get cRbNameEn => 'English name';
 
   @override
-  String get cRbShortName =>
-      'Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ deposit) and notification channel name, home screen label)';
+  String get cRbShortName => 'Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ deposit) and notification channel name, home screen label)';
 
   @override
   String get cRbTagline => 'Tagline';
@@ -6372,15 +6062,13 @@ class TEn extends T {
   String get cRbLetterMark => 'Make a letter logo';
 
   @override
-  String get cRbNoLogoWarn =>
-      'There is no logo, so the built-in mark shows. Upload a logo or make a letter logo from the first letter of the name.';
+  String get cRbNoLogoWarn => 'There is no logo, so the built-in mark shows. Upload a logo or make a letter logo from the first letter of the name.';
 
   @override
   String get cRbPreviewTitle => 'This is how it looks';
 
   @override
-  String get cRbPreviewBody =>
-      'Saving uploads these images and applies them on every screen at once.';
+  String get cRbPreviewBody => 'Saving uploads these images and applies them on every screen at once.';
 
   @override
   String get cRbSlotFavicon => 'Browser tab';
@@ -6403,22 +6091,19 @@ class TEn extends T {
   }
 
   @override
-  String get cRbDeriveFailed =>
-      'Could not make images from this logo. Try another PNG or JPG file.';
+  String get cRbDeriveFailed => 'Could not make images from this logo. Try another PNG or JPG file.';
 
   @override
   String get cRbAppliedTitle => 'Saved. This is where it shows';
 
   @override
-  String get cRbAppliedList =>
-      '· Right away: SMS, AlimTalk and payment names, search pages\n· Next time they open: website, legal pages, icons, share image, apps from older versions\n· On their next request: the web apps and apps from this version on (customer, partner, console)\n· After a store build: app name, icon, app IDs (Store app build card)\n· By hand: PG merchant name, Kakao channel name, store listings';
+  String get cRbAppliedList => '· Right away: SMS, AlimTalk and payment names, search pages\n· Next time they open: website, legal pages, icons, share image, apps from older versions\n· On their next request: the web apps and apps from this version on (customer, partner, console)\n· After a store build: app name, icon, app IDs (Store app build card)\n· By hand: PG merchant name, Kakao channel name, store listings';
 
   @override
   String get cRbStoreTitle => 'Store app build';
 
   @override
-  String get cRbStoreBody =>
-      'The app name, icon, app IDs and the Naver sign-in address change only with a new store build.';
+  String get cRbStoreBody => 'The app name, icon, app IDs and the Naver sign-in address change only with a new store build.';
 
   @override
   String get cRbStoreNone => 'Nothing has changed since the last build';
@@ -6464,15 +6149,13 @@ class TEn extends T {
   String get cRbStoreBuildTimeTitle => 'Changes only with a new build';
 
   @override
-  String get cRbStoreBuildTimeList =>
-      '· App IDs (a new ID is a new store app)\n· Home screen name, launcher icon, launch screen\n· Store listing text, screenshots, privacy URLs\n· Signing keys and Apple team\n· Firebase config files (same project as the console\'s FCM key)\n· Kakao, Naver and Google app keys\n· App link hosts (Naver sign-in)\n· The first server address (later moves are followed by the app)\n· The built-in brand shown on first open\n· Languages built into the app';
+  String get cRbStoreBuildTimeList => '· App IDs (a new ID is a new store app)\n· Home screen name, launcher icon, launch screen\n· Store listing text, screenshots, privacy URLs\n· Signing keys and Apple team\n· Firebase config files (same project as the console\'s FCM key)\n· Kakao, Naver and Google app keys\n· App link hosts (Naver sign-in)\n· The first server address (later moves are followed by the app)\n· The built-in brand shown on first open\n· Languages built into the app';
 
   @override
   String get cRbStoreOutsideTitle => 'Change by hand in other consoles';
 
   @override
-  String get cRbStoreOutsideList =>
-      '· Merchant name on card statements (PortOne, Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names';
+  String get cRbStoreOutsideList => '· Merchant name on card statements (PortOne, Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names';
 
   @override
   String get cRbDomainTitle => 'Domain';
@@ -6492,8 +6175,7 @@ class TEn extends T {
   String get cRbDomainNew => 'New domain (e.g. example.com)';
 
   @override
-  String get cRbDomainInvalid =>
-      'Not a domain name, or the same as the current one. Enter it without https://, like example.com. Enter a non-Latin domain in its xn-- form';
+  String get cRbDomainInvalid => 'Not a domain name, or the same as the current one. Enter it without https://, like example.com. Enter a non-Latin domain in its xn-- form';
 
   @override
   String get cRbDomainCheck => 'Check DNS';
@@ -6512,8 +6194,7 @@ class TEn extends T {
   }
 
   @override
-  String get cRbDomainDnsAaaa =>
-      'The AAAA record points elsewhere. Remove it or point it to this server.';
+  String get cRbDomainDnsAaaa => 'The AAAA record points elsewhere. Remove it or point it to this server.';
 
   @override
   String get cRbDomainDnsNone => 'none';
@@ -6522,15 +6203,13 @@ class TEn extends T {
   String get cRbDomainWhatTitle => 'What changes';
 
   @override
-  String get cRbDomainWhatList =>
-      '· The website and web apps move to the new domain\n· The service pauses for about 30 seconds\n· Installed apps keep working on the old address. Apps from the next store build on move by themselves on their next start\n· Outside services (payments, sign-in, search) need the new address. A list follows the move\n· The old address keeps answering until you retire it\n· On the web, people sign in again on the new address';
+  String get cRbDomainWhatList => '· The website and web apps move to the new domain\n· The service pauses for about 30 seconds\n· Installed apps keep working on the old address. Apps from the next store build on move by themselves on their next start\n· Outside services (payments, sign-in, search) need the new address. A list follows the move\n· The old address keeps answering until you retire it\n· On the web, people sign in again on the new address';
 
   @override
   String get cRbDomainApply => 'Change';
 
   @override
-  String get cRbDomainRunning =>
-      'Changing. The service pauses for about 30 seconds.';
+  String get cRbDomainRunning => 'Changing. The service pauses for about 30 seconds.';
 
   @override
   String cRbDomainDone(String domain) {
@@ -6556,8 +6235,7 @@ class TEn extends T {
   }
 
   @override
-  String get cRbDomainOldAgent =>
-      'The server agent is out of date. Re-run the install line once, then try again (in the cloud console\'s browser SSH, the command from install guide 00; your data stays).';
+  String get cRbDomainOldAgent => 'The server agent is out of date. Re-run the install line once, then try again (in the cloud console\'s browser SSH, the command from install guide 00; your data stays).';
 
   @override
   String get cRbDomainNoReason => 'no reason was given';
@@ -6576,8 +6254,7 @@ class TEn extends T {
   }
 
   @override
-  String get cRbRetireConfirm =>
-      'Store builds with the new address are out and the minimum version is raised';
+  String get cRbRetireConfirm => 'Store builds with the new address are out and the minimum version is raised';
 
   @override
   String get cRbRetired => 'Old address retired';
@@ -6586,12 +6263,10 @@ class TEn extends T {
   String get cRbApprovalTitle => 'Server approval code';
 
   @override
-  String get cRbApprovalBody =>
-      'Enter the 6 digits of the server approval entry in your authenticator. It is not your owner code.';
+  String get cRbApprovalBody => 'Enter the 6 digits of the server approval entry in your authenticator. It is not your owner code.';
 
   @override
-  String get cRbApprovalNoSummary =>
-      'Could not read the server\'s own job summary, or it names another domain. Do not approve.';
+  String get cRbApprovalNoSummary => 'Could not read the server\'s own job summary, or it names another domain. Do not approve.';
 
   @override
   String get cRbApprovalEnter => 'Enter approval code';
@@ -6600,77 +6275,61 @@ class TEn extends T {
   String get cRbChecklistTitle => 'After the move';
 
   @override
-  String get cRbChecklistHint =>
-      'Copy each value into its outside service, then tick it.';
+  String get cRbChecklistHint => 'Copy each value into its outside service, then tick it.';
 
   @override
   String get cRbCheck_portone_webhook => 'PortOne console → webhook URL';
 
   @override
-  String get cRbCheck_toss_payments_webhook =>
-      'Toss Payments developer center → webhook';
+  String get cRbCheck_toss_payments_webhook => 'Toss Payments developer center → webhook';
 
   @override
   String get cRbCheck_toss_payouts_webhook => 'Toss payouts webhook';
 
   @override
-  String get cRbCheck_pg_site_url =>
-      'Site URL in the PG contract (may be reviewed again)';
+  String get cRbCheck_pg_site_url => 'Site URL in the PG contract (may be reviewed again)';
 
   @override
-  String get cRbCheck_naver_callback =>
-      'Naver Developers → add Callback URL (keep the old one while old apps exist)';
+  String get cRbCheck_naver_callback => 'Naver Developers → add Callback URL (keep the old one while old apps exist)';
 
   @override
   String get cRbCheck_naver_service_url => 'Naver Developers → service URL';
 
   @override
-  String get cRbCheck_kakao_site_domain =>
-      'Kakao Developers → Platform → Web (if registered)';
+  String get cRbCheck_kakao_site_domain => 'Kakao Developers → Platform → Web (if registered)';
 
   @override
-  String get cRbCheck_google_consent =>
-      'Google Cloud consent screen: homepage and privacy links (if set)';
+  String get cRbCheck_google_consent => 'Google Cloud consent screen: homepage and privacy links (if set)';
 
   @override
-  String get cRbCheck_search_console =>
-      'Google Search Console: new property, token in Business profile';
+  String get cRbCheck_search_console => 'Google Search Console: new property, token in Business profile';
 
   @override
-  String get cRbCheck_naver_search_advisor =>
-      'Naver Search Advisor: new site, token in Business profile';
+  String get cRbCheck_naver_search_advisor => 'Naver Search Advisor: new site, token in Business profile';
 
   @override
-  String get cRbCheck_apple_notifications =>
-      'Apple Developer → Sign in with Apple → server-to-server notification URL (if set)';
+  String get cRbCheck_apple_notifications => 'Apple Developer → Sign in with Apple → server-to-server notification URL (if set)';
 
   @override
-  String get cRbCheck_app_store_urls =>
-      'App Store Connect: support, privacy and account deletion URLs';
+  String get cRbCheck_app_store_urls => 'App Store Connect: support, privacy and account deletion URLs';
 
   @override
-  String get cRbCheck_play_urls =>
-      'Play Console: privacy and account deletion URLs';
+  String get cRbCheck_play_urls => 'Play Console: privacy and account deletion URLs';
 
   @override
-  String get cRbCheck_ms_store_urls =>
-      'Microsoft Partner Center: privacy and account deletion URLs';
+  String get cRbCheck_ms_store_urls => 'Microsoft Partner Center: privacy and account deletion URLs';
 
   @override
-  String get cRbCheck_github_store_vars =>
-      'GitHub store environment variables, then a store build';
+  String get cRbCheck_github_store_vars => 'GitHub store environment variables, then a store build';
 
   @override
-  String get cRbCheck_alimtalk_links =>
-      'AlimTalk templates with web link buttons (need approval again)';
+  String get cRbCheck_alimtalk_links => 'AlimTalk templates with web link buttons (need approval again)';
 
   @override
-  String get cRbCheck_dns_keep_old =>
-      'Keep the old A/AAAA records until retiring; add www.<new>';
+  String get cRbCheck_dns_keep_old => 'Keep the old A/AAAA records until retiring; add www.<new>';
 
   @override
-  String get cRbCheck_version_floor =>
-      'After the new store builds are live: raise the minimum app version in Business profile';
+  String get cRbCheck_version_floor => 'After the new store builds are live: raise the minimum app version in Business profile';
 
   @override
   String cRbServerMoved(String base) {
@@ -6717,8 +6376,7 @@ class TEn extends T {
   String get cRbRestart => 'Restart the service';
 
   @override
-  String get cRbRestartConfirm =>
-      'Restart the service? It drops for about a minute.';
+  String get cRbRestartConfirm => 'Restart the service? It drops for about a minute.';
 
   @override
   String get cRbSkipUpdate => 'Skip the next automatic update';
@@ -6730,12 +6388,10 @@ class TEn extends T {
   String get cRbHeartbeatUrl => 'Heartbeat URL (https://...)';
 
   @override
-  String get cRbHeartbeatInvalid =>
-      'Enter an address that starts with https:// and has no =';
+  String get cRbHeartbeatInvalid => 'Enter an address that starts with https:// and has no =';
 
   @override
-  String get cRbHeartbeatOff =>
-      'Not set: paste the heartbeat URL from your uptime service and save.';
+  String get cRbHeartbeatOff => 'Not set: paste the heartbeat URL from your uptime service and save.';
 
   @override
   String get cRbKindStatusRefresh => 'Status refresh';
@@ -6777,8 +6433,7 @@ class TEn extends T {
   String get cRbEnrollTitle => 'Server approval code';
 
   @override
-  String get cRbEnrollBody =>
-      'Big jobs such as a domain change need this second code, checked by the server itself. Add it to your authenticator once.';
+  String get cRbEnrollBody => 'Big jobs such as a domain change need this second code, checked by the server itself. Add it to your authenticator once.';
 
   @override
   String get cRbEnrollStart => 'Set up';
@@ -6793,8 +6448,7 @@ class TEn extends T {
   String get cRbEnrollUri => 'Authenticator link';
 
   @override
-  String get cRbEnrollDone =>
-      'Once it is in your authenticator you are done. It cannot be shown again after you leave.';
+  String get cRbEnrollDone => 'Once it is in your authenticator you are done. It cannot be shown again after you leave.';
 
   @override
   String cRbEnrollFailed(String reason) {
@@ -6805,8 +6459,7 @@ class TEn extends T {
   String get cRbPayoutSwitch => 'Turn on Toss payouts';
 
   @override
-  String get cRbPayoutSwitchHint =>
-      'When on, settlements go to partners\' accounts through Toss payouts. Each change needs your owner code.';
+  String get cRbPayoutSwitchHint => 'When on, settlements go to partners\' accounts through Toss payouts. Each change needs your owner code.';
 
   @override
   String get cRbPayoutOn => 'Toss payouts turned on';
@@ -6815,38 +6468,19 @@ class TEn extends T {
   String get cRbPayoutOff => 'Toss payouts turned off';
 
   @override
-  String get cRbHoursTitle => 'Business hours';
-
-  @override
-  String get cRbHoursHint =>
-      'Used when the AI chat tells customers you are closed.';
-
-  @override
-  String get cRbHoursOpen => 'Opens (HH:MM)';
-
-  @override
-  String get cRbHoursClose => 'Closes (HH:MM)';
-
-  @override
-  String get cRbHoursInvalid =>
-      'Pick at least one day, and a closing time after the opening time.';
-
-  @override
   String get cRbAndroidPackages => 'Android package names (one per line)';
 
   @override
   String get cRbIosBundles => 'iOS bundle IDs (one per line)';
 
   @override
-  String get cRbAppIdsHint =>
-      'Leave empty for the built-in app IDs. If you change them, use the same values in the store build, and register the new IDs in Settings > Apple login (bundle IDs) and in the Kakao, Naver and Google consoles (package and bundle IDs, key hash). Otherwise those sign-ins are refused.';
+  String get cRbAppIdsHint => 'Leave empty for the built-in app IDs. If you change them, use the same values in the store build, and register the new IDs in Settings > Apple login (bundle IDs) and in the Kakao, Naver and Google consoles (package and bundle IDs, key hash). Otherwise those sign-ins are refused.';
 
   @override
   String get rnwTitle => 'Renewal calendar';
 
   @override
-  String get rnwIntro =>
-      'Record renewal dates for domains, hosting, store and SMS accounts. A text goes to your phone 30 and 7 days before each date.';
+  String get rnwIntro => 'Record renewal dates for domains, hosting, store and SMS accounts. A text goes to your phone 30 and 7 days before each date.';
 
   @override
   String get rnwAdd => 'Add a renewal';
@@ -6855,8 +6489,7 @@ class TEn extends T {
   String get rnwEmpty => 'No renewal items yet.';
 
   @override
-  String get rnwLoadFailed =>
-      'The list could not be loaded. Please try again shortly.';
+  String get rnwLoadFailed => 'The list could not be loaded. Please try again shortly.';
 
   @override
   String get rnwName => 'Name (for example myshop.co.kr)';
@@ -6901,8 +6534,7 @@ class TEn extends T {
   String get rnwKindKeysTest => 'Secret key copy check';
 
   @override
-  String get rnwKeysNote =>
-      'Due one year after the last successful upload test. The date is set automatically.';
+  String get rnwKeysNote => 'Due one year after the last successful upload test. The date is set automatically.';
 
   @override
   String rnwDaysLeft(String n) {
@@ -6916,8 +6548,7 @@ class TEn extends T {
   String get rnwOverdue => 'Overdue';
 
   @override
-  String get rnwSmsNote =>
-      'A text goes out 30 and 7 days before the date. Changing the date starts the reminders again for the new date.';
+  String get rnwSmsNote => 'A text goes out 30 and 7 days before the date. Changing the date starts the reminders again for the new date.';
 
   @override
   String get rnwEdit => 'Edit';
@@ -6926,8 +6557,7 @@ class TEn extends T {
   String get rnwDelete => 'Delete';
 
   @override
-  String get rnwDeleteAsk =>
-      'This removes the item from the list. Its texts stop too.';
+  String get rnwDeleteAsk => 'This removes the item from the list. Its texts stop too.';
 
   @override
   String get rnwSave => 'Save';
@@ -6942,12 +6572,10 @@ class TEn extends T {
   String get rnwDeleted => 'Deleted.';
 
   @override
-  String get rnwFailed =>
-      'This could not be saved. Check the entries and try again.';
+  String get rnwFailed => 'This could not be saved. Check the entries and try again.';
 
   @override
-  String get cSetupColorContrast =>
-      'White text on this colour is hard to read, so the apps will not use it. Choose a darker colour.';
+  String get cSetupColorContrast => 'White text on this colour is hard to read, so the apps will not use it. Choose a darker colour.';
 
   @override
   String get safetyEmergency => 'Emergency contacts';
@@ -7068,11 +6696,13 @@ class TEn extends T {
   String get err_schedule_overlap => 'You already have a job at this time';
 
   @override
+  String get servicePhotoSlot => 'Service photo goes here';
+
+  @override
   String get rulesTab => 'Operating rules';
 
   @override
-  String get rulesIntro =>
-      'Changes apply right away or after a server restart. Reset a value to go back to its original setting.';
+  String get rulesIntro => 'Changes apply right away or after a server restart. Reset a value to go back to its original setting.';
 
   @override
   String get rulesGroupBusiness => 'Business limits';
@@ -7153,14 +6783,10 @@ class TEn extends T {
   String get ruleNoshowGraceMinutes => 'No-show grace period (minutes)';
 
   @override
-  String get ruleAiChatRetentionDays => 'AI chat retention (days)';
-
-  @override
   String get ruleUploadOrphanDays => 'Delete unlinked photos after (days)';
 
   @override
-  String get ruleReconcileIntervalSecs =>
-      'Payment reconciliation interval (seconds)';
+  String get ruleReconcileIntervalSecs => 'Payment reconciliation interval (seconds)';
 
   @override
   String get ruleFreqCapPerWeek => 'Ads per customer per week';
@@ -7175,8 +6801,7 @@ class TEn extends T {
   String get ruleQualityOnTimeGraceMin => 'On-time grace period (minutes)';
 
   @override
-  String get ruleTrainingGateEnabled =>
-      'Block job acceptance until partner training is complete';
+  String get ruleTrainingGateEnabled => 'Block job acceptance until partner training is complete';
 
   @override
   String get ruleBackupStaleHours => 'Backup overdue after (hours)';
@@ -7191,16 +6816,13 @@ class TEn extends T {
   String get ruleDiskWarnPct => 'Disk free space yellow below (%)';
 
   @override
-  String get ruleUnassignedAlertHours =>
-      'Alert when a booking has no pro for (hours)';
+  String get ruleUnassignedAlertHours => 'Alert when a booking has no pro for (hours)';
 
   @override
-  String get ruleSameDayCancelAlertPct =>
-      'Same-day cancel rate alert above (%)';
+  String get ruleSameDayCancelAlertPct => 'Same-day cancel rate alert above (%)';
 
   @override
-  String get ruleTaxDeadlineRemindDays =>
-      'VAT reminder days before the filing day';
+  String get ruleTaxDeadlineRemindDays => 'VAT reminder days before the filing day';
 
   @override
   String get ruleMaintenanceOn => 'Maintenance mode (blocks new bookings)';
@@ -7215,24 +6837,19 @@ class TEn extends T {
   String get rulesMaxLength => 'Maximum characters';
 
   @override
-  String get rulesDeleteWarning =>
-      'A shorter period deletes older records at the next cleanup. Deleted records cannot be restored.';
+  String get rulesDeleteWarning => 'A shorter period deletes older records at the next cleanup. Deleted records cannot be restored.';
 
   @override
-  String get rulesNoshowWarning =>
-      'Changing the no-show grace period changes when a partner is marked as a no-show.';
+  String get rulesNoshowWarning => 'Changing the no-show grace period changes when a partner is marked as a no-show.';
 
   @override
-  String get err_tighten_only =>
-      'This value is past the default limit. It can only be changed toward the default.';
+  String get err_tighten_only => 'This value is past the default limit. It can only be changed toward the default.';
 
   @override
-  String get err_threshold_order =>
-      'The yellow and red limits are in the wrong order. Check both values.';
+  String get err_threshold_order => 'The yellow and red limits are in the wrong order. Check both values.';
 
   @override
-  String get err_read_only_setting =>
-      'This value cannot be changed here. Ask the developer.';
+  String get err_read_only_setting => 'This value cannot be changed here. Ask the developer.';
 
   @override
   String get cSetup => 'Setup';
@@ -7270,8 +6887,7 @@ class TEn extends T {
   String get cSetupLogo => 'Upload logo';
 
   @override
-  String get cSetupCompany =>
-      'Company details (shown in app and website footer)';
+  String get cSetupCompany => 'Company details (shown in app and website footer)';
 
   @override
   String get cSetupLegalName => 'Legal name';
@@ -7292,8 +6908,7 @@ class TEn extends T {
   String get cSetupPrivacyOfficer => 'Privacy officer';
 
   @override
-  String get cSetupStoreLinks =>
-      'Store links (the website buttons turn on once filled)';
+  String get cSetupStoreLinks => 'Store links (the website buttons turn on once filled)';
 
   @override
   String get cSetupCustomerApp => 'Customer app';
@@ -7305,19 +6920,16 @@ class TEn extends T {
   String get cSetupPayMethods => 'Payment methods';
 
   @override
-  String get cSetupPayMethodsHint =>
-      'Turn the methods customers see on or off. Applies instantly.';
+  String get cSetupPayMethodsHint => 'Turn the methods customers see on or off. Applies instantly.';
 
   @override
-  String get cPayMethodNoKey =>
-      'This payment channel is not connected yet, so customers can\'t see it. Ask whoever manages your setup.';
+  String get cPayMethodNoKey => 'This payment channel is not connected yet, so customers can\'t see it. Ask whoever manages your setup.';
 
   @override
   String get cReviewTitle => 'Store review demo account';
 
   @override
-  String get cReviewHint =>
-      'Reviewers can\'t receive Korean SMS. Put this number and 6-digit code in the review notes. It switches off automatically.';
+  String get cReviewHint => 'Reviewers can\'t receive Korean SMS. Put this number and 6-digit code in the review notes. It switches off automatically.';
 
   @override
   String get cReviewPhone => 'Demo phone number';
@@ -7334,24 +6946,19 @@ class TEn extends T {
   String get cReviewEnable => 'Turn on (14 days)';
 
   @override
-  String get cReviewPhoneInUse =>
-      'A customer, partner or staff member already uses this number. Enter a number nobody uses.';
+  String get cReviewPhoneInUse => 'A customer, partner or staff member already uses this number. Enter a number nobody uses.';
 
   @override
-  String get pDeleteAccountBody =>
-      'Your team and personal data will be erased. This can\'t be undone. Finish assigned jobs and pending payouts first.';
+  String get pDeleteAccountBody => 'Your team and personal data will be erased. This can\'t be undone. Finish assigned jobs and pending payouts first.';
 
   @override
-  String get err_has_active_jobs =>
-      'You still have assigned jobs. Finish them or ask support to reassign.';
+  String get err_has_active_jobs => 'You still have assigned jobs. Finish them or ask support to reassign.';
 
   @override
-  String get err_pending_payouts =>
-      'A payout is still pending. You can delete the account after it is paid.';
+  String get err_pending_payouts => 'A payout is still pending. You can delete the account after it is paid.';
 
   @override
-  String get err_phone_required =>
-      'Verify your phone number before taking jobs.';
+  String get err_phone_required => 'Verify your phone number before taking jobs.';
 
   @override
   String get nAlerts => 'Alerts';
@@ -7371,8 +6978,7 @@ class TEn extends T {
   String get mMyJobs => 'My jobs';
 
   @override
-  String get mNoJobs =>
-      'No jobs assigned yet. Jobs your team lead assigns show up here.';
+  String get mNoJobs => 'No jobs assigned yet. Jobs your team lead assigns show up here.';
 
   @override
   String mTeam(String team) {
@@ -7425,12 +7031,10 @@ class TEn extends T {
   String get cSetupCheckInApp => 'Saved · confirm by signing in from the app';
 
   @override
-  String get cSetupInvalidKey =>
-      'The key was rejected. Check the value you copied';
+  String get cSetupInvalidKey => 'The key was rejected. Check the value you copied';
 
   @override
-  String get cSetupUnreachable =>
-      'Could not reach the service. Try again shortly';
+  String get cSetupUnreachable => 'Could not reach the service. Try again shortly';
 
   @override
   String get cSetupKeepValue => 'Saved (type only to replace)';
@@ -7454,8 +7058,7 @@ class TEn extends T {
   String get cSetupWebhook => 'Webhook URL (paste into the PortOne console)';
 
   @override
-  String get cSetupTossWebhook =>
-      'Webhook URL (paste into the Toss Payments developer center)';
+  String get cSetupTossWebhook => 'Webhook URL (paste into the Toss Payments developer center)';
 
   @override
   String get cCopied => 'Copied';
@@ -7464,8 +7067,7 @@ class TEn extends T {
   String get cCopy => 'Copy';
 
   @override
-  String get cSetupLocked =>
-      'This card is locked. The owner must unlock it to change it';
+  String get cSetupLocked => 'This card is locked. The owner must unlock it to change it';
 
   @override
   String get cSetupLockedBadge => 'Locked';
@@ -7474,8 +7076,7 @@ class TEn extends T {
   String get cSetupUnlock => 'Unlock (owner code)';
 
   @override
-  String get cSetupDevMode =>
-      'Test mode: no real payments or messages are sent';
+  String get cSetupDevMode => 'Test mode: no real payments or messages are sent';
 
   @override
   String get cSetupOptional => 'Optional';
@@ -7490,8 +7091,7 @@ class TEn extends T {
   String get cOwnerCodeTitle => 'Owner authenticator code';
 
   @override
-  String get cOwnerCodeBody =>
-      'To change this setting, enter the 6-digit code from your authenticator app.';
+  String get cOwnerCodeBody => 'To change this setting, enter the 6-digit code from your authenticator app.';
 
   @override
   String get cOwnerCodeField => '6-digit code';
@@ -7500,12 +7100,10 @@ class TEn extends T {
   String get cOwnerCodeConfirm => 'Confirm';
 
   @override
-  String get cOwnerCodeWrong =>
-      'That code is not right. Enter the code your app shows now';
+  String get cOwnerCodeWrong => 'That code is not right. Enter the code your app shows now';
 
   @override
-  String get cOwnerCodeLocked =>
-      'Too many wrong codes. Try again in a few minutes';
+  String get cOwnerCodeLocked => 'Too many wrong codes. Try again in a few minutes';
 
   @override
   String get cIntPortone => 'Payments (PortOne)';
@@ -7532,8 +7130,7 @@ class TEn extends T {
   String get cFirstRunTitle => 'Welcome! Create the owner account';
 
   @override
-  String get cFirstRunBody =>
-      'Enter the 12-character setup code shown during installation. This account manages every setting.';
+  String get cFirstRunBody => 'Enter the 12-character setup code shown during installation. This account manages every setting.';
 
   @override
   String get cFirstRunCode => 'Setup code';
@@ -7548,8 +7145,7 @@ class TEn extends T {
   String get cWrongSetupCode => 'That setup code is not right';
 
   @override
-  String get cSetupCodeExpired =>
-      'This setup code expired (valid for 7 days). Ask your developer or installer for a new code';
+  String get cSetupCodeExpired => 'This setup code expired (valid for 7 days). Ask your developer or installer for a new code';
 
   @override
   String get cWeakPassword => 'Password needs at least 12 characters';
@@ -7558,8 +7154,7 @@ class TEn extends T {
   String get cInvalidValue => 'Please check the highlighted value';
 
   @override
-  String get cSetupNothingSaved =>
-      'Nothing is saved yet. Save first, then unlock';
+  String get cSetupNothingSaved => 'Nothing is saved yet. Save first, then unlock';
 
   @override
   String cSetupUnlockLeft(String minutes) {
@@ -7570,43 +7165,34 @@ class TEn extends T {
   String get cSetupTestApiKey => 'Check API key';
 
   @override
-  String get cSetupNeedsKey =>
-      'Needs a PortOne channel key or Toss Payments with Active on';
+  String get cSetupNeedsKey => 'Needs a PortOne channel key or Toss Payments with Active on';
 
   @override
   String get cSetupOtherMethods => 'Other payment methods';
 
   @override
-  String get cSlotHintCard =>
-      'Copy the card payment channel key from the channel list in the PortOne console';
+  String get cSlotHintCard => 'Copy the card payment channel key from the channel list in the PortOne console';
 
   @override
-  String get cSlotHintBilling =>
-      'Channel key for recurring billing. Left blank, the card channel key is used';
+  String get cSlotHintBilling => 'Channel key for recurring billing. Left blank, the card channel key is used';
 
   @override
-  String get cSlotHintIdentity =>
-      'Identity verification channel key, used for identity sign-in';
+  String get cSlotHintIdentity => 'Identity verification channel key, used for identity sign-in';
 
   @override
-  String get cSlotHintCashReceipt =>
-      'Cash receipt channel key. Used on the server only, never sent to the customer app';
+  String get cSlotHintCashReceipt => 'Cash receipt channel key. Used on the server only, never sent to the customer app';
 
   @override
-  String get cSlotHintMethod =>
-      'Copy this payment method\'s channel key from the PortOne console';
+  String get cSlotHintMethod => 'Copy this payment method\'s channel key from the PortOne console';
 
   @override
-  String get sgConsentHint =>
-      'Agree to the required items to get a verification code.';
+  String get sgConsentHint => 'Agree to the required items to get a verification code.';
 
   @override
-  String get err_required_consent =>
-      'Please agree to all required terms to sign up';
+  String get err_required_consent => 'Please agree to all required terms to sign up';
 
   @override
-  String get sgOverseasNote =>
-      'This consent is needed to sign up. Without it you cannot sign up. AI chat sends the sentences you type, with the chat context, to Anthropic, PBC (USA), which writes the AI replies. After signing up you can withdraw it in Consent settings, but then push notifications and the AI chat stop.';
+  String get sgOverseasNote => 'Optional. With it, booking and chat alerts reach you as app push notifications, delivered through Firebase Cloud Messaging by Google LLC (USA). You can sign up without it and still see alerts inside the app. You can change it any time in Consent settings.';
 
   @override
   String get cStaffInvite => 'Invite staff';
@@ -7615,15 +7201,13 @@ class TEn extends T {
   String get cStaffInviteTitle => 'Invite a staff member';
 
   @override
-  String get cStaffInviteBody =>
-      'We text a sign-in code to the staff member\'s phone. They set a password with it within 24 hours.';
+  String get cStaffInviteBody => 'We text a sign-in code to the staff member\'s phone. They set a password with it within 24 hours.';
 
   @override
   String get cStaffPhone => 'Mobile number';
 
   @override
-  String get cStaffPhoneNeeded =>
-      'This staff member has no phone number. Enter one to save it and send the code.';
+  String get cStaffPhoneNeeded => 'This staff member has no phone number. Enter one to save it and send the code.';
 
   @override
   String get cStaffChannel => 'How to send the code';
@@ -7638,12 +7222,10 @@ class TEn extends T {
   String get cStaffCodeTitle => 'Sign-in code';
 
   @override
-  String get cStaffCodeBody =>
-      'Give this code to the staff member. It works once, for 24 hours. You cannot see it again after closing.';
+  String get cStaffCodeBody => 'Give this code to the staff member. It works once, for 24 hours. You cannot see it again after closing.';
 
   @override
-  String get cStaffSentSms =>
-      'Text sent. The staff member must enter it within 24 hours.';
+  String get cStaffSentSms => 'Text sent. The staff member must enter it within 24 hours.';
 
   @override
   String get cStaffInvited => 'Invitation sent';
@@ -7685,8 +7267,7 @@ class TEn extends T {
   String get cMfaEnrolTitle => 'Set up two-step sign-in';
 
   @override
-  String get cMfaEnrolBody =>
-      'Admins need an authenticator app. Add this key to Google Authenticator, 1Password or similar, then enter the 6-digit code it shows.';
+  String get cMfaEnrolBody => 'Admins need an authenticator app. Add this key to Google Authenticator, 1Password or similar, then enter the 6-digit code it shows.';
 
   @override
   String get cMfaSecret => 'Setup key';
@@ -7707,51 +7288,43 @@ class TEn extends T {
   String get cMfaCodesTitle => 'Save your recovery codes';
 
   @override
-  String get cMfaCodesBody =>
-      'If you lose your authenticator, each code signs you in once. They are shown only now.';
+  String get cMfaCodesBody => 'If you lose your authenticator, each code signs you in once. They are shown only now.';
 
   @override
   String get cMfaDownload => 'Download';
 
   @override
-  String get cMfaSaveFailed =>
-      'This device cannot save the file here. Copy the codes and keep them safe.';
+  String get cMfaSaveFailed => 'This device cannot save the file here. Copy the codes and keep them safe.';
 
   @override
   String get cMfaContinue => 'Continue to the console';
 
   @override
-  String get cMfaInvalid =>
-      'That code does not match. Check that your phone\'s clock is right, then try again.';
+  String get cMfaInvalid => 'That code does not match. Check that your phone\'s clock is right, then try again.';
 
   @override
-  String get cMfaExpired =>
-      'Sign-in expired. Start again from the password step.';
+  String get cMfaExpired => 'Sign-in expired. Start again from the password step.';
 
   @override
-  String get cMfaLocked =>
-      'Too many attempts. Wait a few minutes and try again.';
+  String get cMfaLocked => 'Too many attempts. Wait a few minutes and try again.';
 
   @override
   String get cStaffReset => 'Reset password';
 
   @override
-  String get cStaffResetConfirm =>
-      'Reset this staff member\'s password? They will be signed out everywhere.';
+  String get cStaffResetConfirm => 'Reset this staff member\'s password? They will be signed out everywhere.';
 
   @override
   String get cStaffResetTitle => 'Reset code';
 
   @override
-  String get cStaffResetBody =>
-      'This code works once, for 24 hours. Once the staff member sets a password, they are signed out everywhere.';
+  String get cStaffResetBody => 'This code works once, for 24 hours. Once the staff member sets a password, they are signed out everywhere.';
 
   @override
   String get cStepUpTitle => 'Confirm with your authenticator';
 
   @override
-  String get cStepUpBody =>
-      'This action needs a 6-digit code from your authenticator app. Once confirmed, it stays unlocked for 5 minutes.';
+  String get cStepUpBody => 'This action needs a 6-digit code from your authenticator app. Once confirmed, it stays unlocked for 5 minutes.';
 
   @override
   String get cStepUpConfirm => 'Confirm and continue';
@@ -7760,8 +7333,7 @@ class TEn extends T {
   String get cStepUpCancel => 'Cancel';
 
   @override
-  String get err_stepup_required =>
-      'This action needs a fresh authenticator code. Confirm it, then try again.';
+  String get err_stepup_required => 'This action needs a fresh authenticator code. Confirm it, then try again.';
 
   @override
   String get subTitle => 'Regular cleaning';
@@ -7793,8 +7365,7 @@ class TEn extends T {
   }
 
   @override
-  String get subChargeNote =>
-      'Each visit is charged the day before, to your saved card';
+  String get subChargeNote => 'Each visit is charged the day before, to your saved card';
 
   @override
   String get subCreate => 'Subscribe';
@@ -7832,8 +7403,7 @@ class TEn extends T {
   String get subCancelSub => 'Cancel subscription';
 
   @override
-  String get subCancelConfirm =>
-      'Future visits will be cancelled. Booked visits need separate cancellation, and fees may apply.';
+  String get subCancelConfirm => 'Future visits will be cancelled. Booked visits need separate cancellation, and fees may apply.';
 
   @override
   String get subSkip => 'Skip this visit';
@@ -7845,8 +7415,7 @@ class TEn extends T {
   String get subVisitLocked => 'Visits can\'t change from the day before';
 
   @override
-  String get subPausedPayment =>
-      'Paused after repeated payment failures. Change your card, then resume.';
+  String get subPausedPayment => 'Paused after repeated payment failures. Change your card, then resume.';
 
   @override
   String get subStatePlanned => 'Planned';
@@ -7911,12 +7480,10 @@ class TEn extends T {
   String get tReExportTitle => 'Export again';
 
   @override
-  String get tReExportConfirm =>
-      'Downloads the already exported tax invoice requests again. Use only if the file was lost or damaged.';
+  String get tReExportConfirm => 'Downloads the already exported tax invoice requests again. Use only if the file was lost or damaged.';
 
   @override
-  String get tTaxLayoutNote =>
-      'Check the columns against the 홈택스 template before uploading. Layout not yet verified.';
+  String get tTaxLayoutNote => 'Check the columns against the 홈택스 template before uploading. Layout not yet verified.';
 
   @override
   String get tCashReceipts => 'Cash receipts';
@@ -8029,8 +7596,7 @@ class TEn extends T {
   }
 
   @override
-  String get cSetupGatewayNone =>
-      'No gateway takes payments right now. Set up PortOne or Toss Payments, or turn Toss Payments\' Active on.';
+  String get cSetupGatewayNone => 'No gateway takes payments right now. Set up PortOne or Toss Payments, or turn Toss Payments\' Active on.';
 
   @override
   String cPayMethodGateway(String name) {
@@ -8041,24 +7607,19 @@ class TEn extends T {
   String get cSetupGatewayTestKeys => '(test keys: no real money moves)';
 
   @override
-  String get cSetupBillingInvalidKey =>
-      'The billing keys were rejected. Check the billing MID\'s keys';
+  String get cSetupBillingInvalidKey => 'The billing keys were rejected. Check the billing MID\'s keys';
 
   @override
-  String get err_invalid_client_key =>
-      'The client key starts with test_ck_ or live_ck_.';
+  String get err_invalid_client_key => 'The client key starts with test_ck_ or live_ck_.';
 
   @override
-  String get err_gateway_in_use =>
-      'This gateway still has payments in progress, saved cards or refunds, so it can\'t be disconnected. To stop new payments only, turn Toss Payments\' Active off, or clear PortOne\'s channel key slots.';
+  String get err_gateway_in_use => 'This gateway still has payments in progress, saved cards or refunds, so it can\'t be disconnected. To stop new payments only, turn Toss Payments\' Active off, or clear PortOne\'s channel key slots.';
 
   @override
-  String get err_key_mode_mismatch =>
-      'Test and live keys can\'t be mixed. Use keys of one kind.';
+  String get err_key_mode_mismatch => 'Test and live keys can\'t be mixed. Use keys of one kind.';
 
   @override
-  String get reviewRuleLine =>
-      'No insults, personal information, fake or promotional content. Reported reviews are hidden.';
+  String get reviewRuleLine => 'No insults, personal information, fake or promotional content. Reported reviews are hidden.';
 
   @override
   String get reportAction => 'Report';
@@ -8094,8 +7655,7 @@ class TEn extends T {
   String get reportFailed => 'Couldn\'t send the report. Try again.';
 
   @override
-  String get reviewBlocked =>
-      'Reviews are disabled for this account. Contact support.';
+  String get reviewBlocked => 'Reviews are disabled for this account. Contact support.';
 
   @override
   String get modTitle => 'Review reports';
@@ -8147,15 +7707,13 @@ class TEn extends T {
   String get uUpdateRequiredTitle => 'An update is required';
 
   @override
-  String get uUpdateRequiredBody =>
-      'This version is no longer supported. Please update from the store.';
+  String get uUpdateRequiredBody => 'This version is no longer supported. Please update from the store.';
 
   @override
   String get uUpdateStore => 'Update in the store';
 
   @override
-  String get uUpdateStoreMissing =>
-      'The update link is not ready yet. Please try again later.';
+  String get uUpdateStoreMissing => 'The update link is not ready yet. Please try again later.';
 
   @override
   String uCurrentVersion(String version) {
@@ -8166,8 +7724,7 @@ class TEn extends T {
   String get uAppVersionTitle => 'App versions';
 
   @override
-  String get uAppVersionHint =>
-      'Apps below the minimum stop on an update screen. Apps below the latest version see a banner. Format: 1.2.0';
+  String get uAppVersionHint => 'Apps below the minimum stop on an update screen. Apps below the latest version see a banner. Format: 1.2.0';
 
   @override
   String get uMinVersion => 'Minimum version';
@@ -8270,8 +7827,7 @@ class TEn extends T {
   String get receiptCopied => 'Receipt copied';
 
   @override
-  String get receiptNote =>
-      'Proof of payment only. For a tax invoice, request one from the booking details.';
+  String get receiptNote => 'Proof of payment only. For a tax invoice, request one from the booking details.';
 
   @override
   String get checkoutPointsUse => 'Use points';
@@ -8282,8 +7838,7 @@ class TEn extends T {
   }
 
   @override
-  String get checkoutPointsNeedsWindow =>
-      'Points can be used when you pay in the payment window';
+  String get checkoutPointsNeedsWindow => 'Points can be used when you pay in the payment window';
 
   @override
   String get pointsLedgerTitle => 'Points ledger';
@@ -8301,16 +7856,13 @@ class TEn extends T {
   String get pointsAdjustDone => 'Points adjusted';
 
   @override
-  String get err_points_insufficient =>
-      'You don\'t have enough points. Lower the points to use.';
+  String get err_points_insufficient => 'You don\'t have enough points. Lower the points to use.';
 
   @override
-  String get err_points_over_cap =>
-      'That is more points than this payment allows.';
+  String get err_points_over_cap => 'That is more points than this payment allows.';
 
   @override
-  String get err_points_cover_total =>
-      'Points can\'t cover the whole amount. Use a little less.';
+  String get err_points_cover_total => 'Points can\'t cover the whole amount. Use a little less.';
 
   @override
   String get webBookNow => 'Book on the web';
@@ -8319,8 +7871,7 @@ class TEn extends T {
   String get webBookSub => 'Book without installing the app';
 
   @override
-  String get apPgBrowserNote =>
-      'Complete the payment in your browser, then come back here and tap the button below.';
+  String get apPgBrowserNote => 'Complete the payment in your browser, then come back here and tap the button below.';
 
   @override
   String get apPgBrowserDone => 'I finished paying';

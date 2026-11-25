@@ -32,7 +32,7 @@ const BUSINESS_KEY: &str = "business";
 const MAINTENANCE_ON: &str = "maintenance_on";
 const MAINTENANCE_MESSAGE: &str = "maintenance_message";
 /// Features the apps can hide. Missing flags default to on.
-pub const FLAGS: [&str; 4] = ["booking", "chat", "ai", "payments"];
+pub const FLAGS: [&str; 3] = ["booking", "chat", "payments"];
 const MAX_MESSAGE_CHARS: usize = 200;
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_CONTROL: &str = "public, max-age=30";
@@ -60,6 +60,8 @@ pub fn clean_config(input: &Value) -> Result<Value, ApiError> {
         Some(Value::Object(f)) => f.clone(),
         Some(_) => return Err(ApiError::BadRequest("invalid_input")),
     };
+    // Consoles built before the AI chat was removed still send its switch; it no longer exists, so it is ignored.
+    let given: Map<String, Value> = given.into_iter().filter(|(k, _)| k != "ai").collect();
     if let Some(unknown) = given.keys().find(|k| !FLAGS.contains(&k.as_str())) {
         tracing::debug!(flag = %unknown, "unknown config flag");
         return Err(ApiError::BadRequest("unknown_flag"));
@@ -190,14 +192,7 @@ async fn public_config(State(s): State<AppState>) -> ApiResult<Response> {
     let mut doc = current_document(&s.db, &s.config).await?;
     // Per response, not cached: a cleared sign-in card must hide its button on the next poll.
     doc["providers"] = json!(providers(&s));
-    // The owner's AI switch alone is not enough: without a saved AI key the chat would never get an answer.
-    doc["flags"]["ai"] = json!(flag_value(&doc, "ai") && s.providers.integ().has(crate::integrations::Section::Ai));
     Ok(([(header::CACHE_CONTROL, CACHE_CONTROL)], Json(doc)).into_response())
-}
-
-/// Whether a feature is on right now (for handlers that cannot be told apart by path, such as AI replies).
-pub async fn feature_enabled(db: &PgPool, cfg: &Config, feature: &str) -> ApiResult<bool> {
-    Ok(flag_value(&current_document(db, cfg).await?, feature))
 }
 
 fn flag_value(doc: &Value, feature: &str) -> bool {
@@ -219,9 +214,7 @@ const OPEN_PREFIXES: [&str; 8] = [
 
 /// Which feature a request belongs to. Order matters: payment paths under booking are checked first.
 pub fn feature_for(path: &str) -> Option<&'static str> {
-    if path.starts_with("/v1/ai/") || (path.starts_with("/v1/chat/threads/") && path.ends_with("/ai")) {
-        Some("ai")
-    } else if path.ends_with("/deposit") || path.ends_with("/balance") || path.starts_with("/v1/checkouts") || path.starts_with("/v1/payments") {
+    if path.ends_with("/deposit") || path.ends_with("/balance") || path.starts_with("/v1/checkouts") || path.starts_with("/v1/payments") {
         Some("payments")
     } else if path.starts_with("/v1/chat") || path.starts_with("/v1/partner/threads") {
         Some("chat")
@@ -256,7 +249,6 @@ pub fn block_code(doc: &Value, method: &Method, path: &str) -> Option<&'static s
     }
     match feature_for(path)? {
         f if flag_value(doc, f) => None,
-        "ai" => Some("ai_disabled"),
         "payments" => Some("payments_disabled"),
         "chat" => Some("chat_disabled"),
         _ => Some("booking_disabled"),
@@ -325,6 +317,13 @@ mod tests {
     }
 
     #[test]
+    fn legacy_ai_switch_is_dropped_not_rejected() {
+        let v = clean_config(&json!({ "flags": { "ai": true, "chat": false } })).unwrap();
+        assert!(v["flags"].get("ai").is_none());
+        assert_eq!(v["flags"]["chat"], json!(false));
+    }
+
+    #[test]
     fn flags_must_be_booleans() {
         assert!(clean_config(&json!({ "flags": { "chat": "no" } })).is_err());
         assert!(clean_config(&json!({ "maintenance": { "on": 1 } })).is_err());
@@ -350,12 +349,13 @@ mod tests {
 
     #[test]
     fn public_document_merges_version_floors_and_fills_defaults() {
-        let config = json!({ "flags": { "ai": false }, "maintenance": { "on": true, "message": "곧 돌아와요" } });
+        let config = json!({ "flags": { "chat": false, "ai": true }, "maintenance": { "on": true, "message": "곧 돌아와요" } });
         let business = json!({ "app_versions": { "customer": { "min_app_version": "1.0.0" } }, "name": "x" });
         let maintenance = json!({ "on": true, "message": "곧 돌아와요" });
         let doc = public_document(&config, &business, &maintenance);
-        assert_eq!(doc["flags"]["ai"], json!(false));
+        assert_eq!(doc["flags"]["chat"], json!(false));
         assert_eq!(doc["flags"]["booking"], json!(true));
+        assert!(doc["flags"].get("ai").is_none(), "a stored AI switch from before its removal is not published");
         assert_eq!(doc["maintenance"], json!({ "on": true, "message": "곧 돌아와요" }));
         assert_eq!(doc["app_versions"]["customer"]["min_app_version"], json!("1.0.0"));
         assert!(doc.get("name").is_none(), "business profile fields stay private");
@@ -383,10 +383,8 @@ mod tests {
     }
 
     #[test]
-    fn ai_and_chat_have_their_own_codes() {
-        let d = doc(json!({ "ai": false, "chat": false }), false);
-        assert_eq!(block_code(&d, &Method::GET, "/v1/chat/threads/9/ai"), Some("ai_disabled"));
-        assert_eq!(block_code(&d, &Method::GET, "/v1/ai/usage"), Some("ai_disabled"));
+    fn chat_has_its_own_code() {
+        let d = doc(json!({ "chat": false }), false);
         assert_eq!(block_code(&d, &Method::GET, "/v1/chat/threads"), Some("chat_disabled"));
         assert_eq!(block_code(&d, &Method::GET, "/v1/partner/threads"), Some("chat_disabled"));
     }

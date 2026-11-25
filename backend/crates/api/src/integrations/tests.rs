@@ -177,69 +177,6 @@ fn preview_masks_secrets_and_shows_key_file_email() {
 }
 
 #[test]
-fn ai_defaults_to_offline_and_validates_mode_and_model() {
-    let base = Integrations::default();
-    let out = apply(&base, Section::Ai, &obj(json!({"api_key": "sk-ant-x"}))).unwrap();
-    let ai = out.ai.clone().expect("ai config");
-    assert_eq!((ai.model.as_str(), ai.mode), (ai::DEFAULT_MODEL, Mode::Offline));
-    assert!(out.has(Section::Ai));
-    let always = json!({"api_key": "k", "mode": "always_first", "model": "claude-opus-5-5"});
-    assert_eq!(apply(&base, Section::Ai, &obj(always)).unwrap().ai.unwrap().mode, Mode::AlwaysFirst);
-    assert_eq!(
-        apply(&base, Section::Ai, &obj(json!({"api_key": "k", "mode": "daytime"}))).unwrap_err(),
-        Invalid("invalid_mode")
-    );
-    assert_eq!(
-        apply(&base, Section::Ai, &obj(json!({"api_key": "k", "model": "x y"}))).unwrap_err(),
-        Invalid("invalid_model")
-    );
-    assert_eq!(
-        apply(&base, Section::Ai, &obj(json!({"model": "claude-opus-5-5"}))).unwrap_err(),
-        Invalid("missing_field")
-    );
-}
-
-#[test]
-fn ai_caps_default_when_unset_and_read_when_saved() {
-    let base = Integrations::default();
-    let plain = apply(&base, Section::Ai, &obj(json!({"api_key": "k"}))).unwrap().ai.unwrap();
-    assert_eq!(plain.caps, Caps::default());
-    let saved = json!({"api_key": "k", "thread_hourly_cap": "5", "member_daily_cap": 20, "daily_cap": " 300 "});
-    let caps = apply(&base, Section::Ai, &obj(saved)).unwrap().ai.unwrap().caps;
-    assert_eq!(
-        caps,
-        Caps {
-            thread_hourly: 5,
-            member_daily: 20,
-            daily: 300
-        }
-    );
-}
-
-#[test]
-fn ai_caps_accept_only_whole_numbers_inside_their_bounds() {
-    let base = Integrations::default();
-    let with = |field: &str, v: Value| apply(&base, Section::Ai, &obj(json!({"api_key": "k", field: v})));
-    assert!(with("thread_hourly_cap", json!("1")).is_ok());
-    assert!(with("thread_hourly_cap", json!("60")).is_ok());
-    assert!(with("member_daily_cap", json!("500")).is_ok());
-    assert!(with("daily_cap", json!("10000")).is_ok());
-    for (field, bad) in [
-        ("thread_hourly_cap", json!("0")),
-        ("thread_hourly_cap", json!("61")),
-        ("member_daily_cap", json!("501")),
-        ("daily_cap", json!("10001")),
-        ("daily_cap", json!("-5")),
-        ("daily_cap", json!("12.5")),
-        ("member_daily_cap", json!("ten")),
-        ("daily_cap", json!(0)),
-        ("daily_cap", json!([1])),
-    ] {
-        assert_eq!(with(field, bad.clone()).unwrap_err(), Invalid("invalid_cap"), "{field} = {bad}");
-    }
-}
-
-#[test]
 fn backup_endpoint_must_be_a_public_host() {
     for bad in [
         "https://127.0.0.1",

@@ -593,16 +593,6 @@
   ]
  },
  {
-  "id": "console-setup-ai",
-  "app": "console",
-  "chapter": "16",
-  "what": "AI assistant card with API key, model, mode and the three cap fields",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
   "id": "console-setup-juso",
   "app": "console",
   "chapter": "16",
@@ -649,16 +639,6 @@
   "what": "Cloudflare R2 API token creation with Object Read & Write permission",
   "lang": [
    "ko"
-  ]
- },
- {
-  "id": "console-setup-business-hours",
-  "app": "console",
-  "chapter": "17",
-  "what": "Business hours card: weekday chips Mon-Fri selected, Opens 09:00, Closes 18:00, Save button",
-  "lang": [
-   "ko",
-   "en"
   ]
  },
  {
@@ -806,16 +786,6 @@
   "app": "console",
   "chapter": "19",
   "what": "Inbox with customer/partner tabs and an open conversation",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-inbox-ai",
-  "app": "console",
-  "chapter": "19",
-  "what": "Inbox conversation answered by AI with the AI badge and Pause AI button",
   "lang": [
    "ko",
    "en"
