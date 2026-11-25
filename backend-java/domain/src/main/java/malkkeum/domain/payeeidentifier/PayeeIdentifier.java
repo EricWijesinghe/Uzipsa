@@ -1,14 +1,17 @@
 package malkkeum.domain.payeeidentifier;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.Optional;
 import malkkeum.domain.DomainError;
 import malkkeum.domain.cashreceipt.CashReceipt;
 
 /**
  * Payee identifier for the 지급명세서: 주민등록번호 (individual) or 사업자등록번호 (business). Pure checks and masking.
- * A checked identifier is its kind and its digits only (hyphens and spaces removed). rust: payee_identifier.rs
+ * A checked identifier is its kind and its digits only (hyphens and spaces removed). The digits never serialise and
+ * print only masked, since the Rust struct derives Debug only and a whole 주민등록번호 must not reach a response or a log.
+ * rust: payee_identifier.rs
  */
-public record PayeeIdentifier(PayeeKind kind, String digits) {
+public record PayeeIdentifier(PayeeKind kind, @JsonIgnore String digits) {
     private static final int RRN_DIGITS = 13;
     private static final int BUSINESS_DIGITS = 10;
     private static final int VISIBLE_DIGITS = 4;
@@ -51,6 +54,9 @@ public record PayeeIdentifier(PayeeKind kind, String digits) {
         }
         throw DomainError.outOfRange("payee_identifier");
     }
+
+    @Override
+    public String toString() { return "PayeeIdentifier[kind=" + kind + ", digits=" + masked(kind.str, last4(this)).orElseThrow() + "]"; }
 
     /** The last four digits, kept in clear beside the ciphertext so the console can show a masked value. */
     public static String last4(PayeeIdentifier id) { return id.digits().substring(id.digits().length() - VISIBLE_DIGITS); }

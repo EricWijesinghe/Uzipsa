@@ -10,15 +10,9 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
 }
 
-// The built-in cancel policy ships byte-for-byte from the Rust crate (scripts/build_legal.py reads the same file).
-tasks.processResources {
-    from(rustDomain.resolve("src")) {
-        include("cancel_policy_default.json")
-        into("malkkeum/domain/cancelpolicy")
-    }
-}
-
 tasks.test {
     // The tax CSV goldens are read in place from the Rust crate.
     systemProperty("domain.golden", rustDomain.resolve("tests/golden").absolutePath)
+    // The vendored cancel_policy_default.json is checked byte-for-byte against the Rust crate's copy.
+    systemProperty("domain.rustSrc", rustDomain.resolve("src").absolutePath)
 }

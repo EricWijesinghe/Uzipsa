@@ -10,10 +10,10 @@ import java.util.Map;
 import java.util.Optional;
 import malkkeum.domain.CodeError;
 import malkkeum.domain.Req;
+import malkkeum.domain.Serde;
 import malkkeum.domain.Text;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import tools.jackson.databind.annotation.JsonNaming;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Cancellation and reschedule fee policy. Owner-configurable; the built-in default keeps the original rule (free until 2
@@ -104,7 +104,7 @@ public record CancelPolicy(@Req List<Tier> tiers, @Req long minFee, @Req long re
 
     /** The built-in policy ({@link #DEFAULT_JSON}). */
     public static CancelPolicy defaults() {
-        return JsonMapper.builder().build().readValue(DEFAULT_JSON, CancelPolicy.class);
+        return Serde.MAPPER.readValue(DEFAULT_JSON, CancelPolicy.class);
     }
 
     private static String resource(String name) {

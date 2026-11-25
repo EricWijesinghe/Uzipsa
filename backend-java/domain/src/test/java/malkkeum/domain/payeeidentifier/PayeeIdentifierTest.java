@@ -2,13 +2,24 @@ package malkkeum.domain.payeeidentifier;
 
 import static malkkeum.domain.Errors.err;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.Optional;
 import malkkeum.domain.DomainError;
+import malkkeum.domain.Serde;
 import malkkeum.domain.payeeidentifier.PayeeIdentifier.PayeeKind;
 import org.junit.jupiter.api.Test;
 
 class PayeeIdentifierTest {
+    @Test
+    void neverPrintsOrSerialisesTheDigits() {
+        PayeeIdentifier id = PayeeIdentifier.normalize("900101-1234568");
+        assertEquals("PayeeIdentifier[kind=RRN, digits=*********4568]", id.toString());
+        assertFalse(("" + id).contains("900101"));
+        assertFalse(Serde.MAPPER.writeValueAsString(id).contains("900101"));
+        assertFalse(Serde.MAPPER.writeValueAsString(java.util.Map.of("payee", id)).contains("900101"));
+    }
+
     @Test
     void acceptsRrnWithAValidCheckDigitWithOrWithoutHyphen() {
         assertEquals(new PayeeIdentifier(PayeeKind.RRN, "9001011234568"), PayeeIdentifier.normalize("9001011234568"));

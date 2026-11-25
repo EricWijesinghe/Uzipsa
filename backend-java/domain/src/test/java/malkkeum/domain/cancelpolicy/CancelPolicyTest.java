@@ -1,11 +1,16 @@
 package malkkeum.domain.cancelpolicy;
 
 import static malkkeum.domain.Errors.codeErr;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +58,15 @@ class CancelPolicyTest {
             if (!closed) pct = (int) Math.min(pct + rng.range(0, 40), 100);
         }
         return new CancelPolicy(tiers, rng.range(0, 20_000), 2);
+    }
+
+    @Test
+    void vendoredDefaultIsTheRustFileByteForByte() throws Exception {
+        Path rust = Path.of(System.getProperty("domain.rustSrc", "missing"), "cancel_policy_default.json");
+        assumeTrue(Files.exists(rust), "Rust crate not checked out next to backend-java");
+        try (InputStream in = CancelPolicy.class.getResourceAsStream("cancel_policy_default.json")) {
+            assertArrayEquals(Files.readAllBytes(rust), in.readAllBytes());
+        }
     }
 
     @Test
