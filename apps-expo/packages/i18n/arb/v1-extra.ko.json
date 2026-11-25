@@ -1,0 +1,13 @@
+{
+  "v1PriceAfterConsult": "상담 후 확정돼요",
+  "consoleName": "{brand} 운영 콘솔",
+  "sectionSoon": "이 화면은 다음 단계에서 옮겨 와요.",
+  "signInRequired": "로그인이 필요해요",
+  "back": "뒤로",
+  "cStepUpTitle": "비밀번호로 한 번 더 확인",
+  "cStepUpBody": "중요한 작업이라 비밀번호를 다시 입력해 주세요. 확인하면 5분 동안 이어서 쓸 수 있어요.",
+  "cStepUpWrong": "비밀번호가 맞지 않아요",
+  "err_stepup_required": "비밀번호를 다시 입력해 주세요",
+  "err_sms_required": "직원 비밀번호는 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.",
+  "cSetupUnlock": "잠금 해제 (비밀번호 확인)"
+}

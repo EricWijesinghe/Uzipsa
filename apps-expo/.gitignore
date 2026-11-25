@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.expo/
+coverage/
+expo-env.d.ts
+*.log

@@ -1,0 +1,34 @@
+# Copy to .github/workflows/expo.yml when the Expo apps replace the Flutter ones.
+name: expo
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps-expo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+      - run: npm run gen:api -- --check
+      - run: npm run i18n -- --check
+      - run: npm run check:banned
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build:customer
+      - run: npm run build:console

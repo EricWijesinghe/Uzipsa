@@ -1,0 +1,36 @@
+{
+  "name": "uzipsa-apps",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "gen:api": "node scripts/gen-api.mjs",
+    "i18n": "node scripts/arb-to-json.mjs",
+    "icons": "node scripts/gen-icons.mjs",
+    "check:banned": "node scripts/check-banned.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "jest",
+    "build:customer": "npm run build --workspace @uzipsa/customer",
+    "build:console": "npm run build --workspace @uzipsa/console"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.5.2",
+    "@react-native/jest-preset": "0.88.1",
+    "@testing-library/react-native": "14.1.0",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-expo": "58.0.4",
+    "jest": "30.5.2",
+    "jest-expo": "58.0.15",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}

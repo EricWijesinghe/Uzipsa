@@ -1,0 +1,10 @@
+dist
+coverage
+.expo
+node_modules
+package-lock.json
+packages/api/openapi.json
+packages/api/src/gen
+packages/i18n/arb
+packages/i18n/src/locales
+packages/ui/src/icons.ts
