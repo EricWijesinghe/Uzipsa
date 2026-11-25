@@ -2,6 +2,7 @@ package malkkeum.api;
 
 import com.zaxxer.hikari.HikariDataSource;
 import malkkeum.api.core.BodyLimit;
+import malkkeum.api.core.CharsetSpacing;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.ContainerErrorValve;
 import malkkeum.api.core.Cors;
@@ -12,6 +13,7 @@ import malkkeum.api.core.MethodGuard;
 import malkkeum.api.core.RawPathMapping;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RouteTable;
+import malkkeum.api.core.SignJson;
 import malkkeum.api.routes.ConfigEnforce;
 import malkkeum.api.security.Idempotency;
 import malkkeum.api.security.RateLimitFilter;
@@ -35,9 +37,11 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @SpringBootApplication
 public class App {
     private static final int ORDER_LITERAL_SEMICOLONS = 0;
+    private static final int ORDER_CHARSET_SPACING = 0;
     private static final int ORDER_REQUEST_ID = 1;
     private static final int ORDER_ERROR_ENVELOPE = 2;
     private static final int ORDER_RATE_LIMIT = 7;
+    private static final int ORDER_SIGN_JSON = 8;
     private static final int ORDER_CORS = 9;
     private static final int ORDER_BODY_LIMIT = 11;
     private static final int ORDER_CONFIG_ENFORCE = 12;
@@ -53,6 +57,13 @@ public class App {
 
     @Bean
     FilterRegistrationBean<LiteralSemicolons> literalSemicolonsFilter() { return filter(new LiteralSemicolons(), ORDER_LITERAL_SEMICOLONS); }
+
+    /** Content types keep axum's `; charset=` spelling (CharsetSpacing: the valve exposes Tomcat's response to the filter). */
+    @Bean
+    FilterRegistrationBean<CharsetSpacing> charsetSpacingFilter() { return filter(new CharsetSpacing(), ORDER_CHARSET_SPACING); }
+
+    @Bean
+    TomcatContextCustomizer exposeCoyoteResponse() { return context -> context.getPipeline().addValve(new CharsetSpacing.Expose()); }
 
     @Bean
     FilterRegistrationBean<RequestId> requestIdFilter() { return filter(new RequestId(), ORDER_REQUEST_ID); }
@@ -111,6 +122,9 @@ public class App {
 
     @Bean
     FilterRegistrationBean<RateLimitFilter> rateLimitFilter(Config cfg, JdbcClient db) { return filter(new RateLimitFilter(cfg, db), ORDER_RATE_LIMIT); }
+
+    @Bean
+    FilterRegistrationBean<SignJson> signJsonFilter(Config cfg) { return filter(new SignJson(cfg), ORDER_SIGN_JSON); }
 
     /** Route layer of the replayable POSTs: after every global layer, before the handler reads the body. */
     @Bean

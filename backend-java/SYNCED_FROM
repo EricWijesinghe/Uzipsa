@@ -12,3 +12,14 @@ working tree at this commit; golden vectors in api/src/test/resources/vectors we
 vectors/idempotency.json: idempotency_keys rows the Rust api server wrote (debug build of G:/Uzipsa, idempotency.rs and the
 router nests unchanged from this commit) for POST /v1/admin/host/jobs and POST /v1/bookings; the scopes show axum's nest
 prefix stripping that Replayable.nest mirrors.
+Phase 3 (read-only public surface): ported from G:/Uzipsa backend/ at 3629fa9b plus the uncommitted working tree whose
+`git diff backend` has SHA-256 f0e4679a5e7f4d507e75c9b29a62ba4b76eff6f03bae3dea75d7ff22574391dc (the AI removal; none of the
+phase 3 files below changed in it except openapi.json and routes/config.rs). Files: routes/catalog.rs, routes/feed.rs
+(guest_feed), routes/setup.rs (state) + setup/brand.rs, routes/seller.rs + seller/live.rs, routes/growth.rs (proof, offers,
+public_reviews), routes/bookings.rs (public_cancel_policy), routes/subscriptions.rs (public_policy), routes/service_groups.rs
+(public_groups), routes/payments.rs (enabled), routes/cash_receipts.rs (options), routes/address.rs (features), seo.rs,
+app_links.rs (public), domains.rs (tls_ask), openapi.rs, routes/uploads.rs (sign_json), contract.rs (paging),
+integrations.rs (load/apply/has, read path), settings_registry.rs (upload_orphan_days).
+Parity run: the Rust api built from that tree and this Java build (-PrustBackend=G:/Uzipsa/backend, so the served
+openapi.json is the working-tree spec) on one database seeded by Rust startup + `api demo load` + phase 3 extras; the
+contract suite (ParityTest public surface, 143 cases) showed no diffs.

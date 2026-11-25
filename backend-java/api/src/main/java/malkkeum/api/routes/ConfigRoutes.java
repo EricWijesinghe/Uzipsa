@@ -13,6 +13,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.SerdeJson;
+import malkkeum.api.integrations.Integrations;
+import malkkeum.api.integrations.Providers;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -43,10 +45,12 @@ public class ConfigRoutes {
 
     private final JdbcClient db;
     private final Config cfg;
+    private final Providers providers;
 
-    public ConfigRoutes(JdbcClient db, Config cfg) {
+    public ConfigRoutes(JdbcClient db, Config cfg, Providers providers) {
         this.db = db;
         this.cfg = cfg;
+        this.providers = providers;
     }
 
     /** rust: config.rs::public_config. */
@@ -54,17 +58,17 @@ public class ConfigRoutes {
     public ResponseEntity<byte[]> publicConfig() {
         Map<String, Object> doc = deepCopy(currentDocument(db, cfg));
         // Per response, not cached: a cleared sign-in card must hide its button on the next poll.
-        doc.put("providers", providers(cfg));
+        doc.put("providers", providers(providers.integ()));
         return ResponseEntity.ok().header("cache-control", CACHE_CONTROL).contentType(MediaType.APPLICATION_JSON).body(SerdeJson.bytes(doc));
     }
 
-    /** Sign-in providers whose server keys are configured. rust: config.rs::providers over Integrations::has. */
-    // shortcut: env-provided keys only; console-saved integration_settings (and Naver) join with the integrations port.
-    static List<String> providers(Config cfg) {
+    /** Sign-in providers whose server keys are saved, so apps hide buttons the server would refuse. rust: config.rs::providers. */
+    static List<String> providers(Integrations integ) {
         List<String> out = new ArrayList<>();
-        if (cfg.kakaoAppId().isPresent()) out.add("kakao");
-        if (!cfg.googleClientIds().isEmpty()) out.add("google");
-        if (!cfg.appleClientIds().isEmpty()) out.add("apple");
+        if (integ.has(Integrations.Section.KAKAO)) out.add("kakao");
+        if (integ.has(Integrations.Section.NAVER)) out.add("naver");
+        if (integ.has(Integrations.Section.GOOGLE)) out.add("google");
+        if (integ.has(Integrations.Section.APPLE)) out.add("apple");
         return out;
     }
 

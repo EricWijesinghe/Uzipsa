@@ -317,7 +317,7 @@ public record Config(
     }
 
     /** jsonwebtoken EncodingKey::from_ec_pem accepts a PKCS#8 EC key in a PEM block. */
-    private static boolean isEcPkcs8Pem(String pem) {
+    public static boolean isEcPkcs8Pem(String pem) {
         String begin = "-----BEGIN PRIVATE KEY-----";
         String end = "-----END PRIVATE KEY-----";
         int b = pem.indexOf(begin);

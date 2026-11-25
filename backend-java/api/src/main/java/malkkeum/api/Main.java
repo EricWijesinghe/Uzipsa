@@ -97,7 +97,7 @@ public final class Main {
         public int getOrder() { return EnvironmentPostProcessorApplicationListener.DEFAULT_ORDER + 1; }
     }
 
-    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, domains, integrations reload
+    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, domains
     // and the background jobs are not ported yet; each lands with its module (00-plan.md §11). Setup.ensureSetupCode
     // exists but must run after seed (a seeded admin means no code), so it is called from here once seed is ported.
     private static void serve() throws Exception {

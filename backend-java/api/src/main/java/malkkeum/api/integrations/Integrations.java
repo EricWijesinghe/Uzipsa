@@ -1,0 +1,445 @@
+package malkkeum.api.integrations;
+
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.RustStr;
+import malkkeum.api.core.SerdeJson;
+import malkkeum.api.security.Crypto;
+import malkkeum.api.security.Ip;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * Live keys for every external service: env values overlaid with the console's encrypted sections
+ * (`integration_settings`). rust: integrations.rs (Integrations, apply, load, has, gateway_for, billing_gateway).
+ * Uzipsa edition: PortOne is not part of this server, so its section is never applied and `has(PORTONE)` is false;
+ * Toss Payments is the only payment gateway.
+ */
+public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAdminKey, Optional<String> naverClientId,
+        Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, boolean appleSignin,
+        Optional<TossPayments> tossPayments, boolean solapi, boolean fcm, boolean backup, Optional<String> jusoConfmKey,
+        Optional<String> payoutMode, boolean payoutTossReady) {
+    private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
+    public static final String TOSS = "tosspayments";
+    static final String TOSS_ENV = "TOSS_PAYOUTS_ENABLED";
+    static final String TOSS_SWITCH_KEY = "payout_toss_switch";
+    private static final String TEST_SECRET_PREFIX = "test_sk_";
+    private static final String LIVE_SECRET_PREFIX = "live_sk_";
+    private static final List<String> TEMPLATE_KEYS = List.of("booking.confirmed", "partner.assigned", "booking.reminder",
+            "booking.arrival", "booking.completed", "payment.receipt", "booking.cancelled");
+    private static final int BACKUP_RETENTION_MAX = 3650;
+    private static final int SECURITY_KEY_BYTES = 32;
+
+    /** The Toss Payments card: window MID keys, the optional 자동결제 (billing) pair, 보안 키 and the 사용 switch. */
+    public record TossPayments(String clientKey, String secretKey, boolean billing, Optional<String> securityKey, boolean active) {
+        @Override public String toString() { return "TossPayments[active=" + active + ", billing=" + billing + "]"; }
+    }
+
+    /** One card in the setup wizard. */
+    public enum Section {
+        PORTONE("portone"), TOSS_PAYMENTS(TOSS), SOLAPI("solapi"), PUSH("push"), KAKAO("kakao"), NAVER("naver"), GOOGLE("google"),
+        APPLE("apple"), BACKUP("backup"), PAYOUT("payout"), JUSO("juso");
+
+        private final String code;
+
+        Section(String code) { this.code = code; }
+
+        public String code() { return code; }
+
+        public static Optional<Section> parse(String code) {
+            for (Section s : values()) if (s.code.equals(code)) return Optional.of(s);
+            return Optional.empty();
+        }
+    }
+
+    /** A wizard value that fails validation; the section is then ignored. */
+    static final class Invalid extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        Invalid(String reason) { super(reason, null, false, false); }
+    }
+
+    public static Integrations fromConfig(Config c) {
+        return new Integrations(c.kakaoAppId(), c.kakaoAdminKey(), Optional.empty(), Optional.empty(), c.googleClientIds(), c.appleClientIds(),
+                c.appleSignin().isPresent(), Optional.empty(), c.solapi().isPresent(), c.fcm().isPresent(), c.instanceBackup().isPresent(),
+                Optional.empty(), Optional.empty(), false);
+    }
+
+    /** The Toss card while it takes new payments: saved, valid, 사용 on. */
+    public Optional<TossPayments> tossOffered() { return tossPayments.filter(TossPayments::active); }
+
+    /** Where a new one-off payment goes: Toss while offered; null when no gateway serves the method. */
+    public String gatewayFor(String method) { return tossOffered().isPresent() ? TOSS : null; }
+
+    /** Where a new saved card goes: Toss when offered with its 자동결제 pair. */
+    public String billingGateway() { return tossOffered().filter(TossPayments::billing).isPresent() ? TOSS : null; }
+
+    /** Whether the section is in use (env or console). */
+    public boolean has(Section s) {
+        return switch (s) {
+            case PORTONE -> false;
+            case TOSS_PAYMENTS -> tossPayments.isPresent();
+            case SOLAPI -> solapi;
+            case PUSH -> fcm;
+            case KAKAO -> kakaoAppId.isPresent();
+            case NAVER -> naverClientId.isPresent() && naverClientSecret.isPresent();
+            case GOOGLE -> !googleClientIds.isEmpty();
+            case APPLE -> !appleClientIds.isEmpty();
+            case BACKUP -> backup;
+            case PAYOUT -> payoutMode.isPresent();
+            case JUSO -> jusoConfmKey.isPresent();
+        };
+    }
+
+    /** rust: integrations.rs::load — env base, then each decryptable, valid section in turn. */
+    public static Integrations load(JdbcClient db, Config cfg) {
+        List<Object[]> rows = db.sql("SELECT section, secret, last_test::text FROM integration_settings")
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
+        Integrations out = fromConfig(cfg);
+        boolean tossOn = tossSwitchOn(db);
+        for (Object[] r : rows) {
+            Optional<Section> section = Section.parse((String) r[0]);
+            if (section.isEmpty()) continue;
+            Map<String, Object> values = decode(cfg.dataKey(), (String) r[1]);
+            if (values == null) {
+                LOG.warn("setup section cannot be decrypted; ignored section={}", r[0]);
+                continue;
+            }
+            if (values.isEmpty()) continue;
+            if (section.get() == Section.PAYOUT) {
+                String secret = values.get("secret_key") instanceof String s ? s : "";
+                Object lastTest = r[2] == null ? null : SerdeJson.parse((String) r[2]);
+                out = out.withPayoutTossReady(tossReady(tossOn, lastTest, cfg.dataKey(), secret));
+            }
+            try {
+                out = out.apply(section.get(), values);
+            } catch (Invalid e) {
+                LOG.warn("setup section invalid; ignored section={} reason={}", r[0], e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> decode(byte[] key, String enc) {
+        Optional<String> plain = Crypto.decrypt(key, Crypto.Aad.INTEGRATION, enc);
+        if (plain.isEmpty()) return null;
+        try {
+            return SerdeJson.parse(plain.get()) instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** The env switch or the owner's console switch: either opens the Toss payouts gate. */
+    static boolean tossSwitchOn(JdbcClient db) {
+        if ("1".equals(System.getenv(TOSS_ENV))) return true;
+        return Boolean.TRUE.equals(Json.at(Json.setting(db, TOSS_SWITCH_KEY), "on"));
+    }
+
+    /** `sandbox_connected` for a test key, `live_connected` for a live key. */
+    static String connectedCode(String secret) {
+        if (secret.startsWith(TEST_SECRET_PREFIX)) return "sandbox_connected";
+        if (secret.startsWith(LIVE_SECRET_PREFIX)) return "live_connected";
+        return null;
+    }
+
+    /** Toss payouts open only when the switch is on and the last test passed for this very key, in its mode. */
+    static boolean tossReady(boolean envEnabled, Object lastTest, byte[] dataKey, String secret) {
+        String code = connectedCode(secret);
+        if (code == null) return false;
+        String fp = Crypto.secretDigest(dataKey, secret);
+        return envEnabled && lastTest != null && Boolean.TRUE.equals(Json.at(lastTest, "ok")) && code.equals(Json.at(lastTest, "code"))
+                && fp.equals(Json.at(lastTest, "key_fp"));
+    }
+
+    private Integrations withPayoutTossReady(boolean ready) {
+        return new Integrations(kakaoAppId, kakaoAdminKey, naverClientId, naverClientSecret, googleClientIds, appleClientIds, appleSignin,
+                tossPayments, solapi, fcm, backup, jusoConfmKey, payoutMode, ready);
+    }
+
+    /** This snapshot with one console section applied. rust: integrations.rs::apply. */
+    Integrations apply(Section section, Map<String, Object> v) throws Invalid {
+        Optional<String> kakao = kakaoAppId;
+        Optional<String> kakaoAdmin = kakaoAdminKey;
+        Optional<String> naverId = naverClientId;
+        Optional<String> naverSecret = naverClientSecret;
+        List<String> google = googleClientIds;
+        List<String> apple = appleClientIds;
+        boolean appleKey = appleSignin;
+        Optional<TossPayments> toss = tossPayments;
+        boolean sms = solapi;
+        boolean push = fcm;
+        boolean s3 = backup;
+        Optional<String> juso = jusoConfmKey;
+        Optional<String> payout = payoutMode;
+        switch (section) {
+            case PORTONE -> { return this; } // not in the Uzipsa edition
+            case SOLAPI -> {
+                String sender = digits(required(v, "sender"));
+                if (sender.length() < 8 || sender.length() > 12) throw new Invalid("invalid_sender");
+                if (!stringMap(v, "templates").keySet().stream().allMatch(TEMPLATE_KEYS::contains)) throw new Invalid("unknown_template_key");
+                required(v, "api_key");
+                required(v, "api_secret");
+                sms = true;
+            }
+            case TOSS_PAYMENTS -> toss = Optional.of(tossPayments(v));
+            case PUSH -> {
+                serviceAccount(v);
+                push = true;
+            }
+            case BACKUP -> {
+                s3Config(v);
+                s3 = true;
+            }
+            case PAYOUT -> payout = Optional.of(payoutSettings(v, payoutTossReady));
+            case KAKAO -> {
+                kakao = Optional.of(required(v, "app_id"));
+                kakaoAdmin = Optional.ofNullable(text(v, "admin_key"));
+            }
+            case NAVER -> {
+                naverId = Optional.of(required(v, "client_id"));
+                naverSecret = Optional.of(required(v, "client_secret"));
+            }
+            case JUSO -> juso = Optional.of(required(v, "confm_key"));
+            case GOOGLE, APPLE -> {
+                List<String> ids = list(v, "client_ids");
+                if (ids.isEmpty()) throw new Invalid("missing_field");
+                if (section == Section.GOOGLE) {
+                    google = ids;
+                } else {
+                    appleKey = appleKey(v);
+                    apple = ids;
+                }
+            }
+        }
+        return new Integrations(kakao, kakaoAdmin, naverId, naverSecret, google, apple, appleKey, toss, sms, push, s3, juso, payout, payoutTossReady);
+    }
+
+    static String text(Map<String, Object> v, String k) {
+        if (!(v.get(k) instanceof String s)) return null;
+        String t = RustStr.trim(s);
+        return t.isEmpty() ? null : t;
+    }
+
+    private static String required(Map<String, Object> v, String k) throws Invalid {
+        String t = text(v, k);
+        if (t == null) throw new Invalid("missing_field");
+        return t;
+    }
+
+    /** A JSON boolean switch; absent or null is "default", any other type is refused. */
+    private static Boolean toggle(Map<String, Object> v, String k) throws Invalid {
+        Object x = v.get(k);
+        if (x == null) return null;
+        if (x instanceof Boolean b) return b;
+        throw new Invalid("invalid_toggle");
+    }
+
+    static List<String> list(Map<String, Object> v, String k) {
+        List<String> out = new ArrayList<>();
+        Object x = v.get(k);
+        if (x instanceof List<?> l) {
+            for (Object item : l) if (item instanceof String s && !RustStr.trim(s).isEmpty()) out.add(RustStr.trim(s));
+        } else if (x instanceof String s) {
+            for (String part : s.split(",", -1)) if (!RustStr.trim(part).isEmpty()) out.add(RustStr.trim(part));
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> stringMap(Map<String, Object> v, String k) throws Invalid {
+        Object raw = v.get(k);
+        if (raw == null || raw instanceof String s && RustStr.trim(s).isEmpty()) return Map.of();
+        if (raw instanceof String s) {
+            try {
+                raw = SerdeJson.parse(s);
+            } catch (IllegalArgumentException e) {
+                throw new Invalid("invalid_map");
+            }
+        }
+        if (!(raw instanceof Map<?, ?> m) || !m.values().stream().allMatch(x -> x instanceof String)) throw new Invalid("invalid_map");
+        return (Map<String, Object>) m;
+    }
+
+    private static String digits(String s) {
+        StringBuilder out = new StringBuilder();
+        s.chars().filter(c -> c >= '0' && c <= '9').forEach(c -> out.append((char) c));
+        return out.toString();
+    }
+
+    /** `test` or `live` when the key is `{mode}_{kind}_` plus a non-empty body without whitespace. */
+    private static String tossKey(String key, String kind) {
+        for (String mode : List.of("test", "live")) {
+            String prefix = mode + "_" + kind + "_";
+            if (key.startsWith(prefix)) {
+                String body = key.substring(prefix.length());
+                if (!body.isEmpty() && body.codePoints().noneMatch(RustStr::isWhitespace)) return mode;
+            }
+        }
+        return null;
+    }
+
+    private static TossPayments tossPayments(Map<String, Object> v) throws Invalid {
+        String clientKey = required(v, "client_key");
+        String secretKey = required(v, "secret_key");
+        List<String> modes = new ArrayList<>();
+        modes.add(orInvalid(tossKey(clientKey, "ck"), "invalid_client_key"));
+        modes.add(orInvalid(tossKey(secretKey, "sk"), "invalid_secret_key"));
+        String bck = text(v, "billing_client_key");
+        String bsk = text(v, "billing_secret_key");
+        boolean billing;
+        if (bck == null && bsk == null) {
+            billing = false;
+        } else if (bck != null && bsk != null) {
+            modes.add(orInvalid(tossKey(bck, "ck"), "invalid_client_key"));
+            modes.add(orInvalid(tossKey(bsk, "sk"), "invalid_secret_key"));
+            billing = true;
+        } else {
+            throw new Invalid("missing_field");
+        }
+        if (modes.stream().anyMatch(m -> !m.equals(modes.get(0)))) throw new Invalid("key_mode_mismatch");
+        String security = text(v, "security_key");
+        if (security != null && !securityKeyOk(security)) throw new Invalid("invalid_security_key");
+        Boolean active = toggle(v, "active");
+        boolean live = secretKey.startsWith(LIVE_SECRET_PREFIX);
+        return new TossPayments(clientKey, secretKey, billing, Optional.ofNullable(security), active != null ? active : live);
+    }
+
+    private static String orInvalid(String v, String reason) throws Invalid {
+        if (v == null) throw new Invalid(reason);
+        return v;
+    }
+
+    /** rust: providers/toss_jwe.rs::key_bytes — 64 hex digits (32 bytes) after trimming. */
+    static boolean securityKeyOk(String key) {
+        String t = RustStr.trim(key);
+        if (t.length() != 2 * SECURITY_KEY_BYTES) return false;
+        try {
+            HexFormat.of().parseHex(t);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static boolean appleKey(Map<String, Object> v) throws Invalid {
+        String team = text(v, "team_id");
+        String key = text(v, "key_id");
+        String pem = text(v, "private_key");
+        if (team == null && key == null && pem == null) return false;
+        if (team == null || key == null || pem == null) throw new Invalid("missing_field");
+        if (!appleId(team)) throw new Invalid("invalid_team_id");
+        if (!appleId(key)) throw new Invalid("invalid_key_id");
+        if (!Config.isEcPkcs8Pem(RustStr.trim(pem).replace("\\n", "\n"))) throw new Invalid("invalid_private_key");
+        return true;
+    }
+
+    private static boolean appleId(String s) {
+        return s.length() == 10 && s.chars().allMatch(c -> RustStr.isAsciiAlphanumeric((char) c));
+    }
+
+    /** The fields push needs from a Google service-account key (JSON text or object); unknown fields ignored. */
+    private static void serviceAccount(Map<String, Object> v) throws Invalid {
+        Object raw = v.get("service_account");
+        Object parsed;
+        if (raw instanceof String s) {
+            try {
+                parsed = SerdeJson.parse(RustStr.trim(s));
+            } catch (IllegalArgumentException e) {
+                throw new Invalid("invalid_service_account");
+            }
+        } else if (raw instanceof Map<?, ?>) {
+            parsed = raw;
+        } else {
+            throw new Invalid("missing_field");
+        }
+        for (String f : List.of("project_id", "client_email", "private_key")) {
+            if (!(Json.at(parsed, f) instanceof String)) throw new Invalid("invalid_service_account");
+        }
+        if (!(parsed instanceof Map<?, ?>) || !Json.str(parsed, "private_key").contains("PRIVATE KEY")) throw new Invalid("invalid_service_account");
+    }
+
+    private static void s3Config(Map<String, Object> v) throws Invalid {
+        String endpoint = stripTrailing(required(v, "endpoint"));
+        if (!endpoint.startsWith("https://") || endpoint.codePoints().anyMatch(RustStr::isWhitespace) || !publicHost(endpoint)) {
+            throw new Invalid("invalid_endpoint");
+        }
+        String region = required(v, "region");
+        if (!region.chars().allMatch(c -> RustStr.isAsciiAlphanumeric((char) c) || c == '-')) throw new Invalid("invalid_region");
+        String bucket = required(v, "bucket");
+        boolean bucketOk = bucket.length() >= 3 && bucket.length() <= 63
+                && bucket.chars().allMatch(c -> (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.');
+        if (!bucketOk) throw new Invalid("invalid_bucket");
+        String days = text(v, "retention_days");
+        if (days != null) {
+            long d;
+            try {
+                d = days.startsWith("-") ? -1 : Long.parseLong(days); // u32::from_str: digits with an optional '+'
+            } catch (NumberFormatException e) {
+                d = -1;
+            }
+            if (d < 1 || d > BACKUP_RETENTION_MAX) throw new Invalid("invalid_retention");
+        }
+        required(v, "access_key");
+        required(v, "secret_key");
+    }
+
+    private static String stripTrailing(String s) {
+        int end = s.length();
+        while (end > 0 && s.charAt(end - 1) == '/') end--;
+        return s.substring(0, end);
+    }
+
+    /** The endpoint's host is a public name or address (no loopback, private, link-local or local names). */
+    static boolean publicHost(String endpoint) {
+        String rest = endpoint;
+        while (rest.startsWith("https://")) rest = rest.substring("https://".length());
+        String authority = rest.split("[/?#]", -1)[0];
+        int at = authority.lastIndexOf('@');
+        String host = at < 0 ? authority : authority.substring(at + 1);
+        if (host.startsWith("[") && host.indexOf(']') > 0) {
+            host = host.substring(1, host.indexOf(']'));
+        } else {
+            int colon = host.lastIndexOf(':');
+            if (colon >= 0) host = host.substring(0, colon);
+        }
+        String lower = host.toLowerCase(java.util.Locale.ROOT);
+        if (lower.isEmpty() || lower.equals("localhost") || lower.endsWith(".localhost") || lower.endsWith(".internal") || lower.endsWith(".local")) {
+            return false;
+        }
+        Optional<Ip> ip = Ip.parse(lower);
+        if (ip.isEmpty()) return true;
+        byte[] o = ip.get().octets();
+        if (o.length == 4) {
+            int a = o[0] & 0xff;
+            int b = o[1] & 0xff;
+            boolean priv = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+            boolean all = (o[0] & o[1] & o[2] & o[3] & 0xff) == 0xff;
+            boolean zero = (o[0] | o[1] | o[2] | o[3]) == 0;
+            return !(a == 127 || priv || (a == 169 && b == 254) || zero || all);
+        }
+        int seg0 = ((o[0] & 0xff) << 8) | (o[1] & 0xff);
+        return !(ip.get().isLoopback() || java.util.Arrays.equals(o, new byte[16]) || (seg0 & 0xfe00) == 0xfc00 || (seg0 & 0xffc0) == 0xfe80);
+    }
+
+    private static String payoutSettings(Map<String, Object> v, boolean tossReady) throws Invalid {
+        String mode = text(v, "mode");
+        if (!"manual".equals(mode) && !"toss".equals(mode)) throw new Invalid("invalid_mode");
+        if (mode.equals("toss")) {
+            String secret = text(v, "secret_key");
+            String security = text(v, "security_key");
+            if (secret == null || security == null) throw new Invalid("missing_field");
+            if (connectedCode(secret) == null) throw new Invalid("invalid_secret_key");
+            if (!securityKeyOk(security)) throw new Invalid("invalid_security_key");
+            if (!tossReady) throw new Invalid("toss_unverified");
+        }
+        return mode;
+    }
+}

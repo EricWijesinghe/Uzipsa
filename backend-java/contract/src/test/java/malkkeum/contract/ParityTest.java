@@ -19,7 +19,7 @@ class ParityTest {
     /** Headers that are part of the contract. Date, connection and server noise are not. */
     private static final List<String> HEADERS = List.of("content-type", "content-length", "cache-control", "vary", "allow",
             "x-brand-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers",
-            "access-control-expose-headers");
+            "access-control-expose-headers", "x-next-cursor");
 
     record Case(String method, String path, String body, String[] headers) {
         @Override public String toString() { return method + " " + path; }
@@ -60,6 +60,69 @@ class ParityTest {
                 new Case("GET", "/v1/%63hat/threads", null, none),
                 new Case("POST", "/v1/booking%73", "{}", json),
                 new Case("GET", "/health", null, new String[] {"x-large", "a".repeat(20 * 1024)}));
+    }
+
+    /** Phase 3: the read-only public surface, against one seeded database. */
+    static Stream<Case> publicSurface() {
+        String[] none = {};
+        String[] json = {"content-type", "application/json"};
+        String day = java.time.LocalDate.now(java.time.ZoneOffset.ofHours(9)).plusDays(3).toString();
+        String answers = "\"cleaning_type\":\"standard\",\"luggage\":\"empty\",\"building\":\"apartment\",\"layout\":\"two_rooms\","
+                + "\"duplex\":false,\"bathrooms\":2,\"balconies\":1,\"elevator\":false,\"floor_3_or_higher\":true";
+        List<Case> cases = new java.util.ArrayList<>();
+        for (String path : List.of("/v1/setup", "/v1/brand", "/v1/brand/manifest/site", "/v1/brand/manifest/customer", "/v1/brand/manifest/console",
+                "/v1/brand/manifest/partner", "/v1/services", "/v1/slots?date=" + day, "/v1/slots?date=" + day + "&quote=true", "/v1/slots",
+                "/v1/slots?date=x", "/v1/slots?date=2026-1-5", "/v1/slots?date=" + day + "&quote=1", "/v1/slots?date=" + day + "&date=" + day,
+                "/v1/content?kind=notice", "/v1/content?kind=banner", "/v1/content?kind=faq", "/v1/content?kind=legal", "/v1/content",
+                "/v1/feed", "/v1/feed?district=11680&draft=move_in", "/v1/feed?district=bad!&draft=%20studio%20",
+                "/v1/public/proof", "/v1/public/offers", "/v1/public/reviews", "/v1/public/reviews?limit=2", "/v1/public/reviews?limit=0",
+                "/v1/public/reviews?limit=x", "/v1/public/reviews?cursor=bad", "/v1/public/seller-info", "/v1/policy/cancellation",
+                "/v1/policy/subscription", "/v1/features", "/v1/service-groups", "/v1/payments/methods", "/v1/payments/methods?gateways=tosspayments",
+                "/v1/payments/methods?gateways=portone,%20tosspayments", "/v1/receipt-options", "/c/move_in/11680", "/c/move_in/11680/og.svg",
+                "/c/nope/11680", "/c/move_in/99999", "/c/aircon/11110", "/sitemap.xml", "/robots.txt", "/notices.xml", "/googlegTok_1.html",
+                "/navernTok-2.html", "/googlex.html", "/x.txt", "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association",
+                "/internal/tls-ask?domain=old.example.com", "/internal/tls-ask?domain=WWW.old.example.com.", "/internal/tls-ask?domain=shop.example.com",
+                "/internal/tls-ask?domain=www.next.example.com", "/internal/tls-ask", "/v1/openapi.json")) {
+            cases.add(new Case("GET", path, null, none));
+        }
+        for (String f : List.of("legal_name", "ceo", "registration_no", "mail_order_no", "address", "privacy_officer", "hosting_provider", "support_phone",
+                "support_email", "bizcheck", "name", "name_en", "short_name", "base_url", "primary_color", "logo_img", "favicon", "apple_icon", "og_image",
+                "ld_json", "cancel_policy", "upload_orphan_days", "uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
+                "legal_terms", "legal_privacy", "legal_location", "tagline", "tagline_en", "privacy_email", "verify_meta", "password")) {
+            cases.add(new Case("GET", "/v1/public/seller-info?field=" + f, null, none));
+        }
+        cases.add(new Case("HEAD", "/v1/brand", null, none));
+        String admin = System.getenv("CONTRACT_ADMIN_TOKEN");
+        if (admin != null && !admin.isBlank()) cases.add(new Case("GET", "/v1/openapi.json", null, new String[] {"authorization", "Bearer " + admin}));
+        cases.add(new Case("GET", "/v1/openapi.json", null, new String[] {"authorization", "Bearer nope"}));
+        String est = "/v1/quote/estimate";
+        for (String body : List.of("{" + answers + ",\"service_code\":\"move_in\"}", "{" + answers + "}",
+                "{" + answers + ",\"service_code\":\"whole_home\",\"visit_date\":\"" + day + "\",\"start_hour\":13}",
+                "{" + answers + ",\"service_code\":\"move_in\",\"ac_addons\":[{\"unit\":\"wall\",\"count\":2}]}",
+                "{" + answers + ",\"service_code\":\"move_in\",\"ac_addons\":[{\"unit\":\"nope\",\"count\":1}]}",
+                "{" + answers + ",\"service_code\":\"move_in\",\"start_hour\":300}", "{" + answers + ",\"service_code\":\"move_in\",\"visit_date\":\"x\"}",
+                "{" + answers + ",\"service_code\":\"move_in\",\"visit_date\":\"" + day + "\",\"start_hour\":30}",
+                "{" + answers.replace("2,", "\"2\",") + ",\"service_code\":\"move_in\"}", "{" + answers + ",\"bathrooms\":99,\"service_code\":\"x\"}",
+                "{", "", "[]", "{" + answers + ",\"service_code\":\"move_in\"} x")) {
+            cases.add(new Case("POST", est, body, json));
+        }
+        cases.add(new Case("POST", est, "{" + answers + ",\"service_code\":\"move_in\"}", none));
+        cases.add(new Case("POST", est, "{" + answers + ",\"service_code\":\"move_in\"}", new String[] {"content-type", "text/plain"}));
+        return cases.stream();
+    }
+
+    @ParameterizedTest
+    @MethodSource("publicSurface")
+    void publicSurfaceMatches(Case c) { sameAnswerFromBothServers(c); }
+
+    /** The keyset cursor one server hands out pages the other the same way. */
+    @org.junit.jupiter.api.Test
+    void reviewCursorsPageAlike() {
+        Target ref = Target.reference().orElse(null);
+        assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
+        String cursor = ref.get("/v1/public/reviews?limit=1").header("x-next-cursor");
+        assumeTrue(cursor != null, "the seeded database has fewer than two reviews");
+        sameAnswerFromBothServers(new Case("GET", "/v1/public/reviews?limit=1&cursor=" + cursor, null, new String[] {}));
     }
 
     @ParameterizedTest

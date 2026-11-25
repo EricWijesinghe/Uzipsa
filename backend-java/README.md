@@ -12,7 +12,13 @@ Phase 1 (security primitives, `api/.../security`): field encryption v1 + legacy 
 HS256 JWT with kid/epoch/rotation, refresh tokens and socket tickets, OTP hash, TOTP, recovery/owner/setup codes, signed
 file URLs, Rust's IP text forms, the rate limiter (wired as a filter) and lockout SQL, `Idempotency-Key` replay (a filter
 for handlers marked `@Replayable`). Golden vectors in `api/src/test/resources/vectors/` come from the Rust code itself.
-Uzipsa edition: no AI features, Toss only. `SYNCED_FROM` names the Rust commit this tree matches.
+Phase 3 (read-only public surface, `api/.../routes`, `api/.../integrations`): `/v1/setup`, `/v1/brand` + manifests,
+services, slots, quote estimate, content, guest feed, `/v1/public/*`, both policies, features, service groups, payment
+methods, receipt options, SEO pages (`/c/…`, sitemap, robots, notices, verification files), app links, `tls-ask`,
+`/v1/openapi.json`, the `sign_json` response layer and the integration keys' read path (env + console sections).
+Uzipsa edition: no AI features, Toss only. Toss is the only gateway (dev mode answers under `tosspayments`, Rust says
+`portone`), a saved PortOne section is never applied, `uses_portone` reads "not used" and PortOne cash receipts are off;
+these differ from the Rust server only where PortOne is configured. `SYNCED_FROM` names the Rust commit this tree matches.
 
 ## Layout
 
@@ -44,5 +50,8 @@ CONTRACT_BASE_URL=http://127.0.0.1:18080 ./gradlew :contract:test               
 CONTRACT_BASE_URL=http://127.0.0.1:18080 CONTRACT_REFERENCE_URL=http://127.0.0.1:18081 ./gradlew :contract:test   # + parity diff
 ```
 
-For `ParityTest`, start both servers with the same `DATA_KEY`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS`, each on its own
-freshly migrated database.
+For `ParityTest`, start both servers with the same `DATA_KEY`, `JWT_SECRET`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS`.
+The phase 0 cases want each server on its own freshly migrated database; the public-surface cases want both on one
+seeded database (Rust startup + `api demo load` + content and settings). `CONTRACT_ADMIN_TOKEN` (a staff-admin bearer
+signed with the shared `JWT_SECRET`) adds the admin-only `/v1/openapi.json` case. Build the jar with
+`-PrustBackend=<rust backend dir>` when the reference server is built from another checkout, so both serve the same spec.

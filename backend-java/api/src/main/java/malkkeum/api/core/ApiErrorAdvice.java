@@ -1,6 +1,7 @@
 package malkkeum.api.core;
 
 import jakarta.servlet.http.HttpServletRequest;
+import malkkeum.domain.DomainError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,6 +27,9 @@ public class ApiErrorAdvice {
         return Http.json(e.status(), e.body(RequestId.current()));
     }
 
+    @ExceptionHandler(DomainError.class)
+    public ResponseEntity<byte[]> domain(DomainError e) { return apiError(ApiError.domain(e)); }
+
     @ExceptionHandler(EmptyResultDataAccessException.class)
     public ResponseEntity<byte[]> rowNotFound() { return apiError(ApiError.notFound()); }
 
@@ -39,7 +43,9 @@ public class ApiErrorAdvice {
             HttpHeaders headers = new HttpHeaders();
             headers.putAll(er.getHeaders());
             headers.remove(HttpHeaders.ALLOW);
-            String allow = routes.allow(req.getRequestURI());
+            // An extractor rejection (Query/Json, raised as ResponseStatusException) carries no allow, except a body over the limit.
+            boolean extractor = e instanceof org.springframework.web.server.ResponseStatusException && er.getStatusCode().value() != 413;
+            String allow = extractor ? null : routes.allow(req.getRequestURI());
             if (allow != null) headers.set("allow", allow);
             return ResponseEntity.status(er.getStatusCode()).headers(headers).build();
         }

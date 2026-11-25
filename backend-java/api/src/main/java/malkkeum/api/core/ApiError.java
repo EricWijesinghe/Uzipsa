@@ -2,10 +2,11 @@ package malkkeum.api.core;
 
 import java.util.Map;
 import java.util.TreeMap;
+import malkkeum.domain.DomainError;
 
 /**
  * Every API failure. Responses carry a stable {@code code} the apps translate; internal details are logged, never returned.
- * rust: error.rs::ApiError (status/code table in status_and_code). Domain variants arrive with the domain port.
+ * rust: error.rs::ApiError (status/code table in status_and_code).
  */
 public final class ApiError extends RuntimeException {
     private static final long serialVersionUID = 1L;
@@ -37,6 +38,15 @@ public final class ApiError extends RuntimeException {
     public static ApiError paymentFailed(String detail) { return new ApiError(402, "payment_failed", Map.of(), detail, null); }
     public static ApiError unavailable(String code) { return of(503, code); }
     public static ApiError internal(String detail, Throwable cause) { return new ApiError(500, "internal", Map.of(), detail, cause); }
+
+    /** rust: error.rs ApiError::Domain — the four state conflicts are 409, every other rule violation 422. */
+    public static ApiError domain(DomainError e) {
+        int status = switch (e.kind()) {
+            case SLOT_FULL, COUPON_USED, INVALID_TRANSITION, CANCELLATION_WINDOW_CLOSED -> 409;
+            default -> 422;
+        };
+        return new ApiError(status, e.code(), Map.of(), e.getMessage(), e);
+    }
 
     public int status() { return status; }
     public String code() { return code; }

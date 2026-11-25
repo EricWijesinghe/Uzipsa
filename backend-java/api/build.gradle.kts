@@ -3,10 +3,15 @@ plugins {
 }
 
 val appVersion = (findProperty("appVersion") as String?) ?: System.getenv("APP_VERSION") ?: "dev"
-val migrationsDir = rootProject.file("../backend/migrations")
-val breachedPasswords = rootProject.file("../backend/crates/api/src/data/breached_passwords.txt")
+// The Rust tree this build reads (migrations, password list, API spec); -PrustBackend=<dir> points a parity build at
+// another checkout of the same commit's working tree.
+val rustBackend = rootProject.file((findProperty("rustBackend") as String?) ?: "../backend")
+val migrationsDir = rustBackend.resolve("migrations")
+val breachedPasswords = rustBackend.resolve("crates/api/src/data/breached_passwords.txt")
+val openapiSpec = rustBackend.resolve("crates/api/openapi.json")
 
 dependencies {
+    implementation(project(":domain"))
     implementation(platform(libs.spring.boot.bom))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.jdbc)
@@ -42,11 +47,13 @@ tasks.processResources {
     }
     from(migrationIndex)
     from(breachedPasswords) { into("data") }
+    from(openapiSpec) { into("data") }
 }
 
 tasks.test {
     // Unit tests compare the packaged copies with the source files.
     systemProperty("migrations.source", migrationsDir.absolutePath)
+    systemProperty("openapi.source", openapiSpec.absolutePath)
     environment("TEST_DATABASE_URL", System.getenv("TEST_DATABASE_URL") ?: "")
 }
 
