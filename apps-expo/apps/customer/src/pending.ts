@@ -11,7 +11,7 @@ export interface PendingPay {
   subject: string;
 }
 
-const KEY = 'customer.pay.pending';
+export const PENDING_KEY = 'customer.pay.pending';
 let store: KeyStore = secureKeyStore;
 let cached: PendingPay | null = null;
 
@@ -23,19 +23,19 @@ export function setPendingStore(next: KeyStore) {
 
 export async function savePending(p: PendingPay): Promise<void> {
   cached = p;
-  await store.set(KEY, JSON.stringify(p));
+  await store.set(PENDING_KEY, JSON.stringify(p));
 }
 
 export async function clearPending(): Promise<void> {
   cached = null;
-  await store.remove(KEY);
+  await store.remove(PENDING_KEY);
 }
 
 /** The pending payment of `subject`; another account's entry is dropped, never resumed. */
 export async function loadPending(subject: string | null): Promise<PendingPay | null> {
   let p: PendingPay | null = null;
   try {
-    const raw = await store.get(KEY);
+    const raw = await store.get(PENDING_KEY);
     p = raw ? (JSON.parse(raw) as PendingPay) : null;
   } catch {
     p = null; // unreadable entry: nothing to resume

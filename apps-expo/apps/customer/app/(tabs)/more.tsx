@@ -11,6 +11,7 @@ import { BottomSheet, Hairline, ListRow, PrimaryButton, Txt, light, space } from
 
 import { useCoupons, useMe } from '../../src/api';
 import { useOpenChat } from '../../src/chat';
+import { dropPushToken } from '../../src/push-token';
 import { requireSignIn } from '../../src/sign-in';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '';
@@ -83,7 +84,7 @@ export default function More() {
         {signedIn ? (
           <>
             <Hairline />
-            <ListRow title={t('logout')} onPress={() => void logout(api)} />
+            <ListRow title={t('logout')} onPress={() => void dropPushToken(api).then(() => logout(api))} />
           </>
         ) : null}
       </ScrollView>

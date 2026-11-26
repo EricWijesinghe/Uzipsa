@@ -10,6 +10,8 @@ import { initI18n } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createAppApi, createQueryClient } from '../src/api';
+import { migrateLegacySession, type MigrationResult } from '../src/legacy';
+import { NativeServices } from '../src/native';
 
 initI18n('ko');
 const api = createAppApi();
@@ -21,10 +23,17 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Unreadable storage leaves the app signed out, which is where the user would start anyway.
-    api.session
-      .restore()
-      .catch(() => api.session.clear())
+    // The 1.6.x app's sign-in moves over before the first restore (B3). A locked keychain (a launch from a push) or a
+    // module error is tried again on the next foreground; stored tokens are never wiped for it, the app only starts
+    // signed out meanwhile.
+    let settled = false;
+    const boot = async () => {
+      const migrated = await migrateLegacySession().catch((): MigrationResult => 'retry');
+      await api.session.restore();
+      settled = migrated !== 'retry';
+    };
+    void boot()
+      .catch(() => undefined)
       .finally(() => setReady(true));
     // A different account must never see the last one's data; live updates follow the signed-in member.
     let subject = api.session.snapshot().subject;
@@ -41,6 +50,7 @@ export default function RootLayout() {
     const unsubscribe = api.session.subscribe(follow);
     const foreground = AppState.addEventListener('change', (s) => {
       if (s === 'active' && api.session.snapshot().signedIn) realtime.reconnect();
+      if (s === 'active' && !settled) void boot().catch(() => undefined);
     });
     return () => {
       unsubscribe();
@@ -62,6 +72,7 @@ export default function RootLayout() {
                 options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
               />
             </Stack>
+            <NativeServices />
           </ToastProvider>
         </QueryClientProvider>
       </ApiProvider>

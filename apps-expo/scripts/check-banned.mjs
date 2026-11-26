@@ -21,6 +21,7 @@ const rules = [
 
 // The one place the old name may appear until the owner rewords it: the copyright notice naming the software's
 // owner (open decision, see README), and the API document's title, which comes from the server.
+const CHANNEL_ID = 'malkkeum_default';
 const BRAND_EXEMPT = [/^\s*"legalCopyright": /, /^\s*"title": "Dahae API",$/];
 
 function* files(dir) {
@@ -43,7 +44,9 @@ for (const top of ['apps', 'packages']) {
       for (const r of rules) {
         if (!r.everywhere && generated) continue;
         if (r.name === 'old brand' && generated && BRAND_EXEMPT.some((x) => x.test(line))) continue;
-        if (r.pattern.test(line)) problems.push(`${rel}:${i + 1} ${r.name}`);
+        // The push channel id the 1.6.x app created stays (Android keeps user settings under it); it is never shown.
+        const text = r.name === 'old brand' ? line.replaceAll(CHANNEL_ID, '') : line;
+        if (r.pattern.test(text)) problems.push(`${rel}:${i + 1} ${r.name}`);
       }
     });
   }
