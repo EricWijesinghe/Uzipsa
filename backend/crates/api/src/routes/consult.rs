@@ -24,7 +24,7 @@ use crate::{
     safety::take_entry,
     settings_registry,
     state::AppState,
-    util::{KST_TODAY, best_effort, today_kst},
+    util::{KST_TODAY, PAY_REQUEST_LAPSED, VISIT_START, best_effort, today_kst},
 };
 use axum::{
     Json,
@@ -184,7 +184,8 @@ pub(crate) async fn create(s: &AppState, user: Uuid, b: &BookingBody, prep: &Pre
 
 /// The visit slot of a payment request: the one staff give (date and hour together), else the requested one. In the
 /// consult-first flow, and whenever staff give one, it must be bookable (tomorrow up to the booking horizon) and start
-/// within the owner's visit hours.
+/// within the owner's visit hours. Any hour in those visit hours is valid, not only the hours of the public slot
+/// list: the seats of an hour are its `slot_capacity` row, and an hour with no row has no seat limit.
 pub(crate) async fn request_slot(s: &AppState, b: &BookingRow, date: Option<NaiveDate>, hour: Option<u8>, consult_first: bool) -> ApiResult<(NaiveDate, u8)> {
     let (date, hour, given) = match (date, hour) {
         (Some(d), Some(h)) => (d, h, true),
@@ -327,17 +328,27 @@ async fn cancel_each(s: &AppState, ids: Vec<Uuid>, why: &SystemCancel) -> usize 
     done
 }
 
-/// Unpaid payment requests past `pay_due_at`: cancelled, coupon given back, seat freed.
+/// Unpaid payment requests past `pay_due_at` or their visit start: cancelled, coupon given back, seat freed.
 pub async fn expire_payment_requests(s: &AppState) -> ApiResult<usize> {
-    let ids: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM bookings WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at <= now() ORDER BY pay_due_at LIMIT $1")
-            .bind(BATCH)
-            .fetch_all(&s.db)
-            .await?;
+    let hours = request_hours(s).await?;
+    // A price sent without a deadline (by an older release during a rollback) gets one now, as migration 0504 did,
+    // instead of staying payable and holding its seat forever.
+    sqlx::query(&format!(
+        "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), {VISIT_START})
+          WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL"
+    ))
+    .bind(i32::try_from(hours).map_err(|_| ApiError::Internal("payment_request_hours out of range".into()))?)
+    .execute(&s.db)
+    .await?;
+    let lapsed = format!("final_price IS NOT NULL AND {PAY_REQUEST_LAPSED}");
+    let ids: Vec<Uuid> = sqlx::query_scalar(&format!("SELECT id FROM bookings WHERE status = 0 AND {lapsed} ORDER BY pay_due_at LIMIT $1"))
+        .bind(BATCH)
+        .fetch_all(&s.db)
+        .await?;
     let why = SystemCancel {
         code: "pay_request_expired",
-        params: json!({ "hours": request_hours(s).await? }),
-        still: "final_price IS NOT NULL AND pay_due_at <= now()".into(),
+        params: json!({ "hours": hours }),
+        still: lapsed,
     };
     Ok(cancel_each(s, ids, &why).await)
 }
@@ -360,12 +371,13 @@ pub async fn close_stale_requests(s: &AppState) -> ApiResult<usize> {
 
 /// Paid visits with no partner on them, from the day after the visit date: completed (owner setting
 /// `auto_complete_visits`). A visit that did not happen must be cancelled before then. A partner's job completes
-/// through the partner app (photos and settlement) and is left alone.
+/// through the partner app (photos and settlement) and is left alone. Only bookings paid through a payment request
+/// (`pay_due_at` set) qualify: older bookings, some with a balance still to collect, stay with staff.
 pub async fn auto_complete_visits(s: &AppState) -> ApiResult<usize> {
     if !settings_registry::get_flag(&s.db, &s.config, "auto_complete_visits").await? {
         return Ok(0);
     }
-    let due = format!("status IN (1, 2) AND pro_id IS NULL AND visit_date < {KST_TODAY}");
+    let due = format!("status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < {KST_TODAY}");
     let ids: Vec<Uuid> = sqlx::query_scalar(&format!("SELECT id FROM bookings WHERE {due} ORDER BY visit_date LIMIT $1"))
         .bind(BATCH)
         .fetch_all(&s.db)

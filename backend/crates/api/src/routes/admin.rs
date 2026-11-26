@@ -396,10 +396,12 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     // Slot lock first, then the row (as a reschedule does): the request holds its seat from now until paid or expired,
     // so every send checks the slot's capacity, moved or not. Its own earlier send does not count.
     lock_slot(&mut tx, visit_date, start_hour, Some(id)).await?;
-    // A new price voids the coupon put on the old one, and restarts the payment window.
+    // A new price voids the coupon put on the old one, and restarts the payment window. The window never runs past
+    // the visit start: a cleaning cannot be paid for once it should have begun.
     let pay_due_at: Option<DateTime<Utc>> = sqlx::query_scalar(
         "UPDATE bookings SET final_price = $2, deposit = $3, visit_date = $4, start_hour = $5, coupon_id = NULL, discount = 0,
-           pay_due_at = now() + make_interval(hours => $6), updated_at = now()
+           pay_due_at = LEAST(now() + make_interval(hours => $6), ($4::date + make_interval(hours => $5::int)) AT TIME ZONE 'Asia/Seoul'),
+           updated_at = now()
          WHERE id = $1 AND status = 0 RETURNING pay_due_at",
     )
     .bind(id)

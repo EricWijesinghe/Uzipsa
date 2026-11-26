@@ -16,6 +16,8 @@ void main() {
     'coupons split into usable and used sections with the count, the short date and the note',
     (tester) async {
       setViewport(tester, phoneSize);
+      // Relative to the clock (a fixed date expires), and unlike the fixture's default 30 days so the used one differs.
+      final expiry = DateTime.now().add(const Duration(days: 10));
       final fake = FakeApi();
       stockCustomerApi(
         fake,
@@ -24,7 +26,7 @@ void main() {
             id: 'c1',
             name: 'welcome',
             amount: 5000,
-            expiresAt: DateTime(2026, 11, 26, 12),
+            expiresAt: expiry,
           ),
           couponJson(
             id: 'c2',
@@ -51,7 +53,9 @@ void main() {
       );
       expect(find.text(koT.couponsUsedTitle), findsOneWidget);
       expect(
-        find.text('${koT.couponAnyService} · ${koT.couponUntil('11.26')}'),
+        find.text(
+          '${koT.couponAnyService} · ${koT.couponUntil('${expiry.month}.${expiry.day}')}',
+        ),
         findsOneWidget,
         reason: 'M.d until',
       );

@@ -27,6 +27,13 @@ pub fn today_kst() -> NaiveDate {
 /// SQL equivalent of [`today_kst`]; never use bare `current_date` (it follows the DB timezone).
 pub const KST_TODAY: &str = "(now() AT TIME ZONE 'Asia/Seoul')::date";
 
+/// SQL: when a booking's visit starts (its date and start hour, KST), as a timestamptz.
+pub const VISIT_START: &str = "((visit_date + make_interval(hours => start_hour::int)) AT TIME ZONE 'Asia/Seoul')";
+
+/// SQL: an open payment request that can no longer be paid: past its deadline, or its visit has started. Never NULL.
+pub const PAY_REQUEST_LAPSED: &str =
+    "(COALESCE(pay_due_at <= now(), FALSE) OR ((visit_date + make_interval(hours => start_hour::int)) AT TIME ZONE 'Asia/Seoul') <= now())";
+
 /// Notifications and chat fan-out run after the money is committed: a push or
 /// socket hiccup must not turn a successful booking into an error (and a retry).
 pub async fn best_effort(what: &'static str, f: impl Future<Output = ApiResult<()>>) {

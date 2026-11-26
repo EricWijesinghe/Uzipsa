@@ -57,6 +57,10 @@ pub struct WaitRow {
 
 /// Joins the queue for a slot that is full right now. Refused when the slot still has room.
 async fn join(State(s): State<AppState>, Customer(a): Customer, Json(b): Json<BookingBody>) -> ApiResult<Json<WaitRow>> {
+    // Consult-first: an accepted offer would only become an unpriced consultation, which takes no seat.
+    if super::consult::enabled(&s).await? {
+        return Err(ApiError::BadRequest("consultation_required"));
+    }
     prepare(&s.db, a.id, &b).await?;
     let mut tx = s.db.begin().await?;
     match lock_slot(&mut tx, b.visit_date, b.start_hour, None).await {
@@ -175,6 +179,10 @@ async fn accept(State(s): State<AppState>, Customer(a): Customer, Path(id): Path
 /// Offers a freed seat in `hour` (KST, one-hour window) on `date` to the first waiting entry, if the
 /// slot has room once live holds are counted. One offer per call.
 pub async fn offer_for_slot(s: &AppState, date: NaiveDate, hour: u8) -> ApiResult<()> {
+    // Consult-first: no seat can be promised (see `join`); staff take the seat with a payment request.
+    if super::consult::enabled(s).await? {
+        return Ok(());
+    }
     let mut tx = s.db.begin().await?;
     let (used, cap) = lock_and_count_slot(&mut tx, date, hour, None).await?;
     if check_capacity(used, cap).is_err() {

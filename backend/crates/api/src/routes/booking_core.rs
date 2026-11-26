@@ -21,7 +21,7 @@ use crate::{
     safety::take_entry,
     schedule::{lock_schedule, schedule_clash},
     state::AppState,
-    util::{KST_TODAY, best_effort, lock_and_count_slot, own_uploads, sanitize_notes, today_kst},
+    util::{KST_TODAY, PAY_REQUEST_LAPSED, best_effort, lock_and_count_slot, own_uploads, sanitize_notes, today_kst},
 };
 use axum::{Json, extract::State};
 use chrono::{DateTime, NaiveDate, Utc};
@@ -375,7 +375,8 @@ pub async fn check_seen_quote(conn: &mut PgConnection, id: Uuid, seen: &SeenQuot
 }
 
 /// Amount due on a payment request while it is open: the whole price less the chosen coupon (consult-first), or the
-/// deposit of a quote that is paid in two parts. A request past its `pay_due_at` is no longer payable.
+/// deposit of a quote that is paid in two parts. A request past its `pay_due_at`, or whose visit has started, is no
+/// longer payable.
 pub fn deposit_due(b: &BookingRow) -> ApiResult<i64> {
     let (Some(_), Some(deposit)) = (b.final_price, b.deposit) else {
         return Err(ApiError::Conflict("quote_not_sent"));
@@ -383,7 +384,12 @@ pub fn deposit_due(b: &BookingRow) -> ApiResult<i64> {
     if b.status()? != BookingStatus::Consultation {
         return Err(ApiError::Conflict("already_confirmed"));
     }
-    if b.pay_due_at.is_some_and(|due| due <= Utc::now()) {
+    let now = Utc::now();
+    let started = u32::try_from(b.start_hour)
+        .ok()
+        .and_then(|h| domain::peak::kst_to_utc(b.visit_date, h))
+        .is_none_or(|start| start <= now);
+    if started || b.pay_due_at.is_some_and(|due| due <= now) {
         return Err(ApiError::Conflict("payment_request_expired"));
     }
     Ok(deposit)
@@ -438,7 +444,7 @@ pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, depos
     let full: Option<bool> = sqlx::query_scalar(&format!(
         "UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, balance_paid = (paid_amount + $3 + discount >= final_price),
            pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now()
-         WHERE id = $1 AND status = {} AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND (pay_due_at IS NULL OR pay_due_at > now())
+         WHERE id = $1 AND status = {} AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND NOT {PAY_REQUEST_LAPSED}
          RETURNING balance_paid",
         BookingStatus::Consultation.as_i16()
     ))
@@ -450,7 +456,7 @@ pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, depos
     .fetch_optional(&mut *conn)
     .await?;
     let Some(full) = full else {
-        let expired: bool = sqlx::query_scalar("SELECT COALESCE(pay_due_at <= now(), FALSE) FROM bookings WHERE id = $1")
+        let expired: bool = sqlx::query_scalar(&format!("SELECT {PAY_REQUEST_LAPSED} FROM bookings WHERE id = $1"))
             .bind(id)
             .fetch_one(&mut *conn)
             .await?;

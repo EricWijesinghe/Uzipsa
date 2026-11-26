@@ -979,3 +979,198 @@ async fn the_slot_list_counts_only_paid_bookings_and_payable_requests(pool: PgPo
     assert_eq!(st, StatusCode::OK);
     assert_eq!(available(&slots(&e).await), true, "a cancelled one does not");
 }
+
+/// The visit start of `date` at `hour` (KST) as UTC.
+fn visit_start(date: NaiveDate, hour: u32) -> chrono::DateTime<Utc> {
+    domain::peak::kst_to_utc(date, hour).expect("kst")
+}
+
+async fn pay_due(pool: &PgPool, id: Uuid) -> Option<chrono::DateTime<Utc>> {
+    sqlx::query_scalar("SELECT pay_due_at FROM bookings WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("pay_due_at")
+}
+
+/// Moves the request's visit to today 00:00 KST (already started) while its deadline stays ahead.
+async fn start_the_visit(pool: &PgPool, id: Uuid) {
+    sqlx::query("UPDATE bookings SET visit_date = $2, start_hour = 0, pay_due_at = now() + interval '1 hour' WHERE id = $1")
+        .bind(id)
+        .bind(api::util::today_kst())
+        .execute(pool)
+        .await
+        .expect("start");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_request_cannot_be_paid_once_its_visit_has_started(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0030").await;
+    // Sent today for tomorrow 07:00: the 48 hour window would end after the visit, so it ends at the visit start.
+    let tomorrow = api::util::today_kst() + Duration::days(1);
+    let id = request_id(&e, &c, weekday_in(5)).await;
+    send_ok(&e, id, 45_000, tomorrow, 7).await;
+    assert_eq!(pay_due(&e.pool, id).await, Some(visit_start(tomorrow, 7)), "capped at the visit start");
+    // A re-send keeps the cap.
+    let msg = send_ok(&e, id, 46_000, tomorrow, 8).await;
+    assert_eq!(pay_due(&e.pool, id).await, Some(visit_start(tomorrow, 8)), "re-send capped too");
+    // A visit further out keeps the full window.
+    let later = request_id(&e, &c, weekday_in(5)).await;
+    let before = Utc::now();
+    send_ok(&e, later, 45_000, weekday_in(7), 9).await;
+    assert!(pay_due(&e.pool, later).await.expect("due") >= before + Duration::hours(48) - Duration::seconds(5));
+
+    // Once the visit has started the request cannot be paid, whatever its deadline says, and the pass expires it.
+    start_the_visit(&e.pool, id).await;
+    let (st, r) = pay(&e, &c, &booking(&e, &c, id).await, &msg).await;
+    assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "payment_request_expired"), "{r}");
+    assert!(payments(&e.pool, id).await.is_empty(), "nothing charged");
+    assert_eq!(consult::expire_payment_requests(&e.state).await.expect("pass"), 1);
+    let row = booking(&e, &c, id).await;
+    assert_eq!(row["status"], -1, "{row}");
+    assert_eq!(system_codes(&e.pool, id).await.last().map(String::as_str), Some("pay_request_expired"));
+    assert_eq!(booking(&e, &c, later).await["status"], 0, "the other request is still open");
+    // Expired, never completed: the next-day pass has nothing to do with it.
+    assert_eq!(consult::auto_complete_visits(&e.state).await.expect("pass"), 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_toss_payment_landing_after_the_visit_start_is_refunded(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0031").await;
+    let id = request_id(&e, &c, weekday_in(5)).await;
+    let msg = send_ok(&e, id, 45_000, weekday_in(7), 9).await;
+    let (st, intent) = call(
+        &e.app,
+        "POST",
+        "/v1/checkouts",
+        Some(c.token.as_str()),
+        Some(
+            json!({ "kind": "deposit", "booking_id": id, "method": "card", "expected_deposit": 45_000, "expected_final_price": 45_000,
+                     "expected_quote_message_id": msg["id"] }),
+        ),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{intent}");
+    start_the_visit(&e.pool, id).await;
+    let uri = format!("/v1/checkouts/{}/confirm", intent["id"].as_str().expect("id"));
+    let (st, r) = call(&e.app, "POST", &uri, Some(c.token.as_str()), Some(json!({ "payment_id": "dev:card" }))).await;
+    assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "payment_request_expired"), "{r}");
+    let ck: String = sqlx::query_scalar("SELECT status FROM checkouts WHERE id = $1::uuid")
+        .bind(intent["id"].as_str().expect("id"))
+        .fetch_one(&e.pool)
+        .await
+        .expect("checkout");
+    assert_eq!(ck, "refunded", "the money went back");
+    assert!(payments(&e.pool, id).await.is_empty(), "no payment recorded on the booking");
+    assert_eq!(booking(&e, &c, id).await["status"], 0, "not confirmed");
+    assert_eq!(consult::pass(&e.state).await.expect("pass"), 1, "expired by the minute job");
+    assert_eq!(booking(&e, &c, id).await["status"], -1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_price_without_a_deadline_gets_one_on_the_next_pass(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0032").await;
+    let id = request_id(&e, &c, weekday_in(5)).await;
+    let near = request_id(&e, &c, weekday_in(5)).await;
+    let tomorrow = api::util::today_kst() + Duration::days(1);
+    send_ok(&e, id, 45_000, weekday_in(7), 9).await;
+    send_ok(&e, near, 45_000, tomorrow, 7).await;
+    // As an older release (during a rollback) writes a price: no deadline.
+    sqlx::query("UPDATE bookings SET pay_due_at = NULL WHERE id = ANY($1)")
+        .bind(vec![id, near])
+        .execute(&e.pool)
+        .await
+        .expect("null");
+    let before = Utc::now();
+    assert_eq!(
+        consult::expire_payment_requests(&e.state).await.expect("pass"),
+        0,
+        "given a window, not cancelled"
+    );
+    let due = pay_due(&e.pool, id).await.expect("deadline set");
+    assert!(
+        due >= before + Duration::hours(48) - Duration::seconds(5) && due <= Utc::now() + Duration::hours(48),
+        "{due}"
+    );
+    assert_eq!(pay_due(&e.pool, near).await, Some(visit_start(tomorrow, 7)), "capped at the visit start");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_visits_paid_through_a_payment_request_complete_by_themselves(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0033").await;
+    let v1 = paid_booking(&e, &c, weekday_in(7), None).await;
+    let backlog = paid_booking(&e, &c, weekday_in(7), None).await;
+    // A pre-V1 booking staff never closed: no payment request deadline, visit long past.
+    sqlx::query("UPDATE bookings SET pay_due_at = NULL, visit_date = $2 WHERE id = $1")
+        .bind(backlog)
+        .bind(api::util::today_kst() - Duration::days(90))
+        .execute(&e.pool)
+        .await
+        .expect("backlog");
+    sqlx::query("UPDATE bookings SET visit_date = $2 WHERE id = $1")
+        .bind(v1)
+        .bind(api::util::today_kst() - Duration::days(1))
+        .execute(&e.pool)
+        .await
+        .expect("v1");
+    assert_eq!(consult::auto_complete_visits(&e.state).await.expect("pass"), 1);
+    assert_eq!(booking(&e, &c, v1).await["status"], 3);
+    assert_eq!(booking(&e, &c, backlog).await["status"], 1, "the backlog stays with staff");
+    assert!(!system_codes(&e.pool, backlog).await.iter().any(|c| c == "job_completed"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn any_hour_in_the_visit_hours_is_valid_and_seats_follow_slot_capacity(pool: PgPool) {
+    let e = env(pool).await;
+    let a = customer(&e.app, &e.pool, "010-7100-0034").await;
+    let b = customer(&e.app, &e.pool, "010-7100-0035").await;
+    let visit = weekday_in(8);
+    let first = request_id(&e, &a, weekday_in(5)).await;
+    let second = request_id(&e, &b, weekday_in(5)).await;
+    // 16:00 is in no public slot list and has no slot_capacity row: no seat limit.
+    send_ok(&e, first, 45_000, visit, 16).await;
+    send_ok(&e, second, 45_000, visit, 16).await;
+    // With a row, its seats count.
+    capacity(&e.pool, 17, 1).await;
+    send_ok(&e, first, 45_000, visit, 17).await;
+    let (st, r) = send(&e, second, json!({ "final_price": 45_000, "visit_date": visit, "start_hour": 17 })).await;
+    assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "slot_full"), "{r}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_waitlist_is_closed_while_consult_first_is_on(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0036").await;
+    let visit = weekday_in(7);
+    let (st, r) = call(
+        &e.app,
+        "POST",
+        "/v1/waitlist",
+        Some(c.token.as_str()),
+        Some(json!({ "service_code": "studio", "address_id": c.address, "visit_date": visit, "start_hour": 9, "visit_notes": {} })),
+    )
+    .await;
+    assert_eq!((st, code(&r)), (StatusCode::BAD_REQUEST, "consultation_required"), "{r}");
+    // A seat freed in a slot someone already waits for (joined before the switch) is not offered.
+    sqlx::query(
+        "INSERT INTO waitlist_entries (id, user_id, service_code, visit_date, start_hour, end_hour, body)
+         VALUES (gen_random_uuid(), $1, 'studio', $2, 9, 10, '{}'::jsonb)",
+    )
+    .bind(c.user)
+    .bind(visit)
+    .execute(&e.pool)
+    .await
+    .expect("entry");
+    let id = paid_booking(&e, &c, visit, None).await;
+    let (st, r) = call(&e.app, "POST", &format!("/v1/bookings/{id}/cancel"), Some(c.token.as_str()), Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK, "{r}");
+    let offered: i64 = sqlx::query_scalar("SELECT count(*) FROM waitlist_entries WHERE status = 'offered'")
+        .fetch_one(&e.pool)
+        .await
+        .expect("count");
+    assert_eq!(offered, 0);
+}
