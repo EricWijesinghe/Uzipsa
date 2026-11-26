@@ -3,14 +3,13 @@ import { Link, Redirect, Slot, useGlobalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { logout, useApi, useSession } from '@uzipsa/api';
+import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 
+import { useAdmin, WIDE } from '../../src/kit';
 import { groupsFor, type ConsoleSection } from '../../src/nav';
 
-/** Below this width the sidebar becomes a ☰ drawer. */
-const WIDE = 900;
 const RAIL = 248;
 
 /** Signed-in shell: sidebar (wide) or drawer (narrow) around the current section. */
@@ -62,6 +61,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
   const groups = groupsFor(role);
+  // 상담함's red badge: refetched with every realtime event like the other admin queries.
+  const dashboard = useAdmin(['dashboard'], getDashboard);
+  const unread = dashboard.data?.unread_threads ?? 0;
   const inMore = groups.some((g) => g.collapsible && g.sections.some((sct) => sct.slug === section));
   const [moreOpen, setMoreOpen] = useState(inMore);
 
@@ -97,7 +99,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               )}
               {open
                 ? g.sections.map((sct) => (
-                    <NavRow key={sct.slug} section={sct} selected={sct.slug === section} onNavigate={onNavigate} />
+                    <NavRow
+                      key={sct.slug}
+                      section={sct}
+                      selected={sct.slug === section}
+                      onNavigate={onNavigate}
+                      badge={sct.slug === 'inbox' ? unread : 0}
+                    />
                   ))
                 : null}
             </View>
@@ -117,10 +125,12 @@ function NavRow({
   section,
   selected,
   onNavigate,
+  badge,
 }: {
   section: ConsoleSection;
   selected: boolean;
   onNavigate?: () => void;
+  badge: number;
 }) {
   const { t } = useT();
   return (
@@ -134,6 +144,13 @@ function NavRow({
         <Txt weight={selected ? '700' : '400'} style={s.navLabel}>
           {t(section.label)}
         </Txt>
+        {badge > 0 ? (
+          <View style={s.badge} accessibilityLabel={t('unreadCount', { n: badge })}>
+            <Txt variant="label" color={light.surface}>
+              {String(badge)}
+            </Txt>
+          </View>
+        ) : null}
       </Pressable>
     </Link>
   );
@@ -170,6 +187,15 @@ const s = StyleSheet.create({
   navOn: { backgroundColor: light.primaryTint },
   navHover: { backgroundColor: light.surfaceHigh },
   navLabel: { flex: 1 },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: light.badge,
+  },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, minHeight: MIN_TOUCH },
   topBar: {
     flexDirection: 'row',

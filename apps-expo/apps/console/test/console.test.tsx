@@ -11,8 +11,10 @@ import { initI18n } from '@uzipsa/i18n';
 
 import ConsoleLayout from '../app/(console)/_layout';
 import SectionPage from '../app/(console)/[section]';
+import FirstRun from '../app/first-run';
 import Index from '../app/index';
 import Login from '../app/login';
+import PasswordWithCode from '../app/password';
 import { findSection, groupsFor } from '../src/nav';
 import { StepUpProvider, useStepUp } from '../src/stepup';
 
@@ -95,8 +97,16 @@ describe('login', () => {
     await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
 
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(true));
-    expect(calls.map((c) => c.path)).toEqual(['/v1/auth/staff/login', '/v1/auth/staff/login']);
-    expect(calls.at(-1)?.body).toEqual({ email: 'owner@uzipsa.kr', password: 'right' });
+    // Boot reads the setup state first (no answer -> the login page), then the two sign-in attempts.
+    expect(calls[0]?.path).toBe('/v1/setup');
+    expect(calls.filter((c) => c.path.startsWith('/v1/auth/')).map((c) => c.path)).toEqual([
+      '/v1/auth/staff/login',
+      '/v1/auth/staff/login',
+    ]);
+    expect(calls.filter((c) => c.path === '/v1/auth/staff/login').at(-1)?.body).toEqual({
+      email: 'owner@uzipsa.kr',
+      password: 'right',
+    });
     expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
     expect(screen.getAllByText('상담함').length).toBeGreaterThan(0);
   });
@@ -145,7 +155,9 @@ describe('shell', () => {
     await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_consultant', subject: 'u2' });
     const Layout = () => (
       <ApiProvider api={api}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <QueryClientProvider client={new QueryClient()}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </QueryClientProvider>
       </ApiProvider>
     );
     await renderRouter(
@@ -204,5 +216,102 @@ describe('step-up', () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith({ ok: true }));
     expect(screen.queryByText('비밀번호로 한 번 더 확인')).toBeNull();
     expect(calls.filter((c) => c.path === '/v1/admin/me/account')).toHaveLength(2);
+  });
+});
+
+describe('first run and passwords with a code', () => {
+  async function boot(route: (call: FakeCall) => { status?: number; body?: unknown } | undefined) {
+    const { api, calls } = fakeApi(route, 'console');
+    const Layout = () => (
+      <ApiProvider api={api}>
+        <QueryClientProvider client={new QueryClient()}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </QueryClientProvider>
+      </ApiProvider>
+    );
+    await renderRouter(
+      {
+        _layout: Layout,
+        index: Index,
+        login: Login,
+        'first-run': FirstRun,
+        password: PasswordWithCode,
+        '(console)/_layout': ConsoleLayout,
+        '(console)/[section]': SectionPage,
+      },
+      { initialUrl: '/' },
+    );
+    return { api, calls };
+  }
+
+  it('a server with no owner opens the first-run form, which creates the owner and signs in', async () => {
+    const { api, calls } = await boot((call) => {
+      if (call.path === '/v1/setup') return { body: { needs_admin: true } };
+      if (call.path === '/v1/setup/admin') {
+        return (call.body as { code: string }).code === 'right-code'
+          ? { body: {} }
+          : { status: 403, body: { error: { code: 'forbidden' } } };
+      }
+      if (call.path === '/v1/auth/staff/login') {
+        return { body: { access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' } };
+      }
+      return { body: [] };
+    });
+    expect(await screen.findByText('환영합니다! 사장님 계정을 만들어 주세요')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('설치 코드'), 'wrong');
+    await fireEvent.changeText(screen.getByLabelText('이름'), '사장');
+    await fireEvent.changeText(screen.getByLabelText('이메일'), 'owner@uzipsa.kr');
+    await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'short');
+    await fireEvent.press(screen.getByRole('button', { name: '계정 만들고 시작하기' }));
+    expect(await screen.findByText('비밀번호는 12자 이상이어야 해요')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'a-long-password');
+    await fireEvent.press(screen.getByRole('button', { name: '계정 만들고 시작하기' }));
+    expect(await screen.findByText('설치 코드가 맞지 않아요')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('설치 코드'), 'right-code');
+    await fireEvent.press(screen.getByRole('button', { name: '계정 만들고 시작하기' }));
+    await waitFor(() => expect(api.session.snapshot().signedIn).toBe(true));
+    expect(
+      calls.find((c) => c.path === '/v1/setup/admin' && (c.body as { code: string }).code === 'right-code')?.body,
+    ).toEqual({
+      code: 'right-code',
+      name: '사장',
+      email: 'owner@uzipsa.kr',
+      password: 'a-long-password',
+    });
+  });
+
+  it('login links to the owner reset with a server code and to setting a password with an SMS code', async () => {
+    const { calls } = await boot((call) => {
+      if (call.path === '/v1/auth/staff/owner-reset') return { status: 401, body: { error: { code: 'unauthorized' } } };
+      if (call.path === '/v1/auth/staff/code/redeem') return { body: {} };
+      return undefined;
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: '서버 코드로 비밀번호 재설정' }));
+    await fireEvent.changeText(await screen.findByLabelText('이메일'), 'owner@uzipsa.kr');
+    await fireEvent.changeText(screen.getByLabelText('서버 코드'), 'ABC123');
+    await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'short');
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('비밀번호는 12자 이상이어야 해요')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'a-long-password');
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('코드가 맞지 않거나 기간이 지났어요')).toBeTruthy();
+    expect(calls.find((c) => c.path === '/v1/auth/staff/owner-reset')?.body).toEqual({
+      email: 'owner@uzipsa.kr',
+      code: 'ABC123',
+      new_password: 'a-long-password',
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: '로그인으로 돌아가기' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '인증번호로 비밀번호 정하기' }));
+    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호'), '010-1234-5678');
+    await fireEvent.changeText(screen.getByLabelText('인증번호'), '482913');
+    await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'a-long-password');
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('비밀번호를 정했어요. 로그인해 주세요.')).toBeTruthy();
+    expect(calls.find((c) => c.path === '/v1/auth/staff/code/redeem')?.body).toEqual({
+      phone: '01012345678',
+      code: '482913',
+      password: 'a-long-password',
+    });
   });
 });

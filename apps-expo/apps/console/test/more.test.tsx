@@ -1,0 +1,568 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import type { FakeCall } from '@uzipsa/api/src/testing';
+
+import AccountScreen from '../src/screens/account';
+import AuditScreen from '../src/screens/audit';
+import CustomersScreen from '../src/screens/customers';
+import MarketingScreen from '../src/screens/marketing';
+import NotifyScreen from '../src/screens/notify';
+import OpsScreen from '../src/screens/ops';
+import PrivacyScreen from '../src/screens/privacy';
+import RulesScreen from '../src/screens/rules';
+import SettingsScreen from '../src/screens/settings';
+import StaffScreen from '../src/screens/staff';
+import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
+
+const mockSaveBlob = jest.fn();
+// Multi-step screen flows: generous on the slow shared build disk, where the first test also pays the warm-up.
+jest.setTimeout(30_000);
+
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('../src/files', () => ({
+  pickFile: async () => new Blob(['png'], { type: 'image/png' }),
+  saveBlob: (blob: Blob, name: string) => mockSaveBlob(blob, name),
+}));
+
+/** Answers the password dialog with the right password. */
+async function stepUp() {
+  await fireEvent.changeText(await screen.findByLabelText(t('cPassword')), 'right');
+  await fireEvent.press(screen.getByRole('button', { name: t('cStepUpConfirm') }));
+}
+
+describe('쿠폰 · 콘텐츠', () => {
+  it('issues a coupon to listed phones and shows how many went out', async () => {
+    const { calls } = await mount(<MarketingScreen />, {
+      'GET /v1/admin/services': [{ code: 'sofa', pricing: { type: 'quote' } }],
+      'POST /v1/admin/coupons': { issued: 2 },
+      'GET /v1/admin/content': [{ id: 'c1', kind: 'faq', title: { ko: '자주 묻는 질문' } }],
+    });
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cIssueCoupon') }).at(-1)!);
+    expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cCouponName')), '첫 예약 할인');
+    await fireEvent.changeText(screen.getByLabelText(t('cAmount')), '5000');
+    await fireEvent.changeText(screen.getByLabelText(t('cCouponPhones')), '010-1234-5678\n01099998888');
+    await fireEvent.press(await screen.findByRole('button', { name: t('svc_sofa') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cIssueCoupon') }).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/coupons')).toHaveLength(1));
+    expect(sent(calls, 'POST /v1/admin/coupons')[0]?.body).toEqual({
+      name: '첫 예약 할인',
+      amount: 5000,
+      service_code: 'sofa',
+      phones: ['01012345678', '01099998888'],
+      all_customers: false,
+    });
+    expect(await screen.findByText(t('cIssued', { n: 2 }))).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('cContent') }));
+    expect(await screen.findByText('자주 묻는 질문')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cKind_notice') }));
+    expect(await screen.findByText(t('emptyList'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cNewContent') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cKind_legal') }).at(-1)!);
+    expect(screen.getByLabelText(t('cSlug'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cancel') }));
+  });
+});
+
+describe('고객', () => {
+  it('pages customers and searches by name or phone', async () => {
+    const { calls } = await mount(<CustomersScreen />, {
+      'GET /v1/admin/customers': (c: FakeCall) =>
+        c.query.includes('q=')
+          ? { body: [] }
+          : {
+              body: [
+                { id: 'u1', name: '김고객', phone: '01012345678', bookings: 3, created_at: '2026-11-02T00:00:00Z' },
+              ],
+              headers: { 'X-Next-Cursor': 'n2' },
+            },
+    });
+    expect(await screen.findByText('김고객')).toBeTruthy();
+    expect(screen.getByText(t('cBookingsCount', { n: 3 }))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('loadMore') }));
+    await waitFor(() =>
+      expect(sent(calls, 'GET /v1/admin/customers').some((c) => c.query.includes('cursor=n2'))).toBe(true),
+    );
+    await fireEvent.changeText(screen.getByLabelText(t('cCustomerSearch')), '박');
+    await fireEvent(screen.getByLabelText(t('cCustomerSearch')), 'submitEditing');
+    expect(await screen.findByText(t('cNoResults'))).toBeTruthy();
+  });
+});
+
+describe('직원', () => {
+  const staff = [
+    { id: 'me', name: '사장', email: 'owner@u.kr', role: 'admin', active: true, is_owner: true, has_phone: true },
+    { id: 's1', name: '김상담', email: 'a@u.kr', role: 'consultant', active: true, has_phone: false },
+    { id: 's2', name: '이초대', email: 'b@u.kr', role: 'consultant', active: false, invited: true, has_phone: true },
+    { id: 's3', name: '박휴직', email: 'c@u.kr', role: 'admin', active: false, has_phone: true },
+  ];
+
+  it('invites with a code to hand over, resets with a phone, and switches staff off and on', async () => {
+    const { calls } = await mount(<StaffScreen />, {
+      'GET /v1/admin/staff': staff,
+      'POST /v1/admin/staff/invite': { code: '482913' },
+      'POST /v1/admin/staff/s1/password-reset': {},
+      'POST /v1/admin/staff/s1/active': {},
+      'POST /v1/admin/staff/s3/active': {},
+    });
+    expect(await screen.findByText('김상담 · a@u.kr')).toBeTruthy();
+    expect(screen.getByText(`${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
+
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffInvite') })[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cName')), '최신입');
+    await fireEvent.changeText(screen.getByLabelText(t('cEmail')), 'new@u.kr');
+    await fireEvent.changeText(screen.getByLabelText(t('cStaffPhone')), '010-5555-6666');
+    await fireEvent.press(screen.getByRole('button', { name: t('cRoleAdmin') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('cStaffChannelCopy') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    expect(await screen.findByText('482913')).toBeTruthy();
+    expect(sent(calls, 'POST /v1/admin/staff/invite')[0]?.body).toEqual({
+      name: '최신입',
+      email: 'new@u.kr',
+      phone: '01055556666',
+      role: 'admin',
+      channel: 'copy',
+    });
+    await fireEvent.press(screen.getByRole('button', { name: t('ok') }));
+
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffReset') })[1]!);
+    expect(screen.getByText(t('cStaffPhoneNeeded'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cStaffPhone')), '01077778888');
+    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/staff/s1/password-reset')).toHaveLength(1));
+    expect(sent(calls, 'POST /v1/admin/staff/s1/password-reset')[0]?.body).toEqual({
+      channel: 'sms',
+      phone: '01077778888',
+    });
+    expect(await screen.findByText(t('cStaffSentSms'))).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('cDeactivate') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cDeactivate') }).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/staff/s1/active')[0]?.body).toEqual({ active: false }));
+    await fireEvent.press(screen.getByRole('button', { name: t('cActivate') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/staff/s3/active')[0]?.body).toEqual({ active: true }));
+  });
+});
+
+describe('내 계정', () => {
+  const routes = (account: Record<string, unknown>) => ({
+    ...STEP_UP,
+    'GET /v1/admin/me/account': account,
+    'GET /v1/admin/staff': [
+      { id: 'me', name: '사장', role: 'admin', active: true, is_owner: true },
+      { id: 'a2', name: '관리자', email: 'm@u.kr', role: 'admin', active: true },
+    ],
+    'POST /v1/admin/me/password': fail(401, 'unauthorized'),
+    'PUT /v1/admin/me/alert-phone': needsStepUp(),
+    'POST /v1/admin/me/sign-out-all': needsStepUp(),
+    'POST /v1/admin/owner/transfer': needsStepUp(),
+    'POST /v1/admin/owner/claim': {},
+    'POST /v1/auth/logout': {},
+  });
+
+  it('owner: alert phone and handover ask for the password again; sign out everywhere signs this device out', async () => {
+    const { api, calls } = await mount(
+      <AccountScreen />,
+      routes({ id: 'me', is_owner: true, owner_exists: true, active_sessions: 2, alert_phone_masked: '010-****-5678' }),
+    );
+    expect(await screen.findByText('010-****-5678')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText(t('oaCurrentPassword')), 'old');
+    await fireEvent.changeText(screen.getByLabelText(t('oaNewPassword')), 'short');
+    await fireEvent.press(screen.getByRole('button', { name: t('oaPassword') }));
+    expect(await screen.findByText(t('cWeakPassword'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('oaNewPassword')), 'a-long-new-password');
+    await fireEvent.press(screen.getByRole('button', { name: t('oaPassword') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/me/password')).toHaveLength(1));
+    expect(sent(calls, 'POST /v1/admin/me/password')[0]?.body).toEqual({
+      current_password: 'old',
+      new_password: 'a-long-new-password',
+    });
+
+    await fireEvent.changeText(screen.getByLabelText(t('oaChangePhone')), '010-2222-3333');
+    await fireEvent.press(screen.getByRole('button', { name: t('oaChangePhone') }));
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/me/alert-phone')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/me/alert-phone')[1]?.body).toEqual({ phone: '01022223333' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: /관리자 · m@u\.kr/ }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('oaTransfer') })[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: t('oaContinue') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/owner/transfer').at(-1)?.body).toEqual({ to: 'a2' }));
+
+    await fireEvent.press(screen.getAllByRole('button', { name: t('oaSignOutAll') })[0]!);
+    await fireEvent.press(screen.getAllByRole('button', { name: t('oaSignOutAll') }).at(-1)!);
+    await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
+    expect(sent(calls, 'POST /v1/admin/me/sign-out-all').at(-1)?.headers.get('X-Step-Up')).toBe('su1');
+  });
+
+  it('with no owner yet, an admin claims the role', async () => {
+    const { calls } = await mount(<AccountScreen />, routes({ id: 'me', is_owner: false, owner_exists: false }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('oaClaim') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/owner/claim')).toHaveLength(1));
+    expect(await screen.findByText(t('oaClaimDone'))).toBeTruthy();
+  });
+});
+
+describe('설정', () => {
+  const toss = {
+    code: 'tosspayments',
+    configured: true,
+    source: 'console',
+    mode: 'test',
+    fields: [
+      { name: 'client_key', kind: 'text', required: true, set: true, preview: 'test_ck_…1234' },
+      { name: 'secret_key', kind: 'secret', required: true, set: true, preview: '…abcd' },
+      { name: 'billing_client_key', kind: 'text', required: false },
+      { name: 'active', kind: 'toggle', set: true, preview: true },
+    ],
+  };
+  const routes = () => ({
+    ...STEP_UP,
+    'GET /v1/admin/setup': {
+      dev_mode: true,
+      business: { name: '우집사', primary_color: '#00BCD4', company: { ceo: '대표' }, kakao_channel_url: 'https://pf' },
+      integrations: [
+        toss,
+        { code: 'portone', configured: false, fields: [] },
+        {
+          code: 'juso',
+          configured: false,
+          locked: false,
+          fields: [{ name: 'confm_key', kind: 'secret', required: true }],
+        },
+      ],
+      toss_payments_webhook_url: 'https://api.test/v1/webhooks/toss',
+      review_account: { phone: '01000000000', expires_at: '2026-12-10T00:00:00Z' },
+    },
+    'PUT /v1/admin/setup/business': {},
+    'PUT /v1/admin/setup/tosspayments': needsStepUp(),
+    'POST /v1/admin/setup/tosspayments/test': { ok: false, code: 'invalid_key' },
+    'DELETE /v1/admin/setup/tosspayments': {},
+    'GET /v1/admin/payment-methods': [
+      { code: 'card', enabled: true },
+      { code: 'kakaopay', enabled: false, configured: false },
+      { code: 'card_billing', enabled: false },
+    ],
+    'PUT /v1/admin/payment-methods': {},
+    'PUT /v1/admin/setup/review': fail(409, 'phone_in_use'),
+    'DELETE /v1/admin/setup/review': {},
+    'POST /v1/uploads': { url: 'https://img.test/logo.png' },
+  });
+
+  it('saves the business with the fill colour and a logo, keeping fields the form does not show', async () => {
+    const { calls } = await mount(<SettingsScreen />, routes());
+    expect(await screen.findByText(t('cSetupDevMode'))).toBeTruthy();
+    expect(screen.queryByText(t('cIntPortone'))).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), 'teal');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[0]!);
+    expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), '#ff6f00');
+    await fireEvent.press(screen.getByRole('button', { name: t('cSetupLogo') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/uploads')).toHaveLength(1));
+    expect(await screen.findByLabelText(t('cSetupLogo'))).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[0]!);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/business')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/setup/business')[0]?.body).toMatchObject({
+      name: '우집사',
+      primary_color: '#FF6F00',
+      logo_url: 'https://img.test/logo.png',
+      kakao_channel_url: 'https://pf',
+      company: { ceo: '대표' },
+    });
+  });
+
+  it('Toss card: checks key shapes, saves through the password step-up, tests and disconnects', async () => {
+    const { calls } = await mount(<SettingsScreen />, routes());
+    expect(await screen.findByText('https://api.test/v1/webhooks/toss')).toBeTruthy();
+    expect(screen.queryByLabelText(/billing/)).toBeNull();
+    await fireEvent.changeText(
+      screen.getByLabelText(new RegExp(t('setupField_client_key').replace(/[()]/g, '.'))),
+      'test_gck_1',
+    );
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[1]!);
+    expect(await screen.findByText(t('err_invalid_client_key'))).toBeTruthy();
+    await fireEvent.changeText(
+      screen.getByLabelText(new RegExp(t('setupField_client_key').replace(/[()]/g, '.'))),
+      'test_ck_new',
+    );
+    await fireEvent(screen.getByLabelText(new RegExp(t('setupField_active'))), 'valueChange', false);
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[1]!);
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/tosspayments')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/setup/tosspayments')[1]?.body).toEqual({
+      client_key: 'test_ck_new',
+      active: false,
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupInvalidKey'))).toBeTruthy();
+    // Buttons named 연결 해제: the Toss card's, its confirm dialog's, then the review account's.
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[0]!);
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[1]!);
+    await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/setup/tosspayments')).toHaveLength(1));
+  });
+
+  it('switches payment methods (no saved cards in V1) and words a review phone already in use', async () => {
+    const { calls } = await mount(<SettingsScreen />, routes());
+    expect(await screen.findByLabelText(t('apMethodKakao'))).toBeTruthy();
+    expect(screen.queryByLabelText('card_billing')).toBeNull();
+    expect(screen.getByText(t('cPayMethodNoKey'))).toBeTruthy();
+    await fireEvent(screen.getByLabelText(t('apMethodKakao')), 'valueChange', true);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/payment-methods')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/payment-methods')[0]?.body).toEqual({ enabled: ['card', 'kakaopay'] });
+
+    await fireEvent.press(screen.getByRole('button', { name: t('cReviewEnable') }));
+    expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cReviewPhone')), '01011112222');
+    await fireEvent.changeText(screen.getByLabelText(t('cReviewCode')), '123456');
+    await fireEvent.press(screen.getByRole('button', { name: t('cReviewEnable') }));
+    expect(await screen.findByText(t('cReviewPhoneInUse'))).toBeTruthy();
+    expect(sent(calls, 'PUT /v1/admin/setup/review')[0]?.body).toEqual({ phone: '01011112222', code: '123456' });
+  });
+});
+
+describe('운영 규칙', () => {
+  it('shows the V1 rules and saves only changed values in range', async () => {
+    const { calls } = await mount(<RulesScreen />, {
+      'GET /v1/admin/settings/business': {
+        group: 'business',
+        items: [
+          { key: 'max_open_quote_requests', type: 'int', value: 3, default: 3, min: 1, max: 1000, source: 'default' },
+          { key: 'review_report_threshold', type: 'int', value: 3, min: 1, max: 50, tighten: 'up', source: 'db' },
+          { key: 'ai_chat_retention_days', type: 'int', value: 180 },
+          { key: 'reconcile_interval_secs', type: 'int', value: 60, read_only: true },
+        ],
+      },
+      'GET /v1/admin/settings/ops': {
+        group: 'ops',
+        items: [
+          { key: 'maintenance_on', type: 'bool', value: false },
+          { key: 'maintenance_message', type: 'text', value: '', max_length: 200 },
+        ],
+      },
+      'PUT /v1/admin/settings/business': {},
+      'PUT /v1/admin/settings/ops': {},
+    });
+    expect(screen.getByText(t('rulesV1Hours', { n: 48 }))).toBeTruthy();
+    expect(screen.getByText('오전 7시 – 오후 8시')).toBeTruthy();
+    const field = await screen.findByLabelText(t('ruleMaxOpenQuoteRequests'));
+    expect(screen.queryByText(/ai_chat/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    expect(await screen.findByText(t('rulesNoChanges'))).toBeTruthy();
+    await fireEvent.changeText(field, '0');
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    expect(await screen.findByText(`${t('ruleMaxOpenQuoteRequests')} · ${t('rulesRange')}`)).toBeTruthy();
+    await fireEvent.changeText(field, '5');
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/settings/business')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/settings/business')[0]?.body).toEqual({ values: { max_open_quote_requests: 5 } });
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesReset') }));
+    await waitFor(() =>
+      expect(sent(calls, 'PUT /v1/admin/settings/business').at(-1)?.body).toEqual({
+        values: { review_report_threshold: null },
+      }),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesGroupOps') }));
+    await fireEvent(await screen.findByLabelText(t('ruleMaintenanceOn')), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    await waitFor(() =>
+      expect(sent(calls, 'PUT /v1/admin/settings/ops')[0]?.body).toEqual({ values: { maintenance_on: true } }),
+    );
+  });
+});
+
+describe('알림 문구', () => {
+  it('saves, previews and restores one language of an event', async () => {
+    const item = {
+      kind: 'booking_paid',
+      label: '결제 완료',
+      variables: ['service'],
+      ko: { default: { title: '결제 완료', body: '{service} 결제가 끝났어요' }, custom: null },
+      en: { default: { title: 'Paid', body: '{service} is paid' }, custom: { title: 'Paid!', body: 'Done' } },
+    };
+    const { calls } = await mount(<NotifyScreen />, {
+      'GET /v1/admin/notify-templates': { items: [item] },
+      'PUT /v1/admin/notify-templates/booking_paid/ko': fail(400, 'unknown_variable'),
+      'POST /v1/admin/notify-templates/preview': { title: '결제 완료', body: '주방 청소 결제가 끝났어요' },
+      'DELETE /v1/admin/notify-templates/booking_paid/en': {},
+    });
+    expect(await screen.findByText(t('ntVars', { names: '{service}' }))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('ntBodyField')), '{who} 결제');
+    await fireEvent.press(screen.getByRole('button', { name: t('ntSave') }));
+    expect(await screen.findByText(t('ntErrVar'))).toBeTruthy();
+    expect(sent(calls, 'PUT /v1/admin/notify-templates/booking_paid/ko')[0]?.body).toEqual({
+      title: '결제 완료',
+      body: '{who} 결제',
+    });
+    await fireEvent.press(screen.getByRole('button', { name: t('ntPreview') }));
+    expect(await screen.findByText('결제 완료\n주방 청소 결제가 끝났어요')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('ntLangEn') }));
+    expect(screen.getByDisplayValue('Paid!')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('ntRestore') }));
+    await waitFor(() => expect(screen.getByDisplayValue('Paid')).toBeTruthy());
+  });
+});
+
+describe('시스템 상태', () => {
+  it('shows health, saves alert settings and maintenance mode, and lists app errors', async () => {
+    const { calls } = await mount(<OpsScreen />, {
+      'GET /v1/admin/ops/status': {
+        level: 'red',
+        version: '2.0.0',
+        uptime_secs: 3720,
+        db: { size_bytes: 1_048_576 },
+        checks: [
+          { key: 'db', level: 'green', value: 3 },
+          { key: 'disk', level: 'red', value: 5 },
+        ],
+        jobs: [
+          { job: 'reconciler', errors: 0 },
+          { job: 'notify_outbox', stalled: true },
+          { job: 'mystery', errors: 2 },
+        ],
+        integrations: [
+          { code: 'solapi', configured: true, last_ok_at: '2026-11-26' },
+          { code: 'juso', configured: false },
+          { code: 'push', configured: true, last_fail_at: '2026-11-25', last_error: 'x' },
+          { code: 'backup', configured: true },
+        ],
+      },
+      'GET /v1/admin/ops/alerts': {
+        prefs: { rules: { sms_failing: false }, quiet_start: 22, quiet_end: 8, alert_phone: '' },
+        default_phone: '0212345678',
+      },
+      'PUT /v1/admin/ops/alerts': {},
+      'GET /v1/admin/config': { flags: { chat: true }, maintenance: { on: false, message: '' } },
+      'PUT /v1/admin/config': {},
+      'GET /v1/admin/client-errors': {
+        items: [{ message: 'TypeError: x', app: 'customer', version: '2.0.0', at: '2026-11-26' }],
+      },
+    });
+    expect(await screen.findByText(t('oActDisk'))).toBeTruthy();
+    expect(screen.getByText(t('oJobStalled'))).toBeTruthy();
+    expect(screen.getByText('mystery')).toBeTruthy();
+    expect(await screen.findByText('TypeError: x')).toBeTruthy();
+
+    await fireEvent.changeText(await screen.findByLabelText(t('oQuietFrom')), '25');
+    // 저장 buttons: alert settings first, then the feature switches.
+    await fireEvent.press(screen.getAllByRole('button', { name: t('oSave') })[0]!);
+    expect(await screen.findByText(t('oSaveFailed'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('oQuietFrom')), '23');
+    await fireEvent(screen.getByLabelText(t('oRuleSms')), 'valueChange', true);
+    await fireEvent.press(screen.getAllByRole('button', { name: t('oSave') })[0]!);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/ops/alerts')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/ops/alerts')[0]?.body).toMatchObject({
+      quiet_start: 23,
+      quiet_end: 8,
+      alert_phone: '',
+      rules: { sms_failing: true },
+    });
+
+    await fireEvent(screen.getByLabelText(t('oMaintenance')), 'valueChange', true);
+    await fireEvent.changeText(screen.getByLabelText(t('oMaintenanceMessage')), ' 점검 중이에요 ');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('save') })[1]!);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/config')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/config')[0]?.body).toEqual({
+      flags: { chat: true, booking: true, payments: true },
+      maintenance: { on: true, message: '점검 중이에요' },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: t('oRefresh') }));
+  });
+});
+
+describe('활동 기록', () => {
+  it('filters by who and what and opens a record', async () => {
+    const { calls } = await mount(<AuditScreen />, {
+      'GET /v1/admin/audit': (c: FakeCall) =>
+        c.query.includes('actor_role=system')
+          ? { body: [] }
+          : {
+              body: [
+                {
+                  id: 'a1',
+                  action: 'staff.create',
+                  actor_name: '사장',
+                  actor_role: 'staff',
+                  target: 's9',
+                  data_text: '{"name":"김"}',
+                  created_at: '2026-11-26T05:05:00Z',
+                },
+              ],
+            },
+    });
+    await fireEvent.press(await screen.findByText(t('audActStaffCreate')));
+    expect(await screen.findByText(`${t('audTarget')}: s9`)).toBeTruthy();
+    expect(screen.getByText('{"name":"김"}')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: t('audClose') }).at(-1)!);
+    expect(sent(calls, 'GET /v1/admin/audit')[0]?.query).toMatch(/^\?from=\d{4}-\d{2}-\d{2}&to=/);
+    await fireEvent.press(screen.getByRole('button', { name: `${t('audFilterWhat')}: ${t('audCatStaff')}` }));
+    await fireEvent.press(screen.getByRole('button', { name: t('audPeriodAll') }));
+    await fireEvent.press(screen.getByRole('button', { name: `${t('audFilterWho')}: ${t('audRoleSystem')}` }));
+    expect(await screen.findByText(t('audEmpty'))).toBeTruthy();
+    expect(sent(calls, 'GET /v1/admin/audit').at(-1)?.query).toBe('?actor_role=system&action=staff.');
+  });
+});
+
+describe('탈퇴·개인정보 요청', () => {
+  it('finds a customer by phone, exports a copy and deletes after the phone is typed again, both behind the step-up', async () => {
+    const { calls } = await mount(<PrivacyScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/privacy/requests': [
+        { id: 'r1', kind: 'export', status: 'done', staff_name: '사장', created_at: '2026-11-25T01:00:00Z' },
+      ],
+      'GET /v1/admin/privacy/customers': (c: FakeCall) =>
+        c.query.includes('01012345678')
+          ? { body: [{ id: 'u1', name: '김고객', phone: '01012345678', bookings: 2 }] }
+          : { body: [] },
+      'GET /v1/admin/privacy/customers/u1/export': needsStepUp({ rows: 1 }),
+      'POST /v1/admin/privacy/customers/u1/delete': needsStepUp({ ok: true }),
+    });
+    expect(await screen.findByText(new RegExp(`^${t('prqKindExport')}`))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('prqPhone')), '010-0000-0000');
+    await fireEvent.press(screen.getByRole('button', { name: t('prqFind') }));
+    expect(await screen.findByText(t('prqNotFound'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('prqPhone')), '010-1234-5678');
+    await fireEvent.press(screen.getByRole('button', { name: t('prqFind') }));
+    expect(await screen.findByText('김고객 · 010-1234-5678')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('prqExport') }));
+    await stepUp();
+    await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledWith(expect.anything(), 'customer-u1.csv'));
+
+    await fireEvent.press(screen.getByRole('button', { name: t('prqDelete') }));
+    await fireEvent.changeText(screen.getByLabelText(t('prqPhoneAgain')), '01099999999');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('prqDelete') }).at(-1)!);
+    expect(await screen.findByText(t('prqPhoneMismatch'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('prqPhoneAgain')), '010-1234-5678');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('prqDelete') }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText('김고객 · 010-1234-5678')).toBeNull());
+    const del = sent(calls, 'POST /v1/admin/privacy/customers/u1/delete').at(-1);
+    expect(del?.body).toEqual({ phone: '01012345678' });
+    expect(del?.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(del?.headers.get('X-Step-Up')).toBe('su1');
+  });
+
+  it('tells a consultant that deletion is for admins', async () => {
+    await mount(
+      <PrivacyScreen />,
+      {
+        'GET /v1/admin/privacy/requests': [],
+        'GET /v1/admin/privacy/customers': [{ id: 'u1', name: '', phone: '01012345678', bookings: 0 }],
+      },
+      'staff_consultant',
+    );
+    expect(await screen.findByText(t('prqLogEmpty'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('prqPhone')), '01012345678');
+    await fireEvent.press(screen.getByRole('button', { name: t('prqFind') }));
+    expect(await screen.findByText(t('prqDeleteAdminOnly'))).toBeTruthy();
+  });
+});

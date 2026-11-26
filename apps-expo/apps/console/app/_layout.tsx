@@ -2,9 +2,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { ApiProvider } from '@uzipsa/api';
+import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
-import { light } from '@uzipsa/ui';
+import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
 import { StepUpProvider } from '../src/stepup';
@@ -12,6 +12,9 @@ import { StepUpProvider } from '../src/stepup';
 initI18n('ko');
 const api = createConsoleApi();
 const queryClient = createQueryClient();
+// Live updates: any server event refetches the admin queries (lists, details, the 상담함 badge).
+const realtime = new Realtime(api);
+bindRealtime(queryClient, realtime, 'console');
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -23,20 +26,29 @@ export default function RootLayout() {
       .catch(() => api.session.clear())
       .finally(() => setReady(true));
     let subject = api.session.snapshot().subject;
-    return api.session.subscribe(() => {
+    const follow = () => (api.session.snapshot().signedIn ? realtime.connect() : realtime.disconnect());
+    follow();
+    const stop = api.session.subscribe(() => {
       const next = api.session.snapshot().subject;
       if (next !== subject) queryClient.clear();
       subject = next;
+      follow();
     });
+    return () => {
+      stop();
+      realtime.disconnect();
+    };
   }, []);
 
   if (!ready) return null;
   return (
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
-        <StepUpProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
-        </StepUpProvider>
+        <ToastProvider>
+          <StepUpProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+          </StepUpProvider>
+        </ToastProvider>
       </QueryClientProvider>
     </ApiProvider>
   );

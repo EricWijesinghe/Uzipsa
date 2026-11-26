@@ -6,6 +6,7 @@ import { useT } from '@uzipsa/i18n';
 import { Txt, light, space } from '@uzipsa/ui';
 
 import { findSection, LANDING } from '../../src/nav';
+import { renderScreen } from '../../src/screens';
 
 /** Page header (title + one-line hint) over the section. Unknown or not-allowed sections go to 상담함. */
 export default function SectionPage() {
@@ -14,6 +15,7 @@ export default function SectionPage() {
   const { t } = useT();
   const section = findSection(slug, role);
   if (!section) return <Redirect href={`/${LANDING}`} />;
+  const screen = renderScreen(section.slug);
   return (
     <View style={s.page}>
       <View style={s.header}>
@@ -26,10 +28,14 @@ export default function SectionPage() {
           </Txt>
         ) : null}
       </View>
-      <View style={s.body}>
-        {/* shortcut: each section's screen is ported in its milestone (M3–M8); the shell and routes are final. */}
-        <Txt color={light.inkMuted}>{t('sectionSoon')}</Txt>
-      </View>
+      {screen ? (
+        <View style={s.screen}>{screen}</View>
+      ) : (
+        // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정).
+        <View style={s.body}>
+          <Txt color={light.inkMuted}>{t('sectionSoon')}</Txt>
+        </View>
+      )}
     </View>
   );
 }
@@ -49,4 +55,5 @@ const s = StyleSheet.create({
   },
   hint: { flexShrink: 1 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  screen: { flex: 1 },
 });

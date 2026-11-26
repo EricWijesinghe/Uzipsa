@@ -301,7 +301,13 @@ const consoleRows: Row[] = [
     'GET',
     '/v1/admin/privacy/customers?phone=01012345678',
   ],
-  ['privacyDelete', (a) => v1.privacyDelete(a, 'u1'), 'POST', '/v1/admin/privacy/customers/u1/delete'],
+  [
+    'privacyDelete',
+    (a) => v1.privacyDelete(a, 'u1', '01012345678'),
+    'POST',
+    '/v1/admin/privacy/customers/u1/delete',
+    { phone: '01012345678' },
+  ],
   ['adminReviews', (a) => v1.adminReviews(a), 'GET', '/v1/admin/reviews'],
   ['setReviewHidden', (a) => v1.setReviewHidden(a, 'b1', true), 'PUT', '/v1/admin/reviews/b1', { hidden: true }],
 ];

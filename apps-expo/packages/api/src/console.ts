@@ -179,12 +179,15 @@ export const putReviewAccount = (api: Api, body: Json) => call(api, 'PUT', '/v1/
 export const deleteReviewAccount = (api: Api) => call(api, 'DELETE', '/v1/admin/setup/review');
 
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
-export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality';
+export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
+/** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */
 export const getSettings = (api: Api, group: SettingsGroup) => call<Json>(api, 'GET', `/v1/admin/settings/${group}`);
+/** Body `{values: {key: value | null}}`; null puts a key back to its default. */
 export const putSettings = (api: Api, group: SettingsGroup, body: Json) =>
   call(api, 'PUT', `/v1/admin/settings/${group}`, { body });
 
-export const notifyTemplates = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/notify-templates');
+/** `{items: [{kind, label, variables, ko: {default, custom|null}, en: {…}}]}`. */
+export const notifyTemplates = (api: Api) => call<{ items: Json[] }>(api, 'GET', '/v1/admin/notify-templates');
 export const putNotifyTemplate = (api: Api, kind: string, lang: string, text: { title: string; body: string }) =>
   call(api, 'PUT', `/v1/admin/notify-templates/${id(kind)}/${id(lang)}`, { body: text });
 export const previewNotifyTemplate = (api: Api, body: { kind: string; locale: string; title: string; body: string }) =>
@@ -199,20 +202,23 @@ export const getAdminConfig = (api: Api) => call<Json>(api, 'GET', '/v1/admin/co
 /** `{flags, maintenance: {on, message}}`. */
 export const putAdminConfig = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/config', { body });
 export const clientErrors = (api: Api, limit = 50) =>
-  call<Json[]>(api, 'GET', '/v1/admin/client-errors', { query: { limit } });
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/client-errors', { query: { limit } });
 
-export const auditLog = (api: Api, query: { actor_role?: string; action?: string; cursor?: string | null } = {}) =>
-  page<Json>(api, '/v1/admin/audit', query);
+export const auditLog = (
+  api: Api,
+  query: { actor_role?: string; action?: string; from?: string; to?: string; cursor?: string | null } = {},
+) => page<Json>(api, '/v1/admin/audit', query);
 
 export const privacyRequests = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/privacy/requests');
+/** Customers with this phone: `[{id, name, phone, bookings}]`. */
 export const privacyCustomer = (api: Api, phone: string) =>
-  call<Json>(api, 'GET', '/v1/admin/privacy/customers', { query: { phone } });
+  call<Json[]>(api, 'GET', '/v1/admin/privacy/customers', { query: { phone } });
 /** Step-up. CSV bytes. */
 export const privacyExport = (api: Api, customerId: string) =>
   download(api, 'GET', `/v1/admin/privacy/customers/${id(customerId)}/export`, { query: { format: 'csv' } });
-/** Step-up; idempotent. */
-export const privacyDelete = (api: Api, customerId: string) =>
-  call(api, 'POST', `/v1/admin/privacy/customers/${id(customerId)}/delete`, { idempotent: true });
+/** Step-up; idempotent. `phone` is the customer's number typed again: the server refuses a mismatch. */
+export const privacyDelete = (api: Api, customerId: string, phone: string) =>
+  call(api, 'POST', `/v1/admin/privacy/customers/${id(customerId)}/delete`, { body: { phone }, idempotent: true });
 
 /** Review moderation (customers write reviews in V1): hide or show. */
 export const adminReviews = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/reviews');

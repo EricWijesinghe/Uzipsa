@@ -1,0 +1,233 @@
+// 내 계정: password change (needs only the current password), and for the owner the alert phone, sign out
+// everywhere and handing the owner role to another admin. With no owner yet, an admin can claim it. Owner actions
+// ask for the password again through the step-up dialog.
+
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  changePassword,
+  claimOwner,
+  logout,
+  myAccount,
+  setAlertPhone,
+  signOutEverywhere,
+  staffList,
+  transferOwner,
+  useApi,
+  type Json,
+} from '@uzipsa/api';
+import { isMobile, phoneDigits } from '@uzipsa/domain';
+import { useT } from '@uzipsa/i18n';
+import {
+  ConfirmDialog,
+  FilterChips,
+  InfoRow,
+  PrimaryButton,
+  SecondaryButton,
+  StatusPill,
+  Txt,
+  light,
+  space,
+  useToast,
+} from '@uzipsa/ui';
+
+import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+
+/** Staff passwords: at least 12 characters (server rule). */
+export const PASSWORD_MIN = 12;
+
+/** Admins who can take the owner role: active, not invited, not me. */
+export const transferTargets = (staff: Json[], me: unknown) =>
+  staff.filter(
+    (m) => m.role === 'admin' && m.active === true && m.invited !== true && m.id !== me && m.is_owner !== true,
+  );
+
+export default function AccountScreen() {
+  const account = useAdmin(['me-account'], myAccount);
+  return (
+    <Screen max={640}>
+      <Loaded query={account}>{(a) => <Account a={a} />}</Loaded>
+    </Screen>
+  );
+}
+
+function Account({ a }: { a: Json }) {
+  const { t } = useT();
+  const owner = a.is_owner === true;
+  return (
+    <>
+      <Card title={t('oaTitle')} right={owner ? <StatusPill tone="requested" label={t('oaOwnerBadge')} /> : null}>
+        <InfoRow label={t('oaSessions')} value={str(a.active_sessions ?? '-')} />
+        {!owner && a.owner_exists === true ? <Muted>{t('oaNotOwner')}</Muted> : null}
+      </Card>
+      <PasswordCard />
+      {a.owner_exists === false ? <ClaimCard /> : null}
+      {owner ? (
+        <>
+          <AlertPhoneCard masked={str(a.alert_phone_masked)} />
+          <SignOutAllCard />
+          <TransferCard me={a.id} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function PasswordCard() {
+  const { t } = useT();
+  const api = useApi();
+  const toast = useToast();
+  const { run, busy } = useRun();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const save = async () => {
+    if (next.length < PASSWORD_MIN) return toast(t('cWeakPassword'));
+    const ok = await run(() => changePassword(api, current, next), { done: 'oaPasswordChanged' });
+    // The server signs every device out; this one follows.
+    if (ok !== undefined) await logout(api);
+  };
+  return (
+    <Card title={t('oaPassword')}>
+      <Muted>{t('oaPasswordNote')}</Muted>
+      <LabeledField
+        label={t('oaCurrentPassword')}
+        value={current}
+        onChangeText={setCurrent}
+        secureTextEntry
+        autoComplete="current-password"
+      />
+      <LabeledField
+        label={t('oaNewPassword')}
+        hint={t('cPasswordRule')}
+        value={next}
+        onChangeText={setNext}
+        secureTextEntry
+        autoComplete="new-password"
+      />
+      <PrimaryButton
+        label={t('oaPassword')}
+        onPress={() => void save()}
+        disabled={current === '' || next === ''}
+        busy={busy}
+      />
+    </Card>
+  );
+}
+
+function ClaimCard() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  return (
+    <Card title={t('oaClaimTitle')}>
+      <Muted>{t('oaClaimBody')}</Muted>
+      <PrimaryButton
+        label={t('oaClaim')}
+        onPress={() => void run(() => claimOwner(api), { done: 'oaClaimDone' })}
+        busy={busy}
+      />
+    </Card>
+  );
+}
+
+function AlertPhoneCard({ masked }: { masked: string }) {
+  const { t } = useT();
+  const api = useApi();
+  const toast = useToast();
+  const { run, busy } = useRun();
+  const [phone, setPhone] = useState('');
+  const save = async () => {
+    if (!isMobile(phone)) return toast(t('cInvalidValue'));
+    const ok = await run(() => setAlertPhone(api, phoneDigits(phone)), { done: 'oaPhoneSaved' });
+    if (ok !== undefined) setPhone('');
+  };
+  return (
+    <Card title={t('oaAlertPhone')}>
+      <Txt>{masked || t('oaAlertPhoneNone')}</Txt>
+      <Muted>{t('oaPhoneNote')}</Muted>
+      <LabeledField
+        label={t('oaChangePhone')}
+        placeholder={t('oaPhoneHint')}
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+      />
+      <SecondaryButton label={t('oaChangePhone')} onPress={() => void save()} disabled={busy || phone === ''} />
+    </Card>
+  );
+}
+
+function SignOutAllCard() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const [ask, setAsk] = useState(false);
+  const confirm = async () => {
+    const ok = await run(() => signOutEverywhere(api));
+    setAsk(false);
+    if (ok !== undefined) await logout(api);
+  };
+  return (
+    <Card title={t('oaSignOutAll')}>
+      <Muted>{t('oaSignOutAllBody')}</Muted>
+      <SecondaryButton label={t('oaSignOutAll')} onPress={() => setAsk(true)} />
+      <ConfirmDialog
+        visible={ask}
+        title={t('oaSignOutAll')}
+        body={t('oaSignOutAllBody')}
+        confirmLabel={t('oaSignOutAll')}
+        cancelLabel={t('oaCancel')}
+        busy={busy}
+        onCancel={() => setAsk(false)}
+        onConfirm={() => void confirm()}
+      />
+    </Card>
+  );
+}
+
+function TransferCard({ me }: { me: unknown }) {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const staff = useAdmin(['staff'], staffList);
+  const [to, setTo] = useState('');
+  const [ask, setAsk] = useState(false);
+  const targets = transferTargets(staff.data ?? [], me);
+  const confirm = async () => {
+    await run(() => transferOwner(api, to), { done: 'oaTransferDone' });
+    setAsk(false);
+  };
+  return (
+    <Card title={t('oaTransfer')}>
+      <Muted>{t('oaTransferBody')}</Muted>
+      {targets.length === 0 ? (
+        <Muted>{t('oaTransferNone')}</Muted>
+      ) : (
+        <View style={s.gap}>
+          <Txt variant="label" color={light.inkSoft}>
+            {t('oaTransferTarget')}
+          </Txt>
+          <FilterChips
+            options={targets.map((m) => ({ key: str(m.id), label: `${str(m.name)} · ${str(m.email)}` }))}
+            value={to}
+            onChange={setTo}
+          />
+          <SecondaryButton label={t('oaTransfer')} onPress={() => setAsk(true)} disabled={to === ''} />
+        </View>
+      )}
+      <ConfirmDialog
+        visible={ask}
+        title={t('oaTransfer')}
+        body={t('oaTransferBody')}
+        confirmLabel={t('oaContinue')}
+        cancelLabel={t('oaCancel')}
+        busy={busy}
+        onCancel={() => setAsk(false)}
+        onConfirm={() => void confirm()}
+      />
+    </Card>
+  );
+}
+
+const s = StyleSheet.create({ gap: { gap: space.sm } });
