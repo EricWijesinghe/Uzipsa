@@ -1,16 +1,19 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useApi, useSession } from '@uzipsa/api';
+import { listAddresses, queryKeys, useApi, useSession } from '@uzipsa/api';
 import { countCap, listMinutes, listPrice, scopeGroupFor, type Service } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Icon, ListRow, MIN_TOUCH, PrimaryButton, Txt, light, radii, serviceTint, space } from '@uzipsa/ui';
+import { Icon, ListRow, MIN_TOUCH, PrimaryButton, Txt, light, radii, serviceTint, space, useToast } from '@uzipsa/ui';
 
 import { useServices } from '../../src/api';
+import { setDraft, updateDraft } from '../../src/draft';
+import { addressStep, serviceRoute } from '../../src/flow';
 import { BackHeader } from '../../src/header';
 import { requireSignIn } from '../../src/sign-in';
 
@@ -60,9 +63,12 @@ function ScopeLink({ code }: { code: string }) {
 }
 
 function Detail({ s }: { s: Service }) {
-  const { t, service, serviceDesc, serviceNotes, unitTitle, unit, duration, won } = useT();
+  const { t, service, serviceDesc, serviceNotes, unitTitle, unit, duration, won, error } = useT();
   const router = useRouter();
   const api = useApi();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
   const { signedIn } = useSession();
   const units = s.pricing.units ?? [];
   const [unitIndex, setUnitIndex] = useState(0);
@@ -75,9 +81,33 @@ function Detail({ s }: { s: Service }) {
   const items = counts.reduce((a, b) => a + b, 0);
   const notes = serviceNotes(s.code);
 
+  /** Question services go to their chooser; the others keep the choice, sign in, then address or wished day. */
   const next = async () => {
-    // shortcut: the address, schedule and consult steps arrive with the booking flow (M3); sign-in is the gate today.
-    await requireSignIn(router, api.session, 'book');
+    const route = serviceRoute(s);
+    if (route) return router.push(route);
+    setDraft({
+      service: s.code,
+      quote: false,
+      needsPrep: s.needs_preparation === true,
+      unitIndex: type === 'unit' ? unitIndex : null,
+      ...(type === 'counts' ? { counts } : {}),
+      estimate: price,
+    });
+    if (!(await requireSignIn(router, api.session, 'book'))) return;
+    setBusy(true);
+    try {
+      const addresses = await queryClient.fetchQuery({
+        queryKey: queryKeys.addresses,
+        queryFn: () => listAddresses(api),
+      });
+      const step = addressStep(addresses, s);
+      if (step.next === 'schedule') updateDraft({ addressId: step.addressId });
+      router.push(step.next === 'schedule' ? '/book/schedule' : '/book/address');
+    } catch (e) {
+      toast(error(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -201,6 +231,7 @@ function Detail({ s }: { s: Service }) {
             label={type === 'fixed' || type === 'quote' ? t('dfBookNow') : t('next')}
             onPress={() => void next()}
             disabled={type === 'counts' && items === 0}
+            busy={busy}
           />
         </View>
       </View>

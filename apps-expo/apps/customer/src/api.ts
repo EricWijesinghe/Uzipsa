@@ -1,14 +1,22 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
 import {
   createApi,
+  getBooking,
+  getMe,
   isApiError,
+  listAddresses,
+  listBookings,
   listContent,
+  listCoupons,
+  listThreads,
+  queryKeys,
   secureKeyStore,
   Session,
   unwrap,
   useApi,
+  useSession,
   type ContentItem,
 } from '@uzipsa/api';
 import {
@@ -82,10 +90,63 @@ export function pick(v: unknown, lang: string): string {
   return '';
 }
 
-export function useContent(kind: 'banner' | 'notice' | 'news' | 'tip') {
+export function useContent(kind: 'banner' | 'notice' | 'news' | 'tip' | 'faq' | 'legal') {
   const api = useApi();
   return useQuery({
     queryKey: ['content', kind],
     queryFn: () => listContent(api, kind),
+  });
+}
+
+// ---- signed-in data (keys from @uzipsa/api queryKeys, so realtime events reach them) ----
+
+export function useMe() {
+  const api = useApi();
+  const { signedIn } = useSession();
+  return useQuery({ queryKey: queryKeys.me, enabled: signedIn, queryFn: () => getMe(api) });
+}
+
+export function useAddresses() {
+  const api = useApi();
+  const { signedIn } = useSession();
+  return useQuery({ queryKey: queryKeys.addresses, enabled: signedIn, queryFn: () => listAddresses(api) });
+}
+
+export function useCoupons() {
+  const api = useApi();
+  const { signedIn } = useSession();
+  return useQuery({ queryKey: queryKeys.coupons, enabled: signedIn, queryFn: () => listCoupons(api) });
+}
+
+/** Every page of 내 예약, newest first as the server sends them. */
+export function useBookings() {
+  const api = useApi();
+  const { signedIn } = useSession();
+  return useInfiniteQuery({
+    queryKey: queryKeys.bookings,
+    enabled: signedIn,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => listBookings(api, pageParam),
+    getNextPageParam: (last) => last.next,
+    select: (data) => data.pages.flatMap((p) => p.items),
+  });
+}
+
+export function useBooking(id: string | null | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.booking(id ?? ''),
+    enabled: !!id,
+    queryFn: () => getBooking(api, id ?? ''),
+  });
+}
+
+export function useThreads() {
+  const api = useApi();
+  const { signedIn } = useSession();
+  return useQuery({
+    queryKey: [...queryKeys.chat, 'threads'],
+    enabled: signedIn,
+    queryFn: async () => (await listThreads(api)).items,
   });
 }

@@ -177,15 +177,16 @@ describe('guest tabs', () => {
     expect(await screen.findByText('전체')).toBeTruthy();
   });
 
-  it('채팅 asks a guest to sign in; a member sees the neutral placeholder', async () => {
+  it('채팅 asks a guest to sign in', async () => {
     await setup('/chat');
-    await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '상담원과 대화하기 (로그인 필요)' }));
     expect(await screen.findByLabelText('휴대폰 번호를 알려주세요')).toBeTruthy();
   });
 
-  it('a member sees 준비 중이에요 on a tab not ported yet', async () => {
+  it('a member sees the support hours and the new chat button', async () => {
     await setup('/chat', {}, true);
-    expect(await screen.findByText('준비 중이에요.')).toBeTruthy();
+    expect(await screen.findByText(/상담 가능 시간/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '새 상담' })).toBeTruthy();
   });
 });
 

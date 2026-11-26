@@ -5,17 +5,30 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { groupTitle, type ServiceGroup } from '@uzipsa/domain';
+import { useApi } from '@uzipsa/api';
+import { dDay, groupTitle, isActive, v1Stage, type ServiceGroup } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, ListRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
-import { pick, pickServiceCode, useContent, useServiceGroups, useServices, type ContentItem } from '../../src/api';
+import {
+  pick,
+  pickServiceCode,
+  useBookings,
+  useContent,
+  useServiceGroups,
+  useServices,
+  type ContentItem,
+} from '../../src/api';
+import { bookingPath, whenLabel } from '../../src/flow';
+import { requireSignIn } from '../../src/sign-in';
 
 type View_ = 'all' | 'pick';
 
 /** Home (c01): 전체 / {brand} PICK toggle and bell, service groups, banners, news. */
 export default function Home() {
   const { t, brand } = useT();
+  const router = useRouter();
+  const api = useApi();
   const [view, setView] = useState<View_>('all');
   const groups = useServiceGroups();
   const banners = useContent('banner');
@@ -46,8 +59,16 @@ export default function Home() {
             </Pressable>
           ))}
         </View>
-        {/* shortcut: the bell is display-only until the notifications screen is ported (M6). */}
-        <MaterialIcons name="notifications-none" size={28} color={light.ink} accessibilityLabel={t('nAlerts')} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('nAlerts')}
+          hitSlop={8}
+          onPress={() =>
+            void requireSignIn(router, api.session, 'generic').then((ok) => ok && router.push('/notifications'))
+          }
+        >
+          <MaterialIcons name="notifications-none" size={28} color={light.ink} />
+        </Pressable>
       </View>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         {view === 'all' ? (
@@ -60,6 +81,7 @@ export default function Home() {
             ) : (
               <GroupGrid groups={groups.data ?? []} />
             )}
+            <Upcoming />
             <View style={s.gutter}>
               <Hairline />
             </View>
@@ -81,6 +103,7 @@ function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
   const open = (g: ServiceGroup) => {
     const only = g.services.length === 1 ? g.services[0] : undefined;
     if (g.chooser === 'direct' && only) router.push(`/service/${only}`);
+    else if (g.chooser === 'move') router.push({ pathname: '/move', params: { group: g.code } });
     else router.push(`/group/${g.code}`);
   };
   return (
@@ -102,6 +125,30 @@ function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
           </Txt>
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+/**
+ * The next open booking (c05): an unpaid request reads 상담 중인 요청 with the wished day; a paid one 다가오는 예약 · D-n.
+ */
+function Upcoming() {
+  const router = useRouter();
+  const { t, lang, service } = useT();
+  const next = (useBookings().data ?? [])
+    .filter(isActive)
+    .sort((a, b) => a.visit_date.localeCompare(b.visit_date) || a.start_hour - b.start_hour)[0];
+  if (!next) return null;
+  const paid = v1Stage(next) === 'paid';
+  const days = dDay(next.visit_date);
+  return (
+    <View style={s.gutter}>
+      <ListRow
+        leading={<Icon id={`svc_${next.service_code}`} size={36} />}
+        title={paid ? `${t('homeUpcoming')} · ${t('dDay', { days: Math.max(0, days) })}` : t('homeRequestWaiting')}
+        subtitle={`${service(next.service_code)} · ${whenLabel(next, t, lang)}`}
+        onPress={() => router.push(bookingPath(next))}
+      />
     </View>
   );
 }

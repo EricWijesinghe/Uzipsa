@@ -1,10 +1,15 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { seoulDate, shiftMonth } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { PrimaryButton, Txt, light, space } from '@uzipsa/ui';
+import { EmptyState, ListRow, MonthCalendar, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
+import { useBookings } from '../../src/api';
+import { bookingPath, paidDays, whenLabel } from '../../src/flow';
 import { SignInGate } from '../../src/gate';
+import { Loading, StageChip } from '../../src/screen';
 
 /** Version 1 order (c02): consultation first, payment confirms. */
 const STEPS: readonly [MessageKey, MessageKey][] = [
@@ -17,7 +22,66 @@ const STEPS: readonly [MessageKey, MessageKey][] = [
 
 export default function Bookings() {
   const { t } = useT();
-  return <SignInGate title={t('tabBookings')} reason="account" guest={<GuestSteps />} />;
+  return (
+    <SignInGate title={t('tabBookings')} guest={<GuestSteps />}>
+      <MemberBookings />
+    </SignInGate>
+  );
+}
+
+/**
+ * 내 예약 (c25): a month calendar with dots for paid visits only (an unpaid request has no real date yet), and the
+ * list with the V1 status names. Picking a day narrows the list to it.
+ */
+function MemberBookings() {
+  const { t, lang, service } = useT();
+  const router = useRouter();
+  const bookings = useBookings();
+  const today = seoulDate();
+  const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
+  const [day, setDay] = useState<string | null>(null);
+  const all = bookings.data ?? [];
+  const shown = day ? all.filter((b) => b.visit_date === day && b.status >= 1) : all;
+  return (
+    <ScrollView
+      contentContainerStyle={s.body}
+      refreshControl={<RefreshControl refreshing={bookings.isRefetching} onRefresh={() => void bookings.refetch()} />}
+    >
+      <MonthCalendar
+        year={month.year}
+        month={month.month}
+        today={today}
+        selected={day}
+        counts={paidDays(all)}
+        lang={lang}
+        labels={{
+          title: t('calMonth', { year: month.year, month: month.month }),
+          prev: t('calPrevMonth'),
+          next: t('calNextMonth'),
+          count: (date, count) => t('calCount', { date, count }),
+        }}
+        onSelect={(d) => setDay(day === d ? null : d)}
+        onMonth={(by) => setMonth((m) => shiftMonth(m.year, m.month, by))}
+      />
+      {bookings.data === undefined ? (
+        <Loading error={bookings.error} onRetry={() => void bookings.refetch()} />
+      ) : shown.length === 0 ? (
+        <EmptyState message={day ? t('bookingsEmptyDay') : t('bookingsEmpty')} />
+      ) : null}
+      {shown.map((b) => (
+        <ListRow
+          key={b.id}
+          title={service(b.service_code)}
+          subtitle={whenLabel(b, t, lang)}
+          trailing={<StageChip booking={b} />}
+          onPress={() => router.push(bookingPath(b))}
+        />
+      ))}
+      {bookings.hasNextPage ? (
+        <SecondaryButton label={t('audLoadMore')} onPress={() => void bookings.fetchNextPage()} />
+      ) : null}
+    </ScrollView>
+  );
 }
 
 /** 내 예약 for a guest (c02): how a booking goes, and the way to start one. Reads no account data. */

@@ -30,6 +30,7 @@ export function MonthCalendar({
   labels,
   onSelect,
   onMonth,
+  isDisabled,
 }: {
   year: number;
   month: number;
@@ -40,6 +41,8 @@ export function MonthCalendar({
   labels: { title: string; prev: string; next: string; count: (date: string, n: number) => string };
   onSelect: (date: string) => void;
   onMonth: (by: -1 | 1) => void;
+  /** Days that cannot be picked (outside a booking window): greyed and not pressable. */
+  isDisabled?: (date: string) => boolean;
 }) {
   const names = weekdayNames(lang);
   return (
@@ -70,19 +73,21 @@ export function MonthCalendar({
             const n = counts[day] ?? 0;
             const isToday = day === today;
             const isSelected = day === selected;
+            const off = isDisabled?.(day) ?? false;
             return (
               <Pressable
                 key={day}
                 accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ selected: isSelected, disabled: off }}
                 accessibilityLabel={labels.count(day, n)}
+                disabled={off}
                 onPress={() => onSelect(day)}
                 style={[s.cell, isSelected ? s.selected : null]}
               >
                 <Txt
                   variant="body"
                   weight={isToday ? '800' : undefined}
-                  color={i === 0 ? light.sunday : i === 6 ? light.saturday : light.ink}
+                  color={off ? light.line : i === 0 ? light.sunday : i === 6 ? light.saturday : light.ink}
                   style={s.cellText}
                 >
                   {String(Number(day.slice(8)))}
