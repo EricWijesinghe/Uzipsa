@@ -159,13 +159,18 @@ public final class BackupCli {
             out.println("offsite backup not set up (console: 설정 > 백업)");
             return 0;
         }
-        S3.Fail failure = null;
+        String code = null;
+        String reason = null;
         try {
             offsite(o.integ().backup().get(), cfg.dataKey(), path);
         } catch (S3.Fail e) {
-            failure = e;
+            code = e.code();
+            reason = e.getMessage();
+        } catch (RuntimeException | Error e) {
+            // Anything else still reaches the ops record and the status, so the offsite alert fires.
+            code = "backup_failed";
+            reason = "unexpected " + e.getClass().getSimpleName();
         }
-        String code = failure == null ? null : failure.code();
         try {
             Ops.writeOutcome(o.db(), offsiteIntegration(name), code);
         } catch (RuntimeException e) {
@@ -183,11 +188,11 @@ public final class BackupCli {
                 err.println("status: " + e.getMessage());
             }
         }
-        if (failure == null) {
+        if (code == null) {
             out.println("offsite backup uploaded: " + name);
             return 0;
         }
-        err.println("offsite backup failed: " + name + ": " + failure.getMessage());
+        err.println("offsite backup failed: " + name + ": " + reason);
         return 1;
     }
 
@@ -201,7 +206,10 @@ public final class BackupCli {
         return p.resolveSibling(stem + "." + ext);
     }
 
-    /** Download and decrypt one offsite backup. */
+    /**
+     * Download and decrypt one offsite backup. The plaintext goes to {@code <out>.part} and replaces {@code out} only once
+     * it is complete, so a failed fetch never removes a file already at that path (Rust deletes it: a deliberate difference).
+     */
     int fetch(String name, String outPath) {
         Opened o;
         try {
@@ -214,22 +222,18 @@ public final class BackupCli {
             err.println("offsite backup is not set up");
             return 1;
         }
+        return fetchFrom(o.integ().backup().get(), cfg.dataKey(), name, outPath, out, err);
+    }
+
+    /** The download and decrypt of {@link #fetch} once the target is known. */
+    static int fetchFrom(S3Config s3, byte[] dataKey, String name, String outPath, PrintStream out, PrintStream err) {
         String object = name.startsWith(S3.PREFIX_OBJECT) ? name : S3.PREFIX_OBJECT + name;
         Path target = Path.of(outPath);
         Path cipher = withExtension(target, "enc.part");
         S3.Fail failure = null;
         try {
-            S3.getFile(o.integ().backup().get(), object, cipher);
-            try (InputStream src = new BufferedInputStream(Files.newInputStream(cipher));
-                 OutputStream dst = new BufferedOutputStream(Files.newOutputStream(target))) {
-                try {
-                    Mkb1.decrypt(Mkb1.fileKey(cfg.dataKey()), src, dst);
-                } catch (IOException e) {
-                    throw S3.Fail.of(S3.Fail.Kind.CORRUPT);
-                }
-            } catch (IOException e) {
-                throw S3.Fail.io(e);
-            }
+            S3.getFile(s3, object, cipher);
+            convert(Mkb1.fileKey(dataKey), cipher, target, false);
         } catch (S3.Fail e) {
             failure = e;
         }
@@ -238,7 +242,6 @@ public final class BackupCli {
             out.println("restored file written: " + target);
             return 0;
         }
-        deleteQuietly(target);
         err.println("fetch failed: " + failure.getMessage());
         return 1;
     }

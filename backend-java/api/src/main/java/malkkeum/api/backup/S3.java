@@ -1,15 +1,21 @@
 package malkkeum.api.backup;
 
+import java.io.EOFException;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -49,6 +55,11 @@ public final class S3 {
     private static final String ROLE_CHARS = "+=,.@_-";
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
     private static final int HASH_BUF = 64 * 1024;
+    /** A target that accepts the connection and then stalls must not hold the backup lock forever (Rust sets no timeout). */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration REQUEST_TIMEOUT_BASE = Duration.ofMinutes(2);
+    /** Slowest upload rate a request body is given time for: a 64 MiB part gets about 10 min, a 5 GiB PUT about 11 h. */
+    private static final long MIN_BYTES_PER_SEC = 128L * 1024;
 
     private S3() {}
 
@@ -103,7 +114,7 @@ public final class S3 {
     /** Role credentials by the metadata service they came from (one entry on a server; tests run fakes side by side). */
     private static final Map<String, RoleCreds> ROLE_CACHE = new TreeMap<>();
 
-    static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(CONNECT_TIMEOUT).build();
 
     /** Cached role credentials, fetched again from {@code base} when none are cached or they expire within the margin. */
     static RoleCreds roleCreds(String base) throws Fail {
@@ -279,19 +290,18 @@ public final class S3 {
         headers.sort((a, b) -> a[0].compareTo(b[0]));
         String auth = authorization(new Sigv4(access, secret, cfg.region(), "s3"), r.method(), canonicalUri, r.query(), headers, r.payloadHash(), amzDate);
         String url = cfg.endpoint() + canonicalUri + (r.query().isEmpty() ? "" : "?" + r.query());
-        HttpRequest.Builder req;
-        try {
-            req = HttpRequest.newBuilder(URI.create(url));
-        } catch (IllegalArgumentException e) {
-            throw Fail.of(Fail.Kind.UNREACHABLE);
-        }
-        req.header("x-amz-date", amzDate).header("x-amz-content-sha256", r.payloadHash()).header("authorization", auth);
-        if (role != null) req.header("x-amz-security-token", role.token());
-        if (createOnly) req.header("if-none-match", "*");
-        req.method(r.method(), r.body() == null ? HttpRequest.BodyPublishers.noBody() : r.body());
         HttpResponse<InputStream> resp;
         try {
+            // A header value the client refuses (a pasted key with a non-Latin-1 or control character) is a request that
+            // cannot be sent, which reqwest reports at send() as well.
+            HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url)).timeout(requestTimeout(r.length()));
+            req.header("x-amz-date", amzDate).header("x-amz-content-sha256", r.payloadHash()).header("authorization", auth);
+            if (role != null) req.header("x-amz-security-token", role.token());
+            if (createOnly) req.header("if-none-match", "*");
+            req.method(r.method(), r.body() == null ? HttpRequest.BodyPublishers.noBody() : r.body());
             resp = HTTP.send(req.build(), HttpResponse.BodyHandlers.ofInputStream());
+        } catch (IllegalArgumentException e) {
+            throw Fail.of(Fail.Kind.UNREACHABLE);
         } catch (IOException e) {
             throw Fail.of(Fail.Kind.UNREACHABLE);
         } catch (InterruptedException e) {
@@ -306,7 +316,13 @@ public final class S3 {
         throw Fail.rejected(status);
     }
 
+    /** Time allowed until the response head: a fixed allowance plus the body at the slowest accepted rate (a timeout is unreachable). */
+    static Duration requestTimeout(long bodyLength) {
+        return REQUEST_TIMEOUT_BASE.plusSeconds(Math.max(0, bodyLength) / MIN_BYTES_PER_SEC);
+    }
+
     private static void closeQuietly(InputStream in) {
+        if (in == null) return;
         try {
             in.close();
         } catch (IOException ignored) {
@@ -360,7 +376,10 @@ public final class S3 {
     }
 
     /** Uploads a local file as object {@code name}. Archives over 5 GiB go up in parts; a failed upload is aborted. */
-    public static void putFile(S3Config cfg, String name, Path path) throws Fail {
+    public static void putFile(S3Config cfg, String name, Path path) throws Fail { putFile(cfg, name, path, SINGLE_PUT_MAX); }
+
+    /** {@link #putFile(S3Config, String, Path)} with the single-PUT limit as a parameter, so tests reach the multipart path. */
+    static void putFile(S3Config cfg, String name, Path path, long singlePutMax) throws Fail {
         String hash = hashFile(path);
         long len;
         try {
@@ -368,7 +387,7 @@ public final class S3 {
         } catch (IOException e) {
             throw Fail.io(e);
         }
-        if (needsMultipart(len)) {
+        if (len > singlePutMax) {
             putMultipart(cfg, name, path, len);
             return;
         }
@@ -381,7 +400,7 @@ public final class S3 {
         discard(send(new Req(cfg, "PUT", name, "", hash, body, len)));
     }
 
-    /** Multipart upload: start, one PUT per part (each hashed as it is read), then complete. Any failure aborts the upload. */
+    /** Multipart upload: start, one PUT per part (hashed, then streamed from the file), then complete. Any failure aborts the upload. */
     private static void putMultipart(S3Config cfg, String name, Path path, long len) throws Fail {
         String init = text(send(Req.bodyless(cfg, "POST", name, "uploads=")));
         String id = tag(init, "UploadId");
@@ -389,10 +408,10 @@ public final class S3 {
         List<Map.Entry<Integer, String>> parts;
         try {
             parts = uploadParts(cfg, name, path, len, id);
-        } catch (Fail e) {
+        } catch (Fail | RuntimeException | Error e) {
             try {
                 discard(send(Req.bodyless(cfg, "DELETE", name, "uploadId=" + encodeQuery(id))));
-            } catch (Fail ignored) {
+            } catch (Fail | RuntimeException ignored) {
                 // the upload already failed; the abort is best effort
             }
             throw e;
@@ -403,26 +422,69 @@ public final class S3 {
     private static List<Map.Entry<Integer, String>> uploadParts(S3Config cfg, String name, Path path, long len, String id) throws Fail {
         long size = partSize(len);
         List<Map.Entry<Integer, String>> parts = new ArrayList<>();
-        try (InputStream in = Files.newInputStream(path)) {
-            long left = len;
+        try (FileChannel ch = FileChannel.open(path, StandardOpenOption.READ)) {
             int number = 1;
-            while (left > 0) {
-                int take = (int) Math.min(left, size);
-                byte[] buf = in.readNBytes(take);
-                if (buf.length != take) throw Fail.io(new java.io.EOFException("early eof"));
-                String hash = hex(sha256().digest(buf));
+            for (long off = 0; off < len; off += size, number++) {
+                long from = off;
+                long take = Math.min(len - off, size);
+                String hash = hashRange(ch, from, take);
+                // Streamed in small reads: a whole part in memory does not fit the image's heap and direct-memory caps.
+                HttpRequest.BodyPublisher body = HttpRequest.BodyPublishers.fromPublisher(
+                        HttpRequest.BodyPublishers.ofInputStream(() -> slice(path, from, take)), take);
                 String query = "partNumber=" + number + "&uploadId=" + encodeQuery(id);
-                HttpResponse<InputStream> resp = send(new Req(cfg, "PUT", name, query, hash, HttpRequest.BodyPublishers.ofByteArray(buf), take));
+                HttpResponse<InputStream> resp = send(new Req(cfg, "PUT", name, query, hash, body, take));
                 discard(resp);
                 String etag = resp.headers().firstValue("etag").orElseThrow(() -> Fail.of(Fail.Kind.INCOMPLETE));
                 parts.add(Map.entry(number, etag));
-                left -= take;
-                number++;
             }
         } catch (IOException e) {
             throw Fail.io(e);
         }
         return parts;
+    }
+
+    /** Hex sha256 of {@code take} bytes of the file from {@code off}, read in 64 KiB slices. */
+    static String hashRange(FileChannel ch, long off, long take) throws IOException {
+        MessageDigest h = sha256();
+        ByteBuffer buf = ByteBuffer.allocate(HASH_BUF);
+        long done = 0;
+        while (done < take) {
+            buf.clear().limit((int) Math.min(HASH_BUF, take - done));
+            int n = ch.read(buf, off + done);
+            if (n < 0) throw new EOFException("early eof");
+            h.update(buf.array(), 0, n);
+            done += n;
+        }
+        return hex(h.digest());
+    }
+
+    /** The file's bytes {@code [from, from + take)} as a stream that ends there. */
+    static InputStream slice(Path path, long from, long take) {
+        InputStream in = null;
+        try {
+            in = Files.newInputStream(path);
+            in.skipNBytes(from);
+        } catch (IOException e) {
+            closeQuietly(in);
+            throw new UncheckedIOException(e);
+        }
+        return new FilterInputStream(in) {
+            private long left = take;
+
+            @Override public int read() throws IOException {
+                if (left <= 0) return -1;
+                int b = super.read();
+                if (b >= 0) left--;
+                return b;
+            }
+
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                if (left <= 0) return -1;
+                int n = super.read(b, off, (int) Math.min(len, left));
+                if (n > 0) left -= n;
+                return n;
+            }
+        };
     }
 
     private static void finishMultipart(S3Config cfg, String name, String id, List<Map.Entry<Integer, String>> parts) throws Fail {

@@ -187,9 +187,18 @@ public final class KeysBundle {
 
     /** serde_json into the deny_unknown_fields struct: exactly the two string fields, each once (or serde's sequence form). */
     static Optional<String[]> parsePlain(byte[] plain) {
+        // serde_json::from_slice reads UTF-8 only, with no byte order mark; Jackson would sniff BOMs and UTF-16/32 from bytes.
+        String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(plain)).toString();
+        } catch (CharacterCodingException e) {
+            return Optional.empty();
+        }
+        if (text.startsWith("﻿")) return Optional.empty();
         JsonNode v;
         try {
-            v = STRICT.readTree(plain);
+            v = STRICT.readTree(text);
         } catch (RuntimeException e) {
             return Optional.empty();
         }

@@ -92,3 +92,21 @@ Phase 8 runs (Rust: debug build of 762b53a4, made after that commit from the cle
   seal + open inside the same cgroup every 30 min (CLI JVM -Xmx128m): no OOM kill, JVM RSS 228-326 MiB (steady 326 MiB),
   cgroup peak 474 MiB during the backup round trips (page cache and tmpfs included), GC p99 48 ms, 3 full GCs over
   100 ms (max 287 ms; code-cache and allocation-failure full GCs of SerialGC). docker stop: 1 s, exit 143 (SIGTERM).
+Phase 8 review fixes, same Rust commit (G:/Uzipsa-2fa 762b53a4, clean tree): multipart S3 parts are hashed in 64 KiB reads
+and streamed from the file (no part-sized buffer; the image caps direct memory at 32 MiB and the heap at 208 MiB), and
+any throwable during the parts still sends the abort; a header value the HTTP client refuses (a pasted key with a
+non-Latin-1 or control character) is `unreachable` as reqwest reports it, and backup-upload records any other failure
+as backup_failed so ops_health and backup_status are always written; MKK1 plaintexts must be UTF-8 without a byte order
+mark (serde_json::from_slice), no byte-level encoding detection. Deliberate differences from Rust (recorded in
+03-tests-deploy-contract.md section 5): backup-fetch decrypts into <out>.part and keeps a file already at <out> when it
+fails (Rust deletes it); S3 requests have a 30 s connect timeout and 2 min plus the body at 128 KiB/s to the response
+head (Rust has none). keys.json regenerated from 762b53a4 with crafted_bytes (the first plaintext with a BOM, as
+UTF-16/32 and with malformed UTF-8: only plain UTF-8 opens in Rust); the other vector files are unchanged.
+Runs (Rust: the same debug build of 762b53a4; Java: this tree): unit + DB tests green (api 221, domain 230), including a
+forked JVM with the Dockerfile JVM_OPTS uploading a 128 MiB + 12 345 byte file in three parts to a fake S3 (each part's
+size and sha256 checked), the abort on a failed part, non-ASCII keys, timeouts and fetch keeping the local file;
+`uzipsa-vectors check`: 55 ok, 0 failed. Contract suite on one fresh database (DEV_MODE=1): green against Java with Rust
+as reference and against Rust alone (new KeysBundleContractTest case: BOM and UTF-16/32 bundles are keys_not_opened on
+both); ParityTest differs only on GET /v1/payments/methods (dev mode, Toss only, as before). backup-upload/list/fetch
+without an offsite target: same output, exit codes and backup_status on both binaries; backup-fetch with an unreachable
+target: same message and exit 1, the existing local file kept by Java and removed by Rust.

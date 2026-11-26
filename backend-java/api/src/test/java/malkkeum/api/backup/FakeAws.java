@@ -26,6 +26,13 @@ final class FakeAws implements AutoCloseable {
     final String base;
     final List<String> heads = new CopyOnWriteArrayList<>();
     final Map<String, Obj> objects = new ConcurrentHashMap<>();
+    /** Upload id handed out for multipart uploads; the '/' and '+' must be escaped in the later queries. */
+    static final String UPLOAD_ID = "up/1+x";
+    record Part(int number, long size, String sha256) {}
+    final List<Part> parts = new CopyOnWriteArrayList<>();
+    final List<String> completed = new CopyOnWriteArrayList<>();
+    /** A part number answered with 500, or 0 for none. */
+    volatile int failPart;
     private final Instant roleExpires;
 
     FakeAws(Instant roleExpires) throws IOException {
@@ -84,6 +91,28 @@ final class FakeAws implements AutoCloseable {
         } else if (path.equals("/bkt") && method.equals("get")) {
             status = 200;
             out = bytes(listing());
+        } else if (path.startsWith("/bkt/") && query != null) {
+            // Multipart: parts are kept as size and hash only, so a test can send hundreds of MiB.
+            java.util.regex.Matcher part = java.util.regex.Pattern.compile("partNumber=(\\d+)").matcher(query);
+            if (method.equals("post") && query.equals("uploads=")) {
+                status = 200;
+                out = bytes("<InitiateMultipartUploadResult><UploadId>" + UPLOAD_ID + "</UploadId></InitiateMultipartUploadResult>");
+            } else if (method.equals("put") && part.find()) {
+                int n = Integer.parseInt(part.group(1));
+                if (n == failPart) {
+                    status = 500;
+                } else {
+                    parts.add(new Part(n, body.length, malkkeum.api.security.Codec.sha256Hex(body)));
+                    extra.put("etag", "\"p" + n + "\"");
+                    status = 200;
+                }
+            } else if (method.equals("post") && query.startsWith("uploadId=")) {
+                completed.add(new String(body, StandardCharsets.UTF_8));
+                status = 200;
+                out = bytes("<CompleteMultipartUploadResult></CompleteMultipartUploadResult>");
+            } else if (method.equals("delete") && query.startsWith("uploadId=")) {
+                status = 204;
+            }
         } else if (path.startsWith("/bkt/")) {
             String key = java.net.URLDecoder.decode(path.substring("/bkt/".length()), StandardCharsets.UTF_8);
             switch (method) {

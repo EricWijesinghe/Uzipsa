@@ -1049,6 +1049,28 @@ fn keys_vectors() -> Value {
             json!({"plaintext": p, "bundle": STANDARD.encode(&bundle), "lines": r})
         })
         .collect();
+    // The first plaintext in other byte encodings: from_slice takes UTF-8 without a byte order mark only.
+    let utf16 = |be: bool| -> Vec<u8> { plains[0].encode_utf16().flat_map(|u| if be { u.to_be_bytes() } else { u.to_le_bytes() }).collect() };
+    let utf32 = |be: bool| -> Vec<u8> { plains[0].chars().flat_map(|c| if be { (c as u32).to_be_bytes() } else { (c as u32).to_le_bytes() }).collect() };
+    let encodings: Vec<(&str, Vec<u8>)> = vec![
+        ("utf-8", plains[0].as_bytes().to_vec()),
+        ("utf-8 with bom", [b"\xEF\xBB\xBF".as_slice(), plains[0].as_bytes()].concat()),
+        ("utf-16le", utf16(false)),
+        ("utf-16be", utf16(true)),
+        ("utf-16le with bom", [[0xFF, 0xFE].as_slice(), &utf16(false)].concat()),
+        ("utf-32le", utf32(false)),
+        ("utf-32be", utf32(true)),
+        ("invalid utf-8 in secret", plains[0].replace("abc", "a#c").bytes().map(|b| if b == b'#' { 0xC3 } else { b }).collect()),
+        ("utf-8 encoded surrogate in secret", plains[0].replace("abc", "a#c").bytes().flat_map(|b| if b == b'#' { vec![0xED, 0xA0, 0xBD] } else { vec![b] }).collect()),
+    ];
+    let crafted_bytes: Vec<Value> = encodings
+        .iter()
+        .map(|(what, p)| {
+            let bundle = mkk1_with(&derived, &salt, &nonce, p);
+            let r = keys_bundle::open(&bundle, PASS).ok().map(|k| k.lines());
+            json!({"what": what, "bundle": STANDARD.encode(&bundle), "lines": r})
+        })
+        .collect();
     let good = mkk1_with(&derived, &salt, &nonce, plains[0].as_bytes());
     let mut too_big = good.clone();
     too_big.resize(4097, 0);
@@ -1067,7 +1089,7 @@ fn keys_vectors() -> Value {
         verdict("header only", &good[..32], PASS),
         verdict("over 4096", &too_big, PASS),
     ];
-    json!({"kat": {"passphrase": PASS, "salt": hex::encode(salt), "key": hex::encode(derived)}, "sealed": sealed, "crafted": crafted, "verdicts": verdicts})
+    json!({"kat": {"passphrase": PASS, "salt": hex::encode(salt), "key": hex::encode(derived)}, "sealed": sealed, "crafted": crafted, "crafted_bytes": crafted_bytes, "verdicts": verdicts})
 }
 
 fn check(file: &str) -> i32 {

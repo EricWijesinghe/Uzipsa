@@ -86,6 +86,53 @@
       "plaintext": "{\"DATA_KEY\":\"0707070707070707070707070707070707070707070707070707070707070707\",\"JWT_SECRET\":\"\\ud83d\"}"
     }
   ],
+  "crafted_bytes": [
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm+6uxKTTiwuh2b9r8iFBWVaTDuJd1myPBbyC+LAVcozw3IxnvyOxqVuvYI5hrQmy/blHrFOEvJsklmDWHoCVvT1GmJYvrDSBuZ+Wr9oSlxv/eUlq39JsF8nJNZrsmBXKc/89CExUnb8tDmig8RbWOECngs=",
+      "lines": "DATA_KEY=0707070707070707070707070707070707070707070707070707070707070707\nJWT_SECRET=abc\n",
+      "what": "utf-8"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm8uIumpOCkwmGL7xrf+F2hISzyOcF61OxH1DOXHUs00xHU2mfuJwaJpuoU+gbMhzPHiGbZJFfVrlV6EX30FUfPyHWVfubfVAeF5XbhvTUlz6I1e3WpNoUMmJMEbzRYUcY6/6+CxbAvyht+b08fvGR9gnL/TTVM=",
+      "lines": null,
+      "what": "utf-8 with bom"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm+6mXTSXm0wzHekzPL4NRlqPgvnR0yCMSbnO+XwVfo083IBmcyO9qJevbI+trQWzMblLrZ+EsJrolmzX0oCZvPFGlJfjrDiAdZ+arhYSn5z35hyzyAt9Sx1VoJ5iHU2e6zpibOTJtZSAHkZmtg9t5Nz0Nb94aHalt+n6rnDnOQHmjUyF8FoCcjZTDtUeHuzu9XFBcaT3ntcwHh4lQikcGRkzhAn+kTpwEz2dItfKDwbAqTHiQ5lmc46Liib5kQ9rQaOeOUDZ4ASwosSWH1s1uT+blHRXg==",
+      "lines": null,
+      "what": "utf-16le"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm/B4lbwGilxjSPwjbOnalIhe06+Hm6gCxzFGdXAYs0Ew0U2qfy5wZJuioUOhoMh/PbSGYZOJfVbkm6Eb3o1UcP1LWVvvofVMeZJXYhofUlD769F/xAawhxFYbVJuEIBS5zevoOjEeFiME4uqugKgKND5+HN0Zbtpu+Q3Ynzq9M3qgIFJ/FfPvjpewxkSEyEi+XyMvaj6Uxs8E9PtyqIXEZGhFpwrRC9nxOlJ84aa39JUOGC3VpHu/QADAr6hyZfzmWsWph+HbJjhU2PKL9SNeDL43gCFA==",
+      "lines": null,
+      "what": "utf-16be"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm8+Zy3SOG01zGKk2fLmNQ1qMAv7RzeCKSb/O/fwUvoz83UBnsyJ9qVeurI5trMWy8biLrF+FcJsol6zWEoFZvTFHVJYjrfiBtZ5ar9YTX50359yyCAq9St1UYJ+iHI2fKzuibSTIdZVAH4Zndg6t5Rz19b64abakd+g6r7Dm+QAmjIyEMFvCc/ZSztTeHyzvNXCBcGT2XtbwH94gAiqcGpkphA6+kfpy0z6dJ1fLjwKArPHmA4TmdY6NijY5kc9rAbPeLoDzHLoBsm0bPphb/0Uffn8PeSz",
+      "lines": null,
+      "what": "utf-16le with bom"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm+6mVbSOG1xzGekjfLmNVJqLwu+Ry+CCyaaO9XwKfoE8wABqczg9pJeqLIOtrkW/MbwLoZ+FcJbolmzb0oFZsPFGlJvjrfiMdZ+aohYTX5D35hy/yAq9Rx1VoJJiHI2S6zpiYOTIdZiAHkZqtg6t6Nz0NbN4abapt+n6onDm+Q3mjUyJ8FvCfjZTDtkeHyzi9XFBfaT2XtswHh4twi4cEZksxBw+iDpn0ySdM5fWzxJAtbH3Q53mfQ6Oyj65hY9zgabeJgDgXKJ1bKNUXSC1Mf5e5zDZJZYB1hbhyvt2VetFLk1D+4V/Jk4F3ID0qME+cxDCGgVNZQQp3uYgLT1JFeWxg389KUkiHxFRjZikJQAcia0A/uGvk1vX0g/0/+rKy/2+Ap7CkuJcy7zd55fQeoUWEWTL25jxDjhiUY8eDMjrlfOzDhSbjpyYZs4tczXmUryeSk5PDy75K8wMzhbjOsYG6u6MeY9rgCFNM/oqjJj5JOOTRAcMVNhPDwcufiXw3lNL22pdDaDdH2eU1YZLFClkTEVsYxXCrQ=",
+      "lines": null,
+      "what": "utf-32le"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm/BmVapGm1x7iOkjbanNVIrewu+E26CC2fFO9WvYvoEuEUBqYm59pIHirIOlIMW/PzSLoZcJcJbkm6zb301ZsP1LVJvuYfiMeZJaohvfX5D769y/xca9RxFYYJJv0I2S5zeiYOkEdZiME4Zqu8Kt6ND59bN1pbapu+Q6on0q+Q3qgIyJ/ZfCfjpeztkT0yzi+XyBfak6Xts8E94tz+IcEZUhBBwzRDpn3yldM5oazxJMuHH3TlHmfQKDCj60SY9zjaseJg0sXKJ5YWNUUOy1MfJTJzDU6ZYB2hshyva6VetJI41D9kl/JkIIHID5ZME+fx0CGgiBZQQl0yYgIPFJFem8Q38w5UkiExyRjZVoJQAQhG0A8y2vk1faEg/5M+rKx/B+ApMOkuJQxnzd6lvQeokb0WTGExjxBrNiUYQWjMjjB3OzHIFbjolNZs44ZPXmRWheSlqeTy7oewwM3sJjOtKXqu6dLI9rlSnNM/KkDJj3rGOTTJ9MVMAXjwc25uXwxpvL22LCTaDCcfew6t1KD1KWRvo/Rv+0yQ=",
+      "lines": null,
+      "what": "utf-32be"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm+6uxKTTiwuh2b9r8iFBWVaTDuJd1myPBbyC+LAVcozw3IxnvyOxqVuvYI5hrQmy/blHrFOEvJsklmDWHoCVvT1GmJYvrDSBuZ+Wr9oSlxv/eUlq39JsF8nJNZrsmBXiM/89MXpfRG7Vj2rA3rIIEbSjK4=",
+      "lines": null,
+      "what": "invalid utf-8 in secret"
+    },
+    {
+      "bundle": "TUtLMQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm+6uxKTTiwuh2b9r8iFBWVaTDuJd1myPBbyC+LAVcozw3IxnvyOxqVuvYI5hrQmy/blHrFOEvJsklmDWHoCVvT1GmJYvrDSBuZ+Wr9oSlxv/eUlq39JsF8nJNZrsmBXpgxj6qHuPI01t6yYGkE0XdIFyRNpqQ==",
+      "lines": null,
+      "what": "utf-8 encoded surrogate in secret"
+    }
+  ],
   "kat": {
     "key": "f3c22da16e80335a339f771950bd615e30c50cde6d37c472f8c1ddc0c27e72fe",
     "passphrase": "ABCD-EFGH-JKLM-NPQR-STUV",
@@ -93,19 +140,19 @@
   },
   "sealed": [
     {
-      "bundle": "TUtLMbFXyHjPdw+7CGBEm7Cn3gtzJEUs6TnAU88gRXEQGasVipjfPQePQhfUqjdBJ3sjgErXisS4R9KbSqAi8zApkHg/mUDG4DUsbfaVGe7xD7GBP6xlnjFlnmFQT82Vp3WRX7lDTnV3LhWFJzG6NrhPs6vFn14aKu+hCptLznycXQD9WtVTVdJUDxp8+r+GH6dpjRNcITCWJHZUGTr8xxWCNlMNVzldBjdeFRXUx8XrG7qX",
+      "bundle": "TUtLMSeVYRg+KOk8udykzK2pBeYGtEENDuvRUwIuKD5wjlmIrBfMjEGqeooa+pvwAeEp1/OISCvJ8U2ARGf1HKCvtl3czbuNuK49k72oP8yMxYQVd4hYY/x8jSL/UbrmNzv9Uj14UIWMyFGhGNAn+agN3ae5A7Ltm3OKkku+y8VngbWwSXVUwTtlEJ64C85wICIztZAWj1L6r2C2dPgiUgnrgxVaZwg3vfoBB9za1cRAjyrt",
       "lines": "DATA_KEY=0707070707070707070707070707070707070707070707070707070707070707\nJWT_SECRET=jwt-secret-for-tests-0000000000000000\n",
-      "passphrase": "8YUF-68AY-Z9BU-X873-MWC5"
+      "passphrase": "KDGR-82AR-882C-NJEX-B8VH"
     },
     {
-      "bundle": "TUtLMTi8b9PrXEKiwtBlJQmhYR1VZhcB5bm28fwt7C37mCdxQQMyc0d5Rs2wq8D111yTzIuof78IQaBS+B96lAPWBzfthZz6woCpzWfWp5zeiIwIg8ZLsZg6zdJI2Yi/QgE7dTq8/DxhAnQuTp91DrGuB9v6/AtWJV3KH2TMuY11/1iidoP7t5+Axsf4aZOK4uYz/OjfH9/JhCqtrxK1eldC1PU0gwA7FF+UqT+R",
+      "bundle": "TUtLMbwlRvNXDUw/zeBMSrf1aFQ0yYNLaLVw+8DVNJOM0ChmRIpiEtZj212hDjuo4l9/UdSR7N+xDYaoZyXrUH/6hDG0cMnaPfjtJsh1qsT8rZ+k0RiHkjdUa8rHZgi3GqqmMpzoFPxovDh+dIi4s9Xm/Z76W9K6CLBQaHQr8lVKHdRgqDFI2aawDSY48FM8mbvPGIv9VoXouLda09IQ8vJJNkwZETVAiWcfDhdQ",
       "lines": "DATA_KEY=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\nJWT_SECRET=한글 비밀 🔑 with spaces \n",
-      "passphrase": "8WDH-JPCG-XBLX-GXCG-KDAJ"
+      "passphrase": "J8U9-C8PP-A2RW-YYP9-GUN4"
     },
     {
-      "bundle": "TUtLMVs24MA36eaBRvVxlbnL6+PZbjXaTkBJ28M9kd8Je4LvFnYFSvPyXkhCopAyFHzJgc9ieZkWzCjn0bcvR0/Wnh4yuVpnP12gMGLPoa56rQmTTfFaPa8388u2EvgTB3be/bNWMUlgrSk8GFd1azlOC+CghzFh6JKiElXo20YpMqka0WnoBoby2eHEBGnV",
+      "bundle": "TUtLMZ+Y//qq3rp2ndvHoHzrWvjAzokyVCD3uULVskb0Vxa0CwAUoOkHxybLE+Vc89oWf63gD7fHqM0yEb6N1KtTjxcjH6nm5Qjp9yVrnY9unzP1e6Xf2/fPBzHARg04qOZ+U9yHz0TqGndWRqdofzdRO+Pxz/vz7CF1ccUvftu78gyja0Cwx38dWAqiFh1r",
       "lines": "DATA_KEY=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\nJWT_SECRET=x\n",
-      "passphrase": "MLY4-37E6-LHL3-SBFG-N2MS"
+      "passphrase": "TWQQ-BS8A-BKL5-59BB-KRWY"
     }
   ],
   "verdicts": [

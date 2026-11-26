@@ -46,6 +46,10 @@ class KeysBundleContractTest extends AuthSuite {
     }
 
     static String seal(byte[] dataKey, String jwt, String passphrase) throws Exception {
+        return sealPlain(("{\"DATA_KEY\":\"" + HexFormat.of().formatHex(dataKey) + "\",\"JWT_SECRET\":\"" + jwt + "\"}").getBytes(StandardCharsets.UTF_8), passphrase);
+    }
+
+    static String sealPlain(byte[] plain, String passphrase) throws Exception {
         byte[] salt = new byte[16];
         byte[] nonce = new byte[12];
         new SecureRandom().nextBytes(salt);
@@ -53,7 +57,7 @@ class KeysBundleContractTest extends AuthSuite {
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key(passphrase, salt), "AES"), new GCMParameterSpec(128, nonce));
         c.updateAAD("MKK1".getBytes(StandardCharsets.US_ASCII));
-        byte[] ct = c.doFinal(("{\"DATA_KEY\":\"" + HexFormat.of().formatHex(dataKey) + "\",\"JWT_SECRET\":\"" + jwt + "\"}").getBytes(StandardCharsets.UTF_8));
+        byte[] ct = c.doFinal(plain);
         return Base64.getEncoder().encodeToString(ByteBuffer.allocate(32 + ct.length).put("MKK1".getBytes(StandardCharsets.US_ASCII)).put(salt).put(nonce).put(ct).array());
     }
 
@@ -138,5 +142,24 @@ class KeysBundleContractTest extends AuthSuite {
         assertEquals(400, r.status());
         assertEquals("keys_not_opened", r.code());
         assertEquals("keys_not_opened", call(app, "POST", "/v1/admin/keys/verify", admin, Map.of("bundle", "not base64!", "passphrase", PASS)).code());
+    }
+
+    /** serde_json reads the plaintext as UTF-8 with no byte order mark: other encodings of the same keys do not open. */
+    @Test
+    void onlyAPlainUtf8PlaintextOpens() throws Exception {
+        String admin = owner();
+        String json = "{\"DATA_KEY\":\"" + "09".repeat(32) + "\",\"JWT_SECRET\":\"" + "x".repeat(40) + "\"}";
+        Map<String, byte[]> encodings = new java.util.LinkedHashMap<>();
+        encodings.put("utf-8 with bom", ("﻿" + json).getBytes(StandardCharsets.UTF_8));
+        encodings.put("utf-16le", json.getBytes(StandardCharsets.UTF_16LE));
+        encodings.put("utf-16be", json.getBytes(StandardCharsets.UTF_16BE));
+        encodings.put("utf-32be", json.getBytes(java.nio.charset.Charset.forName("UTF-32BE")));
+        for (Map.Entry<String, byte[]> e : encodings.entrySet()) {
+            Common.Res r = call(app, "POST", "/v1/admin/keys/verify", admin, Map.of("bundle", sealPlain(e.getValue(), PASS), "passphrase", PASS));
+            assertEquals(400, r.status(), e.getKey());
+            assertEquals("keys_not_opened", r.code(), e.getKey());
+        }
+        Common.Res plain = call(app, "POST", "/v1/admin/keys/verify", admin, Map.of("bundle", sealPlain(json.getBytes(StandardCharsets.UTF_8), PASS), "passphrase", PASS));
+        assertEquals("keys_mismatch", plain.code(), "the same keys as plain UTF-8 open (and are not the live keys)");
     }
 }

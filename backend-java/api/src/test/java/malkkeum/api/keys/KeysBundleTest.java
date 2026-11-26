@@ -120,6 +120,18 @@ class KeysBundleTest {
             String want = v.get("lines").isNull() ? null : v.get("lines").stringValue();
             if (!java.util.Objects.equals(want, got)) mismatches.add(v.get("plaintext").stringValue() + " want " + want + " got " + got);
         }
+        // The same plaintext in other byte encodings (byte order marks, UTF-16/32, malformed UTF-8): only plain UTF-8 opens.
+        assertTrue(vectors().get("crafted_bytes").size() >= 8);
+        for (JsonNode v : vectors().get("crafted_bytes")) {
+            String got;
+            try {
+                got = KeysBundle.open(Base64.getDecoder().decode(v.get("bundle").stringValue()), PASS).lines();
+            } catch (KeysBundle.BundleError e) {
+                got = null;
+            }
+            String want = v.get("lines").isNull() ? null : v.get("lines").stringValue();
+            if (!java.util.Objects.equals(want, got)) mismatches.add(v.get("what").stringValue() + " want " + want + " got " + got);
+        }
         assertEquals(List.of(), mismatches);
         for (JsonNode v : vectors().get("verdicts")) {
             boolean opens;
