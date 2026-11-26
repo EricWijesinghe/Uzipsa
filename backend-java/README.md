@@ -23,6 +23,11 @@ account routes, the owner password reset by server code (`/v1/auth/staff/owner-r
 invites and SMS-code resets, staff accounts in the console, first-owner setup, refresh rotation with reuse detection,
 sessions, sign-out, and the socket ticket. Uzipsa has no two-factor authentication: no TOTP, recovery codes, MFA routes,
 `X-Owner-Totp` or server approval code (those routes 404, as on the Rust server).
+Phase 8 (`api/.../backup`, `api/.../keys`, `api/.../jobs`): the MKB1 offsite backup format (byte-compatible both ways),
+S3 transport with hand-written SigV4 and IMDSv2 role credentials, `api backup-upload|backup-fetch|backup-list|backup-seal|
+backup-open`, the MKK1 keys bundle with `api keys-open` and `/v1/admin/keys/*`, the job runner (one replica per pass via
+`pg_try_advisory_lock(hashtext('job:<name>'))` on its own connection), and the settings_refresh and retention jobs
+(`jobs.Scheduler`, started only by `Main`). The other Rust jobs land with their modules (see `SYNCED_FROM`).
 Uzipsa edition: no AI features, Toss only. Toss is the only gateway (dev mode answers under `tosspayments`, Rust says
 `portone`), a saved PortOne section is never applied, `uses_portone` reads "not used" and PortOne cash receipts are off;
 these differ from the Rust server only where PortOne is configured. `SYNCED_FROM` names the Rust commit this tree matches.
@@ -36,6 +41,9 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
 | `api/.../security/` | crypto.rs, auth.rs (+ the request extractors in `Guard`), owner.rs, routes/staff_stepup.rs's gate (`StepUp`), lockout.rs, ratelimit.rs, idempotency.rs (+ `Ip`, `Jwt`, `Codec`) |
 | `api/.../core/Sql` | Runs SQL written as in the Rust file (`$1` placeholders, repeats rebound) on JdbcClient |
 | `api/.../migrate/SqlxMigrator` | sqlx 0.8.6 `Migrator::run` (same `_sqlx_migrations`, SHA-384, advisory lock, `-- no-transaction`) |
+| `api/.../backup/` | backup.rs: `Mkb1` (stream format), `S3` (SigV4, IMDSv2, objects, listing, retention), `BackupCli` (the `backup-*` commands) |
+| `api/.../keys/`, `routes/KeysRoutes` | keys_bundle.rs and routes/keys.rs (MKK1, `keys-open`) |
+| `api/.../jobs/` | jobs.rs (`Jobs`, `JobMetrics`), the timer loops (`Scheduler`), retention.rs (`Retention`); partner deletion in `privacy/` |
 | `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers |
 | `docker/` | `Dockerfile` (context = repo root), `api` sh wrapper installed as `/usr/local/bin/api` |
 

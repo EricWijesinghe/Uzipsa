@@ -5,7 +5,7 @@ use aes_gcm::{
     Aes256Gcm, Key, Nonce,
     aead::{Aead, Payload},
 };
-use api::{auth, crypto, lockout, owner, ratelimit, routes::uploads};
+use api::{auth, backup, crypto, keys_bundle, lockout, owner, ratelimit, routes::uploads};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -55,6 +55,8 @@ fn gen_all(dir: &str) {
     write(dir, "uploads", upload_vectors());
     write(dir, "net", net_vectors());
     write(dir, "time", time_vectors());
+    write(dir, "backup", backup_vectors());
+    write(dir, "keys", keys_vectors());
 }
 
 /// chrono's DateTime::parse_from_rfc3339 verdicts (routes/setup.rs review_account expires_at): unix seconds and nanos, or null.
@@ -835,6 +837,239 @@ fn net_vectors() -> Value {
 
 // ---------------------------------------------------------------- check artefacts made by Java
 
+// ---- phase 8: MKB1 backup stream, SigV4, S3 listing, MKK1 keys bundle ----
+
+/// The drill plaintext of `len` bytes: (i % 251).
+fn pattern(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i % 251) as u8).collect()
+}
+
+fn mkb1_open(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    backup::decrypt_stream(key, data, &mut out).ok().map(|()| out)
+}
+
+/// Applies one mutation the Java test replays on the same base file.
+fn mutate(base: &[u8], op: &Value) -> Vec<u8> {
+    let mut b = base.to_vec();
+    let at = |k: &str| op[k].as_u64().expect("int") as usize;
+    match op["op"].as_str().expect("op") {
+        "flip" => b[at("at")] ^= 1,
+        "set" => b[at("at")] = op["byte"].as_u64().expect("byte") as u8,
+        "truncate" => b.truncate(at("len")),
+        "append" => b.push(op["byte"].as_u64().expect("byte") as u8),
+        "swap_frames" => {
+            // the first two frames: header 12 bytes, each frame 5 + len
+            let f0 = 5 + u32::from_be_bytes(base[13..17].try_into().expect("len")) as usize;
+            let f1 = 5 + u32::from_be_bytes(base[12 + f0 + 1..12 + f0 + 5].try_into().expect("len")) as usize;
+            b = [&base[..12], &base[12 + f0..12 + f0 + f1], &base[12..12 + f0], &base[12 + f0 + f1..]].concat();
+        }
+        other => panic!("unknown op {other}"),
+    }
+    b
+}
+
+type SigCase<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, &'a str, &'a str, &'a str, Vec<(&'a str, &'a str)>, &'a str, &'a str);
+
+fn backup_vectors() -> Value {
+    let file_keys: Vec<Value> = [K7, K9, kseq()]
+        .iter()
+        .map(|k| json!({"data_key": hex::encode(k), "file_key": hex::encode(backup::file_key(k))}))
+        .collect();
+    let key = backup::file_key(&K9);
+    let mut sealed = vec![];
+    for len in [0usize, 1, 5, 65_535, 65_536, 65_537, 2 * 65_536 + 17] {
+        let mut out = Vec::new();
+        backup::encrypt_stream(&key, pattern(len).as_slice(), &mut out).expect("seal");
+        assert_eq!(mkb1_open(&key, &out).expect("open"), pattern(len));
+        sealed.push(json!({"data_key": hex::encode(K9), "len": len, "sealed": STANDARD.encode(&out)}));
+    }
+    // Verdicts on damaged copies of a three-frame file (2 * 64 KiB + 17 bytes).
+    let mut base = Vec::new();
+    backup::encrypt_stream(&key, pattern(2 * 65_536 + 17).as_slice(), &mut base).expect("seal");
+    let n = base.len() as u64;
+    let ops = [
+        json!({"op": "flip", "at": 0}),
+        json!({"op": "flip", "at": 5}),
+        json!({"op": "flip", "at": 12}),
+        json!({"op": "flip", "at": 14}),
+        json!({"op": "flip", "at": 20}),
+        json!({"op": "flip", "at": n - 1}),
+        json!({"op": "set", "at": 12, "byte": 2}),
+        json!({"op": "set", "at": 12, "byte": 1}),
+        json!({"op": "set", "at": 13, "byte": 1}),
+        json!({"op": "truncate", "len": 0}),
+        json!({"op": "truncate", "len": 11}),
+        json!({"op": "truncate", "len": 12}),
+        json!({"op": "truncate", "len": 16}),
+        json!({"op": "truncate", "len": n - 40}),
+        json!({"op": "truncate", "len": n - 1}),
+        json!({"op": "append", "byte": 0}),
+        json!({"op": "swap_frames"}),
+    ];
+    let damaged: Vec<Value> = ops
+        .iter()
+        .map(|op| json!({"mutation": op, "opens": mkb1_open(&key, &mutate(&base, op)).is_some()}))
+        .collect();
+    let wrong_key = mkb1_open(&backup::file_key(&K7), &base).is_some();
+
+    // SigV4: the AWS documented cases plus the request shapes the backup client sends.
+    let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    let body = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+    let cases: Vec<SigCase> = vec![
+        ("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "us-east-1", "service", "GET", "/", "", "20150830T123600Z",
+            vec![("host", "example.amazonaws.com"), ("x-amz-date", "20150830T123600Z")], empty, "aws get-vanilla"),
+        ("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1", "s3", "GET", "/test.txt", "", "20130524T000000Z",
+            vec![("host", "examplebucket.s3.amazonaws.com"), ("range", "bytes=0-9"), ("x-amz-content-sha256", empty), ("x-amz-date", "20130524T000000Z")],
+            empty, "aws s3 get object"),
+        ("AKIAKEYS", "secret/with+chars", "auto", "s3", "PUT", "/bkt/malkkeum/db-20261126-033000.sql.gz.enc", "", "20261126T033012Z",
+            vec![("content-length", "1048576"), ("host", "acc.r2.cloudflarestorage.com"), ("x-amz-content-sha256", body), ("x-amz-date", "20261126T033012Z")],
+            body, "static key put"),
+        ("ASIAROLE", "role-secret", "ap-northeast-2", "s3", "PUT", "/dahae-bkt/malkkeum/db%201.enc", "", "20261126T033012Z",
+            vec![("content-length", "4"), ("host", "s3.ap-northeast-2.amazonaws.com"), ("if-none-match", "*"), ("x-amz-content-sha256", empty),
+                ("x-amz-date", "20261126T033012Z"), ("x-amz-security-token", "  session/token+== ")],
+            empty, "role create-only put with token"),
+        ("AKIAKEYS", "secret", "kr-standard", "s3", "GET", "/bkt", "list-type=2&prefix=malkkeum%2F", "20261126T000000Z",
+            vec![("host", "kr.object.ncloudstorage.com"), ("x-amz-content-sha256", empty), ("x-amz-date", "20261126T000000Z")], empty, "listing"),
+        ("AKIAKEYS", "secret", "us-west-004", "s3", "PUT", "/bkt/malkkeum/uploads-1.tar.gz.enc", "partNumber=3&uploadId=VXBs.a_1-2%2Fx%2B", "20261126T000000Z",
+            vec![("content-length", "67108864"), ("host", "s3.us-west-004.backblazeb2.com"), ("x-amz-content-sha256", empty), ("x-amz-date", "20261126T000000Z")],
+            empty, "multipart part"),
+        ("AKIAKEYS", "secret", "us-east-1", "s3", "POST", "/bkt/malkkeum/uploads-1.tar.gz.enc", "uploads=", "20261126T000000Z",
+            vec![("host", "s3.amazonaws.com"), ("x-amz-content-sha256", empty), ("x-amz-date", "20261126T000000Z")], empty, "multipart start"),
+        ("AKIAKEYS", "비밀", "us-east-1", "s3", "DELETE", "/bkt/malkkeum/%ED%95%9C.enc", "", "20261126T000000Z",
+            vec![("host", "\tspaced.example.com  "), ("x-amz-content-sha256", empty), ("x-amz-date", "20261126T000000Z")], empty, "trimmed values, utf-8 secret"),
+    ];
+    let sigv4: Vec<Value> = cases
+        .into_iter()
+        .map(|(access, secret, region, service, method, uri, query, date, headers, hash, what)| {
+            let c = backup::Sigv4 { access, secret, region, service };
+            let auth = backup::authorization(&c, method, uri, query, &headers, hash, date);
+            json!({"what": what, "access": access, "secret": secret, "region": region, "service": service, "method": method,
+                "canonical_uri": uri, "query": query, "amz_date": date, "payload_hash": hash,
+                "headers": headers.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(), "authorization": auth})
+        })
+        .collect();
+    let signing_keys: Vec<Value> = [
+        ("wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "20120215", "us-east-1", "iam"),
+        ("secret", "20261126", "ap-northeast-2", "s3"),
+    ]
+    .iter()
+    .map(|(s, d, r, v)| json!({"secret": s, "date": d, "region": r, "service": v, "key": hex::encode(backup::signing_key(s, d, r, v))}))
+    .collect();
+
+    let listings = [
+        "<ListBucketResult><Contents><Key>malkkeum/a.enc</Key><LastModified>2026-11-10T18:30:00.000Z</LastModified></Contents></ListBucketResult>",
+        "<ListBucketResult></ListBucketResult>",
+        "",
+        "<ListBucketResult><Contents><Key>malkkeum/a.enc</Key></Contents></ListBucketResult>",
+        "<ListBucketResult><Contents><Key>malkkeum/a.enc</Key><LastModified>not a time</LastModified></Contents></ListBucketResult>",
+        "<Contents><Key>malkkeum/x&amp;y.enc</Key><LastModified>2026-11-10T18:30:00+09:00</LastModified></Contents><Contents><Key>b</Key><LastModified>2026-01-01T00:00:00.123456789Z</LastModified></Contents>",
+        "<ListBucketResult><Contents><Key>malkkeum/a.enc</Key><LastModified>2026-11-10T18:30:00Z</LastModified></Contents><Contents>",
+        "<Contents><LastModified>2026-11-10T18:30:00Z</LastModified><Key>k</Key></Contents>",
+    ];
+    let parsed: Vec<Value> = listings
+        .iter()
+        .map(|x| {
+            let r = backup::parse_listing(x)
+                .map(|v| v.iter().map(|(k, at)| json!([k, at.timestamp(), at.timestamp_subsec_nanos()])).collect::<Vec<_>>());
+            json!({"xml": x, "parsed": r})
+        })
+        .collect();
+    json!({"file_keys": file_keys, "sealed": sealed, "damaged": damaged, "damaged_wrong_key_opens": wrong_key,
+        "sigv4": sigv4, "signing_keys": signing_keys, "listings": parsed})
+}
+
+/// PBKDF2-HMAC-SHA256, one block, 600 000 rounds over the canonical passphrase (keys_bundle.rs::derive is private;
+/// this builds bundles with crafted plaintexts so the Rust `open` verdict on each can be recorded).
+fn pbkdf2_600k(pass: &str, salt: &[u8]) -> [u8; 32] {
+    let canonical: String = pass.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect();
+    let base = <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(canonical.as_bytes()).expect("hmac");
+    let mut first = base.clone();
+    first.update(salt);
+    first.update(&1u32.to_be_bytes());
+    let mut u: [u8; 32] = first.finalize().into_bytes().into();
+    let mut out = u;
+    for _ in 1..600_000 {
+        let mut mac = base.clone();
+        mac.update(&u);
+        u = mac.finalize().into_bytes().into();
+        for (o, b) in out.iter_mut().zip(u) {
+            *o ^= b;
+        }
+    }
+    out
+}
+
+fn mkk1_with(key: &[u8; 32], salt: &[u8; 16], nonce: &[u8; 12], plain: &[u8]) -> Vec<u8> {
+    let ct = <Aes256Gcm as aes_gcm::KeyInit>::new(Key::<Aes256Gcm>::from_slice(key))
+        .encrypt(Nonce::from_slice(nonce), Payload { msg: plain, aad: b"MKK1" })
+        .expect("gcm");
+    [b"MKK1".as_slice(), salt, nonce, &ct].concat()
+}
+
+fn keys_vectors() -> Value {
+    const PASS: &str = "ABCD-EFGH-JKLM-NPQR-STUV";
+    let salt: [u8; 16] = std::array::from_fn(|i| i as u8);
+    let nonce: [u8; 12] = std::array::from_fn(|i| (i + 100) as u8);
+    let derived = pbkdf2_600k(PASS, &salt);
+    let secrets: [&[u8]; 3] = [b"jwt-secret-for-tests-0000000000000000", "한글 비밀 🔑 with spaces ".as_bytes(), b"x"];
+    let mut sealed = vec![];
+    for (i, secret) in secrets.iter().enumerate() {
+        let data_key = if i == 0 { K7 } else { kseq() };
+        let keys = keys_bundle::Keys::from_parts(data_key, secret).expect("keys");
+        let pass = keys_bundle::new_passphrase();
+        let bundle = keys_bundle::seal(&keys, &pass).expect("seal");
+        sealed.push(json!({"passphrase": pass, "bundle": STANDARD.encode(&bundle), "lines": keys.lines()}));
+    }
+    let hexk = hex::encode(K7);
+    let plains: Vec<String> = vec![
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"abc"}}"#),
+        format!(r#"{{"JWT_SECRET":"abc","DATA_KEY":"{hexk}"}}"#),
+        format!(r#" {{ "DATA_KEY" : "{hexk}" , "JWT_SECRET" : "abc" }} "#),
+        format!(r#"["{hexk}","abc"]"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"abc","EXTRA":1}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","DATA_KEY":"{hexk}","JWT_SECRET":"abc"}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}"}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":null}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"a\nb"}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":""}}"#),
+        format!(r#"{{"DATA_KEY":"{}","JWT_SECRET":"abc"}}"#, hexk.to_uppercase()),
+        format!(r#"{{"DATA_KEY":"{}","JWT_SECRET":"abc"}}"#, &hexk[..62]),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"abc"}} x"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"é🔑"}}"#),
+        format!(r#"["{hexk}","abc","more"]"#),
+        format!(r#"{{"data_key":"{hexk}","jwt_secret":"abc"}}"#),
+        format!(r#"{{"DATA_KEY":"{hexk}","JWT_SECRET":"abc"}}"#).replace("abc", "\\ud83d"),
+    ];
+    let crafted: Vec<Value> = plains
+        .iter()
+        .map(|p| {
+            let bundle = mkk1_with(&derived, &salt, &nonce, p.as_bytes());
+            let r = keys_bundle::open(&bundle, PASS).ok().map(|k| k.lines());
+            json!({"plaintext": p, "bundle": STANDARD.encode(&bundle), "lines": r})
+        })
+        .collect();
+    let good = mkk1_with(&derived, &salt, &nonce, plains[0].as_bytes());
+    let mut too_big = good.clone();
+    too_big.resize(4097, 0);
+    let mut flipped = good.clone();
+    let last = flipped.len() - 1;
+    flipped[last] ^= 1;
+    let mut magic = good.clone();
+    magic[0] = b'X';
+    let verdict = |what: &str, b: &[u8], p: &str| json!({"what": what, "bundle": STANDARD.encode(b), "passphrase": p, "opens": keys_bundle::open(b, p).is_ok()});
+    let verdicts = vec![
+        verdict("loose passphrase", &good, "abcd efgh-jklm-npqr-stuv"),
+        verdict("wrong passphrase", &good, "ABCD-EFGH-JKLM-NPQR-STUW"),
+        verdict("non-ascii ignored", &good, "ÀBCD-EFGH-JKLM-NPQR-STUV한"),
+        verdict("flipped tag", &flipped, PASS),
+        verdict("bad magic", &magic, PASS),
+        verdict("header only", &good[..32], PASS),
+        verdict("over 4096", &too_big, PASS),
+    ];
+    json!({"kat": {"passphrase": PASS, "salt": hex::encode(salt), "key": hex::encode(derived)}, "sealed": sealed, "crafted": crafted, "verdicts": verdicts})
+}
+
 fn check(file: &str) -> i32 {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(file).expect("read")).expect("json");
     let mut failed = 0;
@@ -874,6 +1109,17 @@ fn check(file: &str) -> i32 {
     }
     for e in v["codes"].as_array().into_iter().flatten() {
         expect(owner::code_hash(e["code"].as_str().expect("c")) == e["hash"].as_str().expect("h"), format!("code {e}"));
+    }
+    for e in v["mkb1"].as_array().into_iter().flatten() {
+        let key: [u8; 32] = hex::decode(e["data_key"].as_str().expect("k")).expect("hex").try_into().expect("32");
+        let sealed = STANDARD.decode(e["sealed"].as_str().expect("sealed")).expect("b64");
+        let len = e["len"].as_u64().expect("len") as usize;
+        expect(mkb1_open(&backup::file_key(&key), &sealed) == Some(pattern(len)), format!("mkb1 len {len}"));
+    }
+    for e in v["mkk1"].as_array().into_iter().flatten() {
+        let bundle = STANDARD.decode(e["bundle"].as_str().expect("bundle")).expect("b64");
+        let r = keys_bundle::open(&bundle, e["passphrase"].as_str().expect("p")).ok().map(|k| k.lines());
+        expect(r.as_deref() == e["lines"].as_str(), format!("mkk1 {}", e["passphrase"]));
     }
     println!("checked {ok} ok, {failed} failed");
     i32::from(failed > 0)

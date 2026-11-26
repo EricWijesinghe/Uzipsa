@@ -6,6 +6,7 @@ FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:4dea56dcfa1a89832caf1ffe082c49
 WORKDIR /src
 COPY backend/migrations backend/migrations
 COPY backend/crates/api/src/data/breached_passwords.txt backend/crates/api/src/data/breached_passwords.txt
+COPY backend/crates/api/openapi.json backend/crates/api/openapi.json
 COPY backend-java backend-java
 ARG APP_VERSION=dev
 RUN cd backend-java && ./gradlew --no-daemon -q -PappVersion="$APP_VERSION" :api:bootJar

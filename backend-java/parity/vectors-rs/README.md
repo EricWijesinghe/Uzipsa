@@ -1,8 +1,8 @@
 # vectors-rs
 
 Golden vectors for the Java security code, computed by the Rust `api` crate itself (not by a re-implementation).
-`gen <dir>` writes `crypto, argon2, jwt, auth, uploads, net .json`; `check <file>` verifies access and step-up tokens, Argon2 hashes,
-ciphertexts and owner codes the Java side made (`ExportForRustTest` writes that file).
+`gen <dir>` writes `crypto, argon2, jwt, auth, uploads, net, time, backup, keys .json`; `check <file>` verifies access and step-up tokens, Argon2 hashes,
+ciphertexts, owner codes, MKB1 backups and MKK1 keys bundles the Java side made (`ExportForRustTest` writes that file).
 
 In place it builds against the repository's `backend/crates/api` (this directory is outside the backend workspace).
 The fixtures must come from the commit in `../../SYNCED_FROM`, so check that commit out (or build a copy whose `api` path

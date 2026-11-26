@@ -1,0 +1,111 @@
+package malkkeum.api.jobs;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import malkkeum.api.integrations.Providers;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.stereotype.Component;
+
+/**
+ * Starts the background jobs when the server starts and stops them on shutdown: each loop finishes its current pass,
+ * then the process waits up to 10 s for them. Timer semantics follow tokio's interval: the first tick fires at start
+ * (settings_refresh skips it), then every period, and missed ticks run back to back. Only {@code Main} turns this on
+ * (property {@code malkkeum.jobs=on}), so tests and one-off commands never run jobs. rust: lib.rs::serve (job spawns),
+ * lib.rs::spawn_settings_refresh, lifecycle.rs::{next_tick, join_jobs}.
+ *
+ * Ported jobs: settings_refresh and retention. The other Rust jobs land with their modules (00-plan.md §11): reconciler,
+ * payout_sync, points, subscription_engine (money, phase 7); noshow, waitlist, quality, quote_close, notify_outbox and
+ * the realtime listener (phase 5); ops_alerts, marketing (phase 6); renewals (phase 7).
+ */
+@Component
+@ConditionalOnProperty(name = "malkkeum.jobs", havingValue = "on")
+public class Scheduler implements SmartLifecycle {
+    private static final Logger LOG = LoggerFactory.getLogger(Scheduler.class);
+    /** Other replicas pick up keys saved in the setup wizard within this period. rust: lib.rs::SETTINGS_REFRESH. */
+    static final long SETTINGS_REFRESH_SECS = 60;
+    static final long JOB_STOP_TIMEOUT_MS = 10_000;
+
+    private final Providers providers;
+    private final Jobs jobs;
+    private final Retention retention;
+    private final CountDownLatch stop = new CountDownLatch(1);
+    private final List<Thread> threads = new ArrayList<>();
+    private volatile boolean running;
+
+    public Scheduler(Providers providers, Jobs jobs, Retention retention) {
+        this.providers = providers;
+        this.jobs = jobs;
+        this.retention = retention;
+    }
+
+    /** One tick loop: runs {@code pass} at each tick until the drain signal. */
+    private void loop(String name, long periodSecs, boolean skipFirst, Runnable pass) {
+        Thread t = Thread.ofPlatform().daemon().name("job-" + name).start(() -> {
+            long periodNanos = TimeUnit.SECONDS.toNanos(periodSecs);
+            long next = System.nanoTime() + (skipFirst ? periodNanos : 0);
+            while (nextTick(next)) {
+                try {
+                    pass.run();
+                } catch (RuntimeException e) {
+                    LOG.error("background job failed job={} error={}", name, e.toString());
+                }
+                next += periodNanos;
+            }
+        });
+        threads.add(t);
+    }
+
+    /** Waits for the tick at {@code at} (nanoTime). False once draining started, so the job returns instead of starting a pass. */
+    private boolean nextTick(long at) {
+        long wait = at - System.nanoTime();
+        try {
+            return wait <= 0 ? stop.getCount() > 0 : !stop.await(wait, TimeUnit.NANOSECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    @Override
+    public void start() {
+        // The keys are loaded before serving (rust: routes::setup::reload in serve); a failure stops the start-up.
+        providers.refresh();
+        loop("settings_refresh", SETTINGS_REFRESH_SECS, true, () -> {
+            boolean ok;
+            try {
+                providers.refresh();
+                ok = true;
+            } catch (RuntimeException e) {
+                LOG.warn("settings refresh failed error={}", e.toString());
+                ok = false;
+            }
+            JobMetrics.jobPass("settings_refresh", ok);
+        });
+        loop(Retention.JOB, Retention.EVERY_SECS, false, () -> jobs.run(Retention.JOB, retention::pass));
+        running = true;
+    }
+
+    @Override
+    public void stop() {
+        stop.countDown();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(JOB_STOP_TIMEOUT_MS);
+        for (Thread t : threads) {
+            try {
+                t.join(Math.max(1, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        if (threads.stream().anyMatch(Thread::isAlive)) LOG.warn("background jobs still running at the stop deadline; exiting");
+        running = false;
+    }
+
+    @Override
+    public boolean isRunning() { return running; }
+}

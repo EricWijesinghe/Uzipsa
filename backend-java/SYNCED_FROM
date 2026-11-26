@@ -54,3 +54,41 @@ CORS preflight cases added, `connection` compared) and CrossServerAuthTest witho
 /v1/payments/methods (dev mode, as before). Recorded difference: Tomcat's Connection: close on 400/413/500/503
 (03-tests-deploy-contract.md section 5). Not changed, Rust and Java alike (uzipsa-no-2fa.md section 7): owner reset
 leaves auth_lockouts rows, single-device logout leaves the step-up token alive, CORS allow-headers without x-step-up.
+Phase 8 (backup and remaining jobs): G:/Uzipsa-2fa backend/ at 762b53a4b08ddccf3f0ccfe8dc44fbc0a907d270 (branch no-2fa), clean
+tree. Files: backup.rs (MKB1 stream, file key, SigV4, path-style S3 with multipart, IMDSv2 role credentials, listing,
+retention, connection check, backup-upload/fetch/list/seal/open), keys_bundle.rs (MKK1, keys-open), routes/keys.rs
+(/v1/admin/keys/status, bundle, verify), jobs.rs (job leader lock, ALL, stalled, health) + metrics.rs (job_pass, jobs),
+lib.rs (spawn_settings_refresh, startup reload) + lifecycle.rs (next_tick, join_jobs), retention.rs (purge,
+purge_pro_uploads), safety.rs::purge_codes, client_errors.rs::prune, ops.rs (write_outcome, backup_status,
+offsite_unset_since, prune) + realtime.rs::prune_stored, privacy.rs (pseudonymise_closed_bookings,
+finish_pending_partner_deletions), routes/partner.rs::delete_pro, providers/social.rs (links, unlink, kakao_unlink,
+naver_delete) + providers/apple.rs::revoke, integrations.rs (S3Config, backup section parsed into it), main.rs (keys-open
+and backup-* dispatch). Vectors backup.json and keys.json generated from 762b53a4 (parity/vectors-rs gen); the other
+vector files are unchanged from phase 4. `uzipsa-vectors check` accepts Java-sealed MKB1 files and MKK1 bundles.
+Background jobs in Java: settings_refresh and retention. Not in this phase (they need modules of other phases):
+reconciler, payout_sync, points, subscription_engine, renewals (money, phase 7); noshow, waitlist, quality, quote_close,
+notify_outbox, realtime listener (phase 5); ops_alerts, marketing (phase 6). Jobs.ALL lists all twelve as Rust does.
+Phase 8 runs (Rust: debug build of 762b53a4, made after that commit from the clean tree; Java: this tree):
+- Unit tests (api + domain) green, including the ports of the backup.rs, keys_bundle.rs and jobs.rs tests, Rust-sealed MKB1
+  files and MKK1 bundles opened in Java, Rust's verdicts on damaged backups and crafted bundle plaintexts, SigV4 for every
+  request shape, the instance-role tests over a fake IMDS + S3 and a keyed fake S3 (upload, retention, fetch, list, check).
+  DB tests (TEST_DATABASE_URL): the jobs.rs leader-lock test and retention ported from tests/privacy.rs,
+  tests/retention_uploads.rs, tests/safety.rs and tests/account_deletion.rs (fixtures in SQL; booking routes come later).
+- `uzipsa-vectors check` on ExportForRustTest output: 55 ok, 0 failed (MKB1 and MKK1 included).
+- scripts/ci/backup-drill.sh (unchanged, from G:/Uzipsa-2fa) on a Rust-seeded demo database: green with the Java api,
+  the Rust api, Rust seal + Java open, and Java seal + Rust open (84 tables, 7103 rows each). A 50 MiB random file and an
+  exact 3 x 64 KiB file seal to the same size and open on the other side; a trailing byte is refused by both.
+- `api keys-open`: Rust- and Java-made bundles print byte-identical lines on both binaries; usage, missing env and wrong
+  passphrase give the same exit codes and messages. backup-upload/list/fetch without an offsite target: same output, exit
+  codes and stored backup_status (offsite_unset_since kept across the two binaries).
+- Contract suite on one fresh database (DEV_MODE=1): every suite green against Java with Rust as reference (new
+  KeysBundleContractTest, keys routes in AuthGuardsTest, keysAnswersMatch in AuthParityTest including each server's
+  bundle verified on the other) and green against Rust alone; ParityTest differs only on GET /v1/payments/methods (dev
+  mode, Toss only, as before).
+- Docker image (docker/Dockerfile, context staged from G:/Uzipsa-2fa backend/ migrations, password list and openapi.json
+  plus this backend-java) builds; the Dockerfile now ships openapi.json. Memory soak in the image, mem_limit 512m,
+  read-only root, 64 MiB /tmp tmpfs, JVM flags of 00-plan.md 9.1 without the CDS archive: 2 h, 1000 keep-alive
+  connections each sending one mixed request every 20 s (50 req/s; WebSockets are not ported yet), a 20 MiB backup
+  seal + open inside the same cgroup every 30 min (CLI JVM -Xmx128m): no OOM kill, JVM RSS 228-326 MiB (steady 326 MiB),
+  cgroup peak 474 MiB during the backup round trips (page cache and tmpfs included), GC p99 48 ms, 3 full GCs over
+  100 ms (max 287 ms; code-cache and allocation-failure full GCs of SerialGC). docker stop: 1 s, exit 143 (SIGTERM).

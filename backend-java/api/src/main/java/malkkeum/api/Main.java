@@ -1,6 +1,10 @@
 package malkkeum.api;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -9,7 +13,11 @@ import java.sql.Connection;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import malkkeum.api.backup.BackupCli;
 import malkkeum.api.core.Config;
+import malkkeum.api.keys.KeysBundle;
 import malkkeum.api.core.Db;
 import malkkeum.api.migrate.SqlxMigrator;
 import malkkeum.api.routes.Domains;
@@ -33,6 +41,9 @@ import org.springframework.core.env.MapPropertySource;
  */
 public final class Main {
     private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(3);
+    /** Subcommand output is UTF-8 bytes like Rust's, whatever the locale (a container's POSIX locale would print '?'). */
+    static final PrintStream UTF8_OUT = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+    static final PrintStream UTF8_ERR = new PrintStream(new FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8);
 
     private Main() {}
 
@@ -45,8 +56,17 @@ public final class Main {
             case "owner-reset" -> System.exit(ownerReset());
             default -> { }
         }
-        // shortcut: keys-open, backup-* and demo are not ported yet (phases 6 and 8); they fail loudly.
-        if (first.equals("keys-open") || first.startsWith("backup-") || first.equals("demo")) {
+        // No logging here: stdout carries the two restored keys.
+        if (first.equals("keys-open")) {
+            cliLogging(Level.OFF);
+            System.exit(KeysBundle.cli(args, UTF8_OUT, UTF8_ERR));
+        }
+        if (first.startsWith("backup-")) {
+            cliLogging(Level.WARN);
+            System.exit(BackupCli.cli(args, UTF8_OUT, UTF8_ERR));
+        }
+        // shortcut: demo is not ported yet (phase 6); it fails loudly.
+        if (first.equals("demo")) {
             System.err.println(first + ": not available in this build yet");
             System.exit(1);
         }
@@ -83,11 +103,16 @@ public final class Main {
         Db.Target t = Db.target(cfg.databaseUrl(), cfg.db());
         DriverManagerDataSource ds = new DriverManagerDataSource(t.jdbcUrl());
         ds.setConnectionProperties(t.props());
-        return Owner.resetCli(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), System.out, System.err);
+        return Owner.resetCli(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), UTF8_OUT, UTF8_ERR);
+    }
+
+    /** A subcommand runs before Spring sets up logging: without this, logback's default prints DEBUG lines on stdout. */
+    static void cliLogging(Level level) {
+        if (LoggerFactory.getILoggerFactory() instanceof LoggerContext ctx) ctx.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME).setLevel(level);
     }
 
     private static int cliFail(String msg) {
-        System.err.println("error: " + msg);
+        UTF8_ERR.println("error: " + msg);
         return 1;
     }
 
@@ -135,8 +160,8 @@ public final class Main {
         public int getOrder() { return EnvironmentPostProcessorApplicationListener.DEFAULT_ORDER + 1; }
     }
 
-    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code, recording the domain move
-    // and the background jobs are not ported yet; each lands with its module (00-plan.md §11). Setup.ensureSetupCode
+    // shortcut: startup steps seed, legacy-code encryption, billing-key sealing, setup code and recording the domain move
+    // are not ported yet; each lands with its module (00-plan.md §11). The jobs start with Spring (jobs.Scheduler). Setup.ensureSetupCode
     // exists but must run after seed (a seeded admin means no code), so it is called from here once seed is ported.
     private static void serve() throws Exception {
         Config env = Config.fromEnv();
@@ -153,6 +178,7 @@ public final class Main {
         Map<String, Object> props = new HashMap<>();
         props.put("server.address", cfg.bind().getAddress().getHostAddress());
         props.put("server.port", cfg.bind().getPort());
+        props.put("malkkeum.jobs", "on");
         // Spring's own failure report is multi-line; the catch in main logs the one line instead.
         props.put("logging.level.org.springframework.boot.SpringApplication", "off");
         props.put("logging.level.org.springframework.boot.diagnostics.LoggingFailureAnalysisReporter", "off");

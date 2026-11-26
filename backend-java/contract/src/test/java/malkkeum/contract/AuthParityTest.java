@@ -24,7 +24,8 @@ class AuthParityTest extends AuthSuite {
     private static final List<String> HEADERS = List.of("content-type", "cache-control", "vary", "allow", "x-brand-version", "connection",
             "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-expose-headers");
     /** Values that differ on every issue: tokens, codes, new ids. */
-    private static final Set<String> RANDOM = Set.of("access_token", "refresh_token", "stepup_token", "ticket", "dev_code", "subject", "code", "id");
+    private static final Set<String> RANDOM = Set.of("access_token", "refresh_token", "stepup_token", "ticket", "dev_code", "subject", "code", "id",
+            "bundle", "passphrase", "verified_at");
     private static final String JSON = "application/json";
     private static final String ID = "0190f3a2-7b1c-7cde-8f00-112233445566";
     private Target ref;
@@ -311,5 +312,62 @@ class AuthParityTest extends AuthSuite {
             if (!normalised(va, true).equals(normalised(vb, true)) || va.status() != vb.status()) diffs.add("verify " + va.text() + " vs " + vb.text());
         }
         assertEquals(List.of(), diffs);
+    }
+
+    /** The keys bundle routes (rust: routes/keys.rs): guards in extractor order, body rules under the 8 KiB limit, success shapes. */
+    @Test
+    void keysAnswersMatch() {
+        Common.exec("DELETE FROM key_bundle_checks");
+        Object[] o = Common.staffToken("staff_admin");
+        Common.makeOwner((UUID) o[1]);
+        String owner = (String) o[0];
+        String step = Common.stepupFor(owner);
+        String plain = (String) Common.staffToken("staff_admin")[0];
+        String consultant = (String) Common.staffToken("staff_consultant")[0];
+        String big = "{\"bundle\":\"" + "A".repeat(9000) + "\",\"passphrase\":\"x\"}";
+        List<Case> errors = new ArrayList<>(List.of(
+                new Case("GET", "/v1/admin/keys/status", null, new String[0]),
+                as(consultant, "GET", "/v1/admin/keys/status", null),
+                as(owner, "GET", "/v1/admin/keys/status", null),
+                as(owner, "POST", "/v1/admin/keys/status", null),
+                as(owner, "GET", "/v1/admin/keys/bundle", null),
+                as(owner, "DELETE", "/v1/admin/keys/verify", null),
+                new Case("POST", "/v1/admin/keys/bundle", null, new String[0]),
+                as(plain, "POST", "/v1/admin/keys/bundle", null, "x-step-up", Common.stepupFor(plain)),
+                as(consultant, "POST", "/v1/admin/keys/bundle", null, "x-step-up", Common.stepupFor(consultant)),
+                as(owner, "POST", "/v1/admin/keys/bundle", null),
+                as(owner, "POST", "/v1/admin/keys/bundle", null, "x-step-up", "not-a-code"),
+                as(owner, "POST", "/v1/admin/keys/bundle", null, "x-step-up", step.substring(0, step.length() - 2) + "xx"),
+                as(owner, "POST", "/v1/admin/keys/verify", "{", "x-step-up", "bad"),
+                as(owner, "POST", "/v1/admin/keys/verify", big),
+                new Case("POST", "/v1/admin/keys/verify", "{}", new String[] {"authorization", "Bearer " + owner, "x-step-up", step}),
+                as(owner, "POST", "/v1/admin/keys/verify", "{", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "null", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":1,\"passphrase\":\"x\"}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":\"x\"}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":\"!!\",\"passphrase\":\"x\"}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":\"TUtLMQ==\",\"passphrase\":\"x\",\"extra\":[1]}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "[\"TUtLMQ==\",\"x\"]", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "[\"TUtLMQ==\",\"x\",3]", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":\"TUtLMQ==\",\"passphrase\":\"x\"} x", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", "{\"bundle\":\"TUtLMQ==\",\"bundle\":\"TUtLMQ==\",\"passphrase\":\"x\"}", "x-step-up", step),
+                as(owner, "POST", "/v1/admin/keys/verify", big, "x-step-up", step)));
+        same(errors, false);
+        // A bundle each, then each server's bundle verified on the other: the same live keys, so both match.
+        Target.Response mb = ref.send("POST", "/v1/admin/keys/bundle", null, "authorization", "Bearer " + owner, "x-step-up", step);
+        Target.Response ma = app.send("POST", "/v1/admin/keys/bundle", null, "authorization", "Bearer " + owner, "x-step-up", step);
+        assertEquals(normalised(mb, true), normalised(ma, true));
+        assertEquals(mb.header("cache-control"), ma.header("cache-control"));
+        JsonNode jb = Common.JSON.readTree(mb.body());
+        JsonNode ja = Common.JSON.readTree(ma.body());
+        String crossA = "{\"bundle\":\"" + jb.get("bundle").asString() + "\",\"passphrase\":\"" + jb.get("passphrase").asString() + "\"}";
+        String crossB = "{\"bundle\":\"" + ja.get("bundle").asString() + "\",\"passphrase\":\"" + ja.get("passphrase").asString() + "\"}";
+        Target.Response va = app.send("POST", "/v1/admin/keys/verify", crossA, "authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON);
+        Target.Response vb = ref.send("POST", "/v1/admin/keys/verify", crossB, "authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON);
+        assertEquals(200, va.status(), "a Rust-made bundle verifies on Java: " + va.text());
+        assertEquals(200, vb.status(), "a Java-made bundle verifies on Rust: " + vb.text());
+        assertEquals(normalised(vb, true), normalised(va, true));
+        same(List.of(as(owner, "GET", "/v1/admin/keys/status", null)), true);
     }
 }

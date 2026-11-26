@@ -38,6 +38,9 @@ class AuthGuardsTest extends AuthSuite {
                 new Route("POST", "/v1/admin/staff/" + ID + "/active", "{\"active\":true}", "admin"),
                 new Route("POST", "/v1/admin/staff/invite", "{\"email\":\"a@b\",\"name\":\"n\",\"phone\":\"01012345678\",\"role\":\"consultant\"}", "admin"),
                 new Route("POST", "/v1/admin/staff/" + ID + "/password-reset", "{}", "admin"),
+                new Route("GET", "/v1/admin/keys/status", null, "admin"),
+                new Route("POST", "/v1/admin/keys/bundle", null, "owner"),
+                new Route("POST", "/v1/admin/keys/verify", "{\"bundle\":\"\",\"passphrase\":\"\"}", "owner"),
                 // Last: for a staff caller it ends every session, so the routes above still see live tokens.
                 new Route("POST", "/v1/auth/logout-all", null, "auth"));
     }

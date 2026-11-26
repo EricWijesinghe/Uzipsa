@@ -1,0 +1,161 @@
+package malkkeum.api.jobs;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.Ops;
+import malkkeum.api.core.Sql;
+import malkkeum.api.privacy.PartnerDeletion;
+import malkkeum.api.settingsregistry.SettingsRegistry;
+import malkkeum.domain.booking.Booking.BookingStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Retention purge (PIPA 제21조 파기), hourly. Each run is idempotent; a failed step is logged and the next run retries
+ * it. rust: retention.rs, safety.rs::purge_codes, client_errors.rs::prune, privacy.rs::pseudonymise_closed_bookings.
+ */
+@Component
+public class Retention {
+    private static final Logger LOG = LoggerFactory.getLogger(Retention.class);
+    public static final String JOB = "retention";
+    public static final long EVERY_SECS = 60 * 60;
+    /**
+     * Tables that can hold a reference to an upload URL. A file named in any of them is not orphaned.
+     * shortcut: hand-kept list (as in Rust); a new column that stores a `/files/` URL must be added here and in retention.rs.
+     */
+    static final List<String> UPLOAD_REFERENCE_TABLES = List.of("bookings", "chat_messages", "pros", "users", "cases", "completion_reports",
+            "reviews", "pro_profiles", "content_items", "settings");
+    /** rust: analytics.rs::RETENTION_DAYS (bound as int4). */
+    static final int ANALYTICS_RETENTION_DAYS = 90;
+    /** rust: client_errors.rs::RETENTION_DAYS. */
+    static final int CLIENT_ERROR_RETENTION_DAYS = 14;
+    /** rust: safety.rs::CODE_RETENTION_HOURS. */
+    static final int CODE_RETENTION_HOURS = 24;
+    private static final long U32_MAX = 0xFFFF_FFFFL;
+
+    /** Rows (and files) each rule removed or rewrote in one pass. */
+    public record Report(long otpCodes, long refreshTokens, long uploads, long entryCodes, long analyticsEvents, long checkoutSnapshots,
+            long closedBookings) {}
+
+    private final JdbcClient db;
+    private final Config cfg;
+    private final PartnerDeletion partners;
+
+    public Retention(JdbcClient db, Config cfg, PartnerDeletion partners) {
+        this.db = db;
+        this.cfg = cfg;
+        this.partners = partners;
+    }
+
+    /** Both steps always run and log their own outcome. The pass fails when either did. */
+    public Boolean pass() throws Exception {
+        boolean purged = true;
+        try {
+            LOG.info("retention purge done r={}", purge(db, cfg));
+        } catch (Exception e) {
+            purged = false;
+            LOG.warn("retention purge failed error={}", e.toString());
+        }
+        boolean deleted = true;
+        try {
+            long n = partners.finishPending();
+            if (n > 0) LOG.info("pending partner deletions completed n={}", n);
+        } catch (RuntimeException e) {
+            deleted = false;
+            LOG.warn("pending partner deletions failed error={}", e.toString());
+        }
+        if (!purged || !deleted) throw new IllegalStateException("a retention step failed");
+        return Boolean.TRUE;
+    }
+
+    /** One pass over every purge rule. Stops at the first error so the run is retried whole. */
+    public static Report purge(JdbcClient db, Config cfg) throws IOException {
+        long orphanDays = SettingsRegistry.getInt(db, cfg, "upload_orphan_days");
+        if (orphanDays < 0 || orphanDays > U32_MAX) throw new IllegalArgumentException("upload_orphan_days out of range");
+        long otp = db.sql("DELETE FROM otp_codes WHERE created_at < now() - interval '1 day'").update();
+        long refresh = db.sql("DELETE FROM refresh_tokens WHERE expires_at < now() OR revoked_at < now() - interval '1 day'").update();
+        Ops.prune(db);
+        Sql.on(db, "DELETE FROM client_errors WHERE at < now() - make_interval(days => $1)", CLIENT_ERROR_RETENTION_DAYS).update();
+        long codes = Sql.on(db, """
+                UPDATE bookings SET access_code_enc = NULL
+                         WHERE access_code_enc IS NOT NULL AND COALESCE(completed_at, cancelled_at) < now() - make_interval(hours => $1)""",
+                CODE_RETENTION_HOURS).update();
+        long uploads = purgeOrphanUploads(db, cfg.uploadDir(), (int) orphanDays);
+        long analytics = Sql.on(db, "DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)", ANALYTICS_RETENTION_DAYS).update();
+        // Deleted customers' unpaid checkouts keep their booking snapshot only while a late payment could still land.
+        long snapshots = db.sql("""
+                UPDATE checkouts c SET draft = NULL, virtual_account = NULL FROM users u
+                         WHERE u.id = c.user_id AND u.deleted_at IS NOT NULL AND c.status <> 'paid' AND c.created_at < now() - interval '30 days'
+                           AND (c.draft IS NOT NULL OR c.virtual_account IS NOT NULL)""").update();
+        // A deleted customer's booking that was still open at deletion loses its personal fields once it is completed or cancelled.
+        long closed = pseudonymiseClosedBookings(db, null);
+        return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed);
+    }
+
+    /**
+     * Strips the personal fields of a deleted customer's completed or cancelled bookings. Idempotent: a row is matched
+     * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
+     */
+    public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
+        return Sql.on(db, """
+                UPDATE bookings SET
+                           address = jsonb_build_object('district_code', district_code, 'size_pyeong', address -> 'size_pyeong', 'kind', address -> 'kind'),
+                           answers = CASE WHEN answers IS NULL THEN NULL ELSE '{}'::jsonb END,
+                           visit_notes = '{}'::jsonb, household = '{}'::jsonb, team_memo = ''
+                         WHERE status IN ($1, $2)
+                           AND (answers IS NOT NULL AND answers <> '{}'::jsonb OR address ->> 'road_address' IS NOT NULL
+                                OR visit_notes <> '{}'::jsonb OR household <> '{}'::jsonb OR team_memo <> '')
+                           AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                           AND ($3::uuid IS NULL OR user_id = $3)""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+    }
+
+    /** SQL condition: upload {@code u} is named in none of the reference tables. */
+    static String unreferenced() {
+        return UPLOAD_REFERENCE_TABLES.stream()
+                .map(t -> "NOT EXISTS (SELECT 1 FROM " + t + " r WHERE to_jsonb(r)::text LIKE '%' || u.file || '%')")
+                .collect(Collectors.joining(" AND "));
+    }
+
+    private record UploadRow(UUID id, String file) {}
+
+    /** Deletes uploads older than {@code days} that no record refers to. */
+    static long purgeOrphanUploads(JdbcClient db, Path dir, int days) throws IOException {
+        List<UploadRow> orphans = Sql.on(db, "SELECT u.id, u.file FROM uploads u WHERE u.created_at < now() - make_interval(days => $1) AND " + unreferenced(), days)
+                .query((rs, n) -> new UploadRow(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        return removeUploads(db, dir, orphans);
+    }
+
+    /**
+     * A deleted partner's own uploads and the profile photo the console put up for them, once nothing names them. Job
+     * photos still in a completion report, case or chat stay with that record and its retention.
+     */
+    public static long purgeProUploads(JdbcClient db, Path dir, UUID pro, String photo) throws IOException {
+        List<UploadRow> files = Sql.on(db, "SELECT u.id, u.file FROM uploads u WHERE ((u.owner_role = 'pro' AND u.owner_id = $1) OR $2 LIKE '%/' || u.file) AND "
+                + unreferenced(), pro, photo).query((rs, n) -> new UploadRow(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        return removeUploads(db, dir, files);
+    }
+
+    /** The file goes first, then its row, so a failed file removal leaves the row for the next run. */
+    private static long removeUploads(JdbcClient db, Path dir, List<UploadRow> files) throws IOException {
+        long removed = 0;
+        for (UploadRow f : files) {
+            try {
+                Files.delete(dir.resolve(f.file()));
+            } catch (NoSuchFileException e) {
+                // already gone: drop the row
+            }
+            Sql.on(db, "DELETE FROM uploads WHERE id = $1", f.id()).update();
+            removed++;
+        }
+        return removed;
+    }
+}

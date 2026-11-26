@@ -40,7 +40,7 @@ final class Common {
     /** Tables a test can write; emptied before each test (session_replication_role lets the append-only ones go too). */
     private static final String TABLES = "staff, users, pros, team_members, partner_prefs, refresh_tokens, otp_codes, realtime_tickets, "
             + "owner_reset_codes, staff_sms_codes, auth_lockouts, rate_limits, audit_log, ops_failures, ops_health, notification_outbox, "
-            + "social_tokens, apple_notifications, user_identities, user_consents, idempotency_keys, notifications";
+            + "social_tokens, apple_notifications, user_identities, user_consents, idempotency_keys, notifications, key_bundle_checks";
     private static Connection conn;
 
     private Common() {}

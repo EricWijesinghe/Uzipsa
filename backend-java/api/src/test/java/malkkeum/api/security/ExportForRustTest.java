@@ -54,7 +54,25 @@ class ExportForRustTest {
             String c = Owner.newCode();
             codes.add(Map.of("code", c, "hash", Owner.codeHash(c)));
         }
-        Map<String, Object> doc = new TreeMap<>(Map.of("jwt_access", access, "jwt_stepup", stepup, "argon2", argon, "field", field, "codes", codes));
+        // Java-sealed backups (the drill pattern i % 251) and keys bundles for the Rust reader.
+        List<Object> mkb1 = new ArrayList<>();
+        byte[] backupKey = new byte[32];
+        java.util.Arrays.fill(backupKey, (byte) 9);
+        for (int len : new int[] {0, 1, 65_535, 65_536, 65_537, 2 * 65_536 + 17}) {
+            byte[] plain = new byte[len];
+            for (int i = 0; i < len; i++) plain[i] = (byte) (i % 251);
+            var sealedOut = new java.io.ByteArrayOutputStream();
+            malkkeum.api.backup.Mkb1.encrypt(malkkeum.api.backup.Mkb1.fileKey(backupKey), new java.io.ByteArrayInputStream(plain), sealedOut);
+            mkb1.add(Map.of("data_key", Codec.hex(backupKey), "len", (long) len, "sealed", Codec.b64(sealedOut.toByteArray())));
+        }
+        List<Object> mkk1 = new ArrayList<>();
+        for (String secret : List.of("jwt-secret-for-tests-0000000000000000", "한글 비밀 🔑 with spaces ", "x")) {
+            var keys = malkkeum.api.keys.KeysBundle.Keys.fromParts(Codec.random(32), Codec.utf8(secret));
+            String pass = malkkeum.api.keys.KeysBundle.newPassphrase();
+            mkk1.add(Map.of("passphrase", pass, "bundle", Codec.b64(malkkeum.api.keys.KeysBundle.seal(keys, pass)), "lines", keys.lines()));
+        }
+        Map<String, Object> doc = new TreeMap<>(Map.of("jwt_access", access, "jwt_stepup", stepup, "argon2", argon, "field", field, "codes", codes,
+                "mkb1", mkb1, "mkk1", mkk1));
         Files.writeString(Path.of(out), SerdeJson.write(doc));
     }
 }

@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAdminKey, Optional<String> naverClientId,
         Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, Optional<Config.AppleSignIn> appleSignin,
-        Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, boolean fcm, boolean backup, Optional<String> jusoConfmKey,
+        Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, boolean fcm, Optional<S3Config> backup, Optional<String> jusoConfmKey,
         Optional<String> payoutMode, boolean payoutTossReady) {
     private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
     public static final String TOSS = "tosspayments";
@@ -67,7 +67,8 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
 
     public static Integrations fromConfig(Config c) {
         return new Integrations(c.kakaoAppId(), c.kakaoAdminKey(), Optional.empty(), Optional.empty(), c.googleClientIds(), c.appleClientIds(),
-                c.appleSignin(), Optional.empty(), c.solapi(), c.fcm().isPresent(), c.instanceBackup().isPresent(),
+                c.appleSignin(), Optional.empty(), c.solapi(), c.fcm().isPresent(),
+                c.instanceBackup().flatMap(b -> S3Config.instanceRole(b.bucket(), b.region())),
                 Optional.empty(), Optional.empty(), false);
     }
 
@@ -91,7 +92,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             case NAVER -> naverClientId.isPresent() && naverClientSecret.isPresent();
             case GOOGLE -> !googleClientIds.isEmpty();
             case APPLE -> !appleClientIds.isEmpty();
-            case BACKUP -> backup;
+            case BACKUP -> backup.isPresent();
             case PAYOUT -> payoutMode.isPresent();
             case JUSO -> jusoConfmKey.isPresent();
         };
@@ -176,7 +177,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         Optional<TossPayments> toss = tossPayments;
         Optional<Config.Solapi> sms = solapi;
         boolean push = fcm;
-        boolean s3 = backup;
+        Optional<S3Config> s3 = backup;
         Optional<String> juso = jusoConfmKey;
         Optional<String> payout = payoutMode;
         switch (section) {
@@ -195,10 +196,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
                 serviceAccount(v);
                 push = true;
             }
-            case BACKUP -> {
-                s3Config(v);
-                s3 = true;
-            }
+            case BACKUP -> s3 = Optional.of(s3Config(v));
             case PAYOUT -> payout = Optional.of(payoutSettings(v, payoutTossReady));
             case KAKAO -> {
                 kakao = Optional.of(required(v, "app_id"));
@@ -368,7 +366,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         if (!(parsed instanceof Map<?, ?>) || !Json.str(parsed, "private_key").contains("PRIVATE KEY")) throw new Invalid("invalid_service_account");
     }
 
-    private static void s3Config(Map<String, Object> v) throws Invalid {
+    private static S3Config s3Config(Map<String, Object> v) throws Invalid {
         String endpoint = stripTrailing(required(v, "endpoint"));
         if (!endpoint.startsWith("https://") || endpoint.codePoints().anyMatch(RustStr::isWhitespace) || !publicHost(endpoint)) {
             throw new Invalid("invalid_endpoint");
@@ -376,10 +374,9 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         String region = required(v, "region");
         if (!region.chars().allMatch(c -> RustStr.isAsciiAlphanumeric((char) c) || c == '-')) throw new Invalid("invalid_region");
         String bucket = required(v, "bucket");
-        boolean bucketOk = bucket.length() >= 3 && bucket.length() <= 63
-                && bucket.chars().allMatch(c -> (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.');
-        if (!bucketOk) throw new Invalid("invalid_bucket");
+        if (!S3Config.validBucket(bucket)) throw new Invalid("invalid_bucket");
         String days = text(v, "retention_days");
+        int retention = S3Config.RETENTION_DEFAULT;
         if (days != null) {
             long d;
             try {
@@ -388,9 +385,9 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
                 d = -1;
             }
             if (d < 1 || d > BACKUP_RETENTION_MAX) throw new Invalid("invalid_retention");
+            retention = (int) d;
         }
-        required(v, "access_key");
-        required(v, "secret_key");
+        return new S3Config(endpoint, region, bucket, required(v, "access_key"), required(v, "secret_key"), retention, Optional.empty());
     }
 
     private static String stripTrailing(String s) {
