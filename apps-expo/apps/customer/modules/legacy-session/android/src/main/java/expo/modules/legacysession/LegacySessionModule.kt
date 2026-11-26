@@ -66,14 +66,28 @@ class LegacySessionModule : Module() {
     val out = HashMap<String, String>()
     for (key in keys) {
       val stored = data.getString(PREFIX + key, null) ?: continue
-      val bytes = Base64.decode(stored, Base64.DEFAULT)
-      if (bytes.size <= IV_BYTES) continue
-      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-      cipher.init(Cipher.DECRYPT_MODE, aes, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-      out[key] = String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
+      // One unreadable item (a corrupt pay.pending, a bad tag) is skipped alone: the session keys still move over.
+      decrypt(aes, stored)?.let { out[key] = it }
     }
     return out
   }
+
+  /** One stored value, IV then AES-GCM ciphertext; null when it is not valid Base64 or fails to decrypt. */
+  private fun decrypt(aes: SecretKey, stored: String): String? =
+    try {
+      val bytes = Base64.decode(stored, Base64.DEFAULT)
+      if (bytes.size <= IV_BYTES) {
+        null
+      } else {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, aes, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+        String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
+      }
+    } catch (e: IllegalArgumentException) {
+      null // not Base64
+    } catch (e: java.security.GeneralSecurityException) {
+      null // bad tag or IV: this item only
+    }
 
   private fun unwrapKey(): SecretKey? {
     val wrapped = context.getSharedPreferences(KEY_FILE, Context.MODE_PRIVATE).getString(WRAPPED_KEY, null) ?: return null
