@@ -12,18 +12,19 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import malkkeum.domain.Req;
 import malkkeum.domain.Serde;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategy;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -58,78 +59,378 @@ public final class Body {
 
     /**
      * The body of a handler taking a struct: {@code type}'s fields plus {@code extra} top-level fields (serde's
-     * flatten). Anything but an object is 422; a struct's own field given twice is 422, any other repeated key keeps
-     * the last, as serde_json's Value does.
+     * flatten). A struct's own field given twice is 422; any other repeated key keeps the last, as serde_json's Value
+     * does. Without {@code extra} the body is read the way serde-derived code reads it: a field the struct does not have
+     * is skipped as IgnoredAny (syntax only), a JSON array fills the fields in declaration order (a component without
+     * {@link Req} is a serde default), and an enum field takes a variant name or a one-key object. With {@code extra}
+     * serde buffers the whole body first, so every value gets the full checks, an array is 422 and shape errors rank
+     * after the syntax.
      */
-    // shortcut: every error is ranked after the whole value parses; serde reports a duplicate or a bad value of an
-    // outer (non-flattened) field the moment it reads it, so it wins over a syntax error later in the body. Revisit if a
-    // client ever depends on that order.
+    // shortcut: a wrong-typed own field is found when binding, after the whole body parsed; serde reports it the moment
+    // it reads the field, so it wins over a syntax error later in the body. Revisit if a client ever depends on that order.
     public static Parsed struct(HttpServletRequest req, Class<?> type, String... extra) { return struct(req, JSON_BODY_LIMIT, type, extra); }
 
     /** {@link #struct} under a route group's own DefaultBodyLimit (the auth routes take 16 KiB). */
     public static Parsed struct(HttpServletRequest req, int limit, Class<?> type, String... extra) {
         if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
-        String text = utf8(read(req, limit));
-        // serde_json reads UTF-8 only: no byte order mark, no UTF-16 (Jackson would detect and accept both).
-        if (text.startsWith("﻿")) throw status(HttpStatus.BAD_REQUEST);
+        Reader r = new Reader(read(req, limit), extra.length > 0 || !type.isRecord());
         Map<String, Type> top = fields(type);
         for (String f : extra) top.put(f, Object.class);
-        boolean[] duplicate = {false};
-        try (JsonParser p = Serde.MAPPER.createParser(text)) {
-            JsonToken first = p.nextToken();
-            if (first == null) throw status(HttpStatus.BAD_REQUEST); // EOF while parsing a value
-            if (first == JsonToken.START_ARRAY) throw status(HttpStatus.UNPROCESSABLE_CONTENT); // serde: invalid type
-            JsonNode n = value(p, 1, type, top, duplicate);
-            if (!(n instanceof ObjectNode o)) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
-            if (duplicate[0]) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
-            return new Parsed(o, trailing(p));
-        } catch (JacksonException e) {
-            throw status(HttpStatus.BAD_REQUEST);
-        }
-    }
-
-    private static boolean trailing(JsonParser p) {
+        JsonNode n;
         try {
-            return p.nextToken() != null;
-        } catch (JacksonException e) {
-            return true;
+            n = r.top(type, top);
+        } catch (Reader.TooMany stop) {
+            // serde: the struct's sequence has more elements; what was read binds, then end_seq is a syntax error.
+            return new Parsed(stop.node, true);
         }
+        if (!(n instanceof ObjectNode o) || r.shape) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
+        return new Parsed(o, r.trailing());
     }
 
-    /**
-     * Builds the tree as serde_json reads it. {@code expected}: the Java type bound here (null when ignored), {@code own}:
-     * the JSON names of its struct fields, else empty.
-     */
-    private static JsonNode value(JsonParser p, int depth, Type expected, Map<String, Type> own, boolean[] duplicate) {
-        JsonToken t = p.currentToken();
-        if ((t == JsonToken.START_OBJECT || t == JsonToken.START_ARRAY) && depth > MAX_DEPTH) throw status(HttpStatus.BAD_REQUEST);
-        switch (t) {
-            case START_OBJECT -> {
-                ObjectNode o = NODES.objectNode();
-                Set<String> seen = new HashSet<>();
-                while (p.nextToken() == JsonToken.PROPERTY_NAME) {
-                    String key = checked(p.currentName());
-                    Type field = own.get(key);
-                    if (field != null && !seen.add(key)) duplicate[0] = true;
-                    p.nextToken();
-                    o.set(key, value(p, depth + 1, field, fields(field), duplicate));
-                }
-                return o;
+    /** serde_json over the raw bytes. {@code buffered}: serde's flatten (or a non-struct target), see {@link #struct}. */
+    private static final class Reader {
+        /** More elements than the top-level struct has fields. */
+        static final class TooMany extends RuntimeException {
+            private static final long serialVersionUID = 1L;
+            final transient ObjectNode node;
+
+            TooMany(ObjectNode node) {
+                super(null, null, false, false);
+                this.node = node;
             }
-            case START_ARRAY -> {
-                ArrayNode a = NODES.arrayNode();
-                Type item = element(expected);
-                Map<String, Type> itemFields = fields(item);
-                while (p.nextToken() != JsonToken.END_ARRAY) a.add(value(p, depth + 1, item, itemFields, duplicate));
+        }
+
+        private final byte[] b;
+        private final boolean buffered;
+        private int i;
+        /** A shape error (422) found while buffering, ranked after the syntax. */
+        boolean shape;
+
+        Reader(byte[] b, boolean buffered) {
+            this.b = b;
+            this.buffered = buffered;
+        }
+
+        JsonNode top(Class<?> type, Map<String, Type> own) {
+            int c = peek();
+            if (c < 0) throw syntax(); // EOF while parsing a value
+            if (buffered && c == '[') throw status(HttpStatus.UNPROCESSABLE_CONTENT); // serde: invalid type, before reading it
+            if (c == '{') return object(1, own, !buffered);
+            if (c == '[') return sequence(1, type);
+            return value(1, null);
+        }
+
+        boolean trailing() { return peek() >= 0; }
+
+        /** A 422 that serde reports where it stands (when buffering: after the whole body parsed). */
+        private void shapeError() {
+            if (!buffered) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
+            shape = true;
+        }
+
+        private static ResponseStatusException syntax() { return status(HttpStatus.BAD_REQUEST); }
+
+        private int peek() {
+            while (i < b.length && (b[i] == ' ' || b[i] == '\t' || b[i] == '\n' || b[i] == '\r')) i++;
+            return i < b.length ? b[i] & 0xff : -1;
+        }
+
+        private void expect(char c) {
+            if (peek() != c) throw syntax();
+            i++;
+        }
+
+        /** A value read in full. {@code expected}: the Java type it binds to, null when untyped. */
+        JsonNode value(int depth, Type expected) {
+            int c = peek();
+            Class<?> raw = raw(expected);
+            boolean optional = expected != unwrap(expected);
+            boolean typed = !buffered && raw != null;
+            if (typed && raw.isEnum() && !(optional && c == 'n')) return variant(depth, raw);
+            if (typed && scalar(raw) && (c == '{' || c == '[')) shapeError(); // serde: invalid type, before reading it
+            switch (c) {
+                case '{' -> { return object(depth, fields(expected), typed && raw.isRecord()); }
+                case '[' -> { return typed && raw.isRecord() ? sequence(depth, raw) : array(depth, element(expected)); }
+                case '"' -> { return NODES.stringNode(string()); }
+                case 'n' -> { literal("null"); return NODES.nullNode(); }
+                case 't' -> { literal("true"); return NODES.booleanNode(true); }
+                case 'f' -> { literal("false"); return NODES.booleanNode(false); }
+                default -> {
+                    if (c != '-' && (c < '0' || c > '9')) throw syntax(); // expected some value
+                    return number();
+                }
+            }
+        }
+
+        private ArrayNode array(int depth, Type item) {
+            if (depth > MAX_DEPTH) throw syntax();
+            i++;
+            ArrayNode a = NODES.arrayNode();
+            if (peek() == ']') {
+                i++;
                 return a;
             }
-            case VALUE_STRING -> { return NODES.stringNode(checked(p.getString())); }
-            case VALUE_NUMBER_INT -> { return integer(p.getString(), p.getBigIntegerValue()); }
-            case VALUE_NUMBER_FLOAT -> { return NODES.numberNode(finite(p.getDoubleValue())); }
-            case VALUE_TRUE -> { return NODES.booleanNode(true); }
-            case VALUE_FALSE -> { return NODES.booleanNode(false); }
-            case VALUE_NULL -> { return NODES.nullNode(); }
-            default -> throw status(HttpStatus.BAD_REQUEST);
+            while (true) {
+                a.add(value(depth + 1, item));
+                int d = peek();
+                i++;
+                if (d == ']') return a;
+                if (d != ',') throw syntax();
+            }
+        }
+
+        /**
+         * An object; {@code own}: the JSON names of the struct's fields. {@code struct}: serde-derived, so a key it does
+         * not have is skipped as IgnoredAny (syntax only: no surrogate, UTF-8, number-range or depth check inside).
+         */
+        private ObjectNode object(int depth, Map<String, Type> own, boolean struct) {
+            if (depth > MAX_DEPTH) throw syntax();
+            i++;
+            ObjectNode o = NODES.objectNode();
+            Set<String> seen = new HashSet<>();
+            if (peek() == '}') {
+                i++;
+                return o;
+            }
+            while (true) {
+                if (peek() != '"') throw syntax(); // key must be a string
+                String key = string();
+                expect(':');
+                Type field = own.get(key);
+                if (field != null && !seen.add(key)) shapeError(); // serde: duplicate field
+                if (struct && field == null) {
+                    skip();
+                    o.set(key, NODES.nullNode());
+                } else {
+                    o.set(key, value(depth + 1, field));
+                }
+                int d = peek();
+                i++;
+                if (d == '}') return o;
+                if (d != ',') throw syntax();
+            }
+        }
+
+        /** serde-derived visit_seq: the record's fields in order; a missing one is 422 (invalid length) unless defaulted. */
+        private ObjectNode sequence(int depth, Class<?> record) {
+            if (depth > MAX_DEPTH) throw syntax();
+            i++;
+            ObjectNode o = NODES.objectNode();
+            JsonNaming naming = record.getAnnotation(JsonNaming.class);
+            RecordComponent[] comps = record.getRecordComponents();
+            int k = 0;
+            for (; k < comps.length; k++) {
+                int c = peek();
+                if (c == ']') break;
+                if (k > 0) {
+                    if (c != ',') throw syntax();
+                    i++;
+                    if (peek() == ']') throw syntax(); // trailing comma
+                }
+                o.set(jsonName(record, comps[k], naming), value(depth + 1, comps[k].getGenericType()));
+            }
+            for (int m = k; m < comps.length; m++) if (required(record, comps[m])) shapeError();
+            int c = peek();
+            if (c == ']') {
+                i++;
+                return o;
+            }
+            if (c == ',') {
+                i++;
+                if (peek() == ']') throw syntax(); // trailing comma
+                if (depth == 1) throw new TooMany(o);
+            }
+            throw syntax(); // trailing characters, or expected `,` or `]`
+        }
+
+        /** serde_json deserialize_enum: a variant name, or a one-key object whose value is the unit null. */
+        private JsonNode variant(int depth, Class<?> e) {
+            int c = peek();
+            if (c == '"') return known(e, string());
+            if (c != '{') throw syntax(); // expected some value: null, a number, a bool or an array
+            if (depth > MAX_DEPTH) throw syntax();
+            i++;
+            if (peek() != '"') invalidType(); // expected a variant identifier
+            JsonNode name = known(e, string());
+            expect(':');
+            if (peek() == 'n') literal("null");
+            else invalidType(); // expected unit
+            expect('}');
+            return name;
+        }
+
+        /** serde_json peek_invalid_type: a container is 422 unread, a scalar is read (its syntax first) then 422, else 400. */
+        private void invalidType() {
+            int c = peek();
+            if (c == '{' || c == '[') shapeError();
+            if (c == '"' || c == 'n' || c == 't' || c == 'f' || c == '-' || (c >= '0' && c <= '9')) {
+                value(0, null);
+                shapeError();
+            }
+            throw syntax();
+        }
+
+        private JsonNode known(Class<?> e, String name) {
+            if (!variants(e).contains(name)) shapeError(); // unknown variant
+            return NODES.stringNode(name);
+        }
+
+        private void literal(String word) {
+            for (int k = 0; k < word.length(); k++, i++) if (i >= b.length || b[i] != word.charAt(k)) throw syntax();
+        }
+
+        /** A string in full: valid UTF-8, known escapes, no lone surrogate. */
+        private String string() {
+            i++;
+            StringBuilder out = new StringBuilder();
+            int from = i;
+            while (true) {
+                if (i >= b.length) throw syntax();
+                int c = b[i] & 0xff;
+                if (c == '"' || c == '\\') {
+                    out.append(utf8(Arrays.copyOfRange(b, from, i)));
+                    i++;
+                    if (c == '"') return checked(out.toString());
+                    out.append(escape());
+                    from = i;
+                } else if (c < 0x20) {
+                    throw syntax(); // control character while parsing a string
+                } else {
+                    i++;
+                }
+            }
+        }
+
+        private char escape() {
+            if (i >= b.length) throw syntax();
+            return switch (b[i++]) {
+                case '"' -> '"';
+                case '\\' -> '\\';
+                case '/' -> '/';
+                case 'b' -> '\b';
+                case 'f' -> '\f';
+                case 'n' -> '\n';
+                case 'r' -> '\r';
+                case 't' -> '\t';
+                case 'u' -> (char) hex4();
+                default -> throw syntax(); // invalid escape
+            };
+        }
+
+        private int hex4() {
+            if (i + 4 > b.length) throw syntax();
+            int v = 0;
+            for (int k = 0; k < 4; k++) {
+                int d = Character.digit(b[i++], 16);
+                if (d < 0) throw syntax();
+                v = v * 16 + d;
+            }
+            return v;
+        }
+
+        /** serde_json's number grammar (no leading zero, digits after `.` and after the exponent). */
+        private void scanNumber() {
+            if (b[i] == '-') i++;
+            if (i >= b.length || !digit(b[i])) throw syntax();
+            if (b[i++] == '0') {
+                if (i < b.length && digit(b[i])) throw syntax();
+            } else {
+                while (i < b.length && digit(b[i])) i++;
+            }
+            if (i < b.length && b[i] == '.') {
+                i++;
+                if (i >= b.length || !digit(b[i])) throw syntax();
+                while (i < b.length && digit(b[i])) i++;
+            }
+            if (i < b.length && (b[i] == 'e' || b[i] == 'E')) {
+                i++;
+                if (i < b.length && (b[i] == '+' || b[i] == '-')) i++;
+                if (i >= b.length || !digit(b[i])) throw syntax();
+                while (i < b.length && digit(b[i])) i++;
+            }
+        }
+
+        private JsonNode number() {
+            int from = i;
+            scanNumber();
+            String text = new String(b, from, i - from, StandardCharsets.US_ASCII);
+            if (text.indexOf('.') < 0 && text.indexOf('e') < 0 && text.indexOf('E') < 0) return integer(text, new BigInteger(text));
+            return NODES.numberNode(finite(Double.parseDouble(text)));
+        }
+
+        private static boolean digit(byte c) { return c >= '0' && c <= '9'; }
+
+        /** serde_json's ignore_value: syntax only and iterative, so no depth limit; strings and numbers unchecked past syntax. */
+        private void skip() {
+            StringBuilder open = new StringBuilder();
+            while (true) {
+                int c = peek();
+                if (c == '{' || c == '[') {
+                    i++;
+                    char close = c == '{' ? '}' : ']';
+                    if (peek() != close) {
+                        open.append(close);
+                        if (c == '{') skipKey();
+                        continue;
+                    }
+                    i++;
+                } else if (c == '"') {
+                    skipString();
+                } else if (c == 'n') {
+                    literal("null");
+                } else if (c == 't') {
+                    literal("true");
+                } else if (c == 'f') {
+                    literal("false");
+                } else if (c == '-' || (c >= '0' && c <= '9')) {
+                    scanNumber();
+                } else {
+                    throw syntax();
+                }
+                if (closeAfterValue(open)) return;
+            }
+        }
+
+        /** After a value inside skipped containers: closes what ends here; true when the outermost one closed. */
+        private boolean closeAfterValue(StringBuilder open) {
+            while (!open.isEmpty()) {
+                char close = open.charAt(open.length() - 1);
+                int d = peek();
+                if (d == close) {
+                    i++;
+                    open.setLength(open.length() - 1);
+                } else if (d == ',') {
+                    i++;
+                    if (close == '}') skipKey();
+                    return false;
+                } else {
+                    throw syntax();
+                }
+            }
+            return true;
+        }
+
+        private void skipKey() {
+            if (peek() != '"') throw syntax();
+            skipString();
+            expect(':');
+        }
+
+        private void skipString() {
+            i++;
+            while (true) {
+                if (i >= b.length) throw syntax();
+                int c = b[i++] & 0xff;
+                if (c == '"') return;
+                if (c == '\\') {
+                    if (i >= b.length) throw syntax();
+                    byte e = b[i++];
+                    if (e == 'u') hex4();
+                    else if ("\"\\/bfnrt".indexOf(e) < 0) throw syntax();
+                } else if (c < 0x20) {
+                    throw syntax();
+                }
+            }
         }
     }
 
@@ -188,9 +489,48 @@ public final class Body {
         }
     }
 
+    /** A field serde has no default for: {@link Req}, or a JsonProperty marked required. */
+    private static boolean required(Class<?> c, RecordComponent rc) {
+        try {
+            var f = c.getDeclaredField(rc.getName());
+            JsonProperty p = f.getAnnotation(JsonProperty.class);
+            return f.isAnnotationPresent(Req.class) || (p != null && p.required());
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException("no field " + c.getName() + "." + rc.getName(), e);
+        }
+    }
+
+    /** The variant names an enum reads: each constant's JsonProperty, else its name. */
+    private static Set<String> variants(Class<?> e) {
+        Set<String> out = new HashSet<>();
+        for (Object k : e.getEnumConstants()) {
+            String name = ((Enum<?>) k).name();
+            try {
+                JsonProperty p = e.getField(name).getAnnotation(JsonProperty.class);
+                out.add(p != null && !p.value().isEmpty() ? p.value() : name);
+            } catch (NoSuchFieldException ex) {
+                throw new IllegalStateException("no constant " + e.getName() + "." + name, ex);
+            }
+        }
+        return out;
+    }
+
     /** {@code Optional<T>} is T on the wire. */
     private static Type unwrap(Type t) {
         return t instanceof ParameterizedType pt && pt.getRawType() == Optional.class ? pt.getActualTypeArguments()[0] : t;
+    }
+
+    /** The class a (possibly Optional or generic) type binds to; null when untyped. */
+    private static Class<?> raw(Type t) {
+        Type u = unwrap(t);
+        if (u instanceof Class<?> c) return c;
+        return u instanceof ParameterizedType pt && pt.getRawType() instanceof Class<?> c ? c : null;
+    }
+
+    /** A type serde reads from a JSON scalar only, so an object or array there is refused before it is read. */
+    private static boolean scalar(Class<?> c) {
+        return c != null && (c.isPrimitive() || c == String.class || c == Boolean.class || c == Character.class || c == UUID.class
+                || Number.class.isAssignableFrom(c));
     }
 
     /** The element type of a list or array field, so a repeated field inside each element is caught too; else null. */

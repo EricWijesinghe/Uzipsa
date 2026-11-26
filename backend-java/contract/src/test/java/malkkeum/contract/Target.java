@@ -53,6 +53,21 @@ public final class Target {
         }
     }
 
+    /**
+     * The one recorded header difference (03-tests-deploy-contract.md): Tomcat adds `Connection: close` to every 400,
+     * 408, 411, 413, 414, 500, 501 and 503 (Http11Processor.statusDropsConnection, not configurable) where hyper keeps
+     * the connection open. Caddy sits in front of the API, so clients keep their own connection either way. True when
+     * that is the only difference in {@code connection} between two answers of the same status.
+     */
+    public static boolean knownConnectionClose(Response a, Response b) {
+        String ca = a.header("connection");
+        String cb = b.header("connection");
+        return a.status() == b.status() && CLOSING.contains(a.status()) && (ca == null) != (cb == null)
+                && "close".equalsIgnoreCase(ca == null ? cb : ca);
+    }
+
+    private static final java.util.Set<Integer> CLOSING = java.util.Set.of(400, 408, 411, 413, 414, 500, 501, 503);
+
     public Response get(String path, String... headers) { return send("GET", path, null, headers); }
 
     /**
@@ -117,8 +132,13 @@ public final class Target {
 
     /** headers: alternating name, value. body: null for none. */
     public Response send(String method, String path, String body, String... headers) {
+        return sendBytes(method, path, body == null ? null : body.getBytes(StandardCharsets.UTF_8), headers);
+    }
+
+    /** {@link #send(String, String, String, String...)} with the body as raw bytes (not necessarily UTF-8). */
+    public Response sendBytes(String method, String path, byte[] body, String... headers) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).timeout(TIMEOUT)
-                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
         for (int i = 0; i + 1 < headers.length; i += 2) b.header(headers[i], headers[i + 1]);
         try {
             HttpResponse<byte[]> r = CLIENT.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());

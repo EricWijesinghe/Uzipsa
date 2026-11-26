@@ -16,8 +16,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * DATA_KEY and PUBLIC_BASE_URL and freshly migrated databases for /v1/config to match.
  */
 class ParityTest {
-    /** Headers that are part of the contract. Date, connection and server noise are not. */
-    private static final List<String> HEADERS = List.of("content-type", "content-length", "cache-control", "vary", "allow",
+    /** Headers that are part of the contract (connection with its one recorded difference). Date and server noise are not. */
+    private static final List<String> HEADERS = List.of("content-type", "content-length", "cache-control", "vary", "allow", "connection",
             "x-brand-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers",
             "access-control-expose-headers", "x-next-cursor");
 
@@ -156,7 +156,13 @@ class ParityTest {
         Target.Response a = Target.underTest().send(c.method(), c.path(), c.body(), c.headers());
         Target.Response b = ref.send(c.method(), c.path(), c.body(), c.headers());
         assertEquals(b.status(), a.status(), "status");
-        assertEquals(contractHeaders(b), contractHeaders(a), "headers");
+        Map<String, List<String>> ha = contractHeaders(a);
+        Map<String, List<String>> hb = contractHeaders(b);
+        if (Target.knownConnectionClose(a, b)) {
+            ha.remove("connection");
+            hb.remove("connection");
+        }
+        assertEquals(hb, ha, "headers");
         assertEquals(normalised(b), normalised(a), "body");
     }
 

@@ -21,15 +21,20 @@ import tools.jackson.databind.node.ObjectNode;
  * the two sends see the same state.
  */
 class AuthParityTest extends AuthSuite {
-    private static final List<String> HEADERS = List.of("content-type", "cache-control", "vary", "allow", "x-brand-version",
-            "access-control-allow-origin", "access-control-expose-headers");
+    private static final List<String> HEADERS = List.of("content-type", "cache-control", "vary", "allow", "x-brand-version", "connection",
+            "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-expose-headers");
     /** Values that differ on every issue: tokens, codes, new ids. */
     private static final Set<String> RANDOM = Set.of("access_token", "refresh_token", "stepup_token", "ticket", "dev_code", "subject", "code", "id");
     private static final String JSON = "application/json";
     private static final String ID = "0190f3a2-7b1c-7cde-8f00-112233445566";
     private Target ref;
 
-    record Case(String method, String path, String body, String[] headers) {
+    /** {@code raw}: the body as bytes when it is not valid UTF-8 ({@code body} then only names it). */
+    record Case(String method, String path, String body, String[] headers, byte[] raw) {
+        Case(String method, String path, String body, String[] headers) { this(method, path, body, headers, null); }
+
+        byte[] bytes() { return raw != null ? raw : body == null ? null : body.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
+
         @Override public String toString() { return method + " " + path + (body == null ? "" : " " + (body.length() > 80 ? body.substring(0, 80) + "…" : body)); }
     }
 
@@ -49,10 +54,16 @@ class AuthParityTest extends AuthSuite {
     }
 
     private String diff(Case c, boolean normaliseRandom) {
-        Target.Response b = ref.send(c.method(), c.path(), c.body(), c.headers());
-        Target.Response a = app.send(c.method(), c.path(), c.body(), c.headers());
+        Target.Response b = ref.sendBytes(c.method(), c.path(), c.bytes(), c.headers());
+        Target.Response a = app.sendBytes(c.method(), c.path(), c.bytes(), c.headers());
         if (a.status() != b.status()) return c + ": status " + a.status() + " vs reference " + b.status() + " (" + a.text() + " | " + b.text() + ")";
-        if (!headers(a).equals(headers(b))) return c + ": headers " + headers(a) + " vs " + headers(b);
+        Map<String, List<String>> ha = headers(a);
+        Map<String, List<String>> hb = headers(b);
+        if (Target.knownConnectionClose(a, b)) {
+            ha.remove("connection");
+            hb.remove("connection");
+        }
+        if (!ha.equals(hb)) return c + ": headers " + ha + " vs " + hb;
         if (!normaliseRandom && !a.header("content-length").equals(b.header("content-length"))) return c + ": content-length";
         String na = normalised(a, normaliseRandom);
         String nb = normalised(b, normaliseRandom);
@@ -88,6 +99,10 @@ class AuthParityTest extends AuthSuite {
         UUID adminId = Common.one("INSERT INTO staff (email, name, password_hash, role, phone) VALUES ('parity-admin@test.local', 'A', $1, 'admin', '01033330000') RETURNING id",
                 Common.hashPassword("staff-password-123"));
         UUID consultantId = Common.one("INSERT INTO staff (email, name, password_hash, role, phone) VALUES ('parity-c@test.local', 'C', 'x', 'consultant', '01033330001') RETURNING id");
+        UUID arrayId = Common.one("INSERT INTO staff (email, name, password_hash, role, phone) VALUES ('parity-arr@test.local', 'R', $1, 'admin', '01033330002') RETURNING id",
+                Common.hashPassword("staff-password-123"));
+        UUID bigNumberId = Common.one("INSERT INTO staff (email, name, password_hash, role, phone) VALUES ('parity-num@test.local', 'N', $1, 'admin', '01033330003') RETURNING id",
+                Common.hashPassword("staff-password-123"));
         String admin = Common.issueAccess(adminId, "staff_admin", 0);
         String consultant = Common.issueAccess(consultantId, "staff_consultant", 0);
         String step = Common.stepupToken(adminId);
@@ -170,7 +185,78 @@ class AuthParityTest extends AuthSuite {
                 post("/v1/setup/admin", "{\"code\":\"x\",\"email\":\"bad\",\"name\":\"n\",\"password\":\"a-long-enough-password\"}"),
                 post("/v1/setup/admin", "{\"code\":\"WRONGCODE234\",\"email\":\"a@b.c\",\"name\":\"n\",\"password\":\"a-long-enough-password\"}"),
                 post("/v1/setup/admin", "{\"code\":\"x\",\"email\":\"a@b.c\",\"name\":\"n\",\"password\":\"short\"}")));
+        cases.addAll(unknownFieldCases(Common.issueAccess(bigNumberId, "staff_admin", 0)));
+        cases.addAll(arrayCases(admin, Common.issueAccess(arrayId, "staff_admin", 0)));
+        cases.addAll(enumCases(admin));
+        // A browser console on another origin could not send X-Step-Up: the console is served from the API's own origin.
+        cases.add(new Case("OPTIONS", "/v1/admin/owner/claim", null, new String[] {"origin", "http://127.0.0.1:8080",
+                "access-control-request-method", "POST", "access-control-request-headers", "authorization, x-step-up"}));
         same(cases, false);
+    }
+
+    /**
+     * serde skips a field the struct does not have as IgnoredAny: syntax only, so a lone surrogate, invalid UTF-8, a
+     * number out of range or nesting past 128 there leaves the request valid (each body is otherwise complete).
+     */
+    private static List<Case> unknownFieldCases(String admin) {
+        List<Case> out = new ArrayList<>();
+        for (String x : List.of("\"\\ud800\"", "1e400", "[".repeat(200) + "]".repeat(200), "{\"a\":-1" + "0".repeat(400) + "}")) {
+            out.add(post("/v1/auth/logout", "{\"refresh_token\":\"nope\",\"x\":" + x + "}"));
+            out.add(post("/v1/auth/refresh", "{\"refresh_token\":\"nope\",\"x\":" + x + "}"));
+            out.add(post("/v1/auth/staff/owner-reset", "{\"email\":\"reset-9@test.local\",\"code\":\"AAAA\",\"new_password\":\"short\",\"x\":" + x + "}"));
+            out.add(as(admin, "PUT", "/v1/admin/me/alert-phone", "{\"phone\":\"01012345678\",\"x\":" + x + "}"));
+            out.add(as(admin, "POST", "/v1/admin/staff/" + ID + "/password-reset", "{\"x\":" + x + "}"));
+        }
+        out.add(as(admin, "POST", "/v1/auth/staff/step-up", "{\"password\":\"wrong-password\",\"n\":1e400}"));
+        byte[] invalid = "{\"refresh_token\":\"nope\",\"x\":\"?\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        invalid[invalid.length - 3] = (byte) 0xff;
+        out.add(new Case("POST", "/v1/auth/logout", "{\"refresh_token\":\"nope\",\"x\":\"<0xff byte>\"}", new String[] {"content-type", JSON}, invalid));
+        // The struct's own fields and keys keep the full checks; a skipped value still needs valid syntax.
+        out.add(post("/v1/auth/logout", "{\"refresh_token\":\"\\ud800\"}"));
+        out.add(post("/v1/auth/logout", "{\"refresh_token\":\"nope\",\"\\ud800\":1}"));
+        out.add(post("/v1/auth/logout", "{\"refresh_token\":\"nope\",\"x\":01}"));
+        out.add(post("/v1/auth/logout", "{\"refresh_token\":\"nope\",\"x\":[1,]}"));
+        out.add(post("/v1/auth/logout", "{\"refresh_token\":\"nope\",\"x\":\"\\q\"}"));
+        out.add(post("/v1/auth/verify", "{\"phone\":\"010-7900-0012\",\"code\":\"1\",\"audience\":\"customer\",\"attribution\":1e400}"));
+        return out;
+    }
+
+    /** A serde-derived struct also reads a JSON array, field by field in declaration order. */
+    private static List<Case> arrayCases(String admin, String arrayAdmin) {
+        return List.of(
+                post("/v1/auth/logout", "[\"nope\"]"), post("/v1/auth/logout", "[]"), post("/v1/auth/logout", "[\"nope\",\"x\"]"),
+                post("/v1/auth/logout", "[\"nope\",]"), post("/v1/auth/logout", "[5]"), post("/v1/auth/logout", "[\"nope\",{"),
+                post("/v1/auth/refresh", "[\"nope\"]"),
+                post("/v1/auth/staff/login", "[\"nobody-4@test.local\",\"pw\"]"), post("/v1/auth/staff/login", "[\"nobody-5@test.local\"]"),
+                post("/v1/auth/otp", "[\"010-1234\"]"), post("/v1/auth/otp", "[\"010-1234\",5]"),
+                post("/v1/auth/verify", "[\"010-7900-0013\",\"1\",\"customer\"]"), post("/v1/auth/verify", "[\"010-7900-0013\",\"1\"]"),
+                as(arrayAdmin, "POST", "/v1/auth/staff/step-up", "[\"wrong\"]"),
+                post("/v1/auth/staff/owner-reset", "[\"a@b\",\"AAAA\",\"short\"]"),
+                post("/v1/auth/staff/code/redeem", "[\"01012345678\",\"1\",\"short\"]"),
+                as(admin, "POST", "/v1/admin/staff/" + ID + "/password-reset", "[]"),
+                as(admin, "POST", "/v1/admin/staff/" + ID + "/password-reset", "[\"copy\",null]"),
+                as(admin, "POST", "/v1/admin/staff/" + ID + "/active", "[false]"),
+                as(admin, "POST", "/v1/admin/staff", "[\"bad\",\"n\",\"consultant\",\"long-enough-pw\"]"),
+                as(admin, "POST", "/v1/admin/staff/invite", "[\"a@b\",\"n\",\"0101\",\"consultant\"]"),
+                as(admin, "POST", "/v1/admin/owner/transfer", "[\"nope\"]"),
+                as(admin, "POST", "/v1/admin/me/password", "[\"x\",\"short\"]"),
+                post("/v1/setup/admin", "[\"x\",\"bad\",\"n\",\"a-long-enough-password\"]"));
+    }
+
+    /** serde_json enums: a variant name or a one-key object; null, numbers, bools and arrays are syntax errors. */
+    private static List<Case> enumCases(String admin) {
+        List<Case> out = new ArrayList<>();
+        String invite = "{\"email\":\"enum@test.local\",\"name\":\"n\",\"phone\":\"01012345678\",\"role\":\"consultant\",\"channel\":";
+        for (String v : List.of("null", "5", "true", "{}", "[\"sms\"]", "\"SMS\"", "{\"fax\":null}", "{\"sms\":5}", "{\"sms\":null,\"x\":1}", "{\"sms\"}")) {
+            out.add(as(admin, "POST", "/v1/admin/staff/invite", invite + v + "}"));
+            out.add(as(admin, "POST", "/v1/admin/staff/" + ID + "/password-reset", "{\"channel\":" + v + "}"));
+        }
+        String verify = "{\"phone\":\"010-7900-0011\",\"code\":\"1\",\"audience\":";
+        for (String v : List.of("null", "5", "[\"customer\"]", "{}", "{\"customer\":null}", "{\"partner\":{}}", "{\"admin\":null}")) {
+            out.add(post("/v1/auth/verify", verify + v + "}"));
+            out.add(post("/v1/auth/social", "{\"provider\":\"kakao\",\"token\":\"t\",\"audience\":" + v + "}"));
+        }
+        return out;
     }
 
     @Test
@@ -182,6 +268,8 @@ class AuthParityTest extends AuthSuite {
                 post("/v1/auth/staff/login", "{\"email\":\"shape-admin@test.local\",\"password\":\"staff-password-123\"}"),
                 post("/v1/auth/staff/login", "{\"email\":\" SHAPE-admin@test.local \",\"password\":\"staff-password-123\"}"),
                 as(admin, "POST", "/v1/auth/staff/step-up", "{\"password\":\"staff-password-123\"}"),
+                as(admin, "POST", "/v1/auth/staff/step-up", "{\"password\":\"staff-password-123\",\"n\":1e400}"),
+                as(admin, "POST", "/v1/auth/staff/step-up", "[\"staff-password-123\"]"),
                 as(admin, "POST", "/v1/realtime/ticket", null));
         same(cases, true);
         // First social sign-ins, with an identity of each server's own (the second send would find the first's account).
@@ -196,6 +284,16 @@ class AuthParityTest extends AuthSuite {
             if (ra.status() != rb.status() || !normalised(ra, true).equals(normalised(rb, true))) social.add(body + ": " + ra.text() + " vs " + rb.text());
         }
         assertEquals(List.of(), social);
+        // An invite on each server's own address: the one-key object form of the channel is accepted.
+        List<String> invites = new ArrayList<>();
+        for (String channel : List.of("{\"sms\":null}", "{\"copy\":null}")) {
+            String body = "{\"email\":\"inv-%s-" + channel.charAt(2) + "@test.local\",\"name\":\"n\",\"phone\":\"0104444%s\",\"role\":\"consultant\",\"channel\":" + channel + "}";
+            String n = channel.charAt(2) == 's' ? "1" : "2";
+            Target.Response rb = ref.send("POST", "/v1/admin/staff/invite", String.format(body, "b", "000" + n), "authorization", "Bearer " + admin, "content-type", JSON);
+            Target.Response ra = app.send("POST", "/v1/admin/staff/invite", String.format(body, "a", "100" + n), "authorization", "Bearer " + admin, "content-type", JSON);
+            if (ra.status() != rb.status() || !normalised(ra, true).equals(normalised(rb, true))) invites.add(channel + ": " + ra.text() + " vs " + rb.text());
+        }
+        assertEquals(List.of(), invites);
         assertEquals(List.of(List.of("ad")), Common.rows("SELECT acquisition->>'utm_source' FROM users u JOIN user_identities i ON i.subject_id = u.id WHERE i.provider_user_id IN ('shape-a-3', 'shape-b-3') GROUP BY 1"));
         // A code request and its verify, on a number of each server's own (the cooldown would refuse the second send).
         List<String> diffs = new ArrayList<>();

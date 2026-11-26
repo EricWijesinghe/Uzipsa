@@ -23,7 +23,7 @@ final class Review {
         Object v = Json.setting(db, REVIEW_KEY);
         String at = Json.str(v, "expires_at");
         if (at == null) return null;
-        Optional<Instant> t = RustTime.parseUtc(at);
+        Optional<Instant> t = RustTime.parseRfc3339(at); // rust: DateTime::parse_from_rfc3339
         return t.isPresent() && t.get().isAfter(Instant.now()) ? v : null;
     }
 

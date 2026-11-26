@@ -42,3 +42,15 @@ Phases 1-3 above stay as ported from 3629fa9b + the AI removal; none of the phas
 Contract run: the Rust api built from 762b53a4 and this Java build (-PrustBackend=G:/Uzipsa-2fa/backend) on one scratch
 database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY: the ported auth suites green on both servers; AuthParityTest,
 CrossServerAuthTest and the earlier ParityTest cases show no diffs except GET /v1/payments/methods (dev mode, Toss only).
+Phase 4 review fixes, same Rust commit (G:/Uzipsa-2fa 762b53a4, clean tree): core/Body reads struct bodies as
+serde-derived code does (IgnoredAny for unknown fields, the sequence form in field order, serde_json enums: a variant
+name or a one-key object, null and other scalars a syntax error); RustTime.parseRfc3339 is chrono's parse_from_rfc3339
+(review account expiry; cursors and domain rows keep the FromStr reading); Jwt type-checks every jsonwebtoken Header
+field (and the Jwk common parameters) and refuses a byte order mark; an Apple account-delete revokes sessions and the
+stored Apple token before it fails for redelivery (account-deleted handled too). Vectors regenerated from 762b53a4 (jwt.json header
+cases, new time.json). Parity: Rust 762b53a4 debug build and this Java build on one fresh database, DEV_MODE=1,
+ALLOWED_ORIGINS=PUBLIC_BASE_URL: every contract suite green on both, AuthParityTest (unknown-field, array, enum and
+CORS preflight cases added, `connection` compared) and CrossServerAuthTest without diffs, ParityTest only GET
+/v1/payments/methods (dev mode, as before). Recorded difference: Tomcat's Connection: close on 400/413/500/503
+(03-tests-deploy-contract.md section 5). Not changed, Rust and Java alike (uzipsa-no-2fa.md section 7): owner reset
+leaves auth_lockouts rows, single-device logout leaves the step-up token alive, CORS allow-headers without x-step-up.

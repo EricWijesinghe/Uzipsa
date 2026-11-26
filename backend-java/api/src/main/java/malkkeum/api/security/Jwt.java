@@ -20,6 +20,13 @@ public final class Jwt {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
     private static final String ALG = "HS256";
+    /** jsonwebtoken Header fields typed Option<String> (enc and zip read any string). */
+    private static final List<String> HEADER_STRINGS = List.of("cty", "jku", "x5u", "x5t", "x5t#S256", "url", "nonce", "enc", "zip");
+    /** jsonwebtoken Header fields typed Option<Vec<String>>. */
+    private static final List<String> HEADER_STRING_LISTS = List.of("x5c", "crit");
+    /** jsonwebtoken Jwk CommonParameters: use and alg read any string (an Other / serde(other) variant), key_ops strings. */
+    private static final List<String> JWK_STRINGS = List.of("use", "alg", "kid", "x5u", "x5t", "x5t#S256");
+    private static final List<String> JWK_STRING_LISTS = List.of("key_ops", "x5c");
     private static final String HMAC = "HmacSHA256";
 
     private Jwt() {}
@@ -62,6 +69,7 @@ public final class Jwt {
         if (alg == null || !alg.isString() || !ALG.equals(alg.stringValue())) return Optional.empty();
         if (typ != null && !typ.isNull() && !typ.isString()) return Optional.empty();
         if (kid == null || !kid.isString()) return Optional.empty();
+        if (!headerTypes(h)) return Optional.empty();
         byte[] key = keys.stream().filter(k -> Auth.keyId(k).equals(kid.stringValue())).findFirst().orElse(null);
         if (key == null) return Optional.empty();
         Optional<byte[]> sig = Codec.unb64url(token.substring(sigDot + 1));
@@ -77,6 +85,29 @@ public final class Jwt {
         return claims;
     }
 
+    /** The other fields jsonwebtoken's typed Header knows: null (None) or the declared type, else the header is refused. */
+    private static boolean headerTypes(JsonNode h) {
+        if (!typed(h, HEADER_STRINGS, HEADER_STRING_LISTS)) return false;
+        // Jwk: its common parameters typed, every other key read as an unknown key type's parameters.
+        JsonNode jwk = h.get("jwk");
+        return jwk == null || jwk.isNull() || (jwk.isObject() && typed(jwk, JWK_STRINGS, JWK_STRING_LISTS));
+    }
+
+    /** Each named field absent, null, or of its declared type: a string, or an array of strings. */
+    private static boolean typed(JsonNode o, List<String> strings, List<String> stringLists) {
+        for (String f : strings) {
+            JsonNode v = o.get(f);
+            if (v != null && !v.isNull() && !v.isString()) return false;
+        }
+        for (String f : stringLists) {
+            JsonNode v = o.get(f);
+            if (v == null || v.isNull()) continue;
+            if (!v.isArray()) return false;
+            for (JsonNode e : v) if (!e.isString()) return false;
+        }
+        return true;
+    }
+
     private static boolean isString(JsonNode c, String field) {
         JsonNode v = c.get(field);
         return v != null && v.isString();
@@ -86,7 +117,10 @@ public final class Jwt {
 
     private static Optional<JsonNode> json(String b64url) {
         Optional<byte[]> raw = Codec.unb64url(b64url);
-        if (raw.isEmpty()) return Optional.empty();
+        // serde_json reads UTF-8 only: a byte order mark is a syntax error (Jackson would skip it).
+        if (raw.isEmpty() || (raw.get().length >= 3 && (raw.get()[0] & 0xff) == 0xEF && (raw.get()[1] & 0xff) == 0xBB && (raw.get()[2] & 0xff) == 0xBF)) {
+            return Optional.empty();
+        }
         try {
             return Optional.of(STRICT.readTree(raw.get()));
         } catch (JacksonException e) {

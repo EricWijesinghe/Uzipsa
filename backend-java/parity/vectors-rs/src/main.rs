@@ -54,6 +54,63 @@ fn gen_all(dir: &str) {
     write(dir, "auth", auth_vectors());
     write(dir, "uploads", upload_vectors());
     write(dir, "net", net_vectors());
+    write(dir, "time", time_vectors());
+}
+
+/// chrono's DateTime::parse_from_rfc3339 verdicts (routes/setup.rs review_account expires_at): unix seconds and nanos, or null.
+fn time_vectors() -> Value {
+    let inputs = [
+        "2099-01-01T00:00:00Z",
+        "2099-01-01t00:00:00z",
+        "2099-01-01 00:00:00Z",
+        "2099-01-01T00:00:00+09:00",
+        "2099-01-01T00:00:00-09:30",
+        "2099-01-01T00:00:00\u{2212}01:00",
+        "2099-01-01T00:00:00+23:59",
+        "2099-01-01T00:00:00+24:00",
+        "2099-01-01T00:00:00+09:60",
+        "2099-01-01T00:00:00+0900",
+        "2099-01-01T00:00:00+09",
+        "2099-01-01T00:00:00+09:00:00",
+        "2099-01-01T00:00:00",
+        "2099-01-01T00:00Z",
+        "2099-01-01T00:00:00.Z",
+        "2099-01-01T00:00:00.1Z",
+        "2099-01-01T00:00:00.123456789Z",
+        "2099-01-01T00:00:00.1234567891234Z",
+        "2099-01-01T00:00:00.000000000000000000000000001Z",
+        "2098-12-31T23:59:60Z",
+        "2098-12-31T23:59:60.5Z",
+        "2098-12-31T23:58:60Z",
+        "2099-01-01T00:00:61Z",
+        "2099-01-01T24:00:00Z",
+        "2099-01-01T23:60:00Z",
+        "2099-02-29T00:00:00Z",
+        "2096-02-29T00:00:00Z",
+        "2099-13-01T00:00:00Z",
+        "2099-00-01T00:00:00Z",
+        "0000-01-01T00:00:00Z",
+        "9999-12-31T23:59:59.999999999Z",
+        "+2099-01-01T00:00:00Z",
+        "2099-1-01T00:00:00Z",
+        " 2099-01-01T00:00:00Z",
+        "2099-01-01T00:00:00Z ",
+        "2099-01-01X00:00:00Z",
+        "2099-01-01T00:00:00ZZ",
+        "2099-01-01T00:00:00.5+09:00",
+        "2099-01-01T00:00:00,5Z",
+        "",
+        "2099",
+        "2099-01-01T00:00:00\u{ff11}Z",
+    ];
+    let out: Vec<Value> = inputs
+        .iter()
+        .map(|t| {
+            let r = chrono::DateTime::parse_from_rfc3339(t).ok().map(|d| json!({"secs": d.timestamp(), "nanos": d.timestamp_subsec_nanos()}));
+            json!({"input": t, "result": r})
+        })
+        .collect();
+    json!({"rfc3339": out})
 }
 
 // ---------------------------------------------------------------- field encryption and digests
@@ -342,6 +399,7 @@ fn jwt_vectors() -> Value {
     };
     let good = claims("");
     let h = hdr(&kid_new);
+    let hk = |extra: &str| -> String { format!(r#"{{"typ":"JWT","alg":"HS256","kid":"{kid_new}",{extra}}}"#) };
     let valid = raw_token(&h, &good, NEW);
     let mut tampered = valid.clone();
     let last = tampered.pop().expect("char");
@@ -433,6 +491,39 @@ fn jwt_vectors() -> Value {
         ("two segments", vec![NEW], format!("{}.{}", segs[0], segs[1])),
         ("four segments", vec![NEW], format!("{valid}.x")),
         ("empty", vec![NEW], String::new()),
+        ("header cty number", vec![NEW], raw_token(&hk(r##""cty":5"##), &good, NEW)),
+        ("header cty string", vec![NEW], raw_token(&hk(r##""cty":"JWT""##), &good, NEW)),
+        ("header cty null", vec![NEW], raw_token(&hk(r##""cty":null"##), &good, NEW)),
+        ("header jku number", vec![NEW], raw_token(&hk(r##""jku":5"##), &good, NEW)),
+        ("header x5u object", vec![NEW], raw_token(&hk(r##""x5u":{}"##), &good, NEW)),
+        ("header x5t array", vec![NEW], raw_token(&hk(r##""x5t":["a"]"##), &good, NEW)),
+        ("header x5t#S256 number", vec![NEW], raw_token(&hk(r##""x5t#S256":1"##), &good, NEW)),
+        ("header x5t#S256 string", vec![NEW], raw_token(&hk(r##""x5t#S256":"t""##), &good, NEW)),
+        ("header jwk string", vec![NEW], raw_token(&hk(r##""jwk":"x""##), &good, NEW)),
+        ("header jwk empty object", vec![NEW], raw_token(&hk(r##""jwk":{}"##), &good, NEW)),
+        ("header jwk null", vec![NEW], raw_token(&hk(r##""jwk":null"##), &good, NEW)),
+        ("header jwk array", vec![NEW], raw_token(&hk(r##""jwk":[]"##), &good, NEW)),
+        ("header jwk kty number", vec![NEW], raw_token(&hk(r##""jwk":{"kty":5}"##), &good, NEW)),
+        ("header jwk alg number", vec![NEW], raw_token(&hk(r##""jwk":{"alg":5}"##), &good, NEW)),
+        ("header jwk alg any string", vec![NEW], raw_token(&hk(r##""jwk":{"use":"sig","alg":"whatever","kid":"k"}"##), &good, NEW)),
+        ("header jwk key_ops strings", vec![NEW], raw_token(&hk(r##""jwk":{"key_ops":["sign","x"]}"##), &good, NEW)),
+        ("header jwk key_ops string", vec![NEW], raw_token(&hk(r##""jwk":{"key_ops":"sign"}"##), &good, NEW)),
+        ("header jwk x5c numbers", vec![NEW], raw_token(&hk(r##""jwk":{"x5c":[1]}"##), &good, NEW)),
+        ("header jwk x5t null", vec![NEW], raw_token(&hk(r##""jwk":{"x5t":null}"##), &good, NEW)),
+        ("header jwk use number", vec![NEW], raw_token(&hk(r##""jwk":{"use":1}"##), &good, NEW)),
+        ("header x5c string", vec![NEW], raw_token(&hk(r##""x5c":"x""##), &good, NEW)),
+        ("header x5c numbers", vec![NEW], raw_token(&hk(r##""x5c":[5]"##), &good, NEW)),
+        ("header x5c strings", vec![NEW], raw_token(&hk(r##""x5c":["a","b"]"##), &good, NEW)),
+        ("header crit string", vec![NEW], raw_token(&hk(r##""crit":"exp""##), &good, NEW)),
+        ("header crit strings", vec![NEW], raw_token(&hk(r##""crit":["exp"]"##), &good, NEW)),
+        ("header enc number", vec![NEW], raw_token(&hk(r##""enc":5"##), &good, NEW)),
+        ("header enc any string", vec![NEW], raw_token(&hk(r##""enc":"whatever""##), &good, NEW)),
+        ("header zip bool", vec![NEW], raw_token(&hk(r##""zip":true"##), &good, NEW)),
+        ("header url number", vec![NEW], raw_token(&hk(r##""url":5"##), &good, NEW)),
+        ("header nonce array", vec![NEW], raw_token(&hk(r##""nonce":[]"##), &good, NEW)),
+        ("header typ number", vec![NEW], raw_token(&hk(r##""typ":5"##), &good, NEW)),
+        ("header with byte order mark", vec![NEW], raw_token(&format!("\u{feff}{h}"), &good, NEW)),
+        ("payload with byte order mark", vec![NEW], raw_token(&h, &format!("\u{feff}{good}"), NEW)),
         ("stepup token as access", vec![NEW], raw_token(&h, &step_claims, NEW)),
         ("issued stepup as access", vec![NEW], auth::issue_stepup(NEW, Uuid::parse_str(sub).expect("uuid"), 4).expect("stepup")),
     ];
@@ -471,6 +562,10 @@ fn jwt_vectors() -> Value {
         ("stepup exp float", vec![NEW], raw_token(&h, &sc(&FAR.to_string(), "4102444800.0"), NEW)),
         ("stepup extra claim", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":4,\"x\":[1]"), NEW)),
         ("stepup duplicate ep", vec![NEW], raw_token(&h, &sc("\"ep\":4", "\"ep\":4,\"ep\":5"), NEW)),
+        ("stepup header cty number", vec![NEW], raw_token(&hk(r##""cty":5"##), &step_claims, NEW)),
+        ("stepup header jwk string", vec![NEW], raw_token(&hk(r##""jwk":"x""##), &step_claims, NEW)),
+        ("stepup header x5c string", vec![NEW], raw_token(&hk(r##""x5c":"x""##), &step_claims, NEW)),
+        ("stepup payload with byte order mark", vec![NEW], raw_token(&h, &format!("\u{feff}{step_claims}"), NEW)),
         ("stepup tampered", vec![NEW], {
             let mut t = raw_token(&h, &step_claims, NEW);
             let last = t.pop().expect("char");

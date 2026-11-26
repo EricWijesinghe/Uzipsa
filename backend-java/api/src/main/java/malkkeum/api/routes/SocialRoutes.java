@@ -202,37 +202,36 @@ public class SocialRoutes {
         String jws = applePayload(body);
         if (jws == null || jws.isEmpty()) throw ApiError.badRequest("invalid_payload");
         Apple.Notification n = apple.verifyNotification(jws);
-        appleNotification(n);
+        appleNotification(db, n);
         return Http.json(200, Json.obj("ok", true));
     }
 
     /** Acts on a verified notification once per jti (Apple may deliver it again); on any error the jti is released so Apple's retry is handled. */
-    private void appleNotification(Apple.Notification n) {
+    static void appleNotification(JdbcClient db, Apple.Notification n) {
         Optional<String> claimed = Sql.on(db, "INSERT INTO apple_notifications (jti, event_type) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING jti", n.jti(), n.kind())
                 .query(String.class).optional();
         if (claimed.isEmpty()) return;
         try {
-            handleAppleEvent(n);
+            handleAppleEvent(db, n);
         } catch (RuntimeException e) {
             Sql.on(db, "DELETE FROM apple_notifications WHERE jti = $1", n.jti()).update();
             throw e;
         }
     }
 
-    private void handleAppleEvent(Apple.Notification n) {
+    private static void handleAppleEvent(JdbcClient db, Apple.Notification n) {
         List<Object[]> accounts = Sql.on(db, "SELECT id, role, subject_id FROM user_identities WHERE provider = 'apple' AND provider_user_id = $1", n.sub())
                 .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class)}).list();
+        boolean delete = n.kind().equals("account-delete") || n.kind().equals("account-deleted");
+        if (!delete && !n.kind().equals("consent-revoked")) return;
+        // Each statement commits on its own, so the sessions and the stored Apple token are gone even when the deletion
+        // below fails and Apple has to deliver the event again.
         for (Object[] a : accounts) {
-            switch (n.kind()) {
-                // shortcut: customer and partner deletion (privacy::delete_account, partner::delete_pro) land with the me/partner
-                // phase; until then the event fails, its jti is released and Apple delivers it again later.
-                case "account-delete" -> throw ApiError.internal("apple account-delete: account deletion is not available yet", null);
-                case "consent-revoked" -> {
-                    Sql.on(db, "DELETE FROM social_tokens WHERE identity_id = $1", a[0]).update();
-                    Sql.on(db, "UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND revoked_at IS NULL", a[2]).update();
-                }
-                default -> { }
-            }
+            Sql.on(db, "DELETE FROM social_tokens WHERE identity_id = $1", a[0]).update();
+            Sql.on(db, "UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND revoked_at IS NULL", a[2]).update();
         }
+        // shortcut: customer and partner deletion (privacy::delete_account, partner::delete_pro) land with the me/partner
+        // phase; until then the event fails after the revocation, its jti is released and Apple delivers it again later.
+        if (delete && !accounts.isEmpty()) throw ApiError.internal("apple account-delete: account deletion is not available yet", null);
     }
 }
