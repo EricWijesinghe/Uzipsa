@@ -81,6 +81,8 @@ export interface ApiOptions {
   timeoutMs?: number;
   /** Lock around refresh and sign-out; default: Web Locks on the web, an in-process lock elsewhere. */
   lock?: LockFn;
+  /** Called with the `X-Brand-Version` response header, so the app refetches GET /brand when it moves. */
+  onBrandVersion?: (version: string) => void;
 }
 
 export type Api = ReturnType<typeof createApi>;
@@ -95,6 +97,7 @@ export function createApi({
   fetch = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
   lock = defaultLock(),
+  onBrandVersion,
 }: ApiOptions) {
   let refreshing: Promise<boolean> | null = null;
   let stepUp: StepUp | null = null;
@@ -110,9 +113,9 @@ export function createApi({
    * One HTTP exchange. The refresh call carries neither the (expired) bearer nor the step-up token; the step-up token
    * goes to API routes only, never to /v1/auth/*. The timeout covers the whole body, not only the headers.
    */
-  async function send(request: Request): Promise<Response> {
+  async function send(request: Request, ms = timeoutMs): Promise<Response> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), ms);
     const headers = new Headers(request.headers);
     const path = new URL(request.url).pathname;
     const token = session.accessToken;
@@ -122,6 +125,8 @@ export function createApi({
     try {
       const res = await fetch(new Request(request, { headers, signal: controller.signal }));
       const body = NULL_BODY.has(res.status) ? null : await res.blob();
+      const brand = res.headers.get('X-Brand-Version');
+      if (brand) onBrandVersion?.(brand);
       return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
     } catch {
       throw new ApiError(0, controller.signal.aborted ? 'timeout' : 'network');
@@ -163,19 +168,19 @@ export function createApi({
     return refreshing;
   }
 
-  async function authFetch(request: Request): Promise<Response> {
+  async function authFetch(request: Request, ms?: number): Promise<Response> {
     const path = new URL(request.url).pathname;
     // The body can be read once: keep a copy for the retry.
     const retry = request.clone();
     const access = session.accessToken;
     const stale = !access || tokenExpired(access);
     if (stale && session.refreshToken && (refreshable(path) || path === STEP_UP_PATH)) await refreshOnce();
-    const res = await send(request);
+    const res = await send(request, ms);
     if (res.status !== 401 || !refreshable(path) || !session.refreshToken) return res;
-    return (await refreshOnce()) ? send(retry) : res;
+    return (await refreshOnce()) ? send(retry, ms) : res;
   }
 
-  const client = createClient<paths>({ baseUrl, fetch: authFetch });
+  const client = createClient<paths>({ baseUrl, fetch: (request) => authFetch(request) });
 
   return {
     client,
@@ -183,7 +188,8 @@ export function createApi({
     baseUrl,
     refresh: refreshOnce,
     /** For calls the OpenAPI document does not list yet (spec gap, plan §4.1): same auth, refresh and timeout. */
-    request: (path: string, init?: RequestInit) => authFetch(new Request(`${baseUrl}${path}`, init)),
+    request: (path: string, init?: RequestInit, timeoutMs?: number) =>
+      authFetch(new Request(`${baseUrl}${path}`, init), timeoutMs),
     /** Runs `fn` under the refresh lock (sign-out uses it so it never races a refresh in this or another tab). */
     exclusive,
     /** Keeps a step-up token for `validMinutes` (server: 5), for the current account only. */

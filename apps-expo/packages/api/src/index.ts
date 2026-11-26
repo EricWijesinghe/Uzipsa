@@ -1,7 +1,14 @@
 export * from './auth';
 export * from './client';
+export * from './console';
+export * from './customer';
 export * from './errors';
+export * from './http';
+export * from './idempotency';
+export * from './query';
 export * from './react';
+export * from './realtime';
 export * from './session';
+export * from './v1';
 export { secureKeyStore } from './storage';
 export type { paths } from './gen/openapi';

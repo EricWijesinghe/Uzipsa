@@ -24,6 +24,12 @@ const isBannedKey = (k) =>
 const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {});
 const strings = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('@')));
 
+/**
+ * Flutter reads ARB apostrophes literally; ICU (i18next-icu) starts a quoted literal at an apostrophe before
+ * `{ } # |`, so "'{status}'" would print the placeholder name. Doubling exactly those keeps the Flutter meaning.
+ */
+export const icuApostrophes = (msg) => msg.replace(/'(?=[{}#|])/g, "''");
+
 function merge(lang) {
   const base = strings(readJson(join(root, 'arb', 'base', `app_${lang}.arb`)));
   const v1 = strings(readJson(join(root, 'arb', 'v1', `app_${lang}.arb`)));
@@ -31,8 +37,8 @@ function merge(lang) {
   const out = {};
   for (const [k, v] of Object.entries({ ...base, ...v1, ...extra })) {
     if (isBannedKey(k)) continue;
-    if (!BANNED_VALUE.test(v)) out[k] = v;
-    else if (base[k] !== undefined && !BANNED_VALUE.test(base[k])) out[k] = base[k];
+    if (!BANNED_VALUE.test(v)) out[k] = icuApostrophes(v);
+    else if (base[k] !== undefined && !BANNED_VALUE.test(base[k])) out[k] = icuApostrophes(base[k]);
   }
   return out;
 }

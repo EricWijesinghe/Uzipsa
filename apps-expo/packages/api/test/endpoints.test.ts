@@ -1,0 +1,341 @@
+import { describe, expect, it } from '@jest/globals';
+
+import * as v1 from '../src';
+import type { Api } from '../src';
+import { fakeApi } from '../src/testing';
+
+// The contract table: every V1 call, the method and path it must use, and the body it must send.
+// `[name, call, method, path + query, body?]`; paged calls get an array answer.
+
+type Row = [string, (api: Api) => Promise<unknown>, string, string, unknown?];
+
+const addr = { kind: 'apt', label: '집', road_address: 'r', detail: 'd', district_code: '11', size_pyeong: 20 };
+
+const customer: Row[] = [
+  ['getMe', (a) => v1.getMe(a), 'GET', '/v1/me'],
+  ['updateMe', (a) => v1.updateMe(a, { name: '김' }), 'PATCH', '/v1/me', { name: '김' }],
+  ['deleteMe', (a) => v1.deleteMe(a), 'DELETE', '/v1/me'],
+  ['getConsents', (a) => v1.getConsents(a), 'GET', '/v1/me/consents'],
+  ['putConsents', (a) => v1.putConsents(a, []), 'PUT', '/v1/me/consents', { items: [] }],
+  ['exportMe', (a) => v1.exportMe(a), 'GET', '/v1/me/export'],
+  ['getFeatures', (a) => v1.getFeatures(a), 'GET', '/v1/features'],
+  ['listAddresses', (a) => v1.listAddresses(a), 'GET', '/v1/me/addresses'],
+  ['createAddress', (a) => v1.createAddress(a, addr), 'POST', '/v1/me/addresses', addr],
+  ['updateAddress', (a) => v1.updateAddress(a, 'x/1', addr), 'PUT', '/v1/me/addresses/x%2F1', addr],
+  ['deleteAddress', (a) => v1.deleteAddress(a, 'a1'), 'DELETE', '/v1/me/addresses/a1'],
+  ['searchAddress', (a) => v1.searchAddress(a, '강남'), 'GET', '/v1/address/search?q=%EA%B0%95%EB%82%A8&page=1'],
+  ['listCoupons', (a) => v1.listCoupons(a), 'GET', '/v1/me/coupons'],
+  ['listNotifications', (a) => v1.listNotifications(a), 'GET', '/v1/me/notifications'],
+  ['markNotificationsRead', (a) => v1.markNotificationsRead(a), 'POST', '/v1/me/notifications/read'],
+  [
+    'registerPushToken',
+    (a) => v1.registerPushToken(a, 't', 'ios'),
+    'POST',
+    '/v1/me/push-token',
+    { token: 't', platform: 'ios' },
+  ],
+  ['deletePushToken', (a) => v1.deletePushToken(a, 't'), 'DELETE', '/v1/me/push-token', { token: 't' }],
+  ['listServices', (a) => v1.listServices(a), 'GET', '/v1/services'],
+  ['listServiceGroups', (a) => v1.listServiceGroups(a), 'GET', '/v1/service-groups'],
+  ['getSlots', (a) => v1.getSlots(a, '2026-12-01', true), 'GET', '/v1/slots?date=2026-12-01&quote=true'],
+  ['estimateQuote', (a) => v1.estimateQuote(a, { size: 20 }), 'POST', '/v1/quote/estimate', { size: 20 }],
+  ['getBooking', (a) => v1.getBooking(a, 'b1'), 'GET', '/v1/bookings/b1'],
+  [
+    'saveNotes',
+    (a) => v1.saveNotes(a, 'b1', { entry: 'e', parking: 'p', other: '' }),
+    'PUT',
+    '/v1/bookings/b1/notes',
+    { entry: 'e', parking: 'p', other: '' },
+  ],
+  [
+    'submitReview',
+    (a) => v1.submitReview(a, 'b1', { rating: 5, body: '좋아요', photos: [] }),
+    'POST',
+    '/v1/bookings/b1/review',
+    { rating: 5, body: '좋아요', photos: [] },
+  ],
+  [
+    'reportReview',
+    (a) => v1.reportReview(a, 'b1', 'spam', ''),
+    'POST',
+    '/v1/reviews/b1/report',
+    { reason: 'spam', note: '' },
+  ],
+  ['paymentMethods', (a) => v1.paymentMethods(a), 'GET', '/v1/payments/methods?gateways=tosspayments'],
+  ['awaitingDeposits', (a) => v1.awaitingDeposits(a), 'GET', '/v1/checkouts?status=awaiting_deposit'],
+  ['listThreads', (a) => v1.listThreads(a), 'GET', '/v1/chat/threads'],
+  ['createThread', (a) => v1.createThread(a, 'other'), 'POST', '/v1/chat/threads', { topic: 'other' }],
+  [
+    'createThread+booking',
+    (a) => v1.createThread(a, 'booking', 'b1'),
+    'POST',
+    '/v1/chat/threads',
+    { topic: 'booking', booking_id: 'b1' },
+  ],
+  [
+    'listMessages',
+    (a) => v1.listMessages(a, 't1', '2026-11-26T00:00:00Z'),
+    'GET',
+    '/v1/chat/threads/t1/messages?limit=50&before=2026-11-26T00%3A00%3A00Z',
+  ],
+  [
+    'sendText',
+    (a) => v1.sendText(a, 't1', '안녕하세요'),
+    'POST',
+    '/v1/chat/threads/t1/messages',
+    { kind: 'text', text: '안녕하세요' },
+  ],
+  ['sendPhoto', (a) => v1.sendPhoto(a, 't1', 'u'), 'POST', '/v1/chat/threads/t1/messages', { kind: 'photo', url: 'u' }],
+  ['markThreadRead', (a) => v1.markThreadRead(a, 't1'), 'POST', '/v1/chat/threads/t1/read'],
+  ['getBrand', (a) => v1.getBrand(a), 'GET', '/v1/brand'],
+  ['getConfig', (a) => v1.getConfig(a), 'GET', '/v1/config'],
+  ['listContent', (a) => v1.listContent(a, 'faq'), 'GET', '/v1/content?kind=faq'],
+  ['cancellationPolicy', (a) => v1.cancellationPolicy(a), 'GET', '/v1/policy/cancellation'],
+  ['publicReviews', (a) => v1.publicReviews(a), 'GET', '/v1/public/reviews'],
+  ['publicProof', (a) => v1.publicProof(a), 'GET', '/v1/public/proof'],
+  [
+    'reportClientError',
+    (a) => v1.reportClientError(a, { message: 'm', app: 'customer' }),
+    'POST',
+    '/v1/client-errors',
+    { message: 'm', app: 'customer' },
+  ],
+];
+
+const pay = { final_price: 1, visit_date: '2026-12-01', start_hour: 9, note: '' };
+
+const consoleRows: Row[] = [
+  ['getSetupState', (a) => v1.getSetupState(a), 'GET', '/v1/setup'],
+  [
+    'redeemStaffCode',
+    (a) => v1.redeemStaffCode(a, { phone: 'p', code: 'c', password: 'w' }),
+    'POST',
+    '/v1/auth/staff/code/redeem',
+    { phone: 'p', code: 'c', password: 'w' },
+  ],
+  [
+    'ownerReset',
+    (a) => v1.ownerReset(a, { email: 'e', code: 'c', new_password: 'n' }),
+    'POST',
+    '/v1/auth/staff/owner-reset',
+    { email: 'e', code: 'c', new_password: 'n' },
+  ],
+  ['getDashboard', (a) => v1.getDashboard(a), 'GET', '/v1/admin/dashboard'],
+  ['adminThreads', (a) => v1.adminThreads(a, 'c2'), 'GET', '/v1/admin/threads?audience=customer&cursor=c2'],
+  ['adminMessages', (a) => v1.adminMessages(a, 't1'), 'GET', '/v1/admin/threads/t1/messages?limit=50'],
+  ['adminMarkRead', (a) => v1.adminMarkRead(a, 't1'), 'POST', '/v1/admin/threads/t1/read'],
+  [
+    'adminSendText',
+    (a) => v1.adminSendText(a, 't1', 'x'),
+    'POST',
+    '/v1/admin/threads/t1/messages',
+    { kind: 'text', text: 'x' },
+  ],
+  ['adminBookingQuotes', (a) => v1.adminBookingQuotes(a, 'b1'), 'GET', '/v1/admin/bookings/b1/quotes'],
+  [
+    'sendPaymentRequest',
+    (a) => v1.sendPaymentRequest(a, 'b1', pay),
+    'POST',
+    '/v1/admin/bookings/b1/send-quote',
+    { ...pay, quote_id: null, note: null },
+  ],
+  ['resendPaymentRequest', (a) => v1.resendPaymentRequest(a, 'b1'), 'POST', '/v1/admin/bookings/b1/resend-quote'],
+  ['completeBooking', (a) => v1.completeBooking(a, 'b1'), 'POST', '/v1/admin/bookings/b1/status', { status: 3 }],
+  ['adminServices', (a) => v1.adminServices(a), 'GET', '/v1/admin/services'],
+  ['createService', (a) => v1.createService(a, { code: 'x' }), 'POST', '/v1/admin/services', { code: 'x' }],
+  [
+    'updateService',
+    (a) => v1.updateService(a, 'sofa', { active: true }),
+    'PUT',
+    '/v1/admin/services/sofa',
+    { active: true },
+  ],
+  ['adminServiceGroups', (a) => v1.adminServiceGroups(a), 'GET', '/v1/admin/service-groups'],
+  [
+    'updateServiceGroup',
+    (a) => v1.updateServiceGroup(a, 'living', { active: false }),
+    'PUT',
+    '/v1/admin/service-groups/living',
+    { active: false },
+  ],
+  ['getSlotCapacity', (a) => v1.getSlotCapacity(a), 'GET', '/v1/admin/slot-capacity'],
+  [
+    'putSlotCapacity',
+    (a) =>
+      v1.putSlotCapacity(a, [
+        [9, 2],
+        [10, null],
+      ]),
+    'PUT',
+    '/v1/admin/slot-capacity',
+    [
+      [9, 2],
+      [10, null],
+    ],
+  ],
+  ['getCancelPolicy', (a) => v1.getCancelPolicy(a), 'GET', '/v1/policy/cancellation'],
+  ['putCancelPolicy', (a) => v1.putCancelPolicy(a, { tiers: [] }), 'PUT', '/v1/admin/cancel-policy', { tiers: [] }],
+  ['getPricingRule', (a) => v1.getPricingRule(a, 'quote-formula'), 'GET', '/v1/admin/quote-formula'],
+  [
+    'putPricingRule',
+    (a) => v1.putPricingRule(a, 'peak-pricing', { on: true }),
+    'PUT',
+    '/v1/admin/peak-pricing',
+    { on: true },
+  ],
+  ['adminContent', (a) => v1.adminContent(a), 'GET', '/v1/admin/content'],
+  ['createContent', (a) => v1.createContent(a, { kind: 'banner' }), 'POST', '/v1/admin/content', { kind: 'banner' }],
+  [
+    'updateContent',
+    (a) => v1.updateContent(a, 'c1', { active: false }),
+    'PUT',
+    '/v1/admin/content/c1',
+    { active: false },
+  ],
+  ['deleteContent', (a) => v1.deleteContent(a, 'c1'), 'DELETE', '/v1/admin/content/c1'],
+  [
+    'issueCoupons',
+    (a) => v1.issueCoupons(a, { name: 'n', amount: 5000, service_code: null, phones: [], all_customers: true }),
+    'POST',
+    '/v1/admin/coupons',
+    { name: 'n', amount: 5000, service_code: null, phones: [], all_customers: true },
+  ],
+  ['adminCustomers', (a) => v1.adminCustomers(a, '김'), 'GET', '/v1/admin/customers?q=%EA%B9%80'],
+  ['staffList', (a) => v1.staffList(a), 'GET', '/v1/admin/staff'],
+  [
+    'inviteStaff',
+    (a) => v1.inviteStaff(a, { name: 'n', email: 'e', phone: 'p', role: 'consultant', channel: 'copy' }),
+    'POST',
+    '/v1/admin/staff/invite',
+    { name: 'n', email: 'e', phone: 'p', role: 'consultant', channel: 'copy' },
+  ],
+  [
+    'resetStaffPassword',
+    (a) => v1.resetStaffPassword(a, 's1', { channel: 'sms' }),
+    'POST',
+    '/v1/admin/staff/s1/password-reset',
+    { channel: 'sms' },
+  ],
+  ['setStaffActive', (a) => v1.setStaffActive(a, 's1', false), 'POST', '/v1/admin/staff/s1/active', { active: false }],
+  ['myAccount', (a) => v1.myAccount(a), 'GET', '/v1/admin/me/account'],
+  [
+    'changePassword',
+    (a) => v1.changePassword(a, 'old', 'new'),
+    'POST',
+    '/v1/admin/me/password',
+    { current_password: 'old', new_password: 'new' },
+  ],
+  ['setAlertPhone', (a) => v1.setAlertPhone(a, '010'), 'PUT', '/v1/admin/me/alert-phone', { phone: '010' }],
+  ['signOutEverywhere', (a) => v1.signOutEverywhere(a), 'POST', '/v1/admin/me/sign-out-all'],
+  ['claimOwner', (a) => v1.claimOwner(a), 'POST', '/v1/admin/owner/claim'],
+  ['transferOwner', (a) => v1.transferOwner(a, 's2'), 'POST', '/v1/admin/owner/transfer', { to: 's2' }],
+  ['adminSetup', (a) => v1.adminSetup(a), 'GET', '/v1/admin/setup'],
+  [
+    'saveBusiness',
+    (a) => v1.saveBusiness(a, { name: '우집사' }),
+    'PUT',
+    '/v1/admin/setup/business',
+    { name: '우집사' },
+  ],
+  [
+    'saveIntegration',
+    (a) => v1.saveIntegration(a, 'tosspayments', { client_key: 'test_ck' }),
+    'PUT',
+    '/v1/admin/setup/tosspayments',
+    { client_key: 'test_ck' },
+  ],
+  ['testIntegration', (a) => v1.testIntegration(a, 'tosspayments'), 'POST', '/v1/admin/setup/tosspayments/test'],
+  ['unlockIntegration', (a) => v1.unlockIntegration(a, 'tosspayments'), 'POST', '/v1/admin/setup/tosspayments/unlock'],
+  ['lockIntegration', (a) => v1.lockIntegration(a, 'tosspayments'), 'POST', '/v1/admin/setup/tosspayments/lock'],
+  ['disconnectIntegration', (a) => v1.disconnectIntegration(a, 'solapi'), 'DELETE', '/v1/admin/setup/solapi'],
+  ['adminPaymentMethods', (a) => v1.adminPaymentMethods(a), 'GET', '/v1/admin/payment-methods'],
+  [
+    'putPaymentMethods',
+    (a) => v1.putPaymentMethods(a, { card: true }),
+    'PUT',
+    '/v1/admin/payment-methods',
+    { card: true },
+  ],
+  ['putReviewAccount', (a) => v1.putReviewAccount(a, { phone: 'p' }), 'PUT', '/v1/admin/setup/review', { phone: 'p' }],
+  ['deleteReviewAccount', (a) => v1.deleteReviewAccount(a), 'DELETE', '/v1/admin/setup/review'],
+  ['getSettings', (a) => v1.getSettings(a, 'business'), 'GET', '/v1/admin/settings/business'],
+  ['putSettings', (a) => v1.putSettings(a, 'quality', { x: 1 }), 'PUT', '/v1/admin/settings/quality', { x: 1 }],
+  ['notifyTemplates', (a) => v1.notifyTemplates(a), 'GET', '/v1/admin/notify-templates'],
+  [
+    'putNotifyTemplate',
+    (a) => v1.putNotifyTemplate(a, 'quote', 'ko', { title: 't', body: 'b' }),
+    'PUT',
+    '/v1/admin/notify-templates/quote/ko',
+    { title: 't', body: 'b' },
+  ],
+  [
+    'previewNotifyTemplate',
+    (a) => v1.previewNotifyTemplate(a, { kind: 'k', locale: 'ko', title: 't', body: 'b' }),
+    'POST',
+    '/v1/admin/notify-templates/preview',
+    { kind: 'k', locale: 'ko', title: 't', body: 'b' },
+  ],
+  [
+    'resetNotifyTemplate',
+    (a) => v1.resetNotifyTemplate(a, 'quote', 'ko'),
+    'DELETE',
+    '/v1/admin/notify-templates/quote/ko',
+  ],
+  ['opsStatus', (a) => v1.opsStatus(a), 'GET', '/v1/admin/ops/status'],
+  ['getOpsAlerts', (a) => v1.getOpsAlerts(a), 'GET', '/v1/admin/ops/alerts'],
+  ['putOpsAlerts', (a) => v1.putOpsAlerts(a, { quiet: [] }), 'PUT', '/v1/admin/ops/alerts', { quiet: [] }],
+  ['getAdminConfig', (a) => v1.getAdminConfig(a), 'GET', '/v1/admin/config'],
+  [
+    'putAdminConfig',
+    (a) => v1.putAdminConfig(a, { maintenance: { on: false } }),
+    'PUT',
+    '/v1/admin/config',
+    { maintenance: { on: false } },
+  ],
+  ['clientErrors', (a) => v1.clientErrors(a), 'GET', '/v1/admin/client-errors?limit=50'],
+  ['auditLog', (a) => v1.auditLog(a, { action: 'booking.' }), 'GET', '/v1/admin/audit?action=booking.'],
+  ['privacyRequests', (a) => v1.privacyRequests(a), 'GET', '/v1/admin/privacy/requests'],
+  [
+    'privacyCustomer',
+    (a) => v1.privacyCustomer(a, '01012345678'),
+    'GET',
+    '/v1/admin/privacy/customers?phone=01012345678',
+  ],
+  ['privacyDelete', (a) => v1.privacyDelete(a, 'u1'), 'POST', '/v1/admin/privacy/customers/u1/delete'],
+  ['adminReviews', (a) => v1.adminReviews(a), 'GET', '/v1/admin/reviews'],
+  ['setReviewHidden', (a) => v1.setReviewHidden(a, 'b1', true), 'PUT', '/v1/admin/reviews/b1', { hidden: true }],
+];
+
+const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);
+const BOOKING = {
+  id: 'b1',
+  number: 'U',
+  service_code: 's',
+  status: 0,
+  visit_date: 'd',
+  start_hour: 9,
+  created_at: 'c',
+};
+
+describe.each([
+  ['customer', customer],
+  ['console', consoleRows],
+] as const)('%s calls', (_app, rows) => {
+  // One object per row: a row without a body must not make jest pass `done` as the fifth argument.
+  it.each(rows.map((row) => ({ name: row[0], row })))('$name', async ({ row: [name, run, method, path, body] }) => {
+    const { api, calls } = fakeApi(() => ({
+      body: PAGED.has(name) ? [] : name === 'getBooking' ? BOOKING : {},
+    }));
+    await run(api);
+    expect(calls).toHaveLength(1);
+    const c = calls[0];
+    expect(`${c?.method} ${c?.path}${c?.query}`).toBe(`${method} ${path}`);
+    expect(c?.body).toEqual(body);
+  });
+});
+
+it('uploads a photo through the shared upload', async () => {
+  const { api, calls } = fakeApi(() => ({ body: { url: 'u' } }));
+  await expect(v1.uploadPhoto(api, new Blob(['x']))).resolves.toBe('u');
+  expect(calls[0]?.path).toBe('/v1/uploads');
+});

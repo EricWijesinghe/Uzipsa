@@ -1,7 +1,16 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
-import { createApi, isApiError, secureKeyStore, Session, unwrap, useApi } from '@uzipsa/api';
+import {
+  createApi,
+  isApiError,
+  listContent,
+  secureKeyStore,
+  Session,
+  unwrap,
+  useApi,
+  type ContentItem,
+} from '@uzipsa/api';
 import {
   DEFAULT_SERVICE_GROUPS,
   knownServicesOnly,
@@ -52,15 +61,7 @@ export function useServiceGroups() {
   });
 }
 
-export interface ContentItem {
-  id: string;
-  kind: string;
-  link?: string | null;
-  image_url?: string | null;
-  title: Record<string, string> | string;
-  body?: { text?: Record<string, string> | string; link?: unknown; card?: { label?: unknown; value?: unknown } };
-  created_at?: string;
-}
+export type { ContentItem };
 
 const PICK_PREFIX = 'service/';
 
@@ -85,7 +86,6 @@ export function useContent(kind: 'banner' | 'notice' | 'news' | 'tip') {
   const api = useApi();
   return useQuery({
     queryKey: ['content', kind],
-    // The spec does not list /v1/content's `kind` parameter yet (spec gap, plan §4.1): typed loosely until it does.
-    queryFn: () => unwrap<ContentItem[]>(api.client.GET('/v1/content', { params: { query: { kind } as never } })),
+    queryFn: () => listContent(api, kind),
   });
 }

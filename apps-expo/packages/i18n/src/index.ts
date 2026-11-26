@@ -69,6 +69,26 @@ export function labels(t: T, lang: Lang) {
       return m === 0 ? t('durH', { h }) : t('durHM', { h, m });
     },
     won: (amount: number) => formatWon(amount, lang),
+    /**
+     * Sentence of a chat system message `{code, params}`. A code this build does not know (a newer server) reads as a
+     * generic notice, never the raw code.
+     */
+    system: (code: string, params: Record<string, unknown> = {}) => {
+      const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+      if (code === 'deposit_paid') return t('sys_deposit_paid', { amount: formatWon(num(params.amount), lang) });
+      if (code === 'status_changed') {
+        const s = num(params.status);
+        const key = s < 0 ? 'v1StCancelled' : s === 0 ? 'v1StConsult' : s >= 3 ? 'v1StDone' : 'v1StPaid';
+        return t('sys_status_changed', { status: t(key) });
+      }
+      if (code === 'rescheduled') return t('sys_rescheduled', { date: String(params.visit_date ?? '') });
+      const key = `sys_${code}`;
+      if (!has(key)) return t('sysUnknown');
+      const flat = Object.fromEntries(
+        Object.entries(params).map(([k, v]) => [k, typeof v === 'number' ? v : String(v)]),
+      );
+      return t(key, flat);
+    },
     /** Message for a failed call: `err_<code>` when the copy has one, else a network or generic line. */
     error: (e: unknown) => {
       const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;

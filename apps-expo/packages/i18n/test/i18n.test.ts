@@ -43,6 +43,23 @@ describe('labels', () => {
     expect(l.error({ code: 'no_such_code' })).toBe(ko.errorGeneric);
     expect(l.error(new Error('x'))).toBe(ko.errorGeneric);
   });
+  it('spells chat system messages, including the V1 expiry codes, and never shows a raw code', () => {
+    expect(l.system('deposit_paid', { amount: 80000 })).toBe('80,000원이 결제됐어요. 예약이 확정됐어요.');
+    expect(l.system('pay_request_expired', { hours: 48 })).toBe(ko.sys_pay_request_expired);
+    expect(l.system('request_expired')).toBe(ko.sys_request_expired);
+    expect(l.system('status_changed', { status: 3 })).toBe("예약 상태가 '서비스 완료'(으)로 바뀌었어요");
+    expect(l.system('status_changed', { status: -1 })).toContain('취소');
+    expect(l.system('status_changed', { status: 0 })).toContain('상담 중');
+    expect(l.system('status_changed', { status: 2 })).toContain('결제 완료');
+    expect(l.system('rescheduled', { visit_date: '2026-12-01' })).toContain('2026-12-01');
+    expect(l.system('consultation_received', { x: true })).toBe(ko.sys_consultation_received);
+    expect(l.system('brand_new_code')).toBe(ko.sysUnknown);
+  });
+  it('has copy for the V1 error codes', () => {
+    for (const code of ['too_many_open_requests', 'fee_changed', 'quote_not_sent', 'payment_pending', 'bad_response']) {
+      expect(l.error({ code })).not.toBe(ko.errorGeneric);
+    }
+  });
   it('formats won per language', () => {
     expect(formatWon(45000, 'ko')).toBe('45,000원');
     expect(formatWon(45000, 'en')).toBe('₩45,000');

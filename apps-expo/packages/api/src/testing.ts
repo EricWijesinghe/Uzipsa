@@ -9,7 +9,7 @@ export interface FakeCall {
   headers: Headers;
 }
 
-type Route = (call: FakeCall) => { status?: number; body?: unknown } | undefined;
+type Route = (call: FakeCall) => { status?: number; body?: unknown; headers?: Record<string, string> } | undefined;
 
 /**
  * An API over a fake server for screen tests: `route` answers each call (undefined -> 404), every call is recorded.
@@ -20,7 +20,8 @@ export function fakeApi(route: Route, namespace: 'customer' | 'console' = 'custo
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(input, init);
     const url = new URL(req.url);
-    const text = await req.text();
+    const json = req.headers.get('Content-Type')?.startsWith('application/json');
+    const text = json ? await req.text() : '';
     const call = {
       method: req.method,
       path: url.pathname,
@@ -32,7 +33,7 @@ export function fakeApi(route: Route, namespace: 'customer' | 'console' = 'custo
     const answer = route(call) ?? { status: 404, body: { error: { code: 'not_found' } } };
     return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
       status: answer.status ?? 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...answer.headers },
     });
   }) as typeof globalThis.fetch;
   const store = memoryKeyStore();

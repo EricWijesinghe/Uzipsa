@@ -1,0 +1,220 @@
+// Customer app calls for Version 1 (expo-port 01 §5). Paths are the server's; bodies follow the V1 contract (§5.3).
+// Not here on purpose: pay-now checkout, saved cards (`/bookings/{id}/deposit`), points, referral, rescheduling,
+// cash receipts, social sign-in (00-plan §11 "Not ported in V1").
+
+import { consultBody, type ConsultDraft, type Coupon, type Service, type ServiceGroup } from '@uzipsa/domain';
+
+import type { Api } from './client';
+import { isApiError } from './errors';
+import { call, page, type UploadFile, upload } from './http';
+import {
+  bookingSchema,
+  cancelPreviewSchema,
+  checkoutIntentSchema,
+  checkoutResultSchema,
+  couponResultSchema,
+  type Address,
+  type AddressInput,
+  type Booking,
+  type ChatMessage,
+  type ChatThread,
+  type CheckoutIntent,
+  type CheckoutResult,
+  type Consents,
+  type ContentItem,
+  type Json,
+  type Me,
+  type Slot,
+} from './v1';
+
+const id = encodeURIComponent;
+
+// ---- account ----
+export const getMe = (api: Api) => call<Me>(api, 'GET', '/v1/me');
+export const updateMe = (api: Api, patch: { name: string } | { email: string } | { locale: string }) =>
+  call(api, 'PATCH', '/v1/me', { body: patch });
+export const deleteMe = (api: Api) => call(api, 'DELETE', '/v1/me');
+export const getConsents = (api: Api) => call<Consents>(api, 'GET', '/v1/me/consents');
+export const putConsents = (api: Api, items: { kind: string; granted: boolean; version: string }[]) =>
+  call<Consents>(api, 'PUT', '/v1/me/consents', { body: { items } });
+export const exportMe = (api: Api) => call<Json>(api, 'GET', '/v1/me/export');
+export const getFeatures = (api: Api) => call<Json>(api, 'GET', '/v1/features');
+
+export const listAddresses = (api: Api) => call<Address[]>(api, 'GET', '/v1/me/addresses');
+export const createAddress = (api: Api, a: AddressInput) => call<Address>(api, 'POST', '/v1/me/addresses', { body: a });
+export const updateAddress = (api: Api, addressId: string, a: AddressInput) =>
+  call<Address>(api, 'PUT', `/v1/me/addresses/${id(addressId)}`, { body: a });
+export const deleteAddress = (api: Api, addressId: string) => call(api, 'DELETE', `/v1/me/addresses/${id(addressId)}`);
+/** 503 when the server has no address-search key: the form then takes typed input. */
+export const searchAddress = (api: Api, q: string, pageNo = 1) =>
+  call<{ results: Json[] }>(api, 'GET', '/v1/address/search', { query: { q, page: pageNo } });
+
+export const listCoupons = (api: Api) => call<Coupon[]>(api, 'GET', '/v1/me/coupons');
+
+export const listNotifications = (api: Api, cursor?: string | null) =>
+  page<Json>(api, '/v1/me/notifications', { cursor });
+export const markNotificationsRead = (api: Api) => call(api, 'POST', '/v1/me/notifications/read');
+
+/** The native FCM/APNs token (not an Expo push token: the server sends through FCM directly). */
+export const registerPushToken = (api: Api, token: string, platform: 'ios' | 'android') =>
+  call(api, 'POST', '/v1/me/push-token', { body: { token, platform } });
+export const deletePushToken = (api: Api, token: string) =>
+  call(api, 'DELETE', '/v1/me/push-token', { body: { token } });
+
+// ---- catalogue ----
+export const listServices = (api: Api) => call<Service[]>(api, 'GET', '/v1/services');
+export const listServiceGroups = (api: Api) => call<{ groups: ServiceGroup[] }>(api, 'GET', '/v1/service-groups');
+export const getSlots = (api: Api, date: string, quote: boolean) =>
+  call<Slot[]>(api, 'GET', '/v1/slots', { query: { date, quote } });
+export const estimateQuote = (api: Api, answers: Json) =>
+  call<Json>(api, 'POST', '/v1/quote/estimate', { body: answers });
+
+// ---- bookings ----
+export const listBookings = (api: Api, cursor?: string | null) =>
+  page<Booking>(api, '/v1/bookings', { cursor }, bookingSchema);
+export const getBooking = (api: Api, bookingId: string) =>
+  call(api, 'GET', `/v1/bookings/${id(bookingId)}`, { schema: bookingSchema });
+
+/**
+ * 상담 신청: status 0 with the shown estimate, a chat thread and `consultation_received`. 409 `too_many_open_requests`
+ * (three open), `slot_full`, `studio_too_large`, `date_out_of_range`.
+ */
+export const requestConsultation = (api: Api, draft: ConsultDraft) =>
+  call(api, 'POST', '/v1/bookings', { body: consultBody(draft), idempotent: true, schema: bookingSchema });
+
+/** Puts a coupon on the sent price (null removes it). 409 `quote_not_sent`, `already_confirmed`. Due 0 confirms. */
+export const applyCoupon = (api: Api, bookingId: string, couponId: string | null) =>
+  call(api, 'POST', `/v1/bookings/${id(bookingId)}/coupon`, {
+    body: { coupon_id: couponId },
+    schema: couponResultSchema,
+  });
+
+export const cancelPreview = (api: Api, bookingId: string) =>
+  call(api, 'GET', `/v1/bookings/${id(bookingId)}/cancel-preview`, { schema: cancelPreviewSchema });
+/** Refunds automatically per policy. 409 `fee_changed`: preview again. */
+export const cancelBooking = (api: Api, bookingId: string, acceptedFee: number, reason?: string) =>
+  call(api, 'POST', `/v1/bookings/${id(bookingId)}/cancel`, {
+    body: { accepted_fee: acceptedFee, ...(reason ? { reason } : {}) },
+    idempotent: true,
+  });
+export const saveNotes = (api: Api, bookingId: string, notes: { entry: string; parking: string; other: string }) =>
+  call(api, 'PUT', `/v1/bookings/${id(bookingId)}/notes`, { body: notes });
+/** 409 `not_completed`. Photos are `upload()` URLs (up to 5). */
+export const submitReview = (api: Api, bookingId: string, review: { rating: number; body: string; photos: string[] }) =>
+  call(api, 'POST', `/v1/bookings/${id(bookingId)}/review`, { body: review, idempotent: true });
+export const reportReview = (api: Api, bookingId: string, reason: string, note: string) =>
+  call(api, 'POST', `/v1/reviews/${id(bookingId)}/report`, { body: { reason, note } });
+
+// ---- payment (Toss Payments only) ----
+export const paymentMethods = (api: Api) =>
+  call<{ code: string; flow: 'billing' | 'checkout'; gateway: string }[]>(api, 'GET', '/v1/payments/methods', {
+    query: { gateways: 'tosspayments' },
+  });
+
+export interface PayStart {
+  booking_id: string;
+  method: string;
+  /** Amount due after the coupon (`applyCoupon` answer `deposit`); a mismatch is 409 `price_changed`. */
+  expected_deposit: number;
+  expected_final_price: number;
+  expected_quote_message_id: string;
+}
+
+/** Opens a checkout for the full amount due. The answer holds the Toss client key for the hosted page. */
+export const startCheckout = (api: Api, p: PayStart) =>
+  call(api, 'POST', '/v1/checkouts', {
+    body: { kind: 'deposit', ...p },
+    idempotent: true,
+    schema: checkoutIntentSchema,
+  });
+
+/** 409 `payment_pending`: ask again; `slot_full` after payment shows as paid but slot taken. */
+export const confirmCheckout = (api: Api, checkoutId: string, paymentId: string) =>
+  call(api, 'POST', `/v1/checkouts/${id(checkoutId)}/confirm`, {
+    body: { payment_id: paymentId },
+    idempotent: true,
+    schema: checkoutResultSchema,
+  });
+
+const CONFIRM_BACKOFF_MS = [1_000, 2_000, 4_000];
+const retryable = (e: unknown) =>
+  isApiError(e) &&
+  (e.status === 0 || e.status >= 500 || e.code === 'payment_pending' || e.code === 'idempotency_in_progress');
+
+/**
+ * Confirms with retries after 1, 2 and 4 s while the answer is missing or pending. `pending` means: keep the
+ * payment as pending (never offer 결제하기 again) and poll later. Other errors are final and thrown.
+ */
+export async function confirmWithRetry(
+  api: Api,
+  checkoutId: string,
+  paymentId: string,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<CheckoutResult | { status: 'pending' }> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await confirmCheckout(api, checkoutId, paymentId);
+    } catch (e) {
+      const wait = CONFIRM_BACKOFF_MS[attempt];
+      if (!retryable(e)) throw e;
+      if (wait === undefined) return { status: 'pending' };
+      await sleep(wait);
+    }
+  }
+}
+
+export const awaitingDeposits = (api: Api) =>
+  call<Json[]>(api, 'GET', '/v1/checkouts', { query: { status: 'awaiting_deposit' } });
+
+/**
+ * Address of the server's hosted Toss page for a WebView. The page confirms with Toss and ends on `/pay/done.html`
+ * (a `code` parameter there means failed or cancelled). `app` is the return scheme for card apps, e.g. `uzipsapay://`.
+ */
+export function tossPayUrl(
+  api: Api,
+  c: CheckoutIntent,
+  opts: { name?: string; phone?: string; back?: string; app?: string } = {},
+): string {
+  const q = new URLSearchParams({
+    checkout: c.id,
+    channel: c.channel_key,
+    amount: String(c.amount),
+    method: c.method,
+    name: opts.name ?? c.order_name,
+  });
+  for (const k of ['phone', 'back', 'app'] as const) if (opts[k]) q.set(k, opts[k]);
+  return `${api.baseUrl}/pay/toss.html?${q.toString()}`;
+}
+
+// ---- chat ----
+export const listThreads = (api: Api, cursor?: string | null) => page<ChatThread>(api, '/v1/chat/threads', { cursor });
+export const createThread = (api: Api, topic: string, bookingId?: string) =>
+  call<ChatThread>(api, 'POST', '/v1/chat/threads', {
+    body: { topic, ...(bookingId ? { booking_id: bookingId } : {}) },
+  });
+/** Oldest first; `before` (a message's created_at) loads the page above. */
+export const listMessages = (api: Api, threadId: string, before?: string, limit = 50) =>
+  call<ChatMessage[]>(api, 'GET', `/v1/chat/threads/${id(threadId)}/messages`, { query: { limit, before } });
+export const sendText = (api: Api, threadId: string, text: string) =>
+  call<ChatMessage>(api, 'POST', `/v1/chat/threads/${id(threadId)}/messages`, { body: { kind: 'text', text } });
+export const sendPhoto = (api: Api, threadId: string, url: string) =>
+  call<ChatMessage>(api, 'POST', `/v1/chat/threads/${id(threadId)}/messages`, { body: { kind: 'photo', url } });
+export const markThreadRead = (api: Api, threadId: string) =>
+  call(api, 'POST', `/v1/chat/threads/${id(threadId)}/read`);
+
+// ---- public, config, telemetry ----
+export const getBrand = (api: Api) => call<Json>(api, 'GET', '/v1/brand');
+export const getConfig = (api: Api) => call<Json>(api, 'GET', '/v1/config');
+export const listContent = (api: Api, kind: 'banner' | 'notice' | 'news' | 'tip' | 'faq' | 'legal') =>
+  call<ContentItem[]>(api, 'GET', '/v1/content', { query: { kind } });
+export const cancellationPolicy = (api: Api) => call<Json>(api, 'GET', '/v1/policy/cancellation');
+export const publicReviews = (api: Api) => call<Json[]>(api, 'GET', '/v1/public/reviews');
+export const publicProof = (api: Api) => call<Json>(api, 'GET', '/v1/public/proof');
+
+/** Error report for the global handler and the error boundary; the caller ignores a failure of the report itself. */
+export const reportClientError = (
+  api: Api,
+  report: { message: string; stack?: string; app: string; version?: string },
+) => call(api, 'POST', '/v1/client-errors', { body: report });
+
+export const uploadPhoto = (api: Api, file: UploadFile, name?: string) => upload(api, file, name);
