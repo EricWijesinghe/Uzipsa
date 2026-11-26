@@ -9,7 +9,7 @@ import { pickFile, saveBlob } from '../src/files';
 import { localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/audit';
-import { bookingActions, paymentLine } from '../src/screens/booking-detail';
+import { bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
 import { customerLine, previewText, topicIcon } from '../src/screens/inbox';
@@ -156,6 +156,29 @@ describe('schedule', () => {
     expect(paymentLine(t, l.won, { amount: 1, state: 'partially_refunded' })).toContain(t('cPartRefunded'));
     expect(paymentLine(t, l.won, { amount: 1, state: 'failed' })).toContain(t('cFailed'));
     expect(paymentLine(t, l.won, { amount: 1, state: 'odd' })).toContain('odd');
+    expect(paymentLine(t, l.won, { kind: 'deposit', amount: 45000, status: 'refunded' })).toContain(t('cRefunded'));
+  });
+
+  it('caps a refund at what was paid and never turns unreadable text into a full refund', () => {
+    const payments = [
+      { kind: 'deposit', amount: 60000, status: 'partially_refunded', refunded: 10000 },
+      { kind: 'tip', amount: 5000, status: 'paid' },
+      { kind: 'deposit', amount: 30000, status: 'failed' },
+      { kind: 'balance', amount: 20000, state: 'paid' },
+    ];
+    expect(refundable(payments)).toBe(70000);
+    expect(refundable()).toBe(0);
+    // Empty is the only way to send null (the server's full refund).
+    expect(refundInput('', 70000)).toEqual({ amount: null });
+    expect(refundInput('   ', 70000)).toEqual({ amount: null });
+    expect(refundInput('30,000', 70000)).toEqual({ amount: 30000 });
+    expect(refundInput('0', 70000)).toEqual({ amount: 0 });
+    expect(refundInput('70000', 70000)).toEqual({ amount: 70000 });
+    for (const bad of ['30,000원', '3만', '1.5', '5 000', '-5000', 'abc']) {
+      expect(refundInput(bad, 70000)).toEqual({ error: 'invalid' });
+    }
+    expect(refundInput('70001', 70000)).toEqual({ error: 'over' });
+    expect(refundInput('1', 0)).toEqual({ error: 'over' });
   });
 });
 

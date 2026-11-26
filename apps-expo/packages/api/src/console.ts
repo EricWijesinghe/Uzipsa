@@ -77,8 +77,9 @@ export const adminBookingQuotes = (api: Api, bookingId: string) =>
   call<Json[]>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/quotes`);
 
 /**
- * 결제 요청: price, visit day and hour (7–20), note. 409 `quote_override_required` when the price is far from the
- * estimate: an admin confirms and sends again with `override`; a consultant cannot. A full slot is refused.
+ * 결제 요청: price, visit day and hour (within the owner's visit hours), note. 409 `quote_override_required` when the
+ * price is far from the estimate: an admin confirms and sends again with `override`; a consultant cannot. A full slot
+ * is refused.
  */
 export const sendPaymentRequest = (api: Api, bookingId: string, input: PaymentRequestInput, override = false) =>
   call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/send-quote`, { body: sendQuoteBody(input, override) });
@@ -87,7 +88,7 @@ export const resendPaymentRequest = (api: Api, bookingId: string) =>
 /** 완료 처리 (paid, no partner). */
 export const completeBooking = (api: Api, bookingId: string) =>
   call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/status`, { body: { status: 3 } });
-/** 취소 · 환불: null refunds per policy. */
+/** 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). */
 export const adminCancelBooking = (api: Api, bookingId: string, refundAmount: number | null) =>
   call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/cancel`, {
     body: { refund_amount: refundAmount },

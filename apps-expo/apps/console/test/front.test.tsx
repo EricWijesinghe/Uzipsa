@@ -120,6 +120,8 @@ const inboxRoutes = () => ({
   'GET /v1/admin/threads/t1/messages': messages,
   'POST /v1/admin/threads/t1/read': {},
   'GET /v1/admin/bookings/b1': detail(),
+  // The owner's visit hours (business settings) reach the console through the public config document.
+  'GET /v1/config': { booking: { payment_request_hours: 48, visit_hour_start: 8, visit_hour_end: 18 } },
   'POST /v1/admin/threads/t1/messages': (c: FakeCall) => ({
     body: { id: 'm9', thread_id: 't1', sender: 'staff', kind: 'text', body: c.body, created_at: now },
   }),
@@ -171,8 +173,13 @@ describe('상담함', () => {
     await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
     await fireEvent.press(await screen.findByRole('button', { name: t('cPayRequestAgain') }));
 
+    expect(await screen.findByText('rooms')).toBeTruthy();
     expect(screen.getAllByText(t('cPayRequestTitle')).length).toBeGreaterThan(0);
-    expect(screen.getByText('rooms')).toBeTruthy();
+    // Hour chips follow the owner's 8–18, not a fixed 7–20.
+    expect(screen.queryByRole('button', { name: '오전 7시' })).toBeNull();
+    expect(screen.getByRole('button', { name: '오전 8시' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '오후 6시' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '오후 7시' })).toBeNull();
     expect(screen.queryByText(t('cProQuotes'))).toBeNull();
     await fireEvent.changeText(screen.getByLabelText(t('cFinalPrice')), '');
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
@@ -215,7 +222,7 @@ describe('상담함', () => {
     );
     await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
     await fireEvent.press(await screen.findByRole('button', { name: t('cSendQuote') }));
-    await fireEvent.press(screen.getByRole('button', { name: dateLabel(soon, 'ko') }));
+    await fireEvent.press(await screen.findByRole('button', { name: dateLabel(soon, 'ko') }));
     await fireEvent.press(screen.getByLabelText(dateLabel(soon, 'ko')));
     expect(screen.queryByLabelText(dateLabel(soon, 'ko'))).toBeNull();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
@@ -302,8 +309,21 @@ describe('예약 일정', () => {
     expect(sent(calls, 'POST /v1/admin/bookings/b2/status')[0]?.body).toEqual({ status: 3 });
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCancelRefund') }));
+    expect(screen.getByText(t('cRefundEmptyFull', { amount: '60,000원' }))).toBeTruthy();
+    expect(screen.getByText(t('cCancelRefundAsk', { amount: '60,000원' }))).toBeTruthy();
+    const confirm = () => screen.getAllByRole('button', { name: t('cCancelRefund') }).at(-1)!;
+    // Text that does not parse, or more than was paid, blocks the confirm instead of becoming a full refund.
+    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '3만');
+    expect(screen.getByText(t('cRefundInvalid'))).toBeTruthy();
+    expect(confirm().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(confirm());
+    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '60001');
+    expect(screen.getByText(t('cRefundOver', { amount: '60,000원' }))).toBeTruthy();
+    await fireEvent.press(confirm());
+    expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(0);
     await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '10000');
-    await fireEvent.press(screen.getAllByRole('button', { name: t('cCancelRefund') }).at(-1)!);
+    expect(screen.getByText(t('cCancelRefundAsk', { amount: '10,000원' }))).toBeTruthy();
+    await fireEvent.press(confirm());
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(1));
     const cancel = sent(calls, 'POST /v1/admin/bookings/b2/cancel')[0];
     expect(cancel?.body).toEqual({ refund_amount: 10000 });

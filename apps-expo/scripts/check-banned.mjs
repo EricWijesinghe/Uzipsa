@@ -51,6 +51,25 @@ for (const top of ['apps', 'packages']) {
     });
   }
 }
+// Copy the apps show: a locale value whose key is written as a string literal in the app code. V1 pays the full amount
+// through Toss only, so no copy in use may name another gateway or a deposit.
+const V1_COPY = /PortOne|포트원|예약금/i;
+let source = '';
+for (const top of ['apps', 'packages']) {
+  for (const path of files(join(root, top))) {
+    const rel = relative(root, path).replace(/\\/g, '/');
+    if (/\.tsx?$/.test(path) && !rel.includes('/locales/') && !rel.includes('/gen/'))
+      source += readFileSync(path, 'utf8');
+  }
+}
+for (const lang of ['ko', 'en']) {
+  const copy = JSON.parse(readFileSync(join(root, 'packages', 'i18n', 'src', 'locales', `${lang}.json`), 'utf8'));
+  for (const [key, value] of Object.entries(copy)) {
+    const used = source.includes(`'${key}'`) || source.includes(`"${key}"`);
+    if (used && V1_COPY.test(value)) problems.push(`locales/${lang}.json ${key}: out-of-scope payment wording`);
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

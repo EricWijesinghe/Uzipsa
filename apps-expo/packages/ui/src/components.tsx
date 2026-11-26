@@ -172,6 +172,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  confirmDisabled = false,
   children,
 }: {
   visible: boolean;
@@ -182,6 +183,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
+  /** Keeps the confirm button off while the dialog's own fields are invalid. */
+  confirmDisabled?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -198,7 +201,7 @@ export function ConfirmDialog({
           <View style={s.dialogActions}>
             <TextButton label={cancelLabel} onPress={onCancel} color={light.inkSoft} disabled={busy} />
             <View style={s.grow}>
-              <PrimaryButton label={confirmLabel} onPress={onConfirm} busy={busy} />
+              <PrimaryButton label={confirmLabel} onPress={onConfirm} busy={busy} disabled={confirmDisabled} />
             </View>
           </View>
         </View>

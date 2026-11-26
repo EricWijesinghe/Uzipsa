@@ -20,7 +20,7 @@ import {
   type Json,
   type PricingRule,
 } from '@uzipsa/api';
-import { hourLabel, VISIT_HOURS, type Pricing, type Service } from '@uzipsa/domain';
+import { hourLabel, visitHours, type Pricing, type Service } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
   ConfirmDialog,
@@ -310,7 +310,7 @@ function CapacityForm({ rows }: { rows: [number, number | null][] }) {
   const api = useApi();
   const { run, busy } = useRun();
   // An empty answer means every hour is unlimited: offer the visit hours to set limits on.
-  const start = rows.length > 0 ? rows : VISIT_HOURS.map((h) => [h, null] as [number, null]);
+  const start = rows.length > 0 ? rows : visitHours().map((h) => [h, null] as [number, null]);
   const [texts, setTexts] = useState<Record<number, string>>(() =>
     Object.fromEntries(start.map(([h, c]) => [h, str(c)])),
   );

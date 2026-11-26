@@ -1,10 +1,11 @@
-// 결제 요청 (k04): the customer's answers and the automatic estimate, visit day (today .. +180) and hour (7–20),
+// 결제 요청 (k04): the customer's answers and the automatic estimate, visit day (today .. +180) and hour (the owner's
+// visit hours from GET /v1/config, 7–20 by default),
 // final price and a note of up to 300 characters. A price far from the estimate needs an admin's second confirm.
 
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { isApiError, sendPaymentRequest, useApi, useSession, type AdminBookingDetail } from '@uzipsa/api';
+import { getConfig, isApiError, sendPaymentRequest, useApi, useSession, type AdminBookingDetail } from '@uzipsa/api';
 import {
   addDays,
   dateLabel,
@@ -15,13 +16,15 @@ import {
   shiftMonth,
   PAY_REQUEST_MAX_DAYS,
   PAY_REQUEST_NOTE_MAX,
-  VISIT_HOURS,
+  visitHours,
+  visitHoursFrom,
   type PaymentRequestInput,
+  type VisitHours,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { ConfirmDialog, FilterChips, InfoRow, MonthCalendar, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
-import { LabeledField, str, toInt, useRun } from '../kit';
+import { LabeledField, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
 
 /** "1.8": how many times the estimate the price is, for the admin's confirm. */
@@ -36,13 +39,25 @@ export const factLines = (o: unknown): [string, string][] =>
       ])
     : [];
 
-export function PaymentRequestDialog({ detail, onClose }: { detail: AdminBookingDetail; onClose: () => void }) {
+interface DialogProps {
+  detail: AdminBookingDetail;
+  onClose: () => void;
+}
+
+/** Waits for the owner's visit hours (public config, readable by consultants too); defaults if it cannot be read. */
+export function PaymentRequestDialog(props: DialogProps) {
+  const config = useAdmin(['publicConfig'], getConfig);
+  if (config.isPending) return null;
+  return <RequestForm {...props} hours={visitHoursFrom(config.data?.booking)} />;
+}
+
+function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
   const { t, won, lang } = useT();
   const api = useApi();
   const { role } = useSession();
   const { run, busy } = useRun();
   const b = detail.booking;
-  const [form, setForm] = useState<PaymentRequestInput>(() => paymentRequestDefaults(b));
+  const [form, setForm] = useState<PaymentRequestInput>(() => paymentRequestDefaults(b, undefined, hours));
   const [priceText, setPriceText] = useState(form.final_price == null ? '' : String(form.final_price));
   const [picking, setPicking] = useState(false);
   const [month, setMonth] = useState(() => ({
@@ -54,7 +69,7 @@ export function PaymentRequestDialog({ detail, onClose }: { detail: AdminBooking
   const today = seoulDate();
   const last = addDays(today, PAY_REQUEST_MAX_DAYS);
   const input = { ...form, final_price: toInt(priceText) };
-  const errors = paymentRequestErrors(input);
+  const errors = paymentRequestErrors(input, undefined, hours);
 
   const send = async (override: boolean) => {
     setTried(true);
@@ -135,7 +150,7 @@ export function PaymentRequestDialog({ detail, onClose }: { detail: AdminBooking
             {t('quoteVisit')}
           </Txt>
           <FilterChips
-            options={VISIT_HOURS.map((h) => ({ key: String(h), label: hourLabel(h, lang) }))}
+            options={visitHours(hours).map((h) => ({ key: String(h), label: hourLabel(h, lang) }))}
             value={String(form.start_hour)}
             onChange={(h) => setForm({ ...form, start_hour: Number(h) })}
           />

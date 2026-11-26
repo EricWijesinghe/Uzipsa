@@ -1,13 +1,12 @@
-// 운영 규칙: owner-editable limits, one group at a time. V1's booking rules are listed first: the 48-hour pay
-// deadline and the 7–20 visit hours are fixed on the server; the number of open requests is set here.
+// 운영 규칙: owner-editable limits, one group at a time. V1's booking rules (time to pay after a payment request, the
+// visit hours a payment request may name, open requests per customer) are business settings edited here.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getSettings, putSettings, useApi, type Json, type SettingsGroup } from '@uzipsa/api';
-import { FIRST_VISIT_HOUR, LAST_VISIT_HOUR, PAY_REQUEST_HOURS } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
-import { FilterChips, InfoRow, PrimaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
 
@@ -18,8 +17,8 @@ export const RULE_GROUPS: { key: SettingsGroup; label: MessageKey }[] = [
   { key: 'ops', label: 'rulesGroupOps' },
 ];
 
-/** Keys that belong to features Uzipsa does not have. */
-const HIDDEN_KEYS = new Set(['ai_chat_retention_days', 'training_gate_enabled', 'points_adjust_max']);
+/** Keys that belong to features Uzipsa does not have; V1 is consultation-first only, so that switch stays on. */
+const HIDDEN_KEYS = new Set(['ai_chat_retention_days', 'training_gate_enabled', 'points_adjust_max', 'consult_first']);
 
 export interface RuleItem {
   key: string;
@@ -66,20 +65,11 @@ export function ruleChanges(items: RuleItem[], edits: Record<string, string | bo
 }
 
 export default function RulesScreen() {
-  const { t, lang } = useT();
+  const { t } = useT();
   const [group, setGroup] = useState<SettingsGroup>('business');
   const settings = useAdmin(['settings', group], (api) => getSettings(api, group));
-  const hour = (h: number) =>
-    new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', timeZone: 'UTC' }).format(
-      Date.UTC(2000, 0, 1, h),
-    );
   return (
     <Screen>
-      <Card title={t('rulesV1Title')}>
-        <InfoRow label={t('rulesV1PayHours')} value={t('rulesV1Hours', { n: PAY_REQUEST_HOURS })} />
-        <InfoRow label={t('rulesV1VisitHours')} value={`${hour(FIRST_VISIT_HOUR)} – ${hour(LAST_VISIT_HOUR)}`} />
-        <Muted>{t('rulesV1Fixed')}</Muted>
-      </Card>
       <Muted>{t('rulesIntro')}</Muted>
       <FilterChips
         options={RULE_GROUPS.map((g) => ({ key: g.key, label: t(g.label) }))}

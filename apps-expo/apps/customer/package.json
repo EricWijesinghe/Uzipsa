@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "build": "expo export --platform web --output-dir dist"
+    "build": "expo export --platform web --output-dir dist && node ../../scripts/check-web-shell.mjs customer"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.17",

@@ -20,10 +20,11 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Unreadable storage leaves the console signed out, which is where the login page starts anyway.
+    // Unreadable storage leaves the console signed out for now, but the stored session is never wiped for it: a
+    // passing storage or WebCrypto error must not sign staff out of the session kept across the bundle swap (B4).
     api.session
       .restore()
-      .catch(() => api.session.clear())
+      .catch(() => undefined)
       .finally(() => setReady(true));
     let subject = api.session.snapshot().subject;
     const follow = () => (api.session.snapshot().signedIn ? realtime.connect() : realtime.disconnect());

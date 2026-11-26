@@ -1,14 +1,14 @@
 // 예약 상세 (k07): facts, payments, visit notes, and in V1 only two status actions: 완료 처리 (paid, no partner) and
-// 취소 · 환불 (status 0..2, optional refund amount, idempotent). Done or cancelled bookings get no action block.
+// 취소 · 환불 (status 0..2, idempotent; an empty refund box refunds everything paid, a typed amount at most that). Done or cancelled bookings get no action block.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { adminBooking, adminCancelBooking, completeBooking, useApi, type Booking } from '@uzipsa/api';
+import { adminBooking, adminCancelBooking, completeBooking, useApi, type Booking, type Json } from '@uzipsa/api';
 import { dateLabel, hourLabel, v1Stage, STAGE_KEYS } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { ConfirmDialog, InfoRow, SecondaryButton, StatusPill, TextButton, Txt, space } from '@uzipsa/ui';
+import { ConfirmDialog, InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
 import { customerLine } from './inbox';
@@ -23,20 +23,47 @@ export function bookingActions(b: Pick<Booking, 'status' | 'pro_id'>): BookingAc
   return out;
 }
 
+/** A payment's state: the server sends `status`; `state` is the older name. */
+const paymentState = (p: Record<string, unknown>) => p.status ?? p.state;
+
 /** Payment line: "결제 · 45,000원 · 환불됨". */
 export function paymentLine(t: T, won: (n: number) => string, p: Record<string, unknown>): string {
   const kind = p.kind === 'balance' ? t('balance') : t('deposit');
+  const st = paymentState(p);
   const state =
-    p.state === 'refunded'
+    st === 'refunded'
       ? t('cRefunded')
-      : p.state === 'partially_refunded'
+      : st === 'partially_refunded'
         ? t('cPartRefunded')
-        : p.state === 'failed'
+        : st === 'failed'
           ? t('cFailed')
-          : p.state === 'paid'
+          : st === 'paid'
             ? t('quotePaid')
-            : str(p.state);
+            : str(st);
   return [kind, won(Number(p.amount ?? 0)), state].filter(Boolean).join(' · ');
+}
+
+/** Paid and not yet given back, tips aside: the most a cancel can refund (the server's own cap). */
+export function refundable(payments: readonly Json[] = []): number {
+  return payments.reduce<number>((sum, p) => {
+    const st = paymentState(p);
+    if ((st !== 'paid' && st !== 'partially_refunded') || p.kind === 'tip') return sum;
+    return sum + Number(p.amount ?? 0) - Number(p.refunded ?? 0);
+  }, 0);
+}
+
+export type RefundInput =
+  { amount: number | null; error?: undefined } | { amount?: undefined; error: 'invalid' | 'over' };
+
+/**
+ * The refund box. Empty sends null, which the server takes as a full refund of what was paid. Anything else must be a
+ * whole number from 0 to the paid amount: text that does not parse must never turn into null (a silent full refund).
+ */
+export function refundInput(text: string, paid: number): RefundInput {
+  if (text.trim() === '') return { amount: null };
+  const n = toInt(text);
+  if (n === null || n < 0) return { error: 'invalid' };
+  return n > paid ? { error: 'over' } : { amount: n };
 }
 
 export function BookingDetail({ id, onBack }: { id: string; onBack: () => void }) {
@@ -84,7 +111,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
         </Card>
       ) : null}
       {stage === 'consult' || stage === 'requested' ? <Muted>{t('cPayInChatHint')}</Muted> : null}
-      <Actions b={b} />
+      <Actions b={b} paid={refundable(d.payments)} />
       {b.thread_id ? (
         <TextButton
           label={t('cInbox')}
@@ -95,21 +122,22 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
   );
 }
 
-function Actions({ b }: { b: Booking }) {
-  const { t } = useT();
+function Actions({ b, paid }: { b: Booking; paid: number }) {
+  const { t, won } = useT();
   const api = useApi();
   const { run, busy } = useRun();
   const [ask, setAsk] = useState<BookingAction | null>(null);
   const [refund, setRefund] = useState('');
   const actions = bookingActions(b);
   if (actions.length === 0) return null;
+  const refundCheck = refundInput(refund, paid);
   const confirm = async () => {
     const ok =
       ask === 'complete'
         ? await run(() => completeBooking(api, b.id), { done: 'cDone' })
-        : await run(() => adminCancelBooking(api, b.id, refund.trim() === '' ? null : toInt(refund)), {
-            done: 'cDone',
-          });
+        : refundCheck.error
+          ? undefined
+          : await run(() => adminCancelBooking(api, b.id, refundCheck.amount), { done: 'cDone' });
     if (ok !== undefined) setAsk(null);
   };
   return (
@@ -125,7 +153,14 @@ function Actions({ b }: { b: Booking }) {
       <ConfirmDialog
         visible={ask !== null}
         title={t(ask === 'complete' ? 'cMarkDone' : 'cCancelRefund')}
-        body={ask === 'complete' ? t('cMarkDoneAsk') : undefined}
+        body={
+          ask === 'complete'
+            ? t('cMarkDoneAsk')
+            : refundCheck.error
+              ? undefined
+              : t('cCancelRefundAsk', { amount: won(refundCheck.amount ?? paid) })
+        }
+        confirmDisabled={ask === 'cancel' && !!refundCheck.error}
         confirmLabel={t(ask === 'complete' ? 'cMarkDone' : 'cCancelRefund')}
         cancelLabel={t('cancel')}
         busy={busy}
@@ -133,7 +168,20 @@ function Actions({ b }: { b: Booking }) {
         onConfirm={() => void confirm()}
       >
         {ask === 'cancel' ? (
-          <LabeledField label={t('cRefundAmount')} value={refund} onChangeText={setRefund} keyboardType="number-pad" />
+          <>
+            <LabeledField
+              label={t('cRefundAmount')}
+              value={refund}
+              onChangeText={setRefund}
+              keyboardType="number-pad"
+              hint={t('cRefundEmptyFull', { amount: won(paid) })}
+            />
+            {refundCheck.error ? (
+              <Txt color={light.danger}>
+                {refundCheck.error === 'over' ? t('cRefundOver', { amount: won(paid) }) : t('cRefundInvalid')}
+              </Txt>
+            ) : null}
+          </>
         ) : null}
       </ConfirmDialog>
     </Card>

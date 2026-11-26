@@ -337,6 +337,10 @@ describe('운영 규칙', () => {
           { key: 'max_open_quote_requests', type: 'int', value: 3, default: 3, min: 1, max: 1000, source: 'default' },
           { key: 'review_report_threshold', type: 'int', value: 3, min: 1, max: 50, tighten: 'up', source: 'db' },
           { key: 'ai_chat_retention_days', type: 'int', value: 180 },
+          { key: 'consult_first', type: 'bool', value: true },
+          { key: 'payment_request_hours', type: 'int', value: 48, min: 1, max: 720, source: 'default' },
+          { key: 'visit_hour_start', type: 'int', value: 8, min: 0, max: 23 },
+          { key: 'visit_hour_end', type: 'int', value: 18, min: 0, max: 23 },
           { key: 'reconcile_interval_secs', type: 'int', value: 60, read_only: true },
         ],
       },
@@ -350,9 +354,12 @@ describe('운영 규칙', () => {
       'PUT /v1/admin/settings/business': {},
       'PUT /v1/admin/settings/ops': {},
     });
-    expect(screen.getByText(t('rulesV1Hours', { n: 48 }))).toBeTruthy();
-    expect(screen.getByText('오전 7시 – 오후 8시')).toBeTruthy();
     const field = await screen.findByLabelText(t('ruleMaxOpenQuoteRequests'));
+    // V1's booking rules are owner settings shown with their live values, not fixed text; consult-first stays on.
+    expect(screen.getByLabelText(t('rulePaymentRequestHours')).props.value).toBe('48');
+    expect(screen.getByLabelText(t('ruleVisitHourStart')).props.value).toBe('8');
+    expect(screen.getByLabelText(t('ruleVisitHourEnd')).props.value).toBe('18');
+    expect(screen.queryByText(/consult_first/)).toBeNull();
     expect(screen.queryByText(/ai_chat/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
     expect(await screen.findByText(t('rulesNoChanges'))).toBeTruthy();
