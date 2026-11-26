@@ -251,7 +251,7 @@ async fn fetch_toss_day(s: &AppState, mid: Mid, from: DateTime<Utc>, until: Date
 
 /// Local records for the window on one gateway leg: checkouts of `checkout_gateway` with a provider payment id,
 /// plus payment rows of `providers` that no checkout covers. One entry per payment id. The gateway filter keeps
-/// rows from an older release on another gateway out of the Toss diff.
+/// rows from an older release on another gateway out of the Toss diff; sample data (`demo_rows`) never reached Toss.
 async fn local_payments(
     db: &PgPool,
     from: DateTime<Utc>,
@@ -261,7 +261,8 @@ async fn local_payments(
 ) -> ApiResult<Vec<LocalPayment>> {
     let checkouts: Vec<(String, bool, i64)> = sqlx::query_as(
         "SELECT provider_payment_id, status IN ('paid','refund_pending','refunded'), amount - points
-         FROM checkouts WHERE provider_payment_id IS NOT NULL AND created_at >= $1 AND created_at < $2 AND gateway = $3",
+         FROM checkouts WHERE provider_payment_id IS NOT NULL AND created_at >= $1 AND created_at < $2 AND gateway = $3
+           AND NOT EXISTS (SELECT 1 FROM demo_rows d WHERE d.tbl = 'checkouts' AND d.row_key = checkouts.id::text)",
     )
     .bind(from)
     .bind(until)
@@ -270,7 +271,8 @@ async fn local_payments(
     .await?;
     let payments: Vec<(String, bool, i64)> = sqlx::query_as(
         "SELECT provider_tx_id, status IN ('paid','partially_refunded','refunded'), amount
-         FROM payments WHERE provider = ANY($3) AND provider_tx_id IS NOT NULL AND created_at >= $1 AND created_at < $2",
+         FROM payments WHERE provider = ANY($3) AND provider_tx_id IS NOT NULL AND created_at >= $1 AND created_at < $2
+           AND NOT EXISTS (SELECT 1 FROM demo_rows d WHERE d.tbl = 'payments' AND d.row_key = payments.id::text)",
     )
     .bind(from)
     .bind(until)

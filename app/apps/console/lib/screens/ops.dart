@@ -295,8 +295,9 @@ class _Jobs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (jobs.isEmpty)
+    if (jobs.isEmpty) {
       return KeepAllText(t.oNoData, style: context.text.bodyMedium);
+    }
     return Wrap(
       spacing: Space.sm,
       runSpacing: Space.sm,

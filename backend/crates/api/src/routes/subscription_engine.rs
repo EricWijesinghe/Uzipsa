@@ -13,11 +13,11 @@ use super::{
 };
 use crate::{
     error::{ApiError, ApiResult},
-    providers::{ProviderError, SavedCard},
+    providers::{PaymentInfo, ProviderError, SavedCard, retired_gateway},
     realtime::{Recipient, notify},
     schedule::{clash, lock_schedule},
     state::AppState,
-    util::{KST_TODAY, best_effort, lock_and_count_slot, refund_or_alert, today_kst},
+    util::{KST_TODAY, best_effort, flag_retired_gateway, lock_and_count_slot, refund_or_alert, today_kst},
 };
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use domain::{
@@ -474,7 +474,7 @@ async fn persist_ref(s: &AppState, visit: Uuid, pid: &str, provider: &str) -> Ap
 /// An earlier pass already sent `pid` to `sent_to`: ask that gateway what happened instead of charging again.
 async fn reconcile(s: &AppState, c: &Charge<'_>, pid: &str, sent_to: &str) -> ApiResult<Attempt> {
     let total = c.price.total.0;
-    match s.providers.payment(sent_to, pid, total).await {
+    match lookup(s, c.d.visit_id, sent_to, pid, total).await? {
         Ok(info) => match verdict(&info.status, info.total, total) {
             Verdict::Book => finalize(s, c, sent_to, Some((pid, pid))).await,
             // Captured at another price: give the money back, then the next try charges today's price under a new id.
@@ -489,7 +489,8 @@ async fn reconcile(s: &AppState, c: &Charge<'_>, pid: &str, sent_to: &str) -> Ap
                 Ok(Attempt::Pending)
             }
         },
-        // The card moved to another gateway: never send this id there. Drop it; the next pass charges a fresh one.
+        // The card moved to another gateway (or the id went to retired PortOne): never send this id there. Drop it; the
+        // next pass charges a fresh one.
         Err(ProviderError::NotFound) if sent_to != c.provider() => {
             sqlx::query(
                 "UPDATE subscription_visits SET payment_ref = NULL, payment_provider = NULL, charge_attempts = charge_attempts + 1, updated_at = now()
@@ -509,6 +510,19 @@ async fn reconcile(s: &AppState, c: &Charge<'_>, pid: &str, sent_to: &str) -> Ap
             Ok(Attempt::Pending)
         }
     }
+}
+
+/// Asks the gateway the charge was sent to. One sent to a retired gateway (PortOne, before Toss-only) cannot be asked:
+/// staff get a case to check it in the PortOne console, and it answers as an unknown id, so the engine drops it.
+async fn lookup(s: &AppState, visit: Uuid, sent_to: &str, pid: &str, dev_total: i64) -> ApiResult<Result<PaymentInfo, ProviderError>> {
+    if !retired_gateway(sent_to) {
+        return Ok(s.providers.payment(sent_to, pid, dev_total).await);
+    }
+    let summary = format!(
+        "정기 청소 방문 {visit}의 결제 {pid}는 PortOne(이전 결제대행사)으로 요청되어 확인할 수 없습니다. PortOne 관리자 콘솔에서 결제 여부를 확인하고, 결제되었다면 직접 환불해 주세요. A subscription charge sent to PortOne cannot be checked here: look it up in the PortOne console and refund it there if it was paid."
+    );
+    flag_retired_gateway(s, &mut *s.db.acquire().await?, None, &summary).await?;
+    Ok(Err(ProviderError::NotFound))
 }
 
 async fn charge_once(s: &AppState, c: &Charge<'_>, pid: &str) -> ApiResult<Attempt> {
@@ -749,7 +763,7 @@ async fn settle_open_charges(s: &AppState) -> ApiResult<()> {
     for (visit, pid, provider) in open {
         let provider = provider.as_str();
         // The visit does not store its price; the refund takes what the gateway says it captured.
-        let clear = match s.providers.payment(provider, &pid, DEV_LOOKUP_TOTAL).await {
+        let clear = match lookup(s, visit, provider, &pid, DEV_LOOKUP_TOTAL).await? {
             Ok(info) => match verdict(&info.status, info.total, info.total) {
                 // The visit can no longer be booked, so a capture goes back to the customer.
                 Verdict::Book | Verdict::Refund(_) => {

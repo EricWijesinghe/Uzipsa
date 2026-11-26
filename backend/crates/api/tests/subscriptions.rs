@@ -609,7 +609,7 @@ async fn a_charge_still_open_at_day_end_is_settled_before_the_visit_is_missed(po
     let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
     let id = sub_id(&body);
     // The visit's day has come while its charge id is still stored (no answer from the gateway).
-    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'subvisit-open-1' WHERE subscription_id = $1 AND visit_date = $3")
+    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'subvisit-open-1', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $3")
         .bind(id)
         .bind(kst_today())
         .bind(tomorrow)
@@ -637,7 +637,7 @@ async fn a_charge_left_open_when_the_visit_is_skipped_is_still_settled(pool: PgP
     let (_, body) = subscribe(&app, &c, weekday_index(kst_today() + Duration::days(2)), 1, 9, None).await;
     let id = sub_id(&body);
     // The customer skipped the visit while its charge id was still stored (the answer never came back).
-    sqlx::query("UPDATE subscription_visits SET state = 'skipped', payment_ref = 'subvisit-skipped-1' WHERE subscription_id = $1 AND visit_date = $2")
+    sqlx::query("UPDATE subscription_visits SET state = 'skipped', payment_ref = 'subvisit-skipped-1', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $2")
         .bind(id)
         .bind(kst_today() + Duration::days(2))
         .execute(&pool)
@@ -676,7 +676,7 @@ async fn visit_on(db: &PgPool, sub: Uuid, date: NaiveDate) -> (String, Option<St
 }
 
 async fn refunds_of(db: &PgPool, tx_id: &str) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM refund_queue WHERE provider = 'portone' AND tx_id = $1 AND done_at IS NOT NULL")
+    sqlx::query_scalar("SELECT count(*) FROM refund_queue WHERE provider = 'tosspayments_billing' AND tx_id = $1 AND done_at IS NOT NULL")
         .bind(tx_id)
         .fetch_one(db)
         .await
@@ -729,7 +729,7 @@ async fn a_charge_captured_for_a_visit_whose_day_came_is_refunded(pool: PgPool) 
     let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
     let id = sub_id(&body);
     // The gateway captured the charge but the answer never reached us, and the visit's day has come.
-    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'dev:paid' WHERE subscription_id = $1 AND visit_date = $3")
+    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'dev:paid', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $3")
         .bind(id)
         .bind(kst_today())
         .bind(tomorrow)
@@ -753,7 +753,7 @@ async fn a_charge_still_open_at_the_gateway_waits_before_the_visit_is_missed(poo
     let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
     let id = sub_id(&body);
     // The gateway still reports the payment as open (not paid, not failed) when the day comes.
-    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'dev:virtual_account' WHERE subscription_id = $1 AND visit_date = $3")
+    sqlx::query("UPDATE subscription_visits SET visit_date = $2, payment_ref = 'dev:virtual_account', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $3")
         .bind(id)
         .bind(kst_today())
         .bind(tomorrow)
@@ -779,13 +779,13 @@ async fn a_charge_the_engine_refunded_itself_is_not_a_card_decline(pool: PgPool)
     let id = sub_id(&body);
     // An earlier pass charged, the booking step then failed (a deadlock, say) and the engine refunded its own
     // charge; the gateway now reports that payment as CANCELLED.
-    sqlx::query("UPDATE subscription_visits SET payment_ref = 'dev:cancelled' WHERE subscription_id = $1 AND visit_date = $2")
+    sqlx::query("UPDATE subscription_visits SET payment_ref = 'dev:cancelled', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $2")
         .bind(id)
         .bind(tomorrow)
         .execute(&pool)
         .await
         .expect("stored charge");
-    sqlx::query("INSERT INTO refund_queue (provider, tx_id, amount, cancellable, next_at, done_at) VALUES ('portone', 'dev:cancelled', 1, 1, now(), now())")
+    sqlx::query("INSERT INTO refund_queue (provider, tx_id, amount, cancellable, next_at, done_at) VALUES ('tosspayments_billing', 'dev:cancelled', 1, 1, now(), now())")
         .execute(&pool)
         .await
         .expect("own refund");
@@ -810,7 +810,7 @@ async fn a_cancelled_charge_the_engine_never_refunded_still_counts_as_a_decline(
     let tomorrow = kst_today() + Duration::days(1);
     let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
     let id = sub_id(&body);
-    sqlx::query("UPDATE subscription_visits SET payment_ref = 'dev:cancelled' WHERE subscription_id = $1 AND visit_date = $2")
+    sqlx::query("UPDATE subscription_visits SET payment_ref = 'dev:cancelled', payment_provider = 'tosspayments_billing' WHERE subscription_id = $1 AND visit_date = $2")
         .bind(id)
         .bind(tomorrow)
         .execute(&pool)
@@ -820,4 +820,75 @@ async fn a_cancelled_charge_the_engine_never_refunded_still_counts_as_a_decline(
     assert_eq!(subscription_engine::pass(&state).await.expect("pass").failed, 1);
     assert_eq!(sub_status(&pool, id).await.2, 1, "a payment cancelled elsewhere is still a failed card attempt");
     assert_eq!(count_notices(&pool, "subscription.payment_failed", Some(c.user)).await, 1);
+}
+
+/// (staff cases about money on retired PortOne, `payment_stuck` alerts raised for it).
+async fn portone_flags(db: &PgPool) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM cases WHERE kind = 'payment_dispute' AND source = 'provider' AND summary LIKE '%PortOne%'),
+                (SELECT count(*) FROM ops_failures WHERE integration = 'payment_stuck' AND code = 'retired_gateway')",
+    )
+    .fetch_one(db)
+    .await
+    .expect("flags")
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_portone_charge_left_open_at_day_end_goes_to_staff_and_is_cleared(pool: PgPool) {
+    seed_catalog(&pool).await;
+    let (app, state) = app_and_state(pool.clone());
+    let c = customer(&app, &pool, "010-7000-0050").await;
+    let tomorrow = kst_today() + Duration::days(1);
+    let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
+    let id = sub_id(&body);
+    // Sent before Toss-only (payment_provider NULL means PortOne), and the visit's day has come.
+    sqlx::query(
+        "UPDATE subscription_visits SET visit_date = $2, payment_ref = 'dev:paid', payment_provider = NULL WHERE subscription_id = $1 AND visit_date = $3",
+    )
+    .bind(id)
+    .bind(kst_today())
+    .bind(tomorrow)
+    .execute(&pool)
+    .await
+    .expect("portone charge");
+
+    subscription_engine::pass(&state).await.expect("pass");
+    let (visit_state, payment_ref, _) = visit_on(&pool, id, kst_today()).await;
+    assert_eq!((visit_state.as_str(), payment_ref), ("missed", None), "no longer checked every pass");
+    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM refund_queue WHERE tx_id = 'dev:paid'")
+        .fetch_one(&pool)
+        .await
+        .expect("queue");
+    assert_eq!(queued, 0, "nothing is sent to a gateway this server no longer reaches");
+    assert_eq!(portone_flags(&pool).await, (1, 1), "staff check it in the PortOne console");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_due_visit_with_a_portone_charge_id_is_charged_afresh_on_toss(pool: PgPool) {
+    seed_catalog(&pool).await;
+    let (app, state) = app_and_state(pool.clone());
+    let c = customer(&app, &pool, "010-7000-0051").await;
+    let tomorrow = kst_today() + Duration::days(1);
+    let (_, body) = subscribe(&app, &c, weekday_index(tomorrow), 1, 9, None).await;
+    let id = sub_id(&body);
+    sqlx::query("UPDATE subscription_visits SET payment_ref = 'dev:paid', payment_provider = NULL WHERE subscription_id = $1 AND visit_date = $2")
+        .bind(id)
+        .bind(tomorrow)
+        .execute(&pool)
+        .await
+        .expect("portone charge");
+
+    // First pass: the PortOne id is dropped and flagged; it never books on an answer we cannot get.
+    assert_eq!(subscription_engine::pass(&state).await.expect("pass").booked, 0);
+    let (visit_state, payment_ref, _) = visit_on(&pool, id, tomorrow).await;
+    assert_eq!((visit_state.as_str(), payment_ref), ("planned", None));
+    assert_eq!(portone_flags(&pool).await, (1, 1));
+    // Next pass charges a fresh id on the Toss card and books the visit.
+    assert_eq!(subscription_engine::pass(&state).await.expect("pass").booked, 1);
+    let provider: String = sqlx::query_scalar("SELECT provider FROM payments WHERE booking_id = (SELECT id FROM bookings WHERE subscription_id = $1)")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .expect("payment");
+    assert_eq!(provider, "tosspayments_billing");
 }

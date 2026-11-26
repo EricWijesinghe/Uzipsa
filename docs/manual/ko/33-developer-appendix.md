@@ -274,7 +274,7 @@ bash launch.sh --domain example.co.kr --email owner@example.co.kr
 - **토스페이먼츠 하나.** 결제사는 토스페이먼츠뿐이에요. 카드가 저장되고 올바르면 설정된 것이고, `active` 가 켜진 동안 카탈로그의 켜진 결제 방법을 모두 받아요 (`Integrations::gateway_for`). 꺼져 있으면 결제 방법을 숨겨요.
   - 새로 저장하는 카드: 자동결제 키 쌍이 있는 토스페이먼츠, 없으면 카드 저장은 꺼져요 (`POST /v1/me/payment-methods` 가 503 `provider_not_configured`). 저장 결제는 카드만 돼요.
   - `GET /v1/payments/methods` 와 `GET`/`PUT /v1/admin/payment-methods` 는 방법마다 `gateway` 를 돌려줘요. `GET /v1/admin/setup` 은 `payment_gateways: [{code, mode}]` 를 돌려주고, 예전 `payment_gateway`, `payment_gateway_mode` 는 옛 콘솔을 위해 남아 있어요. 앱은 `?gateways=tosspayments` 를 보내요. 이 값이 없는 앱(토스 이전 앱)에는 결제 방법을 보여주지 않아요.
-  - 예전 다해 버전이 PortOne 에 남긴 행(`gateway = 'portone'`)은 조회·환불·청구하지 않아요. 그 저장 카드는 결제가 거절되고, 삭제하면 이 서버에서만 지워져요. 마이그레이션 0503 은 새 행의 기본 결제사를 토스페이먼츠로 바꿔요.
+  - 예전 다해 버전이 PortOne 에 남긴 행(`gateway = 'portone'`)은 조회·환불·청구하지 않아요. 그 저장 카드는 결제가 거절되고, 삭제하면 이 서버에서만 지워져요. `payments.provider = 'portone'` 결제가 있는 예약의 취소는 게이트웨이를 부르지 않고 진행돼요: 결제는 그대로 두고 `payment_dispute` 사건과 `payment_stuck`(`retired_gateway`)을 남겨요. PortOne 으로 보낸 정기 결제 id(`payment_provider` NULL)도 같은 사건·알림 뒤 지워지고 토스페이먼츠로 새로 청구돼요. 마이그레이션 0503 은 새 행의 기본 결제사를 토스페이먼츠로 바꿔요.
 - 아직 확인하지 않은 항목: 토스 웹훅 서명 실측, 토스 지급 생성 응답 형식 (`payments-reference.md` 4절).
 
 ---

@@ -626,3 +626,54 @@ async fn refused_queued_refund_goes_to_staff_instead_of_retrying(pool: PgPool) {
     );
     assert!(cancels(&w.gateway).is_empty(), "the moved balance is seen on the lookup: no cancel is sent");
 }
+
+/// A booking paid through PortOne before Toss-only still cancels: nothing is sent to any gateway, the payment stays
+/// paid here, and staff get one case (with the `payment_stuck` alert) to refund it in the PortOne console.
+#[sqlx::test(migrations = "../../migrations")]
+async fn cancelling_a_booking_paid_through_portone_goes_to_staff_for_a_console_refund(pool: PgPool) {
+    let w = world(&pool, "010-7100-0020").await;
+    let (id, _) = book(&w.prod, &w.c, 10, None).await;
+    let (paid, _, tx) = payment_row(&pool, id).await;
+    sqlx::query("UPDATE payments SET provider = 'portone' WHERE booking_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("legacy payment");
+    let (admin, _) = staff_token(&pool, Role::StaffAdmin).await;
+
+    let (st, body) = call(
+        &w.prod,
+        "POST",
+        &format!("/v1/admin/bookings/{id}/cancel"),
+        Some(admin.as_str()),
+        Some(json!({})),
+    )
+    .await;
+
+    assert_eq!(st, StatusCode::OK, "{body}");
+    assert_eq!(status_of(&pool, id).await, -1, "the booking is cancelled");
+    assert!(cancels(&w.gateway).is_empty(), "nothing is sent to Toss for a PortOne payment");
+    let (status, refunded): (String, i64) = sqlx::query_as("SELECT status, refunded_amount FROM payments WHERE booking_id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .expect("payment");
+    assert_eq!((status.as_str(), refunded), ("paid", 0), "no money moved here, so the books say so");
+    assert_eq!(refund_audits(&pool, id).await, 0);
+    let summaries: Vec<String> = sqlx::query_scalar("SELECT summary FROM cases WHERE booking_id = $1 AND kind = 'payment_dispute' AND source = 'provider'")
+        .bind(id)
+        .fetch_all(&pool)
+        .await
+        .expect("cases");
+    assert_eq!(summaries.len(), 1, "{summaries:?}");
+    assert!(
+        summaries[0].contains(&tx) && summaries[0].contains(&paid.to_string()),
+        "names the transaction and amount: {}",
+        summaries[0]
+    );
+    let stuck: i64 = sqlx::query_scalar("SELECT count(*) FROM ops_failures WHERE integration = 'payment_stuck' AND code = 'retired_gateway'")
+        .fetch_one(&pool)
+        .await
+        .expect("alert");
+    assert_eq!(stuck, 1);
+}

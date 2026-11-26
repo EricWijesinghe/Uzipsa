@@ -175,6 +175,33 @@ pub async fn retry_refund(s: &AppState, r: &QueuedRefund) -> Refund {
     state
 }
 
+/// Money left on a gateway this server no longer connects to (PortOne): opens one staff case per `summary` and raises
+/// the `payment_stuck` alert, so the owner settles it in that gateway's console. The case writes on `conn`, so inside a
+/// transaction it commits or rolls back with the caller's change.
+pub async fn flag_retired_gateway(s: &AppState, conn: &mut PgConnection, booking: Option<Uuid>, summary: &str) -> ApiResult<()> {
+    let open: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM cases WHERE kind = 'payment_dispute' AND summary = $1)")
+        .bind(summary)
+        .fetch_one(&mut *conn)
+        .await?;
+    if !open {
+        cases::insert(
+            &mut *conn,
+            NewCase {
+                booking,
+                kind: "payment_dispute",
+                source: "provider",
+                reporter: "system",
+                reporter_id: None,
+                summary,
+                photos: json!([]),
+            },
+        )
+        .await?;
+    }
+    crate::ops::record(&s.db, "payment_stuck", Err("retired_gateway")).await;
+    Ok(())
+}
+
 /// Opens the staff case and the ops alert for a refund that will not go through on its own.
 async fn park_for_staff(s: &AppState, r: &QueuedRefund) {
     let opened = cases::insert(

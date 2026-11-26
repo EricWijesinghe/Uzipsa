@@ -729,6 +729,21 @@ async fn the_daily_diff_runs_per_gateway(pool: PgPool) {
         .await
         .expect("checkout");
     }
+    // Sample data (`api demo load`) never reached Toss: it is not "missing at provider".
+    let demo: Uuid = sqlx::query_scalar(
+        "INSERT INTO checkouts (user_id, kind, method, amount, status, provider_payment_id, expires_at, created_at, gateway)
+         VALUES ($1, 'booking', 'card', 7000, 'paid', 'demo_pay_1', now() + interval '1 day', $2, 'tosspayments') RETURNING id",
+    )
+    .bind(w.c.user)
+    .bind(noon)
+    .fetch_one(&pool)
+    .await
+    .expect("demo checkout");
+    sqlx::query("INSERT INTO demo_rows (tbl, row_key) VALUES ('checkouts', $1)")
+        .bind(demo.to_string())
+        .execute(&pool)
+        .await
+        .expect("demo row");
     w.toss.lock().expect("fake").transactions = vec![
         json!({ "orderId": "ck-listed", "status": "DONE", "amount": 9000, "transactionAt": "2026-11-17T12:00:00+09:00", "transactionKey": "t1" }),
         json!({ "orderId": "ck-ghost", "status": "DONE", "amount": 1000, "transactionAt": "2026-11-17T13:00:00+09:00", "transactionKey": "t2" }),

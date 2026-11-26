@@ -65,6 +65,14 @@ impl From<ProviderError> for ApiError {
 pub const TOSS: &str = "tosspayments";
 /// `payments.provider` of a saved-card charge through Toss: it is made on the 자동결제 (billing) MID.
 pub const TOSS_BILLING: &str = "tosspayments_billing";
+/// `payments.provider` (and a NULL `subscription_visits.payment_provider`) from before Toss-only. Those rows stay in
+/// the books, but no call reaches PortOne any more: its money is settled by hand in the PortOne console.
+pub const PORTONE: &str = "portone";
+
+/// Whether `provider` names a gateway this server no longer connects to, so its money is settled in that gateway's console.
+pub fn retired_gateway(provider: &str) -> bool {
+    provider == PORTONE
+}
 
 /// The payment gateway a checkout or saved card is pinned to. Toss Payments is the only one; rows an older
 /// release stored under another gateway (`portone`) parse to None and are never charged or refunded from here.

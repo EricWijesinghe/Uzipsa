@@ -881,7 +881,9 @@ async fn account_changed(s: &AppState, sec: Section, current: &Map<String, Value
                     continue;
                 }
                 let newest: Option<String> = sqlx::query_scalar(
-                    "SELECT provider_tx_id FROM payments WHERE provider = $1 AND provider_tx_id IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+                    "SELECT provider_tx_id FROM payments WHERE provider = $1 AND provider_tx_id IS NOT NULL
+                       AND NOT EXISTS (SELECT 1 FROM demo_rows d WHERE d.tbl = 'payments' AND d.row_key = payments.id::text)
+                     ORDER BY created_at DESC LIMIT 1",
                 )
                 .bind(provider)
                 .fetch_optional(&s.db)

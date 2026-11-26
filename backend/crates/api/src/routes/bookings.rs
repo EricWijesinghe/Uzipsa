@@ -425,6 +425,16 @@ async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max
             continue;
         }
         let tx = tx.ok_or_else(|| ApiError::Internal(format!("payment {pid} has no provider transaction id")))?;
+        if crate::providers::retired_gateway(&provider) {
+            // Paid through PortOne before Toss-only: no call can refund it. The cancel goes on, the payment stays paid
+            // here, and staff get a case to refund it in the PortOne console. It counts against the cap: it is owed.
+            let summary = format!(
+                "PortOne(이전 결제대행사)로 결제된 예약이 취소되었습니다. 이 서버는 PortOne에 연결되지 않으므로 PortOne 관리자 콘솔에서 거래 {tx}의 {amt}원을 직접 환불해 주세요. Booking paid through PortOne was cancelled: refund {amt} KRW for transaction {tx} in the PortOne console."
+            );
+            crate::util::flag_retired_gateway(s, conn, Some(booking), &summary).await?;
+            left -= amt;
+            continue;
+        }
         s.providers
             .refund_checked(&provider, &tx, amt, amount - refunded)
             .await
