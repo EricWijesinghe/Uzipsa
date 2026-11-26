@@ -7,10 +7,9 @@ use super::{
     audit,
     booking_core::{
         BookingBody, Prepared, SeenQuote, after_booking_created, after_deposit, balance_due, check_expected_total, checked_household, deposit_due, insert_paid,
-        lock_slot, next_number, prepare, price_for, price_preview, record_payment, take_balance, take_deposit,
+        lock_slot, prepare, price_for, price_preview, record_payment, take_balance, take_deposit,
     },
-    catalog::{load_formula, load_peak_config},
-    chat, growth, payouts,
+    chat, consult, growth, payouts,
 };
 use crate::{
     auth::Customer,
@@ -18,11 +17,9 @@ use crate::{
     crypto,
     error::{ApiError, ApiResult},
     providers::{Gateway, ProviderError, SavedCard, TOSS_BILLING},
-    ratelimit::within_quota,
     realtime::{Recipient, notify},
     safety,
     schedule::slot_clash,
-    settings_registry,
     state::AppState,
     util::{best_effort, lock_and_count_slot, refund_or_alert, today_kst},
 };
@@ -54,6 +51,7 @@ pub fn routes() -> Router<AppState> {
         .route("/bookings/{id}/cancel", crate::idempotency::replayable(post(cancel)))
         .route("/bookings/{id}/cancel-preview", get(cancel_preview))
         .route("/bookings/{id}/household", put(update_household))
+        .route("/bookings/{id}/coupon", post(consult::apply_coupon))
         .route("/bookings/{id}/deposit", crate::idempotency::replayable(post(pay_deposit)))
         .route("/bookings/{id}/balance", crate::idempotency::replayable(post(pay_balance)))
         .route("/bookings/{id}/notes", put(update_notes))
@@ -65,7 +63,7 @@ pub const BOOKING_COLS: &str =
     "b.id, b.number, b.user_id, b.service_code, b.unit_index, b.unit_counts, b.address, b.district_code, b.visit_date, b.start_hour, b.minutes, b.status,
     b.answers, b.estimate, b.final_price, b.deposit, b.list_price, b.discount, b.paid_amount, b.balance_paid, b.coupon_id, b.team_name, b.pro_id,
     b.visit_notes, b.household, b.reschedule, b.cancelled_at, b.completed_at, b.created_at, b.updated_at, b.checked_in_at, b.checked_out_at,
-    (b.access_code_enc IS NOT NULL) AS entry_code_set,
+    b.pay_due_at, (b.access_code_enc IS NOT NULL) AS entry_code_set,
     (SELECT t.id FROM chat_threads t WHERE t.booking_id = b.id AND t.audience = 'customer') AS thread_id,
     (SELECT jsonb_build_object('before', c.before_photos, 'after', c.after_photos) FROM completion_reports c WHERE c.booking_id = b.id) AS photos,
     EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) AS reviewed";
@@ -105,6 +103,8 @@ pub struct BookingRow {
     pub updated_at: DateTime<Utc>,
     pub checked_in_at: Option<DateTime<Utc>>,
     pub checked_out_at: Option<DateTime<Utc>>,
+    /// Until when the open payment request (staff's price) can be paid. None before a price is sent.
+    pub pay_due_at: Option<DateTime<Utc>>,
     /// Whether a door code is on file. The code itself is only revealed to the assigned partner.
     pub entry_code_set: bool,
     pub thread_id: Option<Uuid>,
@@ -226,95 +226,15 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(req): Jso
 }
 
 /// Shared by the direct create and a waitlist offer accept. Returns the new booking id.
+/// Consult-first (the default): every service becomes a consultation request and nothing is charged here.
 pub(crate) async fn create_core(s: &AppState, user: Uuid, req: &CreateBooking) -> ApiResult<Uuid> {
     let prep = prepare(&s.db, user, &req.body).await?;
-    if prep.service.is_quote() {
-        create_quote(s, user, &req.body, &prep).await
+    let consult_first = consult::enabled(s).await?;
+    if consult_first || prep.service.is_quote() {
+        consult::create(s, user, &req.body, &prep, consult_first).await
     } else {
         create_paid(s, user, req, &prep).await
     }
-}
-
-/// Quote services: a consultation request with the estimate. No payment yet.
-async fn create_quote(s: &AppState, user: Uuid, b: &BookingBody, prep: &Prepared) -> ApiResult<Uuid> {
-    // Anything needing its own pool connection is read before the slot lock is taken.
-    let formula = load_formula(&s.db).await?;
-    let sent = b.answers.clone().ok_or(ApiError::BadRequest("answers_required"))?.with_home_building();
-    let answers = domain::quote::fixed_answers_for(&prep.service.code, sent);
-    let addons = super::catalog::addon_lines(&s.db, &answers).await?;
-    let mut tx = s.db.begin().await?;
-    // Per-customer lock first: two concurrent requests cannot both pass the open-request count.
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
-        .bind(format!("quote-user:{user}"))
-        .execute(&mut *tx)
-        .await?;
-    let open: i64 = sqlx::query_scalar(&format!(
-        "SELECT count(*) FROM bookings WHERE user_id = $1 AND status = {} AND answers IS NOT NULL",
-        BookingStatus::Consultation.as_i16()
-    ))
-    .bind(user)
-    .fetch_one(&mut *tx)
-    .await?;
-    let limit = settings_registry::get(&s.db, &s.config, "max_open_quote_requests").await?;
-    if !within_quota(open, limit) {
-        return Err(ApiError::Conflict("too_many_open_requests"));
-    }
-    // Serialize bookings per slot so capacity can't be oversold.
-    lock_slot(&mut tx, b.visit_date, b.start_hour, None).await?;
-    let id = Uuid::now_v7();
-    let number = next_number(&mut tx).await?;
-    let start = domain::peak::kst_to_utc(b.visit_date, u32::from(b.start_hour)).ok_or(ApiError::BadRequest("invalid_slot"))?;
-    let peak = domain::peak::peak_surcharge(&load_peak_config(&s.db).await?, start);
-    let est = formula.estimate_with_addons(&answers, peak.bps, &addons)?;
-    sqlx::query(
-        "INSERT INTO bookings (id, number, user_id, service_code, address, district_code, visit_date, start_hour, status, answers, estimate, visit_notes, household, peak_surcharge)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12,$13)",
-    )
-    .bind(id)
-    .bind(&number)
-    .bind(user)
-    .bind(&prep.service.code)
-    .bind(&prep.snapshot)
-    .bind(&prep.district_code)
-    .bind(b.visit_date)
-    .bind(i16::from(b.start_hour))
-    .bind(sqlx::types::Json(&answers))
-    .bind(est.total.0)
-    .bind(&prep.notes)
-    .bind(&prep.household)
-    .bind(est.peak.0)
-    .execute(&mut *tx)
-    .await?;
-    let thread = chat::booking_thread(&mut tx, "customer", user, id, &prep.service.code).await?;
-    let sys = chat::insert_message(&mut tx, thread, "system", None, "system", json!({ "code": "consultation_received" })).await?;
-    let card = chat::insert_message(
-        &mut tx,
-        thread,
-        "system",
-        None,
-        "card",
-        json!({
-            "booking_id": id, "service_code": prep.service.code, "visit_date": b.visit_date, "start_hour": b.start_hour,
-            "answers": answers, "estimate": est.total.0
-        }),
-    )
-    .await?;
-    tx.commit().await?;
-    best_effort("broadcast", chat::broadcast_message(s, &sys)).await;
-    best_effort("broadcast", chat::broadcast_message(s, &card)).await;
-    best_effort(
-        "notify",
-        notify(
-            s,
-            Recipient::Staff,
-            "booking.quote_requested",
-            "견적 요청",
-            &number,
-            json!({ "booking_id": id }),
-        ),
-    )
-    .await;
-    Ok(id)
 }
 
 /// Fixed and unit services: priced on the server and paid in full now.
@@ -468,9 +388,32 @@ async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max
 /// status check through the refund to the status change: a second cancel or a completion waits, then
 /// sees the new status. Money moves at most once, and never for a booking that stays active.
 pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>, actor: Actor<'_>) -> ApiResult<()> {
+    apply_cancel_as(s, b, refund_cap, actor, None).await
+}
+
+/// Why the system cancels a booking: the chat line (`code`, `params`) the customer sees instead of
+/// `booking_cancelled`, and `still`, an SQL condition on the booking row that must still hold under its lock.
+pub struct SystemCancel {
+    pub code: &'static str,
+    pub params: Value,
+    pub still: String,
+}
+
+/// [`apply_cancel`], or a system cancel when `why` is given: its condition is re-checked under the row lock, so a
+/// request re-sent or paid since it was picked is left alone (`booking_changed`).
+pub async fn apply_cancel_as(s: &AppState, b: &BookingRow, refund_cap: Option<i64>, actor: Actor<'_>, why: Option<&SystemCancel>) -> ApiResult<()> {
     let mut tx = s.db.begin().await?;
     if lock_status(&mut tx, b.id).await? != b.status {
         return Err(ApiError::Conflict("booking_changed"));
+    }
+    if let Some(w) = why {
+        let still: bool = sqlx::query_scalar(&format!("SELECT {} FROM bookings WHERE id = $1", w.still))
+            .bind(b.id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !still {
+            return Err(ApiError::Conflict("booking_changed"));
+        }
     }
     // Before any money moves: a settlement already at the provider cannot be pulled back. Its batch row lock
     // waits out a send in flight, so the refusal lands here and never after a gateway refund.
@@ -493,10 +436,10 @@ pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>,
     .bind(b.id)
     .execute(&mut *tx)
     .await?;
-    if b.coupon_id.is_some() && refund_cap.is_none() {
-        // Full refund: the coupon goes back to the customer.
-        sqlx::query("UPDATE coupons SET used_booking_id = NULL WHERE id = $1")
-            .bind(b.coupon_id)
+    if refund_cap.is_none() || b.status == BookingStatus::Consultation.as_i16() {
+        // Full refund, or nothing was paid yet: the coupon goes back to the customer.
+        sqlx::query("UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1")
+            .bind(b.id)
             .execute(&mut *tx)
             .await?;
     }
@@ -518,11 +461,11 @@ pub async fn apply_cancel(s: &AppState, b: &BookingRow, refund_cap: Option<i64>,
         .await?;
     tx.commit().await?;
     if let Some(t) = b.thread_id {
-        best_effort(
-            "chat",
-            chat::post_system(s, t, "booking_cancelled", json!({ "by": actor.role, "refunded": refunded })),
-        )
-        .await;
+        let (code, params) = match why {
+            Some(w) => (w.code, w.params.clone()),
+            None => ("booking_cancelled", json!({ "by": actor.role, "refunded": refunded })),
+        };
+        best_effort("chat", chat::post_system(s, t, code, params)).await;
     }
     if let Some(pro) = b.pro_id {
         best_effort(
@@ -590,6 +533,7 @@ async fn cancel_preview(State(s): State<AppState>, Customer(a): Customer, Path(i
     let days = days_before(&b);
     let open = !status.is_terminal();
     let quote = cancel_quote(&policy, status, days, b.paid_amount);
+    let self_reschedule = !consult::enabled(&s).await?;
     Ok(Json(CancelPreview {
         can_cancel: open && quote.is_some(),
         days_before: days,
@@ -600,7 +544,7 @@ async fn cancel_preview(State(s): State<AppState>, Customer(a): Customer, Path(i
         paid: b.paid_amount,
         fee: quote.map_or(0, |q| q.fee),
         refund: quote.map_or(0, |q| q.refund),
-        reschedule_allowed: open && (status == BookingStatus::Consultation || policy.reschedule_allowed(days)),
+        reschedule_allowed: self_reschedule && open && (status == BookingStatus::Consultation || policy.reschedule_allowed(days)),
     }))
 }
 
@@ -688,23 +632,34 @@ struct PayRequest {
 
 #[derive(Deserialize)]
 struct DepositRequest {
-    payment_method_id: Uuid,
+    /// Needed unless a coupon covers the whole amount (nothing is charged then).
+    payment_method_id: Option<Uuid>,
     /// The quote card the customer tapped; a re-quote since then is a 409 `price_changed`.
     #[serde(flatten)]
     seen: SeenQuote,
 }
 
-/// Quote booking: pay 10% deposit after the staff quote -> confirmed (or team assigned).
+/// Pays an open payment request with a saved card -> confirmed (or team assigned). Consult-first: the whole price less
+/// the chosen coupon, recorded as a `full` payment; a coupon covering everything confirms without a charge. A quote
+/// paid in two parts takes its deposit here (kind `deposit`) and the balance after the visit.
 async fn pay_deposit(State(s): State<AppState>, Customer(a): Customer, Path(id): Path<Uuid>, Json(p): Json<DepositRequest>) -> ApiResult<Json<BookingRow>> {
     let b = owned(&s, a.id, id).await?;
     let deposit = deposit_due(&b)?;
     p.seen.validate()?;
+    if deposit > 0 && p.payment_method_id.is_none() {
+        return Err(ApiError::BadRequest("payment_method_required"));
+    }
     let mut tx = s.db.begin().await?;
-    take_deposit(&s, &mut tx, id, deposit, &p.seen).await?;
+    let full = take_deposit(&s, &mut tx, id, deposit, &p.seen).await?;
     // Charge last: after this only the commit can fail, and that path refunds.
-    let (provider, tx_id) = charge(&s, &mut tx, a.id, p.payment_method_id, id, Won(deposit), "deposit").await?;
+    let charged = match p.payment_method_id.filter(|_| deposit > 0) {
+        Some(m) => Some(charge(&s, &mut tx, a.id, m, id, Won(deposit), if full { "full" } else { "deposit" }).await?),
+        None => None,
+    };
     if let Err(e) = tx.commit().await {
-        refund_or_alert(&s, provider, &tx_id, deposit).await;
+        if let Some((provider, tx_id)) = charged {
+            refund_or_alert(&s, provider, &tx_id, deposit).await;
+        }
         return Err(e.into());
     }
     // Reload: the pro attached by the deposit is needed for the notifications.
@@ -769,13 +724,14 @@ struct Reschedule {
 }
 
 /// Free while outside the 2-day window; an assigned pro must confirm the new slot, so with one the answer carries the
-/// pending `reschedule` and the visit's slot is unchanged.
+/// pending `reschedule` and the visit's slot is unchanged. Closed in the consult-first flow: staff set the visit slot
+/// in the payment request, and the customer asks for another in the chat.
 async fn reschedule(State(s): State<AppState>, Customer(a): Customer, Path(id): Path<Uuid>, Json(r): Json<Reschedule>) -> ApiResult<Json<BookingRow>> {
     let b = owned(&s, a.id, id).await?;
     let status = b.status()?;
     let (policy, _) = load_cancel_policy(&s.db).await?;
     let self_serve = status == BookingStatus::Consultation || policy.reschedule_allowed(days_before(&b));
-    if status.is_terminal() || !self_serve {
+    if consult::enabled(&s).await? || status.is_terminal() || !self_serve {
         return Err(ApiError::Conflict("reschedule_closed"));
     }
     check_date(today_kst(), r.visit_date)?;

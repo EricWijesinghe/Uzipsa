@@ -355,13 +355,10 @@ async fn send_quote_ignores_card_fields_in_the_request(pool: PgPool) {
     let visit = api::util::today_kst() + Duration::days(12);
     let desk = consultant(&pool).await;
     let price = (estimate / 100) * 100 + 49;
-    let (st, msg) = send_quote(
-        &app,
-        &desk,
-        &id,
-        json!({ "final_price": price, "deposit": 1, "balance": 1, "visit_date": "2000-01-01", "start_hour": 3, "estimate": 1 }),
-    )
-    .await;
+    // The visit slot is a real input of the payment request: a past date is refused, never copied to the card.
+    let (st, msg) = send_quote(&app, &desk, &id, json!({ "final_price": price, "visit_date": "2000-01-01", "start_hour": 3 })).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "past slot: {msg}");
+    let (st, msg) = send_quote(&app, &desk, &id, json!({ "final_price": price, "deposit": 1, "balance": 1, "estimate": 1 })).await;
     assert_eq!(st, StatusCode::OK, "send-quote: {msg}");
     let body = &msg["body"];
     assert_eq!(body["final_price"], price - 49, "rounded to 100 won");

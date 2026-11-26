@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Added
+- Uzipsa edition, Version 1 booking rules (server). Every service starts as a consultation request (상담 신청): nothing is charged and no seat is held, and only move cleans still need their answers. Staff send a payment request (결제 요청) in the chat with the final price, visit date and start hour; it can be sent again with a new price or date, and only the newest card can be paid. The customer may put one coupon on it (`POST /v1/bookings/{id}/coupon`) and pays the whole rest at once, by saved card or Toss checkout; a coupon covering the price confirms with no charge. The payment is recorded as a `full` payment and there is no balance after the visit. Paying up front (`kind: booking` checkouts) answers `consultation_required`, and the customer no longer moves the visit in the app (`reschedule_closed`).
+- A minute job (`booking_lifecycle`) cancels unpaid payment requests at their deadline through the normal cancel path (coupon back, chat line `pay_request_expired`, notifications), closes unpriced requests the day after their wished date (`request_expired`) and completes paid visits without a partner the day after the visit. Staff can also complete such a visit from 결제 완료 directly.
+- Owner settings in Rules (business group): `consult_first` (on), `payment_request_hours` (48), `max_open_quote_requests` (3, now counting every open request), `visit_hour_start`/`visit_hour_end` (7 to 20) and `auto_complete_visits` (on). `/v1/config` carries them under `booking`. `CONSULT_FIRST=0` seeds the flow off.
+
+### Changed
+- Slot capacity counts paid bookings and payment requests that can still be paid; a consultation without a price no longer takes a seat. Migration 0504 adds `bookings.pay_due_at` and gives requests already priced a 48-hour window from the upgrade.
+- Points cashback and referral rewards treat a coupon chosen at payment as settled (the amount owed is the price less the coupon).
+
 ### Removed
 - Uzipsa edition: the AI chat is gone. No automatic replies, no AI card in Setup, no AI switch or usage line in the console, no AI label in the apps, and `/v1/config` no longer carries an `ai` flag (an older console that still sends it is answered normally). Chat between customers, partners and staff works as before. The business-hours card, which only the AI used, is gone too.
 - The privacy policy, store notes and manual no longer name Anthropic. Old AI tables stay in the database because earlier migrations made them; nothing writes to them.

@@ -266,6 +266,10 @@ fn dev_refund_fails(tx_id: &str) -> bool {
     }
 }
 
+/// Whether booking `b` holds a seat in its slot: paid (and later) bookings, and payment requests still payable.
+/// A consultation without a price holds none; staff take the seat when they send the price.
+pub const HOLDS_SEAT: &str = "(b.status >= 1 OR (b.status = 0 AND b.final_price IS NOT NULL AND (b.pay_due_at IS NULL OR b.pay_due_at > now())))";
+
 /// Serialises bookings per (date, hour) for the rest of the transaction, then counts
 /// live bookings in that slot, optionally ignoring one booking (for reschedules).
 /// Takes the slot lock and counts what holds seats: live bookings, planned subscription visits and waitlist offers.
@@ -275,13 +279,14 @@ pub async fn lock_and_count_slot(conn: &mut PgConnection, date: NaiveDate, hour:
         .bind(format!("slot:{date}:{hour}"))
         .execute(&mut *conn)
         .await?;
-    let used: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM bookings WHERE visit_date = $1 AND start_hour = $2 AND status >= 0 AND ($3::uuid IS NULL OR id <> $3)")
-            .bind(date)
-            .bind(i16::from(hour))
-            .bind(except)
-            .fetch_one(&mut *conn)
-            .await?;
+    let used: i64 = sqlx::query_scalar(&format!(
+        "SELECT count(*) FROM bookings b WHERE b.visit_date = $1 AND b.start_hour = $2 AND {HOLDS_SEAT} AND ($3::uuid IS NULL OR b.id <> $3)"
+    ))
+    .bind(date)
+    .bind(i16::from(hour))
+    .bind(except)
+    .fetch_one(&mut *conn)
+    .await?;
     // A planned visit of an active subscription holds its seat until it is charged and booked; a paused one releases it.
     let planned: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM subscription_visits v JOIN subscriptions s ON s.id = v.subscription_id

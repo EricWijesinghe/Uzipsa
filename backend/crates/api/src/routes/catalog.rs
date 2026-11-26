@@ -127,10 +127,11 @@ struct SlotDto {
 /// Availability for one date; capacity per start hour is set in the console.
 async fn slots(State(s): State<AppState>, Query(q): Query<SlotQuery>) -> ApiResult<Json<Vec<SlotDto>>> {
     let hours: &[u8] = if q.quote.unwrap_or(false) { &QUOTE_SLOTS } else { &STANDARD_SLOTS };
-    let rows: Vec<(i16, Option<i32>, i64)> = sqlx::query_as(
-        "SELECT h.hour, c.capacity, (SELECT count(*) FROM bookings b WHERE b.visit_date = $1 AND b.start_hour = h.hour AND b.status >= 0)
+    let rows: Vec<(i16, Option<i32>, i64)> = sqlx::query_as(&format!(
+        "SELECT h.hour, c.capacity, (SELECT count(*) FROM bookings b WHERE b.visit_date = $1 AND b.start_hour = h.hour AND {})
          FROM unnest($2::smallint[]) AS h(hour) LEFT JOIN slot_capacity c ON c.start_hour = h.hour",
-    )
+        crate::util::HOLDS_SEAT
+    ))
     .bind(q.date)
     .bind(hours.iter().map(|h| i16::from(*h)).collect::<Vec<_>>())
     .fetch_all(&s.db)

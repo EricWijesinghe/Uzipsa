@@ -374,7 +374,8 @@ pub async fn check_seen_quote(conn: &mut PgConnection, id: Uuid, seen: &SeenQuot
     Ok(current)
 }
 
-/// Deposit due on a quoted booking (10%), while the quote is still awaiting payment.
+/// Amount due on a payment request while it is open: the whole price less the chosen coupon (consult-first), or the
+/// deposit of a quote that is paid in two parts. A request past its `pay_due_at` is no longer payable.
 pub fn deposit_due(b: &BookingRow) -> ApiResult<i64> {
     let (Some(_), Some(deposit)) = (b.final_price, b.deposit) else {
         return Err(ApiError::Conflict("quote_not_sent"));
@@ -382,7 +383,15 @@ pub fn deposit_due(b: &BookingRow) -> ApiResult<i64> {
     if b.status()? != BookingStatus::Consultation {
         return Err(ApiError::Conflict("already_confirmed"));
     }
+    if b.pay_due_at.is_some_and(|due| due <= Utc::now()) {
+        return Err(ApiError::Conflict("payment_request_expired"));
+    }
     Ok(deposit)
+}
+
+/// True when paying the open amount settles the booking: nothing is left to collect after the visit.
+pub fn pays_in_full(b: &BookingRow) -> bool {
+    matches!((b.final_price, b.deposit), (Some(price), Some(due)) if due + b.discount >= price)
 }
 
 /// `take_deposit`'s pro checks (offer gate, schedule clash) read without locks, so a PG deposit window never opens for a
@@ -402,9 +411,10 @@ pub async fn check_deposit_pro(s: &AppState, id: Uuid) -> ApiResult<()> {
     Ok(())
 }
 
-/// Confirms a quoted booking on deposit: attaches the chosen pro and rejects the other quotes.
-/// `seen` is re-checked under the booking row lock, so a re-quote racing the payment never confirms.
-pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, deposit: i64, seen: &SeenQuote) -> ApiResult<()> {
+/// Confirms a quoted booking on payment: attaches the chosen pro and rejects the other quotes.
+/// `seen` is re-checked under the booking row lock, so a re-quote racing the payment never confirms, and so is the
+/// request's deadline. Returns whether the payment settled the whole price (recorded as kind `full`, no balance).
+pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, deposit: i64, seen: &SeenQuote) -> ApiResult<bool> {
     // Booking row first, then quotes: the same order as send_quote, so the two never deadlock.
     let final_price = check_seen_quote(conn, id, seen).await?.expected_final_price;
     // Read the chosen quote under lock so a concurrent staff change can't attach the wrong pro.
@@ -424,17 +434,28 @@ pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, depos
         lock_schedule(conn, pro).await?;
     }
     // `deposit = $3` and the locked price: a re-quote since the amount was read is booking_changed, never the old price.
-    let moved = sqlx::query(&format!("UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now() WHERE id = $1 AND status = {} AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5", BookingStatus::Consultation.as_i16()))
-        .bind(id)
-        .bind(new_status)
-        .bind(deposit)
-        .bind(pro)
-        .bind(final_price)
-        .execute(&mut *conn)
-        .await?;
-    if moved.rows_affected() == 0 {
-        return Err(ApiError::Conflict("booking_changed"));
-    }
+    // Paying the price less the coupon settles the booking (`balance_paid`): there is no balance after the visit.
+    let full: Option<bool> = sqlx::query_scalar(&format!(
+        "UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, balance_paid = (paid_amount + $3 + discount >= final_price),
+           pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now()
+         WHERE id = $1 AND status = {} AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND (pay_due_at IS NULL OR pay_due_at > now())
+         RETURNING balance_paid",
+        BookingStatus::Consultation.as_i16()
+    ))
+    .bind(id)
+    .bind(new_status)
+    .bind(deposit)
+    .bind(pro)
+    .bind(final_price)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(full) = full else {
+        let expired: bool = sqlx::query_scalar("SELECT COALESCE(pay_due_at <= now(), FALSE) FROM bookings WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
+        return Err(ApiError::Conflict(if expired { "payment_request_expired" } else { "booking_changed" }));
+    };
     // A clash rolls the deposit back: the caller's transaction drops with the error before the charge.
     if let Some(pro) = pro
         && schedule_clash(conn, id, "pro_id", pro).await?
@@ -445,7 +466,7 @@ pub async fn take_deposit(s: &AppState, conn: &mut PgConnection, id: Uuid, depos
         .bind(id)
         .execute(&mut *conn)
         .await?;
-    Ok(())
+    Ok(full)
 }
 
 /// Balance due on a completed quote booking, if it is still unpaid.
@@ -456,7 +477,8 @@ pub fn balance_due(b: &BookingRow) -> ApiResult<i64> {
     if b.status()? != BookingStatus::Completed || b.balance_paid {
         return Err(ApiError::Conflict("balance_not_due"));
     }
-    let balance = final_price - deposit;
+    // A coupon chosen at payment is part of what was settled, never a balance to collect.
+    let balance = final_price - deposit - b.discount;
     if balance <= 0 {
         return Err(ApiError::Conflict("balance_not_due"));
     }
@@ -484,10 +506,11 @@ pub async fn take_balance(conn: &mut PgConnection, b: &BookingRow, balance: i64)
     Ok(())
 }
 
-/// Chat line and notifications after a deposit commits. `b` must be reloaded after the commit.
+/// Chat line and notifications after a payment request is paid. `b` must be reloaded after the commit.
 pub async fn after_deposit(s: &AppState, b: &BookingRow, deposit: i64) {
+    let full = b.balance_paid;
     if let Some(t) = b.thread_id {
-        best_effort("chat", chat::post_system(s, t, "deposit_paid", json!({ "amount": deposit }))).await;
+        best_effort("chat", chat::post_system(s, t, "deposit_paid", json!({ "amount": deposit, "full": full }))).await;
     }
     if let Some(pro) = b.pro_id {
         best_effort(
@@ -509,7 +532,7 @@ pub async fn after_deposit(s: &AppState, b: &BookingRow, deposit: i64) {
             s,
             Recipient::Staff,
             "booking.deposit_paid",
-            "예약금 결제",
+            if full { "결제 완료" } else { "예약금 결제" },
             &b.number,
             json!({ "booking_id": b.id }),
         ),
@@ -605,8 +628,8 @@ pub async fn complete_job(s: &AppState, b: &BookingRow, pro: Uuid, member: Optio
     let gross = b.final_price.or(b.list_price).ok_or(ApiError::Conflict("job_unpriced"))?;
     let fee_bps: i32 = sqlx::query_scalar("SELECT fee_bps FROM pros WHERE id = $1").bind(pro).fetch_one(&s.db).await?;
     let p = payout(Won(gross), i64::from(fee_bps));
-    // A quote job is paid out only after the customer's balance is in.
-    let (payout_on, state) = if b.answers.is_some() {
+    // A quote job is paid out only after the customer's balance is in; one paid in full up front waits for nothing.
+    let (payout_on, state) = if b.answers.is_some() && !b.balance_paid {
         (None, "waiting_balance")
     } else {
         (Some(payout_date(today)), "pending")

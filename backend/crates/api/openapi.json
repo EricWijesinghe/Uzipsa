@@ -1309,7 +1309,7 @@
         "tags": [
           "customer"
         ],
-        "summary": "Pay the deposit (idempotent)",
+        "summary": "Pay the open payment request: the whole price less the coupon, or a quote deposit (idempotent)",
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
@@ -2532,7 +2532,7 @@
           "admin"
         ],
         "summary": "Send the final price to the customer",
-        "description": "Request body: {final_price, quote_id?, note?}. Posts a `quote` chat message; its body carries the server-computed deposit and balance plus the booking's service, visit date, slot, estimate and answers for the customer's quote card.",
+        "description": "Request body: {final_price, quote_id?, note?, visit_date?, start_hour?} (date and hour together; the hour within the owner's visit hours). The payment request: sets the price, the visit slot and `pay_due_at`, takes a seat in the slot (`slot_full`) and gives back a coupon put on an earlier price. Posts a `quote` chat message; its body carries the server-computed deposit (consult-first: the whole price) and balance, `pay_due_at`, `full`, plus the booking's service, visit date, slot, estimate and answers for the customer's quote card.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
@@ -4505,6 +4505,32 @@
             "$ref": "#/components/parameters/Id"
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/bookings/{id}/coupon": {
+      "post": {
+        "operationId": "chooseBookingCoupon",
+        "tags": [
+          "customer"
+        ],
+        "summary": "Put a coupon on an open payment request, or take it off",
+        "description": "Request body: {coupon_id} (null takes the chosen coupon off). Consult-first: the amount due (`deposit`) becomes the final price less the coupon, never below 0. Refused once paid (`already_confirmed`), before a price is sent (`quote_not_sent`), past `pay_due_at` (`payment_request_expired`) and on a quote paid in two parts (`coupon_not_allowed`). Answers the booking.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Object"
+        },
         "responses": {
           "200": {
             "description": "OK"

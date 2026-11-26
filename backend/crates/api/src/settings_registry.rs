@@ -112,6 +112,15 @@ pub const GROUPS: &[&str] = &["business", "marketing", "points", "quality", "ops
 pub const SPECS: &[Spec] = &[
     int("upload_daily_quota", "business", 1, 10_000, 100),
     int("max_open_quote_requests", "business", 1, 1_000, 3),
+    // Consult-first booking (Uzipsa V1): every service starts as a consultation, staff send the price and visit slot
+    // in the chat (a payment request), the customer pays it in full. Off: fixed services are paid at booking.
+    boolean("consult_first", "business", true),
+    int("payment_request_hours", "business", 1, 720, 48),
+    // The start hours staff may give a visit in a payment request (inclusive).
+    int("visit_hour_start", "business", 0, 23, 7),
+    int("visit_hour_end", "business", 0, 23, 20),
+    // A paid visit without a partner becomes completed the day after its visit date.
+    boolean("auto_complete_visits", "business", true),
     int("max_threads_per_day", "business", 1, 1_000, 10),
     tightened(int("review_report_threshold", "business", 1, 50, 3), Tighten::Up),
     int("noshow_grace_minutes", "business", 10, 240, 30),
@@ -142,14 +151,21 @@ pub const SPECS: &[Spec] = &[
 ];
 
 /// Pairs whose order drives the alert levels: the first must stay below the second.
-const ORDERED_PAIRS: [(&str, &str); 2] = [("backup_late_hours", "backup_stale_hours"), ("disk_low_pct", "disk_warn_pct")];
+const ORDERED_PAIRS: [(&str, &str); 3] = [
+    ("backup_late_hours", "backup_stale_hours"),
+    ("disk_low_pct", "disk_warn_pct"),
+    ("visit_hour_start", "visit_hour_end"),
+];
 
 pub fn find(key: &str) -> Option<&'static Spec> {
     SPECS.iter().find(|s| s.key == key)
 }
 
 /// The env seed for keys that `Config` carries; the rest fall back to the compiled default.
-fn seed(cfg: &Config, key: &str) -> Option<i64> {
+fn seed(cfg: &Config, key: &str) -> Option<Value> {
+    if key == "consult_first" {
+        return Some(json!(cfg.consult_first));
+    }
     let v = match key {
         "upload_daily_quota" => i64::from(cfg.upload_daily_quota),
         "max_open_quote_requests" => i64::from(cfg.max_open_quote_requests),
@@ -160,7 +176,7 @@ fn seed(cfg: &Config, key: &str) -> Option<i64> {
         "reconcile_interval_secs" => i64::try_from(cfg.reconcile_interval_secs).ok()?,
         _ => return None,
     };
-    Some(v)
+    Some(json!(v))
 }
 
 /// Checks one proposed value and returns it in stored form. `Err` carries a plain code the console maps to Korean text.
@@ -205,7 +221,7 @@ pub enum Source {
 
 /// Picks the value to use. A stored value that no longer passes the registry is ignored (logged), so a
 /// hand-edited row cannot push a limit out of bounds.
-fn resolve(spec: &Spec, stored: Option<&Value>, seed: Option<i64>) -> (Value, Source) {
+fn resolve(spec: &Spec, stored: Option<&Value>, seed: Option<Value>) -> (Value, Source) {
     if let Some(v) = stored {
         match validate(spec, v) {
             Ok(n) => return (n, Source::Db),
@@ -213,7 +229,7 @@ fn resolve(spec: &Spec, stored: Option<&Value>, seed: Option<i64>) -> (Value, So
         }
     }
     match seed {
-        Some(n) => (json!(n), Source::Env),
+        Some(n) => (n, Source::Env),
         None => (spec.default_value(), Source::Default),
     }
 }
@@ -493,15 +509,15 @@ mod tests {
     #[test]
     fn stored_value_beats_env_seed_then_default() {
         let spec = by_key("upload_daily_quota");
-        assert_eq!(resolve(spec, Some(&json!(500)), Some(100)), (json!(500), Source::Db));
-        assert_eq!(resolve(spec, None, Some(100)), (json!(100), Source::Env));
+        assert_eq!(resolve(spec, Some(&json!(500)), Some(json!(100))), (json!(500), Source::Db));
+        assert_eq!(resolve(spec, None, Some(json!(100))), (json!(100), Source::Env));
         assert_eq!(resolve(spec, None, None), (json!(100), Source::Default));
     }
 
     #[test]
     fn invalid_stored_value_falls_back_to_the_seed() {
         let spec = by_key("upload_daily_quota");
-        assert_eq!(resolve(spec, Some(&json!(0)), Some(100)), (json!(100), Source::Env));
+        assert_eq!(resolve(spec, Some(&json!(0)), Some(json!(100))), (json!(100), Source::Env));
     }
 
     #[test]

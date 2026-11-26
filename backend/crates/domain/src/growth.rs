@@ -152,9 +152,10 @@ pub fn paid_in_full(paid: i64, final_price: Option<i64>) -> bool {
     final_price.is_some_and(|p| paid > 0 && paid >= p)
 }
 
-/// What a booking owes: the quoted final price, else the list price less every discount taken.
+/// What a booking owes: the quoted final price, else the list price, less every discount taken (a fixed booking's
+/// coupon and offers, or the coupon chosen when a payment request is paid).
 pub fn owed_amount(final_price: Option<i64>, list_price: Option<i64>, discount: i64) -> Option<i64> {
-    final_price.or_else(|| list_price.map(|list| list - discount))
+    final_price.or(list_price).map(|price| price - discount)
 }
 
 /// Shows a social-proof count only once it is persuasive.
@@ -302,7 +303,9 @@ mod tests {
     #[test]
     fn owed_is_the_price_after_discounts() {
         assert_eq!(owed_amount(None, Some(52_000), 15_000), Some(37_000), "fixed price after coupon");
-        assert_eq!(owed_amount(Some(40_000), Some(52_000), 15_000), Some(40_000), "quoted price wins");
+        assert_eq!(owed_amount(Some(40_000), Some(52_000), 0), Some(40_000), "quoted price wins");
+        assert_eq!(owed_amount(Some(45_000), None, 5_000), Some(40_000), "payment request less its coupon");
+        assert!(paid_in_full(40_000, owed_amount(Some(45_000), None, 5_000)), "coupon share is not owed");
         assert_eq!(owed_amount(None, None, 0), None, "no price known");
         assert!(
             paid_in_full(37_000, owed_amount(None, Some(52_000), 15_000)),

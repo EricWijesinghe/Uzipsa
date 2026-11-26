@@ -175,6 +175,18 @@ async fn maintenance_state(db: &PgPool, cfg: &Config) -> ApiResult<Value> {
     }))
 }
 
+/// The owner's booking-flow settings the apps follow: consult-first, the payment window and the visit hours.
+async fn booking_rules(db: &PgPool, cfg: &Config) -> ApiResult<Value> {
+    let int = |key| settings_registry::get(db, cfg, key);
+    Ok(json!({
+        "consult_first": settings_registry::get_flag(db, cfg, "consult_first").await?,
+        "payment_request_hours": int("payment_request_hours").await?,
+        "visit_hour_start": int("visit_hour_start").await?,
+        "visit_hour_end": int("visit_hour_end").await?,
+        "max_open_requests": int("max_open_quote_requests").await?,
+    }))
+}
+
 /// The public document, from the 30 s cache when fresh.
 async fn current_document(db: &PgPool, cfg: &Config) -> ApiResult<Value> {
     let key = cache_key(db);
@@ -184,6 +196,7 @@ async fn current_document(db: &PgPool, cfg: &Config) -> ApiResult<Value> {
     let mut d = public_document(&load(db, CONFIG_KEY).await?, &load(db, BUSINESS_KEY).await?, &maintenance_state(db, cfg).await?);
     d["api_base"] = json!(cfg.public_base_url.trim_end_matches('/'));
     d["install_id"] = json!(install_id(cfg));
+    d["booking"] = booking_rules(db, cfg).await?;
     remember(key, &d);
     Ok(d)
 }

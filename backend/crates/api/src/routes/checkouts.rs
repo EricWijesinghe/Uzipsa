@@ -13,10 +13,11 @@ use super::checkout_recon::{admin_list, list};
 use super::{
     booking_core::{
         BookingBody, Prepared, SeenQuote, after_booking_created, after_deposit, balance_due, check_deposit_pro, check_expected_total, check_seen_quote,
-        deposit_due, insert_paid, lock_slot, prepare, price_for, record_payment, take_balance, take_deposit,
+        deposit_due, insert_paid, lock_slot, pays_in_full, prepare, price_for, record_payment, take_balance, take_deposit,
     },
     bookings::{BookingRow, load_booking, owned},
     catalog::load_service,
+    consult,
     payments::ensure_enabled,
 };
 use crate::{
@@ -119,6 +120,7 @@ struct Draft {
 
 struct Intent {
     kind: &'static str,
+    order_name: &'static str,
     booking_id: Option<Uuid>,
     draft: Option<Value>,
     amount: i64,
@@ -180,9 +182,11 @@ impl ConfirmResult {
     }
 }
 
-fn order_name(kind: &str) -> &'static str {
+/// What the PG shows for the payment. A payment request paid in full is the cleaning itself, not a deposit.
+fn order_name(kind: &str, full: bool) -> &'static str {
     match kind {
         "booking" => "청소 예약",
+        "deposit" if full => "청소 예약",
         "deposit" => "예약금",
         _ => "잔금",
     }
@@ -245,9 +249,14 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
             // client's when it sent one), so settlement binds create->settle for every client.
             let card = check_seen_quote(&mut *s.db.acquire().await?, b.id, &seen).await?;
             let amount = card.expected_deposit.ok_or(ApiError::Conflict("quote_not_sent"))?;
+            if amount <= 0 {
+                // A coupon covering everything leaves nothing for the PG: POST /bookings/{id}/deposit confirms it.
+                return Err(ApiError::BadRequest("amount_required"));
+            }
             check_deposit_pro(&s, b.id).await?;
             Intent {
                 kind: "deposit",
+                order_name: order_name("deposit", pays_in_full(&b)),
                 booking_id: Some(b.id),
                 draft: Some(json!({ "seen": card })),
                 amount,
@@ -257,6 +266,7 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
             let b = owned(&s, a.id, *booking_id).await?;
             Intent {
                 kind: "balance",
+                order_name: order_name("balance", false),
                 booking_id: Some(b.id),
                 draft: None,
                 amount: balance_due(&b)?,
@@ -305,7 +315,7 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
         amount: intent.amount - points,
         total: intent.amount,
         points,
-        order_name: order_name(intent.kind),
+        order_name: intent.order_name,
         method: method.to_string(),
         gateway: gw.code(),
         channel_key: key,
@@ -314,6 +324,10 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
 
 /// Validates a new booking exactly like pay-now, then freezes it as a draft.
 async fn booking_intent(s: &AppState, user: Uuid, body: &BookingBody, expected_total: Option<i64>) -> ApiResult<Intent> {
+    // Consult-first: a booking is asked for (POST /bookings) and paid from staff's payment request, never paid up front.
+    if consult::enabled(s).await? {
+        return Err(ApiError::BadRequest("consultation_required"));
+    }
     let prep = prepare(&s.db, user, body).await?;
     if prep.service.is_quote() {
         return Err(ApiError::BadRequest("quote_not_payable"));
@@ -336,6 +350,7 @@ async fn booking_intent(s: &AppState, user: Uuid, body: &BookingBody, expected_t
     };
     Ok(Intent {
         kind: "booking",
+        order_name: order_name("booking", true),
         booking_id: None,
         draft: Some(serde_json::to_value(draft).map_err(|e| ApiError::Internal(e.to_string()))?),
         amount: price.total.0,
@@ -586,7 +601,7 @@ async fn failed_or_pending(s: &AppState, ck: &CheckoutRow, reason: &str, refund:
 fn deposit_changed(e: &ApiError) -> bool {
     matches!(
         e,
-        ApiError::PriceChanged(_) | ApiError::Conflict("price_changed" | "booking_changed" | "already_confirmed")
+        ApiError::PriceChanged(_) | ApiError::Conflict("price_changed" | "booking_changed" | "already_confirmed" | "payment_request_expired")
     )
 }
 
@@ -713,8 +728,8 @@ async fn fulfil(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<U
             (id, "full", Some(number))
         }
         Plan::Deposit { booking, amount } => {
-            take_deposit(s, &mut tx, booking.id, amount, &seen_on(ck)?).await?;
-            (booking.id, "deposit", None)
+            let full = take_deposit(s, &mut tx, booking.id, amount, &seen_on(ck)?).await?;
+            (booking.id, if full { "full" } else { "deposit" }, None)
         }
         Plan::Balance { booking, amount } => {
             take_balance(&mut tx, &booking, amount).await?;
@@ -758,7 +773,7 @@ async fn fulfil(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<U
     super::tax_invoices::on_settled(&s.db, ck.id, &ck.gateway, payment_id).await;
     match number {
         Some(n) => after_booking_created(s, booking_id, &n).await,
-        None if db_kind == "deposit" => {
+        None if ck.kind == "deposit" => {
             let after = load_booking(&s.db, booking_id).await?;
             after_deposit(s, &after, ck.amount).await;
         }

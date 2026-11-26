@@ -14,7 +14,7 @@ const HOUR: u64 = 60 * MINUTE;
 
 /// Every periodic job, and how old (seconds) its last successful pass may get before the job counts
 /// as stalled: several of its own intervals, so one slow or failed pass does not alert.
-pub const ALL: [(&str, u64); 12] = [
+pub const ALL: [(&str, u64); 13] = [
     ("settings_refresh", 10 * MINUTE),
     ("reconciler", 30 * MINUTE),
     ("ops_alerts", 30 * MINUTE),
@@ -25,6 +25,7 @@ pub const ALL: [(&str, u64); 12] = [
     ("marketing", 30 * MINUTE),
     ("quality", 4 * HOUR),
     ("waitlist", 10 * MINUTE),
+    ("booking_lifecycle", 10 * MINUTE),
     ("subscription_engine", 30 * MINUTE),
     ("notify_outbox", 10 * MINUTE),
 ];

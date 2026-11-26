@@ -5,10 +5,11 @@
 
 use super::{
     audit,
+    booking_core::lock_slot,
     bookings::{Actor, BOOKING_COLS, BookingRow, MAX_NOTE, apply_cancel, load_booking},
     catalog::load_formula,
     chat::{self, MessageRow, THREAD_COLS, ThreadRow},
-    finance, growth,
+    consult, finance, growth,
 };
 use crate::{
     auth::{Role, Staff, live_staff_role},
@@ -24,7 +25,7 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use domain::{Won, booking::BookingStatus};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -206,7 +207,11 @@ async fn change_status(State(s): State<AppState>, Staff(st): Staff, Path(id): Pa
     if to == BookingStatus::Cancelled {
         return Err(ApiError::BadRequest("use_cancel"));
     }
-    b.status()?.transition(to)?;
+    // Without a partner, staff close a paid visit straight from confirmed (team assignment happens outside the system).
+    let desk_done = b.status()? == BookingStatus::Confirmed && to == BookingStatus::Completed && b.pro_id.is_none();
+    if !desk_done {
+        b.status()?.transition(to)?;
+    }
     // Deposit confirms quote bookings, and a pro's job completes through the
     // completion check (photos + settlement); staff can't shortcut either.
     if b.status()? == BookingStatus::Consultation {
@@ -235,9 +240,6 @@ async fn change_status(State(s): State<AppState>, Staff(st): Staff, Path(id): Pa
     if moved.rows_affected() == 0 {
         return Err(ApiError::Conflict("booking_changed"));
     }
-    if to == BookingStatus::Completed {
-        crate::util::best_effort("referral", growth::reward_in_own_tx(&s.db, id)).await;
-    }
     audit(
         &s.db,
         "staff",
@@ -247,6 +249,12 @@ async fn change_status(State(s): State<AppState>, Staff(st): Staff, Path(id): Pa
         json!({ "from": b.status, "to": c.status }),
     )
     .await?;
+    if to == BookingStatus::Completed {
+        // Rewards, the chat line and the review request, the same as the next-day completion.
+        let done = load_booking(&s.db, id).await?;
+        consult::finish_visit(&s, &done).await;
+        return Ok(Json(done));
+    }
     if let Some(t) = b.thread_id {
         // The status is committed: a chat hiccup must not turn it into a 5xx.
         crate::util::best_effort("chat", chat::post_system(&s, t, "status_changed", json!({ "status": c.status }))).await;
@@ -330,6 +338,11 @@ struct SendQuote {
     /// Pro quote this price comes from; that pro is attached when the deposit is paid.
     quote_id: Option<Uuid>,
     note: Option<String>,
+    /// The visit slot agreed in the consultation, both or neither; absent keeps the requested slot.
+    #[serde(default)]
+    visit_date: Option<NaiveDate>,
+    #[serde(default)]
+    start_hour: Option<u8>,
     /// Admin only: send a price outside [`QUOTE_RATIO_MIN_PCT`, `QUOTE_RATIO_MAX_PCT`] of the estimate.
     #[serde(default, rename = "override")]
     override_ratio: bool,
@@ -364,8 +377,9 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     if q.note.as_ref().is_some_and(|n| n.chars().count() > MAX_NOTE) {
         return Err(ApiError::BadRequest("note_too_long"));
     }
+    let consult_first = consult::enabled(&s).await?;
     let b = load_booking(&s.db, id).await?;
-    if b.status()? != BookingStatus::Consultation || b.answers.is_none() {
+    if b.status()? != BookingStatus::Consultation || (!consult_first && b.answers.is_none()) {
         return Err(ApiError::Conflict("not_open_quote"));
     }
     // Bounded before rounding so the arithmetic below cannot overflow.
@@ -373,19 +387,37 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
         return Err(ApiError::BadRequest("invalid_amount"));
     }
     let price = Won(q.final_price).round100();
-    let deposit = load_formula(&s.db).await?.deposit(price);
+    // Consult-first: the customer pays the whole price at once, so the amount due is the price (less a coupon later).
+    let deposit = if consult_first { price } else { load_formula(&s.db).await?.deposit(price) };
     check_quote_price(price, deposit, b.estimate, q.override_ratio)?;
+    let (visit_date, start_hour) = consult::request_slot(&s, &b, q.visit_date, q.start_hour, consult_first).await?;
+    let hours = consult::request_hours(&s).await?;
     let mut tx = s.db.begin().await?;
-    let updated = sqlx::query("UPDATE bookings SET final_price = $2, deposit = $3, updated_at = now() WHERE id = $1 AND status = 0")
+    // Slot lock first, then the row (as a reschedule does): the request holds its seat from now until paid or expired,
+    // so every send checks the slot's capacity, moved or not. Its own earlier send does not count.
+    lock_slot(&mut tx, visit_date, start_hour, Some(id)).await?;
+    // A new price voids the coupon put on the old one, and restarts the payment window.
+    let pay_due_at: Option<DateTime<Utc>> = sqlx::query_scalar(
+        "UPDATE bookings SET final_price = $2, deposit = $3, visit_date = $4, start_hour = $5, coupon_id = NULL, discount = 0,
+           pay_due_at = now() + make_interval(hours => $6), updated_at = now()
+         WHERE id = $1 AND status = 0 RETURNING pay_due_at",
+    )
+    .bind(id)
+    .bind(price.0)
+    .bind(deposit.0)
+    .bind(visit_date)
+    .bind(i16::from(start_hour))
+    .bind(i32::try_from(hours).map_err(|_| ApiError::Internal("payment_request_hours out of range".into()))?)
+    .fetch_optional(&mut *tx)
+    .await?;
+    // Paid or cancelled since the read above: no quote changes and no card.
+    let Some(pay_due_at) = pay_due_at else {
+        return Err(ApiError::Conflict("not_open_quote"));
+    };
+    sqlx::query("UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1")
         .bind(id)
-        .bind(price.0)
-        .bind(deposit.0)
         .execute(&mut *tx)
         .await?;
-    // Paid or cancelled since the read above: no quote changes and no card.
-    if updated.rows_affected() == 0 {
-        return Err(ApiError::Conflict("not_open_quote"));
-    }
     sqlx::query("UPDATE quotes SET state = 'waiting', updated_at = now() WHERE booking_id = $1 AND state = 'selected'")
         .bind(id)
         .execute(&mut *tx)
@@ -410,8 +442,8 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
         // Card rows come from the booking row, never from the request: what the customer sees is what is booked.
         json!({
             "booking_id": id, "final_price": price.0, "deposit": deposit.0, "balance": price.0 - deposit.0, "note": q.note,
-            "service_code": b.service_code, "visit_date": b.visit_date, "start_hour": b.start_hour,
-            "estimate": b.estimate, "answers": b.answers,
+            "service_code": b.service_code, "visit_date": visit_date, "start_hour": start_hour,
+            "estimate": b.estimate, "answers": b.answers, "pay_due_at": pay_due_at, "full": deposit == price,
         }),
     )
     .await?;
@@ -423,7 +455,7 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
         Some(st.id),
         "quote.send",
         &id.to_string(),
-        json!({ "final_price": price.0, "quote_id": q.quote_id, "override": q.override_ratio }),
+        json!({ "final_price": price.0, "quote_id": q.quote_id, "override": q.override_ratio, "visit_date": visit_date, "start_hour": start_hour }),
     )
     .await?;
     Ok(Json(msg))
@@ -433,8 +465,12 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
 /// estimate are not recomputed, so the desk cannot change the amount through this action.
 async fn resend_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<Uuid>) -> ApiResult<Json<MessageRow>> {
     let b = load_booking(&s.db, id).await?;
-    if b.status()? != BookingStatus::Consultation || b.answers.is_none() {
+    if b.status()? != BookingStatus::Consultation || (b.answers.is_none() && !consult::enabled(&s).await?) {
         return Err(ApiError::Conflict("not_open_quote"));
+    }
+    // The same card keeps its deadline: once past, a new price must be sent.
+    if b.pay_due_at.is_some_and(|d| d <= Utc::now()) {
+        return Err(ApiError::Conflict("payment_request_expired"));
     }
     let mut tx = s.db.begin().await?;
     let thread = chat::booking_thread(&mut tx, "customer", b.user_id, id, &b.service_code).await?;

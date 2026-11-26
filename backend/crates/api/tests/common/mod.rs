@@ -65,6 +65,8 @@ pub fn test_config() -> Config {
         rate_general_per_min: 10_000,
         upload_daily_quota: 1_000,
         max_open_quote_requests: 100,
+        // The engine tests book and pay directly; the consult-first flow has its own app (`consult_app`).
+        consult_first: false,
         review_report_threshold: 3,
         max_threads_per_day: 100,
         reconcile_interval_secs: 60,
@@ -83,6 +85,15 @@ pub fn test_config() -> Config {
 pub fn app(db: PgPool) -> Router {
     let state = build_state(db, test_config()).expect("http client");
     routes::router(state)
+}
+
+/// The API router with the consult-first flow on, as a new install runs (`CONSULT_FIRST` unset).
+pub fn consult_app(db: PgPool) -> (Router, api::state::AppState) {
+    let mut cfg = test_config();
+    cfg.consult_first = true;
+    cfg.max_open_quote_requests = 3;
+    let state = build_state(db, cfg).expect("http client");
+    (routes::router(state.clone()), state)
 }
 
 /// The API router with staff second factors off, for tests about sessions, lockouts and resets rather than MFA
