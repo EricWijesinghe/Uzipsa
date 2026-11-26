@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { useFill } from './fill';
 import { Txt } from './text';
-import { light, MIN_TOUCH, radii, readableOn, space } from './tokens';
-
-const fillLabel = readableOn(light.fill);
+import { light, MIN_TOUCH, radii, space } from './tokens';
 
 /** The one filled button of a screen: bright fill, bold label in a colour that reads on it. */
 export function PrimaryButton({
@@ -19,6 +18,7 @@ export function PrimaryButton({
   busy?: boolean;
 }) {
   const off = disabled || busy;
+  const { fill, label: fillLabel } = useFill();
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,7 +26,12 @@ export function PrimaryButton({
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [s.primary, off ? s.primaryOff : null, pressed ? s.pressed : null]}
+      style={({ pressed }) => [
+        s.primary,
+        { backgroundColor: fill },
+        off ? s.primaryOff : null,
+        pressed ? s.pressed : null,
+      ]}
     >
       {busy ? (
         <ActivityIndicator color={fillLabel} />
@@ -137,6 +142,7 @@ export function CheckRow({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
+  const { fill, label: fillLabel } = useFill();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -146,7 +152,7 @@ export function CheckRow({
       onPress={() => onChange(!checked)}
       style={s.check}
     >
-      <View style={[s.box, checked ? s.boxOn : null]}>
+      <View style={[s.box, checked ? { backgroundColor: fill, borderColor: fill } : null]}>
         {checked ? (
           <Txt variant="label" color={fillLabel}>
             ✓
@@ -212,6 +218,5 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxOn: { backgroundColor: light.fill, borderColor: light.fill },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: light.line },
 });

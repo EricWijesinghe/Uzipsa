@@ -1,5 +1,5 @@
 // Customer app calls for Version 1 (expo-port 01 §5). Paths are the server's; bodies follow the V1 contract (§5.3).
-// Not here on purpose: pay-now checkout, saved cards (`/bookings/{id}/deposit`), points, referral, rescheduling,
+// Not here on purpose: pay-now checkout, saved cards (`/bookings/{id}/deposit` with a card), points, referral, rescheduling,
 // cash receipts, social sign-in (00-plan §11 "Not ported in V1").
 
 import { consultBody, type ConsultDraft, type Coupon, type Service, type ServiceGroup } from '@uzipsa/domain';
@@ -13,6 +13,7 @@ import {
   checkoutIntentSchema,
   checkoutResultSchema,
   couponResultSchema,
+  depositResultSchema,
   type Address,
   type AddressInput,
   type Booking,
@@ -82,11 +83,30 @@ export const getBooking = (api: Api, bookingId: string) =>
 export const requestConsultation = (api: Api, draft: ConsultDraft) =>
   call(api, 'POST', '/v1/bookings', { body: consultBody(draft), idempotent: true, schema: bookingSchema });
 
-/** Puts a coupon on the sent price (null removes it). 409 `quote_not_sent`, `already_confirmed`. Due 0 confirms. */
+/**
+ * Puts a coupon on the sent price (null removes it). 409 `quote_not_sent`, `already_confirmed`. It only sets the amount
+ * due; a due of 0 is confirmed by `confirmCovered`.
+ */
 export const applyCoupon = (api: Api, bookingId: string, couponId: string | null) =>
   call(api, 'POST', `/v1/bookings/${id(bookingId)}/coupon`, {
     body: { coupon_id: couponId },
     schema: couponResultSchema,
+  });
+
+/**
+ * Confirms a payment request a coupon covers in full (amount due 0): nothing is charged, so no card. The expected
+ * amounts and card bind the call to what the customer saw (409 `price_changed` otherwise). The answer must be a
+ * confirmed booking.
+ */
+export const confirmCovered = (
+  api: Api,
+  bookingId: string,
+  seen: { expected_final_price: number; expected_quote_message_id: string },
+) =>
+  call(api, 'POST', `/v1/bookings/${id(bookingId)}/deposit`, {
+    body: { payment_method_id: null, expected_deposit: 0, ...seen },
+    idempotent: true,
+    schema: depositResultSchema,
   });
 
 export const cancelPreview = (api: Api, bookingId: string) =>
@@ -214,7 +234,8 @@ export const publicProof = (api: Api) => call<Json>(api, 'GET', '/v1/public/proo
 /** Error report for the global handler and the error boundary; the caller ignores a failure of the report itself. */
 export const reportClientError = (
   api: Api,
-  report: { message: string; stack?: string; app: string; version?: string },
+  // `app` is the surface the server knows: web, android, ios, console; `version` is required there.
+  report: { message: string; stack?: string; app: string; version: string },
 ) => call(api, 'POST', '/v1/client-errors', { body: report });
 
 export const uploadPhoto = (api: Api, file: UploadFile, name?: string) => upload(api, file, name);

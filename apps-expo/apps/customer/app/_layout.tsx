@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -10,6 +10,7 @@ import { initI18n } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createAppApi, createQueryClient } from '../src/api';
+import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
 import { migrateLegacySession, type MigrationResult } from '../src/legacy';
 import { NativeServices } from '../src/native';
 
@@ -18,6 +19,12 @@ const api = createAppApi();
 const queryClient = createQueryClient();
 const realtime = new Realtime(api);
 bindRealtime(queryClient, realtime, 'customer');
+installErrorReporting(api);
+
+/** A screen that throws while rendering: the error is reported and the customer can try again (expo-router). */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <CrashScreen api={api} error={error} retry={() => void retry()} />;
+}
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -49,6 +56,7 @@ export default function RootLayout() {
     follow();
     const unsubscribe = api.session.subscribe(follow);
     const foreground = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void queryClient.invalidateQueries({ queryKey: CONFIG_KEY }); // maintenance, version floor
       if (s === 'active' && api.session.snapshot().signedIn) realtime.reconnect();
       if (s === 'active' && !settled) void boot().catch(() => undefined);
     });
@@ -63,17 +71,21 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ApiProvider api={api}>
         <QueryClientProvider client={queryClient}>
-          <ToastProvider>
-            <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
-              <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
-              <Stack.Screen
-                name="pay/[checkoutId]"
-                options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-              />
-            </Stack>
-            <NativeServices />
-          </ToastProvider>
+          <BrandProvider>
+            <ToastProvider>
+              <StatusBar style="dark" />
+              <AppGates>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
+                  <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+                  <Stack.Screen
+                    name="pay/[checkoutId]"
+                    options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+                  />
+                </Stack>
+              </AppGates>
+              <NativeServices />
+            </ToastProvider>
+          </BrandProvider>
         </QueryClientProvider>
       </ApiProvider>
     </SafeAreaProvider>

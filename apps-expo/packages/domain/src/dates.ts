@@ -8,6 +8,9 @@ const DAY_MS = 86_400_000;
 export const seoulDate = (at: Date = new Date()): string =>
   new Date(at.getTime() + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
 
+/** The hour (0-23) of `at` in Korea. */
+export const seoulHour = (at: Date = new Date()): number => new Date(at.getTime() + SEOUL_OFFSET_MS).getUTCHours();
+
 const utcMidnight = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`);
 
 export function addDays(ymd: string, days: number): string {

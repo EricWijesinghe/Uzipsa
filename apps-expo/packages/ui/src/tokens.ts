@@ -80,13 +80,15 @@ export function contrast(a: string, b: string): number {
 
 /** Bold text of 16 px and more counts as large text: 3:1 is enough (WCAG 1.4.3). */
 export const LARGE_TEXT_CONTRAST = 3;
+/** Normal-size text, such as button labels: 4.5:1 (WCAG 1.4.3 AA). */
+export const TEXT_CONTRAST = 4.5;
 
 /**
- * Label colour for text on a filled background: white when it reaches the large-text contrast, else the ink colour,
- * whichever reads better. On #00BCD4 white reaches only ~2.3:1, so labels there are dark ink (~7:1).
+ * Label colour for text on a filled background: white when it reaches the normal-text contrast, else whichever of
+ * ink and white reads better. On #00BCD4 white reaches only ~2.3:1, so labels there are dark ink (~7:1).
  */
 export function readableOn(fill: string, ink: string = light.ink): string {
   const white = '#FFFFFF';
-  if (contrast(fill, white) >= LARGE_TEXT_CONTRAST) return white;
+  if (contrast(fill, white) >= TEXT_CONTRAST) return white;
   return contrast(fill, ink) >= contrast(fill, white) ? ink : white;
 }

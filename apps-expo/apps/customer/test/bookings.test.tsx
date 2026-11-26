@@ -119,7 +119,7 @@ describe('request status', () => {
   it('after a payment request shows the price and opens its chat', async () => {
     await setup(ROUTES, server(), '/request/b4');
     expect(await screen.findByText('60,000원')).toBeTruthy();
-    expect(screen.getByText(/48시간 안에 결제하지 않으면/)).toBeTruthy();
+    expect(screen.getByText(/결제 기한이 지나면 요청이 취소돼요/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '상담 채팅 보기' }));
     expect(await screen.findByText('궁금한 점이 있으면 언제든 물어보세요')).toBeTruthy();
   });

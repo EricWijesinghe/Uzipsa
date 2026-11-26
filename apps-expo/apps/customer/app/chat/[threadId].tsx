@@ -1,9 +1,17 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -24,6 +32,7 @@ import {
   quotePayable,
   quoteState,
   seoulDate,
+  v1Stage,
   type QuoteState,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
@@ -39,10 +48,15 @@ import { Loading } from '../../src/screen';
 
 const MAX_TEXT = 1000;
 const PHOTO_SIZE = 200;
+/** Messages per page (the server's default); a full page means there may be older ones. */
+const PAGE = 50;
+/** Distance from the top (px) at which the page above is loaded. */
+const LOAD_OLDER_AT = 80;
 
 /**
  * Chat room (c15-c19, c21, c24): history oldest first, live through realtime, text and photo, system lines, and the
- * payment request card, the only place a payment starts.
+ * payment request card, the only place a payment starts. Older pages load at the top; while the booking waits for
+ * payment and its card is not loaded yet, pages above load until it is, so payment never depends on the window.
  */
 export default function ChatRoom() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
@@ -53,13 +67,30 @@ export default function ChatRoom() {
   const queryClient = useQueryClient();
   const thread = useThreads().data?.find((th) => th.id === threadId);
   const booking = useBooking(thread?.booking_id).data;
-  const messages = useQuery({ queryKey: queryKeys.thread(threadId), queryFn: () => listMessages(api, threadId) });
+  // Page 0 is the newest; each next page is the one above it (`before` its oldest message).
+  const messages = useInfiniteQuery({
+    queryKey: queryKeys.thread(threadId),
+    queryFn: ({ pageParam }) => listMessages(api, threadId, pageParam, PAGE),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (older) => (older.length >= PAGE ? older[0]?.created_at : undefined),
+  });
   const pay = usePay();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const list = messages.data ?? [];
+  const scrolledTo = useRef<string | null>(null);
+  const list = useMemo(() => [...(messages.data?.pages ?? [])].reverse().flat(), [messages.data]);
   const count = list.length;
+  const lastId = list.at(-1)?.id ?? null;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = messages;
+  const loadOlder = () => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  };
+  const cardMissing = !!booking && v1Stage(booking) === 'requested' && !list.some((m) => m.kind === 'quote');
+
+  useEffect(() => {
+    if (cardMissing && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [cardMissing, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   useEffect(() => {
     if (count === 0) return;
@@ -103,8 +134,19 @@ export default function ChatRoom() {
         <ScrollView
           ref={scroll}
           contentContainerStyle={s.list}
-          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+          // Older pages added at the top keep the message in view where they are; only a new last message scrolls.
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+          onContentSizeChange={() => {
+            if (scrolledTo.current === lastId) return;
+            scrolledTo.current = lastId;
+            scroll.current?.scrollToEnd({ animated: false });
+          }}
+          onScroll={(e) => {
+            if (e.nativeEvent.contentOffset.y < LOAD_OLDER_AT) loadOlder();
+          }}
+          scrollEventThrottle={200}
         >
+          {isFetchingNextPage ? <ActivityIndicator color={light.brand} /> : null}
           {messages.data === undefined ? (
             <Loading error={messages.error} onRetry={() => void messages.refetch()} />
           ) : count === 0 ? (
@@ -206,7 +248,7 @@ function Message({
         notes={[
           t('quotePayFullLine'),
           ...(q.note ? [q.note] : []),
-          ...(payable ? [t('payHoursLeft', { hours: payHoursLeft(m.created_at) })] : []),
+          ...(payable && state.deadline ? [t('payHoursLeft', { hours: payHoursLeft(state.deadline) })] : []),
         ]}
         action={payable ? { label: t('quotePayFull'), onPress: () => onPay(q.booking_id), busy } : undefined}
         closedLabel={closed}

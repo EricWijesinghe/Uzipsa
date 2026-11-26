@@ -97,6 +97,26 @@ describe('payment WebView links (the Dart cases)', () => {
     expect(appLinkTargets('intent:#Intent;end')).toEqual([]);
   });
 
+  it('never hands the app its own links, files, calls or messages from a payment page', () => {
+    for (const url of [
+      'uzipsa://pay/confirm?checkout=x&payment=y',
+      'UZIPSA://booking/b1',
+      'uzipsapay://card',
+      'file:///data/data/kr.co.uzipsa.customer/x',
+      'content://media/1',
+      'tel:01012345678',
+      'sms:01012345678?body=x',
+      'smsto:010',
+      'mailto:a@b.c',
+      'intent://x#Intent;scheme=uzipsa;end',
+      'intent://pay/confirm#Intent;scheme=uzipsa;package=kr.co.uzipsa.customer;end',
+      'intent://1#Intent;scheme=tel;end',
+    ]) {
+      expect(appLinkTargets(url).filter((t) => !t.startsWith('market:'))).toEqual([]);
+    }
+    expect(appLinkTargets('market://details?id=com.kakao.talk')).toEqual(['market://details?id=com.kakao.talk']);
+  });
+
   it('keeps web pages in the WebView and spots the last stop on our server', () => {
     expect(isWebUrl('https://pay.toss.im/x')).toBe(true);
     expect(isWebUrl('about:blank')).toBe(true);

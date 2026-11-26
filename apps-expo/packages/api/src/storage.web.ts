@@ -16,6 +16,17 @@ import type { KeyStore } from './session';
 export const FLUTTER_PREFIX = 'FlutterSecureStorage';
 const IV_BYTES = 12;
 
+/**
+ * False on a page that cannot keep a session: plain http on a LAN address (no WebCrypto outside a secure context) or
+ * no localStorage. Screens show "open the https address" instead of a sign-in that would fail after the server has
+ * already issued tokens.
+ */
+export function secureStorageReady(
+  g: { isSecureContext?: boolean; crypto?: { subtle?: unknown }; localStorage?: unknown } = globalThis,
+): boolean {
+  return g.isSecureContext !== false && !!g.crypto?.subtle && !!g.localStorage;
+}
+
 const storage = () => globalThis.localStorage;
 const subtle = () => globalThis.crypto.subtle;
 

@@ -147,6 +147,8 @@ export function buildConfig(env: Env): ExpoConfig {
     ],
     experiments: {
       typedRoutes: false,
+      // The web build is served under /app/ (update-path §7.1); src/pay.tsx WEB_BASE must match.
+      baseUrl: '/app',
     },
   };
 }

@@ -8,3 +8,6 @@ export const secureKeyStore: KeyStore = {
   set: (key, value) => SecureStore.setItemAsync(key, value),
   remove: (key) => SecureStore.deleteItemAsync(key),
 };
+
+/** Phones always have the Keychain / Keystore; the web check is in storage.web.ts. */
+export const secureStorageReady = () => true;

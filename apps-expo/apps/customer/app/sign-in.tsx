@@ -19,6 +19,7 @@ import { formatKoreanPhone, isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { CheckRow, Field, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
+import { useTagline } from '../src/gates';
 import { BackHeader } from '../src/header';
 import { finishSignIn, type SignInReason } from '../src/sign-in';
 
@@ -117,6 +118,7 @@ function PhoneStep({
 }) {
   const { t, lang, error } = useT();
   const api = useApi();
+  const tagline = useTagline();
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -138,6 +140,9 @@ function PhoneStep({
   return (
     <>
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <Txt variant="label" color={light.brand}>
+          {tagline}
+        </Txt>
         <Txt variant="headline">{t('loginPhoneTitle')}</Txt>
         <Field
           value={phone}

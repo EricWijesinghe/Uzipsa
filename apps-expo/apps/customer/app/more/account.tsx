@@ -8,6 +8,8 @@ import { useT } from '@uzipsa/i18n';
 import { ConfirmDialog, Field, Hairline, InfoRow, ListRow, SecondaryButton, Txt, light, useToast } from '@uzipsa/ui';
 
 import { useMe } from '../../src/api';
+import { clearPending } from '../../src/pending';
+import { dropPushToken } from '../../src/push-token';
 import { Loading, Screen, Section } from '../../src/screen';
 
 const NAME_MAX = 40;
@@ -42,8 +44,11 @@ export default function Account() {
     });
   const remove = () =>
     run(async () => {
+      // The push token goes first, while the session can still unlink it: no more pushes for this member here.
+      await dropPushToken(api);
       await deleteMe(api);
       setDeleting(false);
+      await clearPending();
       await api.session.clear();
       toast(t('deleteAccountDone'));
       router.replace('/');

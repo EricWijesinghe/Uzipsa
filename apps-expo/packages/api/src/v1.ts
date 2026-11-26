@@ -50,6 +50,8 @@ export interface Booking {
   discount?: number | null;
   coupon_id?: string | null;
   paid_amount?: number | null;
+  /** Pay deadline of an open payment request (owner setting `payment_request_hours` after the send). */
+  pay_due_at?: string | null;
   list_price?: number | null;
   balance_paid?: boolean;
   answers?: Json | null;
@@ -76,6 +78,7 @@ const bookingCore = {
   discount: won.nullish(),
   paid_amount: won.nullish(),
   coupon_id: z.string().nullish(),
+  pay_due_at: z.string().nullish(),
 };
 
 export const bookingSchema = z.looseObject(bookingCore) as unknown as z.ZodType<Booking>;
@@ -91,6 +94,15 @@ export const couponResultSchema = z
   Booking & { final_price: number; deposit: number }
 >;
 
+/**
+ * Answer of `POST /bookings/{id}/deposit` for a payment request a coupon covers in full: the booking, now confirmed
+ * (status 1, or 2 with a team). Anything else means nothing was confirmed.
+ */
+export const depositResultSchema = z.looseObject({
+  ...bookingCore,
+  status: z.number().int().min(1),
+}) as unknown as z.ZodType<Booking>;
+
 /** Body of a `quote` chat message (the payment request card), written by the server. */
 export const quoteBodySchema = z.looseObject({
   booking_id: z.string().min(1),
@@ -101,6 +113,8 @@ export const quoteBodySchema = z.looseObject({
   service_code: z.string(),
   visit_date: z.string(),
   start_hour: z.number().int(),
+  /** The request's deadline; a resent card keeps it. */
+  pay_due_at: z.string().nullish(),
 });
 export type QuoteBody = z.infer<typeof quoteBodySchema>;
 

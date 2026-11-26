@@ -31,6 +31,21 @@ const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 const ANDROID_PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const WEB_SCHEMES = new Set(['http', 'https', 'about', 'data', 'blob', 'javascript']);
 
+/**
+ * Schemes a payment page may never hand to the OS: this app's own links (they would drive the router mid-payment),
+ * local files and content, and calls or messages. Card apps use their own schemes, which differ per card company and
+ * platform, so the rest is allowed rather than listed (an allowlist of the iOS schemes would break Android card apps).
+ */
+const BLOCKED_SCHEMES = new Set(['uzipsa', 'uzipsapay', 'file', 'content', 'tel', 'sms', 'smsto', 'mms', 'mailto']);
+
+const schemeOf = (url: string) => SCHEME.exec(url)?.[0].slice(0, -1).toLowerCase() ?? null;
+
+/** True for a target the OS may open: an app link with a scheme that is not blocked. */
+const openable = (url: string) => {
+  const scheme = schemeOf(url);
+  return scheme !== null && scheme !== 'intent' && !BLOCKED_SCHEMES.has(scheme) && !WEB_SCHEMES.has(scheme);
+};
+
 /** True for a URL the WebView itself loads; anything else goes to the OS (card apps, wallets, the store). */
 export function isWebUrl(url: string): boolean {
   const m = SCHEME.exec(url);
@@ -49,13 +64,13 @@ function fallbackOf(raw: string | undefined): string | null {
 }
 
 /**
- * What to open for a non-web navigation, in order; the first that opens wins. App links (`ispmobile://TID=…`) go as
+ * What to open for a non-web navigation, in order; the first that opens wins. Blocked schemes are dropped. App links (`ispmobile://TID=…`) go as
  * they are (some card apps read the host's case). Android `intent:` links become the app link, then the https
  * fallback, then the app's Play Store page. Empty when nothing can be opened.
  */
 export function appLinkTargets(url: string): string[] {
   const hash = url.indexOf('#Intent;');
-  if (!url.startsWith('intent:') || hash < 0) return SCHEME.test(url) ? [url] : [];
+  if (!url.startsWith('intent:') || hash < 0) return openable(url) ? [url] : [];
   const params: Record<string, string> = {};
   for (const part of url.slice(hash + 8).split(';')) {
     const eq = part.indexOf('=');
@@ -66,7 +81,7 @@ export function appLinkTargets(url: string): string[] {
   const fallback = fallbackOf(params['S.browser_fallback_url']);
   const pkg = params.package;
   return [
-    ...(SCHEME.test(app) && !app.startsWith('intent:') ? [app] : []),
+    ...(openable(app) ? [app] : []),
     ...(fallback ? [fallback] : []),
     ...(pkg && ANDROID_PACKAGE.test(pkg) ? [`market://details?id=${pkg}`] : []),
   ];

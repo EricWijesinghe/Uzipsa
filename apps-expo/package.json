@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "test": "jest",
     "build:customer": "npm run build --workspace @uzipsa/customer",
-    "build:console": "npm run build --workspace @uzipsa/console"
+    "build:console": "npm run build --workspace @uzipsa/console",
+    "check:web": "node scripts/check-web-base.mjs"
   },
   "devDependencies": {
     "@jest/globals": "30.5.2",

@@ -45,7 +45,9 @@ describe('labels', () => {
   });
   it('spells chat system messages, including the V1 expiry codes, and never shows a raw code', () => {
     expect(l.system('deposit_paid', { amount: 80000 })).toBe('80,000원이 결제됐어요. 예약이 확정됐어요.');
-    expect(l.system('pay_request_expired', { hours: 48 })).toBe(ko.sys_pay_request_expired);
+    expect(l.system('pay_request_expired', { hours: 24 })).toBe(
+      '결제 기한(24시간)이 지나 요청이 취소됐어요. 필요하시면 다시 신청해 주세요.',
+    );
     expect(l.system('request_expired')).toBe(ko.sys_request_expired);
     expect(l.system('status_changed', { status: 3 })).toBe("예약 상태가 '서비스 완료'(으)로 바뀌었어요");
     expect(l.system('status_changed', { status: -1 })).toContain('취소');
@@ -56,7 +58,23 @@ describe('labels', () => {
     expect(l.system('brand_new_code')).toBe(ko.sysUnknown);
   });
   it('has copy for the V1 error codes', () => {
-    for (const code of ['too_many_open_requests', 'fee_changed', 'quote_not_sent', 'payment_pending', 'bad_response']) {
+    for (const code of [
+      'too_many_open_requests',
+      'fee_changed',
+      'quote_not_sent',
+      'payment_pending',
+      'bad_response',
+      'payment_request_expired',
+      'coupon_not_allowed',
+      'thread_quota',
+      'not_open_quote',
+      'no_quote_sent',
+      'quote_unavailable',
+      'answers_required',
+      'checkout_expired',
+      'checkout_closed',
+      'payment_not_found',
+    ]) {
       expect(l.error({ code })).not.toBe(ko.errorGeneric);
     }
   });

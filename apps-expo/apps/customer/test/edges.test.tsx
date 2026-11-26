@@ -17,10 +17,15 @@ import RequestStatus from '../app/request/[id]';
 import { setDraft } from '../src/draft';
 import { booking, callsTo, setup, type Server } from './harness';
 
+jest.mock('expo-image-manipulator', () => {
+  const image = { saveAsync: async () => ({ uri: 'file:///out.jpg', width: 1, height: 1 }), release: () => undefined };
+  const context = { resize: () => context, renderAsync: async () => image, release: () => undefined };
+  return { SaveFormat: { JPEG: 'jpeg' }, ImageManipulator: { manipulate: () => context } };
+});
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: async () => ({
     canceled: false,
-    assets: [{ uri: 'file:///r.jpg', fileName: null, mimeType: null }],
+    assets: [{ uri: 'file:///r.jpg', fileName: null, mimeType: null, width: 800, height: 600 }],
   }),
 }));
 
@@ -76,6 +81,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const SAVED = { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } };
+
 describe('edges', () => {
   it('adds review photos (up to five) and sends them', async () => {
     const { calls } = await setup(ROUTES, server, '/booking/b3');
@@ -129,15 +136,26 @@ describe('edges', () => {
   });
 
   it('resumes the confirmation after the web Toss page, and goes home after a failure', async () => {
-    const { calls } = await setup(ROUTES, server, '/pay-return?paymentId=ck1');
+    const { calls } = await setup(ROUTES, server, '/pay-return?paymentId=ck1', SAVED);
     expect(await screen.findByText('결제가 완료됐어요')).toBeTruthy();
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(1);
   });
 
-  it('sends a failed web payment home with a message', async () => {
-    await setup(ROUTES, server, '/pay-return?paymentId=ck1&code=REJECT_CARD');
+  it('sends a failed web payment home with a message and drops the saved checkout', async () => {
+    const { pending } = await setup(ROUTES, server, '/pay-return?paymentId=ck1&code=REJECT_CARD', SAVED);
     expect(await screen.findByText('HOME')).toBeTruthy();
     expect(await screen.findByText(/결제가 승인되지 않았어요/)).toBeTruthy();
+    expect(pending.data.size).toBe(0);
+  });
+
+  it('ignores a web return for a checkout the app did not save', async () => {
+    const { pending } = await setup(ROUTES, server, '/pay-return?paymentId=ck2&code=REJECT_CARD', SAVED);
+    expect(await screen.findByText('HOME')).toBeTruthy();
+    expect(screen.queryByText(/결제가 승인되지 않았어요/)).toBeNull();
+    expect(pending.data.size).toBe(1);
+    const { calls } = await setup(ROUTES, server, '/pay-return?paymentId=ck2', SAVED);
+    expect(await screen.findByText('HOME')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/checkouts/ck2/confirm')).toHaveLength(0);
   });
 
   it('asks again on start about a payment left pending for this member', async () => {

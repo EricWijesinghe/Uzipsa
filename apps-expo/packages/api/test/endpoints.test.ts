@@ -41,6 +41,13 @@ const customer: Row[] = [
   ['estimateQuote', (a) => v1.estimateQuote(a, { size: 20 }), 'POST', '/v1/quote/estimate', { size: 20 }],
   ['getBooking', (a) => v1.getBooking(a, 'b1'), 'GET', '/v1/bookings/b1'],
   [
+    'confirmCovered',
+    (a) => v1.confirmCovered(a, 'b1', { expected_final_price: 5000, expected_quote_message_id: 'm1' }),
+    'POST',
+    '/v1/bookings/b1/deposit',
+    { payment_method_id: null, expected_deposit: 0, expected_final_price: 5000, expected_quote_message_id: 'm1' },
+  ],
+  [
     'saveNotes',
     (a) => v1.saveNotes(a, 'b1', { entry: 'e', parking: 'p', other: '' }),
     'PUT',
@@ -95,10 +102,10 @@ const customer: Row[] = [
   ['publicProof', (a) => v1.publicProof(a), 'GET', '/v1/public/proof'],
   [
     'reportClientError',
-    (a) => v1.reportClientError(a, { message: 'm', app: 'customer' }),
+    (a) => v1.reportClientError(a, { message: 'm', app: 'android', version: '2.0.0' }),
     'POST',
     '/v1/client-errors',
-    { message: 'm', app: 'customer' },
+    { message: 'm', app: 'android', version: '2.0.0' },
   ],
 ];
 
@@ -330,7 +337,13 @@ describe.each([
   // One object per row: a row without a body must not make jest pass `done` as the fifth argument.
   it.each(rows.map((row) => ({ name: row[0], row })))('$name', async ({ row: [name, run, method, path, body] }) => {
     const { api, calls } = fakeApi(() => ({
-      body: PAGED.has(name) ? [] : name === 'getBooking' ? BOOKING : {},
+      body: PAGED.has(name)
+        ? []
+        : name === 'getBooking'
+          ? BOOKING
+          : name === 'confirmCovered'
+            ? { ...BOOKING, status: 1 }
+            : {},
     }));
     await run(api);
     expect(calls).toHaveLength(1);
@@ -338,6 +351,15 @@ describe.each([
     expect(`${c?.method} ${c?.path}${c?.query}`).toBe(`${method} ${path}`);
     expect(c?.body).toEqual(body);
   });
+});
+
+it('accepts a covered payment only when the booking came back confirmed', async () => {
+  const seen = { expected_final_price: 5000, expected_quote_message_id: 'm1' };
+  const open = fakeApi(() => ({ body: BOOKING }));
+  await expect(v1.confirmCovered(open.api, 'b1', seen)).rejects.toMatchObject({ code: 'bad_response' });
+  const done = fakeApi(() => ({ body: { ...BOOKING, status: 1 } }));
+  await expect(v1.confirmCovered(done.api, 'b1', seen)).resolves.toMatchObject({ status: 1 });
+  expect(done.calls[0]?.headers.get('Idempotency-Key')).toBeTruthy();
 });
 
 it('uploads a photo through the shared upload', async () => {

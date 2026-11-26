@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { Session } from '../src/session';
-import { FLUTTER_PREFIX, secureKeyStore } from '../src/storage.web';
+import { FLUTTER_PREFIX, secureKeyStore, secureStorageReady } from '../src/storage.web';
 
 // The Flutter web console's format (flutter_secure_storage_web 2.1.1), written and read here by a separate, plain
 // WebCrypto implementation of the Dart code: Base64 raw key under 'FlutterSecureStorage', each value under
@@ -123,5 +123,15 @@ describe('web key store in the Flutter console format (B4)', () => {
     await expect(secureKeyStore.get('console.refresh')).resolves.toBeNull();
     await expect(secureKeyStore.set('console.refresh', 'x')).resolves.toBeUndefined();
     await expect(secureKeyStore.remove('console.refresh')).resolves.toBeUndefined();
+  });
+});
+
+describe('secureStorageReady', () => {
+  it('is false on a plain-http page (no WebCrypto) or without localStorage', () => {
+    const subtle = {};
+    expect(secureStorageReady({ isSecureContext: true, crypto: { subtle }, localStorage: {} })).toBe(true);
+    expect(secureStorageReady({ isSecureContext: false, crypto: { subtle }, localStorage: {} })).toBe(false);
+    expect(secureStorageReady({ isSecureContext: false, crypto: {}, localStorage: {} })).toBe(false);
+    expect(secureStorageReady({ crypto: { subtle }, localStorage: undefined })).toBe(false);
   });
 });

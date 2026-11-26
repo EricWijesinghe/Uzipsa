@@ -18,10 +18,15 @@ jest.mock('react-native-webview', () => ({
     return null;
   },
 }));
+jest.mock('expo-image-manipulator', () => {
+  const image = { saveAsync: async () => ({ uri: 'file:///out.jpg', width: 1, height: 1 }), release: () => undefined };
+  const context = { resize: () => context, renderAsync: async () => image, release: () => undefined };
+  return { SaveFormat: { JPEG: 'jpeg' }, ImageManipulator: { manipulate: () => context } };
+});
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: async () => ({
     canceled: false,
-    assets: [{ uri: 'file:///p.jpg', fileName: 'p.jpg', mimeType: 'image/jpeg' }],
+    assets: [{ uri: 'file:///p.jpg', fileName: 'p.jpg', mimeType: 'image/jpeg', width: 800, height: 600 }],
   }),
 }));
 
@@ -35,6 +40,7 @@ const QUOTE_BODY = {
   visit_date: '2030-01-11',
   start_hour: 10,
   note: '주차는 지하 2층',
+  pay_due_at: new Date(Date.now() + 47.5 * 3_600_000).toISOString(),
 };
 const msg = (id: string, kind: string, body: unknown, created_at = HOUR_AGO, sender = 'staff') => ({
   id,
@@ -70,6 +76,8 @@ const ROUTES = {
 function server(
   opts: {
     messages?: unknown[];
+    /** Newest page when the chat is longer than one page; the default messages are then the page above. */
+    page?: unknown[];
     coupons?: unknown[];
     methods?: string[];
     confirm?: () => { status?: number; body: unknown };
@@ -95,6 +103,7 @@ function server(
       case 'POST /v1/chat/threads':
         return { body: { id: 't2', topic: 'other', last_message_at: NOW } };
       case 'GET /v1/chat/threads/t1/messages':
+        if (opts.page && !call.query.includes('before=')) return { body: [...opts.page, ...sent] };
         return {
           body: [
             msg('m1', 'system', { code: 'consultation_received', params: {} }),
@@ -129,6 +138,8 @@ function server(
         const discount = coupon === 'c1' ? 5000 : coupon === 'all' ? 50000 : 0;
         return { body: { ...REQUESTED, coupon_id: coupon, discount, deposit: 50000 - discount } };
       }
+      case 'POST /v1/bookings/b1/deposit':
+        return { body: { ...REQUESTED, status: 1, coupon_id: 'all', discount: 50000, deposit: 0 } };
       case 'GET /v1/payments/methods':
         return {
           body: (opts.methods ?? ['card', 'transfer']).map((code) => ({
@@ -237,7 +248,7 @@ describe('chat room and payment', () => {
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
   });
 
-  it('a coupon covering the whole price confirms without the Toss page', async () => {
+  it('a coupon covering the whole price is confirmed by the server without the Toss page', async () => {
     const { calls } = await setup(
       ROUTES,
       server({ coupons: [{ id: 'all', name: '전액 쿠폰', amount: 60000, expires_at: '2099-01-01T00:00:00Z' }] }),
@@ -248,8 +259,55 @@ describe('chat room and payment', () => {
     expect(await screen.findByText('0원')).toBeTruthy();
     await fireEvent.press(lastButton('결제하기'));
     expect(await screen.findByText('결제가 완료됐어요')).toBeTruthy();
+    const deposit = callsTo(calls, 'POST', '/v1/bookings/b1/deposit');
+    expect(deposit).toHaveLength(1);
+    expect(deposit[0]?.body).toEqual({
+      payment_method_id: null,
+      expected_deposit: 0,
+      expected_final_price: 50000,
+      expected_quote_message_id: 'm2',
+    });
+    expect(deposit[0]?.headers.get('Idempotency-Key')).toBeTruthy();
     expect(callsTo(calls, 'GET', '/v1/payments/methods')).toHaveLength(0);
     expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(0);
+  });
+
+  it('asks before leaving the Toss page; after a card app it keeps the checkout and asks the server', async () => {
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const { calls, pending } = await setup(ROUTES, server({ coupons: [], methods: ['card'] }), '/chat/t1');
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    await fireEvent.press(await screen.findByText('결제 금액 확인').then(() => lastButton('결제하기')));
+    await waitFor(() => expect(mockWeb.props).not.toBeNull());
+
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
+    expect(await screen.findByText('결제 화면을 닫을까요?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '계속 결제' }));
+    expect(pending.data.size).toBe(0);
+
+    expect(mockWeb.props!.onShouldStartLoadWithRequest({ url: 'ispmobile://TID=1' })).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '닫기' }));
+    expect(await screen.findByText('결제가 완료됐어요')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')[0]?.body).toEqual({ payment_id: 'ck1' });
+    expect(pending.data.size).toBe(0);
+  });
+
+  it('leaves the Toss page without a confirmation when no card app was opened', async () => {
+    const { calls, pending } = await setup(ROUTES, server({ coupons: [], methods: ['card'] }), '/chat/t1');
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    await fireEvent.press(await screen.findByText('결제 금액 확인').then(() => lastButton('결제하기')));
+    await waitFor(() => expect(mockWeb.props).not.toBeNull());
+    // A payment page link to the app itself is dropped, not opened, and is no hand-off.
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    expect(mockWeb.props!.onShouldStartLoadWithRequest({ url: 'uzipsa://pay/confirm?checkout=x&payment=x' })).toBe(
+      false,
+    );
+    expect(open.mock.calls.filter(([u]) => String(u).startsWith('uzipsa'))).toEqual([]);
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '닫기' }));
+    expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
+    expect(pending.data.size).toBe(0);
   });
 
   it('closes an expired card and marks an older one as replaced', async () => {
@@ -279,6 +337,55 @@ describe('chat room and payment', () => {
     expect(screen.getAllByText('결제 완료').length).toBeGreaterThan(0);
     await fireEvent.press(await screen.findByRole('button', { name: '예약 보기' }));
     expect(await screen.findByText('확정 금액')).toBeTruthy();
+  });
+
+  it('loads pages above until the payment card is there, so a long chat can still pay', async () => {
+    const page = Array.from({ length: 50 }, (_, i) =>
+      msg(`x${i}`, 'text', { text: `줄 ${i}` }, new Date(Date.now() - (50 - i) * 1000).toISOString()),
+    );
+    const { calls } = await setup(ROUTES, server({ page }), '/chat/t1');
+    expect(await screen.findByText('줄 49')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '결제하기' })).toBeTruthy();
+    const loads = callsTo(calls, 'GET', '/v1/chat/threads/t1/messages');
+    expect(loads.some((c) => c.query.includes(`before=${encodeURIComponent(page[0]!.created_at)}`))).toBe(true);
+  });
+
+  it('counts down to the server deadline and stops at it, also on a resent card', async () => {
+    const due = new Date(Date.now() + 5 * 3_600_000 - 60_000).toISOString();
+    await setup(
+      ROUTES,
+      server({ messages: [msg('m3', 'quote', { ...QUOTE_BODY, pay_due_at: due }, NOW)] }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('5시간 안에 결제해 주세요')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: '결제하기' })).toHaveLength(1);
+  });
+
+  it('closes a resent card whose first deadline has passed', async () => {
+    const past = new Date(Date.now() - 60_000).toISOString();
+    await setup(
+      ROUTES,
+      server({ messages: [msg('m3', 'quote', { ...QUOTE_BODY, pay_due_at: past }, NOW)] }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('취소된 요청이에요')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '결제하기' })).toBeNull();
+  });
+
+  it('reloads the chat when the payment request has expired on the server', async () => {
+    const route = server({ coupons: [] });
+    const { calls } = await setup(
+      ROUTES,
+      (c) =>
+        c.path === '/v1/bookings/b1/deposit' || c.path === '/v1/payments/methods'
+          ? { status: 409, body: { error: { code: 'payment_request_expired' } } }
+          : route(c),
+      '/chat/t1',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    await fireEvent.press(await screen.findByText('결제 금액 확인').then(() => lastButton('결제하기')));
+    expect(await screen.findByText(/결제 기한이 지나 결제할 수 없어요/)).toBeTruthy();
+    await waitFor(() => expect(callsTo(calls, 'GET', '/v1/chat/threads/t1/messages').length).toBeGreaterThan(1));
   });
 
   it('sends text and a photo', async () => {
@@ -311,6 +418,7 @@ describe('payment confirmation', () => {
       ROUTES,
       server({ confirm: () => answer() }),
       '/pay/confirm?checkout=ck1&payment=ck1&booking=b1',
+      { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } },
     );
     for (let i = 0; i < 10 && !screen.queryByText(/확인이 끝나기 전에는/); i += 1) {
       await act(async () => {
@@ -335,9 +443,39 @@ describe('payment confirmation', () => {
       ROUTES,
       server({ confirm: () => ({ status: 409, body: { error: { code: 'payment_failed' } } }) }),
       '/pay/confirm?checkout=ck1&payment=ck1',
+      { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } },
     );
     expect(await screen.findByText('결제하지 못했어요')).toBeTruthy();
     expect(screen.getByText(/결제가 승인되지 않았어요/)).toBeTruthy();
+  });
+
+  it('keeps the saved payment when the answer says nothing about it (session, rate limit)', async () => {
+    for (const [status, code] of [
+      [401, 'unauthorized'],
+      [429, 'rate_limited'],
+    ] as const) {
+      const { pending } = await setup(
+        ROUTES,
+        server({ confirm: () => ({ status, body: { error: { code } } }) }),
+        '/pay/confirm?checkout=ck1&payment=ck1',
+        { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } },
+      );
+      expect(await screen.findByText('결제하지 못했어요')).toBeTruthy();
+      expect(JSON.parse(pending.data.get('customer.pay.pending') ?? '{}')).toMatchObject({ checkout: 'ck1' });
+    }
+  });
+
+  it('ignores a confirmation link that is not the saved checkout, and keeps the saved one', async () => {
+    const other = { pendingPay: { checkout: 'ck9', payment: 'ck9', booking: 'b9', subject: 's' } };
+    for (const url of ['/pay/confirm?checkout=ck1&payment=ck1', '/pay/confirm', '/pay/confirm?checkout=ck9']) {
+      const { calls, pending } = await setup(ROUTES, server(), url, other);
+      expect(await screen.findByText('HOME')).toBeTruthy();
+      expect(calls.filter((c) => c.path.startsWith('/v1/checkouts'))).toHaveLength(0);
+      expect(JSON.parse(pending.data.get('customer.pay.pending') ?? '{}')).toMatchObject({ checkout: 'ck9' });
+    }
+    const { calls } = await setup(ROUTES, server(), '/pay/confirm?checkout=ck1&payment=ck1');
+    expect(await screen.findByText('HOME')).toBeTruthy();
+    expect(calls.filter((c) => c.path.startsWith('/v1/checkouts'))).toHaveLength(0);
   });
 
   it('shows the deposit account the server issued', async () => {
@@ -359,6 +497,7 @@ describe('payment confirmation', () => {
         }),
       }),
       '/pay/confirm?checkout=ck1&payment=ck1',
+      { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } },
     );
     expect(await screen.findByText('입금 계좌가 준비됐어요')).toBeTruthy();
     expect(screen.getByText('국민 123-45')).toBeTruthy();

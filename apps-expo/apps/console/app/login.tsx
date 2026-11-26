@@ -2,7 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { isApiError, staffLogin, useApi, useSession } from '@uzipsa/api';
+import { isApiError, secureStorageReady, staffLogin, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Field, Icon, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
@@ -20,6 +20,22 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   if (signedIn) return <Redirect href={`/${LANDING}`} />;
+  // Plain http on a LAN address cannot keep the session: say so instead of a sign-in that fails after the server
+  // has issued tokens.
+  if (!secureStorageReady()) {
+    return (
+      <ScrollView contentContainerStyle={s.page}>
+        <View style={s.card}>
+          <Txt variant="headline" accessibilityRole="header">
+            {t('webInsecureTitle')}
+          </Txt>
+          <Txt color={light.inkSoft} accessibilityRole="alert">
+            {t('webInsecureBody')}
+          </Txt>
+        </View>
+      </ScrollView>
+    );
+  }
 
   const ready = email.trim() !== '' && password !== '' && !busy;
   const submit = async () => {

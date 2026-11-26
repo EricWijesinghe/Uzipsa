@@ -30,7 +30,9 @@ import {
   STAGE_KEYS,
   timeLabel,
   v1Stage,
-  VISIT_HOURS,
+  visitHours,
+  visitHoursFrom,
+  DEFAULT_VISIT_HOURS,
   type ChatMessageLike,
   type Coupon,
 } from '../src';
@@ -95,29 +97,41 @@ describe('v1Stage', () => {
     expect(canOpenRequest(open)).toBe(true);
     expect(canOpenRequest([...open, { status: 0 }])).toBe(false);
   });
-  it('allows visit hours 7 to 20 only', () => {
-    expect(VISIT_HOURS[0]).toBe(7);
-    expect(VISIT_HOURS.at(-1)).toBe(20);
-    expect(VISIT_HOURS).toHaveLength(14);
-    expect([6, 7, 20, 21, 7.5].map(isVisitHour)).toEqual([false, true, true, false, false]);
+  it('allows visit hours 7 to 20 by default', () => {
+    const hours = visitHours();
+    expect(hours[0]).toBe(7);
+    expect(hours.at(-1)).toBe(20);
+    expect(hours).toHaveLength(14);
+    expect([6, 7, 20, 21, 7.5].map((h) => isVisitHour(h))).toEqual([false, true, true, false, false]);
+  });
+  it("follows the owner's visit hours from the config answer", () => {
+    const owner = visitHoursFrom({ visit_hour_start: 8, visit_hour_end: 18, payment_request_hours: 24 });
+    expect(owner).toEqual({ start: 8, end: 18 });
+    expect(visitHours(owner)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect([7, 8, 18, 19].map((h) => isVisitHour(h, owner))).toEqual([false, true, true, false]);
+    for (const bad of [undefined, null, {}, { visit_hour_start: 9 }, { visit_hour_start: 19, visit_hour_end: 8 }]) {
+      expect(visitHoursFrom(bad)).toEqual(DEFAULT_VISIT_HOURS);
+    }
+    expect(visitHoursFrom({ visit_hour_start: -1, visit_hour_end: 24 })).toEqual(DEFAULT_VISIT_HOURS);
+    expect(visitHoursFrom({ visit_hour_start: '8', visit_hour_end: 18 })).toEqual(DEFAULT_VISIT_HOURS);
   });
 });
 
-describe('48-hour pay deadline and automatic changes', () => {
-  it('counts hours left from the payment request', () => {
-    expect(payDeadline('2026-11-25T01:00:00Z').toISOString()).toBe('2026-11-27T01:00:00.000Z');
-    expect(payHoursLeft('2026-11-25T01:00:00Z', NOW)).toBe(24);
-    expect(payHoursLeft('2026-11-24T00:30:00Z', NOW)).toBe(0);
+describe('pay deadline from the server and automatic changes', () => {
+  it('reads the server deadline and counts hours left', () => {
+    expect(payDeadline('2026-11-27T01:00:00Z')?.toISOString()).toBe('2026-11-27T01:00:00.000Z');
+    expect(payDeadline(undefined)).toBeNull();
+    expect(payDeadline('not a date')).toBeNull();
+    expect(payHoursLeft(new Date('2026-11-27T01:00:00Z'), NOW)).toBe(24);
+    expect(payHoursLeft(new Date('2026-11-26T00:30:00Z'), NOW)).toBe(0);
   });
   it('shows what the server job will do before the next reload', () => {
     expect(displayStage({ status: 0, visit_date: '2026-11-25' }, NOW)).toBe('cancelled');
     expect(displayStage({ status: 0, visit_date: '2026-11-26' }, NOW)).toBe('consult');
-    expect(displayStage({ status: 0, final_price: 9, visit_date: '2026-11-30' }, NOW, '2026-11-24T00:00:00Z')).toBe(
-      'cancelled',
-    );
-    expect(displayStage({ status: 0, final_price: 9, visit_date: '2026-11-30' }, NOW, '2026-11-25T00:00:00Z')).toBe(
-      'requested',
-    );
+    const requested = { status: 0, final_price: 9, visit_date: '2026-11-30' };
+    expect(displayStage({ ...requested, pay_due_at: '2026-11-26T00:59:00Z' }, NOW)).toBe('cancelled');
+    expect(displayStage({ ...requested, pay_due_at: '2026-11-26T02:00:00Z' }, NOW)).toBe('requested');
+    expect(displayStage(requested, NOW)).toBe('requested');
     expect(displayStage({ status: 1, visit_date: '2026-11-25' }, NOW)).toBe('done');
     expect(displayStage({ status: 1, visit_date: '2026-11-25', pro_id: 'p' }, NOW)).toBe('paid');
     expect(displayStage({ status: 1, visit_date: '2026-11-26' }, NOW)).toBe('paid');
@@ -138,8 +152,8 @@ describe('quoteState', () => {
     body,
     created_at,
   });
-  const q1 = msg('q1', 'quote', { final_price: 80_000 }, '2026-11-25T00:00:00Z');
-  const q2 = msg('q2', 'quote', { final_price: 70_000 }, '2026-11-25T03:00:00Z');
+  const q1 = msg('q1', 'quote', { final_price: 80_000, pay_due_at: '2026-11-27T00:00:00Z' }, '2026-11-25T00:00:00Z');
+  const q2 = msg('q2', 'quote', { final_price: 70_000, pay_due_at: '2026-11-27T03:00:00Z' }, '2026-11-25T03:00:00Z');
 
   it('makes only the newest card payable', () => {
     const s = quoteState([q1, msg('t', 'text', { text: 'hi' }), q2], NOW);
@@ -161,6 +175,27 @@ describe('quoteState', () => {
     );
     expect(quoteState([q2], new Date('2026-11-27T03:00:00Z')).closed).toBe(true);
   });
+  it('keeps the first deadline on a resent card, whatever its send time', () => {
+    const resent = msg('q3', 'quote', q2.body, '2026-11-27T02:00:00Z');
+    const s = quoteState([q2, resent], new Date('2026-11-27T03:30:00Z'));
+    expect(s.latestQuoteId).toBe('q3');
+    expect(s.deadline?.toISOString()).toBe('2026-11-27T03:00:00.000Z');
+    expect(quotePayable(s, 'q3')).toBe(false);
+    expect(quoteState([msg('q4', 'quote', { final_price: 1 })], NOW)).toMatchObject({ deadline: null, closed: false });
+  });
+  it('shows a paid card as cancelled once the booking is cancelled and refunded', () => {
+    const paid = msg('p', 'system', { code: 'deposit_paid', params: { amount: 1 } });
+    const cancelled = quoteState([q2, paid, msg('c', 'system', { code: 'booking_cancelled' })], NOW);
+    expect(cancelled).toMatchObject({ paid: false, closed: true });
+    const viaStatus = quoteState(
+      [q2, paid, msg('c', 'system', { code: 'status_changed', params: { status: -1 } })],
+      NOW,
+    );
+    expect(viaStatus).toMatchObject({ paid: false, closed: true });
+    // An expiry line before the payment of a later request does not close the paid card.
+    const old = msg('x', 'system', { code: 'pay_request_expired' });
+    expect(quoteState([old, q2, paid], new Date('2026-11-28T00:00:00Z'))).toMatchObject({ paid: true, closed: false });
+  });
   it('is empty without cards and ignores malformed system bodies', () => {
     const s = quoteState([msg('s', 'system', null), msg('t', 'system', { code: 5 })], NOW);
     expect(s).toEqual({ latestQuoteId: null, paid: false, closed: false, deadline: null });
@@ -181,7 +216,7 @@ describe('payment request form', () => {
     expect(paymentRequestDefaults({}, NOW).start_hour).toBe(9);
   });
   it('flags each field the server would refuse', () => {
-    const ok = { final_price: 80_000, visit_date: '2026-11-26', start_hour: 7, note: '' };
+    const ok = { final_price: 80_000, visit_date: '2026-11-27', start_hour: 7, note: '' };
     expect(paymentRequestErrors(ok, NOW)).toEqual([]);
     expect(paymentRequestErrors({ ...ok, visit_date: '2027-05-25' }, NOW)).toEqual([]);
     expect(
@@ -192,6 +227,23 @@ describe('payment request form', () => {
       'visit_date',
     ]);
     expect(paymentRequestErrors({ ...ok, final_price: 1.5 }, NOW)).toEqual(['final_price']);
+  });
+  it("starts and checks the hour within the owner's visit hours", () => {
+    const owner = { start: 8, end: 18 };
+    expect(paymentRequestDefaults({ start_hour: 7 }, NOW, owner).start_hour).toBe(8);
+    expect(paymentRequestDefaults({ start_hour: 20 }, NOW, owner).start_hour).toBe(18);
+    expect(paymentRequestDefaults({}, NOW, owner).start_hour).toBe(10);
+    const ok = { final_price: 80_000, visit_date: '2026-11-27', start_hour: 8, note: '' };
+    expect(paymentRequestErrors(ok, NOW, owner)).toEqual([]);
+    expect(paymentRequestErrors({ ...ok, start_hour: 7 }, NOW, owner)).toEqual(['start_hour']);
+    expect(paymentRequestErrors({ ...ok, start_hour: 19 }, NOW, owner)).toEqual(['start_hour']);
+  });
+  it('refuses a visit hour already gone by today in Seoul', () => {
+    const today = { final_price: 80_000, visit_date: '2026-11-26', start_hour: 11, note: '' };
+    expect(paymentRequestErrors(today, NOW)).toEqual([]);
+    expect(paymentRequestErrors({ ...today, start_hour: 10 }, NOW)).toEqual(['start_hour']);
+    expect(paymentRequestErrors({ ...today, start_hour: 7 }, NOW)).toEqual(['start_hour']);
+    expect(paymentRequestErrors({ ...today, visit_date: '2026-11-27', start_hour: 7 }, NOW)).toEqual([]);
   });
   it('builds the send-quote body', () => {
     const input = { final_price: 80_000, visit_date: '2026-11-28', start_hour: 9, note: '  ' };

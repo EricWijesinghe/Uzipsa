@@ -14,6 +14,7 @@ import type { LegacySessionNative } from '../modules/legacy-session/src';
 import { migrateLegacySession, MIGRATED_FLAG } from '../src/legacy';
 import { BANNER_MS, NativeServices } from '../src/native';
 import { fetchUpdate } from '../src/ota';
+import { WEB_BASE, WEB_PAY_RETURN } from '../src/pay';
 import { PENDING_KEY } from '../src/pending';
 import { dropPushToken, pushHref, savePushToken } from '../src/push-token';
 import { callsTo } from './harness';
@@ -296,6 +297,12 @@ describe('app config (update path)', () => {
     expect(c.runtimeVersion).toEqual({ policy: 'fingerprint' });
   });
 
+  it('serves the web build under /app, where the Toss page sends web customers back', () => {
+    const base = (buildConfig({}).experiments as { baseUrl?: string } | undefined)?.baseUrl;
+    expect(base).toBe(WEB_BASE);
+    expect(WEB_PAY_RETURN).toBe(`${base}/pay-return`);
+  });
+
   it('B2: FCM default channel is the 1.6.x id', () => {
     expect(firebaseJson['react-native'].messaging_android_notification_channel_id).toBe('malkkeum_default');
   });
@@ -322,5 +329,17 @@ describe('links', () => {
     expect(redirectSystemPath({ path: 'uzipsapay://card?x=1', initial: false })).toBeNull();
     expect(redirectSystemPath({ path: 'uzipsapay://', initial: true })).toBe('/');
     expect(redirectSystemPath({ path: 'uzipsa://booking/b1', initial: false })).toBe('uzipsa://booking/b1');
+  });
+  it('a link from outside never opens a payment screen', () => {
+    for (const path of [
+      'uzipsa://pay/confirm?checkout=x&payment=y',
+      'uzipsa://pay/confirm',
+      '/pay/ck1',
+      'uzipsa:///pay',
+    ]) {
+      expect(redirectSystemPath({ path, initial: false })).toBe('/');
+    }
+    expect(redirectSystemPath({ path: 'uzipsa://payments', initial: false })).toBe('uzipsa://payments');
+    expect(redirectSystemPath({ path: 'uzipsa://more/payments', initial: false })).toBe('uzipsa://more/payments');
   });
 });

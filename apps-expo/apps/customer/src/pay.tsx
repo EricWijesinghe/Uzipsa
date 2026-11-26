@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import {
   applyCoupon,
+  confirmCovered,
   getBooking,
   isApiError,
   listCoupons,
@@ -21,6 +22,7 @@ import { BottomSheet, ConfirmDialog, InfoRow, ListRow, useToast, space } from '@
 
 import { methodLabel } from './flow';
 import { PAY_APP_SCHEME } from './paylinks';
+import { savePending } from './pending';
 
 /**
  * Hosted page address per checkout, for the WebView screen. Kept here rather than in route params, which the router
@@ -28,8 +30,14 @@ import { PAY_APP_SCHEME } from './paylinks';
  */
 export const payPageUrls = new Map<string, string>();
 
+/** Base path of the customer web build (app.config.ts `experiments.baseUrl`; update-path §7.1 serves it at /app/). */
+export const WEB_BASE = '/app';
+
 /** Where the hosted page sends a web customer back (done.html only follows `/app/` paths). */
-export const WEB_PAY_RETURN = '/app/pay-return';
+export const WEB_PAY_RETURN = `${WEB_BASE}/pay-return`;
+
+/** Answers after which the card on screen is out of date: the chat and booking are loaded again. */
+const STALE_CODES = ['price_changed', 'quote_not_payable', 'payment_request_expired'];
 
 type Priced = Booking & { final_price: number; deposit: number };
 type Step =
@@ -70,8 +78,9 @@ export function usePay(): {
       await action();
     } catch (e) {
       setStep(null);
-      if (isApiError(e, 'price_changed') || isApiError(e, 'quote_not_payable')) {
+      if (STALE_CODES.some((code) => isApiError(e, code))) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.chat });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
       }
       toast(error(e));
     } finally {
@@ -114,6 +123,13 @@ export function usePay(): {
       });
       setStep(null);
       if (Platform.OS === 'web') {
+        // The tab leaves the app; pay-return and the next start only confirm the checkout saved here.
+        await savePending({
+          checkout: intent.id,
+          payment: intent.id,
+          booking: b.id,
+          subject: api.session.snapshot().subject ?? '',
+        });
         window.location.assign(tossPayUrl(api, intent, { back: WEB_PAY_RETURN }));
         return;
       }
@@ -124,10 +140,14 @@ export function usePay(): {
   const pay = (b: Priced, quoteId: string) =>
     run(async () => {
       if (b.deposit === 0) {
-        // A coupon covering the whole price: the server confirmed the booking when the coupon was applied.
+        // A coupon covering the whole price: nothing is charged, but the booking is confirmed only by this call.
+        await confirmCovered(api, b.id, { expected_final_price: b.final_price, expected_quote_message_id: quoteId });
         setStep(null);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.chat });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.booking(b.id) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.chat }),
+        ]);
         toast(t('apPgDoneTitle'));
         return;
       }

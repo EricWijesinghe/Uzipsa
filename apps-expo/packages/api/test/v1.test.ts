@@ -219,6 +219,8 @@ describe('V1 customer calls', () => {
     const body = { booking_id: 'b1', final_price: 1, deposit: 1, service_code: 's', visit_date: 'd', start_hour: 9 };
     expect(parseQuoteBody(body)).toMatchObject({ final_price: 1 });
     expect(parseQuoteBody({ ...body, deposit: '1' })).toBeNull();
+    expect(parseQuoteBody({ ...body, pay_due_at: '2026-11-28T00:00:00Z' })?.pay_due_at).toBe('2026-11-28T00:00:00Z');
+    expect(parseQuoteBody({ ...body, pay_due_at: 5 })).toBeNull();
   });
 
   it('uploads a file as multipart with the long timeout and returns its URL', async () => {

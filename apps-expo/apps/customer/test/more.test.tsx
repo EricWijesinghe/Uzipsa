@@ -17,6 +17,7 @@ import Payments from '../app/more/payments';
 import Notifications from '../app/notifications';
 import SignIn from '../app/sign-in';
 import { getDraft, setDraft } from '../src/draft';
+import { savePushToken } from '../src/push-token';
 import { callsTo, json, setup, type Server } from './harness';
 
 const ADDRESS = {
@@ -222,7 +223,14 @@ describe('더보기', () => {
 
 describe('account', () => {
   it('saves the name, shows the export, and deletes the account after asking', async () => {
-    const { api, calls } = await setup(ROUTES, server(), '/more/account');
+    const base = server();
+    const { api, calls, pending } = await setup(
+      ROUTES,
+      (c) => (c.path === '/v1/me/push-token' ? { body: {} } : base(c)),
+      '/more/account',
+      { pendingPay: { checkout: 'ck1', payment: 'ck1', booking: 'b1', subject: 's' } },
+    );
+    await savePushToken(api, 'fcm-1');
     expect(await screen.findByText('010-1234-5678')).toBeTruthy();
     expect(screen.getByText('2026.01.02 가입')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('이름'), '김우집');
@@ -234,6 +242,11 @@ describe('account', () => {
     await fireEvent.press(screen.getAllByRole('button', { name: '회원 탈퇴' }).at(-1)!);
     await waitFor(() => expect(callsTo(calls, 'DELETE', '/v1/me')).toHaveLength(1));
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
+    // The phone stops getting this member's pushes, and no payment of theirs is resumed here.
+    const order = calls.filter((c) => c.method === 'DELETE').map((c) => c.path);
+    expect(order).toEqual(['/v1/me/push-token', '/v1/me']);
+    expect(callsTo(calls, 'DELETE', '/v1/me/push-token')[0]?.body).toEqual({ token: 'fcm-1' });
+    expect(pending.data.size).toBe(0);
   });
 
   it('shows the data export as text', async () => {
