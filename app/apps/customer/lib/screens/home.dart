@@ -26,7 +26,6 @@ part 'home_sections.dart';
 
 /// The header holds a 48dp segmented toggle.
 const _toolbarHeight = 64.0;
-const _logoSize = 28.0;
 const _toggleMaxWidth = 220.0;
 
 /// Header chrome stops growing here; the page content follows the system text size in full.
@@ -216,8 +215,10 @@ class _HomeTabState extends State<HomeTab> {
             floating: true,
             backgroundColor: c.surface,
             toolbarHeight: _toolbarHeight,
-            titleSpacing: Space.gutter,
-            centerTitle: false,
+            // Centred on the screen; on a phone too narrow for that (320dp) the toolbar slides it start-ward,
+            // keeping this gap to the bell.
+            titleSpacing: Space.sm,
+            centerTitle: true,
             title: _HeaderTitle(
               view: _view,
               onView: (v) => setState(() => _view = v),
@@ -399,9 +400,8 @@ String timeGreeting(T t, DateTime now) {
   return t.greetEvening;
 }
 
-/// Logo lockup on the left, the all / PICK toggle centred in what is left. On a narrow phone the labels
-/// shrink to fit; when even that is not enough ("Uzipsa PICK" at 360dp) the lockup drops its wordmark, since
-/// the PICK label already names the brand.
+/// The all / PICK toggle alone (DODA 2026-11: no logo or name in the header; the PICK label names the brand).
+/// On a narrow phone the labels shrink to fit.
 class _HeaderTitle extends StatelessWidget {
   const _HeaderTitle({required this.view, required this.onView});
   final _HomeView view;
@@ -417,56 +417,24 @@ class _HeaderTitle extends StatelessWidget {
     final labels = [for (final s in segments) s.$2];
     return LayoutBuilder(
       builder: (context, box) {
-        double room(double logo) =>
-            (box.maxWidth - logo - Space.sm).clamp(0.0, _toggleMaxWidth);
-        final full = room(_lockupWidth(context));
-        final fullScaler = _toggleScaler(context, labels, full);
-        final wordmark = fullScaler != null;
-        final width = wordmark ? full : room(_logoSize);
+        final width = box.maxWidth.clamp(0.0, _toggleMaxWidth);
         final scaler =
-            fullScaler ??
             _toggleScaler(context, labels, width) ??
             const TextScaler.linear(_toggleMinTextScale);
-        return Row(
-          children: [
-            // The lockup is an image: it keeps its size at every system text size.
-            MediaQuery.withNoTextScaling(
-              // Plays once per cold start: the home tab stays mounted behind the others.
-              child: DahaeLogo(
-                variant: DahaeLogoVariant.threeD,
-                wordmark: wordmark,
-                size: _logoSize,
-                animate: true,
-              ),
+        return SizedBox(
+          width: width,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: scaler),
+            child: SegmentedControl<_HomeView>(
+              segments: segments,
+              selected: view,
+              onChanged: onView,
             ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Center(
-                child: SizedBox(
-                  width: width,
-                  child: MediaQuery(
-                    data: MediaQuery.of(context).copyWith(textScaler: scaler),
-                    child: SegmentedControl<_HomeView>(
-                      segments: segments,
-                      selected: view,
-                      onChanged: onView,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );
   }
-
-  /// Width of the [DahaeLogo] lockup with its wordmark.
-  static double _lockupWidth(BuildContext context) => DahaeLogo.lockupWidth(
-    context.brandName,
-    _logoSize,
-    textDirection: Directionality.of(context),
-  );
 
   /// The system text scale (capped for the header), stepped down until the longest label fits its
   /// half of a [width] toggle on one line; null when not even [_toggleMinTextScale] fits.
@@ -566,7 +534,11 @@ class _UpcomingCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           KeepAllText(
-            '${t.homeUpcoming} · ${days <= 0 ? t.today : t.dDay('$days')}',
+            // A request still in consultation is not a visit yet: no countdown, and it says so. A priced one waits
+            // for its payment.
+            booking.status == 0 && booking.finalPrice == null
+                ? t.homeRequestWaiting
+                : '${booking.status == 0 ? t.v1StRequested : t.homeUpcoming} · ${days <= 0 ? t.today : t.dDay('$days')}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.text.labelMedium?.copyWith(

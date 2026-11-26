@@ -201,7 +201,10 @@ class _AddAddressCard extends StatelessWidget {
         Icon(Icons.add_location_alt_rounded, color: context.primary, size: 32),
         const SizedBox(width: Space.md),
         Expanded(
-          child: KeepAllText(context.t.homeAddAddress, style: context.text.bodyMedium),
+          child: KeepAllText(
+            context.t.homeAddAddress,
+            style: context.text.bodyMedium,
+          ),
         ),
         const Icon(Icons.chevron_right_rounded),
       ],
@@ -242,7 +245,10 @@ class _RebookCard extends StatelessWidget {
                   context.t.homeRebook(context.t.service(booking.serviceCode)),
                   style: context.text.titleSmall,
                 ),
-                KeepAllText(context.t.homeRebookBody, style: context.text.bodySmall),
+                KeepAllText(
+                  context.t.homeRebookBody,
+                  style: context.text.bodySmall,
+                ),
               ],
             ),
           ),
@@ -253,84 +259,45 @@ class _RebookCard extends StatelessWidget {
   }
 }
 
+/// Three plain reassurances as a quiet checklist: one line each, no tiles, no colour.
 class _TrustRow extends StatelessWidget {
   const _TrustRow();
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final items = [
-      (Icons.receipt_long_rounded, t.trustVat, ServiceHues.moveOut),
-      (Icons.event_available_rounded, t.trustCancel, ServiceHues.bathroom),
-      (Icons.shield_rounded, t.trustCard, ServiceHues.mattress),
-    ];
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: Space.xs),
-            Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.all(Space.sm),
-                level: Level.flat,
-                border: context.colors.line,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _TrustBadge(icon: items[i].$1, hue: items[i].$3),
-                    const SizedBox(height: 8),
-                    KeepAllText(
-                      items[i].$2,
-                      style: context.text.labelSmall?.copyWith(
-                        color: context.colors.inkSoft,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Clay badge for trust rows: gradient tile in the hue, inner highlight, glow.
-class _TrustBadge extends StatelessWidget {
-  const _TrustBadge({required this.icon, required this.hue});
-  final IconData icon;
-  final ServiceHue hue;
-
-  @override
-  Widget build(BuildContext context) {
     final c = context.colors;
-    final base = c.isDark ? hue.tint : hue.tone;
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(11),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(base, Colors.white, 0.3)!, base],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: base.withValues(alpha: c.isDark ? 0.35 : 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    // The strings carry a line break for the old three-tile layout; here each is one line.
+    final items = [
+      for (final s in [t.trustVat, t.trustCancel, t.trustCard])
+        s.replaceAll('\n', ' '),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, color: c.line),
+        const SizedBox(height: Space.sm),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Icons.check_rounded, size: 16, color: c.inkMuted),
+                ),
+                const SizedBox(width: Space.xs),
+                Expanded(
+                  child: KeepAllText(
+                    item,
+                    style: context.text.bodySmall?.copyWith(color: c.inkSoft),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-      child: Icon(
-        icon,
-        size: 19,
-        color: c.isDark ? const Color(0xFF070B16) : Colors.white,
-      ),
+      ],
     );
   }
 }

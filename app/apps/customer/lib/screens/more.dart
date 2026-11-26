@@ -109,12 +109,14 @@ class MoreTab extends StatelessWidget {
           () => _pushMember(context, const PaymentHistoryScreen()),
           member: true,
         ),
-        row(
-          'menu_subscriptions',
-          t.subTitle,
-          () => _pushMember(context, const SubscriptionsScreen()),
-          member: true,
-        ),
+        // Consult-first: regular-visit subscriptions would pay without a consultation, so the entry is hidden.
+        if (!RemoteConfigScope.of(context).consultFirst)
+          row(
+            'menu_subscriptions',
+            t.subTitle,
+            () => _pushMember(context, const SubscriptionsScreen()),
+            member: true,
+          ),
       ]),
       _Group([
         row(

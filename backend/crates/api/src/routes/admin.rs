@@ -104,13 +104,27 @@ struct BookingFilter {
     from: Option<NaiveDate>,
     to: Option<NaiveDate>,
     q: Option<String>,
+    /// Consult-first stage: `consult` (no price yet), `requested` (priced, unpaid) or `paid` (to be visited).
+    stage: Option<String>,
     limit: Option<i64>,
     cursor: Option<String>,
+}
+
+/// SQL condition for a [`BookingFilter::stage`]; unknown names are a bad request.
+fn stage_sql(stage: Option<&str>) -> ApiResult<&'static str> {
+    Ok(match stage {
+        None => "TRUE",
+        Some("consult") => "b.status = 0 AND b.final_price IS NULL",
+        Some("requested") => "b.status = 0 AND b.final_price IS NOT NULL",
+        Some("paid") => "b.status IN (1, 2)",
+        Some(_) => return Err(ApiError::BadRequest("invalid_stage")),
+    })
 }
 
 /// Earliest visit first; keyset cursor over (visit_date, start_hour, id).
 async fn list_bookings(State(s): State<AppState>, _st: Staff, Query(f): Query<BookingFilter>) -> ApiResult<Response> {
     let limit = page_limit(f.limit)?;
+    let stage = stage_sql(f.stage.as_deref())?;
     let (date, hour, id) = match decode_cursor(f.cursor.as_deref(), 3)? {
         Some(p) => (
             Some(cursor_part::<NaiveDate>(&p[0])?),
@@ -126,6 +140,7 @@ async fn list_bookings(State(s): State<AppState>, _st: Staff, Query(f): Query<Bo
            AND ($3::date IS NULL OR b.visit_date >= $3) AND ($4::date IS NULL OR b.visit_date <= $4)
            AND ($5::text IS NULL OR b.number ILIKE $5 OR u.phone LIKE $5 OR u.name ILIKE $5 OR b.address->>'road_address' ILIKE $5)
            AND ($7::date IS NULL OR b.visit_date > $7 OR (b.visit_date = $7 AND (b.start_hour > $8 OR (b.start_hour = $8 AND b.id > $9))))
+           AND {stage}
          ORDER BY b.visit_date, b.start_hour, b.id LIMIT $6"
     ))
     .bind(f.status)

@@ -14,6 +14,7 @@ import '../state.dart';
 import 'booking_detail.dart';
 import 'booking_flow.dart';
 import 'pay_flow.dart';
+import 'quote_coupon.dart';
 
 part 'chat_bubbles.dart';
 part 'chat_room.dart';

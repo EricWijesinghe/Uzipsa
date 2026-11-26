@@ -27,7 +27,7 @@ Future<FakeApi> _openCheckout(
   required Json wallet,
   List<Json>? methods,
   void Function(FakeApi)? routes,
-  RemoteConfig config = const RemoteConfig(),
+  RemoteConfig config = CustomerTestHost.legacyFlow,
 }) async {
   setViewport(tester, tallPhoneSize);
   final fake = FakeApi();
@@ -178,7 +178,7 @@ void main() {
       tester,
       wallet: _wallet(enabled: false),
       methods: [paymentMethodJson()],
-      config: const RemoteConfig(maintenance: true),
+      config: const RemoteConfig(maintenance: true, consultFirst: false),
       routes: (f) => f.reply('GET', '/config', {
         'maintenance': {'on': true},
       }),

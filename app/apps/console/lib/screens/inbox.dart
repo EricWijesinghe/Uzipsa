@@ -78,33 +78,35 @@ class _InboxScreenState extends State<InboxScreen> with LiveReload {
     final t = context.t;
     final list = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(Space.md),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: 'customer',
-                  label: KeepAllText(t.cCustomerChats),
-                ),
-                ButtonSegment(
-                  value: 'partner',
-                  label: KeepAllText(t.cPartnerChats),
-                ),
-              ],
-              selected: {_audience},
-              onSelectionChanged: (s) {
-                setState(() {
-                  _audience = s.first;
-                  _selected = null;
-                });
-                _load();
-              },
+        // Consult-first runs without partners: only customer conversations.
+        if (!context.console.config.consultFirst)
+          Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: 'customer',
+                    label: KeepAllText(t.cCustomerChats),
+                  ),
+                  ButtonSegment(
+                    value: 'partner',
+                    label: KeepAllText(t.cPartnerChats),
+                  ),
+                ],
+                selected: {_audience},
+                onSelectionChanged: (s) {
+                  setState(() {
+                    _audience = s.first;
+                    _selected = null;
+                  });
+                  _load();
+                },
+              ),
             ),
           ),
-        ),
         Expanded(
           child: _loading
               ? const SkeletonList()
@@ -120,13 +122,13 @@ class _InboxScreenState extends State<InboxScreen> with LiveReload {
                     return ListTile(
                       selected: th.id == _selected,
                       selectedTileColor: context.colors.primaryTint,
+                      selectedColor: context.colors.ink,
+                      // A topic with no service art (receipt, payment, coupon questions) gets the chat mark,
+                      // not the grey placeholder tile.
                       leading:
-                          [
-                            'other',
-                            'settlement',
-                            'reschedule',
-                            'app',
-                          ].contains(th.topic)
+                          !Icon3DRegistry.specs.containsKey(
+                            Icon3DRegistry.serviceId(th.topic),
+                          )
                           ? const CircleAvatar(child: Icon(Icons.chat_rounded))
                           : ServiceGlyph(th.topic, size: 40),
                       title: KeepAllText(
@@ -232,6 +234,12 @@ String threadPreview(T t, Json? last, String Function(int) won) {
   final body = (last['body'] as Json?) ?? const {};
   return switch (last['kind']) {
     'card' => t.previewRequestCard,
+    // A system line (payment received, status changed) reads as its sentence, not as its kind.
+    'system' => t.system(
+      body['code'] as String? ?? '',
+      (body['params'] as Json?) ?? const {},
+      t.localeName,
+    ),
     'quote' => t.previewQuoteCard(
       won((body['final_price'] as num? ?? 0).toInt()),
     ),

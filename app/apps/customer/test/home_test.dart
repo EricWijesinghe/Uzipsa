@@ -141,54 +141,54 @@ double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text).first).dy;
 
 void main() {
-  testWidgets(
-    'home shows the logo and 4 group tiles in server order with N and HOT',
-    (tester) async {
-      setViewport(tester, phoneSize);
-      final handle = tester.ensureSemantics();
-      final fake = FakeApi();
-      _stockBadges(fake);
-      stockCustomerApi(fake, name: '지민');
-      final env = await TestEnv.create(fake: fake);
+  testWidgets('home shows no logo and 4 group tiles in server order with N and HOT', (
+    tester,
+  ) async {
+    setViewport(tester, phoneSize);
+    final handle = tester.ensureSemantics();
+    final fake = FakeApi();
+    _stockBadges(fake);
+    stockCustomerApi(fake, name: '지민');
+    final env = await TestEnv.create(fake: fake);
 
-      await pumpCustomerApp(tester, env);
-      await pumpUntilFound(tester, find.text(_appliance));
-      await settle(
-        tester,
-      ); // let the stagger finish; faded-out tiles drop out of semantics
+    await pumpCustomerApp(tester, env);
+    await pumpUntilFound(tester, find.text(_appliance));
+    await settle(
+      tester,
+    ); // let the stagger finish; faded-out tiles drop out of semantics
 
-      expect(find.byType(DahaeLogo), findsOneWidget);
-      // CR-2: four group tiles in one row, in server order (the built-in groups here).
-      // Tops, not centres: a two-line label moves its centre, the labels all start under the plate.
-      final spots = [
-        for (final title in _groupTitles) tester.getTopLeft(find.text(title)),
-      ];
-      for (var i = 1; i < spots.length; i++) {
-        expect(
-          spots[i].dx > spots[i - 1].dx,
-          isTrue,
-          reason: '${_groupTitles[i]} follows ${_groupTitles[i - 1]}',
-        );
-        expect(spots[i].dy, closeTo(spots[i - 1].dy, 1), reason: 'one row');
-      }
-      // No tile carries a price or a short name; N and HOT badges show on their groups.
-      expect(find.byType(Tag), findsNothing);
-      expect(find.textContaining(koT.fromPrice('')), findsNothing);
-      expect(find.text(koT.serviceShort('studio')), findsNothing);
-      expect(find.text(koT.dhBadgeNew), findsOneWidget);
-      expect(find.text(koT.dhBadgeHot), findsOneWidget);
+    // DODA 2026-11: the header carries only the toggle and the bell.
+    expect(find.byType(DahaeLogo), findsNothing);
+    // CR-2: four group tiles in one row, in server order (the built-in groups here).
+    // Tops, not centres: a two-line label moves its centre, the labels all start under the plate.
+    final spots = [
+      for (final title in _groupTitles) tester.getTopLeft(find.text(title)),
+    ];
+    for (var i = 1; i < spots.length; i++) {
       expect(
-        find.bySemanticsLabel('${_groupTitles[3]}, ${koT.dhBadgeNew}'),
-        findsOneWidget,
+        spots[i].dx > spots[i - 1].dx,
+        isTrue,
+        reason: '${_groupTitles[i]} follows ${_groupTitles[i - 1]}',
       );
-      expect(
-        find.bySemanticsLabel('${_groupTitles[2]}, ${koT.dhBadgeHot}'),
-        findsOneWidget,
-      );
-      await unmount(tester);
-      handle.dispose();
-    },
-  );
+      expect(spots[i].dy, closeTo(spots[i - 1].dy, 1), reason: 'one row');
+    }
+    // No tile carries a price or a short name; N and HOT badges show on their groups.
+    expect(find.byType(Tag), findsNothing);
+    expect(find.textContaining(koT.fromPrice('')), findsNothing);
+    expect(find.text(koT.serviceShort('studio')), findsNothing);
+    expect(find.text(koT.dhBadgeNew), findsOneWidget);
+    expect(find.text(koT.dhBadgeHot), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('${_groupTitles[3]}, ${koT.dhBadgeNew}'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('${_groupTitles[2]}, ${koT.dhBadgeHot}'),
+      findsOneWidget,
+    );
+    await unmount(tester);
+    handle.dispose();
+  });
 
   testWidgets(
     'a list group tile opens its member picker, and a member opens its service',
@@ -494,12 +494,13 @@ void main() {
       final env = await TestEnv.create(fake: fake);
 
       await pumpCustomerApp(tester, env);
-      await pumpUntilFound(tester, find.textContaining(koT.homeUpcoming));
+      // Consult-first (the app default): a request without a price is not a visit yet.
+      await pumpUntilFound(tester, find.text(koT.homeRequestWaiting));
       await settle(tester);
 
       final order = [
         _top(tester, _appliance),
-        tester.getTopLeft(find.textContaining(koT.homeUpcoming)).dy,
+        tester.getTopLeft(find.text(koT.homeRequestWaiting)).dy,
         _top(tester, koT.dhHomeRecommended),
       ];
       expect(
@@ -508,7 +509,7 @@ void main() {
         reason: 'top to bottom: $order',
       );
 
-      await tester.tap(find.text(koT.bkStepConsult));
+      await tester.tap(find.text(koT.v1StConsult));
       await settle(tester);
       expect(
         tester

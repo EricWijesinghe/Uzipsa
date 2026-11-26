@@ -8,7 +8,7 @@ S = {
   "chatReplyFast": ["보통 10분 안에 답변해요", "Usually replies within 10 minutes"],
   "quoteVisit": ["방문 일정", "Visit"],
   "quoteKind": ["유형", "Type"],
-  "quotePayAmount": ["예약금 결제 {amount}", "Pay deposit {amount}"],
+  "quotePayAmount": ["결제 {amount}", "Pay {amount}"],
   "quoteSuperseded": ["새 견적으로 바뀌었어요", "Replaced by a newer quote"],
   "quick_quote": ["견적이 궁금해요", "About the quote"],
   "cQuoteOverride": ["예상 금액과 크게 다른 견적 보내기", "Send a quote far from the estimate"],
@@ -27,6 +27,6 @@ _FXC = {
   "chatRequestTitle": ["{service} 예약 요청", "{service} booking request"],
   "quoteConfirmedTitle": ["확정 견적", "Final quote"],
   "quoteDepositLine": ["예약금 {pct}% · {amount}을 결제하면 예약이 확정돼요.", "Pay the {pct}% deposit ({amount}) to confirm your booking."],
-  "quotePayDeposit": ["예약금 결제하기", "Pay deposit"],
+  "quotePayDeposit": ["결제하기", "Pay now"],
 }
 S.update(_FXC)

@@ -33,8 +33,9 @@ class ReviewTile extends StatelessWidget {
     final rating = (row['rating'] as num?)?.toDouble() ?? 0;
     final name = row['name'] as String? ?? '';
     final body = row['body'] as String? ?? '';
+    // What the customer wrote leads; the score and name sit under it as one quiet line.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -42,35 +43,49 @@ class ReviewTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    RatingStars(rating: rating, size: 14),
-                    const SizedBox(width: Space.xs),
-                    Flexible(
-                      child: KeepAllText(
-                        name,
-                        style: context.text.labelMedium?.copyWith(
-                          color: c.inkMuted,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
                 if (body.isNotEmpty) ...[
-                  const SizedBox(height: Space.xxs),
                   KeepAllText(
                     body,
-                    style: context.text.bodySmall,
+                    style: context.text.bodyMedium,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  const SizedBox(height: 6),
                 ],
+                Semantics(
+                  label: '${rating.toStringAsFixed(0)} / 5, $name',
+                  excludeSemantics: true,
+                  child: Row(
+                    children: [
+                      Icon(Icons.star_rounded, size: 15, color: c.sun),
+                      const SizedBox(width: 2),
+                      KeepAllText(
+                        rating.toStringAsFixed(0),
+                        style: context.text.labelMedium?.copyWith(
+                          color: c.inkSoft,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: Space.xs),
+                      Flexible(
+                        child: KeepAllText(
+                          name,
+                          style: context.text.labelMedium?.copyWith(
+                            color: c.inkMuted,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
           PopupMenuButton<String>(
             tooltip: t.reviewMenu,
+            padding: EdgeInsets.zero,
+            iconSize: 18,
             icon: Icon(Icons.more_vert_rounded, color: c.inkMuted),
             onSelected: (_) => _report(context),
             itemBuilder: (_) => [
@@ -166,7 +181,10 @@ class _RecentReviewsState extends State<RecentReviews> {
         Row(
           children: [
             Expanded(
-              child: KeepAllText(t.proofReviewsTitle, style: context.text.titleLarge),
+              child: KeepAllText(
+                t.proofReviewsTitle,
+                style: context.text.titleLarge,
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push(

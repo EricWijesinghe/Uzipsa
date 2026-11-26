@@ -17,6 +17,7 @@ import 'growth.dart';
 import 'pay_flow.dart';
 import 'reschedule_gate.dart';
 import 'service.dart';
+import 'quote_coupon.dart';
 
 part 'booking_detail_sections.dart';
 
@@ -78,8 +79,30 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         }
       });
 
+  /// An open payment request paid in one go (consult-first): nothing is left after the visit.
+  static bool _paysInFull(Booking b) =>
+      b.finalPrice != null && (b.deposit ?? 0) + b.discount >= b.finalPrice!;
+
   /// kind = 'deposit' | 'balance'. Saved method: one-tap. Channel: PG window per payment.
   Future<void> _pay(Booking b, String kind) async {
+    if (kind == 'deposit' && _paysInFull(b)) {
+      // Full payment: coupon choice and the amount to be charged, before the method.
+      final due = await pickQuoteCoupon(
+        context,
+        bookingId: b.id,
+        serviceCode: b.serviceCode,
+        finalPrice: b.finalPrice!,
+      );
+      if (due == null || !mounted) return;
+      if (due == 0) {
+        // The coupon covers everything: confirmed without a charge.
+        await _act(
+          () => context.api.postAction('/bookings/${b.id}/deposit', {}),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
     final choice = await choosePayMethod(context);
     if (choice == null || !mounted) return;
     switch (choice) {
@@ -162,9 +185,15 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  BookingStatusChip(status: b.status),
+                  BookingStatusChip(
+                    status: b.status,
+                    priced: b.finalPrice != null,
+                  ),
                   const SizedBox(height: 4),
-                  KeepAllText(bookingWhen(context, b), style: context.text.titleLarge),
+                  KeepAllText(
+                    bookingWhen(context, b),
+                    style: context.text.titleLarge,
+                  ),
                   KeepAllText(
                     [
                       t.service(b.serviceCode),
@@ -190,9 +219,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ),
         if (b.status == 0 && b.finalPrice != null)
           _actionCard(
-            t.depositDue(context.won(b.deposit!)),
+            _paysInFull(b)
+                ? '${t.payDueAmount} ${context.won(b.deposit!)}'
+                : t.depositDue(context.won(b.deposit!)),
             '${t.finalPrice} ${context.won(b.finalPrice!)}',
-            t.payDeposit,
+            _paysInFull(b) ? t.quotePayFull : t.payDeposit,
             () => _pay(b, 'deposit'),
           ),
         if (b.reschedule case final r? when b.isActive)
@@ -395,7 +426,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     KeepAllText(title, style: context.text.titleSmall),
-                    if (body != null) KeepAllText(body, style: context.text.bodySmall),
+                    if (body != null)
+                      KeepAllText(body, style: context.text.bodySmall),
                   ],
                 ),
               ),

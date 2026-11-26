@@ -158,7 +158,10 @@ class _CouponsState extends State<_Coupons> {
                     'move_out',
                     'move_in',
                   ])
-                    DropdownMenuItem(value: c, child: KeepAllText(t.service(c))),
+                    DropdownMenuItem(
+                      value: c,
+                      child: KeepAllText(t.service(c)),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _service = v),
               ),
@@ -207,8 +210,18 @@ Json? _cardBody(
       : {'label': label, 'value': value};
 }
 
+/// The home banners on their own page: the content list narrowed to banners.
+class BannerScreen extends StatelessWidget {
+  const BannerScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _Content(onlyKind: 'banner');
+}
+
 class _Content extends StatefulWidget {
-  const _Content();
+  const _Content({this.onlyKind});
+
+  /// Show and create this kind only (the banner page); null lists every kind.
+  final String? onlyKind;
   @override
   State<_Content> createState() => _ContentState();
 }
@@ -218,7 +231,7 @@ class _ContentState extends State<_Content> {
 
   Future<void> _edit([Json? item]) async {
     final t = context.t;
-    var kind = item?['kind'] as String? ?? 'notice';
+    var kind = item?['kind'] as String? ?? widget.onlyKind ?? 'notice';
     var active = item?['active'] as bool? ?? true;
     final slug = TextEditingController(text: item?['slug'] as String? ?? '');
     // Where a tap goes: an in-app route (`coupons`, `service/<code>` = home recommendation) or https.
@@ -419,7 +432,9 @@ class _ContentState extends State<_Content> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _edit,
         icon: const Icon(Icons.add_rounded),
-        label: KeepAllText(t.cNewContent),
+        label: KeepAllText(
+          widget.onlyKind == 'banner' ? t.cNewBanner : t.cNewContent,
+        ),
       ),
       body: AsyncView<List<Json>>(
         key: _view,
@@ -429,51 +444,52 @@ class _ContentState extends State<_Content> {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 96),
           children: [
             for (final c in rows)
-              Card(
-                elevation: 0,
-                child: ListTile(
-                  leading: Tag(
-                    label: kindLabel(t, c['kind'] as String),
-                    hue: ServiceHues.of(switch (c['kind']) {
-                      'notice' => 'kitchen',
-                      'news' => 'aircon',
-                      'tip' => 'studio',
-                      'faq' => 'mattress',
-                      'banner' => 'sofa',
-                      _ => 'move_in',
-                    }),
+              if (widget.onlyKind == null || c['kind'] == widget.onlyKind)
+                Card(
+                  elevation: 0,
+                  child: ListTile(
+                    leading: Tag(
+                      label: kindLabel(t, c['kind'] as String),
+                      hue: ServiceHues.of(switch (c['kind']) {
+                        'notice' => 'kitchen',
+                        'news' => 'aircon',
+                        'tip' => 'studio',
+                        'faq' => 'mattress',
+                        'banner' => 'sofa',
+                        _ => 'move_in',
+                      }),
+                    ),
+                    title: KeepAllText(
+                      ((c['title'] as Json)[context.lang] ??
+                              (c['title'] as Json)['ko'] ??
+                              '')
+                          as String,
+                    ),
+                    subtitle: KeepAllText(
+                      [
+                        if (c['slug'] != null) c['slug'],
+                        if (c['active'] != true) t.statusCancelled,
+                      ].join(' · '),
+                    ),
+                    trailing: IconButton(
+                      tooltip: t.delete,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () async {
+                        if (!await confirmAction(context, t.delete) ||
+                            !context.mounted) {
+                          return;
+                        }
+                        try {
+                          await context.api.delete('/admin/content/${c['id']}');
+                          await reload();
+                        } catch (e) {
+                          if (context.mounted) showToast(context, t.error(e));
+                        }
+                      },
+                    ),
+                    onTap: () => _edit(c),
                   ),
-                  title: KeepAllText(
-                    ((c['title'] as Json)[context.lang] ??
-                            (c['title'] as Json)['ko'] ??
-                            '')
-                        as String,
-                  ),
-                  subtitle: KeepAllText(
-                    [
-                      if (c['slug'] != null) c['slug'],
-                      if (c['active'] != true) t.statusCancelled,
-                    ].join(' · '),
-                  ),
-                  trailing: IconButton(
-                    tooltip: t.delete,
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    onPressed: () async {
-                      if (!await confirmAction(context, t.delete) ||
-                          !context.mounted) {
-                        return;
-                      }
-                      try {
-                        await context.api.delete('/admin/content/${c['id']}');
-                        await reload();
-                      } catch (e) {
-                        if (context.mounted) showToast(context, t.error(e));
-                      }
-                    },
-                  ),
-                  onTap: () => _edit(c),
                 ),
-              ),
           ],
         ),
       ),

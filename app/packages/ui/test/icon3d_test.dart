@@ -206,8 +206,13 @@ void main() {
       'assets/icons3d/svc_studio.webp',
     );
     expect(
+      Icon3DRegistry.assetFor('menu_scope'),
+      'assets/icons3d/menu_scope.webp',
+    );
+    // A menu row with a matching icon elsewhere reuses that art.
+    expect(
       Icon3DRegistry.assetFor('menu_tips'),
-      'assets/icons3d/menu_tips.webp',
+      'assets/icons3d/tip_bulb.webp',
     );
     // Hero sizes read the 160dp large set; small sizes the 64dp set.
     expect(

@@ -18,13 +18,18 @@ class CustomerTestHost extends StatelessWidget {
     required this.env,
     required this.app,
     required this.home,
-    this.config = const RemoteConfig(),
+    this.config = legacyFlow,
     this.brand = BrandConfig.placeholder,
   });
 
   final TestEnv env;
   final AppState app;
   final Widget home;
+
+  /// The booking flow before consult-first (checkout, deposit wording, team step): what most screen tests cover.
+  /// Consult-first tests pass [consultFlow].
+  static const legacyFlow = RemoteConfig(consultFirst: false);
+  static const consultFlow = RemoteConfig();
 
   /// Server switches (maintenance). Wraps the whole app so pushed routes see them too.
   final RemoteConfig config;
@@ -68,10 +73,13 @@ class CustomerTestHost extends StatelessWidget {
 Future<AppState> pumpCustomerScreen(
   WidgetTester tester,
   TestEnv env,
-  Widget home,
-) async {
+  Widget home, {
+  RemoteConfig config = CustomerTestHost.legacyFlow,
+}) async {
   final app = AppState(env.api, FakeRealtime(env.api));
-  await tester.pumpWidget(CustomerTestHost(env: env, app: app, home: home));
+  await tester.pumpWidget(
+    CustomerTestHost(env: env, app: app, home: home, config: config),
+  );
   return app;
 }
 

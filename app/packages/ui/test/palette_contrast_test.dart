@@ -40,4 +40,13 @@ void main() {
       expect(_ratio(e.value.tint, e.value.darkTint), greaterThanOrEqualTo(4.5));
     });
   }
+
+  test('consult-first stages use the status colours of the design guide', () {
+    expect(StatusHues.stage(0, priced: false), StatusHues.consultation);
+    expect(StatusHues.stage(0, priced: true), StatusHues.confirmed);
+    expect(StatusHues.stage(1, priced: true), StatusHues.assigned);
+    expect(StatusHues.stage(2, priced: true), StatusHues.assigned);
+    expect(StatusHues.stage(3, priced: true), StatusHues.completed);
+    expect(StatusHues.stage(-1, priced: true), StatusHues.cancelled);
+  });
 }

@@ -34,6 +34,8 @@ class BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = booking;
     final c = context.colors;
+    // No price yet: the date is only what the customer asked for.
+    final wished = b.status == 0 && b.finalPrice == null;
     final title = context.text.titleMedium?.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -63,7 +65,12 @@ class BookingCard extends StatelessWidget {
                   Wrap(
                     spacing: Space.xxs,
                     children: [
-                      if (showDate)
+                      if (wished)
+                        KeepAllText(
+                          context.t.bkWished,
+                          style: title?.copyWith(color: c.inkSoft),
+                        ),
+                      if (showDate || wished)
                         KeepAllText(
                           dateLabel(b.visitDate, context.lang),
                           style: title,
@@ -100,7 +107,10 @@ class BookingCard extends StatelessWidget {
               constraints: BoxConstraints(
                 maxWidth: MediaQuery.sizeOf(context).width * _chipMaxShare,
               ),
-              child: BookingStatusChip(status: b.status),
+              child: BookingStatusChip(
+                status: b.status,
+                priced: b.finalPrice != null,
+              ),
             ),
           ],
         ),
@@ -136,24 +146,38 @@ String slotTime(BuildContext context, bool isQuote, int hour) {
   return slotRangeLabel(hour, context.lang);
 }
 
-String bookingWhen(BuildContext context, Booking b) =>
-    '${dateLabel(b.visitDate, context.lang)} ${bookingTime(context, b)}';
+/// "희망 11월 27일 (금) 오전 9시~10시" while no price has been sent: until then the date is only the customer's wish.
+String bookingWhen(BuildContext context, Booking b) => [
+  if (b.status == 0 && b.finalPrice == null) context.t.bkWished,
+  dateLabel(b.visitDate, context.lang),
+  bookingTime(context, b),
+].join(' ');
 
 /// Text-only status pill. A request in consultation is outlined; later steps fill with their
 /// [StatusHues] tint. A status that changes while on screen cross-fades.
 class BookingStatusChip extends StatelessWidget {
-  const BookingStatusChip({super.key, required this.status});
+  const BookingStatusChip({
+    super.key,
+    required this.status,
+    this.priced = false,
+  });
   final int status;
+
+  /// A price has been sent (a payment request): with consult-first on, status 0 reads as 결제 요청.
+  final bool priced;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final hue = StatusHues.of(status);
-    final outlined = status == 0;
+    final consult = RemoteConfigScope.of(context).consultFirst;
+    final hue = consult
+        ? StatusHues.stage(status, priced: priced)
+        : StatusHues.of(status);
+    final outlined = status == 0 && !(consult && priced);
     return AnimatedSwitcher(
       duration: motionFor(context, Motion.standard),
       child: Container(
-        key: ValueKey(status),
+        key: ValueKey((status, priced)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: outlined ? c.surface : c.tintOf(hue),
@@ -164,7 +188,9 @@ class BookingStatusChip extends StatelessWidget {
         ),
         // A long translation wraps inside its pill instead of overflowing the row.
         child: KeepAllText(
-          bookingStepLabel(context.t, status),
+          consult
+              ? context.t.stage(status, priced: priced)
+              : bookingStepLabel(context.t, status),
           textAlign: TextAlign.center,
           style: context.text.labelMedium?.copyWith(
             color: outlined ? c.ink : (c.isDark ? hue.tint : hue.tone),

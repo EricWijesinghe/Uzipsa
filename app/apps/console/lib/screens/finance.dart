@@ -130,7 +130,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
       );
       final saved = await saveCsv(bytes, fileName);
       messenger.showSnackBar(
-        SnackBar(content: KeepAllText(saved ? t.fDownload : t.fDownloadWebOnly)),
+        SnackBar(
+          content: KeepAllText(saved ? t.fDownload : t.fDownloadWebOnly),
+        ),
       );
     } on ApiException {
       messenger.showSnackBar(SnackBar(content: KeepAllText(t.fDownloadFailed)));
@@ -229,9 +231,18 @@ class _PeriodBar extends StatelessWidget {
         SegmentedButton<_Period>(
           segments: [
             ButtonSegment(value: _Period.day, label: KeepAllText(t.fPeriodDay)),
-            ButtonSegment(value: _Period.week, label: KeepAllText(t.fPeriodWeek)),
-            ButtonSegment(value: _Period.month, label: KeepAllText(t.fPeriodMonth)),
-            ButtonSegment(value: _Period.custom, label: KeepAllText(t.fPeriodCustom)),
+            ButtonSegment(
+              value: _Period.week,
+              label: KeepAllText(t.fPeriodWeek),
+            ),
+            ButtonSegment(
+              value: _Period.month,
+              label: KeepAllText(t.fPeriodMonth),
+            ),
+            ButtonSegment(
+              value: _Period.custom,
+              label: KeepAllText(t.fPeriodCustom),
+            ),
           ],
           selected: {period},
           onSelectionChanged: (s) => onPick(s.first),
@@ -327,32 +338,27 @@ class _KpiGrid extends StatelessWidget {
         Icons.stacked_line_chart_rounded,
         ServiceHues.aircon,
       ),
-      (
-        t.fGross,
-        context.won(_n(summary, 'gross')),
-        Icons.receipt_long_rounded,
-        ServiceHues.studio,
-      ),
     ];
     return LayoutBuilder(
       builder: (context, c) {
-        final cols = c.maxWidth > 1000 ? 4 : 2;
-        return GridView.count(
+        final cols = c.maxWidth > 1000 ? 4 : (c.maxWidth > 560 ? 3 : 2);
+        // Fixed-height tiles: the label over the figure, no tall empty card around one number.
+        return GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: cols,
-          mainAxisSpacing: Space.sm,
-          crossAxisSpacing: Space.sm,
-          childAspectRatio: c.maxWidth > 1000 ? 1.6 : 1.3,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: Space.sm,
+            crossAxisSpacing: Space.sm,
+            mainAxisExtent: 92,
+          ),
           children: [
             for (final (label, value, icon, hue) in tiles)
               Semantics(
                 label: '$label $value',
                 child: AppCard(
-                  glow: hue.tone,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(6),
@@ -366,16 +372,28 @@ class _KpiGrid extends StatelessWidget {
                           color: context.colors.isDark ? hue.tint : hue.tone,
                         ),
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: KeepAllText(value, style: context.text.headlineSmall),
-                      ),
-                      KeepAllText(
-                        label,
-                        style: context.text.labelSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            KeepAllText(
+                              label,
+                              style: context.text.labelSmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: KeepAllText(
+                                value,
+                                style: context.text.titleLarge,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -413,7 +431,9 @@ class _TrendCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: KeepAllText(t.fTrend, style: context.text.titleMedium)),
+              Expanded(
+                child: KeepAllText(t.fTrend, style: context.text.titleMedium),
+              ),
               Wrap(
                 spacing: Space.xs,
                 children: [
@@ -678,7 +698,9 @@ class _PartnerCard extends StatelessWidget {
                           ),
                         ),
                         DataCell(Text('${_n(p, 'jobs')}')),
-                        DataCell(KeepAllText(context.won(_n(p, 'settled_gross')))),
+                        DataCell(
+                          KeepAllText(context.won(_n(p, 'settled_gross'))),
+                        ),
                         DataCell(KeepAllText(context.won(_n(p, 'fee')))),
                         DataCell(KeepAllText(context.won(_n(p, 'net')))),
                         DataCell(KeepAllText(context.won(_n(p, 'paid')))),

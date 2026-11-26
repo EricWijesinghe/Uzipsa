@@ -116,10 +116,14 @@ class _Bubble extends StatelessWidget {
     required this.live,
     required this.onPay,
     this.refundingQuote,
+    this.closed = false,
   });
   final ChatMessage message;
   final bool depositPaid;
   final String? latestQuote;
+
+  /// The request was cancelled or its payment window ran out: its cards can no longer be paid.
+  final bool closed;
 
   /// The quote whose payment the server is giving back (`checkout_refund_pending`).
   final String? refundingQuote;
@@ -177,13 +181,14 @@ class _Bubble extends StatelessWidget {
         paid: depositPaid,
         superseded: m.id != latestQuote,
         refunding: m.id == refundingQuote,
+        closed: closed,
         arrive: live,
         onPay: onPay == null ? null : () => onPay!(m),
       ),
       _ => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: mine ? context.primary : c.surfaceHigh,
+          color: mine ? c.brandStart : c.surfaceHigh,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
@@ -198,7 +203,7 @@ class _Bubble extends StatelessWidget {
             KeepAllText(
               m.body['text'] as String? ?? '',
               style: context.text.bodyMedium?.copyWith(
-                color: mine ? Colors.white : c.ink,
+                color: mine ? c.onFill : c.ink,
               ),
             ),
           ],
@@ -263,7 +268,8 @@ class _RequestCard extends StatelessWidget {
     final rows = [
       if (visit != null)
         (
-          t.quoteVisit,
+          // The customer's wish: the visit slot itself comes with the payment card.
+          t.quoteWishedVisit,
           [
             dateLabel(visit, lang),
             if (hour != null) hour < 12 ? t.morning : t.afternoon,
@@ -366,10 +372,14 @@ class _QuoteCard extends StatefulWidget {
     required this.arrive,
     required this.onPay,
     this.refunding = false,
+    this.closed = false,
   });
   final Json body;
   final bool paid;
   final bool superseded;
+
+  /// Cancelled or expired: shown as closed, with no pay button.
+  final bool closed;
 
   /// Paid, then refunded because the booking changed; the refund has not landed yet.
   final bool refunding;
@@ -424,8 +434,16 @@ class _QuoteCardState extends State<_QuoteCard>
     final finalPrice = n('final_price');
     final deposit = n('deposit');
     final paid = widget.paid;
-    final payable = !paid && !widget.superseded && !widget.refunding;
+    final payable =
+        !paid && !widget.superseded && !widget.refunding && !widget.closed;
     final note = body['note'] as String?;
+    // Consult-first: the whole price is paid at once, so there is no deposit share to explain.
+    final full = body['full'] == true || deposit >= finalPrice;
+    final payBy = DateTime.tryParse(
+      body['pay_due_at'] as String? ?? '',
+    )?.toLocal();
+    final visitDay = DateTime.tryParse(body['visit_date'] as String? ?? '');
+    final visitHour = (body['start_hour'] as num?)?.toInt();
     final teal = c.fresh;
     final label = paid
         ? Row(
@@ -440,12 +458,14 @@ class _QuoteCardState extends State<_QuoteCard>
             ],
           )
         : KeepAllText(
-            widget.refunding
+            widget.closed
+                ? t.quoteClosed
+                : widget.refunding
                 ? t.payStatusRefundPending
                 : widget.superseded
                 ? t.quoteSuperseded
-                : t.quotePayDeposit,
-            key: ValueKey((widget.superseded, widget.refunding)),
+                : (full ? t.quotePayFull : t.quotePayDeposit),
+            key: ValueKey((widget.superseded, widget.refunding, widget.closed)),
           );
     final card = Container(
       padding: const EdgeInsets.all(Space.md),
@@ -472,8 +492,25 @@ class _QuoteCardState extends State<_QuoteCard>
             ),
           ),
           const SizedBox(height: Space.xs),
+          if (visitDay != null && visitHour != null) ...[
+            KeepAllText(
+              '${t.quoteVisit} · ${dateLabel(visitDay, context.lang)} ${hourLabel(visitHour, context.lang)}',
+              style: context.text.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: Space.xxs),
+          ],
           KeepAllText(
-            finalPrice > 0
+            full
+                ? [
+                    t.quotePayFullLine,
+                    if (payBy != null && payable)
+                      t.quotePayBy(
+                        '${dateLabel(payBy, context.lang)} ${timeLabel(payBy, context.lang)}',
+                      ),
+                  ].join(' ')
+                : finalPrice > 0
                 ? t.quoteDepositLine(
                     '${(deposit * 100 / finalPrice).round()}',
                     context.won(deposit),

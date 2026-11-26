@@ -25,6 +25,21 @@ class ConsoleState extends ChangeNotifier {
   int dataVersion = 0;
   String? lastEventType;
 
+  /// The public `/config` booking rules (consult-first, visit hours); the Uzipsa defaults until it loads.
+  RemoteConfig config = const RemoteConfig();
+
+  /// Loads [config]; on failure the defaults stay.
+  Future<void> loadConfig() async {
+    try {
+      final c = await api.get('/config');
+      if (c is! Json) return;
+      config = RemoteConfig.fromJson(c);
+      notifyListeners();
+    } on Exception {
+      // Offline: keep the defaults; the server still enforces its own rules.
+    }
+  }
+
   bool get isAdmin => session.role == 'staff_admin';
   int get unreadThreads => (dashboard?['unread_threads'] as num? ?? 0).toInt();
   int get openQuotes => (dashboard?['open_quotes'] as num? ?? 0).toInt();

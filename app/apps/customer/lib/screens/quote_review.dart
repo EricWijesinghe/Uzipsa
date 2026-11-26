@@ -133,7 +133,9 @@ class QuoteReviewPage extends StatelessWidget {
               ),
               const SizedBox(height: Space.xs),
               KeepAllText(
-                t.dfReviewNote,
+                RemoteConfigScope.of(context).consultFirst
+                    ? t.dfReviewNoteFull
+                    : t.dfReviewNote,
                 style: context.text.bodySmall?.copyWith(
                   color: context.colors.inkMuted,
                 ),
@@ -208,10 +210,14 @@ class QuoteReviewPage extends StatelessWidget {
                         '+${context.won(_n(e, 'addons'))}',
                       ),
                     InfoRow(t.dfEstAmount, context.won(_n(e, 'total'))),
-                    InfoRow(
-                      t.dfDepositOnConfirm,
-                      context.won(_n(e, 'deposit')),
-                    ),
+                    // Consult-first: the agreed price is paid in full, not a deposit share of it.
+                    if (RemoteConfigScope.of(context).consultFirst)
+                      InfoRow(t.dfFullOnConfirm, context.won(_n(e, 'total')))
+                    else
+                      InfoRow(
+                        t.dfDepositOnConfirm,
+                        context.won(_n(e, 'deposit')),
+                      ),
                     KeepAllText(
                       t.quoteNoPayNow,
                       style: context.text.bodySmall?.copyWith(
@@ -234,7 +240,10 @@ class QuoteReviewPage extends StatelessWidget {
                 estimate: estimate,
                 builder: (context, e) => NoteBox(
                   items: [
-                    t.dfDepositNote(pctOf(_n(e, 'deposit_bps'))),
+                    if (RemoteConfigScope.of(context).consultFirst)
+                      t.dfFullNote
+                    else
+                      t.dfDepositNote(pctOf(_n(e, 'deposit_bps'))),
                     t.dfNote2,
                     t.dfNote3,
                     t.dfNoteWarn,

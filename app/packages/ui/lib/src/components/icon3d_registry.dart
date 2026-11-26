@@ -150,11 +150,11 @@ abstract final class Icon3DRegistry {
     'tool_cloth': const Icon3DSpec(Icons.layers_rounded, mono: true),
     'tool_sponge': const Icon3DSpec(Icons.water_drop_rounded, mono: true),
     'tool_spray': const Icon3DSpec(Icons.sanitizer_rounded, mono: true),
-    // Aircon units.
-    'ac_wall': const Icon3DSpec(Icons.ac_unit_rounded, mono: true),
-    'ac_stand': const Icon3DSpec(Icons.kitchen_rounded, mono: true),
-    'ac_two_in_one': const Icon3DSpec(Icons.devices_rounded, mono: true),
-    'ac_ceiling': const Icon3DSpec(Icons.grid_4x4_rounded, mono: true),
+    // Aircon units: flat colour art, like svc_aircon beside them.
+    'ac_wall': const Icon3DSpec(Icons.ac_unit_rounded),
+    'ac_stand': const Icon3DSpec(Icons.kitchen_rounded),
+    'ac_two_in_one': const Icon3DSpec(Icons.devices_rounded),
+    'ac_ceiling': const Icon3DSpec(Icons.grid_4x4_rounded),
     // Move step 1: luggage and cleaning type.
     'box_empty': const Icon3DSpec(Icons.inventory_2_outlined),
     'box_partial': const Icon3DSpec(Icons.inventory_2_rounded),
@@ -164,18 +164,14 @@ abstract final class Icon3DRegistry {
     'type_after_interior': const Icon3DSpec(Icons.format_paint_rounded),
     'type_lived_in': const Icon3DSpec(Icons.auto_awesome_rounded),
     'type_standard': const Icon3DSpec(Icons.inventory_2_rounded),
-    'type_same_day': const Icon3DSpec(Icons.local_shipping_rounded, mono: true),
-    'type_some_luggage': const Icon3DSpec(Icons.chair_rounded, mono: true),
-    // Move step 2: building and layout.
-    'bld_apartment': const Icon3DSpec(Icons.apartment_rounded, mono: true),
-    // 빌라/주택 is the house line glyph in the design.
-    'bld_villa': const Icon3DSpec(
-      Icons.holiday_village_rounded,
-      alias: 'bld_house',
-      mono: true,
-    ),
-    'bld_commercial': const Icon3DSpec(Icons.storefront_rounded, mono: true),
-    'bld_officetel': const Icon3DSpec(Icons.domain_rounded, mono: true),
+    'type_same_day': const Icon3DSpec(Icons.local_shipping_rounded),
+    'type_some_luggage': const Icon3DSpec(Icons.chair_rounded),
+    // Move step 2: building and layout. The flow's circle rows are all flat
+    // colour art (DODA's flat set, 2026-11).
+    'bld_apartment': const Icon3DSpec(Icons.apartment_rounded),
+    'bld_villa': const Icon3DSpec(Icons.holiday_village_rounded),
+    'bld_commercial': const Icon3DSpec(Icons.storefront_rounded),
+    'bld_officetel': const Icon3DSpec(Icons.domain_rounded),
     'bld_house': const Icon3DSpec(Icons.house_rounded, mono: true),
     'bld_other': const Icon3DSpec(Icons.more_horiz_rounded, hue: _grey),
     'room_studio': const Icon3DSpec(Icons.crop_square_rounded),
@@ -183,7 +179,7 @@ abstract final class Icon3DRegistry {
     'room_two': const Icon3DSpec(Icons.view_module_rounded),
     'room_three': const Icon3DSpec(Icons.view_quilt_rounded),
     'room_four_plus': const Icon3DSpec(Icons.dashboard_rounded),
-    'duplex_stairs': const Icon3DSpec(Icons.stairs_rounded, mono: true),
+    'duplex_stairs': const Icon3DSpec(Icons.stairs_rounded),
     // Move step 3.
     'cnt_bathroom': const Icon3DSpec(Icons.bathtub_rounded),
     'cnt_balcony': const Icon3DSpec(Icons.balcony_rounded),
@@ -210,34 +206,38 @@ abstract final class Icon3DRegistry {
     'pay_wallet': const Icon3DSpec(Icons.account_balance_wallet_rounded),
     'pay_bank': const Icon3DSpec(Icons.account_balance_rounded),
     'pay_virtual': const Icon3DSpec(Icons.receipt_long_rounded),
-    // More menu (first group = the brief's ten).
-    'menu_scope': const Icon3DSpec(Icons.checklist_rounded, mono: true),
-    'menu_payments': const Icon3DSpec(Icons.payments_rounded, mono: true),
+    // More menu (first group = the brief's ten): flat colour art like the
+    // pay_virtual / menu_subscriptions rows beside it; rows with a matching
+    // icon elsewhere reuse it.
+    'menu_scope': const Icon3DSpec(Icons.checklist_rounded),
+    'menu_payments': const Icon3DSpec(Icons.payments_rounded),
     'menu_addresses': const Icon3DSpec(
       Icons.maps_home_work_rounded,
-      mono: true,
+      alias: 'ui_pin',
     ),
-    'menu_account': const Icon3DSpec(Icons.badge_rounded, mono: true),
-    'menu_notices': const Icon3DSpec(Icons.campaign_rounded, mono: true),
+    'menu_account': const Icon3DSpec(Icons.badge_rounded),
+    'menu_notices': const Icon3DSpec(
+      Icons.campaign_rounded,
+      alias: 'news_megaphone',
+    ),
     'menu_tips': const Icon3DSpec(
       Icons.lightbulb_rounded,
       hue: _sun,
-      mono: true,
+      alias: 'tip_bulb',
     ),
-    'menu_faq': const Icon3DSpec(Icons.help_rounded, mono: true),
-    'menu_contact': const Icon3DSpec(Icons.headset_mic_rounded, mono: true),
+    'menu_faq': const Icon3DSpec(Icons.help_rounded, alias: 'faq_bubble'),
+    'menu_contact': const Icon3DSpec(
+      Icons.headset_mic_rounded,
+      alias: 'chat_team_avatar',
+    ),
     'menu_version': const Icon3DSpec(Icons.info_rounded),
     'menu_coupons': const Icon3DSpec(
       Icons.confirmation_number_rounded,
       hue: _sun,
-      mono: true,
+      alias: 'ui_coupon',
     ),
     'menu_subscriptions': const Icon3DSpec(Icons.autorenew_rounded, hue: _deep),
-    'menu_partner': const Icon3DSpec(
-      Icons.handshake_rounded,
-      hue: _deep,
-      mono: true,
-    ),
+    'menu_partner': const Icon3DSpec(Icons.handshake_rounded, hue: _deep),
     'menu_language': const Icon3DSpec(Icons.language_rounded, hue: _deep),
     'menu_theme': const Icon3DSpec(Icons.dark_mode_rounded, hue: _deep),
     'menu_privacy': const Icon3DSpec(Icons.privacy_tip_rounded, hue: _deep),
@@ -333,7 +333,11 @@ abstract final class Icon3DRegistry {
     'news_truck': const Icon3DSpec(Icons.local_shipping_outlined, mono: true),
     'type_move_out': const Icon3DSpec(Icons.inventory_2_outlined, mono: true),
     'duplex_none': const Icon3DSpec(Icons.crop_portrait_rounded, mono: true),
-    'menu_points': const Icon3DSpec(Icons.toll_rounded, hue: _sun, mono: true),
+    'menu_points': const Icon3DSpec(
+      Icons.toll_rounded,
+      hue: _sun,
+      alias: 'ui_points',
+    ),
     'ui_check': const Icon3DSpec(Icons.check_rounded, mono: true),
     'ui_check_circle': const Icon3DSpec(Icons.check_circle_rounded),
     'ui_close': const Icon3DSpec(Icons.close_rounded, mono: true),
@@ -365,6 +369,10 @@ abstract final class Icon3DRegistry {
     ),
     // shortcut: no rendered art yet (Blender render pipeline), reuses the nearest existing art; render c_rules and c_notify to replace
     'c_rules': const Icon3DSpec(Icons.rule_rounded, alias: 'c_staff'),
+    'c_banner': const Icon3DSpec(
+      Icons.photo_size_select_actual_rounded,
+      alias: 'c_marketing',
+    ),
     'c_notify': const Icon3DSpec(
       Icons.notifications_active_rounded,
       alias: 'c_chat',

@@ -278,6 +278,15 @@ extension Labels on T {
     _ => statusCancelled,
   };
 
+  /// Consult-first stage of a booking: in consultation, payment requested (a price is out, unpaid), paid, done or
+  /// cancelled. A paid booking with a team on it still reads as paid: staff, not the customer, track the team.
+  String stage(int s, {required bool priced}) => switch (s) {
+    0 => priced ? v1StRequested : v1StConsult,
+    1 || 2 => v1StPaid,
+    3 => v1StDone,
+    _ => v1StCancelled,
+  };
+
   String duration(int minutes) {
     final h = minutes ~/ 60, m = minutes % 60;
     if (h == 0) return durM('$m');
@@ -311,6 +320,8 @@ extension Labels on T {
           status((params['status'] as num? ?? 0).toInt()),
         ),
         'job_completed' => sys_job_completed,
+        'pay_request_expired' => sys_pay_request_expired,
+        'request_expired' => sys_request_expired,
         'rescheduled' => sys_rescheduled(params['visit_date'] as String? ?? ''),
         'reschedule_declined' => sys_reschedule_declined,
         _ => code,

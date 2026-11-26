@@ -85,8 +85,14 @@ class PrepToolsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        KeepAllText(t.dfNoTools, style: context.text.titleSmall),
-                        KeepAllText(t.dfNoToolsBody, style: context.text.bodySmall),
+                        KeepAllText(
+                          t.dfNoTools,
+                          style: context.text.titleSmall,
+                        ),
+                        KeepAllText(
+                          t.dfNoToolsBody,
+                          style: context.text.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -101,11 +107,63 @@ class PrepToolsScreen extends StatelessWidget {
         amount: draft.listPrice,
         label: t.next,
         onDetails: () => showPriceBreakdown(context, draft),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => CheckoutScreen(draft: draft)),
-        ),
+        onPressed: () => bookOrRequest(context, draft),
       ),
     );
+  }
+}
+
+/// The last step of the booking flow: checkout, or with the owner's consult-first switch on (the default) a
+/// consultation request.
+Future<void> bookOrRequest(BuildContext context, BookingDraft d) async {
+  if (RemoteConfigScope.of(context).consultFirst) {
+    return requestConsult(context, d);
+  }
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => CheckoutScreen(draft: d)));
+}
+
+/// Consult-first: sends the request without payment. The desk answers in chat with the price and
+/// the visit slot, and the customer pays from that card.
+Future<void> requestConsult(BuildContext context, BookingDraft d) async {
+  final t = context.t;
+  if (!await ensureCustomerName(context) || !context.mounted) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: KeepAllText(t.consultAskTitle),
+      content: KeepAllText(t.consultAskBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: KeepAllText(t.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: KeepAllText(t.consultAskButton),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final app = context.appRead;
+  try {
+    // Nothing is charged now: no payment method, and a coupon is chosen when the price arrives.
+    final body = d.toJson()
+      ..remove('payment_method_id')
+      ..['coupon_id'] = null;
+    final b = Booking.fromJson(
+      await app.api.postAction('/bookings', body) as Json,
+    );
+    app.bookingsChanged();
+    if (!context.mounted) return;
+    await Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => DoneScreen(booking: b)),
+      (r) => r.isFirst,
+    );
+  } on Object catch (e) {
+    if (context.mounted) showToast(context, t.error(e));
   }
 }
 
@@ -127,7 +185,9 @@ class DoneScreen extends StatelessWidget {
         ? (b.address['road_address'] as String? ?? '')
         : '';
     // 확정 only for a booking that is confirmed (paid, awaiting a team); any other state keeps 완료.
-    final title = b.isQuote
+    // Consult-first: a request still in consultation reads as "received", whatever the service.
+    final consult = b.isQuote || b.status == 0;
+    final title = consult
         ? t.doneQuoteTitle
         : b.isConfirmed
         ? t.doneConfirmedTitle
@@ -165,7 +225,7 @@ class DoneScreen extends StatelessWidget {
             StaggerIn(
               index: 1,
               child: KeepAllText(
-                b.isQuote ? t.doneQuoteBody : t.doneBody,
+                consult ? t.doneQuoteBody : t.doneBody,
                 style: context.text.bodyMedium?.copyWith(
                   color: context.colors.inkSoft,
                 ),
@@ -191,11 +251,12 @@ class DoneScreen extends StatelessWidget {
                         ].join('\n'),
                       ),
                       InfoRow(
-                        t.dfSummaryWhen,
+                        // A request's date is the customer's wish until staff send the visit slot.
+                        consult ? t.quoteWishedVisit : t.dfSummaryWhen,
                         '${dateLabel(b.visitDate, context.lang)} ${slotRangeLabel(b.startHour, context.lang)}',
                       ),
                       if (road.isNotEmpty) InfoRow(t.dfSummaryAddress, road),
-                      if (!b.isQuote) ...[
+                      if (!consult) ...[
                         const Divider(height: Space.lg),
                         InfoRow(
                           t.dfSummaryPaid,

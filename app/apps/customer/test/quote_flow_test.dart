@@ -46,7 +46,7 @@ Widget _quoteScreen(AppState app, {bool maintenance = false}) {
   final screen = QuoteFlowScreen(service: app.service('move_out')!);
   if (!maintenance) return screen;
   return RemoteConfigScope(
-    config: const RemoteConfig(maintenance: true),
+    config: const RemoteConfig(maintenance: true, consultFirst: false),
     child: screen,
   );
 }

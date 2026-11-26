@@ -75,6 +75,53 @@ void main() {
     expect(seen.single['api_base'], 'https://new.test');
   });
 
+  test(
+    'booking rules: consult-first on unless the server says off, sane visit hours',
+    () {
+      expect(RemoteConfig.fromJson(const {}).consultFirst, isTrue);
+      final on = RemoteConfig.fromJson(const {
+        'booking': {
+          'consult_first': true,
+          'visit_hour_start': 9,
+          'visit_hour_end': 18,
+        },
+      });
+      expect(
+        (on.consultFirst, on.visitHourStart, on.visitHourEnd),
+        (true, 9, 18),
+      );
+      final off = RemoteConfig.fromJson(const {
+        'booking': {'consult_first': false},
+      });
+      expect(
+        (off.consultFirst, off.visitHourStart, off.visitHourEnd),
+        (false, 7, 20),
+      );
+      // Hours out of range or reversed fall back to the defaults.
+      final bad = RemoteConfig.fromJson(const {
+        'booking': {'visit_hour_start': 21, 'visit_hour_end': 8},
+      });
+      expect((bad.visitHourStart, bad.visitHourEnd), (7, 20));
+      expect(
+        RemoteConfig.fromJson(const {
+          'booking': {'visit_hour_start': 30},
+        }).visitHourStart,
+        7,
+      );
+    },
+  );
+
+  test('a booking reads its consult-first stage', () async {
+    final t = await T.delegate.load(const Locale('ko'));
+    expect(t.stage(0, priced: false), t.v1StConsult);
+    expect(t.stage(0, priced: true), t.v1StRequested);
+    expect(t.stage(1, priced: true), t.v1StPaid);
+    expect(t.stage(2, priced: true), t.v1StPaid);
+    expect(t.stage(3, priced: true), t.v1StDone);
+    expect(t.stage(-1, priced: true), t.v1StCancelled);
+    expect(t.v1StRequested, '결제 요청');
+  });
+
   test('maintenance message is trimmed', () {
     final c = RemoteConfig.fromJson({
       'maintenance': {'on': true, 'message': '  곧 돌아와요  '},

@@ -182,9 +182,13 @@ class _BookingsTabState extends State<BookingsTab>
     final c = context.colors;
     final loc = MaterialLocalizations.of(context);
     final today = DateUtils.dateOnly(DateTime.now());
+    // Consult-first: a request's date is only a wish until it is paid, so the calendar shows paid visits and
+    // requests wait in the list below.
+    final consult = RemoteConfigScope.of(context).consultFirst;
+    bool onCalendar(Booking b) => consult ? b.status != 0 : true;
     final counts = <DateTime, int>{};
     for (final b in all) {
-      if (b.status >= 0) {
+      if (b.status >= (consult ? 1 : 0)) {
         counts.update(
           DateUtils.dateOnly(b.visitDate),
           (n) => n + 1,
@@ -194,7 +198,11 @@ class _BookingsTabState extends State<BookingsTab>
     }
     final toggleLabel = _willFold ? t.bkViewWeek : t.bkViewMonth;
     final dayItems =
-        all.where((b) => DateUtils.isSameDay(b.visitDate, _day)).toList()
+        all
+            .where(
+              (b) => onCalendar(b) && DateUtils.isSameDay(b.visitDate, _day),
+            )
+            .toList()
           ..sort((a, b) => a.startHour.compareTo(b.startHour));
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.xxxl),
@@ -756,7 +764,10 @@ class _DayList extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.lg),
               child: Center(
-                child: KeepAllText(t.bookingsEmptyDay, style: context.text.bodySmall),
+                child: KeepAllText(
+                  t.bookingsEmptyDay,
+                  style: context.text.bodySmall,
+                ),
               ),
             ),
           for (final MapEntry(key: label, value: list) in groups.entries) ...[

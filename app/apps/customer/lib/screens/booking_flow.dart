@@ -14,6 +14,7 @@ import 'checkout.dart';
 import 'flow_widgets.dart';
 import 'more.dart';
 import 'service_scope.dart';
+import 'auth.dart' show ensureCustomerName;
 
 export 'ac_addon_banner.dart';
 export 'checkout.dart';
@@ -440,13 +441,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   void _next() {
     if (widget.onDone != null) return widget.onDone!(context);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => d.service.needsPreparation
-            ? PrepToolsScreen(draft: d)
-            : CheckoutScreen(draft: d),
-      ),
-    );
+    if (d.service.needsPreparation) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PrepToolsScreen(draft: d)),
+      );
+    } else {
+      bookOrRequest(context, d);
+    }
   }
 
   @override
@@ -472,7 +473,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      KeepAllText(t.dfManagerIntro, style: context.text.bodyMedium),
+                      KeepAllText(
+                        t.dfManagerIntro,
+                        style: context.text.bodyMedium,
+                      ),
                       TextButton.icon(
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,

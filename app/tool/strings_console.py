@@ -59,7 +59,7 @@ S = {
   "cNoProQuotes": ["아직 받은 견적이 없어요", "No partner quotes yet"],
   "cFinalPrice": ["고객 최종 금액", "Final price to customer"],
   "cQuoteNote": ["고객에게 보낼 메모", "Note to customer"],
-  "cSendQuote": ["고객에게 견적 보내기", "Send quote to customer"],
+  "cSendQuote": ["결제 요청 보내기", "Send payment request"],
   "cQuoteSent": ["견적을 보냈어요", "Quote sent"],
   "cCustomerChats": ["고객", "Customers"],
   "cPartnerChats": ["파트너", "Partners"],

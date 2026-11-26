@@ -78,9 +78,10 @@ void main() {
       }
     });
     expect(wrong, isEmpty, reason: 'white glyph art must be mono: true');
-    // The cut-from-PDF set (nav, bell, menu, aircon, tools, move flow...),
-    // bld_villa (an alias of the bld_house glyph) included.
-    expect(mono, 62);
+    // The cut-from-PDF line set still in use as glyphs (nav, bell, tools,
+    // elevator, chat chrome...). DODA's flat set (2026-11) took the more
+    // menu, the type/building/duplex rows and the aircon units off it.
+    expect(mono, 40);
   });
 
   testWidgets('mono art is tinted ink, colour art is drawn as shipped', (
@@ -92,18 +93,21 @@ void main() {
         const Column(
           children: [
             Icon3D('ui_bell'),
-            Icon3D('menu_faq'),
-            Icon3D('ac_wall', active: true),
+            Icon3D('tool_mop'),
+            Icon3D('ui_clock', active: true),
             Icon3D('svc_studio'),
+            Icon3D('menu_faq'),
           ],
         ),
       ),
     );
     expect(_paint(tester, 'ui_bell'), (c.ink, BlendMode.srcIn));
-    expect(_paint(tester, 'menu_faq'), (c.ink, BlendMode.srcIn));
+    expect(_paint(tester, 'tool_mop'), (c.ink, BlendMode.srcIn));
     // A selected card still reads ink: only tab icons with idle art dim.
-    expect(_paint(tester, 'ac_wall'), (c.ink, BlendMode.srcIn));
+    expect(_paint(tester, 'ui_clock'), (c.ink, BlendMode.srcIn));
     expect(_paint(tester, 'svc_studio'), (null, null));
+    // The more menu is flat colour art now (DODA's set), never tinted.
+    expect(_paint(tester, 'menu_faq'), (null, null));
   });
 
   testWidgets('tab icons: active ink, idle muted ink, in both themes', (
@@ -154,11 +158,11 @@ void main() {
     ));
     final primary = _themes[Brightness.light]!.colorScheme.primary;
     expect(_paint(tester, 'brand_wordmark'), (primary, BlendMode.srcIn));
-    // 빌라/주택 draws the house glyph, tinted like the rest of its row.
-    expect(_paint(tester, 'bld_villa'), (c.ink, BlendMode.srcIn));
+    // 빌라/주택 is DODA's own flat villa now, drawn as shipped like its row.
+    expect(_paint(tester, 'bld_villa'), (null, null));
     expect(
       Icon3DRegistry.assetFor('bld_villa'),
-      'assets/icons3d/bld_house.webp',
+      'assets/icons3d/bld_villa.webp',
     );
   });
 
@@ -181,13 +185,16 @@ void main() {
       _app(
         const Row(
           children: [
-            Icon3D('elev_yes', active: true, color: Colors.white),
+            Icon3D('tool_spray', active: true, color: Colors.white),
             Icon3D('svc_move', color: Colors.white),
+            Icon3D('bld_apartment', active: true, color: Colors.white),
           ],
         ),
       ),
     );
-    expect(_paint(tester, 'elev_yes'), (Colors.white, BlendMode.srcIn));
+    expect(_paint(tester, 'tool_spray'), (Colors.white, BlendMode.srcIn));
     expect(_paint(tester, 'svc_move'), (null, null));
+    // A selected flow circle keeps flat colour art as shipped.
+    expect(_paint(tester, 'bld_apartment'), (null, null));
   });
 }

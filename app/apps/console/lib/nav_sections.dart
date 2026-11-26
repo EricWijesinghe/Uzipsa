@@ -8,7 +8,6 @@ import 'package:ui/ui.dart';
 import 'screens/audit.dart';
 import 'screens/bookings.dart';
 import 'screens/catalog.dart';
-import 'screens/dashboard.dart';
 import 'screens/finance.dart';
 import 'screens/inbox.dart';
 import 'screens/marketing.dart';
@@ -41,24 +40,28 @@ class ConsoleSection {
       (Icon3DRegistry.specs[id] ?? Icon3DRegistry.unknown).icon;
 }
 
+/// Listed in sidebar order: the rows of [consoleGroups], group by group.
 final consoleSections = <ConsoleSection>[
-  ConsoleSection(
-    'c_dashboard',
-    (t) => t.cDashboard,
-    () => const DashboardScreen(),
-  ),
+  // Version 1 runs on four things: sell in chat, watch the schedule, set prices, set banners.
+  ConsoleSection('c_chat', (t) => t.cInbox, () => const InboxScreen()),
   ConsoleSection(
     'c_bookings',
-    (t) => t.cBookings,
+    (t) => t.navSchedule,
     () => const BookingsScreen(),
   ),
+  ConsoleSection('c_pricing', (t) => t.navPrices, () => const CatalogScreen()),
+  ConsoleSection(
+    'c_banner',
+    (t) => t.navBanners,
+    () => const BannerScreen(),
+    adminOnly: true,
+  ),
+  // Everything else: kept, folded away under "more".
   ConsoleSection(
     'c_quotes',
     (t) => t.cQuoteDesk,
     () => const BookingsScreen(quoteDesk: true),
   ),
-  ConsoleSection('c_chat', (t) => t.cInbox, () => const InboxScreen()),
-  ConsoleSection('c_pricing', (t) => t.cCatalog, () => const CatalogScreen()),
   ConsoleSection(
     'c_marketing',
     (t) => t.cMarketing,
@@ -68,6 +71,17 @@ final consoleSections = <ConsoleSection>[
     'c_partners',
     (t) => t.cPartners,
     () => const PartnersScreen(),
+  ),
+  ConsoleSection(
+    'c_customers',
+    (t) => t.cCustomers,
+    () => const CustomersScreen(),
+  ),
+  ConsoleSection(
+    'c_staff',
+    (t) => t.cStaff,
+    () => const StaffScreen(),
+    adminOnly: true,
   ),
   ConsoleSection(
     'c_payments',
@@ -84,17 +98,6 @@ final consoleSections = <ConsoleSection>[
     'c_subscriptions',
     (t) => t.cSubsTitle,
     () => const SubscriptionsScreen(),
-  ),
-  ConsoleSection(
-    'c_customers',
-    (t) => t.cCustomers,
-    () => const CustomersScreen(),
-  ),
-  ConsoleSection(
-    'c_staff',
-    (t) => t.cStaff,
-    () => const StaffScreen(),
-    adminOnly: true,
   ),
   ConsoleSection(
     'c_owner_account',
@@ -138,4 +141,41 @@ final consoleSections = <ConsoleSection>[
     () => const RenewalsScreen(),
     adminOnly: true,
   ),
+];
+
+/// A labelled block of sidebar rows. [collapsible] blocks start closed.
+class ConsoleGroup {
+  const ConsoleGroup(this.label, this.ids, {this.collapsible = false});
+
+  final String Function(T) label;
+  final List<String> ids;
+  final bool collapsible;
+}
+
+/// Every id of [consoleSections] sits in exactly one group, in the same order.
+final consoleGroups = <ConsoleGroup>[
+  ConsoleGroup((t) => t.navGroupMain, const [
+    'c_chat',
+    'c_bookings',
+    'c_pricing',
+    'c_banner',
+  ]),
+  ConsoleGroup((t) => t.navGroupMore, const [
+    'c_quotes',
+    'c_marketing',
+    'c_partners',
+    'c_customers',
+    'c_staff',
+    'c_payments',
+    'c_payouts',
+    'c_subscriptions',
+    'c_owner_account',
+    'c_settings',
+    'c_rules',
+    'c_notify',
+    'c_monitor',
+    'c_audit',
+    'c_privacy',
+    'c_renewals',
+  ], collapsible: true),
 ];

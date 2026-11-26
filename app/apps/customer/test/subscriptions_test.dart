@@ -135,7 +135,7 @@ void main() {
         tester,
         env,
         const RemoteConfigScope(
-          config: RemoteConfig(maintenance: true),
+          config: RemoteConfig(maintenance: true, consultFirst: false),
           child: SubscribeScreen(),
         ),
       );

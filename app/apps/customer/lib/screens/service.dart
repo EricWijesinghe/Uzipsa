@@ -96,6 +96,15 @@ class _ServiceScreenState extends State<ServiceScreen> {
     final t = context.t;
     final d = _draft.draft;
     final notes = t.serviceNotes(s.code);
+    final consult = RemoteConfigScope.of(context).consultFirst;
+    final caption = [
+      ?switch (s.type) {
+        PricingType.fixed => '${t.duration(d.minutes)} · ${t.vatIncluded}',
+        PricingType.counts when d.minutes > 0 => t.duration(d.minutes),
+        _ => null,
+      },
+      if (consult) t.dfPriceAfterConsult,
+    ].join(' · ');
     return Scaffold(
       backgroundColor: context.colors.surface,
       appBar: AppBar(
@@ -156,16 +165,17 @@ class _ServiceScreenState extends State<ServiceScreen> {
       ),
       bottomNavigationBar: PriceBar(
         amount: d.listPrice,
-        // Design p07 captions the fixed price; p08 links to the breakdown instead.
-        caption: switch (s.type) {
-          PricingType.fixed => '${t.duration(d.minutes)} · ${t.vatIncluded}',
-          PricingType.counts when d.minutes > 0 => t.duration(d.minutes),
-          _ => null,
-        },
+        // Design p07 captions the fixed price; p08 links to the breakdown instead. Consult-first: the price shown
+        // is an estimate until the consultation sets it.
+        caption: caption.isEmpty ? null : caption,
         onDetails: s.type == PricingType.fixed
             ? null
             : () => showPriceBreakdown(context, d),
-        label: s.type == PricingType.fixed ? t.dfBookNow : t.next,
+        label: s.type != PricingType.fixed
+            ? t.next
+            : consult
+            ? t.dfConsultNow
+            : t.dfBookNow,
         // A counts service needs at least one item before the next step.
         onPressed: s.isCounts && !d.hasCounts ? null : _continue,
       ),
@@ -189,7 +199,15 @@ class _ServiceScreenState extends State<ServiceScreen> {
                 children: [
                   Expanded(child: _Fact(t.dfDuration, s.minutes!, t.duration)),
                   const VerticalDivider(width: Space.lg),
-                  Expanded(child: _Fact(t.dfPriceVat, s.price!, context.won)),
+                  Expanded(
+                    child: _Fact(
+                      RemoteConfigScope.of(context).consultFirst
+                          ? t.dfPriceEstimate
+                          : t.dfPriceVat,
+                      s.price!,
+                      context.won,
+                    ),
+                  ),
                 ],
               ),
             ),

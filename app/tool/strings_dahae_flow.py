@@ -57,7 +57,7 @@ ROWS = {
   "dfStudioToast": ["{service}는 {max}평 이하만 가능해요.", "{service} is for homes up to {max} pyeong."],
   "dfOverPyeong": ["{max}평 이하만 예약할 수 있어요", "Only homes up to {max} pyeong"],
   # Date / time (p10, p17)
-  "dfDateTitle": ["날짜/시간을 선택해 주세요.", "Choose a date and time."],
+  "dfDateTitle": ["희망하는 날짜와 시간을 선택해 주세요.", "Choose the date and time you would like."],
   "dfManagerIntro": ["교육받은 매니저님이 방문합니다.", "A trained manager visits you."],
   "dfTrainingLink": ["어떤 교육을 받나요?", "What training do they get?"],
   "dfServiceTime": ["서비스 시간", "Service time"],

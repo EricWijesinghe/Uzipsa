@@ -980,7 +980,7 @@ class TKo extends T {
   String get cQuoteNote => '고객에게 보낼 메모';
 
   @override
-  String get cSendQuote => '고객에게 견적 보내기';
+  String get cSendQuote => '결제 요청 보내기';
 
   @override
   String get cQuoteSent => '견적을 보냈어요';
@@ -1923,7 +1923,8 @@ class TKo extends T {
   String get doneQuoteTitle => '상담 요청이 접수됐어요';
 
   @override
-  String get doneQuoteBody => '상담팀이 확인 후 최종 견적을 보내드려요. 견적은 상담 탭에서 확인할 수 있어요.';
+  String get doneQuoteBody =>
+      '상담팀이 확인한 뒤 금액과 방문 날짜를 채팅으로 보내드려요. 상담 탭에서 확인할 수 있어요.';
 
   @override
   String get goHome => '홈으로';
@@ -1947,7 +1948,7 @@ class TKo extends T {
   String get bookingsEmptyBody => '첫 예약에 쓸 수 있는 쿠폰이 준비돼 있어요';
 
   @override
-  String get bookNow => '청소 예약하기';
+  String get bookNow => '청소 상담 신청하기';
 
   @override
   String get detailTitle => '예약 상세';
@@ -2057,11 +2058,11 @@ class TKo extends T {
 
   @override
   String depositDue(String amount) {
-    return '예약금 $amount을(를) 결제하면 예약이 확정돼요';
+    return '$amount을(를) 결제하면 예약이 확정돼요';
   }
 
   @override
-  String get payDeposit => '예약금 결제하기';
+  String get payDeposit => '결제하기';
 
   @override
   String get waitingQuote => '상담팀이 견적을 준비하고 있어요';
@@ -2073,7 +2074,7 @@ class TKo extends T {
   String get finalPrice => '최종 견적';
 
   @override
-  String get deposit => '예약금';
+  String get deposit => '결제';
 
   @override
   String get balance => '잔금';
@@ -2167,7 +2168,7 @@ class TKo extends T {
   String get quoteBalanceLater => '청소 후 잔금';
 
   @override
-  String get quotePay => '예약금 결제하고 확정하기';
+  String get quotePay => '결제하고 확정하기';
 
   @override
   String get quotePaid => '결제 완료';
@@ -2180,7 +2181,7 @@ class TKo extends T {
 
   @override
   String sys_deposit_paid(String amount) {
-    return '예약금 $amount이 결제됐어요. 예약이 확정됐어요.';
+    return '$amount이 결제됐어요. 예약이 확정됐어요.';
   }
 
   @override
@@ -2192,7 +2193,7 @@ class TKo extends T {
   }
 
   @override
-  String get sys_job_completed => '청소가 끝났어요. 전후 사진을 확인해 보세요.';
+  String get sys_job_completed => '청소가 끝났어요. 어떠셨나요? 예약 상세에서 후기를 남겨 주세요.';
 
   @override
   String sys_rescheduled(String date) {
@@ -2420,7 +2421,7 @@ class TKo extends T {
   String get quoteG1 => '최종 금액은 상담에서 확정해요';
 
   @override
-  String get quoteG2 => '예약금 10%로 확정, 잔금은 청소 후';
+  String get quoteG2 => '상담 후 한 번에 결제, 청소 후 잔금 없음';
 
   @override
   String get quoteG3 => '확정 전에는 언제든 무료 취소';
@@ -2518,7 +2519,7 @@ class TKo extends T {
 
   @override
   String quotePayAmount(String amount) {
-    return '예약금 결제 $amount';
+    return '결제 $amount';
   }
 
   @override
@@ -2571,7 +2572,7 @@ class TKo extends T {
   }
 
   @override
-  String get quotePayDeposit => '예약금 결제하기';
+  String get quotePayDeposit => '결제하기';
 
   @override
   String get dfScopeDusting => '가구 위 먼지 제거';
@@ -2718,7 +2719,7 @@ class TKo extends T {
   }
 
   @override
-  String get dfDateTitle => '날짜/시간을 선택해 주세요.';
+  String get dfDateTitle => '희망하는 날짜와 시간을 선택해 주세요.';
 
   @override
   String get dfManagerIntro => '교육받은 매니저님이 방문합니다.';
@@ -3835,16 +3836,16 @@ class TKo extends T {
   String get guestFlowTitle => '예약 후 이렇게 진행돼요';
 
   @override
-  String get guestFlowQuote => '견적';
+  String get guestFlowQuote => '상담 신청';
 
   @override
-  String get guestFlowQuoteBody => '집 조건을 알려주면 가격을 바로 보여드려요';
+  String get guestFlowQuoteBody => '원하는 서비스와 희망 날짜를 알려 주세요';
 
   @override
-  String get guestFlowConfirm => '예약 확정';
+  String get guestFlowConfirm => '금액·날짜 안내';
 
   @override
-  String get guestFlowConfirmBody => '날짜와 시간을 고르면 예약이 확정돼요';
+  String get guestFlowConfirmBody => '상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요';
 
   @override
   String get guestFlowVisit => '방문';
@@ -3853,10 +3854,10 @@ class TKo extends T {
   String get guestFlowVisitBody => '약속한 시간에 담당 전문가가 방문해요';
 
   @override
-  String get guestFlowDone => '완료·리뷰';
+  String get guestFlowDone => '후기';
 
   @override
-  String get guestFlowDoneBody => '작업 사진을 확인하고 후기를 남길 수 있어요';
+  String get guestFlowDoneBody => '청소가 끝나면 후기를 남길 수 있어요';
 
   @override
   String get guestFirstQuoteCta => '첫 청소 견적 보기';
@@ -6801,7 +6802,7 @@ class TKo extends T {
   String get ruleUploadDailyQuota => '하루 사진 업로드 한도 (장)';
 
   @override
-  String get ruleMaxOpenQuoteRequests => '동시에 열 수 있는 견적 요청 수';
+  String get ruleMaxOpenQuoteRequests => '고객 한 명이 동시에 열 수 있는 상담 요청 수';
 
   @override
   String get ruleMaxThreadsPerDay => '하루 고객 대화방 개설 한도';
@@ -6914,6 +6915,29 @@ class TKo extends T {
 
   @override
   String get cSetupColor => '대표 색상';
+
+  @override
+  String get cSetupFillColor => '채움 색상';
+
+  @override
+  String get cSetupFillColorHint =>
+      '버튼과 선택한 항목을 칠하는 색이에요. 비워 두면 대표 색상을 써요. 글자와 링크는 대표 색상이고, 배경 위에서 잘 읽히도록 필요하면 조금 더 진하게 보여요. 서비스 아이콘 그림의 색은 바뀌지 않아요.';
+
+  @override
+  String get cSetupFillSample => '예약하기';
+
+  @override
+  String get cSetupFillLinkSample => '링크와 글자는 대표 색상';
+
+  @override
+  String cSetupFillLabelWhite(String ratio) {
+    return '버튼 글자는 흰색으로 보여요. (대비 $ratio:1)';
+  }
+
+  @override
+  String cSetupFillLabelDark(String ratio) {
+    return '밝은 색이라 흰 글자가 잘 안 보여서, 버튼 글자는 자동으로 진한 색이 돼요. (대비 $ratio:1)';
+  }
 
   @override
   String get cSetupLogo => '로고 올리기';
@@ -7703,6 +7727,224 @@ class TKo extends T {
 
   @override
   String get uLatestVersion => '최신 버전';
+
+  @override
+  String get v1StConsult => '상담 중';
+
+  @override
+  String get v1StRequested => '결제 요청';
+
+  @override
+  String get v1StPaid => '결제 완료';
+
+  @override
+  String get v1StDone => '서비스 완료';
+
+  @override
+  String get v1StCancelled => '취소';
+
+  @override
+  String get consultAskTitle => '상담을 신청할까요?';
+
+  @override
+  String get consultAskBody => '담당자가 확인한 뒤 금액과 방문 날짜를 알려 드려요. 결제는 그 다음에 진행돼요.';
+
+  @override
+  String get consultAskButton => '상담 신청';
+
+  @override
+  String get dfConsultNow => '상담 신청';
+
+  @override
+  String get dfPriceEstimate => '예상 금액 (VAT 포함)';
+
+  @override
+  String get dfPriceAfterConsult => '금액은 상담 후 확정돼요.';
+
+  @override
+  String get dfReviewNoteFull =>
+      '※ 신청 후 상담 채팅방이 열려요. 상담팀과 금액·일정을 확정한 뒤 결제하면 예약이 확정돼요.';
+
+  @override
+  String get dfStatusNoteFull =>
+      '※ 상담팀이 채팅으로 확정 금액과 방문 날짜를 보내드려요. 결제하면 예약이 확정됩니다.';
+
+  @override
+  String get dfFullNote => '※ 지금은 결제되지 않아요. 상담으로 금액을 확정한 뒤 한 번에 결제하면 예약이 확정돼요.';
+
+  @override
+  String get dfFullPayInfo => '서비스 금액은 상담 후 변경될 수 있어요. 확정 금액을 한 번에 결제해요.';
+
+  @override
+  String get dfFullOnConfirm => '결제 금액 (상담 후 확정)';
+
+  @override
+  String get dfFullAmount => '결제 금액';
+
+  @override
+  String get homeRequestWaiting => '상담 중인 요청 · 날짜는 상담 후 확정돼요';
+
+  @override
+  String get bkWished => '희망';
+
+  @override
+  String get quoteWishedVisit => '희망 일정';
+
+  @override
+  String get quoteClosed => '취소된 요청이에요';
+
+  @override
+  String get quotePayFull => '결제하기';
+
+  @override
+  String get quotePayFullLine => '상담으로 확정된 금액이에요. 쿠폰은 결제할 때 고를 수 있어요.';
+
+  @override
+  String quotePayBy(String when) {
+    return '$when까지 결제하지 않으면 요청이 취소돼요.';
+  }
+
+  @override
+  String get payConfirmTitle => '결제 금액 확인';
+
+  @override
+  String get payQuoteAmount => '확정 금액';
+
+  @override
+  String get payCouponDiscount => '쿠폰 할인';
+
+  @override
+  String get payDueAmount => '결제 금액';
+
+  @override
+  String get sys_pay_request_expired =>
+      '결제 기한이 지나 요청이 취소됐어요. 필요하시면 다시 신청해 주세요.';
+
+  @override
+  String get sys_request_expired =>
+      '희망하신 날짜가 지나 상담 요청이 닫혔어요. 필요하시면 다시 신청해 주세요.';
+
+  @override
+  String get navGroupMain => '주요 메뉴';
+
+  @override
+  String get navGroupMore => '더보기';
+
+  @override
+  String get navSchedule => '예약 일정';
+
+  @override
+  String get navPrices => '서비스 가격';
+
+  @override
+  String get navBanners => '배너';
+
+  @override
+  String get navHintBanner => '고객 앱 홈에 보이는 배너를 관리합니다.';
+
+  @override
+  String get navHintBookings => '예약 일정을 날짜별로 확인합니다. 결제가 끝난 예약은 달력에 표시됩니다.';
+
+  @override
+  String get navHintQuotes => '상담 중인 요청을 모아 봅니다. 금액과 날짜는 상담함에서 보냅니다.';
+
+  @override
+  String get navHintChat => '고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.';
+
+  @override
+  String get navHintPricing => '고객에게 보이는 서비스별 예상 가격을 정합니다.';
+
+  @override
+  String get navHintMarketing => '쿠폰을 발급하고 홍보 콘텐츠와 성과를 관리합니다.';
+
+  @override
+  String get navHintPartners => '청소 파트너의 가입 승인과 활동 상태를 관리합니다.';
+
+  @override
+  String get navHintCustomers => '가입한 고객과 예약 이력을 찾아봅니다.';
+
+  @override
+  String get navHintStaff => '관리자 사이트를 쓰는 직원 계정을 관리합니다.';
+
+  @override
+  String get navHintPayments => '파트너에게 줄 정산 금액과 지급 내역입니다.';
+
+  @override
+  String get navHintOwnerAccount => '내 로그인 정보와 보안 설정입니다.';
+
+  @override
+  String get navHintSettings => '사업장 정보, 영업시간 등 서비스 기본 설정입니다.';
+
+  @override
+  String get navHintRules => '서비스 운영에 적용되는 규칙을 정합니다.';
+
+  @override
+  String get navHintNotify => '고객에게 보내는 알림 문구를 고칩니다.';
+
+  @override
+  String get cNewBanner => '새 배너';
+
+  @override
+  String get cPayRequestTitle => '결제 요청';
+
+  @override
+  String get cPayInChatHint => '금액과 방문 날짜는 상담 채팅에서 정해 결제 요청으로 보냅니다.';
+
+  @override
+  String get cPayRequestAgain => '금액·날짜 바꿔 다시 보내기';
+
+  @override
+  String get cSchedPast => '지난 예약 포함';
+
+  @override
+  String get cToday => '오늘';
+
+  @override
+  String get cCalTitle => '결제 완료 일정';
+
+  @override
+  String get cCalBack => '달력 보기';
+
+  @override
+  String cCalCount(String day, String count) {
+    return '$day일, 결제 완료 $count건';
+  }
+
+  @override
+  String get cCatalogAdvanced => '고급 설정';
+
+  @override
+  String get cVisitDatePick => '방문 날짜';
+
+  @override
+  String get cVisitHourPick => '방문 시간';
+
+  @override
+  String get cPartnersListTitle => '파트너 목록';
+
+  @override
+  String get cMemberApprovalsTitle => '팀원 가입 승인 요청';
+
+  @override
+  String get cMarkDoneAskV1 => '서비스 완료로 바꾸면 되돌릴 수 없어요. 고객에게 후기 요청이 가요.';
+
+  @override
+  String get ruleConsultFirst => '모든 서비스를 상담 신청으로 시작';
+
+  @override
+  String get rulePaymentRequestHours => '결제 요청 후 결제 기한 (시간)';
+
+  @override
+  String get ruleVisitHourStart => '방문 시작 시각 (가장 이른 시각)';
+
+  @override
+  String get ruleVisitHourEnd => '방문 시작 시각 (가장 늦은 시각)';
+
+  @override
+  String get ruleAutoCompleteVisits => '방문 다음 날 자동으로 서비스 완료';
+
+  @override
+  String get oJob_booking_lifecycle => '결제 기한·자동 완료';
 
   @override
   String get walletTitle => '포인트 지갑';

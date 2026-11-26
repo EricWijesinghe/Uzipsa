@@ -11,11 +11,15 @@ class _Timeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final b = booking;
+    // Consult-first: request, paid, done. Staff assign the visit themselves and no photos come back, so there is
+    // neither a team step nor a photo promise.
+    final consult = RemoteConfigScope.of(context).consultFirst;
     final steps = [
-      if (b.isQuote) (0, null),
+      if (b.isQuote || consult) (0, null),
       (1, null),
-      (2, b.teamName == null ? null : t.teamVisiting(b.teamName!)),
-      (3, b.status < 3 ? t.photosSoon : null),
+      if (!consult)
+        (2, b.teamName == null ? null : t.teamVisiting(b.teamName!)),
+      (3, b.status < 3 && !consult ? t.photosSoon : null),
     ];
     return AppCard(
       child: Column(
@@ -68,7 +72,10 @@ class _Timeline extends StatelessWidget {
                               ),
                             ),
                             if (steps[i].$2 != null)
-                              KeepAllText(steps[i].$2!, style: context.text.bodySmall),
+                              KeepAllText(
+                                steps[i].$2!,
+                                style: context.text.bodySmall,
+                              ),
                           ],
                         ),
                       ),
@@ -208,7 +215,10 @@ class _ReviewPrompt extends StatelessWidget {
         Icon(Icons.star_rounded, color: context.colors.sun),
         const SizedBox(width: Space.xs),
         Expanded(
-          child: KeepAllText(context.t.reviewTitle, style: context.text.titleSmall),
+          child: KeepAllText(
+            context.t.reviewTitle,
+            style: context.text.titleSmall,
+          ),
         ),
         const Icon(Icons.chevron_right_rounded),
       ],

@@ -281,6 +281,7 @@ String _jobName(T t, String job) => switch (job) {
   'waitlist' => t.oJob_waitlist,
   'subscription_engine' => t.oJob_subscription_engine,
   'notify_outbox' => t.oJob_notify_outbox,
+  'booking_lifecycle' => t.oJob_booking_lifecycle,
   _ => job,
 };
 

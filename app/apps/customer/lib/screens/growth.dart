@@ -65,48 +65,76 @@ class _SocialProofCardState extends State<SocialProofCard> {
     if (homes == null && rating == null && reviews.isEmpty) {
       return const SizedBox.shrink();
     }
-    return AppCard(
-      color: context.colors.tintOf(ServiceHues.of('studio')),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (homes != null)
-            CountUp(
-              value: homes,
-              format: (x) => t.proofHomes('$x'),
-              style: context.text.titleSmall,
+    final c = context.colors;
+    void seeAll() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ReviewsAllScreen()));
+    // A plain section on the page, not a tinted card: heading, one line of figures, then the reviews
+    // under hairlines.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: KeepAllText(
+                t.proofReviewsTitle,
+                style: context.text.titleMedium,
+              ),
             ),
-          if (rating != null && count != null) ...[
-            const SizedBox(height: Space.xs),
-            KeepAllText(
-              t.proofRating(rating.toStringAsFixed(1), '$count'),
-              style: context.text.bodySmall,
-            ),
+            if (reviews.isNotEmpty)
+              InkWell(
+                onTap: seeAll,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KeepAllText(
+                        t.reviewsSeeAll,
+                        style: context.text.labelMedium?.copyWith(
+                          color: c.inkSoft,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: c.inkMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
-          if (reviews.isNotEmpty) ...[
-            const SizedBox(height: Space.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: KeepAllText(
-                    t.proofReviewsTitle,
-                    style: context.text.labelLarge,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ReviewsAllScreen(),
-                    ),
-                  ),
-                  child: KeepAllText(t.reviewsSeeAll),
-                ),
-              ],
-            ),
-            for (final r in reviews) ReviewTile(api: context.api, row: r),
+        ),
+        if (rating != null && count != null) ...[
+          const SizedBox(height: Space.xxs),
+          KeepAllText(
+            t.proofRating(rating.toStringAsFixed(1), '$count'),
+            style: context.text.bodySmall?.copyWith(color: c.inkSoft),
+          ),
+        ],
+        if (homes != null) ...[
+          const SizedBox(height: 2),
+          CountUp(
+            value: homes,
+            format: (x) => t.proofHomes('$x'),
+            style: context.text.bodySmall?.copyWith(color: c.inkSoft),
+          ),
+        ],
+        if (reviews.isNotEmpty) ...[
+          const SizedBox(height: Space.sm),
+          for (final r in reviews) ...[
+            Divider(height: 1, color: c.line),
+            ReviewTile(api: context.api, row: r),
           ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -180,7 +208,9 @@ class _ReferralCardState extends State<ReferralCard> {
           const SizedBox(height: Space.xs),
           Row(
             children: [
-              Expanded(child: KeepAllText(code, style: context.text.titleMedium)),
+              Expanded(
+                child: KeepAllText(code, style: context.text.titleMedium),
+              ),
               TextButton(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: code));

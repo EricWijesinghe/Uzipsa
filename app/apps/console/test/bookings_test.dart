@@ -15,6 +15,30 @@ import 'support/console_host.dart';
 
 const _row = 'B-20260101-0001';
 
+/// A schedule row leads with the visit hour and the service (the day is on the date line above).
+String _rowAt(String service) =>
+    '${hourLabel(9, 'ko')} · ${koT.serviceShort(service)}';
+
+/// The payment request form as the chat opens it, for the booking [detail].
+Future<void> _openPaymentRequest(
+  WidgetTester tester,
+  TestEnv env,
+  Json detail,
+) async {
+  await pumpConsoleScreen(
+    tester,
+    env,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => showPaymentRequest(context, detail),
+        child: const Text('open'),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await settle(tester);
+}
+
 void main() {
   testWidgets(
     'wide layout: picking a booking opens its panel beside the list',
@@ -28,20 +52,22 @@ void main() {
       stockConsoleApi(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
       await pumpConsoleScreen(tester, env, const BookingsScreen());
-      await pumpUntilFound(
-        tester,
-        find.text('$_row · ${koT.serviceShort('studio')}'),
-      );
+      await pumpUntilFound(tester, find.text(_rowAt('studio')));
 
       expect(
-        find.text(koT.cSelectBooking),
+        find.text(koT.cCalTitle),
         findsOneWidget,
-        reason: 'nothing picked yet',
+        reason: 'nothing picked yet: the paid-visit calendar',
       );
-      await tester.tap(find.text('$_row · ${koT.serviceShort('studio')}'));
+      await tester.tap(find.text(_rowAt('studio')));
       await settle(tester);
 
-      expect(find.text(koT.cSelectBooking), findsNothing);
+      expect(find.text(koT.cCalTitle), findsNothing);
+      expect(
+        find.text(koT.cCalBack),
+        findsOneWidget,
+        reason: 'a way back to the calendar',
+      );
       expect(find.text(koT.cChangeStatus), findsOneWidget);
       expect(find.byType(VerticalDivider), findsOneWidget);
       await unmount(tester);
@@ -62,18 +88,15 @@ void main() {
       stockConsoleApi(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
       await pumpConsoleScreen(tester, env, const BookingsScreen());
-      await pumpUntilFound(
-        tester,
-        find.text('$_row · ${koT.serviceShort('studio')}'),
-      );
-      await tester.tap(find.text('$_row · ${koT.serviceShort('studio')}'));
+      await pumpUntilFound(tester, find.text(_rowAt('studio')));
+      await tester.tap(find.text(_rowAt('studio')));
       await settle(tester);
 
       final markDone = find.widgetWithText(FilledButton, koT.cMarkDone);
       await tester.tap(markDone);
       await settle(tester);
       // No undo after completion: one click must not finish a booking.
-      expect(find.text(koT.cMarkDoneAsk), findsOneWidget);
+      expect(find.text(koT.cMarkDoneAskV1), findsOneWidget);
       expect(fake.callsTo('POST', '/admin/bookings/bk-1/status'), isEmpty);
       await tester.tap(
         find.descendant(
@@ -96,86 +119,6 @@ void main() {
       await settle(tester);
       expect(fake.lastCall('POST', '/admin/bookings/bk-1/status')!.json, {
         'status': 3,
-      });
-      await unmount(tester);
-    },
-  );
-
-  testWidgets(
-    'quote desk sends the chosen pro quote with its id and the typed price',
-    (tester) async {
-      setViewport(tester, wideSize);
-      final quoteBooking = bookingJson(
-        id: 'bk-1',
-        number: _row,
-        serviceCode: 'move_out',
-        status: 0,
-        estimate: 58000,
-        answers: {'cleaning_type': 'standard', 'luggage': 'empty'},
-      );
-      final fake = FakeApi()
-        ..reply('GET', '/admin/bookings', [quoteBooking])
-        ..onGet(
-          '/admin/bookings/bk-1',
-          (_) => bookingDetail(
-            status: 0,
-            answers: {'cleaning_type': 'standard'},
-            estimate: {
-              'base': 50000,
-              'extras': 0,
-              'surcharge_bps': 0,
-              'before_vat': 50000,
-              'total': 55000,
-            },
-          ),
-        )
-        ..reply('GET', '/admin/bookings/bk-1/quotes', [
-          {
-            'id': 'q-1',
-            'team_name': '팀A',
-            'pro_name': '김파트너',
-            'rating': 4.8,
-            'note': '',
-            'state': 'waiting',
-            'amount': 60000,
-          },
-        ])
-        ..reply('POST', '/admin/bookings/bk-1/send-quote', {'ok': true});
-      stockConsoleApi(fake);
-      final env = await TestEnv.create(fake: fake, role: 'staff_admin');
-      await pumpConsoleScreen(
-        tester,
-        env,
-        const BookingsScreen(quoteDesk: true),
-      );
-      await pumpUntilFound(
-        tester,
-        find.text('$_row · ${koT.serviceShort('move_out')}'),
-      );
-      await tester.tap(find.text('$_row · ${koT.serviceShort('move_out')}'));
-      await settle(tester);
-
-      await tester.tap(find.text('팀A · 김파트너'));
-      await settle(tester);
-      expect(
-        tester
-            .widget<TextField>(find.widgetWithText(TextField, koT.cFinalPrice))
-            .controller!
-            .text,
-        '60000',
-      );
-
-      // The send button sits below the fold of the panel's ListView on a 900 dp tall window.
-      await tester.ensureVisible(
-        find.widgetWithText(PrimaryButton, koT.cSendQuote),
-      );
-      await settle(tester, duration: const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(PrimaryButton, koT.cSendQuote));
-      await settle(tester);
-      expect(fake.lastCall('POST', '/admin/bookings/bk-1/send-quote')!.json, {
-        'final_price': 60000,
-        'quote_id': 'q-1',
-        'note': null,
       });
       await unmount(tester);
     },
@@ -217,13 +160,21 @@ void main() {
       );
     stockConsoleApi(fake);
     final env = await TestEnv.create(fake: fake, role: role);
-    await pumpConsoleScreen(tester, env, const BookingsScreen(quoteDesk: true));
-    await pumpUntilFound(
+    await _openPaymentRequest(
       tester,
-      find.text('$_row · ${koT.serviceShort('move_out')}'),
+      env,
+      bookingDetail(
+        status: 0,
+        answers: {'cleaning_type': 'standard'},
+        estimate: {
+          'base': 90000,
+          'extras': 0,
+          'surcharge_bps': 0,
+          'before_vat': 90000,
+          'total': 100000,
+        },
+      ),
     );
-    await tester.tap(find.text('$_row · ${koT.serviceShort('move_out')}'));
-    await settle(tester);
     await tester.enterText(
       find.widgetWithText(TextField, koT.cFinalPrice),
       '400000',
@@ -280,7 +231,7 @@ void main() {
     },
   );
   testWidgets(
-    'a sent quote stays on the quote desk: amount, 견적 발송 chip, resend and revise',
+    'a sent request shows in the payment request form: amount, 견적 발송 chip, resend and revise',
     (tester) async {
       setViewport(tester, wideSize);
       final sent = bookingJson(
@@ -306,17 +257,15 @@ void main() {
         ..reply('POST', '/admin/bookings/bk-1/resend-quote', {'ok': true});
       stockConsoleApi(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
-      await pumpConsoleScreen(
+      await _openPaymentRequest(
         tester,
         env,
-        const BookingsScreen(quoteDesk: true),
+        bookingDetail(
+          status: 0,
+          answers: {'cleaning_type': 'standard'},
+          finalPrice: 60000,
+        ),
       );
-      await pumpUntilFound(
-        tester,
-        find.text('$_row · ${koT.serviceShort('move_out')}'),
-      );
-      await tester.tap(find.text('$_row · ${koT.serviceShort('move_out')}'));
-      await settle(tester);
 
       expect(find.widgetWithText(Chip, koT.quoteSentChip), findsOneWidget);
       expect(

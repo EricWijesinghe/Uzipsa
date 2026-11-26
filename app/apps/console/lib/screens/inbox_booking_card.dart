@@ -7,6 +7,7 @@ import 'package:ui/ui.dart';
 
 import '../booking_labels.dart';
 import '../state.dart';
+import 'bookings.dart';
 
 /// Booking summary above a conversation: customer, visit, service, address, amount and status (K-03).
 /// Collapsible; open by default on wide layouts. Reloads when the conversation gets a new message.
@@ -55,7 +56,7 @@ class _Summary extends StatelessWidget {
       ),
       (t.inboxSummaryAmount, amount == null ? '-' : context.won(amount)),
     ];
-    return ExpansionTile(
+    final summary = ExpansionTile(
       initiallyExpanded: context.isWide,
       tilePadding: const EdgeInsets.symmetric(horizontal: Space.lg),
       childrenPadding: const EdgeInsets.fromLTRB(
@@ -73,10 +74,24 @@ class _Summary extends StatelessWidget {
       ),
       children: [
         for (final (label, value) in rows) _SummaryRow(label, value),
-        _SummaryRow(
-          t.inboxSummaryStatus,
-          t.status(b.status),
-          chip: quoteSent ? t.quoteSentChip : null,
+        _SummaryRow(t.inboxSummaryStatus, v1Stage(t, b).$1),
+      ],
+    );
+    // Still in consultation: the desk sets the price and the visit slot here, and the customer gets
+    // the payment card in this conversation.
+    if (b.status != 0) return summary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        summary,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.sm),
+          child: FilledButton.icon(
+            onPressed: () => showPaymentRequest(context, data),
+            icon: const Icon(Icons.request_quote_rounded, size: 18),
+            label: KeepAllText(quoteSent ? t.cPayRequestAgain : t.cSendQuote),
+          ),
         ),
       ],
     );
@@ -84,11 +99,10 @@ class _Summary extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow(this.label, this.value, {this.chip});
+  const _SummaryRow(this.label, this.value);
 
   final String label;
   final String value;
-  final String? chip;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -96,10 +110,11 @@ class _SummaryRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 72, child: KeepAllText(label, style: context.text.labelSmall)),
+        SizedBox(
+          width: 72,
+          child: KeepAllText(label, style: context.text.labelSmall),
+        ),
         Expanded(child: KeepAllText(value, style: context.text.bodyMedium)),
-        if (chip != null)
-          Chip(label: KeepAllText(chip!), visualDensity: VisualDensity.compact),
       ],
     ),
   );

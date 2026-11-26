@@ -194,6 +194,11 @@ class _RuleRowState extends State<_RuleRow> {
     return switch (key) {
       'upload_daily_quota' => t.ruleUploadDailyQuota,
       'max_open_quote_requests' => t.ruleMaxOpenQuoteRequests,
+      'consult_first' => t.ruleConsultFirst,
+      'payment_request_hours' => t.rulePaymentRequestHours,
+      'visit_hour_start' => t.ruleVisitHourStart,
+      'visit_hour_end' => t.ruleVisitHourEnd,
+      'auto_complete_visits' => t.ruleAutoCompleteVisits,
       'max_threads_per_day' => t.ruleMaxThreadsPerDay,
       'review_report_threshold' => t.ruleReviewReportThreshold,
       'noshow_grace_minutes' => t.ruleNoshowGraceMinutes,

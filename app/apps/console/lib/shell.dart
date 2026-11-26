@@ -23,11 +23,15 @@ class _ConsoleShellState extends State<ConsoleShell> {
   int _index = 0;
   final _pages = <int, Widget>{};
 
+  /// The rarely used admin block of the sidebar: closed until asked for.
+  bool _adminOpen = false;
+
   @override
   void initState() {
     super.initState();
     final s = context.consoleRead;
     s.loadDashboard().ignore();
+    s.loadConfig().ignore();
     s.realtime.connect();
   }
 
@@ -35,7 +39,13 @@ class _ConsoleShellState extends State<ConsoleShell> {
       .where((s) => !s.adminOnly || context.console.isAdmin)
       .toList();
 
-  void _go(int i) => setState(() => _index = i);
+  void _go(int i) => setState(() {
+    _index = i;
+    final id = _visible[i].id;
+    if (consoleGroups.any((g) => g.collapsible && g.ids.contains(id))) {
+      _adminOpen = true;
+    }
+  });
 
   Future<void> _palette() async {
     final t = context.t;
@@ -45,7 +55,7 @@ class _ConsoleShellState extends State<ConsoleShell> {
     );
     if (picked is int) _go(picked);
     if (picked is String && mounted) {
-      _go(1);
+      _go(_visible.indexWhere((s) => s.id == 'c_bookings'));
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => BookingDetailPage(query: picked),
@@ -74,9 +84,9 @@ class _ConsoleShellState extends State<ConsoleShell> {
     };
     Widget navItem(int i) {
       final s = sections[i];
-      final badge = switch (i) {
-        2 => c.openQuotes,
-        3 => c.unreadThreads,
+      final badge = switch (s.id) {
+        'c_quotes' => c.openQuotes,
+        'c_chat' => c.unreadThreads,
         _ => 0,
       };
       final selected = i == _index;
@@ -86,6 +96,7 @@ class _ConsoleShellState extends State<ConsoleShell> {
           dense: true,
           selected: selected,
           selectedTileColor: context.colors.primaryTint,
+          selectedColor: context.colors.ink,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -110,6 +121,27 @@ class _ConsoleShellState extends State<ConsoleShell> {
           },
         ),
       );
+    }
+
+    // Rows under their group label; a collapsible group shows its rows only while open.
+    final grouped = <Widget>[];
+    for (final g in consoleGroups) {
+      final rows = [
+        for (var i = 0; i < sections.length; i++)
+          if (g.ids.contains(sections[i].id)) i,
+      ];
+      if (rows.isEmpty) continue;
+      final open = !g.collapsible || _adminOpen;
+      grouped.add(
+        _GroupHeader(
+          label: g.label(t),
+          open: g.collapsible ? open : null,
+          onTap: g.collapsible
+              ? () => setState(() => _adminOpen = !_adminOpen)
+              : null,
+        ),
+      );
+      if (open) grouped.addAll(rows.map(navItem));
     }
 
     final menu = Column(
@@ -150,7 +182,10 @@ class _ConsoleShellState extends State<ConsoleShell> {
             label: Row(
               children: [
                 Expanded(
-                  child: KeepAllText(t.cSearchCommand, style: context.text.bodySmall),
+                  child: KeepAllText(
+                    t.cSearchCommand,
+                    style: context.text.bodySmall,
+                  ),
                 ),
                 KeepAllText('Ctrl K', style: context.text.labelSmall),
               ],
@@ -159,8 +194,15 @@ class _ConsoleShellState extends State<ConsoleShell> {
           ),
         ),
         Expanded(
-          child: ListView(
-            children: [for (var i = 0; i < sections.length; i++) navItem(i)],
+          // Its own clipped Material: a selected row's fill must not paint over the header when scrolled.
+          child: ClipRect(
+            child: Material(
+              color: Colors.transparent,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: Space.sm),
+                children: grouped,
+              ),
+            ),
           ),
         ),
         const Divider(),
@@ -198,18 +240,30 @@ class _ConsoleShellState extends State<ConsoleShell> {
                   children: [
                     SizedBox(
                       width: 248,
-                      child: AuroraBackground(
-                        child: GlassBar(
-                          horizontal: false,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: menu,
-                          ),
-                        ),
+                      // A plain surface: the sidebar is a list to scan, not a decoration.
+                      child: Material(
+                        color: context.colors.surface,
+                        child: menu,
                       ),
                     ),
                     const VerticalDivider(width: 1),
-                    Expanded(child: page),
+                    Expanded(
+                      child: switch (_hint(t, sections[_index].id)) {
+                        // Screens that draw their own title keep it; the rest get one here.
+                        null => page,
+                        final hint => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _PageHeader(
+                              title: sections[_index].label(t),
+                              hint: hint,
+                            ),
+                            const Divider(height: 1),
+                            Expanded(child: page),
+                          ],
+                        ),
+                      },
+                    ),
                   ],
                 ),
               )
@@ -228,6 +282,92 @@ class _ConsoleShellState extends State<ConsoleShell> {
                 body: page,
               ),
       ),
+    );
+  }
+}
+
+/// One line on what a screen is for, for the screens that have no title of their own.
+String? _hint(T t, String id) => switch (id) {
+  'c_bookings' => t.navHintBookings,
+  'c_quotes' => t.navHintQuotes,
+  'c_chat' => t.navHintChat,
+  'c_pricing' => t.navHintPricing,
+  'c_marketing' => t.navHintMarketing,
+  'c_banner' => t.navHintBanner,
+  'c_partners' => t.navHintPartners,
+  'c_customers' => t.navHintCustomers,
+  'c_staff' => t.navHintStaff,
+  'c_payments' => t.navHintPayments,
+  'c_owner_account' => t.navHintOwnerAccount,
+  'c_settings' => t.navHintSettings,
+  'c_rules' => t.navHintRules,
+  'c_notify' => t.navHintNotify,
+  _ => null,
+};
+
+/// Where you are and what it is for, above a screen on the wide layout.
+class _PageHeader extends StatelessWidget {
+  const _PageHeader({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, Space.md),
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: Space.md,
+      runSpacing: 2,
+      children: [
+        Semantics(
+          header: true,
+          child: KeepAllText(title, style: context.text.titleLarge),
+        ),
+        KeepAllText(
+          hint,
+          style: context.text.bodySmall?.copyWith(
+            color: context.colors.inkMuted,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The label over a block of sidebar rows. With [open] set it is a button that folds the block.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.label, this.open, this.onTap});
+
+  final String label;
+  final bool? open;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.text.labelSmall?.copyWith(
+      color: context.colors.inkMuted,
+      fontWeight: FontWeight.w700,
+    );
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 6),
+      child: Row(
+        children: [
+          Expanded(child: KeepAllText(label, style: style)),
+          if (open != null)
+            Icon(
+              open! ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+              color: context.colors.inkMuted,
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return Semantics(header: true, child: row);
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: InkWell(onTap: onTap, child: row),
     );
   }
 }
@@ -312,7 +452,9 @@ class _PaletteState extends State<_Palette> {
                   if (looksLikeBooking)
                     ListTile(
                       leading: const Icon(Icons.tag_rounded),
-                      title: KeepAllText('${widget.t.cOpenBooking}: ${_q.trim()}'),
+                      title: KeepAllText(
+                        '${widget.t.cOpenBooking}: ${_q.trim()}',
+                      ),
                       onTap: () => Navigator.of(context).pop(_q.trim()),
                     ),
                 ],

@@ -21,6 +21,11 @@ class RescheduleGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Consult-first: the visit slot is agreed in the consultation chat, so there is no self-service change (the
+    // server refuses it too).
+    if (RemoteConfigScope.of(context).consultFirst) {
+      return const SizedBox.shrink();
+    }
     return FutureBuilder<bool>(
       future: _allowed(context),
       builder: (context, snap) =>

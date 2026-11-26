@@ -17,7 +17,6 @@ import 'quote_flow.dart';
 import 'reschedule_gate.dart';
 import 'service.dart';
 
-const _trackerSteps = 4;
 const _sheetCtaKickDelay = Duration(milliseconds: 1200);
 
 /// Quote request status (design p20): date, 4-step tracker, payment and service info,
@@ -207,10 +206,12 @@ class _RequestStatusScreenState extends State<RequestStatusScreen> {
     final a = b.answers ?? const {};
     final depositBps = (widget.estimate?['deposit_bps'] as num?)?.toInt();
     final road = b.j['address'] is Json ? fullAddressLine(b.address) : '';
-    // The same wording as the bookings list: 상담요청, 예약확정, 매칭 완료, 서비스 완료.
-    final steps = [
-      for (var i = 0; i < _trackerSteps; i++) bookingStepLabel(t, i),
-    ];
+    // The same wording as the bookings list: 상담요청, 예약확정, 매칭 완료, 서비스 완료. Consult-first has no
+    // partner matching: requested, confirmed by payment, done.
+    final consult = RemoteConfigScope.of(context).consultFirst;
+    final stepStatuses = consult ? const [0, 1, 3] : const [0, 1, 2, 3];
+    final steps = [for (final i in stepStatuses) bookingStepLabel(t, i)];
+    final current = stepStatuses.lastIndexWhere((s) => s <= b.status);
     return Scaffold(
       appBar: AppBar(leading: const CloseButton()),
       body: ListView(
@@ -220,7 +221,10 @@ class _RequestStatusScreenState extends State<RequestStatusScreen> {
             child: Column(
               children: [
                 KeepAllText(
-                  DateFormat.yMMMEd(lang).format(b.visitDate),
+                  [
+                    if (b.finalPrice == null) t.bkWished,
+                    DateFormat.yMMMEd(lang).format(b.visitDate),
+                  ].join(' '),
                   textAlign: TextAlign.center,
                   style: context.text.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -241,13 +245,10 @@ class _RequestStatusScreenState extends State<RequestStatusScreen> {
                 const SizedBox(height: Space.md),
                 KeepAllText(t.dfRequested, style: context.text.titleLarge),
                 const SizedBox(height: Space.lg),
-                _Tracker(
-                  labels: steps,
-                  current: b.status.clamp(0, steps.length - 1),
-                ),
+                _Tracker(labels: steps, current: current < 0 ? 0 : current),
                 const SizedBox(height: Space.md),
                 KeepAllText(
-                  t.dfStatusNote,
+                  consult ? t.dfStatusNoteFull : t.dfStatusNote,
                   style: context.text.bodySmall?.copyWith(
                     color: context.colors.inkMuted,
                   ),
@@ -260,9 +261,11 @@ class _RequestStatusScreenState extends State<RequestStatusScreen> {
           FlowSection(
             title: t.dfPayInfo,
             children: [
-              if (depositBps != null)
+              if (consult || depositBps != null)
                 KeepAllText(
-                  t.dfPayInfoBody(pctOf(depositBps)),
+                  consult
+                      ? t.dfFullPayInfo
+                      : t.dfPayInfoBody(pctOf(depositBps!)),
                   style: context.text.bodySmall?.copyWith(
                     color: context.colors.inkMuted,
                   ),
@@ -292,7 +295,7 @@ class _RequestStatusScreenState extends State<RequestStatusScreen> {
               if (b.estimate != null)
                 InfoRow(t.dfEstAmount, context.won(b.estimate!)),
               InfoRow(
-                t.dfDeposit,
+                consult ? t.dfFullAmount : t.dfDeposit,
                 b.deposit != null ? context.won(b.deposit!) : t.dfAwaitingPay,
                 valueStyle: context.text.bodyMedium?.copyWith(
                   color: context.primary,
@@ -395,7 +398,7 @@ class _Tracker extends StatelessWidget {
                 widthFactor: (labels.length - 1) / labels.length,
                 child: ProgressLine(
                   fraction: current / (labels.length - 1),
-                  color: context.primary,
+                  color: c.brandStart,
                   thickness: 3,
                 ),
               ),
@@ -414,15 +417,12 @@ class _Tracker extends StatelessWidget {
                           child: i == current
                               ? Pulse(
                                   child: _dot(
-                                    context.primary,
+                                    c.brandStart,
                                     22,
                                     ring: c.primaryTint,
                                   ),
                                 )
-                              : _dot(
-                                  i < current ? context.primary : c.line,
-                                  14,
-                                ),
+                              : _dot(i < current ? c.brandStart : c.line, 14),
                         ),
                       ),
                       const SizedBox(height: Space.xs),

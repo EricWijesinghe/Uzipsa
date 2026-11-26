@@ -140,10 +140,10 @@ void main() {
   ) async {
     final t = await _pumpHome(tester, 'ko');
     final home = find.byType(MaterialApp);
-    final multiLine = _paragraphs(home).where((p) => p.size.height > 30);
 
-    expect(find.text(t.trustVat), findsOneWidget);
-    expect(multiLine, isNotEmpty, reason: 'the home shows wrapped copy');
+    // The trust line is one quiet sentence now (the tile line break is dropped); wrapped copy is covered by the
+    // width sweep below.
+    expect(find.text(t.trustVat.replaceAll('\n', ' ')), findsOneWidget);
     expect([for (final p in _paragraphs(home)) ..._midWordBreaks(p)], isEmpty);
   });
 

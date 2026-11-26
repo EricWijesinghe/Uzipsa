@@ -1007,7 +1007,7 @@ class TEn extends T {
   String get cQuoteNote => 'Note to customer';
 
   @override
-  String get cSendQuote => 'Send quote to customer';
+  String get cSendQuote => 'Send payment request';
 
   @override
   String get cQuoteSent => 'Quote sent';
@@ -1971,7 +1971,7 @@ class TEn extends T {
 
   @override
   String get doneQuoteBody =>
-      'Our team will send a final quote. Find it in the Chat tab.';
+      'Our team will send the price and visit date in chat. Find it in the Chat tab.';
 
   @override
   String get goHome => 'Home';
@@ -1996,7 +1996,7 @@ class TEn extends T {
       'Welcome coupons are waiting for your first booking';
 
   @override
-  String get bookNow => 'Book a clean';
+  String get bookNow => 'Request a cleaning consultation';
 
   @override
   String get detailTitle => 'Booking';
@@ -2107,11 +2107,11 @@ class TEn extends T {
 
   @override
   String depositDue(String amount) {
-    return 'Pay the $amount deposit to confirm';
+    return 'Pay $amount to confirm';
   }
 
   @override
-  String get payDeposit => 'Pay deposit';
+  String get payDeposit => 'Pay now';
 
   @override
   String get waitingQuote => 'Our team is preparing your quote';
@@ -2123,7 +2123,7 @@ class TEn extends T {
   String get finalPrice => 'Final quote';
 
   @override
-  String get deposit => 'Deposit';
+  String get deposit => 'Payment';
 
   @override
   String get balance => 'Balance';
@@ -2217,7 +2217,7 @@ class TEn extends T {
   String get quoteBalanceLater => 'Balance after the job';
 
   @override
-  String get quotePay => 'Pay deposit & confirm';
+  String get quotePay => 'Pay & confirm';
 
   @override
   String get quotePaid => 'Paid';
@@ -2230,7 +2230,7 @@ class TEn extends T {
 
   @override
   String sys_deposit_paid(String amount) {
-    return 'Deposit of $amount paid. You\'re confirmed.';
+    return '$amount paid. You\'re confirmed.';
   }
 
   @override
@@ -2242,7 +2242,8 @@ class TEn extends T {
   }
 
   @override
-  String get sys_job_completed => 'All done! Check the before & after photos.';
+  String get sys_job_completed =>
+      'All done! How was it? Leave a review from the booking details.';
 
   @override
   String sys_rescheduled(String date) {
@@ -2473,7 +2474,7 @@ class TEn extends T {
   String get quoteG1 => 'Final price agreed with you in chat';
 
   @override
-  String get quoteG2 => '10% deposit to confirm, rest after';
+  String get quoteG2 => 'Pay once after the consultation, nothing due after';
 
   @override
   String get quoteG3 => 'Free to cancel before you confirm';
@@ -2571,7 +2572,7 @@ class TEn extends T {
 
   @override
   String quotePayAmount(String amount) {
-    return 'Pay deposit $amount';
+    return 'Pay $amount';
   }
 
   @override
@@ -2625,7 +2626,7 @@ class TEn extends T {
   }
 
   @override
-  String get quotePayDeposit => 'Pay deposit';
+  String get quotePayDeposit => 'Pay now';
 
   @override
   String get dfScopeDusting => 'Dusting furniture surfaces';
@@ -2772,7 +2773,7 @@ class TEn extends T {
   }
 
   @override
-  String get dfDateTitle => 'Choose a date and time.';
+  String get dfDateTitle => 'Choose the date and time you would like.';
 
   @override
   String get dfManagerIntro => 'A trained manager visits you.';
@@ -3938,17 +3939,18 @@ class TEn extends T {
   String get guestFlowTitle => 'Here is how a booking works';
 
   @override
-  String get guestFlowQuote => 'Quote';
+  String get guestFlowQuote => 'Request';
 
   @override
   String get guestFlowQuoteBody =>
-      'Tell us about your home and see the price right away';
+      'Tell us the service and the day you would like';
 
   @override
-  String get guestFlowConfirm => 'Booking confirmed';
+  String get guestFlowConfirm => 'Price and date';
 
   @override
-  String get guestFlowConfirmBody => 'Pick a date and time to confirm';
+  String get guestFlowConfirmBody =>
+      'We send the price and visit date in chat. Paying confirms the booking';
 
   @override
   String get guestFlowVisit => 'Visit';
@@ -3957,10 +3959,10 @@ class TEn extends T {
   String get guestFlowVisitBody => 'Your pro arrives at the agreed time';
 
   @override
-  String get guestFlowDone => 'Done and review';
+  String get guestFlowDone => 'Review';
 
   @override
-  String get guestFlowDoneBody => 'Check the photos and leave a review';
+  String get guestFlowDoneBody => 'Leave a review once the cleaning is done';
 
   @override
   String get guestFirstQuoteCta => 'Get your first quote';
@@ -7001,7 +7003,8 @@ class TEn extends T {
   String get ruleUploadDailyQuota => 'Daily photo upload limit (count)';
 
   @override
-  String get ruleMaxOpenQuoteRequests => 'Open quote requests per customer';
+  String get ruleMaxOpenQuoteRequests =>
+      'Open consultation requests per customer';
 
   @override
   String get ruleMaxThreadsPerDay => 'Daily chat threads per customer';
@@ -7122,6 +7125,29 @@ class TEn extends T {
 
   @override
   String get cSetupColor => 'Brand color';
+
+  @override
+  String get cSetupFillColor => 'Fill color';
+
+  @override
+  String get cSetupFillColorHint =>
+      'Paints buttons and selected items. Leave it empty to use the brand color. Text and links keep the brand color, shown slightly darker where needed to stay readable. Service icon artwork keeps its own colors.';
+
+  @override
+  String get cSetupFillSample => 'Book now';
+
+  @override
+  String get cSetupFillLinkSample => 'Links and text use the brand color';
+
+  @override
+  String cSetupFillLabelWhite(String ratio) {
+    return 'Button text shows in white. (contrast $ratio:1)';
+  }
+
+  @override
+  String cSetupFillLabelDark(String ratio) {
+    return 'White text is hard to read on this light color, so button text turns dark automatically. (contrast $ratio:1)';
+  }
 
   @override
   String get cSetupLogo => 'Upload logo';
@@ -7947,6 +7973,242 @@ class TEn extends T {
 
   @override
   String get uLatestVersion => 'Latest version';
+
+  @override
+  String get v1StConsult => 'In consultation';
+
+  @override
+  String get v1StRequested => 'Payment requested';
+
+  @override
+  String get v1StPaid => 'Paid';
+
+  @override
+  String get v1StDone => 'Done';
+
+  @override
+  String get v1StCancelled => 'Cancelled';
+
+  @override
+  String get consultAskTitle => 'Request a consultation?';
+
+  @override
+  String get consultAskBody =>
+      'Our team will check your request and send the price and visit date. You pay after that.';
+
+  @override
+  String get consultAskButton => 'Request';
+
+  @override
+  String get dfConsultNow => 'Request a consultation';
+
+  @override
+  String get dfPriceEstimate => 'Estimated price (VAT incl.)';
+
+  @override
+  String get dfPriceAfterConsult => 'The price is set after the consultation.';
+
+  @override
+  String get dfReviewNoteFull =>
+      '※ A consultation chat opens after you send the request. Once the price and date are agreed, paying confirms the booking.';
+
+  @override
+  String get dfStatusNoteFull =>
+      '※ Our team sends the final price and visit date in chat. Paying confirms the booking.';
+
+  @override
+  String get dfFullNote =>
+      '※ Nothing is charged now. Once the price is agreed, paying it in full confirms the booking.';
+
+  @override
+  String get dfFullPayInfo =>
+      'The price may change after consultation. You pay the agreed price in one go.';
+
+  @override
+  String get dfFullOnConfirm => 'Amount to pay (set after consultation)';
+
+  @override
+  String get dfFullAmount => 'Amount to pay';
+
+  @override
+  String get homeRequestWaiting =>
+      'Request in consultation · date set after the consultation';
+
+  @override
+  String get bkWished => 'Requested';
+
+  @override
+  String get quoteWishedVisit => 'Requested';
+
+  @override
+  String get quoteClosed => 'Request cancelled';
+
+  @override
+  String get quotePayFull => 'Pay now';
+
+  @override
+  String get quotePayFullLine =>
+      'This is the price agreed in the consultation. You can pick a coupon when you pay.';
+
+  @override
+  String quotePayBy(String when) {
+    return 'Pay by $when, or the request is cancelled.';
+  }
+
+  @override
+  String get payConfirmTitle => 'Check the amount';
+
+  @override
+  String get payQuoteAmount => 'Agreed price';
+
+  @override
+  String get payCouponDiscount => 'Coupon';
+
+  @override
+  String get payDueAmount => 'Amount to pay';
+
+  @override
+  String get sys_pay_request_expired =>
+      'The payment deadline passed, so the request was cancelled. Please request again if you still need it.';
+
+  @override
+  String get sys_request_expired =>
+      'The requested day has passed, so this request was closed. Please request again if you still need it.';
+
+  @override
+  String get navGroupMain => 'Main';
+
+  @override
+  String get navGroupMore => 'More';
+
+  @override
+  String get navSchedule => 'Schedule';
+
+  @override
+  String get navPrices => 'Service prices';
+
+  @override
+  String get navBanners => 'Banners';
+
+  @override
+  String get navHintBanner =>
+      'Manage the banners shown on the customer app home.';
+
+  @override
+  String get navHintBookings =>
+      'See visits by day. Paid bookings show on the calendar.';
+
+  @override
+  String get navHintQuotes =>
+      'Requests in consultation. Price and date are sent from the inbox.';
+
+  @override
+  String get navHintChat =>
+      'Talk with customers, then set the price and date and send a payment request.';
+
+  @override
+  String get navHintPricing =>
+      'Set the estimated price customers see for each service.';
+
+  @override
+  String get navHintMarketing =>
+      'Issue coupons and manage promotional content and results.';
+
+  @override
+  String get navHintPartners =>
+      'Approve cleaning partners and manage their status.';
+
+  @override
+  String get navHintCustomers => 'Look up customers and their booking history.';
+
+  @override
+  String get navHintStaff => 'Manage the staff accounts that use this console.';
+
+  @override
+  String get navHintPayments =>
+      'Settlement amounts owed to partners and payout history.';
+
+  @override
+  String get navHintOwnerAccount =>
+      'Your sign-in details and security settings.';
+
+  @override
+  String get navHintSettings =>
+      'Business details, opening hours and other basics.';
+
+  @override
+  String get navHintRules => 'Rules that apply to how the service runs.';
+
+  @override
+  String get navHintNotify =>
+      'Edit the notification messages sent to customers.';
+
+  @override
+  String get cNewBanner => 'New banner';
+
+  @override
+  String get cPayRequestTitle => 'Payment request';
+
+  @override
+  String get cPayInChatHint =>
+      'Set the price and visit date in the chat and send them as a payment request.';
+
+  @override
+  String get cPayRequestAgain => 'Change and send again';
+
+  @override
+  String get cSchedPast => 'Include past';
+
+  @override
+  String get cToday => 'Today';
+
+  @override
+  String get cCalTitle => 'Paid visits';
+
+  @override
+  String get cCalBack => 'Calendar';
+
+  @override
+  String cCalCount(String day, String count) {
+    return 'Day $day, $count paid';
+  }
+
+  @override
+  String get cCatalogAdvanced => 'Advanced';
+
+  @override
+  String get cVisitDatePick => 'Visit date';
+
+  @override
+  String get cVisitHourPick => 'Visit time';
+
+  @override
+  String get cPartnersListTitle => 'Partners';
+
+  @override
+  String get cMemberApprovalsTitle => 'Team members awaiting approval';
+
+  @override
+  String get cMarkDoneAskV1 =>
+      'This cannot be undone. The customer is asked for a review.';
+
+  @override
+  String get ruleConsultFirst => 'Every service starts as a consultation';
+
+  @override
+  String get rulePaymentRequestHours => 'Hours to pay a payment request';
+
+  @override
+  String get ruleVisitHourStart => 'Earliest visit start hour';
+
+  @override
+  String get ruleVisitHourEnd => 'Latest visit start hour';
+
+  @override
+  String get ruleAutoCompleteVisits => 'Complete paid visits the day after';
+
+  @override
+  String get oJob_booking_lifecycle => 'Payment deadlines and auto-complete';
 
   @override
   String get walletTitle => 'Points wallet';

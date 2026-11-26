@@ -28,7 +28,7 @@ S = {
   "rulesInvalid": ["입력한 값을 확인해 주세요", "Check the values you entered"],
   "rulePointsAdjustMax": ["포인트 한 번에 지급·차감할 최대 점수", "Most points per manual adjustment"],
   "ruleUploadDailyQuota": ["하루 사진 업로드 한도 (장)", "Daily photo upload limit (count)"],
-  "ruleMaxOpenQuoteRequests": ["동시에 열 수 있는 견적 요청 수", "Open quote requests per customer"],
+  "ruleMaxOpenQuoteRequests": ["고객 한 명이 동시에 열 수 있는 상담 요청 수", "Open consultation requests per customer"],
   "ruleMaxThreadsPerDay": ["하루 고객 대화방 개설 한도", "Daily chat threads per customer"],
   "ruleReviewReportThreshold": ["후기 신고 몇 명이면 숨길지", "Review reports before hiding"],
   "ruleNoshowGraceMinutes": ["노쇼 판정 대기 시간 (분)", "No-show grace period (minutes)"],

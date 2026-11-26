@@ -54,7 +54,7 @@ void main() {
           themeMode: mode,
         );
         await pumpConsoleScreen(tester, env, const BookingsScreen());
-        await pumpUntilFound(tester, find.text(koT.cSelectBooking));
+        await pumpUntilFound(tester, find.text(koT.cCalTitle));
         await settle(tester, duration: const Duration(milliseconds: 800));
         await _expectAccessible(tester);
         await unmount(tester);

@@ -22,6 +22,20 @@ class MemberApprovals extends StatelessWidget {
       builder: (context, rows, reload) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // A heading only while someone is waiting: the block is invisible when empty.
+          if (rows.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.lg,
+                Space.lg,
+                Space.xs,
+              ),
+              child: KeepAllText(
+                '${t.cMemberApprovalsTitle} ${rows.length}',
+                style: context.text.titleSmall,
+              ),
+            ),
           for (final m in rows)
             Card(
               elevation: 0,

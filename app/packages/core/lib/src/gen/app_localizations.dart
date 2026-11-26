@@ -1990,7 +1990,7 @@ abstract class T {
   /// No description provided for @cSendQuote.
   ///
   /// In ko, this message translates to:
-  /// **'고객에게 견적 보내기'**
+  /// **'결제 요청 보내기'**
   String get cSendQuote;
 
   /// No description provided for @cQuoteSent.
@@ -3772,7 +3772,7 @@ abstract class T {
   /// No description provided for @doneQuoteBody.
   ///
   /// In ko, this message translates to:
-  /// **'상담팀이 확인 후 최종 견적을 보내드려요. 견적은 상담 탭에서 확인할 수 있어요.'**
+  /// **'상담팀이 확인한 뒤 금액과 방문 날짜를 채팅으로 보내드려요. 상담 탭에서 확인할 수 있어요.'**
   String get doneQuoteBody;
 
   /// No description provided for @goHome.
@@ -3820,7 +3820,7 @@ abstract class T {
   /// No description provided for @bookNow.
   ///
   /// In ko, this message translates to:
-  /// **'청소 예약하기'**
+  /// **'청소 상담 신청하기'**
   String get bookNow;
 
   /// No description provided for @detailTitle.
@@ -4018,13 +4018,13 @@ abstract class T {
   /// No description provided for @depositDue.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 {amount}을(를) 결제하면 예약이 확정돼요'**
+  /// **'{amount}을(를) 결제하면 예약이 확정돼요'**
   String depositDue(String amount);
 
   /// No description provided for @payDeposit.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 결제하기'**
+  /// **'결제하기'**
   String get payDeposit;
 
   /// No description provided for @waitingQuote.
@@ -4048,7 +4048,7 @@ abstract class T {
   /// No description provided for @deposit.
   ///
   /// In ko, this message translates to:
-  /// **'예약금'**
+  /// **'결제'**
   String get deposit;
 
   /// No description provided for @balance.
@@ -4228,7 +4228,7 @@ abstract class T {
   /// No description provided for @quotePay.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 결제하고 확정하기'**
+  /// **'결제하고 확정하기'**
   String get quotePay;
 
   /// No description provided for @quotePaid.
@@ -4252,7 +4252,7 @@ abstract class T {
   /// No description provided for @sys_deposit_paid.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 {amount}이 결제됐어요. 예약이 확정됐어요.'**
+  /// **'{amount}이 결제됐어요. 예약이 확정됐어요.'**
   String sys_deposit_paid(String amount);
 
   /// No description provided for @sys_booking_cancelled.
@@ -4270,7 +4270,7 @@ abstract class T {
   /// No description provided for @sys_job_completed.
   ///
   /// In ko, this message translates to:
-  /// **'청소가 끝났어요. 전후 사진을 확인해 보세요.'**
+  /// **'청소가 끝났어요. 어떠셨나요? 예약 상세에서 후기를 남겨 주세요.'**
   String get sys_job_completed;
 
   /// No description provided for @sys_rescheduled.
@@ -4714,7 +4714,7 @@ abstract class T {
   /// No description provided for @quoteG2.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 10%로 확정, 잔금은 청소 후'**
+  /// **'상담 후 한 번에 결제, 청소 후 잔금 없음'**
   String get quoteG2;
 
   /// No description provided for @quoteG3.
@@ -4900,7 +4900,7 @@ abstract class T {
   /// No description provided for @quotePayAmount.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 결제 {amount}'**
+  /// **'결제 {amount}'**
   String quotePayAmount(String amount);
 
   /// No description provided for @quoteSuperseded.
@@ -4984,7 +4984,7 @@ abstract class T {
   /// No description provided for @quotePayDeposit.
   ///
   /// In ko, this message translates to:
-  /// **'예약금 결제하기'**
+  /// **'결제하기'**
   String get quotePayDeposit;
 
   /// No description provided for @dfScopeDusting.
@@ -5266,7 +5266,7 @@ abstract class T {
   /// No description provided for @dfDateTitle.
   ///
   /// In ko, this message translates to:
-  /// **'날짜/시간을 선택해 주세요.'**
+  /// **'희망하는 날짜와 시간을 선택해 주세요.'**
   String get dfDateTitle;
 
   /// No description provided for @dfManagerIntro.
@@ -7324,25 +7324,25 @@ abstract class T {
   /// No description provided for @guestFlowQuote.
   ///
   /// In ko, this message translates to:
-  /// **'견적'**
+  /// **'상담 신청'**
   String get guestFlowQuote;
 
   /// No description provided for @guestFlowQuoteBody.
   ///
   /// In ko, this message translates to:
-  /// **'집 조건을 알려주면 가격을 바로 보여드려요'**
+  /// **'원하는 서비스와 희망 날짜를 알려 주세요'**
   String get guestFlowQuoteBody;
 
   /// No description provided for @guestFlowConfirm.
   ///
   /// In ko, this message translates to:
-  /// **'예약 확정'**
+  /// **'금액·날짜 안내'**
   String get guestFlowConfirm;
 
   /// No description provided for @guestFlowConfirmBody.
   ///
   /// In ko, this message translates to:
-  /// **'날짜와 시간을 고르면 예약이 확정돼요'**
+  /// **'상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요'**
   String get guestFlowConfirmBody;
 
   /// No description provided for @guestFlowVisit.
@@ -7360,13 +7360,13 @@ abstract class T {
   /// No description provided for @guestFlowDone.
   ///
   /// In ko, this message translates to:
-  /// **'완료·리뷰'**
+  /// **'후기'**
   String get guestFlowDone;
 
   /// No description provided for @guestFlowDoneBody.
   ///
   /// In ko, this message translates to:
-  /// **'작업 사진을 확인하고 후기를 남길 수 있어요'**
+  /// **'청소가 끝나면 후기를 남길 수 있어요'**
   String get guestFlowDoneBody;
 
   /// No description provided for @guestFirstQuoteCta.
@@ -12879,7 +12879,7 @@ abstract class T {
   /// No description provided for @ruleMaxOpenQuoteRequests.
   ///
   /// In ko, this message translates to:
-  /// **'동시에 열 수 있는 견적 요청 수'**
+  /// **'고객 한 명이 동시에 열 수 있는 상담 요청 수'**
   String get ruleMaxOpenQuoteRequests;
 
   /// No description provided for @ruleMaxThreadsPerDay.
@@ -13097,6 +13097,42 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'대표 색상'**
   String get cSetupColor;
+
+  /// No description provided for @cSetupFillColor.
+  ///
+  /// In ko, this message translates to:
+  /// **'채움 색상'**
+  String get cSetupFillColor;
+
+  /// No description provided for @cSetupFillColorHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'버튼과 선택한 항목을 칠하는 색이에요. 비워 두면 대표 색상을 써요. 글자와 링크는 대표 색상이고, 배경 위에서 잘 읽히도록 필요하면 조금 더 진하게 보여요. 서비스 아이콘 그림의 색은 바뀌지 않아요.'**
+  String get cSetupFillColorHint;
+
+  /// No description provided for @cSetupFillSample.
+  ///
+  /// In ko, this message translates to:
+  /// **'예약하기'**
+  String get cSetupFillSample;
+
+  /// No description provided for @cSetupFillLinkSample.
+  ///
+  /// In ko, this message translates to:
+  /// **'링크와 글자는 대표 색상'**
+  String get cSetupFillLinkSample;
+
+  /// No description provided for @cSetupFillLabelWhite.
+  ///
+  /// In ko, this message translates to:
+  /// **'버튼 글자는 흰색으로 보여요. (대비 {ratio}:1)'**
+  String cSetupFillLabelWhite(String ratio);
+
+  /// No description provided for @cSetupFillLabelDark.
+  ///
+  /// In ko, this message translates to:
+  /// **'밝은 색이라 흰 글자가 잘 안 보여서, 버튼 글자는 자동으로 진한 색이 돼요. (대비 {ratio}:1)'**
+  String cSetupFillLabelDark(String ratio);
 
   /// No description provided for @cSetupLogo.
   ///
@@ -14591,6 +14627,426 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'최신 버전'**
   String get uLatestVersion;
+
+  /// No description provided for @v1StConsult.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 중'**
+  String get v1StConsult;
+
+  /// No description provided for @v1StRequested.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 요청'**
+  String get v1StRequested;
+
+  /// No description provided for @v1StPaid.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 완료'**
+  String get v1StPaid;
+
+  /// No description provided for @v1StDone.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 완료'**
+  String get v1StDone;
+
+  /// No description provided for @v1StCancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'취소'**
+  String get v1StCancelled;
+
+  /// No description provided for @consultAskTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담을 신청할까요?'**
+  String get consultAskTitle;
+
+  /// No description provided for @consultAskBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'담당자가 확인한 뒤 금액과 방문 날짜를 알려 드려요. 결제는 그 다음에 진행돼요.'**
+  String get consultAskBody;
+
+  /// No description provided for @consultAskButton.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 신청'**
+  String get consultAskButton;
+
+  /// No description provided for @dfConsultNow.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 신청'**
+  String get dfConsultNow;
+
+  /// No description provided for @dfPriceEstimate.
+  ///
+  /// In ko, this message translates to:
+  /// **'예상 금액 (VAT 포함)'**
+  String get dfPriceEstimate;
+
+  /// No description provided for @dfPriceAfterConsult.
+  ///
+  /// In ko, this message translates to:
+  /// **'금액은 상담 후 확정돼요.'**
+  String get dfPriceAfterConsult;
+
+  /// No description provided for @dfReviewNoteFull.
+  ///
+  /// In ko, this message translates to:
+  /// **'※ 신청 후 상담 채팅방이 열려요. 상담팀과 금액·일정을 확정한 뒤 결제하면 예약이 확정돼요.'**
+  String get dfReviewNoteFull;
+
+  /// No description provided for @dfStatusNoteFull.
+  ///
+  /// In ko, this message translates to:
+  /// **'※ 상담팀이 채팅으로 확정 금액과 방문 날짜를 보내드려요. 결제하면 예약이 확정됩니다.'**
+  String get dfStatusNoteFull;
+
+  /// No description provided for @dfFullNote.
+  ///
+  /// In ko, this message translates to:
+  /// **'※ 지금은 결제되지 않아요. 상담으로 금액을 확정한 뒤 한 번에 결제하면 예약이 확정돼요.'**
+  String get dfFullNote;
+
+  /// No description provided for @dfFullPayInfo.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 금액은 상담 후 변경될 수 있어요. 확정 금액을 한 번에 결제해요.'**
+  String get dfFullPayInfo;
+
+  /// No description provided for @dfFullOnConfirm.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 금액 (상담 후 확정)'**
+  String get dfFullOnConfirm;
+
+  /// No description provided for @dfFullAmount.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 금액'**
+  String get dfFullAmount;
+
+  /// No description provided for @homeRequestWaiting.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 중인 요청 · 날짜는 상담 후 확정돼요'**
+  String get homeRequestWaiting;
+
+  /// No description provided for @bkWished.
+  ///
+  /// In ko, this message translates to:
+  /// **'희망'**
+  String get bkWished;
+
+  /// No description provided for @quoteWishedVisit.
+  ///
+  /// In ko, this message translates to:
+  /// **'희망 일정'**
+  String get quoteWishedVisit;
+
+  /// No description provided for @quoteClosed.
+  ///
+  /// In ko, this message translates to:
+  /// **'취소된 요청이에요'**
+  String get quoteClosed;
+
+  /// No description provided for @quotePayFull.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제하기'**
+  String get quotePayFull;
+
+  /// No description provided for @quotePayFullLine.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담으로 확정된 금액이에요. 쿠폰은 결제할 때 고를 수 있어요.'**
+  String get quotePayFullLine;
+
+  /// No description provided for @quotePayBy.
+  ///
+  /// In ko, this message translates to:
+  /// **'{when}까지 결제하지 않으면 요청이 취소돼요.'**
+  String quotePayBy(String when);
+
+  /// No description provided for @payConfirmTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 금액 확인'**
+  String get payConfirmTitle;
+
+  /// No description provided for @payQuoteAmount.
+  ///
+  /// In ko, this message translates to:
+  /// **'확정 금액'**
+  String get payQuoteAmount;
+
+  /// No description provided for @payCouponDiscount.
+  ///
+  /// In ko, this message translates to:
+  /// **'쿠폰 할인'**
+  String get payCouponDiscount;
+
+  /// No description provided for @payDueAmount.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 금액'**
+  String get payDueAmount;
+
+  /// No description provided for @sys_pay_request_expired.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 기한이 지나 요청이 취소됐어요. 필요하시면 다시 신청해 주세요.'**
+  String get sys_pay_request_expired;
+
+  /// No description provided for @sys_request_expired.
+  ///
+  /// In ko, this message translates to:
+  /// **'희망하신 날짜가 지나 상담 요청이 닫혔어요. 필요하시면 다시 신청해 주세요.'**
+  String get sys_request_expired;
+
+  /// No description provided for @navGroupMain.
+  ///
+  /// In ko, this message translates to:
+  /// **'주요 메뉴'**
+  String get navGroupMain;
+
+  /// No description provided for @navGroupMore.
+  ///
+  /// In ko, this message translates to:
+  /// **'더보기'**
+  String get navGroupMore;
+
+  /// No description provided for @navSchedule.
+  ///
+  /// In ko, this message translates to:
+  /// **'예약 일정'**
+  String get navSchedule;
+
+  /// No description provided for @navPrices.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 가격'**
+  String get navPrices;
+
+  /// No description provided for @navBanners.
+  ///
+  /// In ko, this message translates to:
+  /// **'배너'**
+  String get navBanners;
+
+  /// No description provided for @navHintBanner.
+  ///
+  /// In ko, this message translates to:
+  /// **'고객 앱 홈에 보이는 배너를 관리합니다.'**
+  String get navHintBanner;
+
+  /// No description provided for @navHintBookings.
+  ///
+  /// In ko, this message translates to:
+  /// **'예약 일정을 날짜별로 확인합니다. 결제가 끝난 예약은 달력에 표시됩니다.'**
+  String get navHintBookings;
+
+  /// No description provided for @navHintQuotes.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 중인 요청을 모아 봅니다. 금액과 날짜는 상담함에서 보냅니다.'**
+  String get navHintQuotes;
+
+  /// No description provided for @navHintChat.
+  ///
+  /// In ko, this message translates to:
+  /// **'고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.'**
+  String get navHintChat;
+
+  /// No description provided for @navHintPricing.
+  ///
+  /// In ko, this message translates to:
+  /// **'고객에게 보이는 서비스별 예상 가격을 정합니다.'**
+  String get navHintPricing;
+
+  /// No description provided for @navHintMarketing.
+  ///
+  /// In ko, this message translates to:
+  /// **'쿠폰을 발급하고 홍보 콘텐츠와 성과를 관리합니다.'**
+  String get navHintMarketing;
+
+  /// No description provided for @navHintPartners.
+  ///
+  /// In ko, this message translates to:
+  /// **'청소 파트너의 가입 승인과 활동 상태를 관리합니다.'**
+  String get navHintPartners;
+
+  /// No description provided for @navHintCustomers.
+  ///
+  /// In ko, this message translates to:
+  /// **'가입한 고객과 예약 이력을 찾아봅니다.'**
+  String get navHintCustomers;
+
+  /// No description provided for @navHintStaff.
+  ///
+  /// In ko, this message translates to:
+  /// **'관리자 사이트를 쓰는 직원 계정을 관리합니다.'**
+  String get navHintStaff;
+
+  /// No description provided for @navHintPayments.
+  ///
+  /// In ko, this message translates to:
+  /// **'파트너에게 줄 정산 금액과 지급 내역입니다.'**
+  String get navHintPayments;
+
+  /// No description provided for @navHintOwnerAccount.
+  ///
+  /// In ko, this message translates to:
+  /// **'내 로그인 정보와 보안 설정입니다.'**
+  String get navHintOwnerAccount;
+
+  /// No description provided for @navHintSettings.
+  ///
+  /// In ko, this message translates to:
+  /// **'사업장 정보, 영업시간 등 서비스 기본 설정입니다.'**
+  String get navHintSettings;
+
+  /// No description provided for @navHintRules.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 운영에 적용되는 규칙을 정합니다.'**
+  String get navHintRules;
+
+  /// No description provided for @navHintNotify.
+  ///
+  /// In ko, this message translates to:
+  /// **'고객에게 보내는 알림 문구를 고칩니다.'**
+  String get navHintNotify;
+
+  /// No description provided for @cNewBanner.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 배너'**
+  String get cNewBanner;
+
+  /// No description provided for @cPayRequestTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 요청'**
+  String get cPayRequestTitle;
+
+  /// No description provided for @cPayInChatHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'금액과 방문 날짜는 상담 채팅에서 정해 결제 요청으로 보냅니다.'**
+  String get cPayInChatHint;
+
+  /// No description provided for @cPayRequestAgain.
+  ///
+  /// In ko, this message translates to:
+  /// **'금액·날짜 바꿔 다시 보내기'**
+  String get cPayRequestAgain;
+
+  /// No description provided for @cSchedPast.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난 예약 포함'**
+  String get cSchedPast;
+
+  /// No description provided for @cToday.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘'**
+  String get cToday;
+
+  /// No description provided for @cCalTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 완료 일정'**
+  String get cCalTitle;
+
+  /// No description provided for @cCalBack.
+  ///
+  /// In ko, this message translates to:
+  /// **'달력 보기'**
+  String get cCalBack;
+
+  /// No description provided for @cCalCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}일, 결제 완료 {count}건'**
+  String cCalCount(String day, String count);
+
+  /// No description provided for @cCatalogAdvanced.
+  ///
+  /// In ko, this message translates to:
+  /// **'고급 설정'**
+  String get cCatalogAdvanced;
+
+  /// No description provided for @cVisitDatePick.
+  ///
+  /// In ko, this message translates to:
+  /// **'방문 날짜'**
+  String get cVisitDatePick;
+
+  /// No description provided for @cVisitHourPick.
+  ///
+  /// In ko, this message translates to:
+  /// **'방문 시간'**
+  String get cVisitHourPick;
+
+  /// No description provided for @cPartnersListTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'파트너 목록'**
+  String get cPartnersListTitle;
+
+  /// No description provided for @cMemberApprovalsTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'팀원 가입 승인 요청'**
+  String get cMemberApprovalsTitle;
+
+  /// No description provided for @cMarkDoneAskV1.
+  ///
+  /// In ko, this message translates to:
+  /// **'서비스 완료로 바꾸면 되돌릴 수 없어요. 고객에게 후기 요청이 가요.'**
+  String get cMarkDoneAskV1;
+
+  /// No description provided for @ruleConsultFirst.
+  ///
+  /// In ko, this message translates to:
+  /// **'모든 서비스를 상담 신청으로 시작'**
+  String get ruleConsultFirst;
+
+  /// No description provided for @rulePaymentRequestHours.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 요청 후 결제 기한 (시간)'**
+  String get rulePaymentRequestHours;
+
+  /// No description provided for @ruleVisitHourStart.
+  ///
+  /// In ko, this message translates to:
+  /// **'방문 시작 시각 (가장 이른 시각)'**
+  String get ruleVisitHourStart;
+
+  /// No description provided for @ruleVisitHourEnd.
+  ///
+  /// In ko, this message translates to:
+  /// **'방문 시작 시각 (가장 늦은 시각)'**
+  String get ruleVisitHourEnd;
+
+  /// No description provided for @ruleAutoCompleteVisits.
+  ///
+  /// In ko, this message translates to:
+  /// **'방문 다음 날 자동으로 서비스 완료'**
+  String get ruleAutoCompleteVisits;
+
+  /// No description provided for @oJob_booking_lifecycle.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 기한·자동 완료'**
+  String get oJob_booking_lifecycle;
 
   /// No description provided for @walletTitle.
   ///

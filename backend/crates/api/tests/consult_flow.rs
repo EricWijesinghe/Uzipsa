@@ -11,7 +11,7 @@ mod common;
 use api::{auth::Role, routes::consult, state::AppState};
 use axum::{Router, http::StatusCode};
 use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
-use common::{Customer, call, consult_app, customer, seed_catalog, staff_token};
+use common::{Customer, call, consult_app, customer, seed_catalog, staff_token, verified_pro};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -1173,4 +1173,69 @@ async fn the_waitlist_is_closed_while_consult_first_is_on(pool: PgPool) {
         .await
         .expect("count");
     assert_eq!(offered, 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn partners_are_offered_no_jobs_while_consult_first_is_on(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0040").await;
+    let id = paid_booking(&e, &c, weekday_in(7), None).await;
+    let (pro, _) = verified_pro(&e.app, &e.pool, "010-7100-0041").await;
+    let (st, feed) = call(&e.app, "GET", "/v1/partner/jobs?kind=direct", Some(pro.as_str()), None).await;
+    assert_eq!((st, feed.clone()), (StatusCode::OK, json!([])), "{feed}");
+    let (st, feed) = call(&e.app, "GET", "/v1/partner/jobs?kind=quote&include_closed=true", Some(pro.as_str()), None).await;
+    assert_eq!((st, feed.clone()), (StatusCode::OK, json!([])), "{feed}");
+    let (st, _) = call(&e.app, "GET", &format!("/v1/partner/jobs/{id}"), Some(pro.as_str()), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, _) = call(&e.app, "POST", &format!("/v1/partner/jobs/{id}/accept"), Some(pro.as_str()), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let open = request_id(&e, &c, weekday_in(8)).await;
+    let (st, r) = call(
+        &e.app,
+        "POST",
+        &format!("/v1/partner/jobs/{open}/quote"),
+        Some(pro.as_str()),
+        Some(json!({ "amount": 50_000 })),
+    )
+    .await;
+    assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "request_closed"), "{r}");
+    let (status, pro_id): (i16, Option<Uuid>) = sqlx::query_as("SELECT status, pro_id FROM bookings WHERE id = $1")
+        .bind(id)
+        .fetch_one(&e.pool)
+        .await
+        .expect("row");
+    assert_eq!((status, pro_id), (1, None), "still the desk's");
+
+    // The owner switching consult-first off opens the feed again: the gate is the setting, not the edition.
+    let (st, doc) = put_business(&e, json!({ "consult_first": false })).await;
+    assert_eq!(st, StatusCode::OK, "{doc}");
+    let (st, feed) = call(&e.app, "GET", "/v1/partner/jobs?kind=direct", Some(pro.as_str()), None).await;
+    assert_eq!(st, StatusCode::OK, "{feed}");
+    assert!(feed.as_array().expect("list").iter().any(|j| j["id"] == json!(id)), "{feed}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_console_list_filters_by_consult_stage(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0042").await;
+    let asked = request_id(&e, &c, weekday_in(6)).await;
+    let priced = request_id(&e, &c, weekday_in(6)).await;
+    send_ok(&e, priced, 45_000, weekday_in(7), 10).await;
+    let paid = paid_booking(&e, &c, weekday_in(7), None).await;
+    let ids = |rows: &Value| -> Vec<String> {
+        rows.as_array()
+            .expect("rows")
+            .iter()
+            .map(|r| r["id"].as_str().expect("id").to_owned())
+            .collect()
+    };
+    for (stage, want) in [("consult", asked), ("requested", priced), ("paid", paid)] {
+        let (st, rows) = call(&e.app, "GET", &format!("/v1/admin/bookings?stage={stage}"), Some(e.desk.as_str()), None).await;
+        assert_eq!(st, StatusCode::OK, "{rows}");
+        assert_eq!(ids(&rows), vec![want.to_string()], "{stage}: {rows}");
+    }
+    let (st, rows) = call(&e.app, "GET", "/v1/admin/bookings", Some(e.desk.as_str()), None).await;
+    assert_eq!((st, ids(&rows).len()), (StatusCode::OK, 3), "{rows}");
+    let (st, r) = call(&e.app, "GET", "/v1/admin/bookings?stage=assigned", Some(e.desk.as_str()), None).await;
+    assert_eq!((st, code(&r)), (StatusCode::BAD_REQUEST, "invalid_stage"), "{r}");
 }

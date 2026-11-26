@@ -20,7 +20,8 @@ void main() => ErrorReporter.run(_errors, _start);
 Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   final locale = LocaleController();
-  final theme = ThemeController();
+  // The console opens light, like the customer app; the sidebar button still switches to dark.
+  final theme = ThemeController(initial: ThemeMode.light);
   const store = ServerAddressStore();
   await Future.wait([locale.restore(), theme.restore()]);
   // Web (same origin) and builds with API_BASE compiled in never ask; a sideloaded release APK asks once.

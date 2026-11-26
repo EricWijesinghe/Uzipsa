@@ -15,28 +15,106 @@ import 'catalog_rules.dart';
 import '../widgets/inline_button.dart';
 
 /// Prices, durations, availability, slot capacity and the quote formula — no code change needed.
-class CatalogScreen extends StatelessWidget {
+///
+/// Four everyday tabs. The four rarely touched pages (quote formula, peak pricing, quality
+/// thresholds, sample data) sit behind one "advanced" menu and open in place with a back row.
+class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key});
+
+  @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  /// Index into the advanced pages; null shows the everyday tabs.
+  int? _advanced;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final advanced = <(String, Widget)>[
+      (t.cFormula, const _Formula()),
+      (t.cgTabPeak, const PeakTab()),
+      (t.cgTabQuality, const QualityTab()),
+      (t.cgTabDemo, const DemoTab()),
+    ];
+    if (_advanced case final int i) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.xs,
+              Space.xs,
+              Space.md,
+              Space.xs,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => setState(() => _advanced = null),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                const SizedBox(width: Space.xs),
+                Expanded(
+                  child: KeepAllText(
+                    '${t.cCatalogAdvanced} · ${advanced[i].$1}',
+                    style: context.text.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: advanced[i].$2),
+        ],
+      );
+    }
     return DefaultTabController(
-      length: 8,
+      length: 4,
       child: Column(
         children: [
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              Tab(text: t.cPricing),
-              Tab(text: t.cgTabGroups),
-              Tab(text: t.cSlotCapacity),
-              Tab(text: t.cFormula),
-              Tab(text: t.cgTabPeak),
-              Tab(text: t.cgTabQuality),
-              Tab(text: t.cTabCancelPolicy),
-              Tab(text: t.cgTabDemo),
+          Row(
+            children: [
+              Expanded(
+                child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: t.cPricing),
+                    Tab(text: t.cgTabGroups),
+                    Tab(text: t.cSlotCapacity),
+                    Tab(text: t.cTabCancelPolicy),
+                  ],
+                ),
+              ),
+              PopupMenuButton<int>(
+                tooltip: t.cCatalogAdvanced,
+                onSelected: (i) => setState(() => _advanced = i),
+                itemBuilder: (_) => [
+                  for (var i = 0; i < advanced.length; i++)
+                    PopupMenuItem(value: i, child: KeepAllText(advanced[i].$1)),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md,
+                    vertical: Space.sm,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.tune_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      KeepAllText(
+                        t.cCatalogAdvanced,
+                        style: context.text.labelLarge,
+                      ),
+                      const Icon(Icons.expand_more_rounded, size: 18),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           const Expanded(
@@ -45,11 +123,7 @@ class CatalogScreen extends StatelessWidget {
                 _Services(),
                 GroupsTab(),
                 _Capacity(),
-                _Formula(),
-                PeakTab(),
-                QualityTab(),
                 CancelPolicyTab(),
-                DemoTab(),
               ],
             ),
           ),
@@ -229,7 +303,9 @@ class _ServicesState extends State<_Services> {
               child: ListTile(
                 leading: ServiceGlyph(s['code'] as String, size: 40),
                 title: KeepAllText(_name(context, s)),
-                subtitle: KeepAllText(_priceSummary(context, s['pricing'] as Json)),
+                subtitle: KeepAllText(
+                  _priceSummary(context, s['pricing'] as Json),
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -543,7 +619,14 @@ class _FormulaState extends State<_Formula> {
                 child: _num(_ctrls[k]!, _label(t, k)),
               ),
             KeepAllText(
-              '${t.cSurcharge} ${f['type_bps']} · ${t.luggageTitle} ${f['luggage_bps']} · VAT ${(f['vat_bps'] as num) / 100}% · ${t.deposit} ${(f['deposit_bps'] as num) / 100}%',
+              [
+                '${t.cSurcharge} ${f['type_bps']}',
+                '${t.luggageTitle} ${f['luggage_bps']}',
+                'VAT ${(f['vat_bps'] as num) / 100}%',
+                // Consult-first takes the whole price at once: the deposit share is not used.
+                if (!context.console.config.consultFirst)
+                  '${t.deposit} ${(f['deposit_bps'] as num) / 100}%',
+              ].join(' · '),
               style: context.text.bodySmall,
             ),
             const SizedBox(height: Space.md),

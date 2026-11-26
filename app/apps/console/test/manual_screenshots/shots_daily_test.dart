@@ -168,6 +168,17 @@ Future<void> _sectionTab(
   await shotSettle(tester);
 }
 
+/// Opens one of the rarely used Prices pages from the 고급 설정 menu.
+Future<void> _advanced(WidgetTester tester, String page) async {
+  final t = lookupT(
+    Localizations.localeOf(tester.element(find.byType(Scaffold).first)),
+  );
+  await tester.tap(find.text(t.cCatalogAdvanced).first);
+  await shotSettle(tester);
+  await tester.tap(find.text(page).last);
+  await shotSettle(tester);
+}
+
 /// Runs a dialog function from inside the page, the way a button would.
 Future<void> _dialog(
   WidgetTester tester,
@@ -213,10 +224,10 @@ Future<void> _tapRow(WidgetTester tester, String text) async {
 
 final _shots = <ManualShot>[
   // 18 Catalog and prices
-  _tab('console-catalog-pricing', (t) => t.cCatalog, (t) => t.cPricing),
+  _tab('console-catalog-pricing', (t) => t.navPrices, (t) => t.cPricing),
   _tab(
     'console-catalog-new-service',
-    (t) => t.cCatalog,
+    (t) => t.navPrices,
     (t) => t.cPricing,
     then: (tester, t) async {
       await tester.tap(find.text(t.cgNewService));
@@ -225,17 +236,29 @@ final _shots = <ManualShot>[
   ),
   _tab(
     'console-catalog-groups',
-    (t) => t.cCatalog,
+    (t) => t.navPrices,
     (t) => t.cgTabGroups,
     then: (tester, t) => _tapRow(tester, '이사·입주 청소'),
   ),
-  _tab('console-catalog-capacity', (t) => t.cCatalog, (t) => t.cSlotCapacity),
-  _tab('console-catalog-formula', (t) => t.cCatalog, (t) => t.cFormula),
-  _tab('console-catalog-peak', (t) => t.cCatalog, (t) => t.cgTabPeak),
-  _tab('console-catalog-quality', (t) => t.cCatalog, (t) => t.cgTabQuality),
+  _tab('console-catalog-capacity', (t) => t.navPrices, (t) => t.cSlotCapacity),
+  _page(
+    'console-catalog-formula',
+    (t) => t.navPrices,
+    then: (tester, t) => _advanced(tester, t.cFormula),
+  ),
+  _page(
+    'console-catalog-peak',
+    (t) => t.navPrices,
+    then: (tester, t) => _advanced(tester, t.cgTabPeak),
+  ),
+  _page(
+    'console-catalog-quality',
+    (t) => t.navPrices,
+    then: (tester, t) => _advanced(tester, t.cgTabQuality),
+  ),
   _tab(
     'console-catalog-cancel-policy',
-    (t) => t.cCatalog,
+    (t) => t.navPrices,
     (t) => t.cTabCancelPolicy,
   ),
   ManualShot(
@@ -246,15 +269,15 @@ final _shots = <ManualShot>[
   ),
   // 19 Daily work
   const ManualShot('console-dashboard', build: consoleApp),
-  _page('console-bookings-list', (t) => t.cBookings),
+  _page('console-bookings-list', (t) => t.navSchedule),
   _page(
     'console-booking-detail',
-    (t) => t.cBookings,
+    (t) => t.navSchedule,
     then: (tester, t) => _tapRow(tester, 'B-20261121-0042'),
   ),
   _page(
     'console-booking-refund',
-    (t) => t.cBookings,
+    (t) => t.navSchedule,
     then: (tester, t) async {
       await _tapRow(tester, 'B-20261121-0042');
       await tester.tap(find.text(t.cCancelRefund).first);

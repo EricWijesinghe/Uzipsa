@@ -81,9 +81,14 @@ void main() {
 
       expect(find.text(koT.inboxSummaryTitle), findsOneWidget);
       expect(
-        find.text(koT.quoteSentChip),
+        find.text(koT.v1StRequested),
         findsOneWidget,
-        reason: 'status 0 with a sent quote',
+        reason: 'status 0 with a sent price reads as 결제 요청',
+      );
+      expect(
+        find.text(koT.cPayRequestAgain),
+        findsOneWidget,
+        reason: 'change and send again',
       );
       expect(find.text('지민 · 010-1234-5678'), findsOneWidget);
       expect(find.text(koT.inboxSummaryAmount), findsOneWidget);

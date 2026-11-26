@@ -6,7 +6,7 @@
 use super::{
     booking_core::{CompletionBody, complete_job},
     bookings::{BOOKING_COLS, BookingRow, load_booking},
-    chat,
+    chat, consult,
 };
 use crate::{
     auth::{Pro, mask_name},
@@ -102,6 +102,9 @@ struct FeedQuery {
 }
 
 async fn feed(State(s): State<AppState>, Pro(a): Pro, Query(q): Query<FeedQuery>) -> ApiResult<Json<Vec<JobCard>>> {
+    if consult::enabled(&s).await? {
+        return Ok(Json(Vec::new()));
+    }
     let consultation = BookingStatus::Consultation.as_i16();
     let confirmed = BookingStatus::Confirmed.as_i16();
     let kind_filter = match q.kind.as_str() {
@@ -209,7 +212,12 @@ async fn job(State(s): State<AppState>, Pro(a): Pro, Path(id): Path<Uuid>) -> Ap
     }))
 }
 
+/// Consult-first (Uzipsa V1): staff assign every visit by hand, so no job is open to partners: the feed is empty
+/// and nothing can be claimed or quoted. A job already given to a partner stays theirs.
 async fn visible_to(s: &AppState, booking: Uuid, pro: Uuid) -> ApiResult<bool> {
+    if consult::enabled(s).await? {
+        return Ok(false);
+    }
     Ok(sqlx::query_scalar(&format!(
         "SELECT EXISTS (SELECT 1 FROM bookings b, pros p JOIN partner_prefs pp ON pp.pro_id = p.id WHERE b.id = $1 AND p.id = $2 AND {VISIBLE})"
     ))
@@ -321,6 +329,9 @@ impl QuoteInput {
 async fn submit_quote(State(s): State<AppState>, Pro(a): Pro, Path(id): Path<Uuid>, Json(q): Json<QuoteInput>) -> ApiResult<Json<Value>> {
     require_phone(&s, a.id).await?;
     let amount = q.validate()?;
+    if consult::enabled(&s).await? {
+        return Err(ApiError::Conflict("request_closed"));
+    }
     let consultation = BookingStatus::Consultation.as_i16();
     let open: bool = sqlx::query_scalar(&format!("SELECT EXISTS (SELECT 1 FROM bookings b, pros p JOIN partner_prefs pp ON pp.pro_id = p.id WHERE b.id = $1 AND p.id = $2 AND b.status = {consultation} AND b.answers IS NOT NULL AND {VISIBLE})"))
         .bind(id)

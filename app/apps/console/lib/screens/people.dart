@@ -79,6 +79,13 @@ class PartnersScreen extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(Space.lg),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.xs),
+                  child: KeepAllText(
+                    '${t.cPartnersListTitle} ${rows.length}',
+                    style: context.text.titleSmall,
+                  ),
+                ),
                 for (final p in rows)
                   Card(
                     elevation: 0,

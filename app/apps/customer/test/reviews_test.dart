@@ -25,24 +25,31 @@ Json _review(String bookingId, int rating, String body) => {
 final _rows = [_review('bk-1', 5, _body), _review('bk-2', 4, _otherBody)];
 
 void main() {
-  testWidgets('a review shows its rating as star icons, not as text stars', (
-    tester,
-  ) async {
-    final env = await TestEnv.create(signedIn: false);
-    await pumpCustomerScreen(
-      tester,
-      env,
-      Scaffold(
-        body: ReviewTile(api: env.api, row: _rows.first),
-      ),
-    );
-    await settle(tester);
+  testWidgets(
+    'a review leads with its text; one star icon, the score and the name under it',
+    (tester) async {
+      final env = await TestEnv.create(signedIn: false);
+      await pumpCustomerScreen(
+        tester,
+        env,
+        Scaffold(
+          body: ReviewTile(api: env.api, row: _rows.first),
+        ),
+      );
+      await settle(tester);
 
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
-    expect(find.textContaining('★'), findsNothing);
-    expect(find.text(_body), findsOneWidget);
-    await unmount(tester);
-  });
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.textContaining('★'), findsNothing);
+      expect(find.text(_body), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(_body)).dy,
+        lessThan(tester.getTopLeft(find.text('5')).dy),
+        reason: 'what the customer wrote comes first',
+      );
+      await unmount(tester);
+    },
+  );
 
   testWidgets(
     'report sits in the review overflow menu and opens the report form',

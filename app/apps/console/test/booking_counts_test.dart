@@ -68,9 +68,11 @@ void main() {
     await pumpConsoleScreen(tester, env, const BookingsScreen());
     await pumpUntilFound(
       tester,
-      find.text('$_row · ${koT.serviceShort('window')}'),
+      find.text('${hourLabel(9, 'ko')} · ${koT.serviceShort('window')}'),
     );
-    await tester.tap(find.text('$_row · ${koT.serviceShort('window')}'));
+    await tester.tap(
+      find.text('${hourLabel(9, 'ko')} · ${koT.serviceShort('window')}'),
+    );
     await settle(tester);
 
     expect(

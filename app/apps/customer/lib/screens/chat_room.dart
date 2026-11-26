@@ -154,26 +154,49 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       unawaited(_load());
       return;
     }
+    // A full payment takes a coupon first: what is due is the price less the coupon, and that is what gets charged.
+    // A quote paid in two parts (deposit now, balance later) takes none.
+    final full = quote.body['full'] == true || deposit >= finalPrice;
+    final due = full
+        ? await pickQuoteCoupon(
+            context,
+            bookingId: bookingId,
+            serviceCode: quote.body['service_code'] as String? ?? widget.topic,
+            finalPrice: finalPrice,
+          )
+        : deposit;
+    if (due == null || !mounted) return;
     final seen = {
-      'expected_deposit': deposit,
+      'expected_deposit': due,
       'expected_final_price': finalPrice,
       'expected_quote_message_id': quote.id,
     };
-    final choice = await choosePayMethod(context);
-    if (choice == null || !mounted) return;
+    // One key per card and amount: a different coupon is a different payment.
+    final keyOf = '${quote.id}:$due';
+    // A coupon covering the whole price confirms without a charge, so there is no method to pick.
+    final choice = due == 0 ? null : await choosePayMethod(context);
+    if (due > 0 && choice == null || !mounted) return;
     setState(() => _paying = true);
     try {
       switch (choice) {
+        case null:
+          final key = _depositKeys.putIfAbsent(
+            keyOf,
+            ApiClient.newIdempotencyKey,
+          );
+          await context.api.post('/bookings/$bookingId/deposit', seen, key);
+          _depositKeys.remove(keyOf);
+          _paidHere = true;
         case SavedChoice(:final methodId):
           final key = _depositKeys.putIfAbsent(
-            quote.id,
+            keyOf,
             ApiClient.newIdempotencyKey,
           );
           await context.api.post('/bookings/$bookingId/deposit', {
             'payment_method_id': methodId,
             ...seen,
           }, key);
-          _depositKeys.remove(quote.id);
+          _depositKeys.remove(keyOf);
           _paidHere = true;
         case ChannelChoice(:final channel):
           final result = await payWithChannel(context, channel, {
@@ -208,7 +231,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       if (_paidHere) unawaited(_load());
     } on ApiException catch (e) {
       // A definite answer ends this attempt; only a lost or failed-server reply keeps the key.
-      if (!e.isNetwork && e.status < 500) _depositKeys.remove(quote.id);
+      if (!e.isNetwork && e.status < 500) _depositKeys.remove(keyOf);
       if (!mounted) return;
       if (e.code == _refundPending) setState(() => _refundingQuote = quote.id);
       if (e.code == _priceChanged) {
@@ -308,6 +331,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         .where((m) => m.kind == 'quote')
         .lastOrNull
         ?.id;
+    // A cancelled or expired request: its quote cards stay readable but cannot be paid.
+    final closed =
+        !depositPaid &&
+        _messages.any(
+          (m) =>
+              m.kind == 'system' &&
+              (m.body['code'] == 'pay_request_expired' ||
+                  m.body['code'] == 'request_expired' ||
+                  m.body['code'] == 'booking_cancelled' ||
+                  (m.body['code'] == 'status_changed' &&
+                      (m.body['params'] as Json?)?['status'] == -1)),
+        );
     final quick = _isQuoteThread
         ? [t.quick_confirm, t.quick_quote, t.quick_reschedule]
         : [t.quick_hello, t.quick_price, t.quick_duration, t.quick_date];
@@ -366,6 +401,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                               depositPaid: depositPaid,
                               latestQuote: latestQuote,
                               refundingQuote: _refundingQuote,
+                              closed: closed,
                               live: live(m.id),
                               onPay: _paying ? null : _payDeposit,
                             ),
@@ -467,6 +503,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     tooltip: t.chatSend,
                     style: IconButton.styleFrom(
                       minimumSize: const Size.square(44),
+                      backgroundColor: c.brandStart,
+                      foregroundColor: c.onFill,
                     ),
                     onPressed: _sending
                         ? null
