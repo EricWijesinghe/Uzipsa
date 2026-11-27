@@ -46,9 +46,9 @@ public final class BookingCore {
 
     /** A booking request without any payment details. {@code visitNotes} and {@code household} stay raw JSON (null when absent). */
     @JsonNaming(SnakeCaseStrategy.class)
-    public record BookingBody(@Req String serviceCode, Long unitIndex, @JsonDeserialize(using = Serde.DefaultList.class) List<Integer> counts,
-            @Req UUID addressId, @Req LocalDate visitDate, @Req int startHour, UUID couponId, Quote.QuoteAnswers answers, JsonNode visitNotes,
-            JsonNode household) {
+    public record BookingBody(@Req String serviceCode, Long unitIndex, @Body.Default @JsonDeserialize(using = Serde.DefaultList.class) List<Integer> counts,
+            @Req UUID addressId, @Req LocalDate visitDate, @Req int startHour, UUID couponId, Quote.QuoteAnswers answers, @Body.Default JsonNode visitNotes,
+            @Body.Default JsonNode household) {
         public BookingBody {
             counts = counts == null ? List.of() : List.copyOf(counts);
             for (int c : counts) Text.u8("counts", c);

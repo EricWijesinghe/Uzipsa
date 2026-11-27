@@ -66,10 +66,6 @@ public class Privacy {
         return rows.stream().anyMatch(r -> r.kind().equals(kind) && r.granted() && r.version().equals(CONSENT_VERSION));
     }
 
-    public static boolean overseasAllowed(JdbcClient db, UUID user) { return effective(latest(db, user), "overseas_transfer"); }
-
-    public static boolean marketingAllowed(JdbcClient db, UUID user) { return effective(latest(db, user), "marketing"); }
-
     static Map<String, Object> stateOf(List<Latest> rows) {
         List<Object> items = new ArrayList<>();
         boolean missingRequired = false;

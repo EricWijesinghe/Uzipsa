@@ -16,7 +16,7 @@ import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingCore.BookingBody;
 import malkkeum.api.routes.BookingCore.Prepared;
 import malkkeum.api.routes.BookingMoney.Actor;
@@ -56,11 +56,13 @@ public class Consult {
     private final TransactionTemplate tx;
     private final Config cfg;
     private final Notify notify;
+    private final ChatRoutes chat;
     private final Bookings bookings;
     private final BookingMoney money;
     private final WaitlistOffers waitlist;
 
-    public Consult(JdbcClient db, TransactionTemplate tx, Config cfg, Notify notify, Bookings bookings, BookingMoney money, WaitlistOffers waitlist) {
+    public Consult(JdbcClient db, TransactionTemplate tx, Config cfg, Notify notify, Bookings bookings, BookingMoney money, WaitlistOffers waitlist, ChatRoutes chat) {
+        this.chat = chat;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -164,17 +166,17 @@ public class Consult {
                     id, number, user, prep.service().code(), b.unitIndex() == null ? null : (short) (long) b.unitIndex(), ask.unitCounts(),
                     Sql.jsonb(prep.snapshot()), prep.districtCode(), b.visitDate(), (short) b.startHour(), ask.minutes(), Sql.jsonb(answers),
                     ask.estimate(), Sql.jsonb(notes), accessCode, Sql.jsonb(prep.household()), ask.peak()).update();
-            UUID thread = ChatCore.bookingThread(db, "customer", user, id, prep.service().code());
-            ChatCore.MessageRow sys = ChatCore.insertMessage(db, thread, "system", null, "system", Json.obj("code", "consultation_received"));
+            UUID thread = ChatRoutes.bookingThread(db, "customer", user, id, prep.service().code());
+            ChatRoutes.MessageRow sys = ChatRoutes.insertMessage(db, thread, "system", null, "system", Json.obj("code", "consultation_received"));
             List<Object> counts = ask.unitCounts() == null ? null : java.util.stream.IntStream.range(0, ask.unitCounts().length)
                     .mapToObj(i -> (Object) (long) ask.unitCounts()[i]).toList();
-            ChatCore.MessageRow card = ChatCore.insertMessage(db, thread, "system", null, "card", Json.obj(
+            ChatRoutes.MessageRow card = ChatRoutes.insertMessage(db, thread, "system", null, "card", Json.obj(
                     "booking_id", id.toString(), "service_code", prep.service().code(), "visit_date", b.visitDate().toString(),
                     "start_hour", (long) b.startHour(), "answers", answers, "estimate", ask.estimate(), "unit_index", b.unitIndex(), "counts", counts));
             return new Object[] {number, sys, card};
         });
-        Util.bestEffort("broadcast", () -> ChatCore.broadcastMessage(db, cfg, notify, (ChatCore.MessageRow) made[1]));
-        Util.bestEffort("broadcast", () -> ChatCore.broadcastMessage(db, cfg, notify, (ChatCore.MessageRow) made[2]));
+        Util.bestEffort("broadcast", () -> chat.broadcastMessage((ChatRoutes.MessageRow) made[1]));
+        Util.bestEffort("broadcast", () -> chat.broadcastMessage((ChatRoutes.MessageRow) made[2]));
         notify.notify(Recipient.STAFF, "booking.quote_requested", "상담 요청", (String) made[0], Json.obj("booking_id", id.toString()));
         return id;
     }
@@ -238,7 +240,7 @@ public class Consult {
     /** Chat line, rewards and the review request once a visit is completed by staff or by the next-day pass. */
     public void finishVisit(BookingRow b) {
         Util.bestEffort("referral", () -> Rewards.rewardInOwnTx(db, tx, b.id()));
-        if (b.threadId() != null) Util.bestEffort("chat", () -> ChatCore.postSystem(db, cfg, notify, b.threadId(), "job_completed", new TreeMap<>()));
+        if (b.threadId() != null) Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "job_completed", new TreeMap<>()));
         notify.notify(Recipient.user(b.userId()), "booking.completed", "청소가 끝났어요", "어떠셨나요? 후기를 남겨 주세요",
                 Json.obj("booking_id", b.id().toString(), "status", (long) BookingStatus.COMPLETED.asI16()));
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", b.id().toString()));

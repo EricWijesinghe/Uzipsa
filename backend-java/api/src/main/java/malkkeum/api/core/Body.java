@@ -61,8 +61,8 @@ public final class Body {
      * The body of a handler taking a struct: {@code type}'s fields plus {@code extra} top-level fields (serde's
      * flatten). A struct's own field given twice is 422; any other repeated key keeps the last, as serde_json's Value
      * does. Without {@code extra} the body is read the way serde-derived code reads it: a field the struct does not have
-     * is skipped as IgnoredAny (syntax only), a JSON array fills the fields in declaration order (a component without
-     * {@link Req} is a serde default), and an enum field takes a variant name or a one-key object. With {@code extra}
+     * is skipped as IgnoredAny (syntax only), a JSON array fills the fields in declaration order (serde-derived visit_seq:
+     * every field must be there, an Option one too, except a {@link Default} one), and an enum field takes a variant name or a one-key object. With {@code extra}
      * serde buffers the whole body first, so every value gets the full checks, an array is 422 and shape errors rank
      * after the syntax.
      */
@@ -229,7 +229,7 @@ public final class Body {
                 }
                 o.set(jsonName(record, comps[k], naming), value(depth + 1, comps[k].getGenericType()));
             }
-            for (int m = k; m < comps.length; m++) if (required(record, comps[m])) shapeError();
+            for (int m = k; m < comps.length; m++) if (!defaulted(record, comps[m])) shapeError();
             int c = peek();
             if (c == ']') {
                 i++;
@@ -490,6 +490,19 @@ public final class Body {
     }
 
     /** A field serde has no default for: {@link Req}, or a JsonProperty marked required. */
+    /** A {@code #[serde(default)]} field: the only kind a JSON array may leave out (serde-derived visit_seq). */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target({java.lang.annotation.ElementType.FIELD, java.lang.annotation.ElementType.PARAMETER})
+    public @interface Default {}
+
+    private static boolean defaulted(Class<?> c, RecordComponent rc) {
+        try {
+            return c.getDeclaredField(rc.getName()).isAnnotationPresent(Default.class);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException("no field " + c.getName() + "." + rc.getName(), e);
+        }
+    }
+
     private static boolean required(Class<?> c, RecordComponent rc) {
         try {
             var f = c.getDeclaredField(rc.getName());

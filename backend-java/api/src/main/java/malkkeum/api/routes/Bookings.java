@@ -10,7 +10,7 @@ import malkkeum.api.core.Ops;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingMoney.Actor;
 import malkkeum.domain.DomainError;
 import malkkeum.domain.booking.Booking;
@@ -30,10 +30,12 @@ public class Bookings {
     private final TransactionTemplate own;
     private final Config cfg;
     private final Notify notify;
+    private final ChatRoutes chat;
     private final BookingMoney money;
     private final WaitlistOffers waitlist;
 
-    public Bookings(JdbcClient db, TransactionTemplate tx, Config cfg, Notify notify, BookingMoney money, WaitlistOffers waitlist) {
+    public Bookings(JdbcClient db, TransactionTemplate tx, Config cfg, Notify notify, BookingMoney money, WaitlistOffers waitlist, ChatRoutes chat) {
+        this.chat = chat;
         this.db = db;
         this.tx = tx;
         this.own = new TransactionTemplate(tx.getTransactionManager());
@@ -103,7 +105,7 @@ public class Bookings {
         if (b.threadId() != null) {
             String code = why != null ? why.code() : "booking_cancelled";
             Object params = why != null ? why.params() : Json.obj("by", actor.role(), "refunded", refunded);
-            Util.bestEffort("chat", () -> ChatCore.postSystem(db, cfg, notify, b.threadId(), code, params));
+            Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), code, params));
         }
         if (b.proId() != null) {
             notify.notify(Recipient.pro(b.proId()), "job.cancelled", "예약 취소", b.number(), Json.obj("booking_id", b.id().toString()));

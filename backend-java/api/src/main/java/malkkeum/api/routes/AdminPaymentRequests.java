@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Body;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
@@ -46,9 +47,11 @@ public class AdminPaymentRequests {
     private final Config cfg;
     private final Guard guard;
     private final Notify notify;
+    private final ChatRoutes chat;
     private final Consult consult;
 
-    public AdminPaymentRequests(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Notify notify, Consult consult) {
+    public AdminPaymentRequests(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Notify notify, Consult consult, ChatRoutes chat) {
+        this.chat = chat;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -58,8 +61,8 @@ public class AdminPaymentRequests {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record SendQuote(@Req long finalPrice, UUID quoteId, String note, LocalDate visitDate, Integer startHour,
-            @JsonProperty("override") Boolean overrideRatio) {
+    record SendQuote(@Req long finalPrice, UUID quoteId, String note, @Body.Default LocalDate visitDate, @Body.Default Integer startHour,
+            @Body.Default @JsonProperty("override") Boolean overrideRatio) {
         SendQuote {
             if (startHour != null) Text.u8("start_hour", startHour);
         }
@@ -96,7 +99,7 @@ public class AdminPaymentRequests {
         Consult.Slot slot = consult.requestSlot(b, q.visitDate(), q.startHour(), consultFirst);
         long hours = consult.requestHours();
         if (hours > Integer.MAX_VALUE) throw ApiError.internal("payment_request_hours out of range", null);
-        ChatCore.MessageRow msg = tx.execute(s -> {
+        ChatRoutes.MessageRow msg = tx.execute(s -> {
             // Slot lock first, then the row: the request holds its seat from now until paid or expired. Its own earlier send does not count.
             BookingCore.lockSlot(db, slot.date(), slot.hour(), id);
             // A new price voids the coupon put on the old one, and restarts the payment window (never past the visit start).
@@ -116,14 +119,14 @@ public class AdminPaymentRequests {
                         q.quoteId(), id).update();
                 if (r == 0) throw ApiError.conflict("quote_unavailable");
             }
-            UUID thread = ChatCore.bookingThread(db, "customer", b.userId(), id, b.serviceCode());
+            UUID thread = ChatRoutes.bookingThread(db, "customer", b.userId(), id, b.serviceCode());
             // Card rows come from the booking row, never from the request: what the customer sees is what is booked.
-            return ChatCore.insertMessage(db, thread, "staff", st.id(), "quote", Json.obj(
+            return ChatRoutes.insertMessage(db, thread, "staff", st.id(), "quote", Json.obj(
                     "booking_id", id.toString(), "final_price", price.value(), "deposit", deposit.value(), "balance", price.value() - deposit.value(),
                     "note", q.note(), "service_code", b.serviceCode(), "visit_date", slot.date().toString(), "start_hour", (long) slot.hour(),
                     "estimate", b.estimate(), "answers", b.answers(), "pay_due_at", payDueAt.toString(), "full", deposit.equals(price)));
         });
-        ChatCore.broadcastMessage(db, cfg, notify, msg);
+        chat.broadcastMessage(msg);
         Ops.audit(db, "staff", st.id(), "quote.send", id.toString(), Json.obj("final_price", price.value(),
                 "quote_id", q.quoteId() == null ? null : q.quoteId().toString(), "override", q.override(), "visit_date", slot.date().toString(),
                 "start_hour", (long) slot.hour()));
@@ -140,13 +143,13 @@ public class AdminPaymentRequests {
         // The same card keeps its deadline: once past, a new price must be sent.
         if (b.payDueAt() != null && !b.payDueAt().isAfter(Instant.now())) throw ApiError.conflict("payment_request_expired");
         Object[] out = tx.execute(s -> {
-            UUID thread = ChatCore.bookingThread(db, "customer", b.userId(), id, b.serviceCode());
+            UUID thread = ChatRoutes.bookingThread(db, "customer", b.userId(), id, b.serviceCode());
             Object last = Sql.on(db, "SELECT body FROM chat_messages WHERE thread_id = $1 AND kind = 'quote' ORDER BY created_at DESC, id DESC LIMIT 1", thread)
                     .query((rs, n) -> BookingRow.json(rs, 1)).optional().orElseThrow(() -> ApiError.conflict("no_quote_sent"));
-            return new Object[] {ChatCore.insertMessage(db, thread, "staff", st.id(), "quote", last), last};
+            return new Object[] {ChatRoutes.insertMessage(db, thread, "staff", st.id(), "quote", last), last};
         });
-        ChatCore.MessageRow msg = (ChatCore.MessageRow) out[0];
-        ChatCore.broadcastMessage(db, cfg, notify, msg);
+        ChatRoutes.MessageRow msg = (ChatRoutes.MessageRow) out[0];
+        chat.broadcastMessage(msg);
         Ops.audit(db, "staff", st.id(), "quote.resend", id.toString(), Json.obj("message_id", msg.id().toString(), "final_price", Json.at(out[1], "final_price")));
         return Http.json(200, msg.json());
     }

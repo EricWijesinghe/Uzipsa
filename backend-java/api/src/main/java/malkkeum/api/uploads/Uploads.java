@@ -12,8 +12,8 @@ import malkkeum.api.security.Codec;
 /**
  * Signed file URLs. Stored values are {@code /files/<name>}; responses carry
  * {@code <base>/v1/files/<name>?exp=<unix>&sig=<hex HMAC(url key, name "\n" exp)>}, the key derived from DATA_KEY.
- * rust: routes/uploads.rs (url_key, sign, verify, expiry_bucket, safe_name, sign_urls; the upload and serve routes and
- * the response filter land with phase 5).
+ * rust: routes/uploads.rs (url_key, sign, verify, expiry_bucket, safe_name, sign_urls, owned, owned_by_team),
+ * util.rs::own_upload. The upload and serve routes are in routes/UploadRoutes.
  */
 public final class Uploads {
     private static final long URL_BUCKET_SECS = 3600;
@@ -93,5 +93,52 @@ public final class Uploads {
         if (host == null) return publicBaseUrl;
         String origin = "https://" + host;
         return allowedOrigins.contains(origin) ? origin : publicBaseUrl;
+    }
+
+    /**
+     * Stored form of one of our upload URLs ({@code /files/<32 hex>.<ext>}), or empty for anything else. Accepts the
+     * relative or base-prefixed form (current or former domain), with {@code /v1} and a signed query string; no traversal,
+     * no foreign hosts. rust: util.rs::own_upload.
+     */
+    public static Optional<String> ownUpload(String base, List<String> former, String url) {
+        String path = url;
+        if (url.startsWith(base)) path = url.substring(base.length());
+        else for (String b : former) if (url.startsWith(b)) { path = url.substring(b.length()); break; }
+        if (path.startsWith("/v1")) path = path.substring(3);
+        if (!path.startsWith("/files/")) return Optional.empty();
+        String name = path.substring("/files/".length());
+        if (name.indexOf('?') >= 0) name = name.substring(0, name.indexOf('?'));
+        int dot = name.indexOf('.');
+        if (dot < 0) return Optional.empty();
+        String stem = name.substring(0, dot);
+        String ext = name.substring(dot + 1);
+        boolean ok = stem.length() == 32 && stem.chars().allMatch(c -> (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+                && IMAGE_EXTS.contains(ext);
+        return ok ? Optional.of("/files/" + name) : Optional.empty();
+    }
+
+    /** True when every path is an upload of {@code owner} (any uploader when null). Names are random, so this stops one user attaching another's photo. */
+    public static boolean owned(org.springframework.jdbc.core.simple.JdbcClient db, java.util.UUID owner, List<String> paths) {
+        Object[] names = new java.util.TreeSet<>(paths.stream().map(Uploads::trimFilesPrefix).toList()).toArray();
+        long found = malkkeum.api.core.Sql.on(db, "SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1) AND ($2::uuid IS NULL OR owner_id = $2)",
+                new org.springframework.jdbc.support.SqlArrayValue("text", names), owner).query(Long.class).single();
+        return found == names.length;
+    }
+
+    /** Like {@link #owned}, for a pro: files uploaded by the pro or by anyone on the pro's team. */
+    public static boolean ownedByTeam(org.springframework.jdbc.core.simple.JdbcClient db, java.util.UUID pro, List<String> paths) {
+        Object[] names = new java.util.TreeSet<>(paths.stream().map(Uploads::trimFilesPrefix).toList()).toArray();
+        long found = malkkeum.api.core.Sql.on(db, """
+                SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1)
+                           AND (owner_id = $2 OR owner_id IN (SELECT id FROM team_members WHERE pro_id = $2))""",
+                new org.springframework.jdbc.support.SqlArrayValue("text", names), pro).query(Long.class).single();
+        return found == names.length;
+    }
+
+    /** str::trim_start_matches("/files/"): every leading repeat is removed. */
+    private static String trimFilesPrefix(String p) {
+        String s = p;
+        while (s.startsWith("/files/")) s = s.substring("/files/".length());
+        return s;
     }
 }

@@ -56,28 +56,27 @@ public final class SettingsRegistry {
             case "visit_hour_start" -> new long[] {0, 23, 7};
             case "visit_hour_end" -> new long[] {0, 23, 20};
             case "noshow_grace_minutes" -> new long[] {10, 240, cfg.noshowGraceMinutes()};
+            case "upload_orphan_days" -> new long[] {ORPHAN_DAYS_MIN, ORPHAN_DAYS_MAX, cfg.uploadOrphanDays()};
+            case "upload_daily_quota" -> new long[] {1, 10_000, cfg.uploadDailyQuota()};
+            case "max_threads_per_day" -> new long[] {1, 1_000, cfg.maxThreadsPerDay()};
             default -> null;
         };
     }
 
-    /** The effective integer value of one key. upload_orphan_days: 7..=365, env seed UPLOAD_ORPHAN_DAYS, default 30. */
+    /**
+     * The effective integer value of one key: the booking-flow integers, upload_orphan_days 7..=365 (env
+     * UPLOAD_ORPHAN_DAYS), upload_daily_quota 1..=10000 (env UPLOAD_DAILY_QUOTA), max_threads_per_day 1..=1000 (env
+     * MAX_CHAT_THREADS_PER_DAY).
+     */
     public static long getInt(JdbcClient db, Config cfg, String key) {
-        long[] spec = intSpec(cfg, key);
-        if (spec != null) {
-            Object stored = stored(db, key);
-            if (stored != null) {
-                if (stored instanceof Long n && n >= spec[0] && n <= spec[1]) return n;
-                LOG.warn("stored setting fails the registry; using the fallback key={}", key);
-            }
-            return spec[2];
-        }
-        if (!key.equals("upload_orphan_days")) throw ApiError.internal("unknown setting " + key, null);
+        long[] bounds = intSpec(cfg, key);
+        if (bounds == null) throw ApiError.internal("unknown setting " + key, null);
         Object stored = stored(db, key);
         if (stored != null) {
-            if (stored instanceof Long n && n >= ORPHAN_DAYS_MIN && n <= ORPHAN_DAYS_MAX) return n;
+            if (stored instanceof Long n && n >= bounds[0] && n <= bounds[1]) return n;
             LOG.warn("stored setting fails the registry; using the fallback key={}", key);
         }
-        return cfg.uploadOrphanDays();
+        return bounds[2];
     }
 
     public static String getText(JdbcClient db, String key) {

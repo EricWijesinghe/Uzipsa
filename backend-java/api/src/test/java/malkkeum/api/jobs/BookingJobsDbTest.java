@@ -14,6 +14,11 @@ import java.util.concurrent.CompletableFuture;
 import malkkeum.api.TestDb;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Sql;
+import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.Push;
+import malkkeum.api.integrations.Sms;
+import malkkeum.api.integrations.SmsOutbox;
+import malkkeum.api.realtime.Hub;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.routes.WaitlistOffers;
 import org.junit.jupiter.api.BeforeAll;
@@ -59,6 +64,13 @@ class BookingJobsDbTest {
         db.sql("DELETE FROM settings WHERE key = 'reg.consult_first'").update();
     }
 
+    /** The real notifier in dev mode; live events stay in this process (no publisher started). */
+    private static Notify notifier() {
+        Providers p = new Providers(db, cfg);
+        SmsOutbox texts = new SmsOutbox(p, cfg, db, new Sms(p, cfg, db));
+        return new Notify(db, new Hub(db, cfg), new Push(p, db), texts, p);
+    }
+
     static LocalDate todayKst() { return LocalDate.now(ZoneId.of("Asia/Seoul")); }
 
     private static UUID user() {
@@ -78,7 +90,7 @@ class BookingJobsDbTest {
 
     @Test
     void twoNoShowScansInParallelOpenOneCasePerBooking() {
-        Noshow noshow = new Noshow(db, t.tx(), cfg, new Notify(db));
+        Noshow noshow = new Noshow(db, t.tx(), cfg, notifier());
         UUID c = user();
         UUID[] late = new UUID[2];
         for (int i = 0; i < 2; i++) {
@@ -104,7 +116,7 @@ class BookingJobsDbTest {
 
     @Test
     void aLapsedWaitlistOfferExpiresAndTheSeatGoesToTheNextWaiter() {
-        WaitlistOffers w = new WaitlistOffers(db, t.tx(), cfg, new Notify(db));
+        WaitlistOffers w = new WaitlistOffers(db, t.tx(), cfg, notifier());
         // Consult-first (the default) promises no seat; the waitlist runs with it off.
         db.sql("INSERT INTO settings (key, value) VALUES ('reg.consult_first', 'false'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value").update();
         LocalDate visit = todayKst().plusDays(10);

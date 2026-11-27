@@ -75,12 +75,12 @@ public class StaffSmsRoutes {
 
     /** {@code #[serde(deny_unknown_fields)]}: an unknown field is 422 (Body.denyUnknown). */
     @JsonNaming(SnakeCaseStrategy.class)
-    record InviteInput(@Req String email, @Req String name, @Req String phone, @Req String role, Channel channel) {
+    record InviteInput(@Req String email, @Req String name, @Req String phone, @Req String role, @Body.Default Channel channel) {
         Channel ch() { return channel == null ? Channel.SMS : channel; }
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record ResetInput(Channel channel, String phone) {
+    record ResetInput(@Body.Default Channel channel, @Body.Default String phone) {
         Channel ch() { return channel == null ? Channel.SMS : channel; }
     }
 

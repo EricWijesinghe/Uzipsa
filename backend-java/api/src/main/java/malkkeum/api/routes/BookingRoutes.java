@@ -18,7 +18,7 @@ import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingCore.BookingBody;
 import malkkeum.api.routes.BookingCore.Prepared;
 import malkkeum.api.security.Auth;
@@ -64,10 +64,12 @@ public class BookingRoutes {
     private final Config cfg;
     private final Guard guard;
     private final Notify notify;
+    private final ChatRoutes chat;
     private final Consult consult;
     private final Bookings bookings;
 
-    public BookingRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Notify notify, Consult consult, Bookings bookings) {
+    public BookingRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Notify notify, Consult consult, Bookings bookings, ChatRoutes chat) {
+        this.chat = chat;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -304,14 +306,14 @@ public class BookingRoutes {
         }
         // A pending request has not moved the visit: the chat says so only once the pro confirms.
         if (b.threadId() != null && b.proId() == null) {
-            Util.bestEffort("chat", () -> ChatCore.postSystem(db, cfg, notify, b.threadId(), "rescheduled",
+            Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "rescheduled",
                     Json.obj("visit_date", r.visitDate().toString(), "start_hour", (long) r.startHour())));
         }
         return row(id);
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record ReviewInput(@Req short rating, @Req String body, @JsonDeserialize(using = Serde.DefaultList.class) List<String> photos) {
+    record ReviewInput(@Req short rating, @Req String body, @Body.Default @JsonDeserialize(using = Serde.DefaultList.class) List<String> photos) {
         ReviewInput { photos = photos == null ? List.of() : photos; }
     }
 

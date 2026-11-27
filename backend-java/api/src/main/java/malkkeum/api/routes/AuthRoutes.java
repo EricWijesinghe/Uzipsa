@@ -91,11 +91,11 @@ public class AuthRoutes {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record OtpRequest(@Req String phone, String locale) {}
+    record OtpRequest(@Req String phone, @Body.Default String locale) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record VerifyRequest(@Req String phone, @Req String code, @Req Audience audience, JsonNode attribution,
-            @JsonDeserialize(using = Serde.DefaultList.class) List<Consents.ConsentChange> consents) {}
+    record VerifyRequest(@Req String phone, @Req String code, @Req Audience audience, @Body.Default JsonNode attribution,
+            @Body.Default @JsonDeserialize(using = Serde.DefaultList.class) List<Consents.ConsentChange> consents) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     record RefreshRequest(@Req String refreshToken) {}

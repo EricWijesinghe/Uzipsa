@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Body;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Paging;
@@ -145,7 +146,7 @@ public class MeRoutes {
 
     @JsonNaming(SnakeCaseStrategy.class)
     record AddressInput(@Req String kind, @Req String label, @Req String roadAddress, @Req String detail, @Req String districtCode, @Req short sizePyeong,
-            JsonNode household) {
+            @Body.Default JsonNode household) {
         AddressInput {
             if (household != null && household.isNull()) household = null;
         }

@@ -127,3 +127,28 @@ tests/jobs.rs (parallel no-show scans) as contract suites (ConsultFlowTest, Book
 BookingParityTest) and DB tests (BookingJobsDbTest, AppleEventTest). Runs (Rust: debug build of 10332940; Java: this tree,
 -PrustBackend=G:/Uzipsa/backend) on one database, DEV_MODE=1: the j5a suites green on Rust alone and on Java with Rust as
 reference (BookingParityTest: 21 reads byte-equal, 63 refusal cases equal); api and domain unit + DB tests green.
+Phase 5, slice j5b (chat, uploads/files, realtime hub, WebSocket, LISTEN/NOTIFY, notification and SMS outbox, i18n):
+G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master), clean tree; against the phase 4 base (G:/Uzipsa-2fa 762b53a4) only i18n.rs (the V1
+consultation wording) and providers.rs (PortOne gone) differ among the files below. Files: routes/chat.rs, routes/uploads.rs (upload, serve, owned,
+owned_by_team), util.rs::own_upload (+ FORMER_BASES from domains.rs::startup), image_meta.rs, realtime.rs (Hub, Wire,
+publish, listen_loop, relay, ws_handler, pump, LiveSession, Recipient, notify, the notification outbox and its job),
+realtime_heartbeat.rs, sms_outbox.rs (outbox pass, dead letter, owner alert), providers/fcm.rs + providers.rs (push,
+push_collect, send_customer_message, AlimTalk mapping), i18n.rs, privacy.rs (marketing_allowed, overseas_allowed,
+is_marketing), marketing.rs (quiet_hours, ad_suppressed, next_send_time only: the campaign job is phase 6),
+brand.rs::brand_name_for, settings_registry.rs (upload_daily_quota, max_threads_per_day), integrations.rs (the FCM
+service account kept parsed). Jobs in Java now: settings_refresh, retention, notify_outbox and the realtime listener.
+core/Body: the sequence form of a struct body needs every field, an Option one too, except a #[serde(default)] one
+(@Body.Default, now on the auth and staff-SMS records' serde-default fields), as serde-derived visit_seq reads it;
+`["x"]` for chat's OpenThread is 422 on Rust, it was 200 here. The socket subscribes to the hub before the upgrade
+answer (ws_handler takes hub.subscribe() before on_upgrade), so an event sent right after 101 is not lost.
+Runs (Rust: debug build of G:/Uzipsa 10332940; Java: this tree; one scratch database, DEV_MODE=1, shared JWT_SECRET,
+DATA_KEY and UPLOAD_DIR): api unit + DB tests green (ports of the chat.rs, uploads.rs, image_meta.rs, sms_outbox.rs,
+providers/fcm.rs, i18n.rs and realtime_heartbeat.rs tests, tests/text_outbox.rs, tests/platform.rs events across
+nodes and listener resync, tests/jobs.rs failing-insert outbox case; WsAppTest: an event right after 101 arrives,
+drain closes with 1012 "restarting"). Contract suites, each green against Java with Rust as reference and against Rust
+with Java as reference: RealtimeSocketTest (tests/realtime_ticket.rs socket upgrades, removed member, 401 envelope,
+live frames, 1008 "session ended" after the 60 s re-check), UploadsContractTest (tests/uploads.rs, quota),
+ChatContractTest (tests/hardening.rs chat paging, the handler rules), CrossServerRealtimeTest (Rust<->Java NOTIFY
+exchange both ways, inline and through realtime_events past 7000 bytes, no echo copies), ChatParityTest (reads, error
+answers, socket upgrade refusals and write answers diffed; stored rows and stripped files equal). The full contract
+suite against Java alone: green. AuthParityTest against master differs only on two-factor routes (master still has them).

@@ -67,8 +67,8 @@ public class SocialRoutes {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record SocialLogin(@Req String provider, @Req String token, String nonce, String authorizationCode, @Req AuthRoutes.Audience audience,
-            JsonNode attribution, @JsonDeserialize(using = Serde.DefaultList.class) List<Consents.ConsentChange> consents) {}
+    record SocialLogin(@Req String provider, @Req String token, @Body.Default String nonce, @Body.Default String authorizationCode, @Req AuthRoutes.Audience audience,
+            @Body.Default JsonNode attribution, @Body.Default @JsonDeserialize(using = Serde.DefaultList.class) List<Consents.ConsentChange> consents) {}
 
     @PostMapping("/v1/auth/social")
     public ResponseEntity<byte[]> socialLogin(HttpServletRequest req) {

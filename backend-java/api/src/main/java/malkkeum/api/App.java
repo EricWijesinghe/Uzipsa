@@ -69,6 +69,10 @@ public class App {
     @Bean
     TomcatContextCustomizer exposeCoyoteResponse() { return context -> context.getPipeline().addValve(new CharsetSpacing.Expose()); }
 
+    /** The JSR-356 container /v1/ws upgrades into (realtime.WsRoutes); embedded Tomcat does not scan for it. */
+    @Bean
+    TomcatContextCustomizer websocketContainer() { return context -> context.addApplicationListener(org.apache.tomcat.websocket.server.WsContextListener.class.getName()); }
+
     @Bean
     FilterRegistrationBean<RequestId> requestIdFilter() { return filter(new RequestId(), ORDER_REQUEST_ID); }
 

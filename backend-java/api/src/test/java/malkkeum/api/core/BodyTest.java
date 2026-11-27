@@ -26,7 +26,7 @@ class BodyTest {
     @JsonNaming(SnakeCaseStrategy.class)
     record Input(@Req String refreshToken, String note, Channel channel, JsonNode extra, List<Item> items) {}
 
-    record Defaults(Channel channel, String phone) {}
+    record Defaults(@Body.Default Channel channel, @Body.Default String phone) {}
 
     private static int status(Class<?> type, byte[] body) {
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/x");
@@ -81,7 +81,8 @@ class BodyTest {
 
     @Test
     void anArrayFillsTheFieldsInOrder() {
-        assertEquals(200, input("[\"t\"]"));
+        assertEquals(422, input("[\"t\"]"), "an Option field is no serde default: visit_seq wants every element");
+        assertEquals(200, input("[\"t\",null,\"sms\",null,null]"));
         assertEquals(200, input("[\"t\",\"n\",\"copy\",{\"a\":1},[{\"kind\":\"k\",\"on\":false}]]"));
         assertEquals(200, input("[\"t\",null,\"sms\",null,[[\"k\",true]]]"), "a nested struct as a sequence");
         assertEquals(422, input("[]"), "the required field is missing: invalid length");

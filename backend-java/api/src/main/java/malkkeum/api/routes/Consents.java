@@ -48,4 +48,19 @@ public final class Consents {
             Sql.on(tx, "INSERT INTO user_consents (user_id, kind, version, granted) VALUES ($1,$2,$3,$4)", user, c.kind(), c.version(), c.granted()).update();
         }
     }
+
+    /** Whether a marketing message may go to this customer now. rust: privacy.rs::marketing_allowed. */
+    public static boolean marketingAllowed(JdbcClient db, UUID user) { return effective(db, user, "marketing"); }
+
+    /** Whether this customer's data may go abroad now (Google FCM push). rust: privacy.rs::overseas_allowed. */
+    public static boolean overseasAllowed(JdbcClient db, UUID user) { return effective(db, user, "overseas_transfer"); }
+
+    /** The latest answer of the kind counts only if it granted the current policy version. rust: privacy.rs::{latest, effective}. */
+    private static boolean effective(JdbcClient db, UUID user, String kind) {
+        return Sql.on(db, "SELECT DISTINCT ON (kind) kind, version, granted, created_at FROM user_consents WHERE user_id = $1 ORDER BY kind, created_at DESC, id DESC", user)
+                .query((rs, n) -> rs.getString(1).equals(kind) && rs.getBoolean(3) && CONSENT_VERSION.equals(rs.getString(2))).list().contains(true);
+    }
+
+    /** Advertising kinds: `marketing` and `marketing.*`. rust: privacy.rs::is_marketing. */
+    public static boolean isMarketing(String kind) { return kind.equals("marketing") || kind.startsWith("marketing."); }
 }

@@ -23,6 +23,11 @@ account routes, the owner password reset by server code (`/v1/auth/staff/owner-r
 invites and SMS-code resets, staff accounts in the console, first-owner setup, refresh rotation with reuse detection,
 sessions, sign-out, and the socket ticket. Uzipsa has no two-factor authentication: no TOTP, recovery codes, MFA routes,
 `X-Owner-Totp` or server approval code (those routes 404, as on the Rust server).
+Phase 5, chat and live events (`api/.../realtime`, `routes/ChatRoutes`, `routes/UploadRoutes`, `uploads/ImageMeta`,
+`integrations/Push`, `integrations/SmsOutbox`, `i18n`): consultation chat, photo uploads (EXIF/GPS stripped) served
+only by signed links, the `/v1/ws` socket (tickets, ping/reap, 1008 on an ended session, 1012 on drain), the cross-node
+bus on `LISTEN malkkeum_events` (Rust and Java nodes exchange events), the notification outbox with push and AlimTalk/SMS
+fallback, the text outbox, inbox translations.
 Phase 8 (`api/.../backup`, `api/.../keys`, `api/.../jobs`): the MKB1 offsite backup format (byte-compatible both ways),
 S3 transport with hand-written SigV4 and IMDSv2 role credentials, `api backup-upload|backup-fetch|backup-list|backup-seal|
 backup-open`, the MKK1 keys bundle with `api keys-open` and `/v1/admin/keys/*`, the job runner (one replica per pass via

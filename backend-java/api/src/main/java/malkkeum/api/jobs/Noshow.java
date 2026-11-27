@@ -9,7 +9,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingRow;
 import malkkeum.api.routes.Cases;
 import malkkeum.api.routes.Consult;

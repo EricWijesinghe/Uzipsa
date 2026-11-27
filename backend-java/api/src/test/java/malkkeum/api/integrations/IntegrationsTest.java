@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 /** Ports of the integrations.rs rules the public routes depend on (Toss offer, billing, section presence). */
 class IntegrationsTest {
     private static final Integrations EMPTY = new Integrations(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
-            List.of(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty(), Optional.empty(), Optional.empty(), false);
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false);
     private static final String SEC = "a".repeat(64);
 
     @SuppressWarnings("unchecked")

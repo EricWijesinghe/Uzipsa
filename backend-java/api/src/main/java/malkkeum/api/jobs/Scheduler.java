@@ -18,9 +18,9 @@ import org.springframework.stereotype.Component;
  * (property {@code malkkeum.jobs=on}), so tests and one-off commands never run jobs. rust: lib.rs::serve (job spawns),
  * lib.rs::spawn_settings_refresh, lifecycle.rs::{next_tick, join_jobs}.
  *
- * Ported jobs: settings_refresh and retention. The other Rust jobs land with their modules (00-plan.md §11): reconciler,
- * payout_sync, points, subscription_engine (money, phase 7); noshow, waitlist, quality, quote_close, notify_outbox and
- * the realtime listener (phase 5); ops_alerts, marketing (phase 6); renewals (phase 7).
+ * Ported jobs: settings_refresh, retention, notify_outbox and the realtime listener. The other Rust jobs land with their
+ * modules (00-plan.md §11): reconciler, payout_sync, points, subscription_engine (money, phase 7); noshow, waitlist,
+ * quality, quote_close (phase 5); ops_alerts, marketing (phase 6); renewals (phase 7).
  */
 @Component
 @ConditionalOnProperty(name = "malkkeum.jobs", havingValue = "on")
@@ -34,15 +34,20 @@ public class Scheduler implements SmartLifecycle {
     private final Jobs jobs;
     private final Retention retention;
     private final BookingJobs booking;
+    private final malkkeum.api.realtime.Hub hub;
+    private final malkkeum.api.realtime.Notify notify;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
 
-    public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking) {
+    public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
+            malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
         this.booking = booking;
+        this.hub = hub;
+        this.notify = notify;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
@@ -90,6 +95,19 @@ public class Scheduler implements SmartLifecycle {
         });
         loop(Retention.JOB, Retention.EVERY_SECS, false, () -> jobs.run(Retention.JOB, retention::pass));
         booking.start(this::loop);
+        // Every replica runs it: rows are claimed with SKIP LOCKED and the next-attempt stamp is the lease (no leader lock).
+        loop("notify_outbox", malkkeum.api.realtime.Notify.OUTBOX_EVERY_SECS, false, () -> {
+            boolean ok;
+            try {
+                notify.outboxPass();
+                ok = true;
+            } catch (RuntimeException e) {
+                LOG.warn("notification outbox pass failed error={}", e.toString());
+                ok = false;
+            }
+            JobMetrics.jobPass("notify_outbox", ok);
+        });
+        hub.spawnListener();
         running = true;
     }
 

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Body;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
@@ -19,7 +20,7 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.Sql;
 import malkkeum.api.jobs.Noshow;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingMoney.Actor;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
@@ -95,7 +96,7 @@ public class Cases {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record NewCaseBody(@Req String kind, @Req String summary, @JsonDeserialize(using = Serde.DefaultList.class) List<String> photos) {
+    record NewCaseBody(@Req String kind, @Req String summary, @Body.Default @JsonDeserialize(using = Serde.DefaultList.class) List<String> photos) {
         NewCaseBody { photos = photos == null ? List.of() : photos; }
     }
 

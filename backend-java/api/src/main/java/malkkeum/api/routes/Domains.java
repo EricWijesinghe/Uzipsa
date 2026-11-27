@@ -178,6 +178,9 @@ public class Domains {
         return validDomain(h) ? h : null;
     }
 
+    /** Origins of the former domains, set once at start (rust: util.rs::FORMER_BASES): own_upload accepts links signed on them. */
+    public static volatile List<String> formerBases = List.of();
+
     /**
      * The read half of domains.rs::startup: the stored row as with_current (or after_rollback) leaves it once the
      * service sits on PUBLIC_BASE_URL's host, its aliases added to ALLOWED_ORIGINS as {@code https://<alias>}. CORS and
@@ -204,7 +207,7 @@ public class Domains {
             former.add(o);
             if (!origins.contains(o)) origins.add(o);
         }
-        Util.formerBases = List.copyOf(former);
+        formerBases = List.copyOf(former);
         return cfg.withAllowedOrigins(origins);
     }
 

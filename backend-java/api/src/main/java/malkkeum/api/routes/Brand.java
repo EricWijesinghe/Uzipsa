@@ -84,6 +84,18 @@ public class Brand {
         return Json.at(b, "brand_assets") instanceof Map<?, ?> m && m.values().stream().anyMatch(path::equals);
     }
 
+    /** rust: brand.rs::brand_name_for — the name for texts in `lang`; a failed lookup uses the default brand. */
+    public static String brandNameFor(JdbcClient db, String lang) {
+        Object b;
+        try {
+            b = Business.value(db);
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(Brand.class).warn("brand lookup failed; using default brand: {}", e.toString());
+            b = new java.util.TreeMap<String, Object>();
+        }
+        return nameFor(b, lang);
+    }
+
     /** rust: setup.rs::brand_name — the Korean name. */
     public static String brandName(JdbcClient db) { return nameFor(Business.value(db), "ko"); }
 

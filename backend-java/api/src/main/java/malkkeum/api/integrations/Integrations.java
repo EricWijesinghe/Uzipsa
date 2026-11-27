@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAdminKey, Optional<String> naverClientId,
         Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, Optional<Config.AppleSignIn> appleSignin,
-        Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, boolean fcm, Optional<S3Config> backup, Optional<String> jusoConfmKey,
+        Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, Optional<Map<String, Object>> fcm, Optional<S3Config> backup, Optional<String> jusoConfmKey,
         Optional<String> payoutMode, boolean payoutTossReady) {
     private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
     public static final String TOSS = "tosspayments";
@@ -67,7 +67,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
 
     public static Integrations fromConfig(Config c) {
         return new Integrations(c.kakaoAppId(), c.kakaoAdminKey(), Optional.empty(), Optional.empty(), c.googleClientIds(), c.appleClientIds(),
-                c.appleSignin(), Optional.empty(), c.solapi(), c.fcm().isPresent(),
+                c.appleSignin(), Optional.empty(), c.solapi(), c.fcm(),
                 c.instanceBackup().flatMap(b -> S3Config.instanceRole(b.bucket(), b.region())),
                 Optional.empty(), Optional.empty(), false);
     }
@@ -87,7 +87,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             case PORTONE -> false;
             case TOSS_PAYMENTS -> tossPayments.isPresent();
             case SOLAPI -> solapi.isPresent();
-            case PUSH -> fcm;
+            case PUSH -> fcm.isPresent();
             case KAKAO -> kakaoAppId.isPresent();
             case NAVER -> naverClientId.isPresent() && naverClientSecret.isPresent();
             case GOOGLE -> !googleClientIds.isEmpty();
@@ -176,7 +176,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         Optional<Config.AppleSignIn> appleKey = appleSignin;
         Optional<TossPayments> toss = tossPayments;
         Optional<Config.Solapi> sms = solapi;
-        boolean push = fcm;
+        Optional<Map<String, Object>> push = fcm;
         Optional<S3Config> s3 = backup;
         Optional<String> juso = jusoConfmKey;
         Optional<String> payout = payoutMode;
@@ -193,8 +193,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             }
             case TOSS_PAYMENTS -> toss = Optional.of(tossPayments(v));
             case PUSH -> {
-                serviceAccount(v);
-                push = true;
+                push = Optional.of(serviceAccount(v));
             }
             case BACKUP -> s3 = Optional.of(s3Config(v));
             case PAYOUT -> payout = Optional.of(payoutSettings(v, payoutTossReady));
@@ -346,7 +345,8 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     }
 
     /** The fields push needs from a Google service-account key (JSON text or object); unknown fields ignored. */
-    private static void serviceAccount(Map<String, Object> v) throws Invalid {
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> serviceAccount(Map<String, Object> v) throws Invalid {
         Object raw = v.get("service_account");
         Object parsed;
         if (raw instanceof String s) {
@@ -364,6 +364,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             if (!(Json.at(parsed, f) instanceof String)) throw new Invalid("invalid_service_account");
         }
         if (!(parsed instanceof Map<?, ?>) || !Json.str(parsed, "private_key").contains("PRIVATE KEY")) throw new Invalid("invalid_service_account");
+        return (Map<String, Object>) parsed;
     }
 
     private static S3Config s3Config(Map<String, Object> v) throws Invalid {

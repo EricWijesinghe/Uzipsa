@@ -29,4 +29,10 @@ public final class RustStr {
     public static boolean isAsciiDigit(char c) { return c >= '0' && c <= '9'; }
 
     public static boolean isAsciiAlphanumeric(char c) { return isAsciiDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+    /** {@code s.chars().take(n).collect::<String>()}: the first n code points. */
+    public static String takeChars(String s, int n) {
+        int count = s.codePointCount(0, s.length());
+        return count <= n ? s : s.substring(0, s.offsetByCodePoints(0, n));
+    }
 }

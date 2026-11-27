@@ -70,8 +70,7 @@ public class Sms {
         if (!providers.dev()) {
             Config.Solapi s = providers.integ().solapi().orElseThrow(() -> new SmsError("provider not configured: sms", true));
             try {
-                post(s, SerdeJson.write(Json.obj("message", Json.obj("to", phone, "from", s.sender(), "text", text,
-                        "type", text.codePointCount(0, text.length()) <= SMS_MAX_CHARS ? "SMS" : "LMS"))));
+                post(s, SerdeJson.write(Json.obj("message", smsMessage(s, phone, text))));
                 Ops.record(db, "solapi", null);
             } catch (SmsError e) {
                 Ops.record(db, "solapi", e.outcome());
@@ -80,6 +79,79 @@ public class Sms {
             return;
         }
         LOG.info("fake_sms sms sent phone={} text={}", phone, text);
+    }
+
+    /**
+     * Transactional message for an alert kind ({@link #alertKey}), in Korean. AlimTalk when a template and channel id
+     * are configured; SMS with the same text when there is no template, or when the AlimTalk call fails. Without Solapi
+     * nothing is sent (and nothing fails). Dev mode only logs. rust: providers.rs::send_customer_message.
+     */
+    public void sendCustomerMessage(String phone, String kind, String brand, String title, String body) {
+        Optional<Config.Solapi> solapi = providers.integ().solapi();
+        if (solapi.isEmpty()) return;
+        Config.Solapi s = solapi.get();
+        String text = title + "\n" + body;
+        Object templateId = s.templates().get(kind);
+        boolean hasTemplate = templateId instanceof String && s.pfId().isPresent();
+        if (providers.dev()) {
+            LOG.info("fake_alimtalk customer message sent phone={} kind={} text={} has_template={}", phone, kind, text, hasTemplate);
+            return;
+        }
+        try {
+            if (!hasTemplate) {
+                post(s, SerdeJson.write(Json.obj("message", smsMessage(s, phone, text))));
+            } else {
+                Map<String, Object> variables = Json.obj("#{brand}", brand, "#{title}", title, "#{body}", body);
+                try {
+                    post(s, SerdeJson.write(Json.obj("message", alimtalkMessage(s.pfId().get(), (String) templateId, phone, s.sender(), text, variables))));
+                } catch (SmsError e) {
+                    LOG.warn("alimtalk failed; sending sms kind={} error={}", kind, e.getMessage());
+                    post(s, SerdeJson.write(Json.obj("message", smsMessage(s, phone, text))));
+                }
+            }
+            Ops.record(db, "solapi", null);
+        } catch (SmsError e) {
+            Ops.record(db, "solapi", e.outcome());
+            throw e;
+        }
+    }
+
+    private static Map<String, Object> smsMessage(Config.Solapi s, String to, String text) {
+        return Json.obj("to", to, "from", s.sender(), "text", text, "type", text.codePointCount(0, text.length()) <= SMS_MAX_CHARS ? "SMS" : "LMS");
+    }
+
+    /**
+     * AlimTalk body. {@code disableSms: false} lets Solapi send {@code text} as an SMS when KakaoTalk can't deliver.
+     * {@code variables} keys carry the {@code #{..}} wrapper and must match the approved template exactly.
+     */
+    static Map<String, Object> alimtalkMessage(String pfId, String templateId, String to, String from, String fallbackText, Map<String, Object> variables) {
+        return Json.obj("to", to, "from", from, "text", fallbackText, "type", "ATA",
+                "kakaoOptions", Json.obj("pfId", pfId, "templateId", templateId, "variables", variables, "disableSms", false));
+    }
+
+    public static final String TPL_CONFIRMED = "booking.confirmed";
+    public static final String TPL_ASSIGNED = "partner.assigned";
+    public static final String TPL_ARRIVAL = "booking.arrival";
+    public static final String TPL_COMPLETED = "booking.completed";
+    public static final String TPL_RECEIPT = "payment.receipt";
+    public static final String TPL_CANCELLED = "booking.cancelled";
+
+    /**
+     * Notify kind + data -> transactional alert template key; empty means in-app and push only. Status codes follow
+     * domain BookingStatus (1 confirmed, 2 team assigned). rust: providers/sms.rs::alert_key.
+     */
+    public static Optional<String> alertKey(String kind, Object data) {
+        return switch (kind) {
+            case "booking.status" -> {
+                long n = Json.at(data, "status") instanceof Long l ? l : 0; // as_i64: other numbers are None
+                yield n == 1 ? Optional.of(TPL_CONFIRMED) : n == 2 ? Optional.of(TPL_ASSIGNED) : Optional.empty();
+            }
+            case "booking.completed" -> Optional.of(TPL_COMPLETED);
+            case "booking.arrival" -> Optional.of(TPL_ARRIVAL);
+            case "payment.receipt" -> Optional.of(TPL_RECEIPT);
+            case "booking.cancelled" -> Optional.of(TPL_CANCELLED);
+            default -> Optional.empty();
+        };
     }
 
     /** Runs {@code attempt} and, on failure, once more after a short pause. For OTP codes only: the user is waiting on the code. */

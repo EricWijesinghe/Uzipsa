@@ -7,7 +7,8 @@
 //                           auth suites (the Rust integration tests, ported); they WIPE the account tables before
 //                           each test, so point it only at a scratch database.
 //   CONTRACT_JWT_SECRET     the servers' JWT_SECRET (the auth suites mint tokens as the Rust tests do)
-//   CONTRACT_DATA_KEY       the servers' DATA_KEY as hex (the booking suites seal dev cards as the Rust tests do)
+//   CONTRACT_DATA_KEY       the servers\' DATA_KEY as hex (the booking suites seal dev cards; the uploads suite signs a file link)
+//   CONTRACT_UPLOAD_DIR     optional, the servers' UPLOAD_DIR when readable here (compares stored and served files)
 dependencies {
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.junit.jupiter)
@@ -20,7 +21,7 @@ dependencies {
 tasks.test {
     val base = System.getenv("CONTRACT_BASE_URL")
     onlyIf("CONTRACT_BASE_URL is set") { !base.isNullOrBlank() }
-    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN", "CONTRACT_DATABASE_URL", "CONTRACT_JWT_SECRET", "CONTRACT_DATA_KEY").forEach { k ->
+    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN", "CONTRACT_DATABASE_URL", "CONTRACT_JWT_SECRET", "CONTRACT_DATA_KEY", "CONTRACT_UPLOAD_DIR").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
     // The former-domain cases send their own Host header, which the JDK client refuses by default.

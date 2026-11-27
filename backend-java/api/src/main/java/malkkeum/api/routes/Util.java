@@ -28,7 +28,6 @@ public final class Util {
     static final List<String> NOTE_KEYS = List.of("entry", "parking", "other");
     private static final long U32_MAX = 0xFFFF_FFFFL;
     /** Origins of the former domains, set once at start (Domains.withFormerOrigins). rust: FORMER_BASES. */
-    static volatile List<String> formerBases = List.of();
 
     private Util() {}
 
@@ -107,7 +106,7 @@ public final class Util {
     }
 
     /** Stored paths for a list of upload URLs; null if any entry is not one of ours. */
-    public static List<String> ownUploads(String base, List<String> urls) { return ownUploads(base, formerBases, urls); }
+    public static List<String> ownUploads(String base, List<String> urls) { return ownUploads(base, Domains.formerBases, urls); }
 
     public static List<String> ownUploads(String base, List<String> former, List<String> urls) {
         List<String> out = new ArrayList<>(urls.size());
