@@ -97,6 +97,31 @@ fn code(b: &Value) -> &str {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn send_quote_without_a_slot_refuses_a_kept_visit_that_already_started(pool: PgPool) {
+    seed_catalog(&pool).await;
+    let app = app(pool.clone());
+    let c = customer(&app, &pool, "010-5400-0009").await;
+    let (id, estimate) = quote_booking(&app, &c, 12).await;
+    let desk = consultant(&pool).await;
+    // The kept slot is today: its visit has begun, so the payment window would already be closed.
+    sqlx::query("UPDATE bookings SET visit_date = $2 WHERE id = $1::uuid")
+        .bind(&id)
+        .bind(api::util::today_kst())
+        .execute(&pool)
+        .await
+        .expect("visit today");
+    let (st, b) = send_quote(&app, &desk, &id, json!({ "final_price": estimate })).await;
+    assert_ne!(st, StatusCode::OK, "{b}");
+    assert_eq!(code(&b), "date_out_of_range", "{b}");
+    let pay_due: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar("SELECT pay_due_at FROM bookings WHERE id = $1::uuid")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .expect("row");
+    assert_eq!(pay_due, None, "no payment window was set");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn quote_card_carries_the_booking_and_the_deposit_is_paid_once_then_refunded(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());

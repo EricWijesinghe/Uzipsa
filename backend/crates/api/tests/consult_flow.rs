@@ -1124,6 +1124,31 @@ async fn only_visits_paid_through_a_payment_request_complete_by_themselves(pool:
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_deposit_only_visit_is_not_completed_by_itself(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0034").await;
+    let full = paid_booking(&e, &c, weekday_in(7), None).await;
+    let deposit_only = paid_booking(&e, &c, weekday_in(7), None).await;
+    // A quote request that paid only its 10% deposit inside its 48h window, visit now past, balance unpaid.
+    sqlx::query("UPDATE bookings SET visit_date = $2, final_price = 45000, discount = 0, paid_amount = 4500, balance_paid = FALSE WHERE id = $1")
+        .bind(deposit_only)
+        .bind(api::util::today_kst() - Duration::days(1))
+        .execute(&e.pool)
+        .await
+        .expect("deposit only");
+    sqlx::query("UPDATE bookings SET visit_date = $2 WHERE id = $1")
+        .bind(full)
+        .bind(api::util::today_kst() - Duration::days(1))
+        .execute(&e.pool)
+        .await
+        .expect("full");
+    assert_eq!(consult::auto_complete_visits(&e.state).await.expect("pass"), 1, "only the paid-in-full visit");
+    assert_eq!(booking(&e, &c, full).await["status"], 3);
+    assert_eq!(booking(&e, &c, deposit_only).await["status"], 1, "the unpaid balance stays with staff");
+    assert!(!system_codes(&e.pool, deposit_only).await.iter().any(|c| c == "job_completed"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn any_hour_in_the_visit_hours_is_valid_and_seats_follow_slot_capacity(pool: PgPool) {
     let e = env(pool).await;
     let a = customer(&e.app, &e.pool, "010-7100-0034").await;
@@ -1141,6 +1166,29 @@ async fn any_hour_in_the_visit_hours_is_valid_and_seats_follow_slot_capacity(poo
     assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "slot_full"), "{r}");
 }
 
+/// Joins a waiting entry for `studio` at `visit`/`hour` straight in the table (the waitlist route is closed while
+/// consult-first is on).
+async fn wait_at(pool: &PgPool, user: Uuid, visit: NaiveDate, hour: i16) -> Uuid {
+    sqlx::query_scalar(
+        "INSERT INTO waitlist_entries (id, user_id, service_code, visit_date, start_hour, end_hour, body)
+         VALUES (gen_random_uuid(), $1, 'studio', $2, $3, $3 + 1, '{}'::jsonb) RETURNING id",
+    )
+    .bind(user)
+    .bind(visit)
+    .bind(hour)
+    .fetch_one(pool)
+    .await
+    .expect("entry")
+}
+
+async fn entry_status(pool: &PgPool, id: Uuid) -> String {
+    sqlx::query_scalar("SELECT status FROM waitlist_entries WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("status")
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_waitlist_is_closed_while_consult_first_is_on(pool: PgPool) {
     let e = env(pool).await;
@@ -1155,24 +1203,39 @@ async fn the_waitlist_is_closed_while_consult_first_is_on(pool: PgPool) {
     )
     .await;
     assert_eq!((st, code(&r)), (StatusCode::BAD_REQUEST, "consultation_required"), "{r}");
-    // A seat freed in a slot someone already waits for (joined before the switch) is not offered.
-    sqlx::query(
-        "INSERT INTO waitlist_entries (id, user_id, service_code, visit_date, start_hour, end_hour, body)
-         VALUES (gen_random_uuid(), $1, 'studio', $2, 9, 10, '{}'::jsonb)",
-    )
-    .bind(c.user)
-    .bind(visit)
-    .execute(&e.pool)
-    .await
-    .expect("entry");
+    // A seat freed at 9 is offered to a waiter for 9 only; a waiter for 10 keeps waiting.
+    let at_nine = wait_at(&e.pool, c.user, visit, 9).await;
+    let at_ten = wait_at(&e.pool, c.user, visit, 10).await;
     let id = paid_booking(&e, &c, visit, None).await;
     let (st, r) = call(&e.app, "POST", &format!("/v1/bookings/{id}/cancel"), Some(c.token.as_str()), Some(json!({}))).await;
     assert_eq!(st, StatusCode::OK, "{r}");
-    let offered: i64 = sqlx::query_scalar("SELECT count(*) FROM waitlist_entries WHERE status = 'offered'")
-        .fetch_one(&e.pool)
-        .await
-        .expect("count");
-    assert_eq!(offered, 0);
+    assert_eq!(entry_status(&e.pool, at_nine).await, "waiting", "no offer while consult-first is on");
+    assert_eq!(entry_status(&e.pool, at_ten).await, "waiting");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_freed_seat_is_offered_to_the_waiter_for_its_slot_when_consult_first_is_off(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0037").await;
+    let visit = weekday_in(7);
+    let (st, r) = call(
+        &e.app,
+        "PUT",
+        "/v1/admin/settings/business",
+        Some(e.admin.as_str()),
+        Some(json!({ "values": { "consult_first": false } })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{r}");
+    let at_nine = wait_at(&e.pool, c.user, visit, 9).await;
+    let at_ten = wait_at(&e.pool, c.user, visit, 10).await;
+    let (st, b) = request(&e, &c, visit).await;
+    assert_eq!(st, StatusCode::OK, "direct booking: {b}");
+    let id: Uuid = b["id"].as_str().expect("id").parse().expect("uuid");
+    let (st, r) = call(&e.app, "POST", &format!("/v1/bookings/{id}/cancel"), Some(c.token.as_str()), Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK, "{r}");
+    assert_eq!(entry_status(&e.pool, at_nine).await, "offered", "the waiter for the freed slot gets the offer");
+    assert_eq!(entry_status(&e.pool, at_ten).await, "waiting", "another slot's waiter does not");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -196,8 +196,9 @@ pub(crate) async fn request_slot(s: &AppState, b: &BookingRow, date: Option<Naiv
         ),
         _ => return Err(ApiError::BadRequest("invalid_slot")),
     };
+    // Always: a window that already started (a kept slot whose visit has begun) cannot take a payment.
+    check_date(today_kst(), date)?;
     if consult_first || given {
-        check_date(today_kst(), date)?;
         let start = settings_registry::get(&s.db, &s.config, "visit_hour_start").await?;
         let end = settings_registry::get(&s.db, &s.config, "visit_hour_end").await?;
         if !(start..=end).contains(&i64::from(hour)) {
@@ -372,12 +373,14 @@ pub async fn close_stale_requests(s: &AppState) -> ApiResult<usize> {
 /// Paid visits with no partner on them, from the day after the visit date: completed (owner setting
 /// `auto_complete_visits`). A visit that did not happen must be cancelled before then. A partner's job completes
 /// through the partner app (photos and settlement) and is left alone. Only bookings paid through a payment request
-/// (`pay_due_at` set) qualify: older bookings, some with a balance still to collect, stay with staff.
+/// (`pay_due_at` set) and paid in full qualify: older bookings, and a deposit-only payment, stay with staff.
 pub async fn auto_complete_visits(s: &AppState) -> ApiResult<usize> {
     if !settings_registry::get_flag(&s.db, &s.config, "auto_complete_visits").await? {
         return Ok(0);
     }
-    let due = format!("status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < {KST_TODAY}");
+    let due = format!(
+        "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < {KST_TODAY} AND (balance_paid OR paid_amount + discount >= final_price)"
+    );
     let ids: Vec<Uuid> = sqlx::query_scalar(&format!("SELECT id FROM bookings WHERE {due} ORDER BY visit_date LIMIT $1"))
         .bind(BATCH)
         .fetch_all(&s.db)
