@@ -73,7 +73,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for code, texts in extras.items():
         arb = {"@@locale": code, **{k: texts[k] for k in table}}
-        (OUT / f"app_{code}.arb").write_text(json.dumps(arb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (OUT / f"app_{code}.arb").write_text(json.dumps(arb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     for i, lang in enumerate(LANGS):
         arb = {"@@locale": lang}
         for key, row in table.items():
@@ -81,7 +81,7 @@ def main():
             names = PLACEHOLDER.findall(row[0])
             if lang == "ko" and names:
                 arb[f"@{key}"] = {"placeholders": {n: {"type": "String"} for n in dict.fromkeys(names)}}
-        (OUT / f"app_{lang}.arb").write_text(json.dumps(arb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (OUT / f"app_{lang}.arb").write_text(json.dumps(arb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {len(LANGS) + len(extras)} ARB files, {len(table)} keys each")
 
 
