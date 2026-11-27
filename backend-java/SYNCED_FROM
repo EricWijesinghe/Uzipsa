@@ -273,3 +273,18 @@ Runs (Rust: debug build of G:/Uzipsa 10332940; Java: this tree): api tests of th
 WebhooksRefundsTossAppTest: ports of tests/checkout_recon.rs, payment_integrity.rs, toss_payments.rs, webhooks.rs,
 payments.rs, payments_e2e.rs, idempotency_scope.rs, the money parts of consult_flow.rs, gateways.rs and cancel_refund.rs,
 against a fake Toss API). Contract: MoneyParityTest (10 scenarios) on one database with both servers in DEV_MODE, no diffs.
+Phase 7 slice j7b (subscriptions, saved cards, points, renewals): G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master, Uzipsa
+edition: no AI, Toss only, no PortOne), clean tree. Files: routes/subscriptions.rs (customer, partner, admin, policy,
+metrics), routes/subscription_engine.rs (plan, charge, retry, pause, missed, open-charge settlement, refund of a charge
+whose booking failed, retired-gateway rows) + booking_core.rs (the engine's booking shape only), points.rs (policy,
+ledger, quote/spend/reverse_spend, on_completed cashback, expire_lapsed, the hourly points job, admin adjust with
+reg.points_adjust_max), routes/renewals.rs + renewals.rs (job, thresholds, keys test), routes/me.rs (billing_setup,
+list/register/delete payment methods), billing_keys.rs::seal_stored + privacy.rs::revoke_billing_key,
+providers.rs (ProviderError, SavedCard, dispatch) + providers/toss_payments.rs (billing issue, charge, delete, order lookup, cancel), the util.rs refund queue the engine uses
+(no dev failure injection), realtime.rs notify (inbox rows and outbox, no hub). Integrations TossPayments now keeps the billing MID key pair.
+Runs (Rust: api built from G:/Uzipsa-2fa at 10332940 with the staged 2FA removal, none of whose files are in this slice):
+api + domain unit and DB tests green (api 291 incl. the ports of tests/subscriptions.rs engine cases, tests/points.rs,
+tests/renewals.rs, tests/me_billing.rs and the saved-card cases of tests/toss_payments.rs against a Toss stand-in).
+Contract suite on one fresh database (DEV_MODE=1): SubscriptionsContractTest, MoneyRoutesContractTest green on Java and on
+Rust alone; MoneyParityTest (Java vs Rust response by response) green. ParityTest differs on GET /v1/config,
+/v1/receipt-options and seller-info uses_portone: phase 3 surface vs the newer Rust edition, not in this slice.

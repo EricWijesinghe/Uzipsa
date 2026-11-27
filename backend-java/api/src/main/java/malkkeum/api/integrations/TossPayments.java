@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  */
 // shortcut: billing key issue/delete, reads_order and the setup-wizard check are not here (saved cards and the setup
 // wizard are other slices of the port); add them beside these calls when those land.
-public final class TossPayments {
+public class TossPayments {
     private static final Logger LOG = LoggerFactory.getLogger(TossPayments.class);
     /** rust: providers/payout.rs::TOSS_API. */
     public static final String TOSS_API = "https://api.tosspayments.com";
@@ -41,6 +41,7 @@ public final class TossPayments {
     static final int TX_PAGE = 5000;
     static final int TX_MAX_PAGES = 20;
     static final int KEY_MAX = 200;
+    static final int AUTH_KEY_MAX = 300;
     /** The refusal code for a cancel whose balance moved since our books were written. Retrying cannot succeed. */
     public static final String BALANCE_MOVED = "cancellable_amount_changed";
     private static final List<String> ALREADY_DONE = List.of("ALREADY_PROCESSED_PAYMENT", "ALREADY_COMPLETED_PAYMENT", "DUPLICATED_REQUEST",
@@ -56,8 +57,14 @@ public final class TossPayments {
     private final Providers providers;
     private final HttpClient http;
 
-    TossPayments(Providers providers) {
+    /** The Toss API base; null follows {@link Providers#tossBase()} (tests point it at a fake). */
+    private final String base;
+
+    TossPayments(Providers providers) { this(providers, null); }
+
+    public TossPayments(Providers providers, String base) {
         this.providers = providers;
+        this.base = base;
         this.http = HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build();
     }
 
@@ -76,7 +83,8 @@ public final class TossPayments {
     private String secret(Mid mid) {
         Integrations.TossPayments t = providers.integ().tossPayments().orElseThrow(() -> ProviderError.notConfigured(Integrations.TOSS));
         if (mid == Mid.WINDOW) return t.secretKey();
-        return t.billingSecretKey().orElseThrow(() -> ProviderError.notConfigured(Integrations.TOSS));
+        if (t.billingSecretKey() == null) throw ProviderError.notConfigured(Integrations.TOSS);
+        return t.billingSecretKey();
     }
 
     /** An opaque Toss key as it may be sent: visible ASCII, no whitespace, 1..=max characters (bytes). */
@@ -101,7 +109,7 @@ public final class TossPayments {
         return sb.toString();
     }
 
-    private String url(String... segments) { return urlOn(providers.tossBase(), segments); }
+    String url(String... segments) { return urlOn(base != null ? base : providers.tossBase(), segments); }
 
     /** The error code of a v1 body {@code {code, message}}, or of a v2 body {@code {error: {code}}}. */
     static String errorCode(Object body) {
@@ -229,7 +237,8 @@ public final class TossPayments {
             }
             return new Answer(resp.statusCode(), body);
         } catch (IOException e) {
-            throw ProviderError.upstream(e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
+            // Without the message: it can carry the URL, and Toss puts the billingKey in the path.
+            throw ProviderError.upstream(e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw ProviderError.upstream("interrupted");
@@ -342,6 +351,32 @@ public final class TossPayments {
         String code = errorCode(a.body());
         if (code.equals("DUPLICATED_ORDER_ID") || code.equals("ALREADY_PROCESSED_PAYMENT")) throw ProviderError.upstream("charge_already_paid");
         throw classify(a.status(), a.body());
+    }
+
+    /** {@code POST /v1/billing/authorizations/issue} on the billing MID; the key must come back bound to our customerKey. */
+    public String issueBillingKey(String authKey, String customerKey) {
+        if (!validKey(authKey, AUTH_KEY_MAX)) throw ProviderError.declined("invalid_billing_key");
+        Answer a = call(post(url("v1", "billing", "authorizations", "issue"), secret(Mid.BILLING), Json.obj("authKey", authKey, "customerKey", customerKey),
+                HTTP_TIMEOUT));
+        if (!a.success()) throw classify(a.status(), a.body());
+        if (!customerKey.equals(Json.str(a.body(), "customerKey"))) throw ProviderError.declined("billing_key_not_bound");
+        String key = Json.str(a.body(), "billingKey");
+        if (key == null || !validKey(key, KEY_MAX)) throw ProviderError.upstream("issue without billingKey");
+        return key;
+    }
+
+    /** {@code DELETE /v1/billing/{billingKey}} on the billing MID. 404 is done (warned); anything unclear fails closed. */
+    public void deleteBillingKey(String billingKey) {
+        if (billingKey == null || !validKey(billingKey, KEY_MAX)) throw ProviderError.upstream("unreadable billing key");
+        Answer a = call(HttpRequest.newBuilder(URI.create(url("v1", "billing", billingKey))).timeout(HTTP_TIMEOUT)
+                .header("authorization", auth(secret(Mid.BILLING))).DELETE());
+        if (a.success()) return;
+        if (a.status() == 404) {
+            LOG.warn("billing key not found at Toss Payments on delete; treating as deleted");
+            return;
+        }
+        if (a.status() == 401) throw ProviderError.notConfigured(Integrations.TOSS);
+        throw ProviderError.upstream("billing key not deleted: " + statusText(a.status()) + " " + errorCode(a.body()));
     }
 
     /** Every transaction in {@code [start, end]} (KST, {@code yyyy-MM-ddTHH:mm:ss}) on one MID, folded to one row per orderId. */
