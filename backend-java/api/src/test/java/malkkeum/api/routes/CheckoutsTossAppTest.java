@@ -379,13 +379,16 @@ class CheckoutsTossAppTest {
     @Test
     void aRefundWhoseAnswerWasLostIsRecordedAndAMovedBalanceIsRefused() {
         Providers p = app.providers();
-        toss.paid("order-landed", 10_000);
-        toss.set("order-landed", "balanceAmount", 7_000L);
-        toss.paid("order-moved", 10_000);
-        toss.set("order-moved", "balanceAmount", 5_000L);
-        p.refundChecked("tosspayments", "order-landed", 3_000, 10_000);
+        String run = UUID.randomUUID().toString().substring(0, 8);
+        String landed = "order-landed-" + run;
+        String moved = "order-moved-" + run;
+        toss.paid(landed, 10_000);
+        toss.set(landed, "balanceAmount", 7_000L);
+        toss.paid(moved, 10_000);
+        toss.set(moved, "balanceAmount", 5_000L);
+        p.refundChecked("tosspayments", landed, 3_000, 10_000);
         try {
-            p.refundChecked("tosspayments", "order-moved", 3_000, 10_000);
+            p.refundChecked("tosspayments", moved, 3_000, 10_000);
             throw new AssertionError("a moved balance must be refused");
         } catch (ProviderError e) {
             assertTrue(e.is(ProviderError.Kind.DECLINED) && e.detail().equals(TossPayments.BALANCE_MOVED), e.getMessage());
@@ -393,10 +396,10 @@ class CheckoutsTossAppTest {
         assertTrue(toss.callsOf("cancel").isEmpty(), "neither sent a second cancel");
 
         // Queued, the refusal parks the refund for staff instead of retrying.
-        UUID qid = Sql.on(app.db, "INSERT INTO refund_queue (provider, tx_id, amount, cancellable, next_at) VALUES ('tosspayments', 'order-moved', 3000, 10000, now()) RETURNING id")
+        UUID qid = Sql.on(app.db, "INSERT INTO refund_queue (provider, tx_id, amount, cancellable, next_at) VALUES ('tosspayments', $1, 3000, 10000, now()) RETURNING id", moved)
                 .query(UUID.class).single();
         Refunds refunds = app.bean(Refunds.class);
-        assertEquals(Refunds.Refund.PENDING, refunds.retryRefund(new Refunds.QueuedRefund(qid, "tosspayments", "order-moved", 3_000, 10_000, 0, null)));
+        assertEquals(Refunds.Refund.PENDING, refunds.retryRefund(new Refunds.QueuedRefund(qid, "tosspayments", moved, 3_000, 10_000, 0, null)));
         assertEquals(1L, app.count("SELECT count(*) FROM refund_queue WHERE id = $1 AND review_required", qid));
         assertTrue(app.count("SELECT count(*) FROM cases WHERE summary LIKE 'A refund was refused by the payment gateway%'") >= 1);
     }
@@ -532,6 +535,8 @@ class CheckoutsTossAppTest {
         toss.set("stale_failed" + run, "status", "ABORTED");
         Customer c = app.customer();
         Instant twoDays = Instant.now().minusSeconds(2 * 86_400);
+        // Rows earlier runs left on this scratch database are not this sweep's subject.
+        app.db.sql("UPDATE checkouts SET reconciled_at = now() WHERE reconciled_at IS NULL OR reconciled_at < now()").update();
         insertCheckout(c.id(), "stale_paid" + run, "pending", 9000, twoDays);
         insertCheckout(c.id(), "stale_failed" + run, "awaiting_deposit", 9000, twoDays);
         insertCheckout(c.id(), "ancient_paid" + run, "pending", 9000, Instant.now().minusSeconds(40 * 86_400));

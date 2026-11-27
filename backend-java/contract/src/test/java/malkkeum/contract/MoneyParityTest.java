@@ -331,6 +331,36 @@ class MoneyParityTest {
         });
     }
 
+    @Test
+    void sharedKeysAndSavedCardRequests() {
+        parity("shared keys and saved cards", (t, log) -> {
+            Customer a = customer();
+            Customer b = customer();
+            String uri = "/v1/checkouts/" + UUID.randomUUID() + "/confirm";
+            String key = "j7a-" + UUID.randomUUID();
+            log.res("a", keyed(t, uri, a.token(), Map.of("payment_id", "pay_missing"), key));
+            log.res("b, same key", keyed(t, uri, b.token(), Map.of("payment_id", "pay_missing"), key));
+            log.add("scopes", Common.rows("SELECT count(DISTINCT scope) FROM idempotency_keys WHERE key = $1", key));
+            // A request with a coupon: the card amount without it is a changed price; a started visit is expired.
+            UUID coupon = request(a.id(), 45_000, 5_000, 48, 9);
+            UUID started = request(a.id(), 45_000, 0, 48, 1);
+            Common.exec("UPDATE bookings SET visit_date = visit_date - 2 WHERE id = $1", started);
+            String card = UUID.randomUUID().toString();
+            for (UUID bk : List.of(coupon, started)) {
+                for (long due : new long[] {45_000, 40_000}) {
+                    Map<String, Object> body = new LinkedHashMap<>();
+                    body.put("payment_method_id", card);
+                    body.put("expected_deposit", due);
+                    body.put("expected_final_price", 45_000L);
+                    body.put("expected_quote_message_id", quote(bk));
+                    log.res((bk == coupon ? "coupon " : "started ") + due, post(t, "/v1/bookings/" + bk + "/deposit", a.token(), body));
+                }
+            }
+            rows(log, a.id(), coupon);
+            rows(log, a.id(), started);
+        });
+    }
+
     private static Common.Res keyed(Target t, String path, String token, Object body, String key) {
         Target.Response r = t.send("POST", path, Common.json(body), "content-type", "application/json", "authorization", "Bearer " + token,
                 "idempotency-key", key);
