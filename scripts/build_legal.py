@@ -19,7 +19,10 @@ OUT = pathlib.Path(ARGS[0] if ARGS else pathlib.Path(__file__).parent)
 EFFECTIVE = "2026년 11월 17일"
 # Revision history shown on the policy pages, newest first: (시행일, 내용, link to the archived previous text or "").
 # On every change: add a row, copy the old page to e.g. website/archive/terms-20261117.html and link it here.
-REVISIONS = [(EFFECTIVE, "제정", "")]
+REVISIONS = [
+    ("2026년 11월 27일", "국외 이전 항목 축소(AI 상담 삭제), 국외 이전 동의 선택으로 변경, 결제대행사 토스페이먼츠로 일원화", "archive/privacy-20261117.html"),
+    (EFFECTIVE, "제정", ""),
+]
 
 
 def revision_table():
@@ -264,8 +267,9 @@ def self_test():
     for field in ("uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
                   "upload_orphan_days", "privacy_email"):
         assert "seller-info?field=" + field + '"' in privacy, field
-    assert "Anthropic" not in privacy and "AI 상담" not in privacy, "this edition has no AI chat"
-    assert "PortOne" not in privacy and "본인인증" not in privacy, "this edition pays through Toss Payments only"
+    body = privacy.split("<h2>개정 이력</h2>")[0]  # the revision history names what was removed, so it is left out
+    assert "Anthropic" not in body and "AI 상담" not in body, "this edition has no AI chat"
+    assert "PortOne" not in body and "본인인증" not in body, "this edition pays through Toss Payments only"
 
 
 if __name__ == "__main__":
