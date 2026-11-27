@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAdminKey, Optional<String> naverClientId,
         Optional<String> naverClientSecret, List<String> googleClientIds, List<String> appleClientIds, Optional<Config.AppleSignIn> appleSignin,
         Optional<TossPayments> tossPayments, Optional<Config.Solapi> solapi, Optional<Map<String, Object>> fcm, Optional<S3Config> backup, Optional<String> jusoConfmKey,
-        Optional<String> payoutMode, boolean payoutTossReady) {
+        Optional<PayoutSettings> payout, boolean payoutTossReady) {
     private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
     public static final String TOSS = "tosspayments";
     static final String TOSS_ENV = "TOSS_PAYOUTS_ENABLED";
@@ -35,6 +35,14 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             "booking.arrival", "booking.completed", "payment.receipt", "booking.cancelled");
     private static final int BACKUP_RETENTION_MAX = 3650;
     private static final int SECURITY_KEY_BYTES = 32;
+
+    /**
+     * Partner payout provider: `manual` (the owner transfers and confirms) or `toss` (지급대행), with the Toss secret key
+     * (Basic auth) and the 보안 키 (64 hex chars, the JWE key) when set. rust: integrations.rs::PayoutSettings.
+     */
+    public record PayoutSettings(String mode, Optional<String> secretKey, Optional<String> securityKey) {
+        @Override public String toString() { return "PayoutSettings[mode=" + mode + "]"; }
+    }
 
     /** The Toss Payments card: window MID keys, the optional 자동결제 (billing) pair, 보안 키 and the 사용 switch. */
     public record TossPayments(String clientKey, String secretKey, String billingClientKey, String billingSecretKey, Optional<String> securityKey,
@@ -147,7 +155,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             case GOOGLE -> !googleClientIds.isEmpty();
             case APPLE -> !appleClientIds.isEmpty();
             case BACKUP -> backup.isPresent();
-            case PAYOUT -> payoutMode.isPresent();
+            case PAYOUT -> payout.isPresent();
             case JUSO -> jusoConfmKey.isPresent();
         };
     }
@@ -251,7 +259,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
 
     public Integrations withPayoutTossReady(boolean ready) {
         return new Integrations(kakaoAppId, kakaoAdminKey, naverClientId, naverClientSecret, googleClientIds, appleClientIds, appleSignin,
-                tossPayments, solapi, fcm, backup, jusoConfmKey, payoutMode, ready);
+                tossPayments, solapi, fcm, backup, jusoConfmKey, payout, ready);
     }
 
     /** This snapshot with one console section applied. rust: integrations.rs::apply. */
@@ -268,7 +276,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         Optional<Map<String, Object>> push = fcm;
         Optional<S3Config> s3 = backup;
         Optional<String> juso = jusoConfmKey;
-        Optional<String> payout = payoutMode;
+        Optional<PayoutSettings> payout = this.payout;
         switch (section) {
             case PORTONE -> { return this; } // not in the Uzipsa edition
             case SOLAPI -> {
@@ -518,18 +526,18 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         return !(ip.get().isLoopback() || java.util.Arrays.equals(o, new byte[16]) || (seg0 & 0xfe00) == 0xfc00 || (seg0 & 0xffc0) == 0xfe80);
     }
 
-    private static String payoutSettings(Map<String, Object> v, boolean tossReady) throws Invalid {
+    private static PayoutSettings payoutSettings(Map<String, Object> v, boolean tossReady) throws Invalid {
         String mode = text(v, "mode");
         if (!"manual".equals(mode) && !"toss".equals(mode)) throw new Invalid("invalid_mode");
+        String secret = text(v, "secret_key");
+        String security = text(v, "security_key");
         if (mode.equals("toss")) {
-            String secret = text(v, "secret_key");
-            String security = text(v, "security_key");
             if (secret == null || security == null) throw new Invalid("missing_field");
             if (connectedCode(secret) == null) throw new Invalid("invalid_secret_key");
             if (!securityKeyOk(security)) throw new Invalid("invalid_security_key");
             if (!tossReady) throw new Invalid("toss_unverified");
         }
-        return mode;
+        return new PayoutSettings(mode, Optional.ofNullable(secret), Optional.ofNullable(security));
     }
 
     // ------------------------------------------------------------------ console write path (setup wizard)

@@ -44,6 +44,7 @@ public class Scheduler implements SmartLifecycle {
     private final SubscriptionEngine subscriptionEngine;
     private final Renewals renewals;
     private final org.springframework.transaction.support.TransactionTemplate tx;
+    private final PayoutSync payoutSync;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
@@ -51,7 +52,8 @@ public class Scheduler implements SmartLifecycle {
     public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
             malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
             malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing,
-            SubscriptionEngine subscriptionEngine, Renewals renewals, org.springframework.transaction.support.TransactionTemplate tx) {
+            SubscriptionEngine subscriptionEngine, Renewals renewals, org.springframework.transaction.support.TransactionTemplate tx,
+            PayoutSync payoutSync) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
@@ -65,6 +67,7 @@ public class Scheduler implements SmartLifecycle {
         this.subscriptionEngine = subscriptionEngine;
         this.renewals = renewals;
         this.tx = tx;
+        this.payoutSync = payoutSync;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
@@ -146,6 +149,8 @@ public class Scheduler implements SmartLifecycle {
             }
             JobMetrics.jobPass(Renewals.JOB, ok);
         });
+        // Not leader-locked, as in Rust (payout_sync.rs::spawn); dev mode never starts it.
+        if (!providers.dev()) loop(PayoutSync.JOB, PayoutSync.SYNC_EVERY_SECS, false, payoutSync::scheduledPass);
         running = true;
     }
 

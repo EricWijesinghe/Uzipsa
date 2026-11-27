@@ -28,8 +28,9 @@ import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import tools.jackson.databind.annotation.JsonNaming;
 
 /**
- * What the apps may offer before sign-in: payment methods, receipt options, optional features.
- * rust: routes/payments.rs::enabled, routes/cash_receipts.rs::options, routes/address.rs::features.
+ * What the apps may offer before sign-in: payment methods and optional features.
+ * rust: routes/payments.rs::enabled, routes/address.rs::features. Toss issues cash receipts in its own window, so the
+ * Uzipsa server has no cash-receipt routes (GET /v1/receipt-options is a 404, as in Rust).
  * Uzipsa edition: Toss Payments is the only gateway, so a method is offered only while the Toss card is on (in dev
  * mode the fake answers every enabled method under the Toss code), and PortOne cash receipts are never offered.
  * Also the admin method switch: rust: payments.rs::{ensure_enabled, admin_list, admin_update}.
