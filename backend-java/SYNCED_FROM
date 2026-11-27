@@ -176,3 +176,20 @@ Runs (Rust: debug build of the G:/Uzipsa-2fa working tree, staged-diff SHA-256 p
   partner_quality rows (score, status, lift_pause, inputs) and quote states identical. The one warning notice is an inbox
   row on Rust and an outbox row on Java (realtime delivery belongs to the realtime slice). QualityJobDbTest pins the Rust
   rows. Unit + DB tests green (api 227, domain 230).
+Phase 5 integration (j5a, j5b, j5c on port, linear): reference G:/Uzipsa backend/ at
+103329404834525de2da2248461c69489ec30410 (master). Pieces ported twice kept once: realtime/Notify (j5b, the hub, inbox,
+push and outbox; j5a's and j5c's stand-ins removed, Notify.send added for live-only events), ChatRoutes (j5b; ChatCore
+and Chat removed, booking threads and system lines go through it, so partner lines also push to staff as on Rust),
+I18n (j5b), BookingRow (j5a; j5c's Bookings.BookingRow removed, its column readers kept in Bookings), BookingCore (j5a
+pricing + j5c completion), Util (j5a; upload checks delegate to Uploads.ownUpload/owned/ownedByTeam, which trim every
+leading /files/ as Rust does), Safety (union), ProSchedule (+ schedule_clash; routes/Schedule removed), PointsLedger
+(j5a; points/Points removed), growth.rs reward_in_own_tx and reward_on_paid_completion in GrowthRoutes (Rewards removed),
+quote_close once (PartnerJobsRoutes.closeStaleQuotes, run by BookingJobs), SettingsRegistry.flag = getFlag (consult_first
+from Config), Domains.formerBases only. @Body.Default added on the j5a/j5c records' #[serde(default)] fields. Also:
+GET /v1/me/feed (routes/feed.rs::my_feed, missed in phase 3), GET /v1/receipt-options and seller-info field uses_portone
+removed (404 as on Rust master). Quality warning is now an inbox row as on Rust (QualityJobDbTest pins it).
+Runs (Rust: debug build of 10332940; Java: this tree, -PrustBackend=G:/Uzipsa/backend; one scratch database, DEV_MODE=1):
+api + domain unit and DB tests green; full contract suite against Java with Rust as reference green except AuthParityTest
+and CrossServerAuthTest (master still has two-factor auth; this edition has none); the edited partner, cases, booking-rules
+and me suites also green against Rust alone. Route check (Rust router vs Java mappings): no Java route Rust lacks except
+POST /v1/auth/staff/step-up (no-2FA design); the Rust routes still missing belong to phases 6 and 7.

@@ -89,12 +89,6 @@ public class PaymentRoutes {
         return Http.json(200, out);
     }
 
-    /** Whether the app should offer receipt options. Carries no customer data, so it needs no login. */
-    @GetMapping("/v1/receipt-options")
-    public ResponseEntity<byte[]> receiptOptions() {
-        return Http.json(200, Map.of("cash_receipts", false));
-    }
-
     /** Optional features the apps switch on when the server can serve them. */
     @GetMapping("/v1/features")
     public ResponseEntity<byte[]> features() {

@@ -116,7 +116,8 @@ class BookingParityTest {
                 as(t, "GET", "/v1/me/coupons", null), as(t, "GET", "/v1/me/consents", null), as(t, "GET", "/v1/me/notifications", null),
                 as(t, "GET", "/v1/me/notifications?limit=1", null), as(t, "GET", "/v1/waitlist", null), as(desk, "GET", "/v1/admin/cases", null),
                 as(desk, "GET", "/v1/admin/cases?status=investigating", null), as(desk, "GET", "/v1/admin/cases/" + caseId, null),
-                as(null, "GET", "/v1/slots?date=" + Bk.weekdayIn(7), null)));
+                as(null, "GET", "/v1/slots?date=" + Bk.weekdayIn(7), null), as(t, "GET", "/v1/me/feed", null),
+                as(t, "GET", "/v1/me/feed?district=11680&draft=studio", null), as(t, "GET", "/v1/me/feed?district=bad%20code", null)));
         same(reads, List.of());
         same(List.of(as(t, "GET", "/v1/me/export", null)), List.of("exported_at"));
     }
@@ -136,6 +137,7 @@ class BookingParityTest {
         same(List.of(
                 // guards
                 as(null, "GET", "/v1/bookings", null), as("garbage", "GET", "/v1/me", null), as(pro[0], "GET", "/v1/me", null),
+                as(null, "GET", "/v1/me/feed", null), as(pro[0], "GET", "/v1/me/feed", null),
                 as(desk, "POST", "/v1/bookings", studio), as(t, "GET", "/v1/admin/cases", null), as(pro[0], "POST", "/v1/admin/bookings/" + id + "/send-quote", "{}"),
                 as(t, "POST", "/v1/partner/jobs/" + id + "/cases", "{\"kind\":\"damage\",\"summary\":\"x\"}"),
                 as(desk, "GET", "/v1/address/search?q=abc", null), as(null, "GET", "/v1/address/search?q=abc", null),

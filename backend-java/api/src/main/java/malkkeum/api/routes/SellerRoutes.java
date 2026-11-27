@@ -217,7 +217,6 @@ public class SellerRoutes {
     private String liveFragment(String field) {
         return switch (field) {
             case "cancel_policy", "upload_orphan_days", "legal_terms", "legal_privacy", "legal_location" -> fromDb(field);
-            case "uses_portone" -> used(Section.PORTONE);
             case "uses_toss" -> used(Section.TOSS_PAYMENTS);
             case "uses_solapi" -> used(Section.SOLAPI);
             case "uses_fcm" -> used(Section.PUSH);

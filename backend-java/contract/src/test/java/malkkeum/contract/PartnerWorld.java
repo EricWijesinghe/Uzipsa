@@ -61,6 +61,8 @@ final class PartnerWorld {
             }
             st.execute("DELETE FROM settings WHERE key IN ('welcome_offer', 'welcome_pack', 'referral_offer', 'points_policy', 'business', "
                     + "'reg.consult_first', 'reg.training_gate_enabled', 'reg.review_report_threshold', 'reg.quality_window_days', 'reg.quality_on_time_grace_min')");
+            // The Rust tests run with consult-first off (common::app); the console switch says so whatever CONSULT_FIRST is.
+            st.execute("INSERT INTO settings (key, value) VALUES ('reg.consult_first', 'false')");
             st.execute("UPDATE quality_settings SET warning_below = 75, pause_below = 60 WHERE id = 1");
             st.execute("SET session_replication_role = DEFAULT");
         } catch (SQLException e) {

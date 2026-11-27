@@ -81,13 +81,12 @@ class QualityJobDbTest {
                 pro(14) + "|76|ok|true|{\"checkins\": 1, \"complaints\": 1, \"rating_sum\": 1, \"rating_count\": 1, \"jobs_assigned\": 2, \"jobs_completed\": 1, \"checkins_on_time\": 0, \"cancellations_or_no_shows\": 1}",
                 pro(15) + "|89|ok|false|{\"checkins\": 0, \"complaints\": 0, \"rating_sum\": 0, \"rating_count\": 0, \"jobs_assigned\": 0, \"jobs_completed\": 0, \"checkins_on_time\": 0, \"cancellations_or_no_shows\": 0}"),
                 rows("SELECT pro_id || '|' || score || '|' || status || '|' || lift_pause || '|' || inputs::text FROM partner_quality ORDER BY pro_id"));
-        List<String> warned = List.of("pro|" + pro(12) + "|quality.warning|품질 점수가 낮아졌어요|품질 점수를 확인하고 개선해 주세요.|{\"score\": 68}");
-        assertEquals(warned, rows("SELECT owner_role || '|' || owner_id || '|' || kind || '|' || title || '|' || body || '|' || data::text FROM notification_outbox"));
+        // As on Rust: one inbox row (the outbox row is the push's, and goes once the push is done).
+        String warned = "pro|" + pro(12) + "|quality.warning|{\"body\": \"품질 점수를 확인하고 개선해 주세요.\", \"data\": {\"score\": 68}, \"title\": \"품질 점수가 낮아졌어요\"}";
+        assertEquals(List.of(warned), rows("SELECT owner_role || '|' || owner_id || '|' || kind || '|' || data::text FROM notifications"));
         // A second pass changes nothing and does not warn again (the partner is already in the band).
         assertEquals(5, Quality.recomputePass(db, cfg, notify, Instant.now()));
-        assertEquals(1, rows("SELECT id::text FROM notification_outbox").size());
-        // As on Rust, the notice is also an inbox row.
-        assertEquals(List.of("pro|quality.warning"), rows("SELECT owner_role || '|' || kind FROM notifications WHERE owner_id = '" + pro(12) + "' AND kind = 'quality.warning'"));
+        assertEquals(1, rows("SELECT id::text FROM notifications").size());
     }
 
     @Test

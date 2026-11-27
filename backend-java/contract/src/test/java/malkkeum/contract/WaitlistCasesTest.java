@@ -84,7 +84,7 @@ class WaitlistCasesTest {
         assertEquals(List.of(409, "booking_closed"), List.of(b.status(), b.code()), "not yet assigned");
         Common.exec("UPDATE bookings SET status = 2, pro_id = $1 WHERE id = $2", UUID.fromString(pro[1]), id);
         assertEquals(400, call(app, "POST", "/v1/bookings/" + id + "/cases", c.token(), Map.of("kind", "rude", "summary", "x")).status(), "unknown kind");
-        String photo = "http://127.0.0.1:28580/files/" + PHOTO_FILE;
+        String photo = "/files/" + PHOTO_FILE; // relative: own_upload takes it whatever PUBLIC_BASE_URL is
         assertEquals(400, call(app, "POST", "/v1/bookings/" + id + "/cases", c.token(), Map.of("kind", "damage", "summary", "x", "photos", List.of(photo))).status(),
                 "a photo the customer did not upload");
         assertEquals(404, call(app, "POST", "/v1/jobs/" + id + "/cases", pro[0], Map.of("kind", "damage", "summary", "x")).status());
