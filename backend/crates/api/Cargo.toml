@@ -18,7 +18,6 @@ base64 = "0.22"
 chrono.workspace = true
 futures-util = "0.3"
 hmac = "0.13"
-sha1 = "0.11"
 data-encoding = "2"
 hex = "0.4"
 jsonwebtoken = { version = "11.1", default-features = false, features = ["rust_crypto", "use_pem"] }

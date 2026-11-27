@@ -11,7 +11,7 @@ import 'package:test_support/test_support.dart';
 import 'support/console_host.dart';
 
 const _deletePath = '/admin/privacy/customers/c-1/delete';
-const _stepUpPath = '/auth/staff/mfa/step-up';
+const _stepUpPath = '/auth/staff/step-up';
 
 /// A button that runs one sensitive call through [withStepUp]. Errors that escape are recorded, not thrown.
 Widget _probe(List<Object> escaped) => Center(
@@ -32,21 +32,26 @@ Widget _probe(List<Object> escaped) => Center(
   ),
 );
 
+/// The delete answers stepup_required until a call carries the step-up token.
 FakeApi _fakeWithStepUpRequired(int Function() attempts) {
   return FakeApi()
-    ..on('POST', _deletePath, (_) {
-      return attempts() == 1
-          ? const ApiReply(403, {
+    ..on('POST', _deletePath, (call) {
+      attempts();
+      return call.headers['X-Step-Up'] == 'step-1'
+          ? const ApiReply(200, {'ok': true})
+          : const ApiReply(403, {
               'error': {'code': 'stepup_required'},
-            })
-          : const ApiReply(200, {'ok': true});
+            });
     })
-    ..reply('POST', _stepUpPath, {'ok': true, 'valid_minutes': 5});
+    ..reply('POST', _stepUpPath, {
+      'stepup_token': 'step-1',
+      'valid_minutes': 5,
+    });
 }
 
 void main() {
   testWidgets(
-    'a stepup_required answer asks for a code, then retries the action once',
+    'a stepup_required answer asks for the password, then retries with the token',
     (tester) async {
       setViewport(tester, tallPhoneSize);
       var attempts = 0;
@@ -56,13 +61,28 @@ void main() {
 
       await tester.tap(find.text('run'));
       await pumpUntilFound(tester, find.text(koT.cStepUpTitle));
-      await tester.enterText(find.byType(TextField), '123456');
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.obscureText, isTrue, reason: 'a password field');
+      await tester.enterText(find.byType(TextField), 'my-password-123');
       await tester.tap(find.text(koT.cStepUpConfirm));
       await settle(tester);
 
-      expect(fake.callsTo('POST', _stepUpPath).single.body, {'code': '123456'});
+      expect(fake.callsTo('POST', _stepUpPath).single.body, {
+        'password': 'my-password-123',
+      });
       expect(fake.callsTo('POST', _deletePath), hasLength(2));
+      expect(attempts, 2);
       expect(find.text(koT.cStepUpTitle), findsNothing);
+
+      // The token stays in memory for its minutes: the next sensitive call goes through without a prompt.
+      await tester.tap(find.text('run'));
+      await settle(tester);
+      expect(find.text(koT.cStepUpTitle), findsNothing);
+      expect(fake.callsTo('POST', _stepUpPath), hasLength(1));
+      expect(
+        fake.callsTo('POST', _deletePath).last.headers['X-Step-Up'],
+        'step-1',
+      );
       await unmount(tester);
     },
   );
@@ -88,4 +108,30 @@ void main() {
       await unmount(tester);
     },
   );
+
+  testWidgets('a wrong password keeps the prompt open with the reason', (
+    tester,
+  ) async {
+    setViewport(tester, tallPhoneSize);
+    final fake = FakeApi()
+      ..reply('POST', _deletePath, {
+        'error': {'code': 'stepup_required'},
+      }, status: 403)
+      ..reply('POST', _stepUpPath, {
+        'error': {'code': 'wrong_password'},
+      }, status: 400);
+    final env = await TestEnv.create(fake: fake, role: 'staff_admin');
+    await pumpConsoleScreen(tester, env, _probe([]));
+
+    await tester.tap(find.text('run'));
+    await pumpUntilFound(tester, find.text(koT.cStepUpTitle));
+    await tester.enterText(find.byType(TextField), 'not-it');
+    await tester.tap(find.text(koT.cStepUpConfirm));
+    await settle(tester);
+
+    expect(find.text(koT.cStepUpTitle), findsOneWidget);
+    expect(find.text(koT.err_wrong_password), findsOneWidget);
+    expect(fake.callsTo('POST', _deletePath), hasLength(1));
+    await unmount(tester);
+  });
 }

@@ -18,40 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_support/test_support.dart';
-import 'package:ui/ui.dart';
 
 import 'manual_fixtures.dart';
 import 'manual_support.dart';
-
-const _tokens = {
-  'access_token': 'a-1',
-  'refresh_token': 'r-1',
-  'role': 'staff_admin',
-  'subject': 'staff-1',
-};
-
-/// Signs in on the real sign-in screen with a sample owner email.
-Future<void> _signIn(WidgetTester tester, T t) async {
-  await tester.enterText(find.byType(TextField).at(0), 'owner@example.co.kr');
-  await tester.enterText(find.byType(TextField).at(1), 'sample-password-1');
-  await tester.tap(find.widgetWithText(PrimaryButton, t.cLogin));
-  await shotSettle(tester);
-}
-
-void _enrolApi(FakeApi f) => f
-  ..reply('POST', '/auth/staff/login', {
-    'mfa_enrol_required': true,
-    'mfa_token': 'mfa-1',
-  })
-  ..reply('POST', '/auth/staff/mfa/enrol', {
-    // Not a real key: the manual shows where the key appears, not a usable one.
-    'secret': 'XXXXXXXXXXXXXXXX',
-    'otpauth_uri': 'otpauth://totp/Dahae:owner%40example.co.kr?secret=XXXX',
-  })
-  ..reply('POST', '/auth/staff/mfa/enrol/confirm', {
-    ..._tokens,
-    'recovery_codes': [for (var i = 0; i < 8; i++) 'XXXX-XXXX-XXXX-XXXX'],
-  });
 
 /// One integration card on its own, the way the setup page lists it.
 Widget _card(TestEnv env, Json card) => cardHost(
@@ -113,34 +82,14 @@ final _shots = <ManualShot>[
     build: (env) => consoleScreen(env, const FirstRunScreen()),
   ),
   const ManualShot('console-login', build: consoleApp, signedIn: false),
-  const ManualShot(
-    'console-mfa-enrol',
-    build: consoleApp,
-    signedIn: false,
-    api: _enrolApi,
-    act: _signIn,
-  ),
   ManualShot(
-    'console-mfa-recovery-codes',
+    'console-owner-reset',
     build: consoleApp,
     signedIn: false,
-    api: _enrolApi,
     act: (tester, t) async {
-      await _signIn(tester, t);
-      await tester.enterText(find.byType(TextField).first, '123456');
-      await tester.tap(find.widgetWithText(PrimaryButton, t.cMfaConfirm));
+      await tester.tap(find.text(t.cOwnerResetLink));
       await shotSettle(tester);
     },
-  ),
-  ManualShot(
-    'console-mfa-signin',
-    build: consoleApp,
-    signedIn: false,
-    api: (f) => f.reply('POST', '/auth/staff/login', {
-      'mfa_required': true,
-      'mfa_token': 'mfa-1',
-    }),
-    act: _signIn,
   ),
   // 08 The console frame
   const ManualShot('console-menu-desktop', build: consoleApp),
@@ -180,8 +129,6 @@ final _shots = <ManualShot>[
     api: (f) => f.reply('GET', '/admin/me/account', {
       'is_owner': true,
       'owner_exists': true,
-      'two_factor_enrolled': true,
-      'recovery_confirmed': true,
       'alert_phone_masked': '010-****-5678',
       'active_sessions': 2,
     }),
@@ -195,16 +142,6 @@ final _shots = <ManualShot>[
   ),
   _cardShot('console-setup-card-guide-open', () => _fresh('solapi')),
   _cardShot('console-setup-card-locked', _lockedPayout, act: _expand),
-  _cardShot(
-    'console-setup-owner-code',
-    _lockedPayout,
-    act: (tester, t) async {
-      await _expand(tester, t);
-      await scrollTo(tester, find.text(t.cSetupUnlock), alignment: 0.5);
-      await tester.tap(find.text(t.cSetupUnlock));
-      await shotSettle(tester);
-    },
-  ),
   _cardShot(
     'console-setup-test-ok',
     () => _savedKakao(lastTest: {'ok': true, 'code': 'connected'}),

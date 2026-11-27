@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
+import 'stepup.dart';
 
 /// The Toss payouts switch (settings row `payout_toss_switch`). Each flip needs the owner's code; the
 /// server also accepts the old env switch, so this can only add, never remove, an env-enabled setup.
@@ -23,8 +23,8 @@ class _TossPayoutSwitchCardState extends State<TossPayoutSwitchCard> {
 
   Future<void> _flip(bool v) async {
     final api = context.api, t = context.t;
-    final ok = await runOwnerAction(context, (h) async {
-      await api.put('/admin/setup/payout/switch', {'on': v}, h);
+    final ok = await runOwnerAction(context, () async {
+      await api.put('/admin/setup/payout/switch', {'on': v});
       return true;
     }, done: v ? t.cRbPayoutOn : t.cRbPayoutOff);
     if (ok == true && mounted) setState(() => _on = v);

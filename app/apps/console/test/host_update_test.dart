@@ -21,7 +21,12 @@ Future<void> _pump(
   final fake = FakeApi()
     ..reply('GET', '/admin/me/account', {'is_owner': owner})
     ..reply('GET', '/admin/host/jobs', {'jobs': jobs})
-    ..reply('POST', '/admin/host/jobs', {'id': 'job-1'}, status: 202);
+    ..on(
+      'POST',
+      '/admin/host/jobs',
+      gated((_) => const ApiReply(202, {'id': 'job-1'})),
+    );
+  allowStepUp(fake);
   final env = await TestEnv.create(fake: fake, role: 'staff_admin');
   await pumpConsoleScreen(
     tester,
@@ -40,26 +45,23 @@ PrimaryButton _button(WidgetTester tester) => tester.widget<PrimaryButton>(
 
 void main() {
   testWidgets(
-    'the owner sends an update only with a fresh code and an idempotency key',
+    'the owner sends an update only after the password step-up, with an idempotency key',
     (tester) async {
       await _pump(tester, owner: true);
       expect(find.text(koT.hjUpdateNow), findsOneWidget);
       expect(
         _fake.callsTo('POST', '/admin/host/jobs'),
         isEmpty,
-        reason: 'nothing before the code',
+        reason: 'nothing before the tap',
       );
 
       await tester.tap(find.text(koT.hjUpdateNow));
       await settle(tester);
-      expect(find.text(koT.oaTotpTitle), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, '123456');
-      await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-      await settle(tester);
+      await enterStepUpPassword(tester);
 
       final sent = _fake.lastCall('POST', '/admin/host/jobs')!;
       expect(sent.body, {'kind': 'update', 'arg': ''});
-      expect(sent.headers['x-owner-totp'], '123456');
+      expect(sent.headers['x-step-up'], testStepUp);
       expect(
         sent.headers.keys.any((k) => k.toLowerCase() == 'idempotency-key'),
         isTrue,
@@ -75,10 +77,15 @@ void main() {
     final fake = FakeApi()
       ..reply('GET', '/admin/me/account', {'is_owner': true})
       ..reply('GET', '/admin/host/jobs', {'jobs': <Json>[]})
-      ..on('POST', '/admin/host/jobs', (_) async {
-        await gate.future;
-        return const ApiReply(202, {'id': 'job-1'});
-      });
+      ..on(
+        'POST',
+        '/admin/host/jobs',
+        gated((_) async {
+          await gate.future;
+          return const ApiReply(202, {'id': 'job-1'});
+        }),
+      );
+    allowStepUp(fake);
     final env = await TestEnv.create(fake: fake, role: 'staff_admin');
     await pumpConsoleScreen(
       tester,
@@ -89,14 +96,19 @@ void main() {
 
     await tester.tap(find.text(koT.hjUpdateNow));
     await settle(tester);
-    await tester.enterText(find.byType(TextField).last, '123456');
-    await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
+    await tester.enterText(find.byType(TextField).last, 'owner-password-123');
+    await tester.tap(find.text(koT.cStepUpConfirm));
+    await tester.pump();
     await tester.pump();
     expect(_button(tester).onPressed, isNull, reason: 'off while sending');
 
     gate.complete();
     await settle(tester);
-    expect(fake.callsTo('POST', '/admin/host/jobs'), hasLength(1));
+    expect(
+      fake.callsTo('POST', '/admin/host/jobs'),
+      hasLength(2),
+      reason: 'the refused try and the one after the step-up',
+    );
   });
 
   testWidgets('other admins see the jobs but no update button', (tester) async {

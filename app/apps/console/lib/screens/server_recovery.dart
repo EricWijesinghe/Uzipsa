@@ -10,8 +10,8 @@ import 'package:ui/ui.dart';
 import '../download.dart';
 import '../host_job.dart';
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'confirm_action.dart';
+import 'stepup.dart';
 
 /// Where the sealed key copy is saved. Tests replace it so nothing lands in a real Downloads folder.
 @visibleForTesting
@@ -20,16 +20,13 @@ Future<bool> Function(List<int> bytes, String filename) saveKeyCopy = saveCsv;
 /// Minimum passphrase length, as `dahae keys-backup` asks.
 const _minPass = 12;
 
-/// The agent's own summary of a held rollback (`agent.sh summary_for`, followed by the target version).
-const _rollbackSummary = '이전 버전으로 되돌려요';
-
 /// States in which a job may still finish after this screen stopped waiting.
 const _going = {'queued', 'awaiting_approval', 'running'};
 
 /// Owner-only recovery that used to need a terminal: roll back to the previous version (`rollback` job: owner
-/// code, then the server approval code; the agent keeps its payout check) and download the sealed key copy
-/// (`keys-backup` job: owner code; the copy is handed out once and recorded as kept off the server only when the
-/// owner confirms it after the file was saved).
+/// step-up; the agent keeps its payout check) and download the sealed key copy (`keys-backup` job: owner step-up;
+/// the copy is handed out once and recorded as kept off the server only when the owner confirms it after the file
+/// was saved).
 class ServerRecoveryCard extends StatefulWidget {
   const ServerRecoveryCard({super.key, required this.onQueued});
   final Future<void> Function() onQueued;
@@ -99,72 +96,23 @@ class _ServerRecoveryCardState extends State<ServerRecoveryCard> {
     await _guard(() async {
       final job = await runOwnerAction(
         context,
-        (h) => queueHostJob(api, 'rollback', '', h),
+        () => queueHostJob(api, 'rollback', ''),
         done: t.srRunning,
       );
       if (job is! Json || !mounted) return;
       await widget.onQueued();
       if (!mounted) return;
       _say(t.srRunning);
-      final end = await _approveAndWait(api, job);
-      if (end == null || !mounted) return;
+      // A rollback backs up first (the agent allows it hours); after 30 minutes the job list keeps the result.
+      final end = await waitHostJob(
+        api,
+        job['id'] as String,
+        limit: const Duration(minutes: 30),
+      );
+      if (!mounted) return;
       _sayEnd(end, t.srRollbackDone, t.srFailed);
       await widget.onQueued();
     });
-  }
-
-  /// Waits for the agent's hold, asks for the server approval code while the agent's own summary says this is
-  /// a rollback, then waits for the end. Null (with the note set) when the owner stopped or the summary was not a rollback.
-  Future<Json?> _approveAndWait(ApiClient api, Json job) async {
-    final id = job['id'] as String;
-    var j = await waitHostJob(api, id, until: {'awaiting_approval'});
-    while (j['state'] == 'awaiting_approval') {
-      final summary = await _serverSummary(api, j);
-      if (!mounted) return null;
-      final t = context.t;
-      if (summary == null) {
-        _say(t.srApprovalNoSummary, bad: true);
-        return null;
-      }
-      final code = await askOwnerTotp(
-        context,
-        title: t.cRbApprovalTitle,
-        body: '${t.cRbApprovalBody}\n\n$summary',
-      );
-      if (code == null) {
-        if (mounted) _say(context.t.srApprovalCancelled);
-        return null;
-      }
-      await api.post('/admin/host/jobs/$id/approve', {'code': code});
-      // Still on hold after the agent's next look means a wrong code: ask again until the agent cancels.
-      j = await waitHostJob(
-        api,
-        id,
-        until: {'running'},
-        limit: const Duration(seconds: 60),
-      );
-    }
-    // A rollback backs up first (the agent allows it hours); after 30 minutes the job list keeps the result.
-    if (j['state'] == 'running') {
-      j = await waitHostJob(api, id, limit: const Duration(minutes: 30));
-    }
-    return j;
-  }
-
-  /// The root agent's summary of the held job, served by Caddy from the agent's public folder (the API cannot
-  /// write it). Null unless it is the rollback summary.
-  Future<String?> _serverSummary(ApiClient api, Json job) async {
-    final token = job['progress_token'];
-    if (token is! String) return null;
-    for (var i = 0; i < 5; i++) {
-      final p = await api.getServerFile('/ops-progress/$token');
-      final s = p is Map ? p['summary'] : null;
-      if (p is Map && p['state'] == 'awaiting_approval' && s is String) {
-        return s.contains(_rollbackSummary) ? s : null;
-      }
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    return null;
   }
 
   Future<void> _keys() async {
@@ -182,7 +130,7 @@ class _ServerRecoveryCardState extends State<ServerRecoveryCard> {
       final arg = hex(utf8.encode(pass));
       final job = await runOwnerAction(
         context,
-        (h) => queueHostJob(api, 'keys-backup', arg, h),
+        () => queueHostJob(api, 'keys-backup', arg),
         done: t.srKeysRunning,
       );
       if (job is! Json || !mounted) return;

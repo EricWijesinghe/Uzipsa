@@ -339,7 +339,7 @@ Future<void> setPartnerTaxType(
     return;
   }
   try {
-    // Withholding moves payout money, so the server asks for a fresh authenticator code.
+    // Withholding moves payout money, so the server asks for the password again.
     await withStepUp(
       context,
       () => context.api.post(

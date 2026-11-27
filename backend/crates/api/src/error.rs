@@ -29,7 +29,7 @@ pub enum ApiError {
     BadRequest(&'static str),
     #[error("too many requests")]
     RateLimited,
-    /// 403 `stepup_required`: a sensitive staff action needs a TOTP code proved within the last five minutes.
+    /// 403 `stepup_required`: a sensitive staff action needs the password entered again within the last five minutes (`X-Step-Up`).
     #[error("step-up required")]
     StepUpRequired,
     /// 410 `setup_code_expired`: the right first-run code, but past its seven days.

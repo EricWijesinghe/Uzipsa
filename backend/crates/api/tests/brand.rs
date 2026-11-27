@@ -20,8 +20,6 @@ use std::net::SocketAddr;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-const SEED: &[u8] = b"brand-test-owner-seed-0123456789";
-
 async fn raw(app: &Router, method: &str, uri: &str, token: Option<&str>, body: Option<Value>) -> (StatusCode, HeaderMap, Bytes) {
     let mut req = Request::builder().method(method).uri(uri);
     if let Some(t) = token {
@@ -254,56 +252,31 @@ async fn english_texts_get_the_english_name(pool: PgPool) {
     assert_eq!(api::routes::setup::brand::short_brand(&pool).await, "반짝");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
-async fn staff_authenticator_label_uses_the_business_name(pool: PgPool) {
-    let app = common::app(pool.clone());
-    let (admin, _) = common::staff_token(&pool, Role::StaffAdmin).await;
-    put_business(&app, &admin, json!({"name": "반짝"})).await;
-    sqlx::query("INSERT INTO staff (id, email, name, password_hash, role) VALUES ($1, 'new@test.local', 'n', $2, 'admin')")
-        .bind(Uuid::now_v7())
-        .bind(api::auth::hash_password("new-password-123").expect("hash"))
-        .execute(&pool)
-        .await
-        .expect("staff");
-    let (st, b) = call(
-        &app,
-        "POST",
-        "/v1/auth/staff/login",
-        None,
-        Some(json!({"email": "new@test.local", "password": "new-password-123"})),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{b}");
-    let (st, e) = call(&app, "POST", "/v1/auth/staff/mfa/enrol", None, Some(json!({ "mfa_token": b["mfa_token"] }))).await;
-    assert_eq!(st, StatusCode::OK, "{e}");
-    let uri = e["otpauth_uri"].as_str().expect("uri");
-    assert!(uri.contains("%EB%B0%98%EC%A7%9D%20staff"), "issuer is `반짝 staff`: {uri}");
-}
-
-fn code() -> String {
-    format!(
-        "{:06}",
-        api::totp::code_at(SEED, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    )
-}
-
 async fn owner(pool: &PgPool) -> String {
     let (token, id) = common::staff_token(pool, Role::StaffAdmin).await;
-    common::enrol_owner(pool, id, SEED).await;
+    common::make_owner(pool, id).await;
     token
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn toss_payout_switch_needs_the_owner_code_and_opens_the_gate(pool: PgPool) {
+async fn toss_payout_switch_needs_the_owner_step_up_and_opens_the_gate(pool: PgPool) {
     let app = common::app(pool.clone());
     let (admin, _) = common::staff_token(&pool, Role::StaffAdmin).await;
     let (st, _) = call_owner(&app, "PUT", "/v1/admin/setup/payout/switch", &admin, Some("000000"), json!({"on": true})).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "not the owner");
     let token = owner(&pool).await;
     let (st, b) = call_owner(&app, "PUT", "/v1/admin/setup/payout/switch", &token, None, json!({"on": true})).await;
-    assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_required")), "{b}");
+    assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{b}");
     assert!(!api::integrations::toss_switch_on(&pool).await.expect("read"));
-    let (st, b) = call_owner(&app, "PUT", "/v1/admin/setup/payout/switch", &token, Some(&code()), json!({"on": true})).await;
+    let (st, b) = call_owner(
+        &app,
+        "PUT",
+        "/v1/admin/setup/payout/switch",
+        &token,
+        Some(&common::stepup_of(&token)),
+        json!({"on": true}),
+    )
+    .await;
     assert_eq!(st, StatusCode::OK, "{b}");
     assert_eq!(b["on"], true);
     assert!(

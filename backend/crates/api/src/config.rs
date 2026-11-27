@@ -24,8 +24,6 @@ pub struct Config {
     pub public_base_url: String,
     /// Dev mode: fake SMS/payment/push/social/identity providers, OTP code echoed in logs.
     pub dev_mode: bool,
-    /// Admins must enrol TOTP before signing in. Default on; the local demo kit turns it off (STAFF_MFA_REQUIRED=0).
-    pub staff_mfa_required: bool,
     pub allowed_origins: Vec<String>,
     pub seed_admin: Option<(String, String)>,
     /// One-time code for creating the owner account in the console (installer sets it; random otherwise).
@@ -268,15 +266,6 @@ impl Config {
             .collect()
     }
 
-    /// Staff second factors are on unless `STAFF_MFA_REQUIRED=0`, which only the local demo kits set, with `DEV_MODE`.
-    fn staff_mfa_required_from(raw: Option<&str>, dev_mode: bool) -> Result<bool, ConfigError> {
-        let required = raw.is_none_or(|v| v != "0" && v != "false");
-        if !required && !dev_mode {
-            return Err(ConfigError::Invalid("STAFF_MFA_REQUIRED", "0 is only allowed with DEV_MODE=1".into()));
-        }
-        Ok(required)
-    }
-
     pub fn from_env() -> Result<Self, ConfigError> {
         let jwt_secret = req("JWT_SECRET")?.into_bytes();
         if jwt_secret.len() < MIN_SECRET_BYTES {
@@ -323,7 +312,6 @@ impl Config {
             host_jobs_dir: env::var("HOST_JOBS_DIR").unwrap_or_else(|_| "/jobs".into()).into(),
             public_base_url,
             dev_mode,
-            staff_mfa_required: Self::staff_mfa_required_from(env::var("STAFF_MFA_REQUIRED").ok().as_deref(), dev_mode)?,
             allowed_origins: env::var("ALLOWED_ORIGINS")
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default(),
@@ -439,15 +427,6 @@ mod tests {
         assert!(cert_fingerprints("K", vec!["AB:CD".into()]).is_err(), "too short");
         assert!(cert_fingerprints("K", vec![good.replacen("ab", "zz", 1)]).is_err(), "not hex");
         assert!(cert_fingerprints("K", Vec::new()).expect("empty ok").is_empty());
-    }
-
-    #[test]
-    fn staff_second_factor_cannot_be_switched_off_outside_dev_mode() {
-        assert!(Config::staff_mfa_required_from(None, false).expect("default on"));
-        assert!(Config::staff_mfa_required_from(Some("1"), false).expect("on"));
-        assert!(Config::staff_mfa_required_from(Some("0"), true).is_ok_and(|v| !v), "dev kit");
-        assert!(Config::staff_mfa_required_from(Some("0"), false).is_err(), "production refuses");
-        assert!(Config::staff_mfa_required_from(Some("false"), false).is_err(), "production refuses");
     }
 
     #[test]

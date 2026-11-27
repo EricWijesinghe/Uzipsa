@@ -98,7 +98,7 @@ Common body (copy as is):
 
 ### Step 3: enter them in the console
 
-1. On **[Setup]** → **SMS & KakaoTalk (Solapi)**, click **[Unlock (owner code)]** and enter your 6-digit code (chapter 9).
+1. On **[Setup]** → **SMS & KakaoTalk (Solapi)**, click **[Unlock (password check)]** and enter your password (chapter 9).
 2. Paste the pfId into **Kakao channel ID (pfId) (Optional)**.
 3. Under **AlimTalk template IDs (Optional)**, paste the "cleaning finished" template ID into the **booking.completed** box.
 4. Click **[Save]**.

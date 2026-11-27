@@ -45,7 +45,7 @@ How to read this book, what its marks mean, and the overall order of work.
 ## 0.3 About the pictures
 
 - Console and app pictures are real program screens with sample data. Names, amounts and bookings are examples.
-- Secret values such as passwords, setup keys, recovery codes and setup codes are blacked out or blurred.
+- Secret values such as passwords, setup codes and reset codes are blacked out or blurred.
 - Colours and the company name are the default Dahae design. When you set your own name and colours, the screens change to match (chapter 28).
 - In the English pictures, the buttons and menus are in English, but some sample names and texts stay in Korean.
 - **We do not draw other companies' websites** such as AWS, Cloudflare or payment companies. Those steps are described in text. Other companies rename their screens often, so if a name is slightly different, pick the closest one.

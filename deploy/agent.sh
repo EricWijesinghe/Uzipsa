@@ -6,7 +6,7 @@
 # 작업 파일은 API 컨테이너가 써요. 이 파일은 정해진 명령만 실행하고, 파일 내용을 셸로 해석하지 않아요.
 #   사용법: agent.sh run   (dahae-agent.service 가 불러요)
 # 작업 파일 형식: id=<UUIDv7>, kind=<종류>, arg=<값>, token=<32자리 16진수, 선택> 줄만 허용해요. 그 밖의 줄·키·중복은 거부해요.
-# 승인이 필요한 작업(update-tag, rollback, domain-set)은 승인 칸(host/awaiting.job)에 하나만 두고, 서버 승인 코드(<id>.approve)가 맞을 때만 실행해요.
+# 사장님 작업(도메인 바꾸기·되돌리기·버전 고르기 포함)은 API 가 사장님 확인(비밀번호 다시 입력)을 마친 것만 넣어요.
 set -euo pipefail
 
 JOBS=${DAHAE_JOBS:-/opt/malkkeum/jobs}
@@ -38,17 +38,8 @@ SCHEDULE_RE='^(off|(mon|tue|wed|thu|fri|sat|sun)@([01][0-9]|2[0-3]):[0-5][0-9])$
 HB_URL_RE='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/:@+=?-]*)?$'   # install.sh 와 같은 규칙
 DOMAIN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$'
 IP_CHARS_RE='^[0-9A-Fa-f:.]{3,45}$'
-APPROVAL_KEY="$HOST_DIR/approval.key"
-APPROVAL_STEP="$HOST_DIR/approval.last-step"
-SLOT_JOB="$HOST_DIR/awaiting.job"
+SLOT_JOB="$HOST_DIR/awaiting.job"   # 예전 실행기가 승인을 기다리며 둔 작업 (새 실행기는 취소만 해요)
 SLOT_META="$HOST_DIR/awaiting.meta"
-APPROVAL_TTL_SEC=600                # 승인 칸의 작업은 10분 안에 승인해야 해요
-APPROVAL_MAX_TRIES=5                # 승인 코드를 이만큼 틀리면 그 작업을 취소해요
-APPROVE_MAX_BYTES=64
-APPROVAL_FAILS="$HOST_DIR/approval.fails"   # 틀린 승인 코드의 시각 기록 (한 줄에 한 번)
-APPROVAL_FAIL_MAX=10                # 한 시간 안에 이만큼 틀리면 승인을 잠가요 (owner-reset 이나 1시간 뒤에 풀려요)
-APPROVAL_FAIL_WINDOW_SEC=3600
-OWNER_FILE="$HOST_DIR/owner.json"   # 승인 코드를 만든 사장님 계정 번호
 KEYS_PASS_HEX_RE='^([0-9a-f]{2}){12,256}$' # 비밀 키 사본의 잠금 비밀번호 (UTF-8 바이트를 16진수로, 12~256 바이트)
 RC_PAYOUTS_IN_DOUBT=4               # dahae rollback 이 정산 확인 때문에 멈췄을 때의 종료 코드
 RC_TOOLS_STALE=5                    # 새(또는 되돌린) 버전은 정상인데 관리 도구만 바꾸지 못했을 때 (dahae update·rollback)
@@ -127,8 +118,6 @@ env_val() { # env_val 키 : .env 의 값을 읽어요 (source 하지 않아요).
   { grep -E "^$1=" "$DIR/.env" 2>/dev/null || true; } | tail -n1 | cut -d= -f2-
 }
 
-is_high_kind() { case "$1" in update-tag|rollback|domain-set) return 0 ;; *) return 1 ;; esac; } # 서버 승인이 필요한 종류
-
 tag_ok() { # 정식 채널은 vX.Y.Z 만 받아요. 베타 채널만 -접미사를 받아요
   printf '%s' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && return 0
   [ "$(env_val CHANNEL)" = beta ] && printf '%s' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.]{1,40}$'
@@ -183,7 +172,7 @@ log_arg_ok() { # 로그 값은 서비스:줄 수 (api|web|db, 50~2000 줄)
 
 job_args_ok() { # 종류와 값의 짝이 맞아야 해요. 목록에 없는 종류는 이 실행기에서 돌리지 않아요
   case "$JOB_KIND" in
-    logs|offsite-list|domain-check|domain-set|update-tag|rollback|host-approval-enroll|keys-backup) [ -n "$JOB_TOKEN" ] || return 1 ;; # 결과·요약을 공개 파일로 남기려면 토큰이 있어야 해요
+    logs|offsite-list|domain-check|domain-set|update-tag|rollback|keys-backup) [ -n "$JOB_TOKEN" ] || return 1 ;; # 결과·요약을 공개 파일로 남기려면 토큰이 있어야 해요
   esac
   case "$JOB_KIND" in
     status-refresh|backup-now|update|update-skip|offsite-list|rollback|keys-confirm) [ -z "$JOB_ARG" ] ;;
@@ -192,7 +181,6 @@ job_args_ok() { # 종류와 값의 짝이 맞아야 해요. 목록에 없는 종
     logs) log_arg_ok ;;
     domain-check|domain-set) printf '%s' "$JOB_ARG" | grep -Eq "$DOMAIN_RE" ;;
     heartbeat) [ "$JOB_ARG" = off ] || heartbeat_url_ok "$JOB_ARG" ;;
-    host-approval-enroll) printf '%s' "$JOB_ARG" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' ;;
     channel) case "$JOB_ARG" in stable|beta) ;; *) return 1 ;; esac ;;
     restart) case "$JOB_ARG" in api|web|db|all) ;; *) return 1 ;; esac ;;
     schedule) printf '%s' "$JOB_ARG" | grep -Eq "$SCHEDULE_RE" ;;
@@ -208,174 +196,20 @@ ledger_take() { # ledger_take 번호 : 처음 보는 번호면 기록하고 성�
   ( set -C; : > "$JOBS/work/done/$1" ) 2>/dev/null
 }
 
-# ---- 서버 승인 (TOTP, RFC 6238: HMAC-SHA1, 30초, 6자리) ----
-totp_at() { # totp_at 비밀(base32) 시각(초) : 그 시각의 6자리 코드. 비밀은 표준 입력으로만 받아요 (명령 줄 인자에 두지 않아요)
-  printf '%s' "$1" | python3 -c '
-import base64, hashlib, hmac, struct, sys
-key = base64.b32decode(sys.stdin.read().strip())
-mac = hmac.new(key, struct.pack(">Q", int(sys.argv[1]) // 30), hashlib.sha1).digest()
-off = mac[-1] & 15
-print("%06d" % ((struct.unpack(">I", mac[off:off + 4])[0] & 0x7fffffff) % 1000000))
-' "$2" 2>/dev/null
-}
-
-approval_secret() { # 서버 승인 비밀(base32 32자리). 없거나 모양이 다르면 빈 값
-  local s
-  [ -f "$APPROVAL_KEY" ] && [ ! -L "$APPROVAL_KEY" ] || return 0
-  s=$(head -n1 -- "$APPROVAL_KEY")
-  printf '%s' "$s" | grep -Eq '^[A-Z2-7]{32}$' && printf '%s' "$s"
-  return 0
-}
-
-last_step() { # 마지막으로 받은 승인 단계 (없으면 0)
-  local v
-  v=$(head -n1 -- "$APPROVAL_STEP" 2>/dev/null || true)
-  case "$v" in ''|*[!0-9]*) echo 0 ;; *) echo "$v" ;; esac
-}
-
-verify_code() { # verify_code 코드 : 앞뒤 한 단계 안에서 맞는 코드를 찾고, 쓴 단계는 기록해 다시 받지 않아요
-  local code="$1" key now step last s
-  key=$(approval_secret); [ -n "$key" ] || return 1
-  now=$(date +%s); step=$((now / 30)); last=$(last_step)
-  for s in $((step - 1)) "$step" $((step + 1)); do
-    [ "$s" -gt "$last" ] || continue
-    [ "$(totp_at "$key" $((s * 30)))" = "$code" ] || continue
-    write_file "$APPROVAL_STEP" "$s" || return 1
-    return 0
-  done
-  return 1
-}
-
-slot_is() { grep -qxF "id=$1" -- "$SLOT_JOB" 2>/dev/null; } # 승인 칸의 작업 번호가 이 번호인가
-
-slot_field() { # slot_field 이름 : 승인 칸 기록의 숫자 값 (없으면 0)
-  local v
-  v=$(sed -n "s/^$1=\([0-9]\{1,12\}\)\$/\1/p" "$SLOT_META" 2>/dev/null | head -n1)
-  printf '%s' "${v:-0}"
-}
-
 clear_slot() { rm -f -- "$SLOT_JOB" "$SLOT_META"; }
 
 cancel_slot() { # cancel_slot 이유 : 승인 칸의 작업을 취소로 남기고 칸을 비워요
   local reason="$1"
   if ! job_parse "$SLOT_JOB"; then clear_slot; return 0; fi
   say_step "!" "$reason"
-  set_state cancelled || warn "취소 상태를 못 남겼어요"
-  # 지금 맞는 코드는 모두 써 버린 것으로 해요: API 가 받아 둔 코드로 다음에 올린 작업을 승인하지 못해요
-  write_file "$APPROVAL_STEP" "$(( $(date +%s) / 30 + 1 ))" || warn "승인 단계를 못 남겼어요"
+  set_state cancelled "$reason" || warn "취소 상태를 못 남겼어요"
   clear_slot
 }
 
-expire_slot() { # 승인 시간이 지난 작업은 취소해요 (실행기가 돌 때마다 봐요)
+drop_old_slot() { # 예전 실행기가 승인을 기다리며 둔 작업은 취소해요 (서버 승인 단계는 없어졌어요). 남은 승인 파일도 치워요
+  rm -f -- "$JOBS"/inbox/*.approve 2>/dev/null || true
   [ -e "$SLOT_JOB" ] || return 0
-  if [ "$(date +%s)" -ge "$(slot_field expires)" ]; then cancel_slot "승인 시간(10분)이 지나서 취소했어요"; fi
-  return 0
-}
-
-prev_version() { # 되돌리면 올라올 버전: PREV_API_IMAGE 이미지의 버전 표시 (vX.Y.Z[-접미사] 만, 모르면 '버전 모름')
-  local img v=""
-  img=$(env_val PREV_API_IMAGE)
-  [ -z "$img" ] || v=$(timeout 20 docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$img" 2>/dev/null) || v=""
-  case "$v" in [0-9]*) v="v$v" ;; esac
-  if printf '%s' "$v" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]{1,40})?$'; then printf '%s' "$v"; else printf '버전 모름'; fi
-}
-
-summary_for() { # 서버가 직접 쓰는 요약 (값은 이미 검사를 통과한 것만 들어가요)
-  case "$1" in
-    update-tag) printf '업데이트: %s 버전으로 바꿔요 (먼저 백업해요)' "$2" ;;
-    rollback) printf '이전 버전으로 되돌려요: %s (데이터는 그대로예요)' "$(prev_version)" ;;
-    domain-set) printf '도메인을 %s 로 바꿔요 (예전 주소도 계속 응답해요)' "$2" ;;
-  esac
-}
-
-hold_for_approval() { # hold_for_approval 사본 : 승인 칸에 하나만 두고, 서버가 쓴 요약을 공개 파일에 남겨요
-  local copy="$1"
-  # 거부 이유는 단계 줄과 상태 파일(step)에 남겨요: 콘솔이 사장님께 그대로 보여 줘요
-  [ -n "$(approval_secret)" ] || { rm -f -- "$copy"; refuse_held "서버 승인 코드가 없어요. 설정에서 먼저 만들어 주세요"; return 1; }
-  approval_locked && { rm -f -- "$copy"; refuse_held "틀린 승인 코드가 많아서 승인이 잠겨 있어요 (1시간 뒤에 풀려요)"; return 1; }
-  [ ! -e "$SLOT_JOB" ] || { rm -f -- "$copy"; refuse_held "다른 작업이 서버 승인을 기다리고 있어요"; return 1; } # 승인 칸이 차 있으면 두 번째 작업은 거부해요
-  mv -f -- "$copy" "$SLOT_JOB" || { rm -f -- "$copy"; return 1; }
-  write_file "$SLOT_META" "$(printf 'expires=%s\ntries=0' $(( $(date +%s) + APPROVAL_TTL_SEC )))" || return 1
-  set_state awaiting_approval || warn "승인 대기 상태를 못 남겼어요"
-  say_step "!" "서버 승인을 기다려요"
-  [ -z "$JOB_TOKEN" ] || write_file "$JOBS/public/$JOB_TOKEN.json" \
-    "$(printf '{"state":"awaiting_approval","summary":"%s"}' "$(summary_for "$JOB_KIND" "$JOB_ARG")")" || warn "서버 요약을 못 남겼어요"
-}
-
-refuse_held() { # refuse_held 이유 : 승인 칸에 두지 못한 작업을 이유와 함께 거부해요 (이유는 이 파일의 고정 문장만)
-  warn "$1"; say_step "✘" "$1"; reject_job "$JOB_ID" "$1"
-}
-
-approval_issuer() { # 인증 앱에 보이는 이름: 이 서버의 도메인 (모양이 다르면 server)
-  local d; d=$(env_val DOMAIN)
-  if printf '%s' "$d" | grep -Eq "$DOMAIN_RE"; then printf '%s' "$d"; else printf 'server'; fi
-}
-
-approval_locked() { # 한 시간 안에 틀린 코드가 많으면 잠가요 (승인도, 새 승인 작업도 받지 않아요). owner-reset 이 기록을 지워요
-  local since n
-  since=$(( $(date +%s) - APPROVAL_FAIL_WINDOW_SEC ))
-  n=$(awk -v s="$since" '$1 + 0 >= s + 0 { n++ } END { print n + 0 }' "$APPROVAL_FAILS" 2>/dev/null || true)
-  [ "${n:-0}" -ge "$APPROVAL_FAIL_MAX" ]
-}
-
-record_approval_fail() { # 틀린 승인 코드를 기록해요 (지난 한 시간 것만 남겨요). 기록이 안 되면 그 작업을 취소하고 실패해요
-  local since
-  since=$(( $(date +%s) - APPROVAL_FAIL_WINDOW_SEC ))
-  write_file "$APPROVAL_FAILS" "$({ cat -- "$APPROVAL_FAILS" 2>/dev/null || true; date +%s; } | awk -v s="$since" '$1 + 0 >= s + 0')" && return 0
-  cancel_slot "승인 실패 기록을 못 남겨서 취소했어요"; return 1
-}
-
-slot_try_fail() { # 틀린 승인 코드: 여러 번 틀리면 그 작업을 취소해요
-  local tries
-  record_approval_fail || return 0
-  tries=$(( $(slot_field tries) + 1 ))
-  if [ "$tries" -ge "$APPROVAL_MAX_TRIES" ]; then
-    cancel_slot "승인 코드를 여러 번 틀려서 취소했어요"
-  else
-    write_file "$SLOT_META" "$(printf 'expires=%s\ntries=%s' "$(slot_field expires)" "$tries")" || warn "승인 기록을 못 남겼어요"
-    warn "승인 코드가 맞지 않아요"
-  fi
-}
-
-approve_run() { # 승인된 작업을 실행해요: 승인 칸의 사본을 다시 검사하고, 칸을 비운 뒤에 실행해요
-  if ! { job_parse "$SLOT_JOB" && job_args_ok && token_ok; }; then
-    cancel_slot "승인 칸의 작업을 다시 검사하지 못해서 취소했어요"; return 1
-  fi
-  clear_slot
-  run_job
-}
-
-approve_one() { # approve_one 경로 : 승인 코드 파일 하나를 받아요. 칸의 작업 번호와 맞고 코드가 맞을 때만 실행해요
-  local src="$1" name id dst copy code lines
-  name=$(basename -- "$src")
-  printf '%s' "$name" | grep -Eq '^[0-9a-f-]{36}\.approve$' || return 1
-  id=${name%.approve}
-  dst="$JOBS/work/$name"
-  mv -T -- "$src" "$dst" || return 1                    # 루트만 쓰는 work/ 로 옮긴 뒤에 읽어요 (API 가 바꿔치기 못 해요). -T: 남은 폴더 안으로 들어가지 않아요
-  copy=$(mktemp "$JOBS/work/copy.XXXXXX") || { rm -rf -- "$dst"; return 1; }
-  if ! copy_small "$dst" "$copy" "$APPROVE_MAX_BYTES"; then rm -rf -- "$dst"; rm -f -- "$copy"; return 1; fi  # API 가 만든 폴더여도 지워요
-  rm -f -- "$dst"
-  if approval_locked; then rm -f -- "$copy"; warn "틀린 승인 코드가 많아서 승인이 잠겨 있어요 (1시간 뒤에 풀려요)"; return 1; fi
-  if ! slot_is "$id"; then rm -f -- "$copy"; warn "승인 칸에 없는 작업이에요: $id"; return 1; fi
-  code=$(sed -n 's/^code=\([0-9]\{6\}\)$/\1/p' "$copy" | head -n1)
-  lines=$(grep -c '' "$copy" || true)
-  rm -f -- "$copy"
-  if [ "$lines" = 1 ] && [ -n "$code" ] && verify_code "$code"; then
-    approve_run
-  else
-    slot_try_fail
-  fi
-}
-
-approval_enroll() { # 승인 코드를 처음 한 번만 만들어요 (이미 있으면 실패). 사장님 계정 번호와 인증 앱 주소를 남겨요
-  local secret
-  [ ! -e "$APPROVAL_KEY" ] && [ ! -L "$APPROVAL_KEY" ] || { JOB_WHY="이미 서버 승인 코드가 있어요"; warn "$JOB_WHY"; return 1; }
-  secret=$(head -c 20 /dev/urandom | base32 | tr -d '=\n')
-  [ "${#secret}" = 32 ] || return 1
-  write_file "$OWNER_FILE" "$(printf '{"staff_id":"%s"}' "$JOB_ARG")" || return 1
-  (umask 077; printf '%s\n' "$secret" > "$APPROVAL_KEY") || return 1
-  local issuer; issuer=$(approval_issuer)
-  printf 'otpauth://totp/%s:server?secret=%s&issuer=%s&digits=6&period=30\n' "$issuer" "$secret" "$issuer" | out_publish "$JOB_TOKEN"
+  cancel_slot "서버 승인 단계가 없어져서 취소했어요. 콘솔에서 다시 요청해 주세요"
 }
 
 # ---- 실행 (고정 명령만) ----
@@ -537,7 +371,6 @@ dispatch() { # 종류에 맞는 명령 하나만 실행해요. 종료 코드를 
     offsite-list) offsite_list ;;
     domain-check) domain_check ;;
     domain-set) run_cli domain "$JOB_ARG" ;; # DNS 를 다시 보고, 새 주소가 응답하지 않으면 .env 를 되돌려요 (종료 코드 3)
-    host-approval-enroll) approval_enroll ;;
     keys-backup) keys_backup_job ;;
     keys-confirm) run_cli keys-confirm ;; # API 가 사장님의 한 번뿐인 내려받기 뒤에 넣어요
   esac
@@ -619,7 +452,7 @@ intake_check() { # intake_check 사본 번호 : 파일 내용과 번호를 검�
   job_parse "$1" && [ "$JOB_ID" = "$2" ] && job_args_ok && token_ok && id_fresh "$2"
 }
 
-intake_one() { # intake_one 경로 : 작업 파일 하나를 규칙대로 받아요 (승인이 필요하면 승인 칸에 두고, 아니면 바로 실행해요)
+intake_one() { # intake_one 경로 : 작업 파일 하나를 규칙대로 받아 바로 실행해요
   local src="$1" name id dst copy
   name=$(basename -- "$src")
   printf '%s' "$name" | grep -Eq '^[0-9a-f-]{36}\.job$' || return 1
@@ -630,7 +463,6 @@ intake_one() { # intake_one 경로 : 작업 파일 하나를 규칙대로 받아
   if job_copy "$dst" "$copy" && intake_check "$copy" "$id"; then
     rm -f -- "$dst"
     if ! ledger_take "$id"; then rm -f -- "$copy"; warn "같은 작업이 이미 있어요: $id"; return 0; fi
-    if is_high_kind "$JOB_KIND"; then hold_for_approval "$copy"; return; fi
     rm -f -- "$copy"; run_job
   else
     rm -f -- "$copy"; rm -rf -- "$dst"                  # API 가 만든 폴더여도 지워요
@@ -638,14 +470,9 @@ intake_one() { # intake_one 경로 : 작업 파일 하나를 규칙대로 받아
   fi
 }
 
-intake_all() { # 승인 코드를 먼저 봐요 (30초 단위라 기다리면 맞지 않아요). 작업을 하나 돌리면 나머지는 다음 실행(타이머·폴더 감시)이 받아요
+intake_all() { # 작업을 하나 돌리면 나머지는 다음 실행(타이머·폴더 감시)이 받아요
   local f
   JOB_RAN=""
-  for f in "$JOBS"/inbox/*.approve; do
-    [ -z "$JOB_RAN" ] || return 0
-    [ -e "$f" ] || continue
-    approve_one "$f" || warn "건너뛰었어요: $(basename -- "$f")"
-  done
   for f in "$JOBS"/inbox/*.job; do
     [ -z "$JOB_RAN" ] || return 0
     [ -e "$f" ] || continue
@@ -664,7 +491,7 @@ main() {
       recover_interrupted
       prune_old
       host_refresh || warn "호스트 정보를 못 남겼어요"
-      expire_slot
+      drop_old_slot
       intake_all ;;
     *) die "사용법: agent.sh run" ;;
   esac

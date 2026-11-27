@@ -27,11 +27,8 @@ Words in bold are names that appear on the console screen exactly as written.
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
 | **Setup code** | **설치 코드** | A 12-character code (`XXXX-XXXX-XXXX`) used once to create the owner account. Valid for 7 days | 6 |
-| Authenticator app | 인증 앱 | A phone app that shows a 6-digit number that changes every 30 seconds (for example Google Authenticator) | 6 |
-| **Two-step sign-in** | **2단계 인증** | Signing in with your password plus the 6 digits from the authenticator app. It cannot be turned off | 6 |
-| **Recovery codes** | **복구 코드** | Ten codes to use instead of the authenticator app if you lose your phone. Each works once | 6, 29 |
-| Owner code (**Owner authenticator code**) | 소유자 코드 (**사장님 인증 코드**) | The 6 digits in the owner's authenticator app. Asked for when unlocking cards or updating | 9, 26 |
-| Step-up | 최근 재인증 | For important actions such as payouts or personal data, the authenticator code is checked again within 5 minutes | 8, 21 |
+| Step-up (**Confirm your password**) | 비밀번호 확인 (**비밀번호를 한 번 더 확인할게요**) | For important actions such as payouts, personal data, payment cards or server jobs, the password is entered once more. It lasts 5 minutes on that device | 6, 8, 21 |
+| Reset code (server code) | 재설정 코드 (서버 코드) | A one-hour, one-time code from `sudo dahae owner-reset` on the server, used when the owner forgot the password | 6, 29 |
 | Password manager | 비밀번호 관리 앱 | An app that keeps passwords and keys encrypted | 32 |
 | **Sign out everywhere** | **모든 기기에서 로그아웃** | Signs out every PC and phone signed in with your account at once | 8, 29 |
 
@@ -40,7 +37,7 @@ Words in bold are names that appear on the console screen exactly as written.
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
 | Setup card | 설정 카드 | A box on the **[Setup]** page that connects one company service | 9 |
-| **Locked** / **Unlock (owner code)** | **잠김** / **잠금 해제 (소유자 코드)** | Saved cards lock. Only the owner can unlock them, for 5 minutes | 9 |
+| **Locked** / **Unlock (password check)** | **잠김** / **잠금 해제 (비밀번호 확인)** | Saved cards lock. Only the owner can unlock them, for 5 minutes | 9 |
 | **Check connection** | **연결 확인** | Tests whether the saved key really connects to the company's service. On the payment cards it is **Check API key** | 9 |
 | **Test** / **Live** | **테스트** / **실거래** | A test key is for trials and moves no money; a live key moves real money | 11, 12 |
 | Key | 키 | A long secret string that lets a company's service recognise our server | 9 |
@@ -78,7 +75,6 @@ Words in bold are names that appear on the console screen exactly as written.
 | Server | 서버 | A computer on the internet that holds the Dahae program and data | 3–7 |
 | Domain | 도메인 | The site address (for example `example.co.kr`). It can be changed in the console | 5, 28 |
 | **Old addresses** | **예전 주소** | Former domains that keep answering after a domain move. Installed apps keep using them until you retire them | 28 |
-| **Server approval code** | **서버 승인 코드** | A second 6-digit code, checked by the server itself, entered on top of the owner code for big jobs such as a domain move | 26, 28 |
 | **Short name** | **짧은 이름** | The service name in 12 characters or fewer, used for the SMS prefix, payment names and the app name on the phone's home screen | 28 |
 | **Store app build** | **스토어 앱 빌드** | The card that tells you what is built into the store apps (app name, icon, app IDs) and so needs a new build to change | 25, 28 |
 | DNS | DNS | The internet's phone book that turns a domain into a server IP | 5 |

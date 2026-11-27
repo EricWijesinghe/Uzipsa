@@ -43,5 +43,4 @@ picture is wanted later, take it from a real account and blur keys, codes, IPs a
 - **install-page-form**: the page is bilingual (Korean with English subtitles), so `ko` and `en` use the
   same image. It is built with the installer self-test's placeholder URL (`owner/repo`). The setup code
   and the generated text are blurred.
-- **console-mfa-enrol / console-mfa-recovery-codes**: the setup key, the link and the recovery codes are
-  sample `X` strings. The test font draws them as solid bars, which works as the blur.
+- **console-owner-reset**: the reset dialog is shown empty; a real server code is never drawn.

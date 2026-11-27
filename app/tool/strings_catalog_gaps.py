@@ -47,11 +47,9 @@ S = {
   "cgDemoBody": ["시연이나 교육용으로 가짜 고객, 파트너, 예약을 넣어요. 실제 예약이 있으면 넣을 수 없어요.", "Adds fake customers, partners and bookings for demos or training. Not possible when real bookings exist."],
   "cgDemoLoad": ["샘플 데이터 넣기", "Add sample data"],
   "cgDemoClear": ["샘플 데이터 지우기", "Remove sample data"],
-  "cgDemoClearBody": ["샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 인증 앱에 보이는 6자리 코드를 입력하세요.", "Removes only the sample data; real records stay. Enter the 6-digit code from your authenticator app."],
-  "cgDemoOwnerCode": ["인증 앱 6자리 코드", "6-digit authenticator code"],
+  "cgDemoClearBody": ["샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 지우기 전에 비밀번호를 한 번 더 확인해요.", "Removes only the sample data; real records stay. Your password is checked once more first."],
   "cgDemoLoaded": ["샘플 데이터를 넣었어요", "Sample data added"],
   "cgDemoCleared": ["샘플 데이터를 지웠어요", "Sample data removed"],
   "cgDemoRealData": ["실제 예약이 있어서 샘플 데이터를 넣을 수 없어요", "Real bookings exist, so sample data cannot be added"],
   "cgDemoAlready": ["샘플 데이터가 이미 들어 있어요", "Sample data is already in place"],
-  "cgCodeWrong": ["코드가 맞지 않아요. 새 코드를 입력하세요", "The code is wrong or already used. Enter the current code"],
 }

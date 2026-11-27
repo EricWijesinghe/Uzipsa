@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
+import 'stepup.dart';
 import '../widgets/copy_row.dart';
-import '../widgets/owner_totp_dialog.dart';
 import '../widgets/inline_button.dart';
 
 /// Label for a post-move checklist id (the ids the server sends, `domains.rs`). Unknown ids show as is.
@@ -116,7 +116,7 @@ class _DomainChecklistState extends State<DomainChecklist> {
 
 final _variable = RegExp(r'^([A-Z][A-Z0-9_]*)=(.*)$');
 
-/// An old address that still answers, with [닫기]: owner code, after the owner confirms the store builds
+/// An old address that still answers, with [닫기]: owner step-up, after the owner confirms the store builds
 /// with the new address are out (the dialog shows the current minimum app versions).
 class AliasRow extends StatelessWidget {
   const AliasRow({
@@ -145,8 +145,8 @@ class AliasRow extends StatelessWidget {
       ),
     );
     if (sure != true || !context.mounted) return;
-    final ok = await runOwnerAction(context, (h) async {
-      await api.delete('/admin/domains/${Uri.encodeComponent(host)}', null, h);
+    final ok = await runOwnerAction(context, () async {
+      await api.delete('/admin/domains/${Uri.encodeComponent(host)}');
       return true;
     }, done: t.cRbRetired);
     if (ok == true) await onRetired();

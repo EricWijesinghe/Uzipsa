@@ -59,7 +59,6 @@ pub mod settings_registry;
 pub mod sms_outbox;
 pub mod state;
 pub mod telemetry;
-pub mod totp;
 pub mod util;
 
 use crate::{config::Config, providers::Providers, realtime::Hub, state::AppState};

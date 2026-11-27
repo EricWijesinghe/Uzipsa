@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Owner-queued server jobs (`/admin/host/jobs`). An accepted request writes one job file into the agent's
-//! inbox and records a row; the live state is read back from the agent's status files. A job the agent holds for
-//! the server approval code (`domain-set`) gets its code through `approve`; a job that publishes a result
-//! (`domain-check`, `host-approval-enroll`, `keys-backup`) is read back through `output`; the sealed key copy only once,
+//! inbox and records a row; the live state is read back from the agent's status files. A job that publishes a result
+//! (`domain-check`, `keys-backup`) is read back through `output`; the sealed key copy only once,
 //! and it is recorded as kept off the server only when the owner says so after saving it (`kept`).
 
 use crate::{
@@ -13,12 +12,11 @@ use crate::{
     host_jobs::{self, JobSpec, Kind},
     host_status::{self, HostStatus},
     idempotency, owner,
-    sms_outbox::{self, Message},
     state::AppState,
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, State},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post},
@@ -30,7 +28,6 @@ use sqlx::{FromRow, PgPool};
 use std::{
     fs::{File, OpenOptions},
     io::{Read, Write},
-    net::SocketAddr,
     path::Path as FsPath,
 };
 use uuid::Uuid;
@@ -45,14 +42,8 @@ pub fn admin_routes() -> Router<AppState> {
     Router::new()
         .route("/host/jobs", idempotency::replayable(get(list).post(enqueue)))
         .route("/host/jobs/{id}", get(detail))
-        .route("/host/jobs/{id}/approve", post(approve))
         .route("/host/jobs/{id}/output", get(output))
         .route("/host/jobs/{id}/kept", post(kept))
-}
-
-#[derive(Deserialize)]
-struct ApproveBody {
-    code: String,
 }
 
 #[derive(Deserialize)]
@@ -71,22 +62,12 @@ struct JobRow {
     created_at: DateTime<Utc>,
 }
 
-async fn enqueue(
-    State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(a): Admin,
-    Json(body): Json<EnqueueBody>,
-) -> ApiResult<impl IntoResponse> {
+async fn enqueue(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Json(body): Json<EnqueueBody>) -> ApiResult<impl IntoResponse> {
     let key = idempotency_key(&headers)?;
-    let mut spec = host_jobs::validate(&body.kind, &body.arg).map_err(ApiError::BadRequest)?;
-    if spec.kind == Kind::HostApprovalEnroll {
-        spec.arg = a.id.hyphenated().to_string();
-    }
-    // Checked before the TOTP is spent, so a missing inbox does not burn the owner's code.
+    let spec = host_jobs::validate(&body.kind, &body.arg).map_err(ApiError::BadRequest)?;
     let dir = jobs_dir(&s)?;
     if spec.kind.needs_owner() {
-        owner::verify_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+        owner::require_owner(&s, a, &headers).await?;
     }
     let id = Uuid::now_v7();
     let token = host_jobs::new_progress_token();
@@ -152,29 +133,8 @@ async fn queue(s: &AppState, dir: &FsPath, id: Uuid, spec: &JobSpec, token: &str
 
 /// Texts the owner which job was queued. Best effort: the job is already queued, so a failure is only logged.
 async fn notify_owner(s: &AppState, actor: Uuid, kind: Kind) {
-    let phone = match owner_phone(&s.db, actor).await {
-        Ok(Some(phone)) => phone,
-        Ok(None) => {
-            tracing::warn!("owner has no phone on file; job text skipped");
-            return;
-        }
-        Err(e) => {
-            tracing::warn!(error = %e, "owner phone not read; job text skipped");
-            return;
-        }
-    };
-    let text = format!("서버 작업이 요청됐어요: {}. 본인이 요청하지 않았다면 바로 확인하세요.", kind.label());
-    if let Err(e) = sms_outbox::enqueue(s, None, &phone, "host_job.enqueue", Message::Sms(&text)).await {
-        tracing::warn!(error = %e, "owner job text not queued");
-    }
-}
-
-async fn owner_phone(db: &PgPool, actor: Uuid) -> sqlx::Result<Option<String>> {
-    let row: Option<Option<String>> = sqlx::query_scalar("SELECT phone FROM staff WHERE id = $1")
-        .bind(actor)
-        .fetch_optional(db)
-        .await?;
-    Ok(row.flatten())
+    let what = format!("서버 작업이 요청됐어요: {}", kind.label());
+    crate::owner::notify(s, actor, "host_job.enqueue", &what).await;
 }
 
 async fn list(State(s): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Value>> {
@@ -199,37 +159,9 @@ async fn job_row(db: &PgPool, id: Uuid) -> ApiResult<JobRow> {
         .ok_or(ApiError::NotFound)
 }
 
-/// Owner only. Hands the server approval code to the agent as `inbox/<id>.approve` (`code=NNNNNN`, one line).
-/// The agent checks the code, counts wrong ones and locks; the API only checks its shape.
-async fn approve(State(s): State<AppState>, Admin(a): Admin, Path(id): Path<Uuid>, Json(body): Json<ApproveBody>) -> ApiResult<StatusCode> {
-    if !owner::is_owner(&s.db, a.id).await? {
-        return Err(ApiError::Forbidden);
-    }
-    let code = body.code.trim();
-    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(ApiError::BadRequest("invalid_approval_code"));
-    }
-    let row = job_row(&s.db, id).await?;
-    let waiting = Kind::parse(&row.kind).is_some_and(Kind::needs_approval) && dir_status(&s, id).is_some_and(|st| st.state == "awaiting_approval");
-    if !waiting {
-        return Err(ApiError::Conflict("job_not_awaiting_approval"));
-    }
-    let dir = jobs_dir(&s)?;
-    if let Err(e) = write_inbox(dir, &format!("{}.approve", id.hyphenated()), &format!("code={code}\n")) {
-        tracing::error!(error = %e, "approval file not written");
-        return Err(ApiError::Unavailable("host_queue_unwritable"));
-    }
-    crate::routes::audit(&s.db, "staff", Some(a.id), "host_job.approve", &id.to_string(), json!({ "kind": row.kind })).await?;
-    Ok(StatusCode::ACCEPTED)
-}
-
-/// The job's result file (`out/<token>`), capped and read as untrusted text. The approval enrolment result holds
-/// the new secret, so only the owner who asked for it may read it. 404 once the agent has pruned it.
+/// The job's result file (`out/<token>`), capped and read as untrusted text. 404 once the agent has pruned it.
 async fn output(State(s): State<AppState>, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
     let row = job_row(&s.db, id).await?;
-    if row.kind == Kind::HostApprovalEnroll.name() && (row.arg != a.id.hyphenated().to_string() || !owner::is_owner(&s.db, a.id).await?) {
-        return Err(ApiError::Forbidden);
-    }
     if row.kind == Kind::KeysBackup.name() {
         return take_key_copy(&s, a.id, &row).await;
     }
@@ -363,7 +295,7 @@ fn write_job_file(dir: &FsPath, id: Uuid, spec: &JobSpec, token: &str) -> std::i
 }
 
 /// Writes a uniquely named temp file exclusively, then renames it to `inbox/<name>`, so the agent (which reads
-/// only `*.job` and `*.approve`) never sees a partial file.
+/// only `*.job`) never sees a partial file.
 fn write_inbox(dir: &FsPath, name: &str, body: &str) -> std::io::Result<()> {
     let inbox = dir.join("inbox");
     let tmp = inbox.join(format!("{name}.{}.tmp", &host_jobs::new_progress_token()[..8]));

@@ -11,7 +11,7 @@
 목록은 커서 방식이며 `X-Next-Cursor` 헤더를 다음 요청의 `cursor`로 되돌려 보냅니다. 돈이 움직이는 POST는
 `Idempotency-Key`를 받습니다. 표의 작업 수와 경로 수는 이 문서를 쓸 때 스펙에서 센 값입니다.
 
-Spec: 326 operations on 280 paths, version `1.6.5` (`info.version`). The spec itself is served only to
+Spec: 319 operations on 273 paths, version `1.6.5` (`info.version`). The spec itself is served only to
 staff admins at `GET /v1/openapi.json` (`Admin` extractor) ([`backend/crates/api/src/openapi.rs`](../../backend/crates/api/src/openapi.rs)).
 Deprecated operations in this spec: 0.
 
@@ -104,7 +104,7 @@ No login. Catalog, prices, home groups, slots, content, reviews, brand and featu
 | GET | `/v1/brand/manifest/{app}` | PWA manifest built from the business profile; `app` is site, customer or console | none |  |
 | POST | `/v1/checkouts/{id}/toss-confirm` | Capture a Toss Payments checkout from /pay/toss-success.html (`amount` must equal the stored charge; repeats answer the settled state) | none |  |
 
-### Sign-in and tokens (15)
+### Sign-in and tokens (12)
 
 Sign-in by one-time code, social login and staff password. Rotating tokens.
 
@@ -117,14 +117,11 @@ Sign-in by one-time code, social login and staff password. Rotating tokens.
 | POST | `/v1/auth/staff/login` | Staff e-mail and password sign-in | none |  |
 | POST | `/v1/auth/social` | Sign in with Kakao, Naver, Google or Apple (Apple may add authorization_code for revocation on deletion) | none |  |
 | POST | `/v1/auth/logout-all` | Revoke every session of the signed-in account (staff access tokens end at once) | bearer |  |
-| POST | `/v1/auth/staff/mfa/enrol` | Start staff TOTP enrolment | bearer |  |
-| POST | `/v1/auth/staff/mfa/enrol/confirm` | Confirm staff TOTP enrolment with a code | bearer |  |
-| POST | `/v1/auth/staff/mfa/verify` | Second factor for a staff sign-in | bearer |  |
-| POST | `/v1/auth/staff/mfa/step-up` | Fresh TOTP step-up for customer export and deletion, bank-detail reveals and payouts (valid for five minutes) | bearer |  |
+| POST | `/v1/auth/staff/step-up` | Enter the password again: returns a five-minute step-up token (sent as X-Step-Up) for customer export and deletion, bank-detail reveals, payouts and owner actions. Wrong passwords count toward the sign-in lockout | bearer |  |
 | GET | `/v1/auth/sessions` | Signed-in devices of the current account | bearer |  |
 | DELETE | `/v1/auth/sessions/{family}` | Sign one device out | bearer |  |
 | POST | `/v1/auth/staff/code/redeem` | Redeem a staff one-time SMS code | bearer |  |
-| POST | `/v1/auth/staff/owner-reset` | Lost second factor: owner signs in with password plus a server-issued reset code; TOTP and recovery codes are cleared | bearer |  |
+| POST | `/v1/auth/staff/owner-reset` | Forgotten owner password: email, a one-time code from `api owner-reset` (run on the server) and a new password. The lockout clears and every session ends | bearer |  |
 
 ### Customer app (68)
 
@@ -248,7 +245,7 @@ A team member sees only jobs assigned to them.
 | GET | `/v1/member/jobs/{id}` | One assigned job | bearer: member |  |
 | POST | `/v1/member/jobs/{id}/complete` | Mark an assigned job complete | bearer: member |  |
 
-### Staff console (170)
+### Staff console (167)
 
 Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see note).
 
@@ -293,7 +290,7 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | POST | `/v1/admin/pros/{id}/status` | Verify (needs a complete checklist), suspend or set a partner fee | bearer: staff |  |
 | GET | `/v1/admin/pros/{id}/profile` | Verification checklist, status and employee profile of a pro (emergency contact decrypted, audited) | bearer: staff |  |
 | PUT | `/v1/admin/pros/{id}/profile` | Save the employee profile of a pro (emergency contact encrypted) | bearer: staff |  |
-| POST | `/v1/admin/pros/{id}/payee-identifier/reveal` | Show a partner's decrypted payee identifier once (admin with recent TOTP step-up, audited, not cached) | bearer: staff |  |
+| POST | `/v1/admin/pros/{id}/payee-identifier/reveal` | Show a partner's decrypted payee identifier once (admin with a recent password step-up, audited, not cached) | bearer: staff |  |
 | GET | `/v1/admin/settlements` | Settlement lines (capped at 200) | bearer: staff |  |
 | GET | `/v1/admin/settlements/payouts` | Payouts, newest first (filter by state; cursor-paginated) | bearer: staff | paged |
 | POST | `/v1/admin/settlements/run-payouts` | Build payouts for a date | bearer: staff |  |
@@ -325,8 +322,8 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | GET | `/v1/admin/checkouts` | Checkouts, newest first (cursor-paginated, optional status filter) | bearer: staff | paged |
 | GET | `/v1/admin/setup` | Setup checklist and state | bearer: staff |  |
 | PUT | `/v1/admin/setup/business` | Business details | bearer: staff |  |
-| PUT | `/v1/admin/setup/review` | Store the app-review test account (owner only, `X-Owner-Totp`; 400 `totp_required` without the code, 409 `phone_in_use` when someone already holds the phone) | bearer: staff |  |
-| DELETE | `/v1/admin/setup/review` | Remove the app-review test account (owner only, `X-Owner-Totp`; 400 `totp_required` without the code) | bearer: staff |  |
+| PUT | `/v1/admin/setup/review` | Store the app-review test account (owner step-up required) | bearer: staff |  |
+| DELETE | `/v1/admin/setup/review` | Remove the app-review test account (owner step-up required) | bearer: staff |  |
 | PUT | `/v1/admin/setup/{section}` | Store a setup section | bearer: staff |  |
 | DELETE | `/v1/admin/setup/{section}` | Clear a setup section | bearer: staff |  |
 | POST | `/v1/admin/setup/{section}/test` | Test a provider connection for a section | bearer: staff |  |
@@ -386,36 +383,33 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | POST | `/v1/admin/subscriptions/{id}/pause` | Pause a subscription for the customer | bearer: staff |  |
 | POST | `/v1/admin/subscriptions/{id}/resume` | Resume a subscription for the customer | bearer: staff |  |
 | POST | `/v1/admin/demo/load` | Load sample data into the business | bearer: staff |  |
-| POST | `/v1/admin/demo/clear` | Remove sample data (owner authenticator code needed) | bearer: staff |  |
+| POST | `/v1/admin/demo/clear` | Remove sample data (owner step-up needed) | bearer: staff |  |
 | GET | `/v1/admin/settings/{group}` | Read one settings group | bearer: staff |  |
 | PUT | `/v1/admin/settings/{group}` | Save one settings group | bearer: staff |  |
 | GET | `/v1/admin/keys/status` | Status of the keys bundle backup | bearer: staff |  |
 | POST | `/v1/admin/staff/invite` | Invite a staff member by one-time SMS code | bearer: staff |  |
-| POST | `/v1/admin/keys/bundle` | Create the sealed keys bundle (owner authenticator code needed) | bearer: staff |  |
+| POST | `/v1/admin/keys/bundle` | Create the sealed keys bundle (owner step-up needed) | bearer: staff |  |
 | POST | `/v1/admin/keys/verify` | Check that a keys bundle opens with its passphrase | bearer: staff |  |
 | GET | `/v1/admin/host/jobs` | Server jobs the owner queued, with live state read from the server status files (admin only) | bearer: staff |  |
-| POST | `/v1/admin/host/jobs` | Queue one server job (backup, update, update-skip, channel, restart, schedule); needs owner TOTP and an Idempotency-Key header (admin only, logged) | bearer: staff |  |
+| POST | `/v1/admin/host/jobs` | Queue one server job (backup, update, update-skip, channel, restart, schedule, heartbeat, domain-check, domain-set); owner step-up except status-refresh and domain-check, and an Idempotency-Key header (admin only, logged) | bearer: staff |  |
 | GET | `/v1/admin/host/jobs/{id}` | One queued server job and its live state (admin only) | bearer: staff |  |
 | GET | `/v1/admin/renewals` | Renewal calendar: items with days left, and the keys check date (admin only) | bearer: staff |  |
 | POST | `/v1/admin/renewals` | Add a renewal item; reminders go out by SMS 30 and 7 days before (admin only, logged) | bearer: staff |  |
 | PUT | `/v1/admin/renewals/{id}` | Change a renewal item; a new due date starts its reminders again (admin only, logged) | bearer: staff |  |
 | DELETE | `/v1/admin/renewals/{id}` | Remove a renewal item (admin only, logged) | bearer: staff |  |
-| POST | `/v1/admin/owner/claim` | Claim the owner role while no owner exists (claimant's own TOTP) | bearer: staff |  |
-| POST | `/v1/admin/owner/transfer` | Hand the owner role to another active admin (both TOTPs, one transaction) | bearer: staff |  |
-| GET | `/v1/admin/me/account` | Owner-facing account status (masked phone, factor and recovery-code state) | bearer: staff |  |
-| POST | `/v1/admin/me/recovery-codes` | Replace every recovery code; owner gates stay shut until the new codes are confirmed | bearer: staff |  |
-| POST | `/v1/admin/me/recovery-codes/confirm` | Confirm the recovery codes were saved by typing one back | bearer: staff |  |
+| POST | `/v1/admin/owner/claim` | Claim the owner role while no owner exists (claimant's own password step-up) | bearer: staff |  |
+| POST | `/v1/admin/owner/transfer` | Hand the owner role to another active admin (owner step-up, one transaction) | bearer: staff |  |
+| GET | `/v1/admin/me/account` | Owner-facing account status (owner flag, masked alert phone, active sessions) | bearer: staff |  |
 | PUT | `/v1/admin/me/alert-phone` | Set the SMS number for owner alerts; the replaced number is told when possible | bearer: staff |  |
 | POST | `/v1/admin/me/password` | Change the owner's password; every session ends | bearer: staff |  |
 | POST | `/v1/admin/me/sign-out-all` | End every session of the owner, this one included | bearer: staff |  |
 | POST | `/v1/admin/settlements/payouts/{id}/not-sent` | Owner states an ambiguous Toss send never left (marks it failed, audited) | bearer: staff |  |
-| PUT | `/v1/admin/setup/payout/switch` | Owner switch for Toss payouts (owner code required, audited) | bearer: staff |  |
+| PUT | `/v1/admin/setup/payout/switch` | Owner switch for Toss payouts {on:bool} (owner step-up required; the TOSS_PAYOUTS_ENABLED env still works). Audited | bearer: staff |  |
 | POST | `/v1/admin/setup/store-build/ack` | Owner marks a store build with the current brand and domain as out | bearer: staff |  |
-| POST | `/v1/admin/host/jobs/{id}/approve` | Owner hands the server approval code to a held job (domain-set; owner only, logged) | bearer: staff |  |
 | POST | `/v1/admin/host/jobs/{id}/kept` | Owner confirms the downloaded key copy is kept off the server (owner only, logged once) | bearer: staff |  |
 | GET | `/v1/admin/host/jobs/{id}/output` | Result text a job published, capped at 64 KB; 404 once pruned | bearer: staff |  |
 | GET | `/v1/admin/domains` | Current service domain, former domains that still answer, and the after-move checklist | bearer: staff |  |
-| DELETE | `/v1/admin/domains/{host}` | Retire a former domain: it stops getting certificates (owner TOTP, logged) | bearer: staff |  |
+| DELETE | `/v1/admin/domains/{host}` | Retire a former domain: it stops getting certificates (owner step-up, logged) | bearer: staff |  |
 | PUT | `/v1/admin/domains/checklist/{id}` | Tick or untick one after-move checklist item (logged) | bearer: staff |  |
 
 ### Provider callbacks (4)

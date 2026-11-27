@@ -478,8 +478,7 @@ USAGE='사용법: dahae <명령>
   load 파일.tar               미리 받아 둔 이미지 불러오기 (인터넷 없이 업데이트)
   heartbeat <https 주소>|off  외부 가동 확인 핑 주소 설정
   domain <새 도메인> [--yes]  서비스 주소 바꾸기 (예전 주소도 계속 응답해요. 새 주소가 응답하지 않으면 되돌려요)
-  host-approval enroll <번호>|status  서버 승인 코드 만들기 / 상태 (버전 올리기·되돌리기 승인에 써요)
-  owner-reset                 서버 승인 코드 지우기 (확인 글자 입력 필요)
+  owner-reset                 사장님 비밀번호를 잊었을 때: 1시간 동안 한 번 쓰는 재설정 코드 (콘솔 로그인 화면에 입력)
   applinks --android-sha256 지문[,지문] --apple-team-id 팀ID   앱 링크 설정
   demo load [--force] | demo clear   체험용 데이터
   logs [api|web|db]           로그 보기
@@ -1258,32 +1257,8 @@ cmd_applinks() { # dahae applinks --android-sha256 지문[,지문] --apple-team-
   ok "앱 링크를 설정했어요: https://$(env_get DOMAIN)/.well-known/assetlinks.json"
 }
 
-cmd_host_approval() { # dahae host-approval enroll <사장님 계정 번호> | status : 서버 승인 코드를 처음 만들어요 (버전 올리기·되돌리기를 승인할 때 인증 앱 코드를 써요)
-  local secret uri issuer staff="${2:-}"
-  case "${1:-status}" in
-    enroll)
-      printf '%s' "$staff" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' \
-        || die "사장님 계정 번호(UUID)를 함께 주세요: dahae host-approval enroll <번호>"
-      [ ! -e host/approval.key ] || die "이미 서버 승인 코드가 있어요. 다시 만들려면: dahae owner-reset"
-      secret=$(head -c 20 /dev/urandom | base32 | tr -d '=\n')
-      printf '{"staff_id":"%s"}\n' "$staff" > host/owner.json || die "사장님 계정 번호를 저장하지 못했어요"
-      (umask 077; printf '%s\n' "$secret" > host/approval.key) || die "서버 승인 코드를 저장하지 못했어요"
-      issuer=$(env_get DOMAIN); printf '%s' "$issuer" | grep -Eq "$DOMAIN_RE" || issuer=server
-      uri="otpauth://totp/$issuer:server?secret=$secret&issuer=$issuer&digits=6&period=30"
-      ok "서버 승인 코드를 만들었어요. 인증 앱에 아래 주소나 키를 넣어 주세요 (6자리, 30초)."
-      printf '  키: %s\n  주소: %s\n' "$secret" "$uri"
-      if command -v qrencode >/dev/null; then qrencode -t ANSIUTF8 "$uri"; fi ;;
-    status)
-      if [ -f host/approval.key ]; then ok "서버 승인 코드가 있어요"; else warn "서버 승인 코드가 없어요 (dahae host-approval enroll <번호>)"; fi
-      [ ! -e host/awaiting.job ] || warn "서버 승인을 기다리는 작업이 있어요" ;;
-    *) die "사용법: dahae host-approval enroll <번호> | status" ;;
-  esac
-}
-
-cmd_owner_reset() { # dahae owner-reset : 서버 승인 코드와 틀린 기록을 지워요. 기다리는 승인 작업도 취소돼요
-  confirm "서버 승인 코드를 지울까요? 지운 뒤에는 새로 만들어 인증 앱에 다시 넣어야 해요. 기다리는 작업은 취소돼요." 초기화
-  rm -f -- host/approval.key host/approval.last-step host/approval.fails host/owner.json host/awaiting.job host/awaiting.meta
-  ok "서버 승인 코드를 지웠어요. 새로 만들려면: dahae host-approval enroll <번호>"
+cmd_owner_reset() { # dahae owner-reset : 사장님 비밀번호 재설정 코드를 만들어요 (1시간, 한 번). 콘솔 로그인 화면에서 새 비밀번호와 함께 입력해요
+  dc exec -T api api owner-reset || die "재설정 코드를 만들지 못했어요. 'dahae status' 로 앱이 켜져 있는지 확인하세요"
 }
 
 cmd_uninstall() { # dahae uninstall [--yes] | dahae uninstall --purge [--confirm 도메인]
@@ -1447,7 +1422,6 @@ main() {
     restore-offsite) shift; cmd_restore_offsite "$@" ;;
     heartbeat) shift; cmd_heartbeat "$@" ;;
     domain) shift; cmd_domain "$@" ;;
-    host-approval) shift; cmd_host_approval "$@" ;;
     owner-reset) shift; cmd_owner_reset "$@" ;;
     keys-backup) cmd_keys_backup ;;
     keys-confirm) cmd_keys_confirm ;;
@@ -1558,7 +1532,6 @@ Description=다해 서버 작업 대기 (작업 파일 도착)
 
 [Path]
 PathExistsGlob=$DIR/jobs/inbox/*.job
-PathExistsGlob=$DIR/jobs/inbox/*.approve
 Unit=dahae-agent.service
 
 [Install]

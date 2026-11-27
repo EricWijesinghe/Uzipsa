@@ -19,7 +19,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, State},
+    extract::{Path, State},
     http::HeaderMap,
     routing::{get, post, put},
 };
@@ -28,7 +28,6 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
-use std::net::{IpAddr, SocketAddr};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
@@ -329,15 +328,9 @@ async fn held_by_partner_or_staff(db: &PgPool, phone: &str) -> Result<bool, sqlx
     .await
 }
 
-/// Owner only, with the owner's code (`X-Owner-Totp`): the fixed-code login signs in without an SMS.
-async fn put_review(
-    State(s): State<AppState>,
-    Admin(a): Admin,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Json(r): Json<ReviewAccount>,
-) -> ApiResult<Json<Value>> {
-    let step = owner::check_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+/// Owner only, with a password step-up: the fixed-code login signs in without an SMS.
+async fn put_review(State(s): State<AppState>, Admin(a): Admin, headers: HeaderMap, Json(r): Json<ReviewAccount>) -> ApiResult<Json<Value>> {
+    owner::require_owner(&s, a, &headers).await?;
     let phone = crate::auth::normalize_phone(&r.phone).ok_or(ApiError::BadRequest("invalid_phone"))?;
     let code = r.code.trim();
     if code.len() != REVIEW_CODE_LEN || !code.bytes().all(|b| b.is_ascii_digit()) {
@@ -346,7 +339,6 @@ async fn put_review(
     if phone_in_use(&s.db, &phone).await? {
         return Err(ApiError::Conflict("phone_in_use"));
     }
-    owner::burn_totp(&s, a.id, owner::client_ip(&s, Some(peer.ip()), &headers), step).await?;
     let days = r.days.unwrap_or(14).clamp(1, REVIEW_MAX_DAYS);
     let expires_at = Utc::now() + chrono::Duration::days(days);
     let samples = seed_review_samples(&s.db, &phone).await?;
@@ -369,11 +361,12 @@ async fn put_review(
         json!({ "days": days, "samples": samples }),
     )
     .await?;
+    owner::notify(&s, a.id, "owner.notice", "심사용 고정 코드 로그인을 켰어요").await;
     Ok(Json(json!({ "phone": phone, "expires_at": expires_at, "samples": samples })))
 }
 
-/// Owner only, with the owner's code, like switching it on.
-async fn clear_review(State(s): State<AppState>, owner::OwnerTotp(a): owner::OwnerTotp) -> ApiResult<Json<Value>> {
+/// Owner only, with a password step-up, like switching it on.
+async fn clear_review(State(s): State<AppState>, owner::Owner(a): owner::Owner) -> ApiResult<Json<Value>> {
     sqlx::query("DELETE FROM settings WHERE key = $1").bind(REVIEW_KEY).execute(&s.db).await?;
     audit(&s.db, a.role.as_str(), Some(a.id), "setup.review_account_cleared", REVIEW_KEY, json!({})).await?;
     Ok(Json(json!({ "ok": true })))
@@ -734,7 +727,6 @@ fn is_toss(values: &Map<String, Value>) -> bool {
 async fn put_section(
     State(s): State<AppState>,
     Admin(a): Admin,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(code): Path<String>,
     Json(input): Json<Value>,
@@ -748,19 +740,16 @@ async fn put_section(
     let incoming = input.as_object().ok_or(ApiError::BadRequest("invalid_input"))?;
     let current = integrations::load_section(&s.db, &s.config.data_key, sec).await?;
     let merged = integrations::merge(sec, &current, incoming);
-    // The first save of a card that moves money needs the owner's code: the payment card adds a place checkout
-    // money goes, and Toss payouts move real money. An unlock already checked it. The code is checked now and
-    // spent only once the values validate, so a typo does not cost a code.
+    // The first save of a card that moves money needs the owner (with a password step-up): the payment card
+    // adds a place checkout money goes, and Toss payouts move real money. An unlock already checked it.
     let money_card = match sec {
         Section::TossPayments => true,
         Section::Payout => is_toss(&merged),
         _ => false,
     };
-    let owner_step = if money_card && lock == LockState::Unsaved {
-        Some(owner::check_owner(&s, a, &headers, Some(peer.ip()), true).await?)
-    } else {
-        None
-    };
+    if money_card && lock == LockState::Unsaved {
+        owner::require_owner(&s, a, &headers).await?;
+    }
     // Validate against env-only keys so this section stands on its own.
     let mut base = integrations::Integrations::from_config(&s.config);
     if sec == Section::Payout {
@@ -773,9 +762,6 @@ async fn put_section(
     }
     if account_changed(&s, sec, &current, &merged).await? {
         return Err(ApiError::Conflict("gateway_account_changed"));
-    }
-    if let Some(step) = owner_step {
-        owner::burn_totp(&s, a.id, owner::client_ip(&s, Some(peer.ip()), &headers), step).await?;
     }
     if !integrations::save_section(&s.db, &s.config.data_key, sec, &merged, a.id).await? {
         return Err(ApiError::Conflict("card_locked"));
@@ -791,6 +777,10 @@ async fn put_section(
         json!({ "fields": merged.keys().collect::<Vec<_>>(), "gateways": payment_gateways(&s).await?.iter().map(|g| g["code"].clone()).collect::<Vec<_>>() }),
     )
     .await?;
+    // Only the owner reaches a money card save (first save or an unlock), so the owner hears of it.
+    if money_card {
+        owner::notify(&s, a.id, "owner.notice", "돈이 오가는 연동 설정을 저장했어요").await;
+    }
     Ok(Json(card(&s, sec, None).await?))
 }
 
@@ -907,15 +897,9 @@ async fn account_changed(s: &AppState, sec: Section, current: &Map<String, Value
 }
 
 /// Owner unlock of a saved card for `UNLOCK_TTL_SECS`. Every outcome is audited; no secret is in the record.
-async fn unlock_section(
-    State(s): State<AppState>,
-    Admin(a): Admin,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Path(code): Path<String>,
-) -> ApiResult<Json<Value>> {
+async fn unlock_section(State(s): State<AppState>, Admin(a): Admin, headers: HeaderMap, Path(code): Path<String>) -> ApiResult<Json<Value>> {
     let sec = section(&code)?;
-    match try_unlock(&s, a, &headers, peer.ip(), sec).await {
+    match try_unlock(&s, a, &headers, sec).await {
         Ok(until) => Ok(Json(json!({ "unlocked_until": until.to_rfc3339() }))),
         Err(e) => {
             // The caller gets the real reason even when this record cannot be written.
@@ -936,12 +920,11 @@ async fn unlock_section(
     }
 }
 
-async fn try_unlock(s: &AppState, a: Auth, headers: &HeaderMap, ip: IpAddr, sec: Section) -> ApiResult<DateTime<Utc>> {
-    let step = owner::check_owner(s, a, headers, Some(ip), true).await?;
+async fn try_unlock(s: &AppState, a: Auth, headers: &HeaderMap, sec: Section) -> ApiResult<DateTime<Utc>> {
+    owner::require_owner(s, a, headers).await?;
     if integrations::lock_state(&s.db, sec).await? == LockState::Unsaved {
         return Err(ApiError::Conflict("nothing_saved"));
     }
-    owner::burn_totp(s, a.id, owner::client_ip(s, Some(ip), headers), step).await?;
     // The window and its audit record commit together: an open window always has a record.
     let mut tx = s.db.begin().await?;
     let until: Option<DateTime<Utc>> = sqlx::query_scalar(
@@ -970,6 +953,7 @@ async fn try_unlock(s: &AppState, a: Auth, headers: &HeaderMap, ip: IpAddr, sec:
 fn unlock_failure_reason(e: &ApiError) -> &'static str {
     match e {
         ApiError::Forbidden => "not_owner",
+        ApiError::StepUpRequired => "stepup_required",
         ApiError::BadRequest(c) | ApiError::Conflict(c) => c,
         ApiError::RateLimited => "rate_limited",
         ApiError::Unauthorized => "unauthorized",

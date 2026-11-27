@@ -3,24 +3,22 @@
 
 //! Catalogue gaps over the real router and a migrated database: a created service is listed only while
 //! active, archiving hides it from the public list, demo load refuses over real bookings, and demo clear
-//! needs the owner's TOTP code. Needs DATABASE_URL (sqlx::test).
+//! needs the owner's step-up. Needs DATABASE_URL (sqlx::test).
 
 mod common;
 
-use api::{auth::Role, crypto, totp};
+use api::auth::Role;
 use axum::{
     Router,
     body::Body,
     extract::ConnectInfo,
     http::{Request, StatusCode, header},
 };
-use common::{app, book, call, customer, seed_catalog, staff_token, test_config};
+use common::{app, book, call, customer, seed_catalog, staff_token};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
-
-const TOTP_SEED: &[u8] = b"12345678901234567890";
 
 fn window_service(active: bool) -> Value {
     json!({
@@ -44,31 +42,20 @@ async fn public_codes(app: &Router) -> Vec<String> {
         .collect()
 }
 
-/// Admin with an enrolled TOTP secret, so the owner gate accepts codes made from `TOTP_SEED`.
+/// The owner admin.
 async fn enrolled_admin(db: &PgPool) -> String {
     let (token, id) = staff_token(db, Role::StaffAdmin).await;
-    let enc = crypto::encrypt(&test_config().data_key, crypto::aad::STAFF_TOTP, &totp::encode_secret(TOTP_SEED));
-    sqlx::query("UPDATE staff SET totp_secret = $2, totp_enabled_at = now(), recovery_confirmed_at = now(), is_owner = true WHERE id = $1")
-        .bind(id)
-        .bind(enc)
-        .execute(db)
-        .await
-        .expect("enrol totp");
+    common::make_owner(db, id).await;
     token
 }
 
-fn code_now() -> String {
-    let step = chrono::Utc::now().timestamp().div_euclid(totp::STEP_SECS);
-    format!("{:06}", totp::code_at(TOTP_SEED, step as u64))
-}
-
-async fn clear_with_totp(app: &Router, token: &str, totp: Option<&str>) -> StatusCode {
+async fn clear_with_stepup(app: &Router, token: &str, stepup: Option<&str>) -> StatusCode {
     let mut req = Request::builder()
         .method("POST")
         .uri("/v1/admin/demo/clear")
         .header(header::AUTHORIZATION, format!("Bearer {token}"));
-    if let Some(code) = totp {
-        req = req.header("x-owner-totp", code);
+    if let Some(code) = stepup {
+        req = req.header("x-step-up", code);
     }
     let mut request = req.body(Body::empty()).expect("valid request");
     request.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40_000))));
@@ -121,17 +108,20 @@ async fn demo_load_refuses_over_real_bookings(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn demo_clear_needs_the_owner_totp(pool: PgPool) {
+async fn demo_clear_needs_the_owner_step_up(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let token = enrolled_admin(&pool).await;
 
-    assert_eq!(clear_with_totp(&app, &token, None).await, StatusCode::BAD_REQUEST, "no code");
-    assert_eq!(clear_with_totp(&app, &token, Some("000000")).await, StatusCode::BAD_REQUEST, "wrong code");
-    assert_eq!(clear_with_totp(&app, &token, Some(&code_now())).await, StatusCode::OK, "owner code");
+    assert_eq!(clear_with_stepup(&app, &token, None).await, StatusCode::FORBIDDEN, "no step-up");
     assert_eq!(
-        clear_with_totp(&app, &token, Some(&code_now())).await,
-        StatusCode::CONFLICT,
-        "code is single-use"
+        clear_with_stepup(&app, &token, Some("000000")).await,
+        StatusCode::FORBIDDEN,
+        "an old-style code"
+    );
+    assert_eq!(
+        clear_with_stepup(&app, &token, Some(&common::stepup_of(&token))).await,
+        StatusCode::OK,
+        "owner step-up"
     );
 }

@@ -14,7 +14,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, State},
+    extract::{Path, State},
     http::HeaderMap,
     routing::post,
 };
@@ -22,7 +22,6 @@ use chrono::{Duration, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres, Transaction};
-use std::net::SocketAddr;
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
@@ -89,18 +88,12 @@ fn staff_conflict(e: sqlx::Error) -> ApiError {
 
 /// Creates an inactive staff row with no usable password (an empty hash never verifies) and sends its first
 /// code. The row and the code commit together; a failed SMS rolls the whole invite back.
-async fn invite(
-    State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(actor): Admin,
-    Json(n): Json<InviteInput>,
-) -> ApiResult<Json<Value>> {
+async fn invite(State(s): State<AppState>, headers: HeaderMap, Admin(actor): Admin, Json(n): Json<InviteInput>) -> ApiResult<Json<Value>> {
     let actor_role = live_staff_role(&s.db, actor.id).await?;
     let role = validate_invite(&n, actor_role)?;
     // An admin account carries the whole console, so only the owner, with a fresh code, can make one.
     if role == "admin" {
-        owner::verify_owner(&s, actor, &headers, Some(peer.ip()), true).await?;
+        owner::require_owner(&s, actor, &headers).await?;
     }
     let phone = auth::normalize_phone(&n.phone).ok_or(ApiError::BadRequest("invalid_phone"))?;
     let mut tx = s.db.begin().await?;
@@ -123,6 +116,9 @@ async fn invite(
         json!({ "role": role, "channel": channel_name(n.channel) }),
     )
     .await?;
+    if role == "admin" {
+        owner::notify(&s, actor.id, "owner.notice", "새 관리자를 초대했어요").await;
+    }
     Ok(Json(json!({ "id": id, "expires_in": CODE_TTL_SECS, "code": shown })))
 }
 
@@ -139,33 +135,32 @@ struct ResetInput {
 /// the first (an expired or lost invite). Revokes nothing until the code is redeemed.
 async fn issue_reset(
     State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Admin(me): Admin,
     Path(id): Path<Uuid>,
     Json(req): Json<ResetInput>,
 ) -> ApiResult<Json<Value>> {
-    // An admin's code (the owner's included) only with the owner's code: by copy, or to a phone the caller gives,
+    // An admin's code (the owner's included) only through the owner gate: by copy, or to a phone the caller gives,
     // it would hand the caller a second admin identity that outlives their own removal.
     let admin_row: Option<bool> = sqlx::query_scalar("SELECT is_owner OR role = 'admin' FROM staff WHERE id = $1")
         .bind(id)
         .fetch_optional(&s.db)
         .await?;
     if admin_row == Some(true) {
-        owner::verify_owner(&s, me, &headers, Some(peer.ip()), true).await?;
+        owner::require_owner(&s, me, &headers).await?;
     }
     let mut tx = s.db.begin().await?;
-    let row: Option<(Option<String>, bool, bool)> =
-        sqlx::query_as("SELECT phone, password_hash = '', totp_enabled_at IS NOT NULL FROM staff WHERE id = $1 AND (active OR password_hash = '') FOR UPDATE")
+    let row: Option<(Option<String>, bool)> =
+        sqlx::query_as("SELECT phone, password_hash = '' FROM staff WHERE id = $1 AND (active OR password_hash = '') FOR UPDATE")
             .bind(id)
             .fetch_optional(&mut *tx)
             .await?;
-    let (stored, pending, enrolled) = row.ok_or(ApiError::NotFound)?;
-    // Copy shows the code to the admin, and an admin-given phone (no number on file) receives it. Without a
-    // second factor either one hands the admin the password and the account's first enrolment. An invite is
-    // exempt: it is the first sign-in itself.
+    let (stored, pending) = row.ok_or(ApiError::NotFound)?;
+    // Copy shows the code to the admin, and an admin-given phone (no number on file) receives it: either one
+    // hands the admin that account's password, so a set account resets by SMS to its own number only. An invite
+    // is exempt: it is the first sign-in itself.
     let admin_sees_code = req.channel == Channel::Copy || stored.is_none();
-    if admin_sees_code && !pending && !enrolled {
+    if admin_sees_code && !pending {
         return Err(ApiError::BadRequest("sms_required"));
     }
     let phone = resolve_phone(&mut tx, id, stored, req.phone.as_deref()).await?;
@@ -182,6 +177,9 @@ async fn issue_reset(
         json!({ "channel": channel_name(req.channel) }),
     )
     .await?;
+    if admin_row == Some(true) {
+        owner::notify(&s, me.id, "owner.notice", "관리자 비밀번호 재설정 번호를 보냈어요").await;
+    }
     Ok(Json(json!({ "expires_in": CODE_TTL_SECS, "code": shown })))
 }
 

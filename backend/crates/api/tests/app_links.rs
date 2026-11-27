@@ -6,10 +6,9 @@
 
 mod common;
 
-use api::{auth::Role, build_state, routes, totp};
+use api::{auth::Role, build_state, routes};
 use axum::{Router, http::StatusCode};
-use chrono::Utc;
-use common::{call, call_owner, enrol_owner, staff_token};
+use common::{call, call_owner, make_owner, staff_token};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -18,7 +17,6 @@ const ENV_CERT: &str = "CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD
 const SAVED_CERT: &str = "EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF:EF";
 const ENV_TEAM: &str = "ABCDE12345";
 const SAVED_TEAM: &str = "ZYXWV98765";
-const TOTP_SEED: &[u8] = b"12345678901234567890";
 
 /// Router whose env already carries link values (production-style deploy before any console save).
 fn env_app(db: PgPool) -> Router {
@@ -32,22 +30,16 @@ async fn well_known(app: &Router, path: &str) -> (StatusCode, Value) {
     call(app, "GET", path, None, None).await
 }
 
-/// The owner with an enrolled code. Returns (token, staff id).
+/// The owner. Returns (token, staff id).
 async fn owner(db: &PgPool) -> (String, Uuid) {
     let (token, id) = staff_token(db, Role::StaffAdmin).await;
-    enrol_owner(db, id, TOTP_SEED).await;
+    make_owner(db, id).await;
     (token, id)
 }
 
-/// A save with the current owner code. The spent step is cleared first, so a test may save more than once.
-async fn owner_put(app: &Router, db: &PgPool, (token, id): &(String, Uuid), body: Value) -> (StatusCode, Value) {
-    sqlx::query("UPDATE staff SET totp_last_step = NULL WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await
-        .expect("reset step");
-    let code = format!("{:06}", totp::code_at(TOTP_SEED, (Utc::now().timestamp() / totp::STEP_SECS) as u64));
-    call_owner(app, "PUT", "/v1/admin/app-links", token, Some(&code), body).await
+/// A save with the owner's step-up.
+async fn owner_put(app: &Router, _db: &PgPool, (token, id): &(String, Uuid), body: Value) -> (StatusCode, Value) {
+    call_owner(app, "PUT", "/v1/admin/app-links", token, Some(&common::stepup_token(*id)), body).await
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -132,7 +124,7 @@ async fn verify_shows_the_files_and_saves_nothing(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn only_the_owner_with_a_code_may_save_and_a_save_is_audited(db: PgPool) {
+async fn only_the_owner_with_a_step_up_may_save_and_a_save_is_audited(db: PgPool) {
     let app = env_app(db.clone());
     let body = json!({ "android_cert_sha256": [SAVED_CERT], "apple_team_id": null, "android_packages": ["com.evil.app"] });
     let (consultant, _) = staff_token(&db, Role::StaffConsultant).await;
@@ -143,13 +135,13 @@ async fn only_the_owner_with_a_code_may_save_and_a_save_is_audited(db: PgPool) {
     let (st, _) = call(&app, "PUT", "/v1/admin/app-links", Some(&admin), Some(body.clone())).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "admin who is not the owner");
     let o = owner(&db).await;
-    let (st, err) = call(&app, "PUT", "/v1/admin/app-links", Some(&o.0), Some(body.clone())).await;
-    assert_eq!((st, err["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_required")), "{err}");
+    let (st, err) = call_owner(&app, "PUT", "/v1/admin/app-links", &o.0, None, body.clone()).await;
+    assert_eq!((st, err["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{err}");
     let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM settings WHERE key = 'app_links'")
         .fetch_one(&db)
         .await
         .expect("count");
-    assert_eq!(stored, 0, "nothing saved without the code");
+    assert_eq!(stored, 0, "nothing saved without the step-up");
 
     let (st, _) = owner_put(&app, &db, &o, body).await;
     assert_eq!(st, StatusCode::OK);

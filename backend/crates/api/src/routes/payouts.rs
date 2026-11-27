@@ -5,7 +5,7 @@
 //! [`crate::payout`]; every change runs in one transaction on a locked row, so a payout can be paid
 //! at most once and a settlement is marked paid only together with its payout.
 
-use super::{audit, staff_mfa::require_recent_stepup};
+use super::audit;
 use crate::{
     auth::{Admin, live_admin},
     contract::{json_row_cursor, page_limit, paged, ts_id_cursor},
@@ -21,7 +21,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{ConnectInfo, Path, State as AxState},
+    extract::{Path, State as AxState},
     http::{HeaderMap, header},
     response::{IntoResponse, Response},
 };
@@ -29,7 +29,6 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Postgres, Transaction};
-use std::net::SocketAddr;
 use uuid::Uuid;
 
 const REASON_MAX: usize = 200;
@@ -184,9 +183,15 @@ pub struct TaxTypeBody {
 }
 
 /// Owner classifies a partner for withholding. Affects payouts created after this, never ones already made.
-pub async fn set_tax_type(AxState(s): AxState<AppState>, Admin(a): Admin, Path(pro): Path<Uuid>, Json(b): Json<TaxTypeBody>) -> ApiResult<Json<Value>> {
+pub async fn set_tax_type(
+    AxState(s): AxState<AppState>,
+    headers: HeaderMap,
+    Admin(a): Admin,
+    Path(pro): Path<Uuid>,
+    Json(b): Json<TaxTypeBody>,
+) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     if !matches!(b.tax_type.as_str(), "freelancer" | "business") {
         return Err(ApiError::BadRequest("tax_type"));
     }
@@ -203,9 +208,9 @@ pub async fn set_tax_type(AxState(s): AxState<AppState>, Admin(a): Admin, Path(p
 }
 
 /// Creates one requested payout per pro for everything due by the date. Future dates are refused.
-pub async fn run_payouts(AxState(s): AxState<AppState>, Admin(a): Admin, Json(r): Json<RunPayouts>) -> ApiResult<Json<Value>> {
+pub async fn run_payouts(AxState(s): AxState<AppState>, headers: HeaderMap, Admin(a): Admin, Json(r): Json<RunPayouts>) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     if r.date > today_kst() {
         return Err(ApiError::BadRequest("future_date"));
     }
@@ -230,9 +235,9 @@ pub async fn run_payouts(AxState(s): AxState<AppState>, Admin(a): Admin, Json(r)
 }
 
 /// Bank details for a manual transfer. Owner only; every reveal is audit-logged and never cached.
-pub async fn reveal_account(AxState(s): AxState<AppState>, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Response> {
+pub async fn reveal_account(AxState(s): AxState<AppState>, headers: HeaderMap, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Response> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     // The read and its audit row share one transaction: no row is released unless the reveal is recorded.
     let mut tx = s.db.begin().await?;
     let (bank, holder, enc, gross, tax_type): (String, String, String, i64, String) =
@@ -260,12 +265,13 @@ pub async fn reveal_account(AxState(s): AxState<AppState>, Admin(a): Admin, Path
 /// POST /settlements/payouts/{id}/{action}: send | confirm | fail | retry | sync.
 pub async fn act(
     AxState(s): AxState<AppState>,
+    headers: HeaderMap,
     Admin(a): Admin,
     Path((id, action)): Path<(Uuid, String)>,
     Json(b): Json<ActionBody>,
 ) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     let outcome = match action.as_str() {
         "send" => send(&s, id).await?,
         "confirm" => step(&s, id, Owner::Confirm).await?,
@@ -376,9 +382,15 @@ fn seller_draft(pro: Uuid, rev: i32, b: &SellerInput, bank_code: &'static str, a
 
 /// Registers a pro as a Toss seller, or re-registers after the payout account changed. Stores the seller id,
 /// its status and the account fingerprint that payouts are checked against.
-pub async fn register_seller(AxState(s): AxState<AppState>, Admin(a): Admin, Path(pro): Path<Uuid>, Json(b): Json<SellerInput>) -> ApiResult<Json<Value>> {
+pub async fn register_seller(
+    AxState(s): AxState<AppState>,
+    headers: HeaderMap,
+    Admin(a): Admin,
+    Path(pro): Path<Uuid>,
+    Json(b): Json<SellerInput>,
+) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     if s.providers.payout_mode() != PayoutMode::Toss {
         return Err(ApiError::Conflict("payout_provider"));
     }
@@ -699,16 +711,9 @@ async fn find_ambiguous(s: &AppState, tx: &mut Transaction<'_, Postgres>, id: Uu
 /// transfer, its answer settles the batch and this is refused. Marks the batch failed, which frees card changes. The key
 /// and reference are kept, so a resend of a send Toss did take is answered with that transfer, not repeated; for that
 /// the batch stays fixed (cancels wait) until Toss reports the transfer failed.
-pub async fn confirm_not_sent(
-    AxState(s): AxState<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(a): Admin,
-    Path(id): Path<Uuid>,
-) -> ApiResult<Json<Value>> {
+pub async fn confirm_not_sent(AxState(s): AxState<AppState>, headers: HeaderMap, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
-    let step = owner::check_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+    owner::require_owner(&s, a, &headers).await?;
     let mut tx = s.db.begin().await?;
     let row = lock(&mut tx, id).await?;
     if row.provider != "toss" {
@@ -730,7 +735,6 @@ pub async fn confirm_not_sent(
         }
         Err(e) => return Err(e),
     }
-    owner::burn_totp(&s, a.id, owner::client_ip(&s, Some(peer.ip()), &headers), step).await?;
     write(&mut tx, id, State::Failed, Some(OWNER_NOT_SENT)).await?;
     sqlx::query("UPDATE payouts SET owner_not_sent_at = now() WHERE id = $1")
         .bind(id)
@@ -746,6 +750,7 @@ pub async fn confirm_not_sent(
     )
     .await?;
     tx.commit().await?;
+    owner::notify(&s, a.id, "owner.notice", "지급 건을 송금 안 됨으로 처리했어요").await;
     Ok(Json(json!({ "id": id, "state": State::Failed.as_str() })))
 }
 

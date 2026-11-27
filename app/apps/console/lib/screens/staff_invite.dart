@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'staff_code_dialogs.dart';
+import 'stepup.dart';
 import '../widgets/inline_button.dart';
 
 /// Invites a staff member: name, email, mobile and role, then a one-time code by SMS or copied by hand.
@@ -54,7 +54,10 @@ Future<void> inviteStaff(
                     label: KeepAllText(t.cRoleConsultant),
                   ),
                   if (context.console.isAdmin)
-                    ButtonSegment(value: 'admin', label: KeepAllText(t.cRoleAdmin)),
+                    ButtonSegment(
+                      value: 'admin',
+                      label: KeepAllText(t.cRoleAdmin),
+                    ),
                 ],
                 selected: {role},
                 onSelectionChanged: (s) => set(() => role = s.first),
@@ -62,7 +65,10 @@ Future<void> inviteStaff(
               const SizedBox(height: Space.sm),
               SegmentedButton<String>(
                 segments: [
-                  ButtonSegment(value: 'sms', label: KeepAllText(t.cStaffChannelSms)),
+                  ButtonSegment(
+                    value: 'sms',
+                    label: KeepAllText(t.cStaffChannelSms),
+                  ),
                   ButtonSegment(
                     value: 'copy',
                     label: KeepAllText(t.cStaffChannelCopy),
@@ -97,15 +103,8 @@ Future<void> inviteStaff(
   };
   disposeAfterClose([name, email, phone]);
   if (ok == true && context.mounted) {
-    // An admin account carries the whole console, so only the owner, with a fresh code, can invite one.
-    final code = role == 'admin' ? await askOwnerTotp(context) : '';
-    if (code == null || !context.mounted) return;
-    await _send(
-      context,
-      reload,
-      body,
-      role == 'admin' ? ownerHeaders(code) : null,
-    );
+    // An admin account carries the whole console, so only the owner, with a password step-up, can invite one.
+    await _send(context, reload, body);
   }
 }
 
@@ -113,11 +112,13 @@ Future<void> _send(
   BuildContext context,
   Future<void> Function() reload,
   Json body,
-  Map<String, String>? headers,
 ) async {
   try {
     final r =
-        await context.api.post('/admin/staff/invite', body, null, headers)
+        await withStepUp(
+              context,
+              () => context.api.post('/admin/staff/invite', body),
+            )
             as Json;
     if (!context.mounted) return;
     await showSentCode(context, r, context.t.cStaffCodeTitle);

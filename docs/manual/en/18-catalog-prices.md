@@ -6,7 +6,7 @@
 > - You are signed in to the console with an admin account ([chapter 6](06-owner-account.md))
 > - Your price list (amount and time for each service)
 > - Your cancellation rules (how much you charge, how many days before the visit)
-> - Only to remove sample data: the **owner** account and its authenticator app (6-digit code)
+> - Only to remove sample data: the **owner** account (it asks for the password once more)
 
 > **Warning**
 > Only **admins** can change these screens. A **consultant** does not see **[New service]**, and tapping a service shows the toast **Admins only**. The save buttons on the other tabs are greyed out. On the **[Capacity per arrival slot]** tab, **[Save]** can be clicked but nothing is saved.
@@ -290,15 +290,14 @@ You should now see: **Sample data added**. The dashboard and bookings show fake 
 Only the **owner** account can remove sample data. With another admin account you see **Something went wrong. Please try again.**
 
 1. Click the **[Sample data]** tab.
-2. Click **[Remove sample data]**. A window with the same name opens.
-3. Open the authenticator app on your phone and find the 6-digit code.
-4. Type it in **6-digit authenticator code**.
-5. Click **[Save]**. To stop, click **[Cancel]**.
+2. Click **[Remove sample data]**. The **Are you sure?** window opens.
+3. Click **[Remove sample data]** in it. To stop, click **[Cancel]**.
+4. If the password window opens, type the owner password and click **[Confirm and continue]**.
 
 You should now see: **Sample data removed**. Only the sample data is removed; real records stay.
 
 > **Tip**
-> A wrong code shows **That code is wrong. Enter the 6-digit code shown in your app**, and a code already used shows **That code was already used. Wait about 30 seconds for the next code**. Wait for a new code in the app and type it again. If your sign-in has expired you may see **The code is wrong or already used. Enter the current code**; sign in again.
+> A wrong password shows **The current password is wrong**; type the password you sign in with again. If you closed the password window, **Enter your password again to continue.** shows; click again.
 
 > **Warning**
 > Remove the sample data before you start real business.

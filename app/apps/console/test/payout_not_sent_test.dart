@@ -33,7 +33,11 @@ FakeApi _fake({bool? listed}) {
           : {'id': _id, 'state': 'requested'},
       status: listed == null ? 503 : 200,
     )
-    ..reply('POST', _notSent, {'id': _id, 'state': 'failed'});
+    ..on('POST', _notSent, gated((_) => {'id': _id, 'state': 'failed'}))
+    ..reply('POST', '/auth/staff/step-up', {
+      'stepup_token': testStepUp,
+      'valid_minutes': 5,
+    });
 }
 
 Future<void> _pump(WidgetTester tester, FakeApi fake, [T? t]) async {
@@ -81,7 +85,7 @@ void main() {
   );
 
   testWidgets(
-    'the dialog explains the Toss check and sends the owner code once ticked',
+    'the dialog explains the Toss check and asks for the owner password once ticked',
     (tester) async {
       final fake = _fake();
       await _pump(tester, fake);
@@ -100,19 +104,17 @@ void main() {
       await settle(tester);
       await tester.tap(confirm);
       await settle(tester);
-      expect(find.text(koT.oaTotpTitle), findsOneWidget);
+      expect(find.text(koT.cStepUpTitle), findsOneWidget);
       expect(
         fake.callsTo('POST', _notSent),
-        isEmpty,
-        reason: 'nothing sent before the code',
+        hasLength(1),
+        reason: 'the server refused it before the password',
       );
 
-      await tester.enterText(find.byType(TextField), '123456');
-      await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-      await settle(tester);
+      await enterStepUpPassword(tester);
       final sent = fake.lastCall('POST', _notSent);
       expect(sent, isNotNull);
-      expect(sent!.headers['x-owner-totp'], '123456');
+      expect(sent!.headers['x-step-up'], testStepUp);
       expect(find.text(koT.poNotSentDone), findsOneWidget);
       await unmount(tester);
     },
@@ -136,7 +138,7 @@ void main() {
     await _openDialog(tester);
     await tester.tap(find.text(koT.close));
     await settle(tester);
-    expect(find.text(koT.oaTotpTitle), findsNothing);
+    expect(find.text(koT.cStepUpTitle), findsNothing);
     expect(fake.callsTo('POST', _notSent), isEmpty);
     await unmount(tester);
   });

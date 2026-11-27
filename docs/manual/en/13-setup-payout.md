@@ -8,7 +8,7 @@ Automatic Toss payouts are still being built, so this chapter only shows how to 
 > **Before you start**
 > - You can sign in to the console with an **admin** account (chapter 6).
 > - Manual transfer only: nothing else.
-> - Toss payout trial only: a Toss Payments **payouts contract**, a **test secret key** (`test_sk_…`) and the 64-character **security key** from the Toss developer center, the authenticator app on the owner's phone (chapter 6), and your developer.
+> - Toss payout trial only: a Toss Payments **payouts contract**, a **test secret key** (`test_sk_…`) and the 64-character **security key** from the Toss developer center, the owner password (chapter 6), and your developer.
 
 ## 13.1 Find the card
 
@@ -59,7 +59,7 @@ As step 2 of the card's **How to set up** says, automatic Toss payouts are still
 
 1. In the Toss Payments developer center, copy the payouts **test secret key** (starts with `test_sk_`) and the **security key** (64 characters, each 0-9 or a-f).
 2. In the console, open **[Setup]** → **Partner payouts**.
-3. If the card is locked, click **[Unlock (owner code)]** and enter the 6-digit code from your authenticator app (chapter 9). You then have 5 minutes, and one save locks the card again.
+3. If the card is locked, click **[Unlock (password check)]** and enter your password (chapter 9). You then have 5 minutes, and one save locks the card again.
 4. Type `manual` in **Mode**.
 5. Paste the test secret key into **Toss secret key (Optional)**.
 6. Paste the security key into **security_key (Optional)**.
@@ -87,21 +87,21 @@ This switch used to exist only in the server settings, for the developer. Now th
 ![The Turn on Toss payouts switch](../img/en/console-setup-payout-switch.png)
 
 1. Open **[Setup]** in the console with the **Owner** account.
-2. Find the **Turn on Toss payouts** card at the **very bottom** of the page. It says: **When on, settlements go to partners' accounts through Toss payouts. Each change needs your owner code.**
+2. Find the **Turn on Toss payouts** card at the **very bottom** of the page. It says: **When on, settlements go to partners' accounts through Toss payouts. Each change checks your password once more.**
 3. Click the switch on the right.
-4. The **Enter your code** window opens. Type the 6 digits from your authenticator app into **6-digit code** and click **[Continue]**.
+4. If the password window opens, type the owner password and click **[Confirm and continue]**.
 
 You should now see: **Toss payouts turned on**, and the switch is on.
 
 > **Note** The switch alone sends no money. Partners are paid through Toss only once you save mode `toss` in step 4 and **[Check connection]** shows **Connected**.
 
-> **Tip** If you click **[Cancel]** in the code window, the switch stays as it was.
+> **Tip** If you click **[Cancel]** in the password window, the switch stays as it was.
 
 ### Step 4: switch mode to toss (after the switch is on)
 
-1. Click **[Unlock (owner code)]** and enter your 6-digit code.
+1. Click **[Unlock (password check)]** and enter your password.
 2. Type `toss` in **Mode**.
-3. Click **[Save]**. (Only if the card has never been saved, the first save with `toss` opens the **Owner authenticator code** window instead of the unlock. Enter the **6-digit code** and click **[Confirm]**.)
+3. Click **[Save]**. (Only if the card has never been saved, the first save with `toss` opens the password window instead of the unlock. Type the owner password and click **[Confirm and continue]**.)
 4. When the card has locked again, click **[Check connection]** **once more**.
 
 You should now see: **Saved**, and after the second **[Check connection]**, **Connected** under the card title.
@@ -116,9 +116,9 @@ In **[Settlements]**, click **[Register seller]** for each partner. To pay, clic
 
 ## 13.4 Go back to manual transfer
 
-1. Click **[Unlock (owner code)]**.
+1. Click **[Unlock (password check)]**.
 2. Type `manual` in **Mode** and click **[Save]**.
-3. To stop using Toss payouts altogether, **after** saving `manual`, turn off the **Turn on Toss payouts** switch at the bottom of **[Setup]** and enter your authenticator code. **Toss payouts turned off** appears.
+3. To stop using Toss payouts altogether, **after** saving `manual`, turn off the **Turn on Toss payouts** switch at the bottom of **[Setup]** and enter your password. **Toss payouts turned off** appears.
 
 > **Warning** If you turn the switch off while **Mode** is still `toss`, you see **Something went wrong. Please try again.** and it stays on. Save `manual` first.
 
@@ -134,5 +134,5 @@ In **[Settlements]**, click **[Register seller]** for each partner. To pay, clic
 | **The security key is 64 characters, each 0-9 or a-f. …** | Copy the security key again from the Toss developer center. |
 | **Pick a valid mode.** | **Mode** has something other than `manual` or `toss`. Type the word again in lower case. |
 | **Fill in every required field.** | Mode `toss` needs both the secret key and the security key. |
-| **Too many wrong codes. Try again in a few minutes** | Wait a few minutes, then enter the code your app shows **now**. |
-| Buttons are grey | The card is locked. From the owner account, click **[Unlock (owner code)]** (chapter 9). |
+| **Too many wrong passwords. Try again in about 15 minutes.** | Wait about 15 minutes, then try again. |
+| Buttons are grey | The card is locked. From the owner account, click **[Unlock (password check)]** (chapter 9). |

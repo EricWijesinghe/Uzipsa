@@ -7,8 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import '../widgets/inline_button.dart';
+import 'stepup.dart';
 
 /// Store-review demo login: one phone number with a fixed 6-digit code for App Review and
 /// Google Play reviewers, who cannot receive Korean SMS. Turns itself off after 14 days.
@@ -39,15 +39,11 @@ class _ReviewAccountCardState extends State<ReviewAccountCard> {
     super.dispose();
   }
 
-  /// Switching the fixed-code login on or off needs the owner's authenticator code.
-  Future<void> _run(
-    Future<void> Function(Map<String, String> headers) action,
-  ) async {
-    final code = await askOwnerTotp(context);
-    if (code == null || !mounted) return;
+  /// Switching the fixed-code login on or off needs the owner (password step-up).
+  Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
-      await action(ownerHeaders(code));
+      await withStepUp(context, action);
       if (mounted) showToast(context, context.t.cSetupSaved);
       widget.onChanged();
     } on ApiException catch (e) {
@@ -132,11 +128,11 @@ class _ReviewAccountCardState extends State<ReviewAccountCard> {
                   onPressed: _busy
                       ? null
                       : () => _run(
-                          (headers) => context.api.put('/admin/setup/review', {
+                          () => context.api.put('/admin/setup/review', {
                             'phone': _phone.text,
                             'code': _code.text,
                             'days': 14,
-                          }, headers),
+                          }),
                         ),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: KeepAllText(t.cReviewEnable),
@@ -146,11 +142,7 @@ class _ReviewAccountCardState extends State<ReviewAccountCard> {
                     onPressed: _busy
                         ? null
                         : () => _run(
-                            (headers) => context.api.delete(
-                              '/admin/setup/review',
-                              null,
-                              headers,
-                            ),
+                            () => context.api.delete('/admin/setup/review'),
                           ),
                     child: KeepAllText(t.cSetupClear),
                   ),

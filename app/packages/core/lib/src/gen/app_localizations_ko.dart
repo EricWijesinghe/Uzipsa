@@ -685,10 +685,7 @@ class TKo extends T {
 
   @override
   String get cgDemoClearBody =>
-      '샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 인증 앱에 보이는 6자리 코드를 입력하세요.';
-
-  @override
-  String get cgDemoOwnerCode => '인증 앱 6자리 코드';
+      '샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 지우기 전에 비밀번호를 한 번 더 확인해요.';
 
   @override
   String get cgDemoLoaded => '샘플 데이터를 넣었어요';
@@ -701,9 +698,6 @@ class TKo extends T {
 
   @override
   String get cgDemoAlready => '샘플 데이터가 이미 들어 있어요';
-
-  @override
-  String get cgCodeWrong => '코드가 맞지 않아요. 새 코드를 입력하세요';
 
   @override
   String get cgTabGroups => '상품 묶음';
@@ -3407,7 +3401,7 @@ class TKo extends T {
 
   @override
   String get err_sms_required =>
-      '인증 앱을 아직 등록하지 않은 직원은 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.';
+      '비밀번호 재설정은 직원 본인 휴대폰으로 가는 문자로만 할 수 있어요. 휴대폰 번호가 등록돼 있어야 해요.';
 
   @override
   String get err_invite_pending => '아직 비밀번호를 정하지 않은 초대예요. 직원이 인증번호를 입력하면 켜져요.';
@@ -4152,7 +4146,7 @@ class TKo extends T {
 
   @override
   String get srRollbackBody =>
-      '업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 사장님 코드와 서버 승인 코드가 필요해요.';
+      '업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 비밀번호를 한 번 더 확인해요.';
 
   @override
   String get srRollbackButton => '이전 버전으로 되돌리기';
@@ -4166,14 +4160,6 @@ class TKo extends T {
   @override
   String get srRollbackDone =>
       '이전 버전으로 되돌렸어요. 새 버전이 나올 때까지 자동 업데이트는 이 버전을 지켜요.';
-
-  @override
-  String get srApprovalCancelled =>
-      '서버 승인 코드를 넣지 않아서 되돌리지 않았어요. 기다리던 작업은 10분 뒤에 저절로 취소돼요.';
-
-  @override
-  String get srApprovalNoSummary =>
-      '서버가 보낸 요약이 되돌리기가 아니어서 승인 코드를 보내지 않았어요. 아래 최근 작업을 확인해 주세요.';
 
   @override
   String get srStillRunning => '아직 진행 중이에요. 결과는 아래 최근 작업에서 보세요.';
@@ -4727,13 +4713,6 @@ class TKo extends T {
   String get err_owner_exists => '이미 소유자가 있어요';
 
   @override
-  String get err_second_factor_required => '2단계 인증과 복구 코드 저장을 먼저 마쳐 주세요';
-
-  @override
-  String get err_recovery_unconfirmed =>
-      '복구 코드 저장 확인이 아직이에요. 내 계정에서 \'복구 코드를 종이에 적어 보관했어요\'를 눌러 코드 한 개를 입력해 주세요';
-
-  @override
   String get err_owner_transfer_self => '자기 자신에게는 소유자를 넘길 수 없어요';
 
   @override
@@ -4743,10 +4722,8 @@ class TKo extends T {
   String get err_wrong_password => '현재 비밀번호가 맞지 않아요';
 
   @override
-  String get err_mfa_not_enabled => '2단계 인증을 먼저 설정해 주세요';
-
-  @override
-  String get err_reset_code_invalid => '초기화 코드가 맞지 않거나 만료됐어요';
+  String get err_reset_code_invalid =>
+      '재설정 코드가 맞지 않거나 만료됐어요. 서버에서 새 코드를 받아 주세요';
 
   @override
   String get err_sms_failed => '문자를 보내지 못해 번호를 바꾸지 않았어요. 잠시 후 다시 해 주세요';
@@ -4772,15 +4749,6 @@ class TKo extends T {
 
   @override
   String get oaClaimDone => '이제 소유자예요';
-
-  @override
-  String get oaTwoFactorHint => '2단계 인증 설정과 복구 코드 저장을 마쳐야 소유자 기능을 쓸 수 있어요.';
-
-  @override
-  String get oaConfirmCodes => '복구 코드를 종이에 적어 보관했어요';
-
-  @override
-  String get oaCodesConfirmed => '복구 코드 저장을 확인했어요';
 
   @override
   String get oaAlertPhone => '알림 받을 휴대폰';
@@ -4825,45 +4793,20 @@ class TKo extends T {
   String get oaSessions => '로그인된 기기 수';
 
   @override
-  String get oaRecoveryCodes => '복구 코드 다시 만들기';
-
-  @override
-  String get oaRecoveryBody =>
-      '기존 복구 코드는 모두 쓸 수 없게 돼요. 새 코드를 종이에 적어 안전한 곳에 보관하세요.';
-
-  @override
-  String get oaRecoveryShown => '새 복구 코드';
-
-  @override
   String get oaTransfer => '소유자 넘기기';
 
   @override
   String get oaTransferBody =>
-      '넘겨받을 관리자가 본인 인증 번호도 입력해야 해요. 넘기면 이 계정은 소유자 기능을 잃어요.';
+      '넘기면 이 계정은 소유자 기능을 잃어요. 넘기기 전에 비밀번호를 한 번 더 확인해요.';
 
   @override
   String get oaTransferTarget => '넘겨받을 관리자';
-
-  @override
-  String get oaTransferCode => '넘겨받을 사람의 인증 번호';
 
   @override
   String get oaTransferNone => '넘겨받을 수 있는 다른 관리자가 없어요';
 
   @override
   String get oaTransferDone => '소유자를 넘겼어요. 이 계정은 더 이상 소유자 기능을 쓸 수 없어요.';
-
-  @override
-  String get oaTotpTitle => '인증 번호 입력';
-
-  @override
-  String get oaTotpBody => '인증 앱에 보이는 6자리 번호를 입력하세요. 번호는 한 번만 쓸 수 있어요.';
-
-  @override
-  String get oaTotpLabel => '인증 번호 6자리';
-
-  @override
-  String get oaTotpInvalid => '숫자 6자리를 입력해 주세요';
 
   @override
   String get oaContinue => '계속';
@@ -4875,29 +4818,27 @@ class TKo extends T {
   String get oaSignInAgain => '다시 로그인해 주세요';
 
   @override
-  String get oaRecoveryTypeTitle => '저장 확인';
-
-  @override
-  String get oaRecoveryTypeBody => '저장을 확인하려고 방금 보신 복구 코드 한 개를 입력해 주세요.';
-
-  @override
-  String get oaRecoveryTypeLabel => '복구 코드 한 개';
-
-  @override
-  String get err_recovery_code_invalid => '입력한 코드가 방금 받은 복구 코드와 맞지 않아요';
-
-  @override
-  String get err_totp_invalid => '인증 번호가 맞지 않아요. 앱에 보이는 6자리 번호를 입력해 주세요';
-
-  @override
-  String get err_totp_required => '인증 번호를 입력해 주세요';
-
-  @override
-  String get err_totp_reused => '이 인증 번호는 이미 썼어요. 30초쯤 뒤 새로 나온 번호를 입력해 주세요';
-
-  @override
   String get err_owner_cannot_deactivate =>
       '소유자 계정은 끌 수 없어요. 먼저 소유자를 다른 관리자에게 넘겨 주세요';
+
+  @override
+  String get cOwnerResetLink => '비밀번호를 잊으셨나요? 서버 코드로 재설정';
+
+  @override
+  String get cOwnerResetTitle => '사장님 비밀번호 재설정';
+
+  @override
+  String get cOwnerResetBody =>
+      '서버에서 \'dahae owner-reset\' 을 실행하면 1시간 동안 한 번 쓸 수 있는 코드가 나와요 (SSH, 세션 관리자 또는 데스크톱 도우미). 그 코드와 새 비밀번호를 넣으세요. 모든 기기에서 로그아웃돼요.';
+
+  @override
+  String get cOwnerResetCode => '서버 코드';
+
+  @override
+  String get cOwnerResetSubmit => '비밀번호 바꾸기';
+
+  @override
+  String get cOwnerResetDone => '비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.';
 
   @override
   String get pTabJobs => '일감';
@@ -6283,19 +6224,6 @@ class TKo extends T {
   String get cRbRetired => '예전 주소를 닫았어요';
 
   @override
-  String get cRbApprovalTitle => '서버 승인 코드';
-
-  @override
-  String get cRbApprovalBody => '인증 앱의 서버 승인 코드 6자리를 넣으세요. 사장님 코드와 달라요.';
-
-  @override
-  String get cRbApprovalNoSummary =>
-      '서버가 쓴 작업 내용을 읽지 못했거나 입력한 도메인과 달라요. 승인하지 마세요.';
-
-  @override
-  String get cRbApprovalEnter => '승인 코드 넣기';
-
-  @override
   String get cRbChecklistTitle => '옮긴 뒤 할 일';
 
   @override
@@ -6448,47 +6376,14 @@ class TKo extends T {
   String get cRbKindDomainSet => '도메인 바꾸기';
 
   @override
-  String get cRbKindEnroll => '승인 코드 등록';
-
-  @override
-  String get cRbStateAwaiting => '승인 코드를 기다려요';
-
-  @override
   String get cRbStateRejected => '거절됨';
-
-  @override
-  String get cRbEnrollTitle => '서버 승인 코드';
-
-  @override
-  String get cRbEnrollBody =>
-      '도메인 바꾸기 같은 큰 작업은 서버가 이 두 번째 코드를 직접 확인해요. 인증 앱에 한 번만 등록하세요.';
-
-  @override
-  String get cRbEnrollStart => '등록하기';
-
-  @override
-  String get cRbEnrollWaiting => '서버가 코드를 만들고 있어요';
-
-  @override
-  String get cRbEnrollSecret => '설정 키';
-
-  @override
-  String get cRbEnrollUri => '인증 앱 주소';
-
-  @override
-  String get cRbEnrollDone => '인증 앱에 추가했으면 끝이에요. 이 화면을 떠나면 다시 볼 수 없어요.';
-
-  @override
-  String cRbEnrollFailed(String reason) {
-    return '등록하지 못했어요: $reason';
-  }
 
   @override
   String get cRbPayoutSwitch => '토스 지급대행 켜기';
 
   @override
   String get cRbPayoutSwitchHint =>
-      '켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때마다 사장님 코드가 필요해요.';
+      '켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때 비밀번호를 한 번 더 확인해요.';
 
   @override
   String get cRbPayoutOn => '토스 지급대행을 켰어요';
@@ -6505,6 +6400,12 @@ class TKo extends T {
   @override
   String get cRbAppIdsHint =>
       '비워 두면 기본 앱 ID를 써요. 바꾸면 스토어 빌드에도 같은 값을 넣고, 설정 > 애플 로그인의 번들 ID와 카카오·네이버·Google 콘솔의 패키지·번들 ID(키 해시)도 새 값으로 등록하세요. 안 하면 그 로그인이 막혀요.';
+
+  @override
+  String get cRbDomainLost => '진행 상황을 확인하지 못했어요. 도메인 바꾸기는 서버에서 계속돼요.';
+
+  @override
+  String get cRbDomainFollow => '진행 상황 다시 보기';
 
   @override
   String get rnwTitle => '갱신 일정';
@@ -7133,7 +7034,7 @@ class TKo extends T {
   String get cSetupLockedBadge => '잠김';
 
   @override
-  String get cSetupUnlock => '잠금 해제 (소유자 코드)';
+  String get cSetupUnlock => '잠금 해제 (비밀번호 확인)';
 
   @override
   String get cSetupDevMode => '테스트 모드예요. 실제 결제·문자는 나가지 않아요';
@@ -7146,24 +7047,6 @@ class TKo extends T {
 
   @override
   String get cSetupModeLive => '실거래';
-
-  @override
-  String get cOwnerCodeTitle => '사장님 인증 코드';
-
-  @override
-  String get cOwnerCodeBody => '이 설정을 바꾸려면 인증 앱에 나온 6자리 코드를 입력하세요.';
-
-  @override
-  String get cOwnerCodeField => '6자리 인증 코드';
-
-  @override
-  String get cOwnerCodeConfirm => '확인';
-
-  @override
-  String get cOwnerCodeWrong => '인증 코드가 맞지 않아요. 앱에 지금 나온 코드를 입력해 주세요';
-
-  @override
-  String get cOwnerCodeLocked => '잘못된 코드가 여러 번 입력됐어요. 잠시 후 다시 시도해 주세요';
 
   @override
   String get cIntSolapi => '문자 · 알림톡 (Solapi)';
@@ -7287,73 +7170,6 @@ class TKo extends T {
   String get cStaffSendCode => '보내기';
 
   @override
-  String get cMfaTitle => '2단계 인증';
-
-  @override
-  String get cMfaCode => '인증 앱의 6자리 코드';
-
-  @override
-  String get cMfaRecovery => '복구 코드';
-
-  @override
-  String get cMfaUseRecovery => '복구 코드 사용';
-
-  @override
-  String get cMfaUseCode => '인증 앱 코드 사용';
-
-  @override
-  String get cMfaVerify => '확인';
-
-  @override
-  String get cMfaBack => '로그인 화면으로';
-
-  @override
-  String get cMfaEnrolTitle => '2단계 인증 설정';
-
-  @override
-  String get cMfaEnrolBody =>
-      '관리자는 인증 앱 사용이 필요해요. Google Authenticator, 1Password 같은 앱에 아래 키를 추가한 뒤 앱에 표시된 6자리 코드를 입력하세요.';
-
-  @override
-  String get cMfaSecret => '설정 키';
-
-  @override
-  String get cMfaLink => '설정 링크 (otpauth)';
-
-  @override
-  String get cMfaCopy => '복사';
-
-  @override
-  String get cMfaCopied => '복사했어요';
-
-  @override
-  String get cMfaConfirm => '확인하고 2단계 인증 켜기';
-
-  @override
-  String get cMfaCodesTitle => '복구 코드를 저장하세요';
-
-  @override
-  String get cMfaCodesBody => '인증 앱을 잃어버리면 각 코드를 한 번씩 쓸 수 있어요. 이 화면에서만 보여요.';
-
-  @override
-  String get cMfaDownload => '파일로 저장';
-
-  @override
-  String get cMfaSaveFailed => '이 기기에서 파일을 저장할 수 없어요. 복사해서 보관하세요.';
-
-  @override
-  String get cMfaContinue => '콘솔로 들어가기';
-
-  @override
-  String get cMfaInvalid => '코드가 맞지 않아요. 휴대폰 시간이 맞는지 확인하고 다시 입력하세요.';
-
-  @override
-  String get cMfaExpired => '로그인 시간이 지났어요. 비밀번호부터 다시 입력하세요.';
-
-  @override
-  String get cMfaLocked => '시도가 너무 많아요. 몇 분 뒤에 다시 시도하세요.';
-
-  @override
   String get cStaffReset => '비밀번호 재설정';
 
   @override
@@ -7367,10 +7183,11 @@ class TKo extends T {
       '이 인증번호는 24시간 동안 한 번만 쓸 수 있어요. 직원이 비밀번호를 정하면 모든 기기에서 로그아웃돼요.';
 
   @override
-  String get cStepUpTitle => '인증 앱 코드로 한 번 더 확인';
+  String get cStepUpTitle => '비밀번호를 한 번 더 확인할게요';
 
   @override
-  String get cStepUpBody => '이 작업은 인증 앱의 6자리 코드가 필요해요. 확인하면 5분 동안 이어서 쓸 수 있어요.';
+  String get cStepUpBody =>
+      '이 작업은 비밀번호를 다시 입력해야 해요. 확인하면 이 기기에서 5분 동안 이어서 쓸 수 있어요.';
 
   @override
   String get cStepUpConfirm => '확인하고 계속';
@@ -7379,7 +7196,10 @@ class TKo extends T {
   String get cStepUpCancel => '취소';
 
   @override
-  String get err_stepup_required => '이 작업은 인증 앱 코드로 한 번 더 확인해야 해요.';
+  String get err_stepup_required => '비밀번호를 다시 입력해 주세요.';
+
+  @override
+  String get cStepUpLocked => '비밀번호를 여러 번 틀렸어요. 15분쯤 뒤에 다시 해 주세요.';
 
   @override
   String get subTitle => '정기 청소';

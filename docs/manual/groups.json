@@ -45,9 +45,7 @@
    "aws-ssm-status",
    "console-first-run",
    "console-login",
-   "console-mfa-enrol",
-   "console-mfa-recovery-codes",
-   "console-mfa-signin",
+   "console-owner-reset",
    "console-pwa-install",
    "install-page-form",
    "install-finish-terminal"
@@ -81,7 +79,6 @@
    "console-setup-overview",
    "console-setup-card-guide-open",
    "console-setup-card-locked",
-   "console-setup-owner-code",
    "console-setup-test-ok",
    "console-setup-test-invalid",
    "console-setup-business",

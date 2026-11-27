@@ -29,12 +29,11 @@ The install folder on the server is `/opt/malkkeum`. `sudo dahae help` prints th
 | `dahae load file.tar` | Load pre-downloaded images (offline update, demos) |
 | `dahae heartbeat <https url>\|off` | Set the outside uptime ping URL (for example healthchecks.io; period 5 min, grace 15 min suggested) |
 | `dahae domain <new domain> [--yes]` | Move the service address: back up `.env` → set `DOMAIN` → restart api and web → check `/health` on the new address (up to 5 minutes). On failure it restores `.env` and exits with code 3. Normally done in the console (chapter 28, 28.8) |
-| `dahae host-approval enroll <number>\|status` | Create the server approval code / show its status (used to approve version changes, rollbacks and domain moves; the console can create it too) |
-| `dahae owner-reset` | Deletes the **server approval code** (asks for a confirmation word). It does not reset the owner's two-step sign-in |
+| `dahae owner-reset` | Makes an owner password reset code: runs `api owner-reset` in the api container, which prints a one-hour, one-time code. The owner enters it under **[Forgot the password? Reset it with a server code]** on the console sign-in screen (chapter 6, 6.6) |
 | `dahae applinks --android-sha256 fp[,fp] --apple-team-id TEAMID` | Set up app links |
 | `dahae demo load [--force]` / `demo clear` | Load / clear demo data |
 | `dahae setup-code [--renew]` | The owner account setup code. Valid for 7 days after it is first shown. `--renew` makes a new one |
-| `dahae keys-backup` | Makes a passphrase-locked copy (12+ characters) of `DATA_KEY` and `JWT_SECRET` (what `keys-restore` reads) as `backups/keys-….env.enc`. The escrow is recorded only when a person types the confirmation word (`보관했어요`) at the end. The console's **Recovery** card makes the same copy (owner code, one download) and records it only after the owner clicks **[Kept off the server]** |
+| `dahae keys-backup` | Makes a passphrase-locked copy (12+ characters) of `DATA_KEY` and `JWT_SECRET` (what `keys-restore` reads) as `backups/keys-….env.enc`. The escrow is recorded only when a person types the confirmation word (`보관했어요`) at the end. The console's **Recovery** card makes the same copy (owner password check, one download) and records it only after the owner clicks **[Kept off the server]** |
 | `dahae keys-restore file [--yes]` | Puts the old `DATA_KEY` and `JWT_SECRET` on a new server (before `restore-offsite`) |
 | `dahae alert update\|backup\|ssh` | Reports scheduled-job failures or rising SSH blocks to the outside uptime URL (for cron) |
 | `dahae uninstall [--yes]` | Stops the service. Data, `.env` and backups stay |
@@ -47,7 +46,7 @@ The install folder on the server is `/opt/malkkeum`. `sudo dahae help` prints th
 - With WAL archiving on, a full backup every Sunday at 02:15 (33.8).
 - The automatic update (`dahae auto-update`) is skipped when an `update-skip` mark or a queued server job is there. On the stable channel it takes a new `stable` image only 24 hours after first seeing it.
 
-**Resetting the owner's two-step sign-in:** when the owner has lost both the authenticator app and the recovery codes, the API program's `owner-reset` command (`api owner-reset`) prints a one-hour, one-time code. The exact command line to run it in the container, and the screen to enter the code (not in the console yet), are **to be confirmed**. The server route is `POST /v1/auth/staff/owner-reset`.
+**Owner password reset:** `sudo dahae owner-reset` runs `api owner-reset` in the container and prints a one-hour, one-time code (only its hash is stored; a new code voids the old one). The owner enters email, code and a new password on the sign-in screen. The server route is `POST /v1/auth/staff/owner-reset` (`{email, code, new_password}`); on success it sets the password, clears the account lock and ends every session. A wrong email, wrong code or expired code give the same error and count against the `owner_reset` lockout. No HTTP route issues the code.
 
 ---
 
@@ -145,24 +144,23 @@ sudo dahae restore-offsite db-20261110-033000.sql.gz.enc
 
 ## 33.5 Console server jobs and the server agent
 
-The **Server update** card on the console's **[System status]** page queues a `kind=update` job with `POST /admin/host/jobs`. Every request needs the owner's authenticator code (`X-Owner-Totp`), and the button is off while an update is queued or running. The server's job runner (`deploy/agent.sh`) reads the job file and runs it. Queuing a job texts the requesting owner account's phone "서버 작업이 요청됐어요: 업데이트. …" (a server job was requested).
+The **Server update** card on the console's **[System status]** page queues a `kind=update` job with `POST /admin/host/jobs`. It needs the owner account and a step-up token (`X-Step-Up`, issued by `POST /auth/staff/step-up` for the password and valid 5 minutes), and the button is off while an update is queued or running. The server's job runner (`deploy/agent.sh`) reads the job file and runs it. Queuing a job texts the requesting owner account's phone "서버 작업이 요청됐어요: 업데이트. …" (a server job was requested).
 
 | Agent job kind | Console button | Note |
 |---|---|---|
 | `update` | Yes (**[Update now]**) | Runs `dahae update` |
-| `channel`, `schedule`, `backup-now`, `update-skip`, `restart` (`all`) | Yes (**Server settings**, chapter 26) | Owner code. `channel` updates at once, like `dahae channel`. `schedule` takes `mon@04:00` or `off` |
-| `heartbeat` | Yes (**Uptime heartbeat** card, chapter 17) | Owner code. An `https://` URL or `off`. The agent runs `dahae heartbeat` (restarts api, sends a test ping) |
+| `channel`, `schedule`, `backup-now`, `update-skip`, `restart` (`all`) | Yes (**Server settings**, chapter 26) | Owner + password check. `channel` updates at once, like `dahae channel`. `schedule` takes `mon@04:00` or `off` |
+| `heartbeat` | Yes (**Uptime heartbeat** card, chapter 17) | Owner + password check. An `https://` URL or `off`. The agent runs `dahae heartbeat` (restarts api, sends a test ping) |
 | `domain-check` | Yes (**[Check DNS]** on the **Domain** card, chapter 28) | Admin session only. The result JSON is readable for 10 minutes at `GET /admin/host/jobs/{id}/output` |
-| `domain-set` | Yes (**[Change]** on the **Domain** card, chapter 28) | Owner code plus the server approval code (`POST /admin/host/jobs/{id}/approve`). Runs `dahae domain`; on failure it restores `.env` and ends `rolled_back` |
-| `host-approval-enroll` | Yes (**Server approval code** → **[Set up]**, chapter 28, 28.8.1) | Owner code. The server fills in the account id; only the requesting owner can read the authenticator link. Fails if one exists |
-| `rollback` | Yes (**Recovery** → **[Roll back to the previous version]**, chapter 26) | Owner code plus the server approval code; the approval shows the agent's own summary with the target version. Runs `dahae rollback`; the console shows the exit 4/5/6 reason |
-| `keys-backup`, `keys-confirm` | Yes (**Recovery** → **[Make and download]**, chapter 26) | Owner code. The sealed copy downloads once; `POST /admin/host/jobs/{id}/kept` queues `keys-confirm` (records `KEY_ESCROW_AT`) only after the owner confirms |
-| `update-tag` | No | Needs the server approval code (TOTP), like `rollback` and `domain-set`. Approve within 10 minutes; 5 wrong codes cancel the job; 10 wrong codes in an hour lock approvals |
+| `domain-set` | Yes (**[Change]** on the **Domain** card, chapter 28) | Owner + password check. Runs `dahae domain`; on failure it restores `.env` and ends `rolled_back` |
+| `rollback` | Yes (**Recovery** → **[Roll back to the previous version]**, chapter 26) | Owner + password check. Runs `dahae rollback`; the console shows the exit 4/5/6 reason |
+| `keys-backup`, `keys-confirm` | Yes (**Recovery** → **[Make and download]**, chapter 26) | Owner + password check. The sealed copy downloads once; `POST /admin/host/jobs/{id}/kept` queues `keys-confirm` (records `KEY_ESCROW_AT`) only after the owner confirms |
+| `update-tag` | No | Updates to a chosen version (never a lower one). The console does not send it |
 | `status-refresh`, `logs`, `offsite-list` | No | The agent accepts them, but the console does not send them today |
 
-- Job states in the console: `queued` **Waiting**, `running` **In progress**, `ok` **Done**, `failed` **Failed**, `rolled_back` **Failed, so it went back to the previous version**, `awaiting_approval` **Waiting for the approval code**, `rejected` **Refused**, anything else **Needs a check**.
+- Job states in the console: `queued` **Waiting**, `running` **In progress**, `ok` **Done**, `failed` **Failed**, `rolled_back` **Failed, so it went back to the previous version**, `rejected` **Refused**, anything else **Needs a check**.
 - A server installed with v1.6.0 or older needs the install line run **once** more to get the new job runner, `dahae domain`, rollback and keys jobs (its own `dahae update` swaps images only). Until then those jobs end `rejected` with no reason. From then on `dahae update` refreshes the host tools itself; no re-run after each update.
-- Create the server approval code in the console (chapter 28, 28.8.1) or with `dahae host-approval enroll <owner account number>`; if it leaked, run `dahae owner-reset` and create it again.
+- The server approval code of older versions is gone. The new agent cancels a job an older agent held for approval (`host/awaiting.job`) and never reads a leftover `host/approval.key`. Every owner job texts the owner's alert phone.
 
 ---
 

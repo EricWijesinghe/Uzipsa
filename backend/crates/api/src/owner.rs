@@ -2,59 +2,40 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Owner (소유자) gates. The owner is the one staff admin who changes accounts, staff roles and host settings.
-//! Every owner-only request carries a fresh TOTP in `X-Owner-Totp`; that step is burnt like a sign-in code,
-//! so one code authorises one request. The owner flag is read live, never from the token.
+//! Every owner-only request carries a password step-up token (`X-Step-Up`). The owner flag is read live,
+//! never from the token, and is checked before the step-up so a non-owner is never asked for a password.
 
 use crate::entropy;
 use crate::{
     auth::{self, Auth, Role},
-    crypto,
     error::{ApiError, ApiResult},
     lockout,
+    routes::require_recent_stepup,
+    sms_outbox::{self, Message},
     state::AppState,
-    totp,
 };
 use axum::{
-    extract::{ConnectInfo, FromRequestParts},
+    extract::FromRequestParts,
     http::{HeaderMap, request::Parts},
 };
-use chrono::Utc;
 use data_encoding::BASE32_NOPAD;
 use sqlx::{PgPool, Postgres, Transaction};
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use uuid::Uuid;
 
-pub const OWNER_TOTP_HEADER: &str = "x-owner-totp";
-pub const RECOVERY_CODE_COUNT: usize = 10;
 /// One-time reset codes live one hour (`api owner-reset`).
 pub const RESET_CODE_TTL_MIN: i32 = 60;
-const RECOVERY_CODE_BYTES: usize = 10;
+const CODE_BYTES: usize = 10;
 
-/// Owner-only request: an admin token, the live owner flag, and a TOTP for this request.
+/// Owner-only request: an admin token, the live owner flag, and a valid step-up token.
 #[derive(Debug, Clone, Copy)]
-pub struct OwnerTotp(pub Auth);
+pub struct Owner(pub Auth);
 
-impl FromRequestParts<AppState> for OwnerTotp {
+impl FromRequestParts<AppState> for Owner {
     type Rejection = ApiError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let auth = Auth::from_request_parts(parts, state).await?;
-        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
-        verify_owner(state, auth, &parts.headers, peer, true).await?;
-        Ok(Self(auth))
-    }
-}
-
-/// Owner request that needs only an enrolled authenticator, not confirmed codes. Used to replace the recovery
-/// codes, so an owner who lost the set (or whose reply was lost) can always get a new one.
-#[derive(Debug, Clone, Copy)]
-pub struct OwnerEnrolledTotp(pub Auth);
-
-impl FromRequestParts<AppState> for OwnerEnrolledTotp {
-    type Rejection = ApiError;
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let auth = Auth::from_request_parts(parts, state).await?;
-        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
-        verify_owner(state, auth, &parts.headers, peer, false).await?;
+        require_owner(state, auth, &parts.headers).await?;
         Ok(Self(auth))
     }
 }
@@ -68,96 +49,51 @@ pub async fn is_owner(db: &PgPool, staff: Uuid) -> ApiResult<bool> {
         .unwrap_or(false))
 }
 
-/// The TOTP sent with an owner request. Missing is 400 `totp_required`; a 401 would read as an expired session.
-pub fn owner_code(headers: &HeaderMap) -> ApiResult<String> {
-    headers
-        .get(OWNER_TOTP_HEADER)
-        .and_then(|v| v.to_str().ok())
-        .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty())
-        .ok_or(ApiError::BadRequest("totp_required"))
-}
-
 /// Client address for lockout keys (forwarded headers count only behind a trusted proxy).
 pub fn client_ip(s: &AppState, peer: Option<IpAddr>, headers: &HeaderMap) -> IpAddr {
     let fwd = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok());
     lockout::request_ip(s.config.trusted_proxy, peer, fwd)
 }
 
-/// Owner gate for a handler that must validate its input first: checks the live flag and the request's TOTP
-/// without spending the step. The handler calls `burn_totp` once its own checks pass, so a typo does not cost a code.
-pub async fn check_owner(s: &AppState, auth: Auth, headers: &HeaderMap, peer: Option<IpAddr>, require_confirmed: bool) -> ApiResult<i64> {
+/// Owner gate: admin role and live owner flag (403) first, then the caller's step-up token (403 `stepup_required`).
+pub async fn require_owner(s: &AppState, auth: Auth, headers: &HeaderMap) -> ApiResult<()> {
     if auth.role != Role::StaffAdmin || !is_owner(&s.db, auth.id).await? {
         return Err(ApiError::Forbidden);
     }
-    let code = owner_code(headers)?;
-    check_totp(s, auth.id, &code, client_ip(s, peer, headers), require_confirmed).await
+    require_recent_stepup(s, &auth, headers).await
 }
 
-/// Owner gate that spends the request's TOTP at once. Handlers with nothing to validate use it.
-pub async fn verify_owner(s: &AppState, auth: Auth, headers: &HeaderMap, peer: Option<IpAddr>, require_confirmed: bool) -> ApiResult<()> {
-    let step = check_owner(s, auth, headers, peer, require_confirmed).await?;
-    burn_totp(s, auth.id, client_ip(s, peer, headers), step).await
-}
-
-/// Checks a TOTP for `staff` without spending it. Refused until the factor is enrolled (and, when
-/// `require_confirmed`, the recovery codes are confirmed). A valid code whose step was already spent is 409.
-pub async fn check_totp(s: &AppState, staff: Uuid, code: &str, ip: IpAddr, require_confirmed: bool) -> ApiResult<i64> {
-    let keys = lockout::keys("owner", ip, &staff.to_string());
-    s.lockout.delay(&keys).await?;
-    s.lockout.check(&keys).await?;
-    let row: Option<(Option<String>, Option<i64>, bool, bool)> = sqlx::query_as(
-        "SELECT totp_secret, totp_last_step, totp_enabled_at IS NOT NULL, recovery_confirmed_at IS NOT NULL
-         FROM staff WHERE id = $1 AND active",
-    )
-    .bind(staff)
-    .fetch_optional(&s.db)
-    .await?;
-    let (secret, last_step, enrolled, confirmed) = row.ok_or(ApiError::Unauthorized)?;
-    if !enrolled {
-        return Err(ApiError::Conflict("second_factor_required"));
-    }
-    if require_confirmed && !confirmed {
-        return Err(ApiError::Conflict("recovery_unconfirmed"));
-    }
-    let secret = secret
-        .and_then(|enc| crypto::decrypt(&s.config.data_key, crypto::aad::STAFF_TOTP, &enc))
-        .and_then(|b32| totp::decode_secret(&b32))
-        .ok_or(ApiError::Unauthorized)?;
-    let Some(step) = totp::verify(&secret, code.trim(), Utc::now().timestamp(), None) else {
-        s.lockout.failure(&keys).await?;
-        return Err(ApiError::BadRequest("totp_invalid"));
-    };
-    if last_step.is_some_and(|last| step <= last) {
-        return Err(ApiError::Conflict("totp_reused"));
-    }
-    Ok(step)
-}
-
-/// Spends a step checked by `check_totp`. Atomic: two parallel requests with one code cannot both pass.
-pub async fn burn_totp(s: &AppState, staff: Uuid, ip: IpAddr, step: i64) -> ApiResult<()> {
-    let burnt = sqlx::query("UPDATE staff SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)")
-        .bind(staff)
-        .bind(step)
-        .execute(&s.db)
-        .await?
-        .rows_affected();
-    if burnt != 1 {
-        return Err(ApiError::Conflict("totp_reused"));
-    }
-    s.lockout.success(&lockout::keys("owner", ip, &staff.to_string())).await
-}
-
-/// Counts a failed owner action (for example a wrong current password) against the owner lockout. The code
-/// is not spent by such a failure, so this is what stops guessing within one code's life.
+/// Counts a failed owner action (a wrong current password) against the owner lockout.
 pub async fn record_failure(s: &AppState, staff: Uuid, ip: IpAddr) -> ApiResult<()> {
     s.lockout.failure(&lockout::keys("owner", ip, &staff.to_string())).await.map(|_| ())
 }
 
-/// Checks and spends a TOTP for `staff` in one step (claim). Handlers that validate first use the split form.
-pub async fn verify_totp(s: &AppState, staff: Uuid, code: &str, ip: IpAddr, require_confirmed: bool) -> ApiResult<()> {
-    let step = check_totp(s, staff, code, ip, require_confirmed).await?;
-    burn_totp(s, staff, ip, step).await
+/// Texts the owner about an owner-power change, on the sign-in phone and on the alert phone when it is set
+/// and different. Best effort: the change is already made, so a failure is only logged.
+pub async fn notify(s: &AppState, owner: Uuid, kind: &str, what: &str) {
+    let row: sqlx::Result<Option<(Option<String>, Option<String>)>> = sqlx::query_as("SELECT phone, alert_phone FROM staff WHERE id = $1")
+        .bind(owner)
+        .fetch_optional(&s.db)
+        .await;
+    let (phone, alert) = match row {
+        Ok(r) => r.unwrap_or_default(),
+        Err(e) => {
+            tracing::warn!(error = %e, "owner phone not read; owner text skipped");
+            return;
+        }
+    };
+    let mut to: Vec<String> = phone.into_iter().chain(alert).collect();
+    to.dedup();
+    if to.is_empty() {
+        tracing::warn!("owner has no phone on file; owner text skipped");
+        return;
+    }
+    let text = format!("{what}. 본인이 하지 않았다면 바로 확인하세요.");
+    for p in &to {
+        if let Err(e) = sms_outbox::enqueue(s, None, p, kind, Message::Sms(&text)).await {
+            tracing::warn!(error = %e, "owner text not queued");
+        }
+    }
 }
 
 /// Ends every session of a staff member inside `tx`: the epoch moves on (access tokens stop at the next
@@ -178,22 +114,9 @@ pub async fn end_sessions_tx(tx: &mut Transaction<'_, Postgres>, staff: Uuid) ->
     Ok(())
 }
 
-/// Inserts a fresh set of recovery codes (only hashes are stored) and returns them once.
-pub async fn insert_recovery_codes(tx: &mut Transaction<'_, Postgres>, staff: Uuid) -> ApiResult<Vec<String>> {
-    let codes: Vec<String> = (0..RECOVERY_CODE_COUNT).map(|_| new_code()).collect();
-    for code in &codes {
-        sqlx::query("INSERT INTO staff_recovery_codes (staff_id, code_hash) VALUES ($1, $2)")
-            .bind(staff)
-            .bind(code_hash(code))
-            .execute(&mut **tx)
-            .await?;
-    }
-    Ok(codes)
-}
-
 /// Random code shown once, grouped for reading: XXXX-XXXX-XXXX-XXXX.
 pub fn new_code() -> String {
-    let mut bytes = [0u8; RECOVERY_CODE_BYTES];
+    let mut bytes = [0u8; CODE_BYTES];
     entropy::fill(&mut bytes);
     let raw = BASE32_NOPAD.encode(&bytes);
     raw.as_bytes()
@@ -270,7 +193,7 @@ pub async fn reset_cli() -> i32 {
             }
             println!("owner: {email}");
             println!("reset code: {code}");
-            println!("Valid for one hour, one use. Enter it with the owner's password on the sign-in screen.");
+            println!("Valid for one hour, one use. On the console sign-in screen, choose the password reset and enter it with a new password.");
             0
         }
         Err(e) => fail(&format!("database: {e}")),
@@ -304,15 +227,5 @@ mod tests {
     fn phone_is_masked_to_first_three_and_last_four() {
         assert_eq!(mask_phone("01012345678"), "010-****-5678");
         assert_eq!(mask_phone("0101"), "***");
-    }
-
-    #[test]
-    fn owner_code_header_must_be_present_and_non_empty() {
-        let mut h = HeaderMap::new();
-        assert!(owner_code(&h).is_err());
-        h.insert(OWNER_TOTP_HEADER, "  ".parse().unwrap());
-        assert!(owner_code(&h).is_err());
-        h.insert(OWNER_TOTP_HEADER, " 123456 ".parse().unwrap());
-        assert_eq!(owner_code(&h).unwrap(), "123456");
     }
 }

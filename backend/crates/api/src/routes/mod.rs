@@ -41,7 +41,8 @@ mod service_groups;
 mod settings;
 pub mod setup;
 pub mod site;
-mod staff_mfa;
+mod staff_stepup;
+pub use staff_stepup::require_recent_stepup;
 mod staff_sms;
 pub mod subscription_engine;
 pub(crate) mod subscriptions;
@@ -88,7 +89,7 @@ pub fn router(state: AppState) -> Router {
 
     let api = Router::new()
         .merge(auth::routes().layer(DefaultBodyLimit::max(contract::AUTH_BODY_LIMIT)))
-        .merge(staff_mfa::routes())
+        .merge(staff_stepup::routes())
         .merge(staff_sms::public_routes())
         .merge(owner::public_routes())
         .merge(me::routes())

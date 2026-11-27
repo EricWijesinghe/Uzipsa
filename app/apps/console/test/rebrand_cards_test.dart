@@ -19,11 +19,7 @@ import 'support/console_host.dart';
 
 Widget _scrolled(Widget child) => SingleChildScrollView(child: child);
 
-Future<void> _ownerCode(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField).last, '123456');
-  await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-  await settle(tester);
-}
+Future<void> _ownerCode(WidgetTester tester) => enterStepUpPassword(tester);
 
 void main() {
   setUp(() => hostJobPoll = const Duration(milliseconds: 100));
@@ -122,13 +118,17 @@ void main() {
     return fake;
   }
 
-  testWidgets('host controls send each job with the owner code', (
+  testWidgets('host controls send each job behind one password step-up', (
     tester,
   ) async {
-    final fake = await pumpHost(
-      tester,
-      FakeApi()..reply('POST', '/admin/host/jobs', {'id': 'j'}, status: 202),
-    );
+    final fake = FakeApi()
+      ..on(
+        'POST',
+        '/admin/host/jobs',
+        gated((_) => const ApiReply(202, {'id': 'j'})),
+      );
+    allowStepUp(fake);
+    await pumpHost(tester, fake);
     await tester.tap(find.text(koT.cRbChannelBeta));
     await settle(tester);
     await tester.tap(find.text(koT.cRbApply).first);
@@ -136,7 +136,7 @@ void main() {
     await _ownerCode(tester);
     var sent = fake.lastCall('POST', '/admin/host/jobs')!;
     expect(sent.body, {'kind': 'channel', 'arg': 'beta'});
-    expect(sent.headers['x-owner-totp'], '123456');
+    expect(sent.headers['x-step-up'], testStepUp);
 
     await tester.enterText(find.widgetWithText(TextField, koT.cRbTime), '4:00');
     await tester.tap(find.text(koT.cRbApply).last);
@@ -148,48 +148,28 @@ void main() {
     );
     await tester.tap(find.text(koT.cRbApply).last);
     await settle(tester);
-    await _ownerCode(tester);
+    // The step-up still holds: no second password prompt.
+    expect(find.text(koT.cStepUpTitle), findsNothing);
     sent = fake.lastCall('POST', '/admin/host/jobs')!;
     expect(sent.body, {'kind': 'schedule', 'arg': 'mon@23:30'});
 
     await tester.tap(find.text(koT.cRbBackupNow));
     await settle(tester);
-    await _ownerCode(tester);
     expect(fake.lastCall('POST', '/admin/host/jobs')!.body, {
       'kind': 'backup-now',
       'arg': '',
     });
+    expect(fake.callsTo('POST', '/auth/staff/step-up'), hasLength(1));
     await unmount(tester);
   });
 
-  testWidgets('the server approval code is enrolled and shown with copy fields', (
+  testWidgets('the Toss payouts switch needs the owner\'s step-up', (
     tester,
   ) async {
-    const uri =
-        'otpauth://totp/Dahae:server?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Dahae&digits=6&period=30';
-    final fake = await pumpHost(
-      tester,
-      FakeApi()
-        ..reply('POST', '/admin/host/jobs', {'id': 'en'}, status: 202)
-        ..reply('GET', '/admin/host/jobs/en', {'id': 'en', 'state': 'ok'})
-        ..reply('GET', '/admin/host/jobs/en/output', {'text': '$uri\n'}),
-    );
-    await tester.tap(find.text(koT.cRbEnrollStart));
-    await settle(tester);
-    await _ownerCode(tester);
-    await settle(tester);
-    expect(fake.lastCall('POST', '/admin/host/jobs')!.body, {
-      'kind': 'host-approval-enroll',
-      'arg': '',
-    }, reason: 'the server fills in the staff id');
-    expect(find.text('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'), findsOneWidget);
-    expect(find.text(uri), findsOneWidget);
-    await unmount(tester);
-  });
-
-  testWidgets('the Toss payouts switch needs the owner code', (tester) async {
     setViewport(tester, tallPhoneSize);
-    final fake = FakeApi()..reply('PUT', '/admin/setup/payout/switch', null);
+    final fake = FakeApi()
+      ..on('PUT', '/admin/setup/payout/switch', gated((_) => null));
+    allowStepUp(fake);
     final env = await TestEnv.create(fake: fake, role: 'staff_admin');
     await pumpConsoleScreen(tester, env, const TossPayoutSwitchCard(on: false));
     await settle(tester);
@@ -198,13 +178,13 @@ void main() {
     await _ownerCode(tester);
     final put = fake.lastCall('PUT', '/admin/setup/payout/switch')!;
     expect(put.body, {'on': true});
-    expect(put.headers['x-owner-totp'], '123456');
+    expect(put.headers['x-step-up'], testStepUp);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     await unmount(tester);
   });
 
   testWidgets(
-    'the app links card saves the store app IDs as lists, with the owner code',
+    'the app links card saves the store app IDs as lists, behind the owner\'s step-up',
     (tester) async {
       setViewport(tester, wideSize);
       final fake = FakeApi()
@@ -215,7 +195,8 @@ void main() {
           'ios_bundle_ids': <String>[],
           'source': 'database',
         })
-        ..reply('PUT', '/admin/app-links', null);
+        ..on('PUT', '/admin/app-links', gated((_) => null));
+      allowStepUp(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
       await pumpConsoleScreen(tester, env, _scrolled(const AppLinksCard()));
       await settle(tester);
@@ -226,15 +207,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, koT.save));
       await settle(tester);
       expect(
-        fake.lastCall('PUT', '/admin/app-links'),
-        isNull,
-        reason: 'no code yet',
+        fake.callsTo('PUT', '/admin/app-links'),
+        hasLength(1),
+        reason: 'refused until the password',
       );
-      await tester.enterText(find.byType(TextField).last, '123456');
-      await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-      await settle(tester);
+      await _ownerCode(tester);
       final put = fake.lastCall('PUT', '/admin/app-links')!;
-      expect(put.headers['x-owner-totp'], '123456');
+      expect(put.headers['x-step-up'], testStepUp);
       final body = put.body as Json;
       expect(body['android_packages'], ['kr.example.app']);
       expect(body['ios_bundle_ids'], ['kr.example.app', 'kr.example.partner']);

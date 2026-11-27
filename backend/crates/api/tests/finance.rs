@@ -135,7 +135,7 @@ async fn seed_march(db: &PgPool) -> Uuid {
     pro
 }
 
-/// A live admin row with a fresh step-up: the exports check the stored role and the step-up.
+/// A live admin row; `call` adds the step-up token the exports need.
 async fn admin_token(db: &PgPool) -> String {
     common::staff_token(db, Role::StaffAdmin).await.0
 }
@@ -229,6 +229,7 @@ async fn exports_are_bom_csv_with_guarded_cells_and_admin_only(pool: PgPool) {
         .method("GET")
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-step-up", common::stepup_of(&token))
         .body(Body::empty())
         .expect("request");
     let resp = app.clone().oneshot(req).await.expect("router");
@@ -374,6 +375,7 @@ async fn fetch_csv(app: &axum::Router, uri: &str, token: &str) -> String {
         .method("GET")
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-step-up", common::stepup_of(token))
         .body(Body::empty())
         .expect("request");
     let resp = app.clone().oneshot(req).await.expect("router");

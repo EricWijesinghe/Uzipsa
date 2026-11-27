@@ -610,7 +610,7 @@ t  "unit: path watches the inbox"        grep -qF "PathExistsGlob=$SB/jobs/inbox
 t  "unit: service runs the agent"        grep -qF "ExecStart=/bin/bash $SB/agent.sh run" "$SB/units/dahae-agent.service"
 t  "unit: service sandboxed"             grep -qF "ProtectSystem=full" "$SB/units/dahae-agent.service"
 t  "unit: timer every minute"            grep -qF "OnCalendar=*-*-* *:*:00" "$SB/units/dahae-agent.timer"
-t  "unit: path also watches approvals"   grep -qF "PathExistsGlob=$SB/jobs/inbox/*.approve" "$SB/units/dahae-agent.path"
+nt "unit: path no longer watches approvals" grep -qF ".approve" "$SB/units/dahae-agent.path"
 # job limits: a long job may run 6 h; a queued job waits for the lock at least that long. One run = lock wait,
 # the host refresh (a normal job at most) and one job, so the unit limit must cover all three
 read -r run_t upd_t lock_w < <( (eval "$(grep -E '^(RUN_TIMEOUT|UPDATE_RUN_TIMEOUT|LOCK_WAIT)=' "$ROOT/deploy/agent.sh")"; echo "$RUN_TIMEOUT $UPDATE_RUN_TIMEOUT $LOCK_WAIT") )
@@ -621,22 +621,13 @@ t  "agent: lock wait covers the update"   [ "$lock_w" -ge "$upd_t" ]
 t  "unit: limit is set in hours"          [ -n "$unit_h" ]
 t  "unit: limit covers lock wait + refresh + longest job" [ $((${unit_h:-0} * 3600)) -ge $((lock_w + run_t + upd_t)) ]
 
-# server approval key: made once, private, and owner-reset removes it (the CLI runs in the sandbox)
+# owner-reset prints a one-time owner password reset code from the API container (the CLI runs in the sandbox)
 mkdir -p "$SB/host"
-STAFF=0190a6f2-1111-7000-8000-000000000001
-enroll() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"; cmd_host_approval enroll "$1" ) >/dev/null 2>&1; }
-nt "approval enroll without an owner refused" enroll ""
-enroll "$STAFF"
-t  "approval enroll writes a 32-character key" eq "$(wc -c < "$SB/host/approval.key" | tr -d ' ')" 33
-t  "approval key is private"             eq "$(stat -c %a "$SB/host/approval.key")" 600
-t  "approval enroll records the owner"   grep -qF "\"staff_id\":\"$STAFF\"" "$SB/host/owner.json"
-nt "approval enroll twice refused"       enroll "$STAFF"
-reset_owner() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"; YES=1 cmd_owner_reset ) >/dev/null 2>&1; }
-printf '%s\n' "$(date +%s)" > "$SB/host/approval.fails"
+reset_owner() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"; dc() { printf '%s
+' "$*" > "$SB/owner-reset.args"; }; cmd_owner_reset ) >/dev/null 2>&1; }
 reset_owner
-t  "owner-reset removes the approval key" test ! -e "$SB/host/approval.key"
-t  "owner-reset removes the owner record" test ! -e "$SB/host/owner.json"
-t  "owner-reset clears the failure log"   test ! -e "$SB/host/approval.fails"
+t  "owner-reset asks the API for the reset code" eq "$(cat "$SB/owner-reset.args" 2>/dev/null)" "exec -T api api owner-reset"
+nt "no server approval command left"     grep -qF "cmd_host_approval" "$ROOT/deploy/install.sh"
 
 # version history: a version label is recorded once; a label that is not a version is skipped
 # shellcheck disable=SC2034 # NEW_API is read by the sourced record_version
@@ -656,7 +647,7 @@ t  "Caddy progress route is no-store"    grep -qF 'Cache-Control "no-store"' "$R
 t  "Caddy access log rotates 14 files"   grep -qF "roll_keep 14" "$ROOT/deploy/Caddyfile"
 t  "Caddy access log drops every query string and the ops-progress token" grep -qF '(ops-progress/|[?]).*' "$ROOT/deploy/Caddyfile"
 t  "Caddy access log keeps 3 months at most" grep -qF "roll_keep_for 2160h" "$ROOT/deploy/Caddyfile"
-t  "Caddy access log drops the owner code header" grep -qF "request>headers>X-Owner-Totp delete" "$ROOT/deploy/Caddyfile"
+t  "Caddy access log drops the step-up header" grep -qF "request>headers>X-Step-Up delete" "$ROOT/deploy/Caddyfile"
 t  "Caddy access log drops Referer"     grep -qF "request>headers>Referer delete" "$ROOT/deploy/Caddyfile"
 t  "Caddy /ready and /metrics answer 404" grep -qF "@internal path /ready /metrics" "$ROOT/deploy/Caddyfile"
 t  "Caddy answers 404 for them in a handle block" grep -qF "handle @internal {" "$ROOT/deploy/Caddyfile"

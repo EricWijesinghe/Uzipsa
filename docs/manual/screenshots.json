@@ -139,30 +139,10 @@
   ]
  },
  {
-  "id": "console-mfa-enrol",
+  "id": "console-owner-reset",
   "app": "console",
   "chapter": "06",
-  "what": "Two-step sign-in setup: QR code, setup key and 6-digit code field (secret blurred)",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-mfa-recovery-codes",
-  "app": "console",
-  "chapter": "06",
-  "what": "Save your recovery codes screen with Copy / Save to file / Continue buttons (codes blurred)",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-mfa-signin",
-  "app": "console",
-  "chapter": "06",
-  "what": "Two-step sign-in prompt at login with the Use recovery code link",
+  "what": "Sign-in screen with the Reset the owner password dialog: email, server code and new password fields",
   "lang": [
    "ko",
    "en"
@@ -232,7 +212,7 @@
   "id": "console-my-account",
   "app": "console",
   "chapter": "08",
-  "what": "My account screen for the owner: owner badge, alert phone, password, recovery codes, transfer owner",
+  "what": "My account screen for the owner: owner badge, alert phone, password, sign out everywhere, transfer owner",
   "lang": [
    "ko",
    "en"
@@ -242,7 +222,7 @@
   "id": "console-stepup-prompt",
   "app": "console",
   "chapter": "08",
-  "what": "Authenticator code prompt shown before a sensitive action",
+  "what": "Password prompt (Confirm your password) shown before a sensitive action",
   "lang": [
    "ko",
    "en"
@@ -272,17 +252,7 @@
   "id": "console-setup-card-locked",
   "app": "console",
   "chapter": "09",
-  "what": "A saved payment card showing the Locked badge and Unlock (owner code) button",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "console-setup-owner-code",
-  "app": "console",
-  "chapter": "09",
-  "what": "Owner authenticator code dialog during unlock",
+  "what": "A saved payment card showing the Locked badge and Unlock (password check) button",
   "lang": [
    "ko",
    "en"
@@ -1284,16 +1254,6 @@
   ]
  },
  {
-  "id": "console-ops-approval-enrol",
-  "app": "console",
-  "chapter": "28",
-  "what": "Server update card, Server approval code section: Set up button; second state after setup with Setup key and Authenticator link rows (values blurred) and the done note",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
   "id": "console-setup-domain-dns-ok",
   "app": "console",
   "chapter": "28",
@@ -1314,10 +1274,10 @@
   ]
  },
  {
-  "id": "console-domain-approval-code",
+  "id": "console-domain-stepup",
   "app": "console",
   "chapter": "28",
-  "what": "Server approval code dialog (6-digit field, Cancel and Continue) over the Domain card",
+  "what": "Confirm your password dialog over the Domain card before the move",
   "lang": [
    "ko",
    "en"

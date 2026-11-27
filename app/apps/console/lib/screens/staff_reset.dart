@@ -6,13 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'confirm_action.dart';
 import 'staff_code_dialogs.dart';
+import 'stepup.dart';
 
-/// Owner-initiated password reset by one-time SMS code. The code is texted to the staff member, or shown once
-/// so the owner can hand it over. It works once, for 24 hours.
-/// With `invite`, the staff member has not set a password yet, so the code activates the account instead.
+/// Owner-initiated password reset by one-time SMS code, texted to the staff member's own phone. It works once,
+/// for 24 hours. A code the admin could see would be that account's password, so a reset never shows it.
+/// With `invite`, the staff member has not set a password yet, so the code activates the account instead and may
+/// also be shown once for the owner to hand over.
 Future<void> issueStaffPasswordReset(
   BuildContext context,
   Json staff, {
@@ -21,22 +22,19 @@ Future<void> issueStaffPasswordReset(
   final t = context.t;
   final prompt = invite ? t.cStaffInviteResend : t.cStaffReset;
   if (!await confirmAction(context, prompt) || !context.mounted) return;
-  // An admin account (the owner's included) gets a code only with the owner's code; a consultant does not.
-  final needsOwner = staff['is_owner'] == true || staff['role'] == 'admin';
-  final code = needsOwner ? await askOwnerTotp(context) : '';
-  if (code == null || !context.mounted) return;
-  final delivery = await pickCodeDelivery(
-    context,
-    needsPhone: staff['has_phone'] != true,
-  );
+  // An admin account (the owner's included) gets a code only through the owner gate (password step-up).
+  final delivery = invite
+      ? await pickCodeDelivery(context, needsPhone: staff['has_phone'] != true)
+      : const CodeDelivery('sms', null);
   if (delivery == null || !context.mounted) return;
   try {
     final r =
-        await context.api.post(
-              '/admin/staff/${staff['id']}/password-reset',
-              {'channel': delivery.channel, 'phone': delivery.phone},
-              null,
-              needsOwner ? ownerHeaders(code) : null,
+        await withStepUp(
+              context,
+              () => context.api.post(
+                '/admin/staff/${staff['id']}/password-reset',
+                {'channel': delivery.channel, 'phone': delivery.phone},
+              ),
             )
             as Json;
     if (!context.mounted) return;

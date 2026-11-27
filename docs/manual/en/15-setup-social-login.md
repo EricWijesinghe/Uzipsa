@@ -179,6 +179,6 @@ You should now see: each button signs you in and returns you to the app.
 | Naver sign-in doesn't return to the app | On **App links**, click **[Check]** and confirm both lines say **on**. If off, get the fingerprint and Team ID from your developer again. |
 | **Fill in every required field.** | Google and Apple need at least one ID. Apple needs Team ID, Key ID and .p8 all together or none. Naver needs both Client ID and Client Secret. |
 | **Please check the highlighted value** | Apple Team ID and Key ID are 10 letters or digits. Paste the .p8 including the BEGIN and END lines. |
-| Buttons are grey and you can't change anything | Saved cards lock. From the owner account, click **[Unlock (owner code)]** (chapter 9). |
+| Buttons are grey and you can't change anything | Saved cards lock. From the owner account, click **[Unlock (password check)]** (chapter 9). |
 | **[Save]** on App links is grey | Only admin accounts can save it. |
 | **Something went wrong. Please try again.** after **[Check]** or **[Save]** on App links | This also appears when a value has the wrong shape. Check one fingerprint per line, 32 colon-separated pairs, no more than 8, and a 10-character Team ID. |

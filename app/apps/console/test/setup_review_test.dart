@@ -13,7 +13,8 @@ const _path = '/admin/setup/review';
 Future<FakeApi> _open(WidgetTester tester, {Object? reply}) async {
   setViewport(tester, tallPhoneSize);
   final fake = FakeApi()
-    ..on('PUT', _path, (_) => reply ?? {'phone': '01099990001'});
+    ..on('PUT', _path, gated((_) => reply ?? {'phone': '01099990001'}));
+  allowStepUp(fake);
   final env = await TestEnv.create(fake: fake, role: 'staff_admin');
   await pumpConsoleScreen(
     tester,
@@ -31,31 +32,27 @@ Future<FakeApi> _open(WidgetTester tester, {Object? reply}) async {
   return fake;
 }
 
-Future<void> _typeOwnerCode(WidgetTester tester) async {
-  expect(find.text(koT.oaTotpTitle), findsOneWidget);
-  await tester.enterText(find.byType(TextField).last, '654321');
-  await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-  await settle(tester);
-}
+Future<void> _typeOwnerCode(WidgetTester tester) => enterStepUpPassword(tester);
 
 void main() {
-  testWidgets('turning the review login on sends the owner code', (
-    tester,
-  ) async {
-    final fake = await _open(tester);
-    expect(
-      fake.callsTo('PUT', _path),
-      isEmpty,
-      reason: 'nothing before the code',
-    );
+  testWidgets(
+    'turning the review login on asks for the owner password step-up',
+    (tester) async {
+      final fake = await _open(tester);
+      expect(
+        fake.callsTo('PUT', _path),
+        hasLength(1),
+        reason: 'the first try is refused before the password',
+      );
 
-    await _typeOwnerCode(tester);
-    final sent = fake.lastCall('PUT', _path);
-    expect(sent, isNotNull);
-    expect(sent!.headers['x-owner-totp'], '654321');
-    expect(sent.json['phone'], '010-9999-0001');
-    await unmount(tester);
-  });
+      await _typeOwnerCode(tester);
+      final sent = fake.lastCall('PUT', _path);
+      expect(sent, isNotNull);
+      expect(sent!.headers['x-step-up'], testStepUp);
+      expect(sent.json['phone'], '010-9999-0001');
+      await unmount(tester);
+    },
+  );
 
   testWidgets('a number someone already uses is explained', (tester) async {
     await _open(

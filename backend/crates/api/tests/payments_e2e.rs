@@ -67,12 +67,8 @@ async fn keyed_prod(pool: &PgPool, phone: &str) -> (Router, common::Customer, Sh
     let c = customer(&dev, pool, phone).await;
     let prod = prod_app_gateways(pool.clone(), &base).await.app;
     let (owner, owner_id) = staff_token(pool, Role::StaffAdmin).await;
-    let seed = b"12345678901234567890";
-    common::enrol_owner(pool, owner_id, seed).await;
-    let code = format!(
-        "{:06}",
-        api::totp::code_at(seed, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    );
+    common::make_owner(pool, owner_id).await;
+    let code = common::stepup_token(owner_id);
     let card = Value::Object(toss::card(true));
     let (st, saved) = common::call_owner(&prod, "PUT", "/v1/admin/setup/tosspayments", &owner, Some(&code), card).await;
     assert_eq!(st, StatusCode::OK, "{saved}");

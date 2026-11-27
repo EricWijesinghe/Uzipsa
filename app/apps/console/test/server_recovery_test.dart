@@ -13,48 +13,40 @@ import 'package:test_support/test_support.dart';
 import 'support/console_host.dart';
 
 const _token = '0123456789abcdef0123456789abcdef';
-const _rollbackSummary = '이전 버전으로 되돌려요: v1.6.1 (데이터는 그대로예요)';
+const _stepUp = 'step-1';
 
-/// A server that holds `rollback` for the approval code and then ends in [end]; `keys-backup` ends in [keysEnd]
-/// with [keysOut] as its one-time output. Like the agent, it stays on hold for one poll after the code.
+/// A server whose owner jobs need the password step-up: `rollback` runs, then ends in [end]; `keys-backup` ends in
+/// [keysEnd] with [keysOut] as its one-time output.
 FakeApi _server({
   Json end = const {'id': 'rb', 'state': 'ok'},
-  String summary = _rollbackSummary,
   Json keysEnd = const {'id': 'keys', 'state': 'ok'},
   String keysOut = '',
 }) {
-  var approved = false;
   var polls = 0;
   return FakeApi()
     ..on(
       'POST',
       '/admin/host/jobs',
-      (c) => ApiReply(202, {
-        'id': (c.body as Json)['kind'] == 'rollback' ? 'rb' : 'keys',
-        'progress_token': _token,
-      }),
+      (c) => c.headers['x-step-up'] != _stepUp
+          ? const ApiReply(403, {
+              'error': {'code': 'stepup_required'},
+            })
+          : ApiReply(202, {
+              'id': (c.body as Json)['kind'] == 'rollback' ? 'rb' : 'keys',
+              'progress_token': _token,
+            }),
     )
-    ..reply('GET', '/ops-progress/$_token', {
-      'state': 'awaiting_approval',
-      'summary': summary,
+    ..reply('POST', '/auth/staff/step-up', {
+      'stepup_token': _stepUp,
+      'valid_minutes': 5,
     })
     ..on(
       'GET',
       '/admin/host/jobs/rb',
-      (_) => switch (approved ? ++polls : 0) {
-        0 || 1 => {
-          'id': 'rb',
-          'state': 'awaiting_approval',
-          'progress_token': _token,
-        },
-        2 => {'id': 'rb', 'state': 'running', 'progress_token': _token},
-        _ => end,
-      },
+      (_) => ++polls == 1
+          ? {'id': 'rb', 'state': 'running', 'progress_token': _token}
+          : end,
     )
-    ..on('POST', '/admin/host/jobs/rb/approve', (_) {
-      approved = true;
-      return null;
-    })
     ..reply('GET', '/admin/host/jobs/keys', keysEnd)
     ..reply('GET', '/admin/host/jobs/keys/output', {'text': keysOut})
     ..on('POST', '/admin/host/jobs/keys/kept', (_) => null);
@@ -72,9 +64,11 @@ Future<FakeApi> _pump(WidgetTester tester, FakeApi fake) async {
   return fake;
 }
 
-Future<void> _code(WidgetTester tester, String code) async {
-  await tester.enterText(find.byType(TextField).last, code);
-  await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
+/// Enters the password in the step-up prompt.
+Future<void> _password(WidgetTester tester) async {
+  expect(find.text(koT.cStepUpTitle), findsOneWidget);
+  await tester.enterText(find.byType(TextField).last, 'owner-password-123');
+  await tester.tap(find.text(koT.cStepUpConfirm));
   await settle(tester);
 }
 
@@ -84,7 +78,6 @@ Future<void> _startRollback(WidgetTester tester) async {
   expect(find.text(koT.srRollbackConfirm), findsOneWidget);
   await tester.tap(find.widgetWithText(FilledButton, koT.srRollbackButton));
   await settle(tester);
-  await _code(tester, '111111'); // owner code
 }
 
 Future<void> _keys(WidgetTester tester, String pass, [String? again]) async {
@@ -107,40 +100,20 @@ void main() {
   });
 
   testWidgets(
-    'rollback sends the owner code, then the approval code for the agent\'s rollback summary',
+    'rollback asks for the password, then queues the job with the step-up',
     (tester) async {
       final fake = await _pump(tester, _server());
       await _startRollback(tester);
+      await _password(tester);
       final sent = fake.lastCall('POST', '/admin/host/jobs')!;
       expect(sent.body, {'kind': 'rollback', 'arg': ''});
-      expect(sent.headers['x-owner-totp'], '111111');
-
-      expect(find.textContaining(koT.cRbApprovalBody), findsOneWidget);
-      expect(find.textContaining(_rollbackSummary), findsOneWidget);
-      await _code(tester, '222222'); // server approval code
+      expect(sent.headers['x-step-up'], _stepUp);
+      expect(fake.callsTo('POST', '/admin/host/jobs'), hasLength(2));
       await tester.pump(const Duration(seconds: 1));
       await settle(tester);
-      expect(fake.lastCall('POST', '/admin/host/jobs/rb/approve')!.body, {
-        'code': '222222',
-      });
       expect(find.text(koT.srRollbackDone), findsOneWidget);
     },
   );
-
-  testWidgets('a held job whose summary is not a rollback is never approved', (
-    tester,
-  ) async {
-    final fake = await _pump(
-      tester,
-      _server(summary: '도메인을 evil.example 로 바꿔요'),
-    );
-    await _startRollback(tester);
-    await tester.pump(const Duration(seconds: 6));
-    await settle(tester);
-    expect(find.text(koT.srApprovalNoSummary), findsOneWidget);
-    expect(find.textContaining(koT.cRbApprovalBody), findsNothing);
-    expect(fake.callsTo('POST', '/admin/host/jobs/rb/approve'), isEmpty);
-  });
 
   testWidgets('a rollback the payout check stopped shows the agent\'s reason', (
     tester,
@@ -151,7 +124,7 @@ void main() {
       _server(end: const {'id': 'rb', 'state': 'failed', 'step': why}),
     );
     await _startRollback(tester);
-    await _code(tester, '222222');
+    await _password(tester);
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.text(koT.srFailed(why)), findsOneWidget);
@@ -164,22 +137,22 @@ void main() {
     await _keys(tester, 'correct horse battery', 'correct horse batterY');
     expect(find.text(koT.srKeysPassMismatch), findsOneWidget);
     expect(fake.callsTo('POST', '/admin/host/jobs'), isEmpty);
-    expect(find.text(koT.oaTotpTitle), findsNothing);
+    expect(find.text(koT.cStepUpTitle), findsNothing);
   });
 
   testWidgets(
-    'the key copy goes out as hex behind the owner code and is saved from the one-time output',
+    'the key copy goes out as hex behind the owner step-up and is saved from the one-time output',
     (tester) async {
       final sealed = utf8.encode('Salted__ sealed bytes');
       final fake = await _pump(tester, _server(keysOut: base64.encode(sealed)));
       await _keys(tester, '비밀번호 열두 자 이상');
-      await _code(tester, '111111');
+      await _password(tester);
       final sent = fake.lastCall('POST', '/admin/host/jobs')!;
       expect(sent.body, {
         'kind': 'keys-backup',
         'arg': hex(utf8.encode('비밀번호 열두 자 이상')),
       });
-      expect(sent.headers['x-owner-totp'], '111111');
+      expect(sent.headers['x-step-up'], _stepUp);
       expect(saved, hasLength(1));
       expect(saved.single.$1, sealed);
       expect(
@@ -209,7 +182,7 @@ void main() {
     (tester) async {
       final fake = await _pump(tester, _server(keysOut: base64.encode([1, 2])));
       await _keys(tester, 'correct horse battery');
-      await _code(tester, '111111');
+      await _password(tester);
       expect(saved, hasLength(1));
       await tester.tap(find.widgetWithText(TextButton, koT.cancel));
       await settle(tester);
@@ -224,21 +197,20 @@ void main() {
     saveKeyCopy = (_, _) async => false;
     final fake = await _pump(tester, _server(keysOut: base64.encode([1, 2])));
     await _keys(tester, 'correct horse battery');
-    await _code(tester, '111111');
+    await _password(tester);
     expect(find.text(koT.srKeysKeptConfirm), findsNothing);
     expect(fake.callsTo('POST', '/admin/host/jobs/keys/kept'), isEmpty);
     expect(find.text(koT.srKeysSaveFailed), findsOneWidget);
   });
 
-  testWidgets('closing the approval dialog says nothing was rolled back', (
-    tester,
-  ) async {
+  testWidgets('cancelling the password prompt queues nothing', (tester) async {
     final fake = await _pump(tester, _server());
     await _startRollback(tester);
-    await tester.tap(find.widgetWithText(TextButton, koT.oaCancel));
+    await tester.tap(find.text(koT.cStepUpCancel));
     await settle(tester);
-    expect(fake.callsTo('POST', '/admin/host/jobs/rb/approve'), isEmpty);
-    expect(find.text(koT.srApprovalCancelled), findsOneWidget);
+    expect(fake.callsTo('POST', '/auth/staff/step-up'), isEmpty);
+    expect(fake.callsTo('POST', '/admin/host/jobs'), hasLength(1));
+    expect(fake.callsTo('GET', '/admin/host/jobs/rb'), isEmpty);
   });
 
   testWidgets(
@@ -247,7 +219,7 @@ void main() {
       hostJobPoll = const Duration(minutes: 1);
       await _pump(tester, _server(end: const {'id': 'rb', 'state': 'running'}));
       await _startRollback(tester);
-      await _code(tester, '222222');
+      await _password(tester);
       await tester.pump(const Duration(minutes: 40));
       await settle(tester);
       expect(find.text(koT.srStillRunning), findsOneWidget);
@@ -263,7 +235,7 @@ void main() {
         _server(end: const {'id': 'rb', 'state': 'rejected'}),
       );
       await _startRollback(tester);
-      await _code(tester, '222222');
+      await _password(tester);
       await tester.pump(const Duration(seconds: 1));
       await settle(tester);
       expect(find.text(koT.srOldTools), findsOneWidget);
@@ -279,7 +251,7 @@ void main() {
       _server(keysEnd: const {'id': 'keys', 'state': 'failed', 'step': why}),
     );
     await _keys(tester, 'correct horse battery');
-    await _code(tester, '111111');
+    await _password(tester);
     expect(saved, isEmpty);
     expect(find.text(koT.srKeysFailed(why)), findsOneWidget);
   });
@@ -293,7 +265,7 @@ void main() {
         _server(keysEnd: const {'id': 'keys', 'state': 'queued'}),
       );
       await _keys(tester, 'correct horse battery');
-      await _code(tester, '111111');
+      await _password(tester);
       await tester.pump(const Duration(minutes: 4));
       await settle(tester);
       expect(saved, isEmpty);

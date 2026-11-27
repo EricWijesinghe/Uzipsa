@@ -415,23 +415,11 @@ async fn ensure_active(s: &AppState, id: Uuid, role: Role) -> ApiResult<()> {
         Role::Customer => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL)"),
         Role::Pro => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND deleted_at IS NULL)"),
         Role::Member => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM team_members WHERE id = $1 AND role = 'member' AND invite_status <> 'removed')"),
-        Role::StaffAdmin | Role::StaffConsultant => {
-            // Staff who never enrolled (signed in before the rule) get no session while second factors are required.
-            return staff_usable(s, id).await;
-        }
+        Role::StaffAdmin | Role::StaffConsultant => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND active)"),
     }
     .bind(id)
     .fetch_one(&s.db)
     .await?;
-    if ok { Ok(()) } else { Err(ApiError::Unauthorized) }
-}
-
-async fn staff_usable(s: &AppState, id: Uuid) -> ApiResult<()> {
-    let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND active AND (totp_enabled_at IS NOT NULL OR NOT $2))")
-        .bind(id)
-        .bind(s.config.staff_mfa_required)
-        .fetch_one(&s.db)
-        .await?;
     if ok { Ok(()) } else { Err(ApiError::Unauthorized) }
 }
 
@@ -511,8 +499,7 @@ struct StaffLogin {
     password: String,
 }
 
-/// Password step. Every staff role must hold an enrolled TOTP factor before any token is issued; a password
-/// alone only reaches enrolment. Those steps run on a short-lived challenge token (routes/staff_mfa).
+/// Staff sign-in with the password. Sensitive actions later ask for it again (routes/staff_stepup).
 async fn staff_login(
     State(s): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -540,41 +527,37 @@ async fn staff_login(
         crate::ops::auth_abuse(&s.db, "staff_lockout").await;
     }
     if let (Some(r), false) = (&row, ok) {
-        // Lock the account for a while after repeated failures (online guessing).
-        sqlx::query(
-            "UPDATE staff SET failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
-               locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + interval '15 minutes' ELSE locked_until END
-             WHERE id = $1",
-        )
-        .bind(r.0)
-        .bind(STAFF_MAX_FAILURES)
-        .execute(&s.db)
-        .await?;
-        super::audit(&s.db, "staff", Some(r.0), "staff.login_failed", "staff", json!({})).await?;
+        record_staff_failure(&s, r.0, "staff.login_failed").await?;
     }
     let (id, _, role, _) = row.filter(|_| ok).ok_or(ApiError::Unauthorized)?;
-    // Reset the lockout only when tokens are issued here. A password step that leads to a second
-    // factor must not reset it, or a password holder could retry codes forever (see staff_mfa).
-    let enrolled: bool = sqlx::query_scalar("SELECT totp_enabled_at IS NOT NULL FROM staff WHERE id = $1")
-        .bind(id)
-        .fetch_one(&s.db)
-        .await?;
-    if enrolled {
-        return Ok(Json(json!({ "mfa_required": true, "mfa_token": auth::issue_mfa(&s.config.jwt_secret, id)? })));
-    }
-    if s.config.staff_mfa_required {
-        return Ok(Json(
-            json!({ "mfa_enrol_required": true, "mfa_token": auth::issue_mfa(&s.config.jwt_secret, id)? }),
-        ));
-    }
-    sqlx::query("UPDATE staff SET failed_logins = 0, locked_until = NULL WHERE id = $1")
-        .bind(id)
-        .execute(&s.db)
-        .await?;
+    clear_staff_failures(&s, id).await?;
     s.lockout.success(&keys).await?;
     let staff_role = if role == "admin" { Role::StaffAdmin } else { Role::StaffConsultant };
     let tokens = issue_tokens(&s, id, staff_role, false, None).await?;
     Ok(Json(serde_json::to_value(tokens).map_err(|e| ApiError::Internal(e.to_string()))?))
+}
+
+/// Counts a wrong staff password (sign-in or step-up) and locks the account for a while after repeated failures.
+pub(super) async fn record_staff_failure(s: &AppState, id: Uuid, action: &str) -> ApiResult<()> {
+    sqlx::query(
+        "UPDATE staff SET failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
+           locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + interval '15 minutes' ELSE locked_until END
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(STAFF_MAX_FAILURES)
+    .execute(&s.db)
+    .await?;
+    super::audit(&s.db, "staff", Some(id), action, "staff", json!({})).await?;
+    Ok(())
+}
+
+pub(super) async fn clear_staff_failures(s: &AppState, id: Uuid) -> ApiResult<()> {
+    sqlx::query("UPDATE staff SET failed_logins = 0, locked_until = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&s.db)
+        .await?;
+    Ok(())
 }
 
 /// Maps a unique violation to a 409 with a specific code; any other database error stays internal.

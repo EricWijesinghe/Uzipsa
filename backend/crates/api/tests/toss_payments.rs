@@ -16,7 +16,7 @@ use axum::{
     http::{Request, StatusCode},
 };
 use common::{
-    Customer, TossEnv, call, call_owner, customer, enrol_owner, prod_app_toss, seed_catalog, set_toss, staff_token,
+    Customer, TossEnv, call, call_owner, customer, make_owner, prod_app_toss, seed_catalog, set_toss, staff_token,
     toss::{self, BILLING_SK, Shared, WINDOW_CK, WINDOW_SK},
 };
 use serde_json::{Value, json};
@@ -532,15 +532,8 @@ async fn webhooks_settle_and_flag_console_cancels_once(pool: PgPool) {
     assert_eq!(webhook(&w.env.app, &ignored, None).await, StatusCode::OK);
 }
 
-fn owner_code(seed: &[u8]) -> String {
-    format!(
-        "{:06}",
-        api::totp::code_at(seed, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    )
-}
-
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: PgPool) {
+async fn the_console_card_saves_with_the_owner_step_up_and_tests_both_mids(pool: PgPool) {
     let w = world(&pool, "010-7600-0012", false).await;
     sqlx::query("DELETE FROM integration_settings WHERE section = 'tosspayments'")
         .execute(&pool)
@@ -548,8 +541,7 @@ async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: Pg
         .expect("unsaved");
     api::routes::setup::reload(&w.env.state).await.expect("reload");
     let (owner, owner_id) = staff_token(&pool, Role::StaffAdmin).await;
-    let seed = b"12345678901234567890";
-    enrol_owner(&pool, owner_id, seed).await;
+    make_owner(&pool, owner_id).await;
     let app = &w.env.app;
     let put = |values: Value, code: Option<String>| {
         let owner = owner.clone();
@@ -568,12 +560,12 @@ async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: Pg
         (bad("billing_secret_key", "live_sk_other"), "key_mode_mismatch"),
         (bad("security_key", "not-hex"), "invalid_security_key"),
     ] {
-        let (st, out) = put(values, Some(owner_code(seed))).await;
+        let (st, out) = put(values, Some(common::stepup_token(owner_id))).await;
         assert_eq!((st, out["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some(code)), "{out}");
     }
     let mut half = card.clone();
     half["billing_secret_key"] = Value::Null;
-    let (st, out) = put(half, Some(owner_code(seed))).await;
+    let (st, out) = put(half, Some(common::stepup_token(owner_id))).await;
     assert_eq!(
         (st, out["error"]["code"].as_str()),
         (StatusCode::BAD_REQUEST, Some("missing_field")),
@@ -581,8 +573,8 @@ async fn the_console_card_saves_with_the_owner_code_and_tests_both_mids(pool: Pg
     );
 
     let (st, _) = put(card.clone(), None).await;
-    assert_ne!(st, StatusCode::OK, "the first save needs the owner code");
-    let (st, saved) = put(card.clone(), Some(owner_code(seed))).await;
+    assert_ne!(st, StatusCode::OK, "the first save needs the owner step-up");
+    let (st, saved) = put(card.clone(), Some(common::stepup_token(owner_id))).await;
     assert_eq!(st, StatusCode::OK, "{saved}");
     assert_eq!((saved["mode"].as_str(), saved["locked"].as_bool()), (Some("test"), Some(true)));
     let shown = |name: &str| saved["fields"].as_array().expect("fields").iter().find(|f| f["name"] == name).expect("field")["preview"].clone();
@@ -648,7 +640,7 @@ async fn a_toss_key_of_another_mid_is_refused_while_its_payments_remain(pool: Pg
     let (id, amount, _) = checkout(&w, "card").await;
     assert_eq!(toss_confirm(&w, id, "pk_1", amount).await.0, StatusCode::OK);
     let (owner, owner_id) = staff_token(&pool, Role::StaffAdmin).await;
-    enrol_owner(&pool, owner_id, b"12345678901234567890").await;
+    make_owner(&pool, owner_id).await;
     sqlx::query("UPDATE integration_settings SET unlocked_until = now() + interval '5 minutes', unlocked_by = $1 WHERE section = 'tosspayments'")
         .bind(owner_id)
         .execute(&pool)

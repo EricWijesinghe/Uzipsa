@@ -68,7 +68,7 @@ You connect these services under **[Setup]** in the console (Part 3).
 | Customer | - | Customer app | Only their own bookings, payments and chats |
 | Developer (licensor) | - | Server, builds | Installs the server, builds the apps, deploys and maintains. Gets into the console only if the owner creates an admin account under **[Staff]** |
 
-> **Warning** The owner account must be created **by the owner personally** (chapter 6). Its authenticator app is the key that guards the payment cards. If someone else creates it, that key ends up on their phone.
+> **Warning** The owner account must be created **by the owner personally** (chapter 6). The owner password is the key that guards the payment cards and the server. If someone else creates it, that person knows the key.
 
 ### Console menus and who sees them
 
@@ -120,7 +120,7 @@ In the same order as the console's side menu. Each menu is explained in chapter 
 - VAT and withholding exports (CSV)
 
 ### Staff and quality
-- Staff accounts with two-step sign-in (phone authenticator app)
+- Staff accounts with password sign-in (important actions ask for the password again)
 - Partner team invites (invited by phone number; they see only assigned jobs)
 - Ratings and quality records, no-show tracking
 - Activity log

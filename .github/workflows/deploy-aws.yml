@@ -6,8 +6,8 @@
 #   manual:    Actions > deploy-aws > Run workflow: version vX.Y.Z, or rollback (`dahae rollback`)
 # The server runs the command through AWS Systems Manager (root). Access is an OIDC role from this run, no AWS keys.
 # The job uses the GitHub environment named in DEPLOY_AWS_ENVIRONMENT (default doda-aws); restrict its deployment
-# branches to master. Required reviewers on it are optional: with them each deploy waits for their approval, which
-# stands in for the owner's authenticator code (host-approval covers only updates the owner starts from the console).
+# branches to master. Required reviewers on it are optional: with them each deploy waits for their approval
+# (the console's owner gate covers only updates the owner starts from the console).
 # The AWS role trusts only this file on master (job_workflow_ref) and this repo by its immutable ids, so a branch cannot
 # reach the server.
 # Without the environment's variables the job posts a notice and passes, so copies of this repo for other clients stay green.

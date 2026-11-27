@@ -63,14 +63,6 @@ json() { python3 -I -c 'import json, sys
 v = json.load(sys.stdin)
 for k in sys.argv[1:]: v = v[k]
 print(v if not isinstance(v, (dict, list)) else json.dumps(v))' "$@"; }
-totp() { python3 -I -c 'import base64, hashlib, hmac, struct, sys, time
-s = sys.argv[1]; key = base64.b32decode(s + "=" * (-len(s) % 8))
-h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest(); o = h[-1] & 15
-print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000))' "$1"; }
-fresh_totp() { # each 30 s step is accepted once: wait for one not used yet (a file, as callers run in $(...))
-  while [ "$(($(date +%s) / 30))" = "$(cat "$LOG/totp-step" 2>/dev/null)" ]; do sleep 2; done
-  echo "$(($(date +%s) / 30))" > "$LOG/totp-step"; totp "$SECRET"
-}
 memcap() { # the stack's own caps (db 768m + api 512m + web 384m = 1664m, fits a 2 GB VPS); compose auto-loads the override
   printf 'services:\n  db: {mem_limit: 768m}\n  api: {mem_limit: 512m}\n  web: {mem_limit: 384m}\n' \
     | $SUDO tee /opt/malkkeum/docker-compose.override.yml >/dev/null
@@ -136,10 +128,12 @@ create_owner() {
     | grep -q '"ok":true'
 }
 staff_login() { post /v1/auth/staff/login "{\"email\":\"$OWNER_EMAIL\",\"password\":\"$OWNER_PASSWORD\"}"; }
-owner_token() { # console sign-in: password, then the TOTP second factor
-  local mfa; mfa=$(staff_login | json mfa_token)
-  post /v1/auth/staff/mfa/verify "{\"mfa_token\":\"$mfa\",\"code\":\"$(fresh_totp)\"}" | json access_token
+owner_token() { staff_login | json access_token; } # console sign-in: the password alone
+owner_reset_code() { dahae owner-reset | sed -n 's/^reset code: //p'; }
+owner_reset() { # owner_reset 코드 : the console's forgotten-password form, with the same password again
+  post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q '"ok":true'
 }
+owner_reset_refused() { ! owner_reset "$1"; }
 wizard_has_sections() { local o; o=$(get_auth /v1/admin/setup "$TOKEN"); for s in tosspayments solapi backup business; do echo "$o" | grep -q "\"$s\"" || return 1; done; }
 heartbeat_on_in_wizard() { get_auth /v1/admin/setup "$(owner_token)" | grep -q '"heartbeat_configured":true'; }
 upload_marker() { dc exec -T api cat /data/uploads/e2e-marker.txt 2>/dev/null | grep -q e2e-upload; }
@@ -212,13 +206,15 @@ step "3. owner account, console sign-in, setup wizard"
 expect "owner created with the setup code" create_owner
 expect "one staff row" staff_count_is 1
 expect "setup code is single use" test "$(post /v1/setup/admin "{\"code\":\"$CODE\",\"email\":\"x@example.com\",\"name\":\"X\",\"password\":\"another-password-1\"}" | grep -c '"ok":true')" = 0
-MFA=$(staff_login | json mfa_token)
-expect "first console sign-in asks for TOTP enrolment" test -n "$MFA"
-SECRET=$(post /v1/auth/staff/mfa/enrol "{\"mfa_token\":\"$MFA\"}" | json secret)
-TOKEN=$(post /v1/auth/staff/mfa/enrol/confirm "{\"mfa_token\":\"$MFA\",\"code\":\"$(fresh_totp)\"}" | json access_token)
-expect "TOTP enrolment signs the owner in" test -n "$TOKEN"
+TOKEN=$(owner_token)
+expect "the password alone signs the owner in" test -n "$TOKEN"
 expect "wizard lists payments, SMS, backup, business" wizard_has_sections
-expect "second sign-in with TOTP" test -n "$(owner_token)"
+RESET=$(owner_reset_code)
+expect "dahae owner-reset prints a one-time code" test -n "$RESET"
+expect "the code resets the owner password" owner_reset "$RESET"
+expect "the code works once" owner_reset_refused "$RESET"
+TOKEN=$(owner_token)
+expect "sign-in works after the reset" test -n "$TOKEN"
 
 step "4. backup and restore round trip"
 dbq "insert into settings (key, value) values ('e2e_before', 'true')" >/dev/null

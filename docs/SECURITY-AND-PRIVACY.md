@@ -10,8 +10,8 @@ Related: [root SECURITY.md](../SECURITY.md) (how to report a vulnerability), [pr
 
 이 문서는 다해 서버가 무엇을 보호하고 어떤 장치로 보호하는지를 **코드 기준으로** 설명합니다. 각 주장에는 실제 파일 링크가 있습니다. 코드와 안내문이 다른 부분은 숨기지 않고 [알려진 한계](#known-gaps-and-open-items)에 적었습니다.
 
-- **로그인**: 고객과 파트너는 휴대폰 인증번호(6자리, 3분 유효, 한 번만 사용 가능)나 소셜 로그인(카카오·네이버·구글·애플)으로 들어옵니다. 사장님과 직원은 비밀번호에 더해 인증 앱(TOTP) 코드가 필요하며, 이 2단계 인증은 기본으로 켜져 있고 개발 모드가 아니면 끌 수 없습니다.
-- **권한**: 역할(고객, 파트너, 팀원, 직원, 관리자)과 소유자 확인을 서버가 매 요청마다 합니다. 사장님 전용 작업은 요청마다 인증 앱 코드를 받고, 돈이나 개인정보를 다루는 작업은 최근 5분 안의 재인증(step-up)을 요구합니다.
+- **로그인**: 고객과 파트너는 휴대폰 인증번호(6자리, 3분 유효, 한 번만 사용 가능)나 소셜 로그인(카카오·네이버·구글·애플)으로 들어옵니다. 직원과 사장님은 이메일과 비밀번호로 로그인합니다. 2단계 인증(인증 앱, 복구 코드)은 없습니다.
+- **권한**: 역할(고객, 파트너, 팀원, 직원, 관리자)과 소유자 확인을 서버가 매 요청마다 합니다. 사장님 전용 작업과 돈이나 개인정보를 다루는 작업은 최근 5분 안의 비밀번호 재인증(step-up)을 요구합니다.
 - **비밀 값**: 서버는 시작할 때 필수 환경 변수를 검사합니다. 콘솔 설정 마법사에서 저장한 결제·문자 키는 암호화해 두고, 저장 뒤에는 `••••`로만 보여 주며, 다시 바꾸려면 사장님이 잠금을 풀어야 합니다.
 - **암호화**: AES-256-GCM을 쓰고, 칼럼마다 목적을 인증 데이터(AAD)로 묶어 다른 칼럼으로 옮기면 복호화가 실패합니다. 조회만 필요한 값은 비밀 키로 만든 해시(HMAC)로 저장합니다.
 - **기록**: 직원 활동 기록(`audit_log`)과 동의 기록(`user_consents`)은 데이터베이스 트리거로 수정과 삭제가 막혀 있습니다. 데모 데이터 초기화만 예외입니다.
@@ -79,7 +79,7 @@ flowchart LR
 
 The phone must be a Korean mobile number ([auth.rs `normalize_phone`](../backend/crates/api/src/auth.rs)). Development mode returns the code in the response, and startup refuses dev mode unless `PUBLIC_BASE_URL` is a loopback or private address ([config.rs](../backend/crates/api/src/config.rs), `from_env`).
 
-A store-review account can be given a fixed phone and 6-digit code for up to 30 days (default 14). While active, that number skips the SMS and still goes through the normal `otp_codes` limits. Switching it on or off is owner-only and needs the owner's code in `X-Owner-Totp` (400 `totp_required` without it); a phone a customer, partner, team member or staff member already holds is refused with 409 `phone_in_use`. It is audited as `setup.review_account` and `setup.review_account_cleared` ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs) `put_review`, `clear_review`). The fixed code signs in only the review customer account: it is refused for a partner sign-in and for binding a phone, and once anyone else holds the number (a pro, team member or staff member added later) that number gets a real SMS code instead ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs) `review_code_for_request`, `is_review_code`; [routes/auth.rs `verify_otp`](../backend/crates/api/src/routes/auth.rs)).
+A store-review account can be given a fixed phone and 6-digit code for up to 30 days (default 14). While active, that number skips the SMS and still goes through the normal `otp_codes` limits. Switching it on or off is owner-only and needs a fresh owner step-up in `X-Step-Up` (403 `stepup_required` without it); a phone a customer, partner, team member or staff member already holds is refused with 409 `phone_in_use`. It is audited as `setup.review_account` and `setup.review_account_cleared` ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs) `put_review`, `clear_review`). The fixed code signs in only the review customer account: it is refused for a partner sign-in and for binding a phone, and once anyone else holds the number (a pro, team member or staff member added later) that number gets a real SMS code instead ([routes/setup.rs](../backend/crates/api/src/routes/setup.rs) `review_code_for_request`, `is_review_code`; [routes/auth.rs `verify_otp`](../backend/crates/api/src/routes/auth.rs)).
 
 #### 2.2 Social sign-in
 
@@ -100,7 +100,7 @@ The provider refresh token (Naver's, and Apple's from the authorization-code exc
 
 There is no identity verification (PASS) in the Uzipsa edition. Old `ci_hash` values and identity sessions stay in the database; nothing writes them, and account deletion clears them.
 
-#### 2.4 Staff (직원): password, TOTP, recovery codes
+#### 2.4 Staff (직원): password only
 
 ```mermaid
 sequenceDiagram
@@ -109,25 +109,16 @@ sequenceDiagram
   participant DB as PostgreSQL
   S->>API: POST /v1/auth/staff/login (email, password)
   API->>DB: lockout check, Argon2id verify (dummy hash if no account)
-  alt factor enrolled
-    API-->>S: mfa_token (5 min, aud malkkeum-mfa)
-    S->>API: POST /v1/auth/staff/mfa/verify (mfa_token, TOTP or recovery code)
-    API->>DB: burn TOTP step, or mark recovery code used
-    API-->>S: access token (15 min) and refresh token (30 days)
-  else not enrolled, second factor required
-    API-->>S: mfa_enrol_required and mfa_token
-    S->>API: POST /v1/auth/staff/mfa/enrol, then /enrol/confirm
-    API-->>S: ten recovery codes, shown once
-  end
+  API-->>S: access token (15 min) and refresh token (30 days)
+  S->>API: POST /v1/auth/staff/step-up (password), for sensitive actions only
+  API-->>S: stepup_token (5 min), sent back as X-Step-Up
 ```
 
 - **Password**: Argon2id with the crate defaults ([auth.rs `hash_password`](../backend/crates/api/src/auth.rs), [backend/crates/api/Cargo.toml](../backend/crates/api/Cargo.toml) `argon2 = 0.5`). Minimum 12 characters, maximum 256 bytes, and rejected if on the bundled 10k common-password list (`check_password_policy`, `data/breached_passwords.txt`). Verification runs on a blocking pool with at most 4 concurrent hashes ([auth.rs `verify_password_blocking`](../backend/crates/api/src/auth.rs)).
-- **Second factor is required** for every staff role. `STAFF_MFA_REQUIRED` defaults to on; `0` is refused unless `DEV_MODE=1` ([config.rs `staff_mfa_required_from`](../backend/crates/api/src/config.rs)). A staff row without an enrolled factor gets no session ([routes/auth.rs `staff_usable`](../backend/crates/api/src/routes/auth.rs)).
-- **TOTP**: RFC 6238, HMAC-SHA1, 6 digits, 30-second steps, one step of drift each way, 160-bit secret ([totp.rs](../backend/crates/api/src/totp.rs)). The secret is encrypted with the `staff.totp_secret` purpose label ([routes/staff_mfa.rs](../backend/crates/api/src/routes/staff_mfa.rs) `enrol_start`). Each accepted step is recorded in `totp_last_step`, so one code works once, and parallel submissions cannot both pass ([staff_mfa.rs `factor_accepted`](../backend/crates/api/src/routes/staff_mfa.rs)).
-- **Recovery codes**: ten per set, 80 bits each, base32 with dashes, stored as SHA-256 of the normalised text, each usable once ([owner.rs `new_code`, `code_hash`](../backend/crates/api/src/owner.rs), [routes/staff_mfa.rs](../backend/crates/api/src/routes/staff_mfa.rs)).
-- **Lockouts**: five wrong passwords lock the staff account for 15 minutes ([routes/auth.rs `staff_login`](../backend/crates/api/src/routes/auth.rs)); five wrong second factors do the same ([staff_mfa.rs `record_failure`](../backend/crates/api/src/routes/staff_mfa.rs)). A password that passes but whose second factor is still pending does not reset the counter, so a password holder cannot retry codes forever (comment in `staff_login`).
+- **No second factor.** Uzipsa has no TOTP, no authenticator enrolment and no recovery codes. A staff row signs in with the password alone. The TOTP columns (`totp_secret`, `totp_last_step`, `totp_enabled_at`, `recovery_confirmed_at`, `staff_recovery_codes`) are cleared by migration `9000_clear_staff_2fa.sql`; nothing in this release reads them.
+- **Lockouts**: five wrong passwords lock the staff account for 15 minutes, and the IP and email pair lockout applies as well ([routes/auth.rs `staff_login`](../backend/crates/api/src/routes/auth.rs), `lockout::keys("staff", ..)`). A failed step-up counts toward the same lock.
 - **Invites and password resets** send a one-time 6-digit code by SMS (or the admin copies it). A code lives 24 hours, is burned after 5 wrong tries, and at most 5 codes per staff member per day with a 60-second cooldown ([routes/staff_sms.rs](../backend/crates/api/src/routes/staff_sms.rs) constants, `consume_attempt`, `check_cooldown`). Redeeming a code sets the password and revokes every refresh token; access tokens already issued last up to 15 minutes ([routes/staff_sms.rs](../backend/crates/api/src/routes/staff_sms.rs) `redeem`).
-- **Who may issue codes**: only admins invite staff (a consultant gets 403, `invite` takes `Admin`). Any code for an admin account needs the owner's code in `X-Owner-Totp`: a new admin invite, a re-sent admin invite and an admin password reset (the owner's own included). Switching a deactivated admin back on needs it too; deactivating does not ([routes/staff_sms.rs](../backend/crates/api/src/routes/staff_sms.rs) `invite`, `issue_reset`; [routes/admin_content.rs](../backend/crates/api/src/routes/admin_content.rs) `set_staff_active`). Without this, a copied code for a pending admin invite would give the issuing admin a second admin identity that outlives their own removal.
+- **Who may issue codes**: only admins invite staff (a consultant gets 403, `invite` takes `Admin`). Issuing a code for an admin account needs a fresh step-up: a new admin invite, a re-sent admin invite and an admin password reset (the owner's own included). Switching a deactivated admin back on needs it too; deactivating does not ([routes/staff_sms.rs](../backend/crates/api/src/routes/staff_sms.rs) `invite`, `issue_reset`; [routes/admin_content.rs](../backend/crates/api/src/routes/admin_content.rs) `set_staff_active`).
 
 #### 2.5 Sessions and tokens
 
@@ -135,7 +126,7 @@ sequenceDiagram
 |---|---|---|---|
 | Access | JWT, HS256, `iss` and `aud` both `malkkeum-api`, `sub`, role, staff session epoch (`ep`) | 15 minutes ([auth.rs](../backend/crates/api/src/auth.rs) `ACCESS_TTL_MIN`) | Staff: epoch bump ends every session at the next request, sign-out everywhere included. Others: wait for expiry |
 | Refresh | 256-bit random hex; only SHA-256 is stored (`refresh_tokens.token_hash`) | 30 days (`REFRESH_TTL_DAYS`) | Rotated on each use; reuse of a rotated token revokes the whole family |
-| MFA challenge | JWT, `aud` `malkkeum-mfa`, 5 minutes | `MFA_TTL_MIN` | Accepted only by the staff second-factor routes; the normal token check rejects it |
+| Step-up token | JWT, `aud` `malkkeum-stepup`, 5 minutes, bound to the caller and session epoch | `STEPUP_TTL_MIN` | Accepted only in `X-Step-Up`; the normal token check rejects it |
 | Socket ticket | 30 seconds, deleted on first use | [realtime_ticket.rs](../backend/crates/api/src/realtime_ticket.rs) | Single use. Refused once the session it came from ended: staff by epoch, other roles once no signed-in device (live refresh token) is left |
 
 Verification accepts the current JWT secret and, during rotation, `JWT_PREVIOUS_SECRET` ([config.rs `jwt_keys`](../backend/crates/api/src/config.rs)). Tokens allow 30 seconds of clock skew ([auth.rs](../backend/crates/api/src/auth.rs) `CLOCK_SKEW_SECS`). Refresh reuse is logged to `audit_log` as `auth.refresh_reuse` and sent to the owner's alert channel ([routes/auth.rs `reject_reuse`](../backend/crates/api/src/routes/auth.rs)). Signed-in users (any role) can list their signed-in devices and sign out one or all ([routes/auth.rs `sessions`, `revoke_session`, `logout_all`](../backend/crates/api/src/routes/auth.rs)).
@@ -146,10 +137,11 @@ Deleted customers, removed team members and staff without a factor cannot refres
 
 The owner is the one staff admin whose row has `is_owner` set. The flag is read live from the database on every owner request, never from the token ([owner.rs](../backend/crates/api/src/owner.rs) module comment, `is_owner`).
 
-- Owner-only requests carry a TOTP in the `X-Owner-Totp` header. The code is checked and then spent in a separate step, so one code authorises one request and a typo does not cost a code ([owner.rs `check_owner`, `burn_totp`](../backend/crates/api/src/owner.rs)). A reused step returns 409 `totp_reused`.
-- Owner routes: claim (only while no owner exists, and only with the claimant's own code), transfer to another active admin (both codes needed, one transaction), recovery-code reissue, password change (which ends all sessions), sign-out-everywhere, integration unlocks, key-bundle creation, and demo clear ([routes/owner.rs](../backend/crates/api/src/routes/owner.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs), [routes/demo_admin.rs](../backend/crates/api/src/routes/demo_admin.rs)).
-- **Lost second factor**: the owner signs in with the password plus a one-time reset code printed on the server by `api owner-reset`. Codes last 60 minutes, only the hash is stored, and a new code voids older unused ones ([owner.rs `issue_reset_code`, `reset_cli`](../backend/crates/api/src/owner.rs), [routes/owner.rs `reset_with_code`](../backend/crates/api/src/routes/owner.rs)). Using it clears the second factor and ends every session.
-- **Alerts**: lockouts, refresh reuse and second-factor failures feed the `auth_suspicious` alert ([ops.rs `auth_abuse`](../backend/crates/api/src/ops.rs)); the owner's alert phone is masked when shown ([owner.rs `mask_phone`](../backend/crates/api/src/owner.rs)).
+- Owner-only requests need the owner flag and a valid step-up token in `X-Step-Up`. The token is checked on every request and is not spent; it ends with the sessions ([owner.rs `require_owner`](../backend/crates/api/src/owner.rs)).
+- Owner routes: claim (only while no owner exists), transfer to another active admin, password change (which ends all sessions), sign-out-everywhere, integration unlocks, key-bundle creation, and demo clear ([routes/owner.rs](../backend/crates/api/src/routes/owner.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs), [routes/demo_admin.rs](../backend/crates/api/src/routes/demo_admin.rs)).
+- **Lost password**: the owner gets a one-time reset code from the server with `api owner-reset`. The code, the owner's email and a new password go to `POST /v1/auth/staff/owner-reset`. Codes last 60 minutes, only the hash is stored, and a new code voids older unused ones ([owner.rs `issue_reset_code`, `reset_cli`](../backend/crates/api/src/owner.rs), [routes/owner.rs `reset_with_code`](../backend/crates/api/src/routes/owner.rs)). Using it sets the password, clears the lockout and ends every session.
+- **Alerts**: lockouts and refresh reuse feed the `auth_suspicious` alert ([ops.rs `auth_abuse`](../backend/crates/api/src/ops.rs)); the owner's alert phone is masked when shown ([owner.rs `mask_phone`](../backend/crates/api/src/owner.rs)).
+
 
 ### 3. Authorization
 
@@ -163,20 +155,19 @@ Every handler declares who may call it through an extractor. The router has no g
 | `Customer`, `Pro`, `Member` | That role only | `role_extractor!` |
 | `Staff` | `staff_admin` or `staff_consultant` | same |
 | `Admin` | `staff_admin` only | same |
-| `OwnerTotp` | `Admin` whose row has the live owner flag, with a fresh TOTP | [owner.rs](../backend/crates/api/src/owner.rs) |
-| `OwnerEnrolledTotp` | Same, but only needs an enrolled factor (recovery-code reissue) | same |
+| `Owner` | `Admin` whose row has the live owner flag, with a valid `X-Step-Up` token | [owner.rs](../backend/crates/api/src/owner.rs) `require_owner` |
 
 Money and privacy actions do not trust the token's role: `live_admin` and `live_staff_role` read the stored role, and a missing or deactivated staff row is 401 ([auth.rs](../backend/crates/api/src/auth.rs) `live_staff_role`, `live_admin`).
 
 #### 3.2 Step-up (최근 재인증)
 
-`require_recent_stepup` requires a TOTP or recovery code proven within `STEP_UP_MINUTES` = 5 ([routes/staff_mfa.rs](../backend/crates/api/src/routes/staff_mfa.rs) line 169). It guards:
+`require_recent_stepup` requires a `stepup_token` (from `POST /v1/auth/staff/step-up` with the account password) sent in `X-Step-Up`, valid for `STEPUP_TTL_MIN` = 5 minutes. The token is bound to the caller's id and the current session epoch, so a token from one device does not pass on another ([routes/staff_stepup.rs](../backend/crates/api/src/routes/staff_stepup.rs), [auth.rs `issue_stepup`](../backend/crates/api/src/auth.rs)). It guards:
 
 - payouts: run, reveal bank account, each payout action, a partner's withholding class (`set_tax_type`) and Toss seller registration (`register_seller`) ([routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs));
 - pro payee identifier reveal ([routes/pro_verification.rs](../backend/crates/api/src/routes/pro_verification.rs) `reveal_payee_identifier`);
 - customer export and deletion from the console ([routes/privacy_requests.rs](../backend/crates/api/src/routes/privacy_requests.rs)).
 
-Step-up is skipped only when second factors are off, which configuration allows only in dev mode.
+Step-up is always on; there is no configuration that skips it.
 
 #### 3.3 Ownership (cross-owner checks)
 
@@ -184,7 +175,7 @@ Every `:id` route that serves a booking, chat thread or partner job is expected 
 
 Checkout payments have their own binding rule: one provider payment backs exactly one checkout. A payment id that is another checkout's id, or any id other than the checkout's own (the Toss orderId), is refused with 400 `payment_not_for_checkout` before anything is read, changed or refunded. A payment already recorded for a booking, or held by another checkout, is never refunded from a second checkout; a `payment_dispute` case is opened instead ([routes/checkout_policy.rs](../backend/crates/api/src/routes/checkout_policy.rs) `bind`, [routes/checkouts.rs](../backend/crates/api/src/routes/checkouts.rs) `bound_payment`, `refund_own`; [tests/payments_e2e.rs](../backend/crates/api/tests/payments_e2e.rs)).
 
-Role-separation tests include: a consultant cannot read the audit log, look up or export customers, or search customers ([tests/authz.rs](../backend/crates/api/tests/authz.rs), [tests/audit.rs](../backend/crates/api/tests/audit.rs) `audit_is_owner_only`, [tests/auth_mfa.rs](../backend/crates/api/tests/auth_mfa.rs)). Note: the audit test is named "owner only", but the handler requires the `Admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs) `list`).
+Role-separation tests include: a consultant cannot read the audit log, look up or export customers, or search customers ([tests/authz.rs](../backend/crates/api/tests/authz.rs), [tests/audit.rs](../backend/crates/api/tests/audit.rs) `audit_is_owner_only`, [tests/auth_mfa.rs](../backend/crates/api/tests/staff_stepup.rs)). Note: the audit test is named "owner only", but the handler requires the `Admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs) `list`).
 
 ### 4. Secrets handling
 
@@ -199,7 +190,6 @@ Role-separation tests include: a consultant cannot read the audit log, look up o
 | `DATA_KEY` | Exactly 64 hex characters (32 bytes) |
 | `METRICS_TOKEN` | If set, at least 32 bytes; empty means loopback-only scraping |
 | `DEV_MODE` | Refused with a public `PUBLIC_BASE_URL` |
-| `STAFF_MFA_REQUIRED=0` | Refused unless `DEV_MODE` |
 | `APPLE_TEAM_ID`, Apple `.p8` key | Shape-checked; the key's `Debug` output is redacted ([config.rs `AppleSignInKey`](../backend/crates/api/src/config.rs)) |
 
 `DATA_KEY` is the root of the encryption design: field keys, digests, file-URL signatures and backup keys all derive from it (section 5).
@@ -211,9 +201,9 @@ The setup wizard stores each card (Toss Payments, Solapi, push, Kakao, Naver, Go
 - **Masking**: secrets and map values are shown as `••••`; identifiers and switches show in full ([integrations.rs `preview`](../backend/crates/api/src/integrations.rs)). Service-account files show only the client e-mail.
 - **Keys are server-side only**: the public config endpoint returns feature flags, maintenance text and app versions, nothing else ([routes/config.rs `public_document`](../backend/crates/api/src/routes/config.rs)).
 - **Lock and unlock**: a saved card is locked. Re-saving needs an owner unlock, which lasts `UNLOCK_TTL_SECS` = 5 minutes, is recorded as `setup.unlock`, and is bound to the owner who unlocked ([routes/setup.rs `unlock_section`, `try_unlock`, `put_section`](../backend/crates/api/src/routes/setup.rs)). The save statement itself checks the open window, so two racing saves cannot both pass ([integrations.rs `save_section`](../backend/crates/api/src/integrations.rs)). Failed unlocks are audited with a reason and no secret. An open window with no recorded owner fails closed ([integrations.rs `lock_state`](../backend/crates/api/src/integrations.rs)).
-- **Money cards**: the first save of the Toss Payments card or a Toss payout card needs the owner's TOTP ([routes/setup.rs `put_section`](../backend/crates/api/src/routes/setup.rs)).
+- **Money cards**: the first save of the Toss Payments card or a Toss payout card needs the owner's step-up ([routes/setup.rs `put_section`](../backend/crates/api/src/routes/setup.rs)).
 - **Toss mode gating**: payouts open only when the env switch is on and the last connection test passed for that exact key, in the same mode (`test_` cannot unlock a `live_` key). The test result stores a keyed fingerprint of the key, not the key ([integrations.rs `toss_ready`, `key_fingerprint`](../backend/crates/api/src/integrations.rs)).
-- **Restore keys**: the two secrets a restore cannot run without (`DATA_KEY`, `JWT_SECRET`) can be sealed into a bundle under a random passphrase that the server shows once. The format is AES-256-GCM with a PBKDF2-HMAC-SHA256 key at 600,000 iterations. Creating a bundle needs the owner TOTP ([keys_bundle.rs](../backend/crates/api/src/keys_bundle.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs)).
+- **Restore keys**: the two secrets a restore cannot run without (`DATA_KEY`, `JWT_SECRET`) can be sealed into a bundle under a random passphrase that the server shows once. The format is AES-256-GCM with a PBKDF2-HMAC-SHA256 key at 600,000 iterations. Creating a bundle needs the owner's step-up ([keys_bundle.rs](../backend/crates/api/src/keys_bundle.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs)).
 
 ### 5. Encryption
 
@@ -226,7 +216,6 @@ The setup wizard stores each card (Toss Payments, Solapi, push, Kakao, Naver, Go
 | `payout_accounts.account_enc` | Partner bank account for payouts | [routes/partner.rs](../backend/crates/api/src/routes/partner.rs) |
 | `cash_receipts.identity_enc` | Identity for cash receipts | [routes/cash_receipts.rs](../backend/crates/api/src/routes/cash_receipts.rs) |
 | `bookings.access_code_enc` | Entry code for the visit | [routes/bookings.rs](../backend/crates/api/src/routes/bookings.rs), [safety.rs](../backend/crates/api/src/safety.rs) |
-| `staff.totp_secret` | Staff TOTP secret | [routes/staff_mfa.rs](../backend/crates/api/src/routes/staff_mfa.rs) |
 | `social_tokens.refresh_token_enc` | Provider refresh token (for revocation) | [routes/auth.rs](../backend/crates/api/src/routes/auth.rs) |
 | `integration_settings.secret` | Console-saved keys | [integrations.rs](../backend/crates/api/src/integrations.rs) |
 | `payment_methods.billing_key` | Saved-card billing key | [crypto.rs `seal_billing_key`](../backend/crates/api/src/crypto.rs), called from [billing_keys.rs](../backend/crates/api/src/billing_keys.rs) and [routes/me.rs](../backend/crates/api/src/routes/me.rs) |
@@ -442,7 +431,7 @@ Each item states what the code does. None is fixed in this document.
 
 Tests named in this document, under [backend/crates/api/tests](../backend/crates/api/tests) and in `src` `#[cfg(test)]` modules:
 
-- Authentication: `auth.rs`, `auth_hardening.rs`, `auth_lockout.rs`, `auth_mfa.rs`, `staff_sms.rs`, `otp_pepper.rs`, `hardening.rs`, `public_limits.rs`.
+- Authentication: `auth.rs`, `auth_hardening.rs`, `auth_lockout.rs`, `staff_stepup.rs`, `staff_sms.rs`, `otp_pepper.rs`, `hardening.rs`, `public_limits.rs`.
 - Authorization: `authz.rs`, `audit.rs`, `identity.rs`.
 - Encryption and payouts: `payee_identifier.rs`, `payouts.rs`, `payout_flow.rs`, `payment_integrity.rs`, [crypto.rs](../backend/crates/api/src/crypto.rs) tests, [backup.rs](../backend/crates/api/src/backup.rs) tests.
 - Privacy: `account_deletion.rs`, `privacy.rs`, `privacy_requests.rs`.
@@ -457,7 +446,7 @@ Run in CI: `ci.yml` (backend tests against a migrated database, clippy, cargo-de
 |---|---|
 | Tokens, roles, password policy | [backend/crates/api/src/auth.rs](../backend/crates/api/src/auth.rs) |
 | Login, OTP, social, refresh | [backend/crates/api/src/routes/auth.rs](../backend/crates/api/src/routes/auth.rs) |
-| Staff TOTP, step-up | [backend/crates/api/src/routes/staff_mfa.rs](../backend/crates/api/src/routes/staff_mfa.rs) |
+| Staff step-up | [backend/crates/api/src/routes/staff_stepup.rs](../backend/crates/api/src/routes/staff_stepup.rs) |
 | Owner gate and recovery | [backend/crates/api/src/owner.rs](../backend/crates/api/src/owner.rs), [backend/crates/api/src/routes/owner.rs](../backend/crates/api/src/routes/owner.rs) |
 | Field crypto and digests | [backend/crates/api/src/crypto.rs](../backend/crates/api/src/crypto.rs) |
 | Integration keys and locks | [backend/crates/api/src/integrations.rs](../backend/crates/api/src/integrations.rs), [backend/crates/api/src/routes/setup.rs](../backend/crates/api/src/routes/setup.rs) |

@@ -5,7 +5,7 @@
 > **Before you start**
 >
 > - A console account you can sign in with (chapter 6). Anyone can view the page, but only an **Admin** can change switches and save.
-> - To update the server: the **Owner** account and the authenticator app on your phone (chapter 6).
+> - To update the server: the **Owner** account. Server jobs ask for the password once more (chapter 6, 6.5).
 > - To receive alert texts, the **SMS & KakaoTalk (Solapi)** card must be connected (chapter 14).
 
 ---
@@ -117,7 +117,7 @@ When a row is red, it says **This connection is failing. Check the keys in Setup
 2. Find the card of the service that was red.
 3. Click **[Check connection]**. On the **Payments (Toss Payments)** card it is **[Check API key]**. With the owner account you can click it on a locked card without unlocking. Other admins do not see this button on a locked card.
 4. If it says **Connected**, you are done.
-5. If not, copy the key again from the company's site. If the card is locked, click **[Unlock (owner code)]** and enter the 6 digits from your authenticator app (chapter 9). Paste the key, click **[Save]** and check again.
+5. If not, copy the key again from the company's site. If the card is locked, click **[Unlock (password check)]** and enter your password (chapter 9). Paste the key, click **[Save]** and check again.
 6. Go back to **[System status]** and refresh.
 
 > **Tip** **Offsite photo backup (S3-compatible)** has no card of its own. Fill the one **Offsite backup (S3-compatible)** card and the database and photos both go off the server (chapter 17).
@@ -243,9 +243,7 @@ Update by hand, as below, only when your developer tells you a new version is ou
 1. Pick a quiet time. The site may drop for a few minutes while it installs.
 2. On the **[System status]** page, find the **Server update** card (right under **Background jobs**).
 3. Click **[Update now]**. Only the **Owner** account sees this button.
-4. The **Enter your code** window opens. Open the authenticator app on your phone.
-5. In **6-digit code**, type the 6 digits your authenticator app shows now.
-6. Click **[Continue]**.
+4. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5).
 
 You should now see: **Update started. You can follow its progress below** at the bottom of the screen, and `Update · Waiting` at the top of **Recent server jobs**. The **[Update now]** button cannot be pressed until the update ends.
 
@@ -253,8 +251,8 @@ You should now see: **Update started. You can follow its progress below** at the
 
 ![Server update card while an update is running](../img/en/console-ops-update-running.png)
 
-7. Every 1 to 2 minutes, click another page in the left menu (for example **[Dashboard]**), then click **[System status]** again to see progress. The **Refresh** button next to the title does not reload this card's **Recent server jobs** list.
-8. If the connection drops for a moment, wait a few minutes and open the console address in the browser again. If you see the sign-in screen, sign in again.
+5. Every 1 to 2 minutes, click another page in the left menu (for example **[Dashboard]**), then click **[System status]** again to see progress. The **Refresh** button next to the title does not reload this card's **Recent server jobs** list.
+6. If the connection drops for a moment, wait a few minutes and open the console address in the browser again. If you see the sign-in screen, sign in again.
 
 Status words in **Recent server jobs**:
 
@@ -266,8 +264,6 @@ Status words in **Recent server jobs**:
 | **Failed** | The update did not happen | Take a screenshot and send it to your developer |
 | **Failed, so it went back to the previous version** | The new version did not answer, so the server went back. The service keeps running on the previous version | Tell your developer |
 | **Needs a check** | The server sent a status the console does not know | Tell your developer |
-
-> **Warning** Each authenticator code works once. If you are told the code is wrong, wait about 30 seconds and try again with the new code in the app.
 
 > **Tip** An update changes only the program. Data such as customers, bookings and settings stays as it is.
 
@@ -286,7 +282,7 @@ Below **[Update now]** on the **Server update** card are the **Server settings**
 Every button works the same way.
 
 1. Click the button.
-2. In the **Enter your code** window, type the 6 digits from your authenticator app and click **[Continue]**.
+2. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5). After one confirmation it does not ask again for 5 minutes.
 3. **Requested. See it under Recent server jobs** appears.
 4. The job appears under **Recent server jobs** below (for example `Back up now · Waiting`). The owner's phone also gets the text **서버 작업이 요청됐어요: (job name). 본인이 요청하지 않았다면 바로 확인하세요.** ("A server job was requested: (job name). If it was not you, check at once.")
 
@@ -295,7 +291,7 @@ Every button works the same way.
 **Update channel**
 
 1. Click **Stable** or **Beta**. A server that serves customers uses **Stable**.
-2. Click **[Apply]** on the right and enter your code.
+2. Click **[Apply]** on the right and, if asked, enter your password.
 
 You should now see: `Update channel · Done` under **Recent server jobs**.
 
@@ -305,7 +301,7 @@ You should now see: `Update channel · Done` under **Recent server jobs**.
 
 1. Click the day box and pick a day from **Mon** to **Sun**. To turn automatic updates off altogether, pick **Off**.
 2. Type the time into **Time (HH:MM)**, in Korea time and 24-hour format (for example `04:00`). With **Off** picked, this box disappears.
-3. Click **[Apply]** on the right and enter your code.
+3. Click **[Apply]** on the right and, if asked, enter your password.
 
 You should now see: `Update schedule · Done` under **Recent server jobs**.
 
@@ -321,26 +317,21 @@ You should now see: `Update schedule · Done` under **Recent server jobs**.
 | **[Skip the next automatic update]** | Skips the next scheduled automatic update **once**. The one after that runs as usual |
 | **[Restart the service]** | Turns the service off and on. In the **Restart the service? It drops for about a minute.** window you click **[Restart the service]** once more. Use it only when your developer tells you to |
 
-Job names under **Recent server jobs**: **Update**, **Back up now**, **Skip update**, **Update channel**, **Restart**, **Update schedule**, **Heartbeat** (chapter 17), **DNS check**, **Domain change**, **Approval code setup** (chapter 28), **Roll back**, **Secret key copy** and **Key copy recorded** (Recovery, below). Besides the states in the table above, there are two more.
+Job names under **Recent server jobs**: **Update**, **Back up now**, **Skip update**, **Update channel**, **Restart**, **Update schedule**, **Heartbeat** (chapter 17), **DNS check**, **Domain change** (chapter 28), **Roll back**, **Secret key copy** and **Key copy recorded** (Recovery, below). Besides the states in the table above, there is one more.
 
 | Screen text | Meaning | What to do |
 |---|---|---|
-| **Waiting for the approval code** | It runs only after the server approval code is entered (domain change, roll back) | Chapter 28, 28.8.4, or Recovery below |
 | **Refused** | The server did not accept this job | See the reasons in chapter 28, 28.8.5 |
-
-### Server approval code
-
-Below **Server settings** is **Server approval code**: a second 6-digit code the server checks itself for big jobs such as a domain change. Chapter 28, 28.8.1 shows how to set it up. You do it once.
 
 ### Recovery: roll back to the previous version (owner only)
 
-Below **Server approval code** is **Recovery**. It holds two jobs that used to need the server terminal: going back to the previous version, and downloading the secret key copy (next part). Only the **Owner** account sees it.
+Below **Server settings** is **Recovery**. It holds two jobs that used to need the server terminal: going back to the previous version, and downloading the secret key copy (next part). Only the **Owner** account sees it.
 
 ![Recovery: the rollback button, the secret key copy and recent server jobs](../img/en/console-ops-recovery.png)
 
 > **Before you start**
 >
-> - The **Owner** account and the authenticator app with **both** entries: your owner code and the **server approval** code (chapter 28, 28.8.1). Without the server approval code the server refuses the rollback.
+> - The **Owner** account. It asks for the password once more when you start (6.5).
 > - A quiet time. The service restarts for a few minutes.
 > - No Toss payout waiting for its result (chapter 21). The server does not roll back while one waits.
 
@@ -349,11 +340,9 @@ A rollback takes a backup first, then puts back the version that ran **before th
 1. On **[System status]**, scroll down to the **Server update** card and find **Recovery**.
 2. Click **[Roll back to the previous version]**.
 3. The window **Roll back to the previous version? The service restarts for a few minutes.** opens. Click **[Roll back to the previous version]** in it.
-4. The **Enter your code** window opens. Type the **owner** 6 digits from your authenticator app and click **[Continue]**.
+4. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5).
 5. **Running. It keeps going on the server even if you close this screen.** appears under the card.
-6. Soon the **Server approval code** window opens. Under **Enter the 6 digits of the server approval entry in your authenticator. It is not your owner code.** it shows the server's own summary with the version you go back to, in Korean, for example `이전 버전으로 되돌려요: 1.6.0 (데이터는 그대로예요)` ("Going back to the previous version: 1.6.0 (data stays)").
-7. Check that the version number is the one you want to go back to. Then type the **server approval** 6 digits into **6-digit code** and click **[Continue]**.
-8. Leave the page open. The backup and the restart take a few minutes (longer with many photos).
+6. Leave the page open. The backup and the restart take a few minutes (longer with many photos).
 
 **You should now see:** **Rolled back to the previous version. Automatic updates keep it until a newer version comes out.** under the card, `Roll back · Done` under **Recent server jobs**, and the older number at **Version** at the top of the page (26.2). As with every server job, the owner's phone also gets the text **서버 작업이 요청됐어요: …**.
 
@@ -361,7 +350,7 @@ A rollback takes a backup first, then puts back the version that ran **before th
 
 > **Warning** **[Update now]**, or changing the **Update channel**, ends the hold and installs the newest version straight away, which may be the one you just left. Press them only when your developer says the fixed version is out.
 
-> **Tip** If you close the **Server approval code** window, nothing is rolled back: **No server approval code was entered, so nothing was rolled back. The held job cancels itself after 10 minutes.** Wait 10 minutes, then start again from step 2. A wrong code opens the window again; after 5 wrong codes the job is cancelled.
+> **Tip** If you click **[Cancel]** in the password window, nothing is rolled back. Start again from step 2.
 
 If the rollback did not happen, the note under the card says why. The part after the colon comes from the server, in Korean.
 
@@ -369,23 +358,19 @@ If the rollback did not happen, the note under the card says why. The part after
 |---|---|---|
 | **Could not roll back: 토스 결과를 기다리는 정산이 있어서 되돌리지 않았어요. …** | A Toss payout is still waiting for its result | In **[Settlements]** → **[Payouts]**, click **[Check status]** on it (chapter 21), then try again |
 | **Could not roll back: 되돌릴 이전 버전이 없어요 …** | No update has run on this server yet, so there is no previous version. Nothing changed | Tell your developer what looks wrong |
-| **Could not roll back: 서버 승인 코드가 없어요. 설정에서 먼저 만들어 주세요** | The server approval code is not set up | Do chapter 28, 28.8.1 first |
-| **Could not roll back: 틀린 승인 코드가 많아서 승인이 잠겨 있어요 (1시간 뒤에 풀려요)** | Too many wrong approval codes | Try again after an hour |
-| **Could not roll back: 다른 작업이 서버 승인을 기다리고 있어요** | Another job (for example a domain change) is waiting for its approval | Wait 10 minutes and try again |
 | **Could not roll back: 이전 버전으로 되돌렸고 정상이에요. 관리 도구만 …** | The service runs on the previous version. Only the server tools were not put back | Tell your developer. They run the install line once (data stays) |
 | **Could not roll back: 되돌리지 못했어요. …** | Another failure | Take a screenshot and send it to your developer |
-| **The server's summary was not a rollback, so no approval code was sent. Check the recent jobs below.** | The server's own summary did not say rollback | Do not approve anything. Send a screenshot to your developer |
 | **Still running. See the result under recent jobs below.** | It is still going after 30 minutes | Check **Recent server jobs** later |
 | **The server's tools are older and do not know this job. Run the install line once more (guide 10 C-5).** | The server was installed with version 1.6.0 or older | Ask your developer to run the install line once (data stays) |
 
 ### Recovery: download the secret key copy (owner only)
 
-Under the rollback button is **Download the secret key copy**. It downloads the server's secret keys locked with a passphrase you choose, so offsite backups can still be opened if the server is lost. Why it matters and where to keep it is in chapter 27, 27.4. It needs only your owner code.
+Under the rollback button is **Download the secret key copy**. It downloads the server's secret keys locked with a passphrase you choose, so offsite backups can still be opened if the server is lost. Why it matters and where to keep it is in chapter 27, 27.4. It asks for your password once more.
 
 1. In **Passphrase (12 characters or more)**, type a long passphrase you choose. Write it down now, for example in a password manager.
 2. Type the same passphrase in **Passphrase again**.
 3. Click **[Make and download]**.
-4. In the **Enter your code** window, type the **owner** 6 digits and click **[Continue]**.
+4. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5).
 5. Wait a moment. The browser downloads a file named like `dahae-keys-20261123-101500.env.enc`.
 6. Move the file off this computer's Downloads folder: onto a USB stick, or into a password manager as an attachment. Keep the passphrase in a different place from the file.
 7. The window **Kept off the server** asks: **Did you move the downloaded file off the server (a USB stick or a password manager) and write the passphrase down separately? Only then can backups be opened if the server is lost.** When both are done, click **[Kept off the server]**.
@@ -418,7 +403,7 @@ A server installed on AWS (chapters 3–4) can use the same **[Update now]** but
 >
 > - **I cannot see [Update now]** → Check that you signed in with the owner account. Other admins do not see the button.
 > - **[Update now] is grey and cannot be pressed** → An update is already **Waiting** or **In progress**. Wait for it to end.
-> - **A Server settings button shows Something went wrong. Please try again.** → Check that you are signed in with the owner account. If **That code is wrong. Enter the 6-digit code shown in your app** shows, enter the number your authenticator shows **now**.
+> - **A Server settings button shows Something went wrong. Please try again.** → Check that you are signed in with the owner account.
 > - **A recent server job ends as Refused** → The server may have been installed with version 1.6.0 or older. Ask your developer to run the install line once more (your data stays). Later updates bring the server tools by themselves.
 > - **An update ends as Failed with 새 버전으로 바꿨고 정상이에요. 관리 도구만 바꾸지 못했어요 …** → The new version runs fine; only the server tools were not replaced. Tell your developer. They run the install line once (your data stays).
 > - **I cannot see Recovery** → Sign in with the owner account. Other admins do not see it.

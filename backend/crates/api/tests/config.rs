@@ -25,48 +25,11 @@ async fn owner_login(app: &axum::Router) -> (StatusCode, Value) {
     .await
 }
 
-fn code_now(secret: &[u8]) -> String {
-    let counter = (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64;
-    format!("{:06}", api::totp::code_at(secret, counter))
-}
-
-/// First sign-in: admins must enrol a TOTP factor before tokens. Returns the token and one recovery
-/// code (a TOTP step can be used only once, and later sign-ins in this test happen within one step).
-async fn owner_enrol(app: &axum::Router) -> (String, String) {
+/// Password sign-in: tokens at once.
+async fn owner_token(app: &axum::Router) -> String {
     let (st, b) = owner_login(app).await;
     assert_eq!(st, StatusCode::OK, "{b}");
-    let mfa = b["mfa_token"].as_str().expect("mfa_token");
-    let (st, e) = call(app, "POST", "/v1/auth/staff/mfa/enrol", None, Some(json!({ "mfa_token": mfa }))).await;
-    assert_eq!(st, StatusCode::OK, "{e}");
-    let secret = api::totp::decode_secret(e["secret"].as_str().expect("secret")).expect("base32 secret");
-    let (st, c) = call(
-        app,
-        "POST",
-        "/v1/auth/staff/mfa/enrol/confirm",
-        None,
-        Some(json!({ "mfa_token": mfa, "code": code_now(&secret) })),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{c}");
-    let recovery = c["recovery_codes"][0].as_str().expect("recovery code").to_string();
-    (c["access_token"].as_str().expect("token").to_string(), recovery)
-}
-
-/// Later sign-in: password, then one recovery code.
-async fn owner_verify(app: &axum::Router, recovery: &str) -> String {
-    let (st, b) = owner_login(app).await;
-    assert_eq!(st, StatusCode::OK, "{b}");
-    let mfa = b["mfa_token"].as_str().expect("mfa_token");
-    let (st, c) = call(
-        app,
-        "POST",
-        "/v1/auth/staff/mfa/verify",
-        None,
-        Some(json!({ "mfa_token": mfa, "recovery_code": recovery })),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{c}");
-    c["access_token"].as_str().expect("token").to_string()
+    b["access_token"].as_str().expect("token").to_string()
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -83,7 +46,7 @@ async fn owner_signs_in_during_maintenance_and_switches_it_off(pool: PgPool) {
     .await;
     assert_eq!(st, StatusCode::OK, "{b}");
 
-    let (token, recovery) = owner_enrol(&app).await;
+    let token = owner_token(&app).await;
 
     let (st, _) = call(
         &app,
@@ -108,7 +71,7 @@ async fn owner_signs_in_during_maintenance_and_switches_it_off(pool: PgPool) {
     assert_ne!(st, StatusCode::SERVICE_UNAVAILABLE);
 
     // The owner can still sign in, refresh and reach the admin config during maintenance.
-    let token = owner_verify(&app, &recovery).await;
+    let token = owner_token(&app).await;
     let (st, _) = call(&app, "GET", "/v1/admin/config", Some(&token), None).await;
     assert_eq!(st, StatusCode::OK);
 
@@ -138,7 +101,7 @@ async fn config_has_no_ai_flag_and_ignores_the_old_switch(pool: PgPool) {
     let app = common::app(pool.clone());
     let (_, public) = call(&app, "GET", "/v1/config", None, None).await;
     assert!(public["flags"].get("ai").is_none(), "{public}");
-    let token = owner_token(&app, &pool).await;
+    let token = owner_setup(&app, &pool).await;
     let (st, b) = call(
         &app,
         "PUT",
@@ -153,8 +116,8 @@ async fn config_has_no_ai_flag_and_ignores_the_old_switch(pool: PgPool) {
     assert!(admin["flags"].get("ai").is_none(), "{admin}");
 }
 
-/// Owner set up and signed in with a recovery-code login, for switching maintenance in a test.
-async fn owner_token(app: &axum::Router, pool: &PgPool) -> String {
+/// Owner set up and signed in, for switching maintenance in a test.
+async fn owner_setup(app: &axum::Router, pool: &PgPool) -> String {
     ensure_setup_code(pool, Some(CODE), None).await.expect("code");
     let (st, b) = call(
         app,
@@ -165,7 +128,7 @@ async fn owner_token(app: &axum::Router, pool: &PgPool) -> String {
     )
     .await;
     assert_eq!(st, StatusCode::OK, "{b}");
-    owner_enrol(app).await.0
+    owner_token(app).await
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -183,7 +146,7 @@ async fn maintenance_refuses_booking_checkouts_confirmations_and_subscriptions(p
     assert_eq!(st, StatusCode::OK, "{intent}");
     let ck = intent["id"].as_str().expect("checkout id");
 
-    let token = owner_token(&app, &pool).await;
+    let token = owner_setup(&app, &pool).await;
     let (st, b) = call(&app, "PUT", "/v1/admin/config", Some(&token), Some(json!({"maintenance": {"on": true}}))).await;
     assert_eq!(st, StatusCode::OK, "{b}");
 

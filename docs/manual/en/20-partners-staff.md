@@ -4,7 +4,7 @@
 
 > **Before you start**
 > - An **admin** account (most buttons in this chapter are shown to admins only)
-> - Your phone's authenticator app (6-digit code) — needed to view sensitive data and to invite an admin
+> - Your password — asked once more to view sensitive data and to invite an admin
 > - Your partner check records (ID, tax type, experience, emergency contact)
 > - To invite staff: their name, email and mobile number
 
@@ -106,7 +106,7 @@ You should now see: **On file: (number with only the last 4 digits shown)** unde
 To see the full number:
 
 1. Click **[Show full number (needs verification)]**.
-2. When **Confirm with your authenticator** opens, type the 6-digit code from your authenticator app and click **[Confirm and continue]**.
+2. When **Confirm your password** opens, type your password and click **[Confirm and continue]**.
 3. The **Identifier** window shows the number, with the note **This view is logged. It cannot be shown again after you close this.**
 
 > **Warning**
@@ -186,7 +186,7 @@ Staff have one of two roles.
    - **Send by text**: a text goes to their phone (text messaging must be set up, [chapter 14](14-setup-solapi.md)).
    - **Hand over (copy)**: the code appears on screen for you to copy and pass on.
 7. Click **[Send]**.
-8. Only when inviting an **Admin**: the **Enter your code** window opens. Type the 6-digit code from your authenticator app in **6-digit code** and click **[Continue]**.
+8. Only when inviting an **Admin**: If the password window opens, type the owner password and click **[Confirm and continue]**.
 
 ![Invite a staff member window](../img/en/console-staff-invite.png)
 
@@ -197,7 +197,7 @@ You should now see:
 In the staff list, the person shows **Invitation pending (no password yet)**.
 
 > **Warning**
-> - An admin account controls the whole console, so only the **owner** can invite an admin, with an authenticator code.
+> - An admin account controls the whole console, so only the **owner** can invite an admin, after the password check.
 > - The code works once, for 24 hours.
 > - This version's console sign-in screen has no place found where the staff member enters the code and sets a password (**to be confirmed**; ask your developer).
 
@@ -219,17 +219,19 @@ In the staff list, the person shows **Invitation pending (no password yet)**.
 **Resend invite code / Reset password, step by step**
 
 1. Click the button. In the confirm window, read **Are you sure?** and click the button name again.
-2. In **How to send the code**, pick **Send by text** or **Hand over (copy)**.
-3. If the person has no phone number, you see **This staff member has no phone number. Enter one to save it and send the code.** Fill **Mobile number**.
-4. Click **[Send]**.
+2. For **[Resend invite code]** only: in **How to send the code**, pick **Send by text** or **Hand over (copy)**. If the person has no phone number, fill **Mobile number**, then click **[Send]**.
+3. **[Reset password]** always texts the staff member's own phone. There is nothing to pick.
+4. For an admin account the password window opens. Type the owner password and click **[Confirm and continue]**.
 
-You should now see: the text message note, or the **Reset code** window with the code.
+You should now see: the text message note, or for an invite handed over, the **Sign-in code** window with the code.
+
+> **Warning** A password reset code is never shown on screen: a code the admin saw would become that staff member's password. For a staff member with no phone on file, **A password reset goes only by text to the staff member's own phone, so a number must be on file.** appears.
 
 > **Tip**
-> Resetting the owner's own password asks for an authenticator code again. The owner's row has no **[Deactivate]** button; the owner changes only by handing the role over.
+> If the owner forgot the password, set a new one with a server code as in chapter 6, 6.6. The owner's row has no **[Deactivate]** button; the owner changes only by handing the role over.
 
 > **Tip**
-> Staff also set up two-step sign-in (an authenticator app) when they sign in. It works as in [chapter 6](06-owner-account.md).
+> Staff also sign in with their email and password. It works as in [chapter 6](06-owner-account.md).
 
 ## 20.6 Handing over the owner role
 
@@ -245,6 +247,6 @@ Your account is the **owner**. There is only one owner. Handing it to another ad
 | A team member cannot see jobs | Click **[Approve]** for them in the list at the top of **[Partners]** |
 | **[Show full number (needs verification)]** says **That code does not match. Check that your phone's clock is right, then try again.** | Set your phone's clock to automatic and try with a new code |
 | **Too many attempts. Wait a few minutes and try again.** | Wait a few minutes and try again |
-| The staff text does not arrive | Use **Hand over (copy)**. Check text messaging in [chapter 14](14-setup-solapi.md) |
+| The staff text does not arrive | For an invite, use **Hand over (copy)**. A password reset goes by text only: check text messaging in [chapter 14](14-setup-solapi.md) |
 | A points adjustment fails with **Something went wrong. Please try again.** | The per-adjustment limit (100,000 in a new installation) was exceeded. Use a smaller number |
 | The **[Customers]** list does not show | This is a consultant account. Sign in as an admin |

@@ -7,12 +7,12 @@ import 'package:ui/ui.dart';
 
 import '../state.dart';
 import '../widgets/owner_forms.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'confirm_action.dart';
+import 'stepup.dart';
 import '../widgets/inline_button.dart';
 
 /// 내 계정: the owner's own security settings, plus claiming or handing over the owner role.
-/// Every owner-only change asks for a fresh authenticator code first.
+/// Owner-only changes ask for the password again (a step-up lasts a few minutes).
 class OwnerAccountScreen extends StatelessWidget {
   const OwnerAccountScreen({super.key});
 
@@ -34,8 +34,6 @@ List<Widget> _adminCards(
   Future<void> Function() reload,
 ) {
   final t = context.t;
-  final ready =
-      me['two_factor_enrolled'] == true && me['recovery_confirmed'] == true;
   return [
     _Card(
       icon: Icons.shield_outlined,
@@ -47,14 +45,12 @@ List<Widget> _adminCards(
       _Card(
         icon: Icons.verified_user_rounded,
         title: t.oaClaimTitle,
-        body: ready ? t.oaClaimBody : t.oaTwoFactorHint,
-        action: ready
-            ? FilledButton.tonal(
-                style: compactFilled,
-                onPressed: () => _claim(context, reload),
-                child: KeepAllText(t.oaClaim),
-              )
-            : null,
+        body: t.oaClaimBody,
+        action: FilledButton.tonal(
+          style: compactFilled,
+          onPressed: () => _claim(context, reload),
+          child: KeepAllText(t.oaClaim),
+        ),
       ),
   ];
 }
@@ -65,29 +61,14 @@ List<Widget> _ownerCards(
   Future<void> Function() reload,
 ) {
   final t = context.t;
-  final ready =
-      me['two_factor_enrolled'] == true && me['recovery_confirmed'] == true;
   final phone = me['alert_phone_masked'] as String?;
   return [
     _Card(
       icon: Icons.workspace_premium_rounded,
       title: '${t.oaTitle} · ${t.oaOwnerBadge}',
-      body: ready ? null : t.oaTwoFactorHint,
+      body: null,
       action: null,
     ),
-    if (!ready &&
-        me['recovery_confirmed'] != true &&
-        me['two_factor_enrolled'] == true)
-      _Card(
-        icon: Icons.checklist_rounded,
-        title: t.oaConfirmCodes,
-        body: null,
-        action: FilledButton.tonal(
-          style: compactFilled,
-          onPressed: () => _confirmCodes(context, reload),
-          child: KeepAllText(t.oaConfirmCodes),
-        ),
-      ),
     _Card(
       icon: Icons.sms_rounded,
       title: t.oaAlertPhone,
@@ -106,16 +87,6 @@ List<Widget> _ownerCards(
         style: compactFilled,
         onPressed: () => _changePassword(context),
         child: KeepAllText(t.oaPassword),
-      ),
-    ),
-    _Card(
-      icon: Icons.key_rounded,
-      title: t.oaRecoveryCodes,
-      body: t.oaRecoveryBody,
-      action: FilledButton.tonal(
-        style: compactFilled,
-        onPressed: () => _reissueCodes(context, reload),
-        child: KeepAllText(t.oaRecoveryCodes),
       ),
     ),
     _Card(
@@ -189,7 +160,7 @@ Future<void> _claim(
   if (!await confirmAction(context, t.oaClaim) || !context.mounted) return;
   final r = await runOwnerAction(
     context,
-    (h) => context.api.post('/admin/owner/claim', null, null, h),
+    () => context.api.post('/admin/owner/claim'),
     done: t.oaClaimDone,
   );
   if (r != null) await reload();
@@ -210,7 +181,7 @@ Future<void> _changePhone(
   if (v == null || !context.mounted) return;
   final r = await runOwnerAction(
     context,
-    (h) => context.api.put('/admin/me/alert-phone', {'phone': v.first}, h),
+    () => context.api.put('/admin/me/alert-phone', {'phone': v.first}),
     done: t.oaPhoneSaved,
   );
   if (r != null) await reload();
@@ -231,12 +202,10 @@ Future<void> _changePassword(BuildContext context) async {
   if (v == null || !context.mounted) return;
   final r = await runOwnerAction(
     context,
-    (h) => context.api.post(
-      '/admin/me/password',
-      {'current_password': v[0], 'new_password': v[1]},
-      null,
-      h,
-    ),
+    () => context.api.post('/admin/me/password', {
+      'current_password': v[0],
+      'new_password': v[1],
+    }),
     done: t.oaPasswordChanged,
   );
   if (r != null && context.mounted) await context.console.session.logout();
@@ -247,49 +216,10 @@ Future<void> _signOutAll(BuildContext context) async {
   if (!await confirmAction(context, t.oaSignOutAll) || !context.mounted) return;
   final r = await runOwnerAction(
     context,
-    (h) => context.api.post('/admin/me/sign-out-all', null, null, h),
+    () => context.api.post('/admin/me/sign-out-all'),
     done: t.oaSignInAgain,
   );
   if (r != null && context.mounted) await context.console.session.logout();
-}
-
-Future<void> _reissueCodes(
-  BuildContext context,
-  Future<void> Function() reload,
-) async {
-  final t = context.t;
-  if (!await confirmAction(context, t.oaRecoveryCodes) || !context.mounted) {
-    return;
-  }
-  final r = await runOwnerAction(
-    context,
-    (h) => context.api.post('/admin/me/recovery-codes', null, null, h),
-    done: t.oaRecoveryShown,
-  );
-  if (r == null || !context.mounted) return;
-  final codes = [
-    for (final c in (r as Json)['recovery_codes'] as List) c as String,
-  ];
-  if (await showRecoveryCodes(context, codes) && context.mounted) {
-    await _confirmCodes(context, reload);
-  }
-  await reload();
-}
-
-Future<void> _confirmCodes(
-  BuildContext context,
-  Future<void> Function() reload,
-) async {
-  final t = context.t;
-  final code = await askRecoveryCode(context);
-  if (code == null || !context.mounted) return;
-  try {
-    await context.api.post('/admin/me/recovery-codes/confirm', {'code': code});
-    if (context.mounted) showToast(context, t.oaCodesConfirmed);
-    await reload();
-  } catch (e) {
-    if (context.mounted) showToast(context, t.error(e));
-  }
 }
 
 Future<void> _transfer(
@@ -310,22 +240,13 @@ Future<void> _transfer(
   }
   final pick = await askTransferTarget(context, candidates);
   if (pick == null || !context.mounted) return;
-  final v = await askFields(
-    context,
-    title: t.oaTransferTarget,
-    body: t.oaTransferBody,
-    confirm: t.oaTransfer,
-    fields: [FieldSpec(t.oaTransferCode, digits: true)],
-  );
-  if (v == null || !context.mounted) return;
+  if (!await confirmAction(context, t.oaTransfer, message: t.oaTransferBody) ||
+      !context.mounted) {
+    return;
+  }
   final r = await runOwnerAction(
     context,
-    (h) => context.api.post(
-      '/admin/owner/transfer',
-      {'to': pick['id'], 'code': v.first},
-      null,
-      h,
-    ),
+    () => context.api.post('/admin/owner/transfer', {'to': pick['id']}),
     done: t.oaTransferDone,
   );
   if (r != null) await reload();

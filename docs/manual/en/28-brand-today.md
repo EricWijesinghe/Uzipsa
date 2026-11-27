@@ -8,7 +8,7 @@ You also learn what changes the moment you save, what waits for a new store app 
 > - Your logo file (PNG or JPG recommended; a square image looks best; do not use the iPhone photo format HEIC). Without a logo, the console makes a letter logo from the first letter of the name.
 > - Your main colour as a colour code (`#RRGGBB`, for example `#187A8F`). Without one, pick a colour circle in the console.
 > - Your business registration certificate (copy the legal name, representative and registration number exactly)
-> - Only to change the domain: a sign-in for the DNS page of the company you bought the new domain from (Gabia, Cloudflare and so on), and the authenticator app on the owner's phone
+> - Only to change the domain: a sign-in for the DNS page of the company you bought the new domain from (Gabia, Cloudflare and so on), and the owner's password
 
 ---
 
@@ -208,33 +208,9 @@ Know this first:
 - Afterwards the outside services (payments, sign-in, search, stores) need the new address. The console shows the values to paste, with copy buttons (28.8.6).
 - Retire the old domain only **after** the new store apps are out and the minimum app version is raised (28.8.7).
 
-### 28.8.1 Once, first: set up the server approval code
+### 28.8.1 Know first: the owner password check
 
-Big jobs such as a domain change need a **server approval code** on top of your owner code. It is a second 6-digit code that the server checks itself. You add it to your authenticator app once. If you already did, go to 28.8.2.
-
-![Server approval code setup: the Set up button, and the setup key and authenticator link after setup](../img/en/console-ops-approval-enrol.png)
-
-1. Sign in to the console with the **Owner** account.
-2. In the menu on the left, click **[System status]**.
-3. Find the **Server update** card (chapter 26, 26.9).
-4. Inside the card, below **Server settings**, find **Server approval code**. It says: **Big jobs such as a domain change need this second code, checked by the server itself. Add it to your authenticator once.**
-5. Click **[Set up]**.
-6. The **Enter your code** window opens. Type the owner 6 digits your authenticator app shows now into **6-digit code**, then click **[Continue]**.
-7. The button changes to **The server is making the code**. Wait about a minute.
-8. Two lines appear: **Setup key** and **Authenticator link**, each with a copy button on the right.
-9. On your phone, open the authenticator app and tap the add button (usually **+**).
-10. Choose **Enter a setup key** (the wording differs between apps, for example "Enter key").
-11. Give it a name you will recognise (for example `Server approval`).
-12. Type the console's **Setup key** into the key box exactly, without spaces. If there is a key type, choose **Time based**.
-13. Tap **Add** in the authenticator app.
-
-**You should now see:** **one more** 6-digit number in the authenticator app. The console says **Once it is in your authenticator you are done. It cannot be shown again after you leave.**
-
-> **Warning** Your authenticator app now has **two** 6-digit numbers: your usual code for sign-in and owner checks, and the server approval code. Name them so you do not mix them up. If you paste the **Authenticator link** into an app such as 1Password, the entry is named `(your domain):server`.
-
-> **Warning** Once the **Setup key** is in the authenticator app, do not keep it on paper or in notes. It cannot be shown again after you leave the page. Each server makes its approval code only once. If you lose the phone and need a new one, ask the developer to reset the server approval code (`sudo dahae owner-reset`, chapter 33).
-
-> **Tip** If **Could not set it up: (reason)** appears, capture the screen and send it to the developer. An approval code that already exists cannot be made again; in that case keep using the code you set up before.
+Changing the domain and retiring an old one are **owner** actions, and they ask for the owner's password once more when they start (6.5). There is no code to set up. When the job starts, the owner's alert phone gets an SMS, so check at once if you did not ask for it.
 
 ### 28.8.2 Add the DNS records for the new domain
 
@@ -275,28 +251,24 @@ Big jobs such as a domain change need a **server approval code** on top of your 
 
 ![When the DNS does not point to this server yet](../img/en/console-setup-domain-dns-bad.png)
 
-### 28.8.4 Change (owner code + server approval code)
+### 28.8.4 Change (owner password check)
 
 1. Make sure it is a quiet time.
 2. Click **[Change]**.
-3. The **Enter your code** window opens. Type the **owner** 6 digits from your authenticator app and click **[Continue]**.
+3. When the **Confirm your password** window opens, type the owner password and click **[Confirm and continue]**.
 4. The card says **Changing. The service pauses for about 30 seconds.**
-5. Soon the **Server approval code** window opens: **Enter the 6 digits of the server approval entry in your authenticator. It is not your owner code.**
-6. Type the **server approval** 6 digits you set up in 28.8.1 into **6-digit code** and click **[Continue]**.
-7. The server changes the address and waits for the new address to answer. This can take up to 5 minutes. Leave the page open.
+5. The server changes the address and waits for the new address to answer. This can take up to 5 minutes. Leave the page open.
 
-![The Server approval code window](../img/en/console-domain-approval-code.png)
+![The password window before the change](../img/en/console-domain-stepup.png)
 
 **You should now see:** **Moved to (new domain)** and **[Open on the new address]** on the card. **Current address** shows the new domain, and the old domain is listed under **Old addresses (still answer)**.
 
 ![The Domain card after the move](../img/en/console-setup-domain-done.png)
 
-8. Click **[Open on the new address]**. The console on the new address (`https://<new domain>/admin/`) opens.
-9. Sign in again on the new address. Bookmark this address from now on.
+6. Click **[Open on the new address]**. The console on the new address (`https://<new domain>/admin/`) opens.
+7. Sign in again on the new address. Bookmark this address from now on.
 
-> **Warning** Enter the server approval code **within 10 minutes**. A wrong code opens the window again. After 5 wrong codes the job is cancelled. After 10 wrong codes in one hour, approvals lock for an hour.
-
-> **Tip** If you clicked **[Cancel]** in the server approval code window, the card still shows **Server approval code** with **[Enter approval code]**. Click it within 10 minutes to try again. If you closed the console window in the meantime, wait 10 minutes and start again at 28.8.3.
+> **Tip** If you click **[Cancel]** in the password window, nothing changes; click **[Change]** again. If the connection drops during the move and **Could not check the progress. The move goes on on the server.** appears, click **[Check progress again]**.
 
 > **Tip** When the job starts, the owner's phone gets the text **서버 작업이 요청됐어요: 도메인 바꾸기. 본인이 요청하지 않았다면 바로 확인하세요.** ("A server job was requested: domain change. If it was not you, check at once.") when Solapi is connected. Progress also shows under **Recent server jobs** on the **[System status]** → **Server update** card, for example `Domain change · In progress`.
 
@@ -305,11 +277,8 @@ Big jobs such as a domain change need a **server approval code** on top of your 
 | Screen text (red) | Meaning | What to do |
 |---|---|---|
 | **Rolled back: (reason)** | The new address did not answer within 5 minutes, so the server put the old settings back. The service keeps running on the old address | Check the new domain's A record and that ports 80 and 443 are open in the server firewall, then try again |
-| **The server refused: 서버 승인 코드가 없어요. 설정에서 먼저 만들어 주세요** (no server approval code yet) | You have not set up the server approval code | Do 28.8.1 first |
-| **The server refused: 틀린 승인 코드가 많아서 승인이 잠겨 있어요 (1시간 뒤에 풀려요)** (too many wrong codes, locked for an hour) | Too many wrong approval codes | Try again in an hour |
-| **The server refused: 다른 작업이 서버 승인을 기다리고 있어요** (another job is waiting for approval) | A job you started earlier is still waiting for approval | Wait 10 minutes, then try again |
 | **The server agent is out of date. Re-run the install line once, then try again.** | The server was installed with version 1.6.0 or older (after one re-run, later updates bring the tools themselves) | Ask the developer to run the install line once more (your data stays) |
-| **Could not change it: (reason)** | Any other failure, including a job cancelled after 5 wrong approval codes | Capture the screen and send it to the developer |
+| **Could not change it: (reason)** | Any other failure | Capture the screen and send it to the developer |
 
 > **Note** The **(reason)** text is a Korean sentence sent by the server. It stays in Korean on the English screen too.
 
@@ -355,7 +324,7 @@ At the bottom of the **Domain** card is the **After the move** list: **Copy each
 2. The **Retire (old domain)** window opens. Read **After this, apps that use this address no longer connect. Current minimum app versions: customer (version), partner (version).** A `-` means no minimum version is set yet. In that case click **[Cancel]** and do step 2 above first.
 3. Tick **Store builds with the new address are out and the minimum version is raised**. **[Retire]** works only once it is ticked.
 4. Click **[Retire]**.
-5. In the **Enter your code** window, type the owner 6 digits and click **[Continue]**.
+5. If the password window opens, type the owner password and click **[Confirm and continue]**.
 
 **You should now see:** **Old address retired**, and the address disappears from the old addresses list.
 
@@ -404,7 +373,6 @@ The console cannot change these names. Change them in each company's admin pages
 |---|---|
 | The software credit on every page, **다해 소프트웨어 © 2026 Eric Wijesinghe** | A licence condition, so it stays (chapter 0) |
 | The install ID of the console installed as an app | Changing it would split already installed consoles in two. The visible name follows: **(name) 관리자**, short name **(short name) 관리** |
-| The name of staff two-step sign-in entries already in authenticator apps | An authenticator keeps the name it was given. Staff who set up from now on see **(name) staff** |
 | Service area (Seoul), booking start time, holidays, currency (won), languages (Korean and English), time zone (Korea) | These need program changes. Ask the developer |
 
 ---
@@ -423,6 +391,5 @@ The console cannot change these names. Change them in each company's admin pages
 | Customers' card statements show the old name | Change the merchant display name in the payment company's admin page (28.9). |
 | AlimTalk messages show the old name | Check that Kakao approved the channel name, and that no template has the old name typed in. |
 | **[Check DNS]** stays red | The DNS may not have spread yet. Click it again in about 30 minutes. If the value is **none**, check the spelling of the domain the A record was added to. |
-| The server approval code window keeps coming back | Enter the **server approval** 6 digits, not your owner code. Look for the entry you added in 28.8.1. |
 | After the move, a payment went through but the booking stays waiting for payment | A payment company webhook still points to the old address or is wrong. Do the webhook lines in 28.8.6 first. |
 | After the move, Naver sign-in does not return to the app | Check that you **added** the new Callback URL at Naver Developers. Apps return to the new address once the new store build is out. |

@@ -318,7 +318,7 @@ sequenceDiagram
   alt card locked
     API-->>OWN: 409 card_locked
   else first save of a money card (Toss Payments card, Toss payouts)
-    API->>API: owner authenticator code checked, spent only after validation
+    API->>API: owner step-up checked (X-Step-Up)
   end
   API->>API: merge with stored values, validate (integrations::apply)
   opt test
@@ -330,7 +330,7 @@ sequenceDiagram
   API->>API: reload live integrations, audit setup.integration with field names only
   Note over OWN,API: Changing a saved card
   OWN->>API: POST /v1/admin/setup/{section}/unlock
-  API->>API: owner check and authenticator code
+  API->>API: owner check and step-up
   API->>DB: unlocked_until = now + 5 min, unlocked_by = owner, audit setup.unlock (same transaction)
   OWN->>API: PUT or DELETE the section within the window
   API->>DB: save only if the same owner holds an open window (condition in the SQL)
@@ -379,7 +379,7 @@ sequenceDiagram
 - **Offsite is optional and non-fatal.** A failed upload is recorded in backup status and does not hide a good local dump.
 - **Retention.** Offsite default 30 days, maximum 3650 (`BACKUP_RETENTION_DEFAULT`, `BACKUP_RETENTION_MAX` in [`integrations.rs`](../backend/crates/api/src/integrations.rs)). Local retention in `install.sh`: database dumps `BACKUP_KEEP_DAYS` (14); photo archives `PHOTO_KEEP_DAYS_OFFSITE` (3) when that run's photo upload is logged as `offsite backup uploaded`, otherwise 14. Photo archives are full copies each night, so 14 of them filled a 50 GB disk at about 3 GB of photos.
 - **Key escrow, two ways.**
-  - The API keys bundle (`POST /v1/admin/keys/bundle`, owner authenticator code each time) seals `DATA_KEY` and `JWT_SECRET` as `MKK1` (PBKDF2-HMAC-SHA256, 600 000 rounds, AES-256-GCM) under a server-generated passphrase, then proves it opens with an upload test ([`keys_bundle.rs`](../backend/crates/api/src/keys_bundle.rs)).
+  - The API keys bundle (`POST /v1/admin/keys/bundle`, owner step-up each time) seals `DATA_KEY` and `JWT_SECRET` as `MKK1` (PBKDF2-HMAC-SHA256, 600 000 rounds, AES-256-GCM) under a server-generated passphrase, then proves it opens with an upload test ([`keys_bundle.rs`](../backend/crates/api/src/keys_bundle.rs)).
   - `dahae keys-backup` seals `.env` with a passphrase of at least 12 characters (`openssl enc -aes-256-cbc -pbkdf2 -iter 600000`) and asks the owner to confirm in a terminal that the copy is stored off the server ([`install.sh`](../deploy/install.sh), `cmd_keys_backup`, `key_escrow_confirm`).
 - **Restore.** `dahae restore` and `dahae restore-offsite` open backups into a scratch copy and delete it afterwards; `dahae keys-restore` puts the two keys back on a fresh server.
 
@@ -454,7 +454,7 @@ Workspace: [`backend/Cargo.toml`](../backend/Cargo.toml). Two crates: `api` (HTT
 | Payments | `routes/checkouts.rs`, `checkout_policy.rs`, `checkout_recon.rs`, `webhooks.rs`, `payments.rs`, `cash_receipts.rs`, `tax_invoices.rs`, `tips.rs` | Checkout settle, pure policy, reconcile and diff, webhooks, payment methods, receipts |
 | Bookings and jobs | `routes/bookings.rs`, `booking_core.rs`, `partner_jobs.rs`, `partner.rs`, `member.rs`, `cases.rs`, `chat.rs`, `subscriptions.rs` | Booking lifecycle, job claim and completion, team members, disputes, chat, subscriptions |
 | Money out | `payout.rs` (state machine), `payout_sync.rs`, `routes/payouts.rs`, `routes/finance*.rs`, `providers/payout.rs`, `providers/toss_jwe.rs`, `providers/toss_webhook.rs` | Settlement runs, transfers, Toss status sync and signature check |
-| Secrets and setup | `crypto.rs`, `integrations.rs`, `routes/setup.rs`, `routes/keys.rs`, `keys_bundle.rs`, `totp.rs`, `owner.rs`, `auth.rs`, `lockout.rs` | Encrypted sections and card lock, key bundle, authenticator codes, sign-in |
+| Secrets and setup | `crypto.rs`, `integrations.rs`, `routes/setup.rs`, `routes/keys.rs`, `keys_bundle.rs`, `owner.rs`, `auth.rs`, `lockout.rs` | Encrypted sections and card lock, key bundle, step-up, sign-in |
 | Ops and backup | `backup.rs`, `host_jobs.rs`, `ops.rs`, `ops_alerts.rs`, `renewals.rs`, `metrics.rs`, `lifecycle.rs`, `telemetry.rs`, `client_errors.rs`, `analytics.rs` | Offsite backup, server job queue, owner alerts, status, metrics, graceful stop, app error reports |
 | Background jobs | `jobs.rs` (runner), `reconciler.rs`, `payout_sync.rs`, `renewals.rs`, `retention.rs`, `noshow.rs`, `points.rs`, `marketing.rs`, `quality.rs`, `routes/waitlist.rs`, `routes/subscription_engine.rs`, `sms_outbox.rs`, `realtime.rs` (outbox) | Periodic passes; each is a session advisory lock, so one replica runs a pass at a time |
 | Providers | `providers.rs` (dispatch, fakes in dev mode), `providers/dev_pg.rs` (dev gateway), `toss_payments.rs`, `payout.rs`, `sms.rs`, `fcm.rs`, `social.rs`, `apple.rs` | Adapters behind one interface |
@@ -526,11 +526,11 @@ Each entry: decision, why (from the code or CHANGELOG), consequence.
 
 ### ADR-06 Field encryption with column-bound AAD; keys saved from the console
 - **Decision.** Secrets are encrypted with AES-256-GCM under `DATA_KEY`, and the column label is authenticated data. Provider keys are saved from the setup wizard, not only from env.
-- **Why.** A database dump alone must not expose bank accounts, provider keys or TOTP secrets; the owner should not edit server files ([`crypto.rs`](../backend/crates/api/src/crypto.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs), CHANGELOG 1.4.0 and Unreleased).
+- **Why.** A database dump alone must not expose bank accounts or provider keys; the owner should not edit server files ([`crypto.rs`](../backend/crates/api/src/crypto.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs), CHANGELOG 1.4.0 and Unreleased).
 - **Consequence.** `DATA_KEY` is the single point of loss. It is protected by the keys bundle, `keys-backup`, and the offsite backups that depend on it. Sections that no longer decrypt are skipped with a warning, not fatal ([`integrations.rs`, `load`](../backend/crates/api/src/integrations.rs)).
 
-### ADR-07 Money-changing actions need the owner's authenticator code
-- **Decision.** Staff sign-in needs TOTP; payouts, bank reveal and privacy requests need a recent step-up; card changes and unlocks need an authenticator code; finance exports are not step-up gated (open item); the first save of a money card and each unlock need a fresh owner code.
+### ADR-07 Money-changing actions need a fresh password step-up
+- **Decision.** Staff sign-in is password only (no second factor); payouts, bank reveal, privacy requests and owner-only actions need a recent password step-up (`X-Step-Up`, five minutes); card changes and unlocks need the owner step-up; finance exports are not step-up gated (open item); the first save of a money card and each unlock need a fresh owner step-up.
 - **Why.** A stolen session must not move money ([`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`routes/payouts.rs`](../backend/crates/api/src/routes/payouts.rs), CHANGELOG Security).
 - **Consequence.** Owners type a code more often; the console explains each prompt.
 

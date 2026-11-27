@@ -11,7 +11,7 @@ use api::{
     config::Config,
     crypto,
     providers::Providers,
-    routes, seed, totp,
+    routes, seed,
 };
 use axum::{
     Router,
@@ -48,7 +48,6 @@ pub fn test_config() -> Config {
         upload_dir: std::env::temp_dir().join("api-flow-tests"),
         public_base_url: BASE_URL.into(),
         dev_mode: true,
-        staff_mfa_required: true,
         allowed_origins: Vec::new(),
         seed_admin: None,
         setup_code: None,
@@ -94,14 +93,6 @@ pub fn consult_app(db: PgPool) -> (Router, api::state::AppState) {
     cfg.max_open_quote_requests = 3;
     let state = build_state(db, cfg).expect("http client");
     (routes::router(state.clone()), state)
-}
-
-/// The API router with staff second factors off, for tests about sessions, lockouts and resets rather than MFA
-/// (MFA itself is covered by auth_mfa and staff_mfa).
-pub fn app_without_staff_mfa(db: PgPool) -> Router {
-    let mut cfg = test_config();
-    cfg.staff_mfa_required = false;
-    routes::router(build_state(db, cfg).expect("http client"))
 }
 
 pub mod toss;
@@ -168,8 +159,7 @@ pub async fn toss_saved_card(db: &PgPool, toss: &toss::Shared, user: Uuid) -> Uu
 pub async fn staff_token(db: &PgPool, role: Role) -> (String, Uuid) {
     let id = Uuid::now_v7();
     let db_role = if role == Role::StaffAdmin { "admin" } else { "consultant" };
-    // Stepped up, so sensitive actions (export, deletion, payouts) are open to the test token.
-    sqlx::query("INSERT INTO staff (id, email, name, password_hash, role, stepup_at) VALUES ($1, $2, 'tester', 'x', $3, now())")
+    sqlx::query("INSERT INTO staff (id, email, name, password_hash, role) VALUES ($1, $2, 'tester', 'x', $3)")
         .bind(id)
         .bind(format!("{id}@test.local"))
         .bind(db_role)
@@ -179,15 +169,30 @@ pub async fn staff_token(db: &PgPool, role: Role) -> (String, Uuid) {
     (auth::issue_access(SECRET, id, role).expect("token"), id)
 }
 
-/// Makes a staff row an owner with a confirmed second factor whose TOTP secret is `seed` (test seeds are fake).
-pub async fn enrol_owner(db: &PgPool, id: Uuid, seed: &[u8]) {
-    let enc = crypto::encrypt(&test_config().data_key, crypto::aad::STAFF_TOTP, &totp::encode_secret(seed));
-    sqlx::query("UPDATE staff SET totp_secret = $2, totp_enabled_at = now(), recovery_confirmed_at = now(), is_owner = true WHERE id = $1")
+/// Makes a staff row the owner.
+pub async fn make_owner(db: &PgPool, id: Uuid) {
+    sqlx::query("UPDATE staff SET is_owner = true WHERE id = $1")
         .bind(id)
-        .bind(enc)
         .execute(db)
         .await
-        .expect("owner enrolment");
+        .expect("owner flag");
+}
+
+/// What `POST /auth/staff/step-up` returns for `id` at its first session epoch.
+pub fn stepup_token(id: Uuid) -> String {
+    auth::issue_stepup(SECRET, id, 0).expect("step-up token")
+}
+
+/// A step-up token for the staff member a staff access token belongs to, at that token's epoch.
+pub fn stepup_of(token: &str) -> String {
+    stepup_for(token).expect("a staff access token")
+}
+
+/// `stepup_of`, or `None` for a token that is not a staff access token.
+fn stepup_for(token: &str) -> Option<String> {
+    let a = auth::verify_access(&[SECRET], token).ok().filter(|a| a.role.is_staff())?;
+    let ep = auth::token_epoch(&[SECRET], token).ok()?;
+    auth::issue_stepup(SECRET, a.id, ep).ok()
 }
 
 /// Catalogue, quote formula, slot capacity and starter content (what first boot inserts).
@@ -200,7 +205,8 @@ pub async fn call(app: &Router, method: &str, uri: &str, token: Option<&str>, bo
     call_keyed(app, method, uri, token, body, None).await
 }
 
-/// `call` with an `Idempotency-Key` header.
+/// `call` with an `Idempotency-Key` header. A staff token goes with a fresh step-up (`X-Step-Up`), as after the
+/// console's password prompt; gate tests use `call_owner` to choose the header.
 pub async fn call_keyed(app: &Router, method: &str, uri: &str, token: Option<&str>, body: Option<Value>, key: Option<&str>) -> (StatusCode, Value) {
     let mut req = Request::builder().method(method).uri(uri);
     if let Some(k) = key {
@@ -208,6 +214,9 @@ pub async fn call_keyed(app: &Router, method: &str, uri: &str, token: Option<&st
     }
     if let Some(t) = token {
         req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        if let Some(step) = stepup_for(t) {
+            req = req.header("x-step-up", step);
+        }
     }
     let payload = match body {
         Some(v) => {
@@ -224,14 +233,14 @@ pub async fn call_keyed(app: &Router, method: &str, uri: &str, token: Option<&st
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-/// One request with an optional `X-Owner-Totp` header, for owner-gated routes.
-pub async fn call_owner(app: &Router, method: &str, uri: &str, token: &str, totp: Option<&str>, body: Value) -> (StatusCode, Value) {
+/// One request with an optional `X-Step-Up` header (none when `stepup` is None), for gated routes.
+pub async fn call_owner(app: &Router, method: &str, uri: &str, token: &str, stepup: Option<&str>, body: Value) -> (StatusCode, Value) {
     let mut req = Request::builder()
         .method(method)
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"));
-    if let Some(code) = totp {
-        req = req.header("x-owner-totp", code);
+    if let Some(step) = stepup {
+        req = req.header("x-step-up", step);
     }
     let payload = if body.is_null() {
         Body::empty()

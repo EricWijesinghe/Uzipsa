@@ -22,7 +22,6 @@ pub enum Kind {
     DomainCheck,
     DomainSet,
     Heartbeat,
-    HostApprovalEnroll,
     Rollback,
     /// The secret keys (DATA_KEY, JWT_SECRET) sealed with the owner's passphrase (`arg`, hex), handed out once through `output`.
     KeysBackup,
@@ -50,7 +49,6 @@ impl Kind {
             "domain-check" => Self::DomainCheck,
             "domain-set" => Self::DomainSet,
             "heartbeat" => Self::Heartbeat,
-            "host-approval-enroll" => Self::HostApprovalEnroll,
             "rollback" => Self::Rollback,
             "keys-backup" => Self::KeysBackup,
             _ => return None,
@@ -69,7 +67,6 @@ impl Kind {
             Self::DomainCheck => "domain-check",
             Self::DomainSet => "domain-set",
             Self::Heartbeat => "heartbeat",
-            Self::HostApprovalEnroll => "host-approval-enroll",
             Self::Rollback => "rollback",
             Self::KeysBackup => "keys-backup",
             Self::KeysConfirm => "keys-confirm",
@@ -89,22 +86,16 @@ impl Kind {
             Self::DomainCheck => "도메인 확인",
             Self::DomainSet => "도메인 바꾸기",
             Self::Heartbeat => "외부 가동 확인 주소 변경",
-            Self::HostApprovalEnroll => "서버 승인 코드 만들기",
             Self::Rollback => "이전 버전으로 되돌리기",
             Self::KeysBackup => "비밀 키 사본 내려받기",
             Self::KeysConfirm => "비밀 키 사본 보관 확인",
         }
     }
 
-    /// Owner kinds need the owner's TOTP on the request. The read-only status refresh and DNS check need only
+    /// Owner kinds need the owner with a password step-up on the request. The read-only status refresh and DNS check need only
     /// an admin session.
     pub fn needs_owner(self) -> bool {
         !matches!(self, Self::StatusRefresh | Self::DomainCheck)
-    }
-
-    /// The agent holds these until the server approval code arrives (`agent.sh::is_high_kind`).
-    pub fn needs_approval(self) -> bool {
-        matches!(self, Self::DomainSet | Self::Rollback)
     }
 
     /// The argument is a secret (the key copy's passphrase): it goes into the job file only, never the database.
@@ -124,8 +115,6 @@ pub fn validate(kind: &str, arg: &str) -> Result<JobSpec, &'static str> {
         Kind::Schedule => valid_schedule(arg),
         Kind::DomainCheck | Kind::DomainSet => valid_domain(arg),
         Kind::Heartbeat => arg == "off" || valid_heartbeat_url(arg),
-        // The server fills in the caller's staff id; a client never chooses whose code it is.
-        Kind::HostApprovalEnroll => arg.is_empty(),
     };
     if ok {
         Ok(JobSpec { kind, arg: arg.to_string() })
@@ -186,7 +175,7 @@ pub fn valid_heartbeat_url(url: &str) -> bool {
     let (host, port) = authority.split_once(':').map_or((authority, None), |(h, p)| (h, Some(p)));
     let host_ok = !host.is_empty() && host.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-');
     let port_ok = port.is_none_or(|p| (1..=5).contains(&p.len()) && p.bytes().all(|c| c.is_ascii_digit()));
-    // No '=': the agent's job_parse refuses it in any value (agent.sh), so the job would fail after the owner code.
+    // No '=': the agent's job_parse refuses it in any value (agent.sh), so the job would fail after the owner gate.
     let path_ok = path.bytes().all(|c| c.is_ascii_alphanumeric() || b"._~%/:@+?-".contains(&c));
     host_ok && port_ok && path_ok
 }
@@ -279,23 +268,20 @@ mod tests {
     }
 
     #[test]
-    fn enrol_never_takes_an_id_from_the_client_and_update_never_waits_for_approval() {
-        assert!(validate("host-approval-enroll", "").is_ok());
-        assert_eq!(validate("host-approval-enroll", "0190a6f2-1111-7000-8000-000000000001"), Err("invalid_job_arg"));
+    fn owner_kinds_and_the_removed_approval_enrolment() {
+        assert_eq!(validate("host-approval-enroll", ""), Err("unknown_job_kind"));
         assert!(!Kind::DomainCheck.needs_owner());
-        assert!(Kind::DomainSet.needs_owner() && Kind::Heartbeat.needs_owner() && Kind::HostApprovalEnroll.needs_owner());
-        assert!(Kind::DomainSet.needs_approval());
-        assert!(!Kind::Update.needs_approval() && !Kind::DomainCheck.needs_approval());
+        assert!(Kind::DomainSet.needs_owner() && Kind::Heartbeat.needs_owner() && Kind::Rollback.needs_owner());
     }
 
     #[test]
-    fn rollback_waits_for_approval_and_the_key_copy_takes_a_hex_passphrase_kept_out_of_the_database() {
+    fn rollback_takes_no_arg_and_the_key_copy_takes_a_hex_passphrase_kept_out_of_the_database() {
         assert!(validate("rollback", "").is_ok());
         assert_eq!(validate("rollback", "v1.5.0"), Err("invalid_job_arg"));
-        assert!(Kind::Rollback.needs_owner() && Kind::Rollback.needs_approval());
+        assert!(Kind::Rollback.needs_owner());
         let pass = hex::encode("correct horse battery");
         assert!(validate("keys-backup", &pass).is_ok());
-        assert!(Kind::KeysBackup.needs_owner() && Kind::KeysBackup.secret_arg() && !Kind::KeysBackup.needs_approval());
+        assert!(Kind::KeysBackup.needs_owner() && Kind::KeysBackup.secret_arg());
         for bad in [
             String::new(),
             hex::encode("elevenchars"),

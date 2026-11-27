@@ -28,13 +28,17 @@ async fn insert(db: &PgPool, email: &str, role: &str, phone: Option<&str>) -> Uu
         .expect("insert")
 }
 
-/// Marks a reset target as past its first sign-in (TOTP enrolled). A copy reset is refused otherwise (issue_reset).
-async fn enrolled(db: &PgPool, id: Uuid) {
-    sqlx::query("UPDATE staff SET totp_enabled_at = now() WHERE id = $1")
-        .bind(id)
+/// A known code for the SMS just sent to `phone` (dev SMS only logs): the stored hash is replaced with this one.
+async fn known_code(db: &PgPool, staff: Uuid, phone: &str) -> String {
+    let code = "246802";
+    let digits = auth::normalize_phone(phone).expect("test phone is valid");
+    sqlx::query("UPDATE staff_sms_codes SET code_hash = $2 WHERE staff_id = $1")
+        .bind(staff)
+        .bind(auth::otp_hash(SECRET, &format!("staff:{digits}"), code))
         .execute(db)
         .await
-        .expect("enrol");
+        .expect("known code");
+    code.to_string()
 }
 
 fn admin_token(id: Uuid) -> String {
@@ -45,14 +49,14 @@ async fn login(app: &Router, email: &str, password: &str) -> (StatusCode, Value)
     call(app, "POST", "/v1/auth/staff/login", None, Some(json!({ "email": email, "password": password }))).await
 }
 
-/// Issues a reset with the copy channel so the test can read the code.
+/// Issues a reset by SMS to the number on file (`known_code` then gives the test the code).
 async fn reset_code(app: &Router, admin: &str, staff: Uuid) -> (StatusCode, Value) {
     call(
         app,
         "POST",
         &format!("/v1/admin/staff/{staff}/password-reset"),
         Some(admin),
-        Some(json!({ "channel": "copy" })),
+        Some(json!({ "channel": "sms" })),
     )
     .await
 }
@@ -76,7 +80,7 @@ fn code_of(body: &Value) -> String {
 async fn reset_code_sets_new_password_once_and_signs_out_everywhere(db: PgPool) {
     let target = insert(&db, "consultant-reset@test.local", "consultant", Some(PHONE)).await;
     let admin = insert(&db, "admin-reset@test.local", "admin", None).await;
-    let app = common::app_without_staff_mfa(db.clone());
+    let app = common::app(db.clone());
     let admin_tok = admin_token(admin);
 
     let (_, before) = login(&app, "consultant-reset@test.local", OLD).await;
@@ -84,11 +88,11 @@ async fn reset_code_sets_new_password_once_and_signs_out_everywhere(db: PgPool) 
     let access = before["access_token"].as_str().unwrap().to_string();
     let (st, _) = call(&app, "POST", "/v1/realtime/ticket", Some(access.as_str()), None).await;
     assert_eq!(st, StatusCode::OK, "the session works before the reset");
-    enrolled(&db, target).await;
 
     let (st, b) = reset_code(&app, &admin_tok, target).await;
     assert_eq!(st, StatusCode::OK, "{b}");
-    let code = code_of(&b);
+    assert!(b["code"].is_null(), "an SMS reset never shows the code to the admin: {b}");
+    let code = known_code(&db, target, PHONE).await;
     let (st, b) = redeem(&app, PHONE, &code, NEW).await;
     assert_eq!(st, StatusCode::OK, "{b}");
 
@@ -177,26 +181,11 @@ async fn consultants_cannot_invite_staff(db: PgPool) {
     assert_eq!(rows, 1, "no account was made");
 }
 
-/// The owner's current code, with the replay mark cleared so each request can spend one.
-async fn owner_code(db: &PgPool, owner: Uuid) -> String {
-    sqlx::query("UPDATE staff SET totp_last_step = NULL WHERE id = $1")
-        .bind(owner)
-        .execute(db)
-        .await
-        .expect("reset step");
-    format!(
-        "{:06}",
-        api::totp::code_at(OWNER_SEED, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    )
-}
-
-const OWNER_SEED: &[u8] = b"12345678901234567890";
-
 #[sqlx::test(migrations = "../../migrations")]
-async fn admin_accounts_get_codes_only_with_the_owner_code(db: PgPool) {
+async fn admin_accounts_get_codes_only_through_the_owner_gate(db: PgPool) {
     // AUTH-2: a re-issued admin invite (or an admin reset) by copy would hand another admin a second admin identity.
     let owner = insert(&db, "owner-codes@test.local", "admin", None).await;
-    common::enrol_owner(&db, owner, OWNER_SEED).await;
+    common::make_owner(&db, owner).await;
     let plain = insert(&db, "plain-codes@test.local", "admin", None).await;
     let pending: Uuid = sqlx::query_scalar(
         "INSERT INTO staff (email, name, role, phone, password_hash, active) VALUES ('pending-admin@test.local', 'B', 'admin', $1, '', FALSE) RETURNING id",
@@ -206,37 +195,41 @@ async fn admin_accounts_get_codes_only_with_the_owner_code(db: PgPool) {
     .await
     .expect("pending invite");
     let active = insert(&db, "active-admin@test.local", "admin", Some("010-2222-3333")).await;
-    enrolled(&db, active).await;
     let app = common::app(db.clone());
     let (plain_tok, owner_tok) = (admin_token(plain), admin_token(owner));
 
-    for target in [pending, active] {
+    // A pending invite may go by copy; a set account goes by SMS to its own number only.
+    for (target, channel) in [(pending, "copy"), (active, "sms")] {
         let uri = format!("/v1/admin/staff/{target}/password-reset");
         let (st, b) = reset_code(&app, &plain_tok, target).await;
         assert_eq!(st, StatusCode::FORBIDDEN, "a non-owner admin: {b}");
-        let (st, b) = reset_code(&app, &owner_tok, target).await;
-        assert_eq!(st, StatusCode::BAD_REQUEST, "the owner without a code: {b}");
+        let (st, b) = common::call_owner(&app, "POST", &uri, &owner_tok, None, json!({ "channel": channel })).await;
+        assert_eq!(
+            (st, b["error"]["code"].as_str()),
+            (StatusCode::FORBIDDEN, Some("stepup_required")),
+            "the owner without a step-up: {b}"
+        );
         let codes: i64 = sqlx::query_scalar("SELECT count(*) FROM staff_sms_codes WHERE staff_id = $1")
             .bind(target)
             .fetch_one(&db)
             .await
             .expect("codes");
         assert_eq!(codes, 0, "a refused request issues no code");
-        let code = owner_code(&db, owner).await;
-        let (st, b) = common::call_owner(&app, "POST", &uri, &owner_tok, Some(&code), json!({ "channel": "copy" })).await;
-        assert_eq!(st, StatusCode::OK, "the owner with a code: {b}");
-        assert!(b["code"].is_string(), "{b}");
+        let step = common::stepup_token(owner);
+        let (st, b) = common::call_owner(&app, "POST", &uri, &owner_tok, Some(&step), json!({ "channel": channel })).await;
+        assert_eq!(st, StatusCode::OK, "the owner with a step-up: {b}");
+        assert_eq!(b["code"].is_string(), channel == "copy", "{b}");
     }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn wrong_guesses_burn_the_code(db: PgPool) {
     let target = insert(&db, "consultant-guess@test.local", "consultant", Some(PHONE)).await;
-    enrolled(&db, target).await;
     let admin = insert(&db, "admin-guess@test.local", "admin", None).await;
-    let app = common::app(db);
-    let (_, b) = reset_code(&app, &admin_token(admin), target).await;
-    let code = code_of(&b);
+    let app = common::app(db.clone());
+    let (st, b) = reset_code(&app, &admin_token(admin), target).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    let code = known_code(&db, target, PHONE).await;
     let wrong = if code == "000000" { "111111" } else { "000000" };
 
     for _ in 0..5 {
@@ -250,11 +243,11 @@ async fn wrong_guesses_burn_the_code(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn expired_code_is_refused(db: PgPool) {
     let target = insert(&db, "consultant-expired@test.local", "consultant", Some(PHONE)).await;
-    enrolled(&db, target).await;
     let admin = insert(&db, "admin-expired@test.local", "admin", None).await;
     let app = common::app(db.clone());
-    let (_, b) = reset_code(&app, &admin_token(admin), target).await;
-    let code = code_of(&b);
+    let (st, b) = reset_code(&app, &admin_token(admin), target).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    let code = known_code(&db, target, PHONE).await;
     sqlx::query("UPDATE staff_sms_codes SET expires_at = now() - interval '1 minute' WHERE staff_id = $1")
         .bind(target)
         .execute(&db)
@@ -269,7 +262,6 @@ async fn expired_code_is_refused(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn resend_is_cooled_down_and_capped_per_day(db: PgPool) {
     let target = insert(&db, "consultant-resend@test.local", "consultant", Some(PHONE)).await;
-    enrolled(&db, target).await;
     let admin = insert(&db, "admin-resend@test.local", "admin", None).await;
     let app = common::app(db.clone());
     let tok = admin_token(admin);
@@ -293,22 +285,34 @@ async fn resend_is_cooled_down_and_capped_per_day(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn reset_needs_a_phone_and_saves_the_one_given(db: PgPool) {
-    let target = insert(&db, "consultant-nophone@test.local", "consultant", None).await;
-    enrolled(&db, target).await;
+async fn a_set_account_resets_only_by_sms_to_its_own_number(db: PgPool) {
+    // Without a second factor, a code the admin sees (copy) or receives (a phone the admin gives) is that
+    // account's password. Rows from before the change still carry totp_enabled_at; it must not open the copy path.
+    let with_phone = insert(&db, "consultant-copy@test.local", "consultant", Some(PHONE)).await;
+    let no_phone = insert(&db, "consultant-nophone@test.local", "consultant", None).await;
+    sqlx::query("UPDATE staff SET totp_enabled_at = now()")
+        .execute(&db)
+        .await
+        .expect("old enrolment");
     let admin = insert(&db, "admin-nophone@test.local", "admin", None).await;
-    let app = common::app(db);
+    let app = common::app(db.clone());
     let tok = admin_token(admin);
-    let uri = format!("/v1/admin/staff/{target}/password-reset");
-
-    let (st, b) = call(&app, "POST", &uri, Some(&tok), Some(json!({ "channel": "copy" }))).await;
-    assert_eq!(st, StatusCode::BAD_REQUEST);
-    assert_eq!(b["error"]["code"], json!("no_phone"));
-
-    let (st, b) = call(&app, "POST", &uri, Some(&tok), Some(json!({ "channel": "copy", "phone": PHONE }))).await;
-    assert_eq!(st, StatusCode::OK, "{b}");
-    let (st, b) = redeem(&app, PHONE, &code_of(&b), NEW).await;
-    assert_eq!(st, StatusCode::OK, "{b}");
+    for (target, body) in [
+        (with_phone, json!({ "channel": "copy" })),
+        (no_phone, json!({ "channel": "copy" })),
+        (no_phone, json!({ "channel": "sms", "phone": "010-5555-6666" })),
+    ] {
+        let (st, b) = call(&app, "POST", &format!("/v1/admin/staff/{target}/password-reset"), Some(&tok), Some(body)).await;
+        assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("sms_required")), "{b}");
+    }
+    let codes: i64 = sqlx::query_scalar("SELECT count(*) FROM staff_sms_codes").fetch_one(&db).await.expect("codes");
+    assert_eq!(codes, 0, "nothing was issued");
+    let saved: Option<String> = sqlx::query_scalar("SELECT phone FROM staff WHERE id = $1")
+        .bind(no_phone)
+        .fetch_one(&db)
+        .await
+        .expect("row");
+    assert_eq!(saved, None, "the admin-given phone is not saved");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -363,7 +367,9 @@ async fn expired_invite_is_reissued_and_redeemed(db: PgPool) {
         .await
         .expect("expire invite code");
 
-    let (st, b) = reset_code(&app, &tok, id).await;
+    // A pending invite may still be handed over by copy: it is the first sign-in itself.
+    let uri = format!("/v1/admin/staff/{id}/password-reset");
+    let (st, b) = call(&app, "POST", &uri, Some(&tok), Some(json!({ "channel": "copy" }))).await;
     assert_eq!(st, StatusCode::OK, "a pending invite gets a fresh code: {b}");
     let code = code_of(&b);
     let purpose: String = sqlx::query_scalar("SELECT purpose FROM staff_sms_codes WHERE staff_id = $1 AND expires_at > now()")

@@ -11,7 +11,7 @@ You also meet the store-link and app-version boxes, and turn the customer paymen
 > - The name of the company you rent the server from (the hosting provider, for example the company behind AWS if you installed there)
 > - The person you chose as privacy officer
 
-> **Tip** The **Business profile** card never locks. Any admin can change it and click **[Save]** at any time. No code is asked.
+> **Tip** The **Business profile** card never locks. Any admin can change it and click **[Save]** at any time. No password check is asked.
 
 ---
 

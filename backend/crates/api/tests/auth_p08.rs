@@ -2,21 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Staff authorization: exports need a live admin and a fresh step-up, copy-channel resets stay off
-//! accounts with no second factor, deactivation ends the staff session, and OTP sends are not cut off
+//! set accounts, deactivation ends the staff session, and OTP sends are not cut off
 //! globally by one busy client.
 
 mod common;
 
 use api::auth::Role;
 use axum::http::StatusCode;
-use common::{call, staff_token};
+use common::{call, call_owner, staff_token};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 const PERIOD: &str = "period=custom&from=2026-03-01&to=2026-03-31";
 
-/// An active staff row with a password, not enrolled in TOTP (the reset target in the findings).
+/// An active staff row with a password (the reset target in the findings).
 async fn plain_staff(db: &PgPool, role: &str, phone: Option<&str>) -> Uuid {
     sqlx::query_scalar("INSERT INTO staff (email, name, password_hash, role, phone) VALUES ($1, 'Target', 'x', $2, $3) RETURNING id")
         .bind(format!("{}@test.local", Uuid::now_v7()))
@@ -40,14 +40,9 @@ async fn exports_need_a_live_admin_and_a_fresh_step_up(db: PgPool) {
         "/v1/admin/finance/export/vat?year=2026&quarter=1".to_string(),
         format!("/v1/admin/finance/export/tax-invoices?{PERIOD}"),
     ];
-    // No step-up in the last few minutes: every export refuses.
-    sqlx::query("UPDATE staff SET stepup_at = NULL WHERE id = $1")
-        .bind(id)
-        .execute(&db)
-        .await
-        .expect("stale");
+    // No step-up token: every export refuses.
     for uri in &uris {
-        let (st, b) = call(&app, "GET", uri, Some(token.as_str()), None).await;
+        let (st, b) = call_owner(&app, "GET", uri, &token, None, Value::Null).await;
         assert_eq!(
             (st, b["error"]["code"].as_str()),
             (StatusCode::FORBIDDEN, Some("stepup_required")),
@@ -55,7 +50,7 @@ async fn exports_need_a_live_admin_and_a_fresh_step_up(db: PgPool) {
         );
     }
     // A stepped-up admin demoted to consultant: the stored role decides, not the token claim.
-    sqlx::query("UPDATE staff SET stepup_at = now(), role = 'consultant' WHERE id = $1")
+    sqlx::query("UPDATE staff SET role = 'consultant' WHERE id = $1")
         .bind(id)
         .execute(&db)
         .await
@@ -67,7 +62,7 @@ async fn exports_need_a_live_admin_and_a_fresh_step_up(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn copy_channel_reset_is_refused_for_an_account_with_no_second_factor(db: PgPool) {
+async fn copy_channel_reset_is_refused_for_a_set_account(db: PgPool) {
     let app = common::app(db.clone());
     let (admin, _) = staff_token(&db, Role::StaffAdmin).await;
     let target = plain_staff(&db, "consultant", Some("01012345678")).await;
@@ -79,7 +74,7 @@ async fn copy_channel_reset_is_refused_for_an_account_with_no_second_factor(db: 
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn sms_reset_with_an_admin_supplied_phone_is_refused_for_an_account_with_no_second_factor(db: PgPool) {
+async fn sms_reset_with_an_admin_supplied_phone_is_refused_for_a_set_account(db: PgPool) {
     let app = common::app(db.clone());
     let (admin, _) = staff_token(&db, Role::StaffAdmin).await;
     let target = plain_staff(&db, "consultant", None).await;

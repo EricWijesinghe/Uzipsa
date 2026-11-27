@@ -1,26 +1,24 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Saved console payment cards lock: a save or clear is refused until the owner unlocks the card with a TOTP,
+//! Saved console payment cards lock: a save or clear is refused until the owner unlocks the card with a password step-up,
 //! the unlock lasts a few minutes, and every step is audited. Needs DATABASE_URL (sqlx::test).
 
 mod common;
 
-use api::{crypto, totp};
+use api::crypto;
 use axum::{Router, http::StatusCode};
-use chrono::Utc;
 use common::{staff_token, test_config};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const TOTP_SEED: &[u8] = b"12345678901234567890";
 const SECRET: &str = "test_sk_lockfake0000000001";
 const CARD: &str = "/v1/admin/setup/tosspayments";
 /// Shaped like a Toss security key (64 hex characters) and obviously not a real one.
 const SECURITY_KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
-/// Owner with an enrolled, confirmed TOTP. Returns the access token and the staff id.
+/// The owner. Returns the access token and the staff id.
 async fn enrolled_owner(db: &PgPool) -> (String, Uuid) {
     let (token, id) = staff_token(db, api::auth::Role::StaffAdmin).await;
     enrol(db, id, true).await;
@@ -28,23 +26,12 @@ async fn enrolled_owner(db: &PgPool) -> (String, Uuid) {
 }
 
 async fn enrol(db: &PgPool, id: Uuid, owner: bool) {
-    let enc = crypto::encrypt(&test_config().data_key, crypto::aad::STAFF_TOTP, &totp::encode_secret(TOTP_SEED));
-    sqlx::query("UPDATE staff SET totp_secret = $2, totp_enabled_at = now(), recovery_confirmed_at = now(), is_owner = $3 WHERE id = $1")
+    sqlx::query("UPDATE staff SET is_owner = $2 WHERE id = $1")
         .bind(id)
-        .bind(enc)
         .bind(owner)
         .execute(db)
         .await
-        .expect("enrol totp");
-}
-
-fn code_now() -> String {
-    format!("{:06}", totp::code_at(TOTP_SEED, (Utc::now().timestamp() / totp::STEP_SECS) as u64))
-}
-
-/// The previous step's code: a first save spends its code, so the unlock that follows uses the current step.
-fn prev_code() -> String {
-    format!("{:06}", totp::code_at(TOTP_SEED, (Utc::now().timestamp() / totp::STEP_SECS - 1) as u64))
+        .expect("owner flag");
 }
 
 fn toss_card(all: &Value) -> Value {
@@ -63,7 +50,7 @@ fn keys(secret: &str) -> Value {
 
 /// Saves the card once (a first save of an empty section is never locked out).
 async fn save(app: &Router, token: &str, secret: &str) {
-    let (st, body) = common::call_owner(app, "PUT", CARD, token, Some(prev_code().as_str()), keys(secret)).await;
+    let (st, body) = common::call_owner(app, "PUT", CARD, token, Some(common::stepup_of(token).as_str()), keys(secret)).await;
     assert_eq!(st, StatusCode::OK, "first save: {body}");
 }
 
@@ -88,7 +75,7 @@ async fn save_is_refused_while_locked_and_the_stored_value_is_kept(db: PgPool) {
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
     let (st, body) = common::call_owner(&app, "DELETE", CARD, &token, None, Value::Null).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
@@ -106,15 +93,15 @@ async fn save_is_refused_while_locked_and_the_stored_value_is_kept(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn unlock_needs_a_valid_owner_code(db: PgPool) {
+async fn unlock_needs_a_valid_owner_step_up(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
 
     let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/unlock", &token, None, Value::Null).await;
-    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_required")), "{body}");
+    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{body}");
     let (st, body) = unlock(&app, &token, "000000").await;
-    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("totp_invalid")), "{body}");
+    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{body}");
     assert_eq!(actions(&db).await.last().map(String::as_str), Some("setup.unlock_failed"));
 }
 
@@ -124,13 +111,13 @@ async fn owner_unlock_lets_one_save_through_then_relocks(db: PgPool) {
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
 
-    let (st, body) = unlock(&app, &token, &code_now()).await;
+    let (st, body) = unlock(&app, &token, &common::stepup_of(&token)).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert!(body["unlocked_until"].is_string(), "{body}");
 
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), keys("test_sk_another0000000001")).await;
     assert_eq!(st, StatusCode::OK, "unlocked save: {body}");
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_third00000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), keys("test_sk_third00000000001")).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
         (StatusCode::CONFLICT, Some("card_locked")),
@@ -147,7 +134,7 @@ async fn consultant_cannot_unlock(db: PgPool) {
     enrol(&db, cid, false).await;
 
     // The Admin extractor refuses consultants before the handler, so nothing is audited for them.
-    let (st, body) = unlock(&app, &consultant, &code_now()).await;
+    let (st, body) = unlock(&app, &consultant, &common::stepup_of(&consultant)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &owner, None, Value::Null).await;
     assert_eq!(toss_card(&all)["locked"], true, "a refused consultant opens no window");
@@ -161,22 +148,22 @@ async fn admin_who_is_not_owner_cannot_unlock(db: PgPool) {
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = unlock(&app, &admin, &code_now()).await;
+    let (st, body) = unlock(&app, &admin, &common::stepup_of(&admin)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_used_code_cannot_unlock_twice(db: PgPool) {
+async fn one_step_up_unlocks_again_within_its_minutes(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
-    let code = code_now();
+    let code = common::stepup_of(&token);
 
     assert_eq!(unlock(&app, &token, &code).await.0, StatusCode::OK);
     let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK);
     let (st, body) = unlock(&app, &token, &code).await;
-    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("totp_reused")), "{body}");
+    assert_eq!(st, StatusCode::OK, "one step-up covers a run of owner actions: {body}");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -184,13 +171,13 @@ async fn the_card_relocks_once_the_window_has_passed(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
-    assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &token, &common::stepup_of(&token)).await.0, StatusCode::OK);
 
     sqlx::query("UPDATE integration_settings SET unlocked_until = now() - interval '1 second' WHERE section = 'tosspayments'")
         .execute(&db)
         .await
         .expect("expire window");
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
 }
 
@@ -201,9 +188,9 @@ async fn unlock_of_an_unsaved_card_is_refused(db: PgPool) {
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = unlock(&app, &admin, &code_now()).await;
+    let (st, body) = unlock(&app, &admin, &common::stepup_of(&admin)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "non-owner is refused before the card state: {body}");
-    let (st, body) = unlock(&app, &token, &code_now()).await;
+    let (st, body) = unlock(&app, &token, &common::stepup_of(&token)).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("nothing_saved")), "{body}");
 }
 
@@ -215,7 +202,15 @@ async fn toss_change_inside_the_window_needs_no_second_code(db: PgPool) {
     // A manual first save needs no code; spending one here would make the unlock below a reused step.
     let (st, body) = common::call_owner(&app, "PUT", "/v1/admin/setup/payout", &token, None, json!({ "mode": "manual" })).await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/payout/unlock", &token, Some(&code_now()), Value::Null).await;
+    let (st, body) = common::call_owner(
+        &app,
+        "POST",
+        "/v1/admin/setup/payout/unlock",
+        &token,
+        Some(&common::stepup_of(&token)),
+        Value::Null,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK, "{body}");
 
     // No code header inside the window: the request reaches the value checks. A key that was never
@@ -241,11 +236,11 @@ async fn other_admins_cannot_change_or_clear_an_open_card(db: PgPool) {
     let app = common::app(db.clone());
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &owner, &common::stepup_of(&owner)).await.0, StatusCode::OK);
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(&common::stepup_of(&admin)), keys("test_sk_another0000000001")).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     let (st, body) = common::call_owner(&app, "DELETE", CARD, &admin, None, Value::Null).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
@@ -261,13 +256,13 @@ async fn clearing_keeps_the_card_locked(db: PgPool) {
     let app = common::app(db.clone());
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &owner, &common::stepup_of(&owner)).await.0, StatusCode::OK);
     let (st, body) = common::call_owner(&app, "DELETE", CARD, &owner, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     let (admin, aid) = staff_token(&db, api::auth::Role::StaffAdmin).await;
     enrol(&db, aid, false).await;
 
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(prev_code().as_str()), keys("test_sk_another0000000001")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(&common::stepup_of(&admin)), keys("test_sk_another0000000001")).await;
     assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("card_locked")), "{body}");
     let (_, all) = common::call_owner(&app, "GET", "/v1/admin/setup", &admin, None, Value::Null).await;
     assert_eq!(toss_card(&all)["locked"], true);
@@ -277,7 +272,7 @@ async fn clearing_keeps_the_card_locked(db: PgPool) {
 async fn a_malformed_secret_key_is_refused_before_anything_is_saved(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), keys("abc1")).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), keys("abc1")).await;
     assert_eq!(
         (st, body["error"]["code"].as_str()),
         (StatusCode::BAD_REQUEST, Some("invalid_secret_key")),
@@ -291,8 +286,8 @@ async fn audit_trail_records_save_unlock_failure_unlock_and_lock(db: PgPool) {
     let app = common::app(db.clone());
     let (token, _) = enrolled_owner(&db).await;
     save(&app, &token, SECRET).await;
-    assert_eq!(unlock(&app, &token, "000000").await.0, StatusCode::BAD_REQUEST);
-    assert_eq!(unlock(&app, &token, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &token, "000000").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(unlock(&app, &token, &common::stepup_of(&token)).await.0, StatusCode::OK);
     let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK);
 
@@ -306,9 +301,13 @@ async fn secrets_never_come_back_in_any_response(db: PgPool) {
     let mut bodies = Vec::new();
     let all_keys = json!({ "client_key": "test_ck_lockfake0000000001", "secret_key": SECRET,
                            "billing_client_key": "test_ck_lockbilling000001", "billing_secret_key": BILLING_SECRET, "security_key": SECURITY_KEY });
-    bodies.push(common::call_owner(&app, "PUT", CARD, &token, Some(prev_code().as_str()), all_keys).await.1);
+    bodies.push(
+        common::call_owner(&app, "PUT", CARD, &token, Some(&common::stepup_of(&token)), all_keys)
+            .await
+            .1,
+    );
     bodies.push(common::call_owner(&app, "GET", "/v1/admin/setup", &token, None, Value::Null).await.1);
-    bodies.push(unlock(&app, &token, &code_now()).await.1);
+    bodies.push(unlock(&app, &token, &common::stepup_of(&token)).await.1);
     bodies.push(
         common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null)
             .await
@@ -331,8 +330,8 @@ async fn a_payment_card_with_open_payments_cannot_be_cleared(db: PgPool) {
     let app = common::app(db.clone());
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
-    let c = common::customer(&app, &db, "010-7100-0900").await; // with a card saved on Toss
+    assert_eq!(unlock(&app, &owner, &common::stepup_of(&owner)).await.0, StatusCode::OK);
+    let c = common::customer(&app, &db, "010-7100-0900").await; // with a saved PortOne card
     let open: Uuid = sqlx::query_scalar(
         "INSERT INTO checkouts (user_id, kind, method, amount, status, expires_at, gateway)
          VALUES ($1, 'booking', 'card', 9000, 'pending', now() + interval '1 hour', 'tosspayments') RETURNING id",
@@ -381,7 +380,7 @@ async fn a_payment_card_with_late_payable_checkouts_or_refundable_payments_canno
     let app = common::app(db.clone());
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &owner, &common::stepup_of(&owner)).await.0, StatusCode::OK);
     let c = common::customer(&app, &db, "010-7100-0901").await;
     sqlx::query("UPDATE payment_methods SET deleted_at = now()")
         .execute(&db)
@@ -450,7 +449,7 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
     let app = common::app(db.clone());
     let (owner, _) = enrolled_owner(&db).await;
     save(&app, &owner, SECRET).await;
-    assert_eq!(unlock(&app, &owner, &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock(&app, &owner, &common::stepup_of(&owner)).await.0, StatusCode::OK);
     let c = common::customer(&app, &db, "010-7100-0903").await;
     sqlx::query("UPDATE payment_methods SET deleted_at = now()")
         .execute(&db)
@@ -516,7 +515,7 @@ async fn demo_payments_do_not_block_and_an_open_subscription_charge_does(db: PgP
 async fn first_toss_save_is_owner_only(db: PgPool) {
     let app = common::app(db.clone());
     let (admin, _) = staff_token(&db, api::auth::Role::StaffAdmin).await;
-    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(&code_now()), keys(SECRET)).await;
+    let (st, body) = common::call_owner(&app, "PUT", CARD, &admin, Some(&common::stepup_of(&admin)), keys(SECRET)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "a non-owner admin cannot point checkout at a merchant: {body}");
 }
 
@@ -530,7 +529,7 @@ async fn owner_connection_test_runs_while_the_card_is_unlocked(db: PgPool) {
     });
     let (st, body) = common::call_owner(&app, "PUT", "/v1/admin/setup/backup", &token, None, backup).await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    assert_eq!(unlock_section(&app, &token, "backup", &code_now()).await.0, StatusCode::OK);
+    assert_eq!(unlock_section(&app, &token, "backup", &common::stepup_of(&token)).await.0, StatusCode::OK);
     let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/backup/test", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(body["code"], "unreachable");
@@ -558,7 +557,7 @@ async fn connection_test_runs_on_a_locked_card_with_the_saved_values_only(db: Pg
     assert_eq!(st, StatusCode::OK, "{body}");
     let before = backup_row(&db).await;
 
-    // No body, no unlock, no owner code: the test probes with what is saved.
+    // No body, no unlock, no step-up: the test probes with what is saved.
     let (st, body) = common::call_owner(&app, "POST", "/v1/admin/setup/backup/test", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(body["code"], "unreachable");
@@ -629,7 +628,8 @@ async fn a_failed_payout_test_keeps_the_saved_pass_and_the_toss_settings(db: PgP
     let app = app_with_toss(&db, &toss_stub(StatusCode::INTERNAL_SERVER_ERROR).await);
     let (token, owner) = enrolled_owner(&db).await;
     let key = test_config().data_key;
-    let pass = json!({ "ok": true, "code": "sandbox_connected", "key_fp": api::integrations::key_fingerprint(&key, TOSS_TEST_SECRET), "at": Utc::now() });
+    let pass =
+        json!({ "ok": true, "code": "sandbox_connected", "key_fp": api::integrations::key_fingerprint(&key, TOSS_TEST_SECRET), "at": chrono::Utc::now() });
     saved_toss_card(&db, owner, Some(&pass)).await;
 
     // The Toss stub answers 500: the check fails.

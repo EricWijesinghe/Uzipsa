@@ -152,7 +152,7 @@ flowchart TD
 - 지급 상태는 `요청됨 → 발송됨 → 지급 완료` 또는 `실패` 예요. **지급 완료는 되돌릴 수 없어요** ([backend/crates/api/src/payout.rs](../backend/crates/api/src/payout.rs)).
 - 지급 방식은 `수동` (사장님이 은행에서 직접 보내고 콘솔에서 확인) 또는 `토스` 예요. 방식은 콘솔 **설정 > 파트너 지급** 에 있어요 ([docs/DEPLOY.md](DEPLOY.md) §7).
 - 콘솔 **정산** 화면의 버튼: **이체 완료로 표시** (수동 방식의 지급 완료), **토스로 지급 요청**, **상태 확인** (토스 쪽 상태를 다시 물어봐요), **다시 시도**, **실패로 표시** (사유 입력).
-- 버튼은 최근 인증 코드 확인(TOTP) 뒤에만 눌려요 ([backend/crates/api/src/routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs) `act`).
+- 버튼은 최근 비밀번호 재인증(step-up) 뒤에만 눌려요 ([backend/crates/api/src/routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs) `act`).
 
 **먼저 확인**
 1. 해당 건이 `발송됨` 이면 **재시도 누르지 마세요.** 토스에 이미 송금이 됐을 수 있어요. **동기화** 를 먼저 누르세요.
@@ -256,7 +256,7 @@ sudo docker system df                         # 이미지와 볼륨 요약
 1. 콘솔 **내 계정 > 모든 기기에서 로그아웃** 을 눌러요 (사장님 세션 전부 끊어요). 직원 비밀번호도 **직원** 화면에서 재설정하세요.
 2. 새 키가 필요한 것을 정리하세요. 아래 표를 보세요.
 3. 연동 키(결제, 문자, 푸시, 소셜 로그인, 토스 보안 키, 외부 백업 S3)는 각 서비스 화면에서 **새로 발급**하고, 콘솔 **설정** 에 다시 넣고 [연결 확인] 을 누르세요 (토스페이먼츠는 [API 키 확인]). 옛 키는 서비스 화면에서 폐기하세요.
-4. 서버 승인 코드가 새어 나갔을 수 있으면: `sudo dahae owner-reset` 으로 지우고 `sudo dahae host-approval enroll <사장님 계정 번호>` 로 다시 만드세요. 인증 앱에 새 키를 넣어요.
+4. 사장님 비밀번호가 새어 나갔을 수 있으면: `sudo dahae owner-reset` 으로 일회용 초기화 코드를 받고, 그 코드와 새 비밀번호로 `POST /v1/auth/staff/owner-reset` 을 호출해요. 모든 기기에서 로그아웃돼요.
 5. 바뀐 뒤에는 `sudo dahae keys-backup` 으로 새 사본을 만들고, 옛 사본은 안전하게 버리세요 (확인 문구도 다시 입력해요).
 6. 콘솔 **활동 기록** (감사 기록) 에서 최근 로그인과 설정 변경을 보고, 모르는 항목을 개발자에게 보내세요.
 
@@ -382,7 +382,7 @@ Open the console **시스템 상태** (system status) and note red items. On the
 
 <a id="11-data-deletion-request"></a>
 ## 11. Data deletion request
-**Steps:** confirm identity by the registered phone; console 탈퇴·개인정보 요청 → look up by phone → export (JSON or CSV) if requested (needs a TOTP step-up within five minutes) → delete (admin only; step-up; type the phone number back). Results are logged without personal details.
+**Steps:** confirm identity by the registered phone; console 탈퇴·개인정보 요청 → look up by phone → export (JSON or CSV) if requested (needs a password step-up within five minutes) → delete (admin only; step-up; type the phone number back). Results are logged without personal details.
 **Kept by law:** money and audit records. Open bookings keep personal fields until they close. Partner (pro) deletion and export are not in the console; send those to the developer ([docs/privacy-retention.md](privacy-retention.md)).
 **Call the developer** for partner requests, or when a card key cannot be deleted at the provider (`billing_key_delete_failed`) and a retry fails.
 

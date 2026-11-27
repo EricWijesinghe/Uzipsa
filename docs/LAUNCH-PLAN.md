@@ -105,11 +105,11 @@ DODA 는 빌드, 서명, 배포 같은 기술 작업을 하지 않아요. 아래
 | Google Play Console (조직) | 조직 가입, 개발자 Google 계정을 관리자로 초대 | 같은 이유 |
 | AWS 계정 | 계정 개설 (결제 수단 등록), 배포용 IAM 사용자 1명 (정책만, MFA) | 서버 비용과 데이터가 DODA 명의에 있어요 |
 | 도메인 | 고객 주소로 쓸 도메인 정하기 | 고객이 들어갈 주소예요. 등록은 개발자의 Cloudflare 계정으로 해요 |
-| 결제 (PortOne, PG, 토스 지급대행) 계약 | 계약. PortOne·토스 카드는 **사장님(소유자) 계정만** 처음 저장·잠금 해제할 수 있어요 (인증 앱 코드). 개발자는 통화로 안내해요 | 정산 명의는 DODA 예요 |
+| 결제 (PortOne, PG, 토스 지급대행) 계약 | 계약. PortOne·토스 카드는 **사장님(소유자) 계정만** 처음 저장·잠금 해제할 수 있어요 (사장님 비밀번호 확인). 개발자는 통화로 안내해요 | 정산 명의는 DODA 예요 |
 | 문자 (Solapi) 발신번호와 계정 | 계정과 발신번호 등록, 키 입력 | 발신번호는 사업자 명의가 필요해요 |
 | 카카오 비즈니스 채널 (알림톡), 카카오·네이버·구글 개발자 앱 | 등록, 키 발급 권한 | 사업자 명의 등록이 필요한 곳이 있어요 |
 | Firebase | 프로젝트 소유, 개발자에게 접근 권한 | 푸시 키 |
-| 사장님 계정 | 콘솔 설정 마법사에서 사장님 계정 만들기, 인증 앱 설정 | 서버 운영 계정 |
+| 사장님 계정 | 콘솔 설정 마법사에서 사장님 계정 만들기 (비밀번호 12자 이상) | 서버 운영 계정 |
 | 심사용 데모 계정 | 심사 제출 직전 콘솔에서 켜기 | 번호와 코드는 DODA 가 정해요 |
 | 라이선스 계약 | 서면 라이선스 계약 서명 ([양식](legal/COMMERCIAL-LICENSE-AGREEMENT.md)) | 서명 전에는 개발자가 빌드·배포하지 않아요 (§7) |
 
@@ -202,7 +202,7 @@ DODA does no build, signing or deployment work. It creates the accounts and cont
 | Google Play Console (organization) | Register, invite the developer's Google account as administrator | Same reason |
 | AWS account | Open it with a payment method; create one deployer IAM user (policy only, MFA) | Server cost and data stay in DODA's name |
 | Domain | Choose the customer-facing domain. Registration is through the developer's Cloudflare account | It is the customer address |
-| Payments (PortOne, PG, Toss payout) contracts | Sign the contracts. Only the **owner account** can make the first save of, or unlock, the PortOne and Toss cards (authenticator code); the developer guides on a call | Settlement is in DODA's name |
+| Payments (PortOne, PG, Toss payout) contracts | Sign the contracts. Only the **owner account** can make the first save of, or unlock, the PortOne and Toss cards (owner password check); the developer guides on a call | Settlement is in DODA's name |
 | Solapi SMS account and sender number | Register the account and sender number; enter keys | Sender numbers need a business registration |
 | Kakao business channel, Kakao, Naver and Google developer apps | Register; issue keys | Some need business registration |
 | Firebase | Own the project; grant the developer access | Push keys |

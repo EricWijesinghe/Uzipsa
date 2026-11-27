@@ -2,26 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Former service domains over the real router and a migrated database: the move is recorded once at start,
-//! Caddy's certificate question answers for aliases only, retiring needs the owner code, CORS lists the aliases,
+//! Caddy's certificate question answers for aliases only, retiring needs the owner step-up, CORS lists the aliases,
 //! and the checklist ticks stick. Needs DATABASE_URL (sqlx::test).
 
 mod common;
 
-use api::{auth::Role, crypto, domains, routes, totp};
+use api::{auth::Role, domains, routes};
 use axum::{
     Router,
     body::Body,
     extract::ConnectInfo,
     http::{Request, StatusCode, header},
 };
-use chrono::Utc;
 use common::{call, staff_token, test_config};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
-
-const TOTP_SEED: &[u8] = b"12345678901234567890";
 
 fn app_at(db: PgPool, base: &str) -> (Router, api::config::Config) {
     let mut cfg = test_config();
@@ -35,28 +32,17 @@ async fn ask(app: &Router, host: &str) -> StatusCode {
 
 async fn owner_token(db: &PgPool) -> String {
     let (token, id) = staff_token(db, Role::StaffAdmin).await;
-    let enc = crypto::encrypt(&test_config().data_key, crypto::aad::STAFF_TOTP, &totp::encode_secret(TOTP_SEED));
-    sqlx::query("UPDATE staff SET totp_secret = $2, totp_enabled_at = now(), recovery_confirmed_at = now(), is_owner = true WHERE id = $1")
-        .bind(id)
-        .bind(enc)
-        .execute(db)
-        .await
-        .expect("enrol totp");
+    common::make_owner(db, id).await;
     token
 }
 
-fn code_now() -> String {
-    let step = Utc::now().timestamp().div_euclid(totp::STEP_SECS);
-    format!("{:06}", totp::code_at(TOTP_SEED, step as u64))
-}
-
-async fn retire(app: &Router, token: &str, host: &str, totp: Option<&str>) -> StatusCode {
+async fn retire(app: &Router, token: &str, host: &str, stepup: Option<&str>) -> StatusCode {
     let mut req = Request::builder()
         .method("DELETE")
         .uri(format!("/v1/admin/domains/{host}"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"));
-    if let Some(code) = totp {
-        req = req.header("x-owner-totp", code);
+    if let Some(code) = stepup {
+        req = req.header("x-step-up", code);
     }
     let mut request = req.body(Body::empty()).expect("request");
     request.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40_000))));
@@ -111,7 +97,7 @@ async fn tls_ask_answers_for_aliases_only(db: PgPool) {
     assert_eq!(ask(&app, "sub.old.co.kr").await, StatusCode::NOT_FOUND);
 
     let owner = owner_token(&db).await;
-    assert_eq!(retire(&app, &owner, "old.co.kr", Some(&code_now())).await, StatusCode::OK);
+    assert_eq!(retire(&app, &owner, "old.co.kr", Some(&common::stepup_of(&owner))).await, StatusCode::OK);
     assert_eq!(ask(&app, "old.co.kr").await, StatusCode::NOT_FOUND, "retired");
     assert_eq!(ask(&app, "www.old.co.kr").await, StatusCode::NOT_FOUND);
 }
@@ -129,14 +115,18 @@ async fn a_flood_of_asks_is_not_rate_limited(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn retiring_needs_the_owner_code_and_an_alias(db: PgPool) {
+async fn retiring_needs_the_owner_step_up_and_an_alias(db: PgPool) {
     let (app, _) = moved(&db).await;
     let (admin, _) = staff_token(&db, Role::StaffAdmin).await;
     assert_eq!(retire(&app, &admin, "old.co.kr", Some("123456")).await, StatusCode::FORBIDDEN, "not the owner");
     let owner = owner_token(&db).await;
-    assert_eq!(retire(&app, &owner, "old.co.kr", None).await, StatusCode::BAD_REQUEST, "no code");
-    assert_eq!(retire(&app, &owner, "old.co.kr", Some("000000")).await, StatusCode::BAD_REQUEST, "wrong code");
-    let code = code_now();
+    assert_eq!(retire(&app, &owner, "old.co.kr", None).await, StatusCode::FORBIDDEN, "no step-up");
+    assert_eq!(
+        retire(&app, &owner, "old.co.kr", Some("000000")).await,
+        StatusCode::FORBIDDEN,
+        "an old-style code"
+    );
+    let code = common::stepup_of(&owner);
     assert_eq!(
         retire(&app, &owner, "new.co.kr", Some(&code)).await,
         StatusCode::NOT_FOUND,
@@ -145,7 +135,7 @@ async fn retiring_needs_the_owner_code_and_an_alias(db: PgPool) {
     assert_eq!(
         retire(&app, &owner, "OLD.co.kr", Some(&code)).await,
         StatusCode::OK,
-        "the code was not spent on the refusal"
+        "the step-up still works after the refusal"
     );
     let d = domains::load(&db).await.expect("row");
     assert!(d.aliases.is_empty());

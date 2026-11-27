@@ -701,10 +701,7 @@ class TEn extends T {
 
   @override
   String get cgDemoClearBody =>
-      'Removes only the sample data; real records stay. Enter the 6-digit code from your authenticator app.';
-
-  @override
-  String get cgDemoOwnerCode => '6-digit authenticator code';
+      'Removes only the sample data; real records stay. Your password is checked once more first.';
 
   @override
   String get cgDemoLoaded => 'Sample data added';
@@ -718,10 +715,6 @@ class TEn extends T {
 
   @override
   String get cgDemoAlready => 'Sample data is already in place';
-
-  @override
-  String get cgCodeWrong =>
-      'The code is wrong or already used. Enter the current code';
 
   @override
   String get cgTabGroups => 'Service groups';
@@ -3502,7 +3495,7 @@ class TEn extends T {
 
   @override
   String get err_sms_required =>
-      'A staff member without an authenticator app can only reset by a text to their own phone.';
+      'A password reset goes only by text to the staff member\'s own phone, so a number must be on file.';
 
   @override
   String get err_invite_pending =>
@@ -4265,7 +4258,7 @@ class TEn extends T {
 
   @override
   String get srRollbackBody =>
-      'If something breaks after an update, go back to the version before. It backs up first and keeps your data. It does not run while a Toss payout is still waiting for its result. After a rollback, automatic updates leave that version alone until a newer one comes out. Needs your owner code and the server approval code.';
+      'If something breaks after an update, go back to the version before. It backs up first and keeps your data. It does not run while a Toss payout is still waiting for its result. After a rollback, automatic updates leave that version alone until a newer one comes out. Your password is checked once more first.';
 
   @override
   String get srRollbackButton => 'Roll back to the previous version';
@@ -4281,14 +4274,6 @@ class TEn extends T {
   @override
   String get srRollbackDone =>
       'Rolled back to the previous version. Automatic updates keep it until a newer version comes out.';
-
-  @override
-  String get srApprovalCancelled =>
-      'No server approval code was entered, so nothing was rolled back. The held job cancels itself after 10 minutes.';
-
-  @override
-  String get srApprovalNoSummary =>
-      'The server\'s summary was not a rollback, so no approval code was sent. Check the recent jobs below.';
 
   @override
   String get srStillRunning =>
@@ -4857,14 +4842,6 @@ class TEn extends T {
   String get err_owner_exists => 'An owner is already set';
 
   @override
-  String get err_second_factor_required =>
-      'Finish two-step sign-in and saving recovery codes first';
-
-  @override
-  String get err_recovery_unconfirmed =>
-      'Your recovery codes are not confirmed yet. In My account, tap \'I wrote down my recovery codes\' and type one code';
-
-  @override
   String get err_owner_transfer_self =>
       'You cannot hand the owner role to yourself';
 
@@ -4876,10 +4853,8 @@ class TEn extends T {
   String get err_wrong_password => 'The current password is wrong';
 
   @override
-  String get err_mfa_not_enabled => 'Set up two-step sign-in first';
-
-  @override
-  String get err_reset_code_invalid => 'The reset code is wrong or has expired';
+  String get err_reset_code_invalid =>
+      'The reset code is wrong or has expired. Get a new one on the server';
 
   @override
   String get err_sms_failed =>
@@ -4907,16 +4882,6 @@ class TEn extends T {
 
   @override
   String get oaClaimDone => 'You are now the owner';
-
-  @override
-  String get oaTwoFactorHint =>
-      'Finish two-step sign-in and saving your recovery codes before owner actions open up.';
-
-  @override
-  String get oaConfirmCodes => 'I wrote down my recovery codes';
-
-  @override
-  String get oaCodesConfirmed => 'Recovery codes confirmed';
 
   @override
   String get oaAlertPhone => 'Alert phone';
@@ -4964,27 +4929,14 @@ class TEn extends T {
   String get oaSessions => 'Signed-in devices';
 
   @override
-  String get oaRecoveryCodes => 'Make new recovery codes';
-
-  @override
-  String get oaRecoveryBody =>
-      'All old recovery codes stop working. Write the new ones down and keep them somewhere safe.';
-
-  @override
-  String get oaRecoveryShown => 'New recovery codes';
-
-  @override
   String get oaTransfer => 'Hand over the owner role';
 
   @override
   String get oaTransferBody =>
-      'The new owner must also enter a code from their own app. After the handover this account loses owner powers.';
+      'After the handover this account loses owner powers. Your password is checked once more first.';
 
   @override
   String get oaTransferTarget => 'New owner';
-
-  @override
-  String get oaTransferCode => 'New owner\'s 6-digit code';
 
   @override
   String get oaTransferNone => 'No other active admin to hand over to';
@@ -4992,19 +4944,6 @@ class TEn extends T {
   @override
   String get oaTransferDone =>
       'Owner role handed over. This account no longer has owner actions.';
-
-  @override
-  String get oaTotpTitle => 'Enter your code';
-
-  @override
-  String get oaTotpBody =>
-      'Enter the 6-digit code from your authenticator app. Each code works once.';
-
-  @override
-  String get oaTotpLabel => '6-digit code';
-
-  @override
-  String get oaTotpInvalid => 'Enter the 6 digits';
 
   @override
   String get oaContinue => 'Continue';
@@ -5016,33 +4955,29 @@ class TEn extends T {
   String get oaSignInAgain => 'Please sign in again';
 
   @override
-  String get oaRecoveryTypeTitle => 'Confirm you saved the codes';
-
-  @override
-  String get oaRecoveryTypeBody =>
-      'To confirm, type one of the recovery codes you were just shown.';
-
-  @override
-  String get oaRecoveryTypeLabel => 'One recovery code';
-
-  @override
-  String get err_recovery_code_invalid =>
-      'That code does not match the recovery codes you were just shown';
-
-  @override
-  String get err_totp_invalid =>
-      'That code is wrong. Enter the 6-digit code shown in your app';
-
-  @override
-  String get err_totp_required => 'Enter your 6-digit code';
-
-  @override
-  String get err_totp_reused =>
-      'That code was already used. Wait about 30 seconds for the next code';
-
-  @override
   String get err_owner_cannot_deactivate =>
       'The owner account cannot be turned off. Hand the owner role to another admin first';
+
+  @override
+  String get cOwnerResetLink =>
+      'Forgot the password? Reset it with a server code';
+
+  @override
+  String get cOwnerResetTitle => 'Reset the owner password';
+
+  @override
+  String get cOwnerResetBody =>
+      'Run \'dahae owner-reset\' on the server (SSH, Session Manager or the desktop helper) to get a code that works once for one hour. Enter it with a new password. Every device is signed out.';
+
+  @override
+  String get cOwnerResetCode => 'Server code';
+
+  @override
+  String get cOwnerResetSubmit => 'Change password';
+
+  @override
+  String get cOwnerResetDone =>
+      'Password changed. Sign in with the new password.';
 
   @override
   String get pTabJobs => 'Jobs';
@@ -6466,20 +6401,6 @@ class TEn extends T {
   String get cRbRetired => 'Old address retired';
 
   @override
-  String get cRbApprovalTitle => 'Server approval code';
-
-  @override
-  String get cRbApprovalBody =>
-      'Enter the 6 digits of the server approval entry in your authenticator. It is not your owner code.';
-
-  @override
-  String get cRbApprovalNoSummary =>
-      'Could not read the server\'s own job summary, or it names another domain. Do not approve.';
-
-  @override
-  String get cRbApprovalEnter => 'Enter approval code';
-
-  @override
   String get cRbChecklistTitle => 'After the move';
 
   @override
@@ -6645,48 +6566,14 @@ class TEn extends T {
   String get cRbKindDomainSet => 'Domain change';
 
   @override
-  String get cRbKindEnroll => 'Approval code setup';
-
-  @override
-  String get cRbStateAwaiting => 'Waiting for the approval code';
-
-  @override
   String get cRbStateRejected => 'Refused';
-
-  @override
-  String get cRbEnrollTitle => 'Server approval code';
-
-  @override
-  String get cRbEnrollBody =>
-      'Big jobs such as a domain change need this second code, checked by the server itself. Add it to your authenticator once.';
-
-  @override
-  String get cRbEnrollStart => 'Set up';
-
-  @override
-  String get cRbEnrollWaiting => 'The server is making the code';
-
-  @override
-  String get cRbEnrollSecret => 'Setup key';
-
-  @override
-  String get cRbEnrollUri => 'Authenticator link';
-
-  @override
-  String get cRbEnrollDone =>
-      'Once it is in your authenticator you are done. It cannot be shown again after you leave.';
-
-  @override
-  String cRbEnrollFailed(String reason) {
-    return 'Could not set it up: $reason';
-  }
 
   @override
   String get cRbPayoutSwitch => 'Turn on Toss payouts';
 
   @override
   String get cRbPayoutSwitchHint =>
-      'When on, settlements go to partners\' accounts through Toss payouts. Each change needs your owner code.';
+      'When on, settlements go to partners\' accounts through Toss payouts. Each change checks your password once more.';
 
   @override
   String get cRbPayoutOn => 'Toss payouts turned on';
@@ -6703,6 +6590,13 @@ class TEn extends T {
   @override
   String get cRbAppIdsHint =>
       'Leave empty for the built-in app IDs. If you change them, use the same values in the store build, and register the new IDs in Settings > Apple login (bundle IDs) and in the Kakao, Naver and Google consoles (package and bundle IDs, key hash). Otherwise those sign-ins are refused.';
+
+  @override
+  String get cRbDomainLost =>
+      'Could not check the progress. The move goes on on the server.';
+
+  @override
+  String get cRbDomainFollow => 'Check progress again';
 
   @override
   String get rnwTitle => 'Renewal calendar';
@@ -7355,7 +7249,7 @@ class TEn extends T {
   String get cSetupLockedBadge => 'Locked';
 
   @override
-  String get cSetupUnlock => 'Unlock (owner code)';
+  String get cSetupUnlock => 'Unlock (password check)';
 
   @override
   String get cSetupDevMode =>
@@ -7369,27 +7263,6 @@ class TEn extends T {
 
   @override
   String get cSetupModeLive => 'Live';
-
-  @override
-  String get cOwnerCodeTitle => 'Owner authenticator code';
-
-  @override
-  String get cOwnerCodeBody =>
-      'To change this setting, enter the 6-digit code from your authenticator app.';
-
-  @override
-  String get cOwnerCodeField => '6-digit code';
-
-  @override
-  String get cOwnerCodeConfirm => 'Confirm';
-
-  @override
-  String get cOwnerCodeWrong =>
-      'That code is not right. Enter the code your app shows now';
-
-  @override
-  String get cOwnerCodeLocked =>
-      'Too many wrong codes. Try again in a few minutes';
 
   @override
   String get cIntSolapi => 'SMS & KakaoTalk (Solapi)';
@@ -7518,78 +7391,6 @@ class TEn extends T {
   String get cStaffSendCode => 'Send';
 
   @override
-  String get cMfaTitle => 'Two-step sign-in';
-
-  @override
-  String get cMfaCode => '6-digit code from your authenticator app';
-
-  @override
-  String get cMfaRecovery => 'Recovery code';
-
-  @override
-  String get cMfaUseRecovery => 'Use a recovery code instead';
-
-  @override
-  String get cMfaUseCode => 'Use an authenticator code instead';
-
-  @override
-  String get cMfaVerify => 'Verify';
-
-  @override
-  String get cMfaBack => 'Back to sign-in';
-
-  @override
-  String get cMfaEnrolTitle => 'Set up two-step sign-in';
-
-  @override
-  String get cMfaEnrolBody =>
-      'Admins need an authenticator app. Add this key to Google Authenticator, 1Password or similar, then enter the 6-digit code it shows.';
-
-  @override
-  String get cMfaSecret => 'Setup key';
-
-  @override
-  String get cMfaLink => 'Setup link (otpauth)';
-
-  @override
-  String get cMfaCopy => 'Copy';
-
-  @override
-  String get cMfaCopied => 'Copied';
-
-  @override
-  String get cMfaConfirm => 'Confirm and turn on';
-
-  @override
-  String get cMfaCodesTitle => 'Save your recovery codes';
-
-  @override
-  String get cMfaCodesBody =>
-      'If you lose your authenticator, each code signs you in once. They are shown only now.';
-
-  @override
-  String get cMfaDownload => 'Download';
-
-  @override
-  String get cMfaSaveFailed =>
-      'This device cannot save the file here. Copy the codes and keep them safe.';
-
-  @override
-  String get cMfaContinue => 'Continue to the console';
-
-  @override
-  String get cMfaInvalid =>
-      'That code does not match. Check that your phone\'s clock is right, then try again.';
-
-  @override
-  String get cMfaExpired =>
-      'Sign-in expired. Start again from the password step.';
-
-  @override
-  String get cMfaLocked =>
-      'Too many attempts. Wait a few minutes and try again.';
-
-  @override
   String get cStaffReset => 'Reset password';
 
   @override
@@ -7604,11 +7405,11 @@ class TEn extends T {
       'This code works once, for 24 hours. Once the staff member sets a password, they are signed out everywhere.';
 
   @override
-  String get cStepUpTitle => 'Confirm with your authenticator';
+  String get cStepUpTitle => 'Confirm your password';
 
   @override
   String get cStepUpBody =>
-      'This action needs a 6-digit code from your authenticator app. Once confirmed, it stays unlocked for 5 minutes.';
+      'This action needs your password again. Once confirmed, this device stays unlocked for 5 minutes.';
 
   @override
   String get cStepUpConfirm => 'Confirm and continue';
@@ -7617,8 +7418,11 @@ class TEn extends T {
   String get cStepUpCancel => 'Cancel';
 
   @override
-  String get err_stepup_required =>
-      'This action needs a fresh authenticator code. Confirm it, then try again.';
+  String get err_stepup_required => 'Enter your password again to continue.';
+
+  @override
+  String get cStepUpLocked =>
+      'Too many wrong passwords. Try again in about 15 minutes.';
 
   @override
   String get subTitle => 'Regular cleaning';

@@ -4,7 +4,7 @@
 
 > **Before you start**
 >
-> - A console admin account and the authenticator app on your phone (chapter 6).
+> - The email and password of a console admin account (chapter 6).
 > - Your developer's (installer's) contact details.
 > - A way to take screenshots (PC: `Windows key + Shift + S`; phone: power + volume down buttons).
 
@@ -121,45 +121,30 @@ Reading `sudo dahae status` (the server prints Korean; the meaning is on the rig
 
 > **Tip** If you only lost the code and 7 days have not passed, the developer can show the same code again with `sudo dahae setup-code`. Once the owner account exists, the setup code is not used any more.
 
-### The two-step code does not match (**That code does not match. Check that your phone's clock is right, then try again.**)
+### "Too many attempts. Try again later." appears (at sign-in)
 
-1. On your phone, open **Settings > Date & time** and turn on **automatic**. A clock off by even tens of seconds makes codes fail.
-2. Enter the **newest** 6 digits in the authenticator app. Codes change every 30 seconds.
-3. If the app has several Dahae entries, check you are using the one for the account you are signing in to.
-
-### "Too many attempts. Wait a few minutes and try again." appears
-
-- Too many wrong passwords or codes locked the account for a short time. Wait about 15 minutes and try again.
+- Too many wrong passwords locked the account for a short time. Wait about 15 minutes and try again. While it is locked, even the right password is refused.
 - The owner is told through the **Suspicious sign-in activity** alert in **[System status]**. If it was not you, see 29.9.
 
-### "Sign-in expired. Start again from the password step." appears
+### The password window says "The current password is wrong" / "Too many wrong passwords. Try again in about 15 minutes."
 
-This shows if you did not enter the code within 5 minutes of the password. Sign in again from the start.
+1. Type the password you sign in with again. Wrong tries in this window count together with sign-in.
+2. If it locked, wait about 15 minutes and try again.
 
-### "That code was already used. …" appears
+### The owner forgot the password
 
-Each 6-digit code works once. Wait about 30 seconds and enter the new code from the app.
+- **Who:** you (if you can open the server screen), the developer (if you cannot)
+- **Where:** server, console sign-in screen
 
-### I lost my phone (no authenticator app)
+1. On the server screen, run `sudo dahae owner-reset` to get a **reset code that works once, for one hour**.
+2. On the console sign-in screen, click **[Forgot the password? Reset it with a server code]**.
+3. Enter the email, the server code and a new password, then click **[Change password]**.
 
-- **Who:** you (if you have recovery codes), the developer (if you do not)
-- **Where:** sign-in screen, server
+Chapter 6, 6.6 has the steps. Every device is signed out and a locked account is unlocked.
 
-**If you have your recovery codes:**
+### I lost my phone
 
-1. On the sign-in screen, enter your email and password and click **[Sign in]**.
-2. On the code screen, click **[Use a recovery code instead]**.
-3. Enter **one unused code** from the 10 recovery codes you wrote down. Each recovery code works once.
-4. Once signed in, go straight to **[My account]** → **[Make new recovery codes]**, and write the new codes on paper (chapter 8). The old codes stop working.
-5. How to register the authenticator app on a new phone is **to be confirmed**. Do it together with your developer.
-
-**If you have no recovery codes either:**
-
-1. Contact your developer.
-2. The developer makes a **one-hour reset code** on the server. With this code and your password you can set up two-step sign-in again.
-3. The console has no screen to enter the reset code yet, so the developer has to help (**to be confirmed**).
-
-> **Warning** Without the owner's authenticator app you cannot use owner functions such as unlocking payment cards or updating the server. Always keep your recovery codes on paper in a safe place (chapter 32).
+Signing in does not need a phone. But if the lost phone was signed in to the console, sign in on another device and go straight to **[My account]** → **[Sign out everywhere]** and **[Change password]** (chapter 8). If the alert phone number changed, set the new number in **[My account]**.
 
 ### A staff member forgot their password
 
@@ -169,8 +154,10 @@ Each 6-digit code works once. Wait about 30 seconds and enter the new code from 
 1. Click **[Staff]** in the left menu.
 2. On that staff member's row, click **[Reset password]**.
 3. Continue in the confirmation window. The staff member is signed out everywhere.
-4. Under **How to send the code**, choose **Send by text** or **Hand over (copy)**.
+4. The code goes by text to the staff member's phone, so a number must be on file. (For an admin account the owner does it, and the password is asked once more.)
 5. The staff member sets a new password with the code **within 24 hours**. The code works once.
+
+> **Note** A password reset code is never shown on screen: a code the admin saw would be that staff member's password. For a staff member with no phone on file, **A password reset goes only by text to the staff member's own phone, …** appears.
 
 Chapter 20 has the details.
 
@@ -188,18 +175,12 @@ A **Consultant** account does not see **[Setup]**, **[Staff]**, **[Finance]**, *
 - **Where:** console **[Setup]**
 
 1. Sign in with the owner account.
-2. Click **[Unlock (owner code)]** on that card.
-3. Enter the 6 digits from the authenticator app.
+2. Click **[Unlock (password check)]** on that card.
+3. In the password window, type the owner password and click **[Confirm and continue]**.
 4. When the card shows **Locks in ○ min**, make your change and click **[Save]** within 5 minutes.
 5. When you are done, click **[Lock now]**.
 
 If you see **Only the owner can unlock**, this account is not the owner. Chapter 9 has the details.
-
-### "That code is not right. Enter the code your app shows now" / "Too many wrong codes. …"
-
-1. Set your phone's time to **automatic**.
-2. Enter the code the app shows now.
-3. If too many wrong codes locked it, wait a few minutes and try again.
 
 ### "The key was rejected. Check the value you copied"
 
@@ -287,7 +268,7 @@ Some cards, such as the social sign-in cards, cannot be tested from the server. 
 2. If it is **Sent**, **do not click [Retry].** The money may already be with the bank. Click **[Check status]** first.
 3. With **Manual transfer**: if you sent it from the bank, click **[Mark as transferred]**; if not, click **[Mark as failed]** and write the reason.
 4. With **Toss payouts**, if the result is unknown: only after you checked yourself in the Toss dashboard that nothing was sent, click **[Confirm it was not sent]** → tick **I checked the Toss dashboard myself** → **[Mark as not sent]**. After that you can **[Retry]**.
-5. If a payout button asks for your authenticator code, enter the 6 digits.
+5. If a payout button asks for your password, enter it.
 
 > **Warning** If you click **[Mark as not sent]** when you are not sure, the same money may go out twice. If you are not sure, ask your developer first.
 
@@ -346,7 +327,7 @@ Follow 27.2 and "If something goes wrong" in chapter 27.
 - **Where:** console **[System status]** → **Server update** → **Recovery**
 
 1. Take a screenshot of what looks wrong and of **Recent server jobs** in **[System status]**.
-2. Click **[Roll back to the previous version]** under **Recovery** and follow chapter 26 (Recovery: roll back to the previous version). You need your owner code and the server approval code. Data is not deleted.
+2. Click **[Roll back to the previous version]** under **Recovery** and follow chapter 26 (Recovery: roll back to the previous version). It asks for the owner password once more. Data is not deleted.
 3. Send the screenshots and what looked wrong to your developer.
 4. After the rollback, the Monday automatic update keeps the version you went back to until a newer version comes out. Do not press **[Update now]** until your developer says the fixed version is out: it would put back the version you left.
 
@@ -369,7 +350,7 @@ A server cannot report that it is down by itself. Connect an **uptime heartbeat*
 
 **What you do straight away (in this order):**
 
-1. **[My account]** → **[Sign out everywhere]**. Enter your authenticator code.
+1. **[My account]** → **[Sign out everywhere]**. Enter your password if asked.
 2. **[My account]** → **[Change password]** to change your password.
 3. In **[Staff]**, do **[Reset password]** for each staff member. **[Deactivate]** anyone who has left.
 4. For every key that may have leaked (payments, SMS, push, social sign-in, Toss security key, offsite backup), **issue a new key** on that company's site and **revoke** the old one there.
@@ -396,7 +377,7 @@ Sending these makes the fix faster.
 5. For payment problems: the payment number, amount and time
 6. What you already tried (for example "I clicked Check connection and it said the key was rejected")
 
-> **Warning** Never write passwords, keys or recovery codes in a chat or an email body (chapter 32).
+> **Warning** Never write passwords, keys or reset codes in a chat or an email body (chapter 32).
 
 ---
 

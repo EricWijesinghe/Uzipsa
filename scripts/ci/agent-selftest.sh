@@ -295,174 +295,80 @@ printf 'v2.2.0\n' > "$VH"                   # recorded by a manual update, not b
 nt "tag installed outside update-tag holds" tag_newer v2.1.5
 rm -f "$VH"
 
-# ---- server approval (TOTP): update-tag and rollback wait in one slot; a code for that job runs it once ----
-SECRET=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ # the RFC 6238 test key ("12345678901234567890")
+# ---- owner jobs run at once: the API checked the owner (password step-up); no server approval code ----
 TOK1=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa TOK2=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 TOK3=cccccccccccccccccccccccccccccccc TOK4=dddddddddddddddddddddddddddddddd
 TOK5=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-ap() { printf 'code=%s\n' "$2" > "$DAHAE_JOBS/inbox/$1.approve"; intake_all; } # ap 번호 코드 : 승인 파일을 넣고 실행기를 한 번 돌려요
-t  "totp RFC 6238 at T=59"          eq "$(totp_at "$SECRET" 59)" 287082
-t  "totp RFC 6238 at T=1111111109"  eq "$(totp_at "$SECRET" 1111111109)" 081804
-t  "totp RFC 6238 at T=1234567890"  eq "$(totp_at "$SECRET" 1234567890)" 005924
-nt "totp key never given as an argument" grep -q 'hexkey' "$ROOT/deploy/agent.sh"
+nt "no TOTP code left in the agent"   grep -qiE 'totp|approval\.key' "$ROOT/deploy/agent.sh"
 printf 'DOMAIN=myshop.co.kr\nCHANNEL=stable\nVERSION=stable\n' > "$DAHAE_DIR/.env"
-id=$(uuid7); id=$(uuid7); t  "no approval key: update-tag refused" refuse "$id" "id=$id\nkind=update-tag\narg=v2.1.0\ntoken=$TOK1\n"
-printf '%s\n' "$SECRET" > "$DAHAE_HOST_DIR/approval.key"; chmod 600 "$DAHAE_HOST_DIR/approval.key"
 printf 'v2.0.0\n' > "$DAHAE_HOST_DIR/version-history"
 id=$(uuid7); t  "older version refused"                refuse "$id" "id=$id\nkind=update-tag\narg=v1.9.0\ntoken=$TOK1\n"
 id=$(uuid7); t  "same version refused"                 refuse "$id" "id=$id\nkind=update-tag\narg=v2.0.0\ntoken=$TOK1\n"
 id=$(uuid7); t  "beta suffix refused on stable"        refuse "$id" "id=$id\nkind=update-tag\narg=v2.1.0-beta.1\ntoken=$TOK1\n"
 id=$(uuid7); t  "update-tag without token refused"     refuse "$id" "id=$id\nkind=update-tag\narg=v2.1.0\n"
 id=$(uuid7); t  "rollback without token refused"       refuse "$id" "id=$id\nkind=rollback\n"
+id=$(uuid7); t  "the old enrolment job is refused"     refuse "$id" "id=$id\nkind=host-approval-enroll\narg=0190a6f2-1111-7000-8000-000000000001\ntoken=$TOK5\n"
 printf 'DOMAIN=myshop.co.kr\nCHANNEL=beta\nVERSION=stable\n' > "$DAHAE_DIR/.env"
 t  "beta suffix accepted on beta"  tag_ok v2.1.0-beta.1
 printf 'DOMAIN=myshop.co.kr\nCHANNEL=stable\nVERSION=stable\n' > "$DAHAE_DIR/.env"
 
-# A: the job waits, a wrong code keeps it waiting, the right code runs it once
-id=$(uuid7); before=$(argv_lines)
+# A: update-tag runs the pinned version straight away and records it
+id=$(uuid7)
 submit "$id" "id=$id\nkind=update-tag\narg=v2.1.0\ntoken=$TOK1\n"
-t  "update-tag waits for approval"        eq "$(state "$id")" awaiting_approval
-t  "approval slot holds the job"          grep -qxF "id=$id" "$HOST_DIR/awaiting.job"
-t  "summary is written for the console"   grep -q '"summary":"업데이트: v2.1.0' "$DAHAE_JOBS/public/$TOK1.json"
-t  "nothing ran while waiting"            eq "$(argv_lines)" "$before"
-id2=$(uuid7); submit "$id2" "id=$id2\nkind=rollback\ntoken=$TOK2\n"
-t  "second high-impact job refused while one waits" eq "$(state "$id2")" rejected
-ap "$id" 000000
-t  "wrong code keeps the slot"            test -e "$HOST_DIR/awaiting.job"
-t  "wrong code runs nothing"              eq "$(argv_lines)" "$before"
-good=$(totp_at "$SECRET" "$(date +%s)")
-ap "$(uuid7)" "$good"
-t  "code for a job not in the slot ignored" test -e "$HOST_DIR/awaiting.job"
-ap "$id" "$good"
-t  "right code runs update v2.1.0"        argv_has "update v2.1.0 YES=1"
-t  "approved job ends ok"                 eq "$(state "$id")" ok
-t  "slot is empty after approval"         test ! -e "$HOST_DIR/awaiting.job"
+t  "update-tag runs update v2.1.0"        argv_has "update v2.1.0 YES=1"
+t  "update-tag ends ok"                   eq "$(state "$id")" ok
 t  "version history records v2.1.0"       grep -qx v2.1.0 "$HOST_DIR/version-history"
-nt "downgrade after approval refused"     tag_newer v2.0.0
+nt "downgrade after the update refused"   tag_newer v2.0.0
+t  "nothing is held for approval"         test ! -e "$HOST_DIR/awaiting.job"
 
-# B: the same code is never accepted twice; five wrong codes cancel the job
-printf 'DOMAIN=myshop.co.kr\nCHANNEL=stable\nVERSION=stable\nPREV_API_IMAGE=repo/api@sha256:aa\n' > "$DAHAE_DIR/.env"; printf '1.6.1\n' > "$SB/label.txt"
-id2=$(uuid7); submit "$id2" "id=$id2\nkind=rollback\ntoken=$TOK2\n"
-t  "rollback waits for approval"          eq "$(state "$id2")" awaiting_approval
-t  "rollback summary names the version it goes back to" grep -q '"summary":"이전 버전으로 되돌려요: v1.6.1 ' "$DAHAE_JOBS/public/$TOK2.json"
-# shellcheck disable=SC2016 # literal text on purpose
-printf '$(id)\n' > "$SB/label.txt"
-t  "an odd version label is never shown"  eq "$(prev_version)" '버전 모름'
-rm -f "$SB/label.txt"; printf 'DOMAIN=myshop.co.kr\nCHANNEL=stable\nVERSION=stable\n' > "$DAHAE_DIR/.env"
-before=$(argv_lines)
-ap "$id2" "$good"
-t  "reused code refused"                  eq "$(argv_lines)" "$before"
-t  "reused code keeps the slot"           test -e "$HOST_DIR/awaiting.job"
-s0=$(( $(date +%s) / 30 ))
-for w in 000001 000002 000003 000004; do ap "$id2" "$w"; done
-t  "five wrong codes cancel the job"      eq "$(state "$id2")" cancelled
-t  "cancel burns every code still valid"  test "$(last_step)" -ge $((s0 + 1))
-t  "cancel replaces the public summary"   grep -q '"state":"cancelled"' "$DAHAE_JOBS/public/$TOK2.json"
-t  "cancel empties the slot"              test ! -e "$HOST_DIR/awaiting.job"
-
-# C: an unanswered job expires after its time is up
-id3=$(uuid7); submit "$id3" "id=$id3\nkind=rollback\ntoken=$TOK3\n"
-printf 'expires=1\ntries=0\n' > "$HOST_DIR/awaiting.meta"
-expire_slot
-t  "expired job is cancelled"             eq "$(state "$id3")" cancelled
-t  "expiry empties the slot"              test ! -e "$HOST_DIR/awaiting.job"
-
-# D: a fresh code runs rollback; the fixed argv is the only thing that runs
-printf '0\n' > "$HOST_DIR/approval.last-step"
+# B: rollback runs the fixed argv and shows its result publicly
 id4=$(uuid7); submit "$id4" "id=$id4\nkind=rollback\ntoken=$TOK4\n"
-good=$(totp_at "$SECRET" "$(date +%s)")
-ap "$id4" "$good"
-t  "approved rollback runs rollback"      argv_has "rollback YES=1"
-t  "approved rollback ends ok"            eq "$(state "$id4")" ok
-t  "rollback result shown publicly"      grep -q '"state":"ok"' "$DAHAE_JOBS/public/$TOK4.json"
+t  "rollback runs rollback"               argv_has "rollback YES=1"
+t  "rollback ends ok"                     eq "$(state "$id4")" ok
+t  "rollback result shown publicly"       grep -q '"state":"ok"' "$DAHAE_JOBS/public/$TOK4.json"
 
-# D2: one job per run, approvals first: the approved job runs and a queued job waits for the next run
-printf '0\n' > "$HOST_DIR/approval.last-step"
-idQ=$(uuid7); submit "$idQ" "id=$idQ\nkind=rollback\ntoken=$TOK5\n"
-idR=$(uuid7); printf 'id=%s\nkind=backup-now\n' "$idR" > "$DAHAE_JOBS/inbox/$idR.job"
-ap "$idQ" "$(totp_at "$SECRET" "$(date +%s)")"
-t  "approval runs before a queued job"     eq "$(state "$idQ")" ok
-t  "...and the queued job waits"           test -e "$DAHAE_JOBS/inbox/$idR.job"
+# C: one job per run: the next queued job waits for the next run
+idQ=$(uuid7); idR=$(uuid7)
+printf 'id=%s\nkind=rollback\ntoken=%s\n' "$idQ" "$TOK5" > "$DAHAE_JOBS/inbox/$idQ.job"
+printf 'id=%s\nkind=backup-now\n' "$idR" > "$DAHAE_JOBS/inbox/$idR.job"
 intake_all
-t  "the next run starts the queued job"    eq "$(state "$idR")" ok
+t  "one job ran"                           test "$( { [ "$(state "$idQ")" = ok ] && echo 1; [ "$(state "$idR")" = ok ] && echo 1; } | wc -l | tr -d ' ')" = 1
+intake_all
+t  "the next run starts the other job"     test "$(state "$idQ")" = ok -a "$(state "$idR")" = ok
 
-# E: ten wrong codes within an hour lock approval: the right code is refused, a new high-impact job is refused
-rm -f "$HOST_DIR/approval.fails"
-idE=$(uuid7); submit "$idE" "id=$idE\nkind=rollback\ntoken=$TOK1\n"
-for w in 000011 000012 000013 000014 000015; do ap "$idE" "$w"; done
-idF=$(uuid7); submit "$idF" "id=$idF\nkind=rollback\ntoken=$TOK2\n"
-for w in 000021 000022 000023 000024 000025; do ap "$idF" "$w"; done
-t  "ten wrong codes are recorded"          eq "$(wc -l < "$HOST_DIR/approval.fails" | tr -d ' ')" 10
-t  "ten wrong codes lock approval"         approval_locked
-idG=$(uuid7); t  "new high-impact job refused while locked" refuse "$idG" "id=$idG\nkind=rollback\ntoken=$TOK3\n"
-idH=$(uuid7); printf 'id=%s\nkind=rollback\ntoken=%s\n' "$idH" "$TOK4" > "$DAHAE_JOBS/inbox/$idH.job"
-rm -f "$HOST_DIR/approval.fails"; intake_all
-t  "waiting job held before the lock"      eq "$(state "$idH")" awaiting_approval
-: > "$HOST_DIR/approval.fails"
-for _ in 1 2 3 4 5 6 7 8 9 10; do date +%s >> "$HOST_DIR/approval.fails"; done
-printf '0\n' > "$HOST_DIR/approval.last-step"       # the two cancels above burned the current codes
-good=$(totp_at "$SECRET" $(( $(date +%s) + 30 )))   # the next 30-second step: not used yet
+# D: a job an older agent held for the approval code is cancelled, and stray approval files are cleared
+idH=$(uuid7)
+printf 'id=%s\nkind=rollback\ntoken=%s\n' "$idH" "$TOK3" > "$HOST_DIR/awaiting.job"
+printf 'expires=9999999999\ntries=0\n' > "$HOST_DIR/awaiting.meta"
+printf 'code=123456\n' > "$DAHAE_JOBS/inbox/$idH.approve"
 before=$(argv_lines)
-ap "$idH" "$good"
-t  "right code refused while locked"       eq "$(argv_lines)" "$before"
-t  "waiting job stays while locked"        test -e "$HOST_DIR/awaiting.job"
-: > "$HOST_DIR/approval.fails"
-for _ in 1 2 3 4 5 6 7 8 9 10; do echo $(( $(date +%s) - 7200 )) >> "$HOST_DIR/approval.fails"; done
-nt "old failures do not lock"              approval_locked
-ap "$idH" "$good"
-t  "right code runs once the lock lifts"   eq "$(state "$idH")" ok
+drop_old_slot
+t  "held job is cancelled"                 eq "$(state "$idH")" cancelled
+t  "...and says why"                       grep -q '"step":"서버 승인 단계가 없어져서 취소했어요' "$DAHAE_JOBS/status/$idH.json"
+t  "...and nothing ran"                    eq "$(argv_lines)" "$before"
+t  "the slot is empty"                     test ! -e "$HOST_DIR/awaiting.job" -a ! -e "$HOST_DIR/awaiting.meta"
+t  "the stray approval file is gone"       test ! -e "$DAHAE_JOBS/inbox/$idH.approve"
 
-# F: the enrolment job makes the key once, records the owner, and publishes the address to out/<token>
-rm -f "$HOST_DIR/approval.key" "$HOST_DIR/owner.json"
-STAFF=0190a6f2-1111-7000-8000-000000000001
-idI=$(uuid7); submit "$idI" "id=$idI\nkind=host-approval-enroll\narg=$STAFF\ntoken=$TOK5\n"
-t  "enroll job ends ok"                    eq "$(state "$idI")" ok
-t  "enroll writes a 32-character key"      eq "$(wc -c < "$HOST_DIR/approval.key" | tr -d ' ')" 33
-t  "enroll records the owner"              grep -qF "\"staff_id\":\"$STAFF\"" "$HOST_DIR/owner.json"
-t  "enroll publishes the address"          grep -q 'otpauth://totp/myshop.co.kr:server?secret=' "$DAHAE_JOBS/out/$TOK5"
-t  "the issuer is this server's domain"    grep -q '&issuer=myshop.co.kr&' "$DAHAE_JOBS/out/$TOK5"
-idJ=$(uuid7); submit "$idJ" "id=$idJ\nkind=host-approval-enroll\narg=$STAFF\ntoken=$TOK5\n"
-t  "second enroll fails"                   eq "$(state "$idJ")" failed
-t  "...and the status says why"            grep -q '"step":"이미 서버 승인 코드가 있어요"' "$DAHAE_JOBS/status/$idJ.json"
-id=$(uuid7); t  "enroll without a token refused" refuse "$id" "id=$id\nkind=host-approval-enroll\narg=$STAFF\n"
-id=$(uuid7); t  "enroll with a bad owner id refused" refuse "$id" "id=$id\nkind=host-approval-enroll\narg=not-a-uuid\ntoken=$TOK5\n"
-printf '%s\n' "$SECRET" > "$HOST_DIR/approval.key"
-
-# G: domain-set waits for the server approval code, then runs `dahae domain`; a refusal says why in the step text
-printf '0\n' > "$HOST_DIR/approval.last-step"; rm -f "$HOST_DIR/approval.fails"
-idK=$(uuid7); before=$(argv_lines)
+# G: domain-set runs `dahae domain` at once; a refusal says why in the step text
+idK=$(uuid7)
 submit "$idK" "id=$idK\nkind=domain-set\narg=new.co.kr\ntoken=$TOK2\n"
-t  "domain-set waits for approval"         eq "$(state "$idK")" awaiting_approval
-t  "domain-set summary names the domain"   grep -q '"summary":"도메인을 new.co.kr 로 바꿔요' "$DAHAE_JOBS/public/$TOK2.json"
-t  "nothing ran before approval"           eq "$(argv_lines)" "$before"
-idL=$(uuid7); submit "$idL" "id=$idL\nkind=domain-set\narg=other.co.kr\ntoken=$TOK3\n"
-t  "a second move is refused while one waits" eq "$(state "$idL")" rejected
-t  "...and the status says why"            grep -q '"step":"다른 작업이 서버 승인을 기다리고 있어요"' "$DAHAE_JOBS/status/$idL.json"
-t  "...and so does the step log"           grep -q '다른 작업이 서버 승인을 기다리고' "$DAHAE_JOBS/status/$idL.log"
-ap "$idK" "$(totp_at "$SECRET" "$(date +%s)")"
-t  "approved move runs dahae domain"       argv_has "domain new.co.kr YES=1"
-t  "approved move ends ok"                 eq "$(state "$idK")" ok
+t  "domain-set runs dahae domain"          argv_has "domain new.co.kr YES=1"
+t  "domain-set ends ok"                    eq "$(state "$idK")" ok
 nt "...with no reason"                     grep -q '"step"' "$DAHAE_JOBS/status/$idK.json"
 # a move the CLI reverted (exit 3) or refused says why, in the domain's own words
-printf '0\n' > "$HOST_DIR/approval.last-step"; touch "$SB/rollback-next"
-idN=$(uuid7); submit "$idN" "id=$idN\nkind=domain-set\narg=new.co.kr\ntoken=$TOK2\n"; ap "$idN" "$(totp_at "$SECRET" "$(date +%s)")"
+touch "$SB/rollback-next"
+idN=$(uuid7); submit "$idN" "id=$idN\nkind=domain-set\narg=new.co.kr\ntoken=$TOK2\n"
 t  "reverted move ends rolled_back"        eq "$(state "$idN")" rolled_back
 t  "...and says the new address did not answer" grep -q '"step":"새 주소가 5분 안에 응답하지 않아 예전 도메인으로 되돌렸어요' "$DAHAE_JOBS/status/$idN.json"
 nt "...not the update's wording"           grep -q '이전 버전으로' "$DAHAE_JOBS/status/$idN.log"
-printf '0\n' > "$HOST_DIR/approval.last-step"; touch "$SB/fail-next"
-idO=$(uuid7); submit "$idO" "id=$idO\nkind=domain-set\narg=new.co.kr\ntoken=$TOK2\n"; ap "$idO" "$(totp_at "$SECRET" "$(date +%s)")"
+touch "$SB/fail-next"
+idO=$(uuid7); submit "$idO" "id=$idO\nkind=domain-set\narg=new.co.kr\ntoken=$TOK2\n"
 t  "refused move ends failed"              eq "$(state "$idO")" failed
 t  "...and points at the A record"         grep -q '"step":"도메인을 바꾸지 못했어요: 새 도메인 A 레코드가' "$DAHAE_JOBS/status/$idO.json"
 t  "...and the status is still JSON"       python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$DAHAE_JOBS/status/$idO.json"
 id=$(uuid7); t  "domain-set without a token refused"  refuse "$id" "id=$id\nkind=domain-set\narg=new.co.kr\n"
 id=$(uuid7); t  "domain-set to localhost refused"     refuse "$id" "id=$id\nkind=domain-set\narg=localhost\ntoken=$TOK3\n"
 id=$(uuid7); t  "domain-set with shell chars refused" refuse "$id" "id=$id\nkind=domain-set\narg=a.com;id\ntoken=$TOK3\n"
-mv "$HOST_DIR/approval.key" "$HOST_DIR/approval.key.off"
-idM=$(uuid7); submit "$idM" "id=$idM\nkind=domain-set\narg=new.co.kr\ntoken=$TOK3\n"
-t  "no approval key: domain-set refused"   eq "$(state "$idM")" rejected
-t  "...with the reason in the status"      grep -q '"step":"서버 승인 코드가 없어요' "$DAHAE_JOBS/status/$idM.json"
-t  "...and the status is still JSON"       python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$DAHAE_JOBS/status/$idM.json"
-mv "$HOST_DIR/approval.key.off" "$HOST_DIR/approval.key"
 
 # ---- results written to out/<token>: logs are masked, read-only folders, 10 minutes ----
 cat > "$SB/logs.txt" <<'LOG'
@@ -541,7 +447,7 @@ id=$(uuid7); t  "heartbeat job to loopback refused" refuse "$id" "id=$id\nkind=h
 chmod 777 "$DAHAE_JOBS/out"
 if [ "$(stat -c %a "$DAHAE_JOBS/out")" = 777 ]; then nt "writable out/ refused" dirs_ok; else echo "skip: mode bits cannot be set here"; fi
 chmod 755 "$DAHAE_JOBS/out"
-expire_slot; clear_slot
+clear_slot
 
 # ---- shared fixtures (deploy/testdata/jobs/cases.txt): the same files the installer and the Rust tests read ----
 FIX="$ROOT/deploy/testdata/jobs"
@@ -602,47 +508,43 @@ t  "keys-confirm runs dahae keys-confirm"    argv_has "keys-confirm YES=1"
 t  "keys-confirm queued in the same second, with a token, ends ok" eq "$(state "$id")" ok
 id=$(uuid7); t  "keys-confirm takes no argument"      refuse "$id" "id=$id\nkind=keys-confirm\narg=x\n"
 
-# ---- an .approve FIFO (or one swapped in after the -f check) is rejected without hanging the root agent ----
+# ---- a .job FIFO (or one swapped in after the -f check) is rejected without hanging the root agent ----
 # shellcheck disable=SC2016 # expanded by the inner bash
-approve_bounded() { # approve_bounded 경로 : 진짜 timeout 으로 감싸 승인 파일 하나를 받아요 (멈추면 124)
-  DAHAE_SELFTEST=1 "$REAL_TIMEOUT" 20 bash -c '. "$1"; approve_one "$2"' _ "$ROOT/deploy/agent.sh" "$1" </dev/null >/dev/null 2>&1
+intake_bounded() { # intake_bounded 경로 : 진짜 timeout 으로 감싸 작업 파일 하나를 받아요 (멈추면 124)
+  DAHAE_SELFTEST=1 "$REAL_TIMEOUT" 20 bash -c '. "$1"; intake_one "$2"' _ "$ROOT/deploy/agent.sh" "$1" </dev/null >/dev/null 2>&1
 }
-id=$(uuid7); mkfifo "$DAHAE_JOBS/inbox/$id.approve"
-approve_bounded "$DAHAE_JOBS/inbox/$id.approve"; rc=$?
-nt "FIFO .approve does not hang"              eq "$rc" 124
-nt "FIFO .approve is not accepted"            eq "$rc" 0
-t  "FIFO .approve is gone from the inbox"     test ! -e "$DAHAE_JOBS/inbox/$id.approve"
-t  "FIFO .approve is not left in work"        test ! -e "$DAHAE_JOBS/work/$id.approve"
-# a fake stat that swaps an inbox .approve for a FIFO between the -f check and the read (the API-side race)
+id=$(uuid7); mkfifo "$DAHAE_JOBS/inbox/$id.job"
+intake_bounded "$DAHAE_JOBS/inbox/$id.job"; rc=$?
+nt "FIFO .job does not hang"                  eq "$rc" 124
+t  "FIFO .job is gone from the inbox"         test ! -e "$DAHAE_JOBS/inbox/$id.job"
+t  "FIFO .job is not left in work"            test ! -e "$DAHAE_JOBS/work/$id.job"
+t  "FIFO .job is rejected"                    eq "$(state "$id")" rejected
+# a fake stat that swaps an inbox .job for a FIFO between the -f check and the read (the API-side race)
 REAL_STAT=$(type -aP stat | head -n1)
 cat > "$SB/bin/stat" <<EOF
 #!/usr/bin/env bash
 for p; do :; done
-case "\$p" in "$DAHAE_JOBS/inbox/"*.approve) rm -f -- "\$p"; mkfifo -- "\$p" ;; esac
+case "\$p" in "$DAHAE_JOBS/inbox/"*.job) rm -f -- "\$p"; mkfifo -- "\$p" ;; esac
 exec "$REAL_STAT" "\$@"
 EOF
 chmod +x "$SB/bin/stat"
-id=$(uuid7); printf 'code=000000\n' > "$DAHAE_JOBS/inbox/$id.approve"
-approve_bounded "$DAHAE_JOBS/inbox/$id.approve"; rc=$?
-rm -f "$SB/bin/stat" "$DAHAE_JOBS/inbox/$id.approve"; hash -r
+id=$(uuid7); printf 'id=%s
+kind=backup-now
+' "$id" > "$DAHAE_JOBS/inbox/$id.job"
+intake_bounded "$DAHAE_JOBS/inbox/$id.job"; rc=$?
+rm -f "$SB/bin/stat" "$DAHAE_JOBS/inbox/$id.job"; hash -r
 nt "swapped-in FIFO does not hang (read from work/)" eq "$rc" 124
 : > "$SB/timeout.log"; printf 'x' > "$SB/small"
 t  "copy_small accepts a small own file"      copy_small "$SB/small" "$SB/small.copy" 10
 t  "copy_small read is time-limited (5s)"     eq "$(cat "$SB/timeout.log")" 5
 
-# ---- a directory named like an .approve or .job is removed and never swallows a later file ----
-id=$(uuid7); mkdir "$DAHAE_JOBS/inbox/$id.approve"
-nt "directory .approve is not accepted"       approve_one "$DAHAE_JOBS/inbox/$id.approve"
-t  "directory .approve is not left in work"   test ! -e "$DAHAE_JOBS/work/$id.approve"
+# ---- a directory named like a .job is removed and never swallows a later file; old .approve leftovers are swept ----
 id=$(uuid7); mkdir "$DAHAE_JOBS/inbox/$id.job"
 intake_one "$DAHAE_JOBS/inbox/$id.job" >/dev/null 2>&1
 t  "directory .job is not left in work"       test ! -e "$DAHAE_JOBS/work/$id.job"
 id=$(uuid7); mkdir "$DAHAE_JOBS/work/$id.approve"      # left by an older agent
-printf 'code=000000\n' > "$DAHAE_JOBS/inbox/$id.approve"
-approve_one "$DAHAE_JOBS/inbox/$id.approve" >/dev/null 2>&1
-t  "later .approve is not moved inside a stale directory" test ! -e "$DAHAE_JOBS/work/$id.approve/$id.approve"
-rm -f "$DAHAE_JOBS/inbox/$id.approve"
-id2=$(uuid7); printf 'code=000000\n' > "$DAHAE_JOBS/work/$id2.approve"
+id2=$(uuid7); printf 'code=000000
+' > "$DAHAE_JOBS/work/$id2.approve"
 sweep_work
 t  "stale work .approve directory swept"      test ! -e "$DAHAE_JOBS/work/$id.approve"
 t  "stale work .approve file swept"           test ! -e "$DAHAE_JOBS/work/$id2.approve"

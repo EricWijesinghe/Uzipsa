@@ -26,7 +26,7 @@ use uuid::Uuid;
 /// Staff member of the given console role ("admin" or "consultant") and a token for it.
 async fn staff_token(pool: &PgPool, email: &str, role: &str) -> String {
     let hash = auth::hash_password("staff-pass-123").expect("hash");
-    let id: Uuid = sqlx::query_scalar("INSERT INTO staff (email, name, password_hash, role, stepup_at) VALUES ($1, '처리 직원', $2, $3, now()) RETURNING id")
+    let id: Uuid = sqlx::query_scalar("INSERT INTO staff (email, name, password_hash, role) VALUES ($1, '처리 직원', $2, $3) RETURNING id")
         .bind(email)
         .bind(hash)
         .bind(role)
@@ -43,6 +43,7 @@ async fn raw_get(app: &axum::Router, uri: &str, token: &str) -> (StatusCode, Str
         .method("GET")
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-step-up", common::stepup_of(token))
         .body(Body::empty())
         .expect("request");
     request.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40_000))));

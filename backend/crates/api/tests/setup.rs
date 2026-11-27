@@ -19,13 +19,13 @@ use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-/// Owner sign-in: password, then the admin's first-time TOTP enrolment (admins must have a second factor).
+/// Owner sign-in with the password.
 async fn owner_token(app: &axum::Router, db: &PgPool) -> String {
     owner_session(app, db).await.0
 }
 
-/// Owner signed in with a confirmed TOTP. Returns the access token and the TOTP secret.
-async fn owner_session(app: &axum::Router, db: &PgPool) -> (String, Vec<u8>) {
+/// Owner signed in. Returns the access token twice: the second is what the step-up helpers take.
+async fn owner_session(app: &axum::Router, _db: &PgPool) -> (String, String) {
     let (st, b) = call(
         app,
         "POST",
@@ -35,48 +35,18 @@ async fn owner_session(app: &axum::Router, db: &PgPool) -> (String, Vec<u8>) {
     )
     .await;
     assert_eq!(st, StatusCode::OK, "{b}");
-    assert_eq!(b["mfa_enrol_required"], json!(true), "{b}");
-    let mfa = b["mfa_token"].as_str().expect("mfa token").to_string();
-    let (st, e) = call(app, "POST", "/v1/auth/staff/mfa/enrol", None, Some(json!({ "mfa_token": mfa }))).await;
-    assert_eq!(st, StatusCode::OK, "{e}");
-    let secret = api::totp::decode_secret(e["secret"].as_str().expect("secret")).expect("base32");
-    let code = format!(
-        "{:06}",
-        api::totp::code_at(&secret, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    );
-    let (st, c) = call(
-        app,
-        "POST",
-        "/v1/auth/staff/mfa/enrol/confirm",
-        None,
-        Some(json!({ "mfa_token": mfa, "code": code })),
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK, "{c}");
-    // Saving or unlocking a card needs a confirmed second factor, i.e. the recovery codes were confirmed too.
-    sqlx::query("UPDATE staff SET recovery_confirmed_at = now() WHERE email = 'owner@test.local'")
-        .execute(db)
-        .await
-        .expect("confirm recovery");
-    (c["access_token"].as_str().expect("token").to_string(), secret)
+    let token = b["access_token"].as_str().expect("token").to_string();
+    (token.clone(), token)
 }
 
-/// The owner's current code, with the last step cleared: a step is single-use, and an earlier request may have spent it.
-async fn owner_code(db: &PgPool, secret: &[u8]) -> String {
-    sqlx::query("UPDATE staff SET totp_last_step = NULL").execute(db).await.expect("reset step");
-    format!(
-        "{:06}",
-        api::totp::code_at(secret, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    )
+/// The owner's step-up token (what entering the password again returns).
+async fn owner_code(_db: &PgPool, token: &str) -> String {
+    common::stepup_of(token)
 }
 
-/// Owner unlock of a saved card. A TOTP step is single-use, so the last step is cleared before each unlock.
-async fn unlock(app: &axum::Router, db: &PgPool, token: &str, secret: &[u8], section: &str) {
-    sqlx::query("UPDATE staff SET totp_last_step = NULL").execute(db).await.expect("reset step");
-    let code = format!(
-        "{:06}",
-        api::totp::code_at(secret, (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64)
-    );
+/// Owner unlock of a saved card, with a step-up.
+async fn unlock(app: &axum::Router, _db: &PgPool, token: &str, _same: &str, section: &str) {
+    let code = common::stepup_of(token);
     let (st, b) = common::call_owner(app, "POST", &format!("/v1/admin/setup/{section}/unlock"), token, Some(&code), Value::Null).await;
     assert_eq!(st, StatusCode::OK, "{b}");
 }
@@ -290,7 +260,7 @@ async fn toss_key_prefix_sets_the_wizard_mode_and_the_key_stays_masked(pool: PgP
     let (token, secret) = owner_session(&app, &pool).await;
     let t = Some(token.as_str());
 
-    // Manual payouts leave Toss off, so no owner code is asked for here.
+    // Manual payouts leave Toss off, so no owner step-up is asked for here.
     let (st, test) = call(
         &app,
         "PUT",
@@ -434,7 +404,7 @@ async fn review_samples_seed_two_bookings_once_and_only_while_active(pool: PgPoo
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn review_account_signs_in_with_the_owner_code_and_no_sms_code_is_echoed(pool: PgPool) {
+async fn review_account_signs_in_through_the_owner_gate_and_no_sms_code_is_echoed(pool: PgPool) {
     ensure_setup_code(&pool, Some("ABCD2345EFGH"), None).await.expect("code");
     let app = common::app(pool.clone());
     create_owner(&app, "ABCD2345EFGH").await;
@@ -456,11 +426,11 @@ async fn review_account_signs_in_with_the_owner_code_and_no_sms_code_is_echoed(p
     .await;
     assert_eq!(st, StatusCode::OK, "{b}");
 
-    let (st, b) = call(&app, "DELETE", "/v1/admin/setup/review", Some(t.as_str()), None).await;
+    let (st, b) = common::call_owner(&app, "DELETE", "/v1/admin/setup/review", &t, None, Value::Null).await;
     assert_eq!(
         (st, &b["error"]["code"]),
-        (StatusCode::BAD_REQUEST, &json!("totp_required")),
-        "switching off needs the owner code too: {b}"
+        (StatusCode::FORBIDDEN, &json!("stepup_required")),
+        "switching off needs the owner step-up too: {b}"
     );
     let code = owner_code(&pool, &secret).await;
     let (st, b) = common::call_owner(&app, "DELETE", "/v1/admin/setup/review", &t, Some(&code), Value::Null).await;
@@ -477,21 +447,21 @@ async fn review_account_signs_in_with_the_owner_code_and_no_sms_code_is_echoed(p
     assert_eq!(st, StatusCode::BAD_REQUEST, "switched off: the fixed code no longer works");
 }
 
-/// PUT /setup/review with a fresh owner code.
-async fn put_review(app: &axum::Router, db: &PgPool, token: &str, secret: &[u8], body: Value) -> (StatusCode, Value) {
+/// PUT /setup/review with a fresh owner step-up.
+async fn put_review(app: &axum::Router, db: &PgPool, token: &str, secret: &str, body: Value) -> (StatusCode, Value) {
     let code = owner_code(db, secret).await;
     common::call_owner(app, "PUT", "/v1/admin/setup/review", token, Some(&code), body).await
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn review_login_needs_the_owner_code_and_refuses_a_phone_someone_already_holds(pool: PgPool) {
+async fn review_login_needs_the_owner_step_up_and_refuses_a_phone_someone_already_holds(pool: PgPool) {
     ensure_setup_code(&pool, Some("ABCD2345EFGH"), None).await.expect("code");
     let app = common::app(pool.clone());
     create_owner(&app, "ABCD2345EFGH").await;
     let (t, secret) = owner_session(&app, &pool).await;
     let free = json!({"phone": "010-9999-0001", "code": "123456"});
-    let (st, b) = call(&app, "PUT", "/v1/admin/setup/review", Some(t.as_str()), Some(free.clone())).await;
-    assert_eq!((st, &b["error"]["code"]), (StatusCode::BAD_REQUEST, &json!("totp_required")), "{b}");
+    let (st, b) = common::call_owner(&app, "PUT", "/v1/admin/setup/review", &t, None, free.clone()).await;
+    assert_eq!((st, &b["error"]["code"]), (StatusCode::FORBIDDEN, &json!("stepup_required")), "{b}");
 
     common::login(&app, "010-5000-0901", "customer").await;
     let (_, pro) = common::verified_pro(&app, &pool, "010-5000-0902").await;

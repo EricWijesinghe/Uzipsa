@@ -127,7 +127,7 @@ flowchart LR
 | 팀원 승인 | 새 팀원은 사장님이 승인하기 전까지 일감과 주소를 볼 수 없어요. 팀장은 승인할 수 없어요. | 사장님 | [`routes/member_approval.rs`](../backend/crates/api/src/routes/member_approval.rs) |
 | 팀원 작업 | 배정받은 일감을 보고 체크인·완료를 해요. | 팀원 | [`routes/member.rs`](../backend/crates/api/src/routes/member.rs) |
 | 직원 초대와 비밀번호 재설정 | 한 번만 쓰는 6자리 문자 코드(24시간, 여러 번 틀리면 무효)로 직원을 초대하고 비밀번호를 재설정해요. | 사장님, 직원 | [`routes/staff_sms.rs`](../backend/crates/api/src/routes/staff_sms.rs) |
-| 직원 2단계 인증 | 직원 로그인 뒤에 TOTP 코드로 2단계 인증을 해요. 일회용 복구 코드도 있어요. | 직원, 사장님 | [`routes/staff_mfa.rs`](../backend/crates/api/src/routes/staff_mfa.rs), [`totp.rs`](../backend/crates/api/src/totp.rs) |
+| 직원 로그인 | 직원은 이메일과 비밀번호로 로그인해요. 2단계 인증은 없어요. | 직원, 사장님 | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs) |
 | 직원 켜기·끄기 | 직원 계정을 활성·비활성으로 바꿔요. | 사장님 | [`routes/admin_content.rs`](../backend/crates/api/src/routes/admin_content.rs) (`staff/{id}/active`) |
 | 파트너 검증 체크리스트 | 신원, 세무 구분, 경력, 비상연락처 4가지를 확인하고 직원 정보를 저장해요. | 사장님 | [`routes/pro_verification.rs`](../backend/crates/api/src/routes/pro_verification.rs) |
 | 사장님 계정 | 소유자 계정 하나가 계정, 직원 권한, 서버 설정 변경을 맡아요. 소유자 이전도 가능해요. | 사장님 | [`owner.rs`](../backend/crates/api/src/owner.rs), [`routes/owner.rs`](../backend/crates/api/src/routes/owner.rs) |
@@ -184,7 +184,7 @@ flowchart LR
 | 위치 정보 동의 | 위치기반서비스 이용약관은 "현재 위치 사용" 전에 따로 받아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`LOCATION`) |
 | 내 정보 내려받기 | 고객이 자기 데이터를 JSON으로 받아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`export`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/export`) |
 | 계정 삭제 | 고객이 계정을 지우면 개인정보를 익명화하고, 세션과 기기와 업로드 파일을 지워요. 종료된 예약 기록은 주소와 방문 메모 등을 지운 채 남아요. | 고객 | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`delete_account`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs), [`website/delete-account.html`](../website/delete-account.html) |
-| 정보주체 요청 처리 (콘솔) | 고객을 전화번호로 찾고, 열람(내보내기)이나 삭제를 해요. TOTP 확인은 5분 안에 해야 하고, 삭제는 고객 전화번호를 다시 입력해야 해요. | 사장님 | [`routes/privacy_requests.rs`](../backend/crates/api/src/routes/privacy_requests.rs) |
+| 정보주체 요청 처리 (콘솔) | 고객을 전화번호로 찾고, 열람(내보내기)이나 삭제를 해요. 비밀번호 재인증은 5분 안에 해야 하고, 삭제는 고객 전화번호를 다시 입력해야 해요. | 사장님 | [`routes/privacy_requests.rs`](../backend/crates/api/src/routes/privacy_requests.rs) |
 | 자동 파기 | 매시간 보관 기간이 지난 자료를 지워요. 실패하면 다음 시간에 다시 해요. 무엇을 언제 지우는지는 문서에 있어요. | 시스템 | [`retention.rs`](../backend/crates/api/src/retention.rs), [`docs/privacy-retention.md`](privacy-retention.md) |
 | 광고 발송 게이트 | 광고성 알림은 마케팅 동의가 있을 때만 보내요. 밤 21시부터 아침 8시(KST)에는 보내지 않고, 주 단위 발송 상한이 있어요. 광고 문자에는 "(광고)"와 수신거부 안내가 붙어요. | 사장님, 시스템 | [`marketing.rs`](../backend/crates/api/src/marketing.rs) |
 | 애플 탈퇴 알림 | 애플이 보낸 계정 해지 알림을 받아 해당 고객 계정을 정리해요. | 시스템 | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs) (`auth/apple/notifications`), [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`apple_notification`) |
@@ -196,12 +196,12 @@ flowchart LR
 |---|---|---|---|
 | 로그인·인증번호 잠금 | IP와 계정 쌍으로 잠그고, 계정 단위로도 넓게 잠가요. 점점 길어지는 대기 시간을 써요. | 시스템 | [`lockout.rs`](../backend/crates/api/src/lockout.rs) |
 | 요청 제한 | IP별로 요청 수를 제한해요. 인증, 업로드, 공개 쓰기 경로는 따로 제한해요. | 시스템 | [`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) |
-| 사장님 TOTP 확인 | 사장님 권한이 필요한 요청마다 TOTP 코드를 한 번씩 요구해요. 쓴 코드는 다시 쓸 수 없어요. | 사장님 | [`owner.rs`](../backend/crates/api/src/owner.rs) (`X-Owner-Totp`) |
+| 사장님 재인증 | 사장님 권한이 필요한 작업은 비밀번호로 다시 확인해요 (5분). | 사장님 | [`owner.rs`](../backend/crates/api/src/owner.rs) (`X-Step-Up`) |
 | 민감 정보 암호화 | 계좌 번호, 출입 코드, 키 값을 AES-GCM으로 암호화해 저장해요. | 시스템 | [`crypto.rs`](../backend/crates/api/src/crypto.rs), [`safety.rs`](../backend/crates/api/src/safety.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | 업로드 검사 | 파일 머리 바이트로 종류를 확인하고, 이름을 무작위로 바꾸고, 서명된 짧은 주소로만 보여 줘요. | 시스템 | [`routes/uploads.rs`](../backend/crates/api/src/routes/uploads.rs), [`image_meta.rs`](../backend/crates/api/src/image_meta.rs) |
 | 비밀번호 검사 | 유출된 비밀번호 목록(`breached_passwords.txt`)에 있으면 쓰지 못하게 해요. | 시스템 | [`auth.rs`](../backend/crates/api/src/auth.rs) (`BREACHED_PASSWORDS`) |
 | 세션 관리 | 기기별 세션을 보고 끊어요. 모든 기기에서 로그아웃할 수 있어요. | 모든 사용자 | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs) (`sessions`, `logout-all`), [`routes/owner.rs`](../backend/crates/api/src/routes/owner.rs) (`sign-out-all`) |
-| 연동 키 잠금 | 연동 카드는 저장하면 잠기고, 사장님이 확인을 거쳐 5분 동안만 풀 수 있어요. 결제 연동과 토스 지급 카드는 처음 저장할 때 사장님 TOTP 코드도 확인해요. 잠그기와 풀기는 모두 감사 기록이 남아요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
+| 연동 키 잠금 | 연동 카드는 저장하면 잠기고, 사장님이 확인을 거쳐 5분 동안만 풀 수 있어요. 결제 연동과 토스 지급 카드는 처음 저장할 때 사장님 재인증(비밀번호)도 확인해요. 잠그기와 풀기는 모두 감사 기록이 남아요. | 사장님 | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
 | 키 묶음 봉인 | 복원에 꼭 필요한 두 키(`DATA_KEY`, `JWT_SECRET`)를 비밀번호로 잠근 파일로 만들어요. PBKDF2 600,000회를 써요. | 사장님 | [`keys_bundle.rs`](../backend/crates/api/src/keys_bundle.rs), [`routes/keys.rs`](../backend/crates/api/src/routes/keys.rs) |
 | 보안 헤더와 민감 경로 차단 | 콘텐츠 보안 정책(CSP), 로그에서 토큰과 서명 값을 가리고, `/metrics`와 `/ready`는 바깥에 열지 않아요. | 시스템 | [`deploy/Caddyfile`](../deploy/Caddyfile) |
 | 컨테이너 강화 | 모든 컨테이너는 읽기 전용 파일 시스템과 권한 상승 금지를 쓰고, Linux 권한은 기본으로 모두 뺀 뒤 필요한 것만 다시 줘요(cap_add). | 시스템 | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) |
@@ -482,7 +482,7 @@ The diagram in the Korean part above applies to both languages.
 | Team member approval | New members see no jobs or addresses until the owner approves; the team lead cannot approve. | Owner | [`routes/member_approval.rs`](../backend/crates/api/src/routes/member_approval.rs) |
 | Team member work | Assigned jobs, check-in and completion. | Team member | [`routes/member.rs`](../backend/crates/api/src/routes/member.rs) |
 | Staff invites and password resets | One-time six-digit SMS code (24 hours, burned after wrong guesses). | Owner, staff | [`routes/staff_sms.rs`](../backend/crates/api/src/routes/staff_sms.rs) |
-| Staff two-factor | TOTP second factor after the password at staff sign-in; one-time recovery codes. | Staff, owner | [`routes/staff_mfa.rs`](../backend/crates/api/src/routes/staff_mfa.rs), [`totp.rs`](../backend/crates/api/src/totp.rs) |
+| Staff sign-in | Email and password only; no second factor. Sensitive actions need a fresh password step-up. | Staff, owner | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs), [`routes/staff_stepup.rs`](../backend/crates/api/src/routes/staff_stepup.rs) |
 | Staff activation | Staff accounts can be switched active or inactive. | Owner | [`routes/admin_content.rs`](../backend/crates/api/src/routes/admin_content.rs) (`staff/{id}/active`) |
 | Partner verification checklist | Four checks (identity, tax type, experience, emergency contact) and employee profile. | Owner | [`routes/pro_verification.rs`](../backend/crates/api/src/routes/pro_verification.rs) |
 | Owner account | One owner account handles accounts, staff roles and server settings; ownership can be transferred. | Owner | [`owner.rs`](../backend/crates/api/src/owner.rs), [`routes/owner.rs`](../backend/crates/api/src/routes/owner.rs) |
@@ -539,7 +539,7 @@ This edition (Uzipsa) has no automatic (AI) replies. Customer and partner chats 
 | Location consent | Location terms are asked separately before "use my current location". | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`LOCATION`) |
 | Data export | Customer downloads their data as JSON. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`export`), [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/export`) |
 | Account deletion | Personal data is anonymised, sessions, devices and uploads are removed; closed booking records stay with address and visit notes removed. | Customer | [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`delete_account`), [`website/delete-account.html`](../website/delete-account.html) |
-| Data-subject requests (console) | Look up a customer by phone, export or delete; TOTP step-up within five minutes; deletion needs the phone number typed again. | Owner | [`routes/privacy_requests.rs`](../backend/crates/api/src/routes/privacy_requests.rs) |
+| Data-subject requests (console) | Look up a customer by phone, export or delete; password step-up within five minutes; deletion needs the phone number typed again. | Owner | [`routes/privacy_requests.rs`](../backend/crates/api/src/routes/privacy_requests.rs) |
 | Automatic purge | Hourly purge of expired data; a failed step is retried next run. | System | [`retention.rs`](../backend/crates/api/src/retention.rs), [`docs/privacy-retention.md`](privacy-retention.md) |
 | Advertising gate | Marketing messages only with marketing consent, not 21:00 to 08:00 KST, and under a weekly cap; SMS ads carry "(광고)" and an opt-out line. | Owner, system | [`marketing.rs`](../backend/crates/api/src/marketing.rs) |
 | Apple account-deletion notices | Apple's revocation notices are processed against the matching customer. | System | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs), [`privacy.rs`](../backend/crates/api/src/privacy.rs) (`apple_notification`) |
@@ -551,12 +551,12 @@ This edition (Uzipsa) has no automatic (AI) replies. Customer and partner chats 
 |---|---|---|---|
 | Login and OTP lockout | Locks per IP and account pair, and a wider account-level lock; growing back-off. | System | [`lockout.rs`](../backend/crates/api/src/lockout.rs) |
 | Request rate limits | Per-IP limits; auth, uploads and public write routes have their own buckets. | System | [`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) |
-| Owner TOTP per request | Every owner-only request needs a fresh TOTP code; a used code cannot be used again. | Owner | [`owner.rs`](../backend/crates/api/src/owner.rs) (`X-Owner-Totp`) |
+| Owner step-up | Owner-only requests need a valid step-up token (password, five minutes), sent as `X-Step-Up`. | Owner | [`owner.rs`](../backend/crates/api/src/owner.rs) (`X-Step-Up`) |
 | Encryption at rest | Bank account numbers, entry codes and integration keys are encrypted with AES-GCM. | System | [`crypto.rs`](../backend/crates/api/src/crypto.rs), [`safety.rs`](../backend/crates/api/src/safety.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | Upload checks | File type from magic bytes, random names, served only through short signed links. | System | [`routes/uploads.rs`](../backend/crates/api/src/routes/uploads.rs), [`image_meta.rs`](../backend/crates/api/src/image_meta.rs) |
 | Breached-password check | Passwords on a breached list are refused. | System | [`auth.rs`](../backend/crates/api/src/auth.rs) (`BREACHED_PASSWORDS`) |
 | Sessions | Devices and sessions can be listed and ended; sign out everywhere is available. | All users | [`routes/auth.rs`](../backend/crates/api/src/routes/auth.rs), [`routes/owner.rs`](../backend/crates/api/src/routes/owner.rs) (`sign-out-all`) |
-| Integration-key lock | Each integration card locks after saving; the owner unlocks it for five minutes. The Toss Payments card and a Toss payout card also need the owner's TOTP code on the first save. Locks and unlocks are audited. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
+| Integration-key lock | Each integration card locks after saving; the owner unlocks it for five minutes. The Toss Payments card and a Toss payout card also need the owner step-up on the first save. Locks and unlocks are audited. | Owner | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs) (`unlock`, `lock`, `UNLOCK_TTL_SECS`) |
 | Keys bundle | The two keys a restore needs (`DATA_KEY`, `JWT_SECRET`) sealed under a passphrase with PBKDF2 at 600,000 iterations. | Owner | [`keys_bundle.rs`](../backend/crates/api/src/keys_bundle.rs), [`routes/keys.rs`](../backend/crates/api/src/routes/keys.rs) |
 | Edge headers and blocked paths | Content Security Policy, tokens and signatures redacted from logs; `/metrics` and `/ready` are not public. | System | [`deploy/Caddyfile`](../deploy/Caddyfile) |
 | Hardened containers | Read-only root filesystem, no privilege gain, all Linux capabilities dropped unless listed. | System | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) |

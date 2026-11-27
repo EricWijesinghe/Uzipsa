@@ -9,7 +9,7 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 ### 0. 꼭 먼저 읽어 주세요 (시연 전 확인)
 
 바탕화면 키트(`Malkkeum Demo`)의 앱·서버 파일은 **11월 11일 오후에 만든 빌드**예요. 그 뒤에 코드에 들어간 기능
-(파트너 체크인, 지도 앱 연결, 사진 오프라인 저장, 안전 사건 관리, 세무 탭, 취소 수수료 정책, 집 정보, 직원 2단계 인증)은
+(파트너 체크인, 지도 앱 연결, 사진 오프라인 저장, 안전 사건 관리, 세무 탭, 취소 수수료 정책, 집 정보, 직원 비밀번호 재확인)은
 **키트에 없어요.** 이 대본은 키트에 실제로 들어 있는 화면만 써요. 새 기능을 보여 주려면 키트를 다시 빌드해야 해요.
 
 **시연 중 누르지 말 것**
@@ -152,7 +152,7 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 
 The desktop kit (`Malkkeum Demo`) holds the **build from the afternoon of 11 November**. Features merged after that
 (partner check-in, map hand-off, offline photo queue, safety cases, the tax tab, cancellation-fee policy, household profile,
-staff two-factor sign-in) are **not in the kit**. This script only uses screens the kit really has. Rebuild the kit to show the newer features.
+staff password step-up) are **not in the kit**. This script only uses screens the kit really has. Rebuild the kit to show the newer features.
 
 **Do not tap during the demo**
 | Screen | Why |

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
+import 'stepup.dart';
 
 /// Owner-editable app link values for Naver sign-in. Saved values replace the server's env values as a set.
 class AppLinksCard extends StatelessWidget {
@@ -86,11 +86,11 @@ class _AppLinksFormState extends State<_AppLinksForm> {
     }
   }
 
-  /// Owner code: the app ids pick the app that receives the Naver login callback.
+  /// Owner step-up: the app ids pick the app that receives the Naver login callback.
   Future<void> _save() async {
     final api = context.api;
-    final ok = await runOwnerAction(context, (h) async {
-      await api.put('/admin/app-links', _body(), h);
+    final ok = await runOwnerAction(context, () async {
+      await api.put('/admin/app-links', _body());
       return true;
     }, done: context.t.cSaved);
     if (ok != true || !mounted) return;
@@ -153,7 +153,10 @@ class _AppLinksFormState extends State<_AppLinksForm> {
           const SizedBox(height: Space.md),
           Row(
             children: [
-              OutlinedButton(onPressed: _check, child: KeepAllText(t.cAppLinkCheck)),
+              OutlinedButton(
+                onPressed: _check,
+                child: KeepAllText(t.cAppLinkCheck),
+              ),
               const SizedBox(width: Space.sm),
               FilledButton(
                 // The theme's full-width minimum cannot lay out inside a Row.

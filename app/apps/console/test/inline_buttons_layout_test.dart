@@ -30,8 +30,6 @@ const _sizes = [Size(360, 800), Size(1280, 800)];
 Json _ownerMe() => {
   'is_owner': true,
   'owner_exists': true,
-  'two_factor_enrolled': true,
-  'recovery_confirmed': true,
   'alert_phone_masked': '010-****-5678',
   'active_sessions': 2,
 };
@@ -61,7 +59,6 @@ final layoutCases = [
       t.oaAlertPhone,
       t.oaPassword,
       t.oaPasswordNote,
-      t.oaRecoveryCodes,
       t.oaSignOutAll,
       t.oaTransfer,
       t.oaTransferBody,

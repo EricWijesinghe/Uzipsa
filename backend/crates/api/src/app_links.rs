@@ -16,14 +16,13 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, State},
+    extract::State,
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::net::SocketAddr;
 
 /// Built-in store app ids (app/apps/customer, app/apps/partner): Android applicationId and iOS bundle identifier.
 /// Store builds take others from the GitHub variables `CUSTOMER_APP_ID`/`PARTNER_APP_ID`.
@@ -125,23 +124,18 @@ async fn get_links(State(s): State<AppState>, _st: Staff) -> ApiResult<Json<Valu
     Ok(Json(preview(&links, source)))
 }
 
-/// Owner code. The package ids decide which app receives the Naver login callback, so another admin may not.
+/// Owner step-up. The package ids decide which app receives the Naver login callback, so another admin may not.
 /// Validated before the code is spent; the audit row keeps the fingerprints (public values).
-async fn put_links(
-    State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(a): Admin,
-    Json(input): Json<Links>,
-) -> ApiResult<Json<Value>> {
+async fn put_links(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Json(input): Json<Links>) -> ApiResult<Json<Value>> {
     let links = clean(input).map_err(ApiError::BadRequest)?;
-    owner::verify_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+    owner::require_owner(&s, a, &headers).await?;
     sqlx::query("INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()")
         .bind(SETTINGS_KEY)
         .bind(sqlx::types::Json(&links))
         .execute(&s.db)
         .await?;
     audit(&s.db, "staff", Some(a.id), "app_links.update", "app_links", json!(links)).await?;
+    owner::notify(&s, a.id, "owner.notice", "앱 링크 설정을 바꿨어요").await;
     Ok(Json(preview(&links, "database")))
 }
 

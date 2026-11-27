@@ -21,15 +21,27 @@ from the release branches; no tags existed for them.
 - Slot capacity counts paid bookings and payment requests that can still be paid; a consultation without a price no longer takes a seat. Migration 0504 adds `bookings.pay_due_at` and gives requests already priced a 48-hour window from the upgrade.
 - Points cashback and referral rewards treat a coupon chosen at payment as settled (the amount owed is the price less the coupon).
 - A payment request's deadline never runs past the visit start, and a request whose visit has started cannot be paid: the saved-card payment is refused, a Toss payment landing then is refunded, and the minute job cancels the request. A price sent without a deadline (by an older release during a rollback) gets one on the next pass. Only visits paid through a payment request complete by themselves the day after; older bookings stay with staff. Any start hour within the visit hours is valid; its seats are its `slot_capacity` row, and an hour without one has no limit. While `consult_first` is on, the waitlist is closed (`consultation_required`) and freed seats are not offered.
+- Staff sign-in has no second factor any more: admins and consultants sign in with the email and password. Accounts that had an authenticator set up sign in the same way; nothing to do.
+- Sensitive and owner-only actions ask for the password again instead of an authenticator code. One entry covers that device for five minutes, wrong passwords count toward the sign-in lock, and the token ends with sign-out everywhere. Changing the owner password needs only the current password.
+- The server approval code is gone: domain moves, rollbacks and pinned updates run on the owner check alone, and each still texts the owner's alert phone. A job an older server held for approval is cancelled when the server updates.
+- `dahae owner-reset` now makes a one-hour, one-time code to reset a forgotten owner password. Enter it on the console sign-in screen under "비밀번호를 잊으셨나요? 서버 코드로 재설정" with a new password; every session ends.
+- Every payment method in the catalogue goes through Toss Payments while its card is on (사용); with it off, customers see no payment method. Saved cards are Toss 자동결제 cards only. Rows an older release left on PortOne are never charged or looked up at Toss: such a saved card is declined (the customer adds it again), its refunds stay queued for staff, and deleting it erases it here (delete it in the PortOne console). Migration 0503 makes Toss the default gateway of new rows.
+- Sign-up: the overseas-transfer consent now covers only app push (Google FCM) and is optional. A customer who leaves it off signs up normally and gets alerts in the app inbox instead of push; it can be turned on later in Consent settings.
 
 ### Removed
 - Uzipsa edition: the AI chat is gone. No automatic replies, no AI card in Setup, no AI switch or usage line in the console, no AI label in the apps, and `/v1/config` no longer carries an `ai` flag (an older console that still sends it is answered normally). Chat between customers, partners and staff works as before. The business-hours card, which only the AI used, is gone too.
 - The privacy policy, store notes and manual no longer name Anthropic. Old AI tables stay in the database because earlier migrations made them; nothing writes to them.
 - Uzipsa edition: Toss Payments is the only payment gateway. PortOne is gone: its Setup card, channel keys, webhook (`/v1/webhooks/portone`), daily diff leg, test-channel check and alert, PASS identity check (`/v1/me/identity*` and the app screen), the PortOne cash receipt flow (`/checkouts/{id}/cash-receipt`, the console receipt list and the app receipt step; Toss issues cash receipts in its own window) and the PortOne pages (`/pay/`, `/pay/billing.html`, `/pay/identity.html`). The CSP no longer allows `cdn.portone.io` or `*.portone.io`; the privacy policy lists Toss Payments only.
+- Authenticator enrolment, recovery codes, the `/auth/staff/mfa/*` routes, `/admin/me/recovery-codes`, `/admin/host/jobs/{id}/approve`, `dahae host-approval` and the `STAFF_MFA_REQUIRED` setting (an `.env` that still sets it keeps working).
 
-### Changed
-- Every payment method in the catalogue goes through Toss Payments while its card is on (사용); with it off, customers see no payment method. Saved cards are Toss 자동결제 cards only. Rows an older release left on PortOne are never charged or looked up at Toss: such a saved card is declined (the customer adds it again), its refunds stay queued for staff, and deleting it erases it here (delete it in the PortOne console). Migration 0503 makes Toss the default gateway of new rows.
-- Sign-up: the overseas-transfer consent now covers only app push (Google FCM) and is optional. A customer who leaves it off signs up normally and gets alerts in the app inbox instead of push; it can be turned on later in Consent settings.
+### Security
+- An admin can no longer see or route a password reset code for a set staff account: a reset goes only by SMS to the number on file. Only a pending invite may be handed over by copy.
+- Owner-power changes text the owner on the sign-in phone and the alert phone: keys bundle download and check (now also audited), owner transfer, new or reactivated admins, first save of a money card, the payout switch, the review fixed-code login, app links, and owner password change or reset.
+- The forgotten-password reset checks the server code before hashing the new password, off the async workers, so a wrong code answers as fast as an unknown email.
+
+### Before going live
+- Update the console and the server together: an older console cannot pass the new password check and is refused safely until it is updated. Sign-in keeps working.
+
 
 ## [1.6.5] - 2026-11-24
 

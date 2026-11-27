@@ -52,7 +52,7 @@ curl -fsSL <설치 주소> | sudo bash
 
 검은 화면이 어렵다면, 개발자가 주는 설치 페이지로 설치 내용을 만들어 서버 만들기 화면에 붙여넣는 방법도 있어요 ([0번 안내서](docs/guide/00-한번에-설치.md)의 "다른 방법").
 
-끝나면 `https://도메인/admin/` 주소와 **설치 코드**가 나와요. 브라우저에서 그 주소를 열고, 설치 코드로 사장님 계정을 만들어요. 처음 로그인하면 2단계 인증(휴대폰 인증 앱)을 설정해요.
+끝나면 `https://도메인/admin/` 주소와 **설치 코드**가 나와요. 브라우저에서 그 주소를 열고, 설치 코드로 사장님 계정을 만들어요. 이메일과 비밀번호로 로그인하고, 중요한 작업 앞에서는 비밀번호를 한 번 더 넣어요.
 
 <img src="docs/assets/readme/console-dashboard.webp" alt="사장님 콘솔 대시보드" width="640">
 
@@ -136,7 +136,7 @@ curl -fsSL <설치 주소> | sudo bash
 - 부가세와 원천징수 내보내기 (CSV)
 
 ### 직원과 품질
-- 직원 계정과 2단계 인증 (휴대폰 인증 앱)
+- 직원 계정과 비밀번호 로그인 (중요한 작업은 비밀번호를 한 번 더 확인)
 - 파트너 팀원 초대 (전화번호로 초대하고, 배정된 일감만 보여요)
 - 평점과 품질 기록, 노쇼 관리
 - 활동 기록 (감사 로그)
@@ -163,8 +163,8 @@ curl -fsSL <설치 주소> | sudo bash
 
 ## 보안 한눈에 보기
 
-- 연동 키(결제, 문자, 간편 로그인, 푸시 등)는 암호화해서 보관해요. 결제 키는 처음 저장하거나 잠금을 풀 때 사장님 2단계 인증을 거쳐요.
-- 직원 계정은 TOTP 2단계 인증을 쓰고, 로그인 실패가 반복되면 잠가요.
+- 연동 키(결제, 문자, 간편 로그인, 푸시 등)는 암호화해서 보관해요. 결제 키는 처음 저장하거나 잠금을 풀 때 사장님 비밀번호를 한 번 더 확인해요.
+- 직원 계정은 비밀번호로 로그인하고, 중요한 작업 앞에서 비밀번호를 한 번 더 확인해요. 로그인 실패가 반복되면 잠가요.
 - 인증 코드 요청과 로그인에 속도 제한이 있어요. 결제와 지급 웹훅은 서명을 확인해요.
 - 고객의 개인정보 열람·삭제 요청과 보관 기간 설정을 시스템에서 처리해요.
 - 통제 항목, 근거 코드, 알려진 공백은 [보안과 개인정보](docs/SECURITY-AND-PRIVACY.md)에 있어요. 취약점 신고는 [SECURITY.md](SECURITY.md)를 보세요.
@@ -336,7 +336,7 @@ The full list, with code locations and known limits, is in the [feature catalogu
 
 - **Booking:** fixed prices from the catalogue, per-option counts with a multi-item discount for appliance, window and disinfection services, quotes for move-in and move-out with a 10% deposit, rescheduling, cancellation with refunds under the cancellation policy, waitlist, subscriptions with renewals, peak pricing, tips.
 - **Payments and payouts:** Toss Payments checkout, the only gateway (cards, easy-pay, bank transfer, virtual account, phone; switched per method), signed webhooks, payment reconciliation, cash receipts, tax invoices, points and coupons. Partner payouts are recorded manually by default, or sent automatically through Toss Payments payouts. VAT and withholding exports as CSV.
-- **Staff and quality:** staff accounts with two-factor sign-in (TOTP), lockout after repeated failures, partner team invites by phone, ratings and quality records, no-show tracking, audit log.
+- **Staff and quality:** staff accounts with password sign-in and a password step-up before sensitive actions, lockout after repeated failures, partner team invites by phone, ratings and quality records, no-show tracking, audit log.
 - **Security and privacy:** encrypted storage of integration keys, rate limits and escalating lockouts on sign-in and codes, signature checks on webhooks, privacy requests, account deletion that also unlinks social sign-in, retention settings, a breached-password check.
 - **Backups and operations:** daily server backup at 03:30 (14 days kept), encrypted offsite backup to any S3-compatible bucket, weekly automatic update at Monday 04:00 with backup first and rollback if the new version does not respond, signed container images, automatic HTTPS (Caddy), the `dahae` command (status, logs, backup, restore, update, rollback, heartbeat).
 - **Messaging:** real-time chat with quote cards, app push (FCM), SMS and KakaoTalk AlimTalk through Solapi, Korean and English.
@@ -344,8 +344,8 @@ The full list, with code locations and known limits, is in the [feature catalogu
 
 ## Security at a glance
 
-- Integration keys (payments, SMS, social sign-in, push and others) are stored encrypted. Saving a payment key for the first time, or unlocking it, requires the owner's two-factor code.
-- Staff accounts use TOTP two-factor sign-in and are locked after repeated failed sign-ins.
+- Integration keys (payments, SMS, social sign-in, push and others) are stored encrypted. Saving a payment key for the first time, or unlocking it, asks for the owner's password again.
+- Staff accounts sign in with a password, enter it again before sensitive actions, and are locked after repeated failed sign-ins.
 - Sign-in and code requests are rate limited. Payment and payout webhooks check their signatures.
 - Customers' data requests (access and deletion) and retention settings are handled in the system.
 - Controls, the code behind each one, and the known gaps are in [Security and privacy](docs/SECURITY-AND-PRIVACY.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).

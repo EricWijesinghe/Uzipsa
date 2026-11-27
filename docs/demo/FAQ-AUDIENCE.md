@@ -47,7 +47,7 @@ PortOne과 PG사 계약 조건에 따라 달라서 지금 숫자를 말씀드리
 콘솔 [시스템 상태]에서 서버·데이터베이스·디스크·백업·결제 상태를 색으로 보여 주고, 문제가 반복되면 사장님 휴대폰으로 문자가 가요(같은 문제는 6시간에 한 번, 조용한 시간 설정 가능). 매일 자동 백업하고, 외부 저장소 백업도 켤 수 있어요. 업데이트가 실패하면 자동으로 이전 버전으로 돌아가요.
 
 **14. 직원이 여러 명이어도 되나요?**
-네. 콘솔에서 직원 계정을 만들 수 있고, 상담원은 예약·상담만, 관리자는 모든 설정까지 볼 수 있어요. 최신 버전은 직원 2단계 인증(OTP 앱)도 지원해요. 파트너 쪽은 팀장이 팀원을 초대해 작업을 나눌 수 있어요.
+네. 콘솔에서 직원 계정을 만들 수 있고, 상담원은 예약·상담만, 관리자는 모든 설정까지 볼 수 있어요. 직원은 비밀번호로 로그인하고, 중요한 작업 앞에서 비밀번호를 한 번 더 넣어요. 파트너 쪽은 팀장이 팀원을 초대해 작업을 나눌 수 있어요.
 
 **15. 외국인 고객이나 외국인 파트너도 쓸 수 있나요?**
 네. 고객·파트너 앱과 콘솔 모두 한국어와 영어를 지원하고, 알림과 문자도 받는 사람의 언어로 가요. 다른 12개 언어는 보관해 두었다가 필요하면 다시 켤 수 있어요.
@@ -96,7 +96,7 @@ Not yet. The app has a points screen but no earning logic, and no recurring subs
 Console [시스템 상태] shows server, database, disk, backup and payment health as colours; repeated problems text the owner (once per 6 hours per issue, quiet hours configurable). Backups run daily, offsite backup can be switched on, and a failed update rolls back automatically.
 
 **14. Can several staff use it?**
-Yes. The console has staff accounts: consultants see bookings and chats, admins see all settings. The newest build adds staff two-factor sign-in (authenticator app). On the partner side, a team owner can invite members and split jobs.
+Yes. The console has staff accounts: consultants see bookings and chats, admins see all settings. Staff sign in with a password and enter it again before sensitive actions. On the partner side, a team owner can invite members and split jobs.
 
 **15. Foreign customers or partners?**
 Yes. All three apps support Korean and English, and notifications and SMS go out in the recipient's language. Twelve more languages are archived and can be switched back on.

@@ -438,11 +438,6 @@ String setupMessage(T t, String code) => switch (code) {
   'invalid_client_key' => t.err_invalid_client_key,
   'key_mode_mismatch' => t.err_key_mode_mismatch,
   'billing_invalid_key' => t.cSetupBillingInvalidKey,
-  'totp_invalid' => t.cOwnerCodeWrong,
-  'totp_reused' => t.err_totp_reused,
-  'totp_required' => t.err_totp_required,
-  'second_factor_required' => t.err_second_factor_required,
-  'recovery_unconfirmed' => t.err_recovery_unconfirmed,
   'nothing_saved' => t.cSetupNothingSaved,
   _ => t.cInvalidValue,
 };

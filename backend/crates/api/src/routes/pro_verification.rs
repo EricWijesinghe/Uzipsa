@@ -4,7 +4,7 @@
 //! Cleaner verification checklist and employee profile. Console only: the owner ticks the checklist
 //! before verifying a pro, and keeps the employee details on the profile.
 
-use super::{audit, staff_mfa::require_recent_stepup, uploads};
+use super::{audit, uploads};
 use crate::{
     auth::{Admin, live_admin},
     crypto,
@@ -15,7 +15,7 @@ use crate::{
 use axum::{
     Json,
     extract::{Path, State},
-    http::header,
+    http::{HeaderMap, header},
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, NaiveDate, Utc};
@@ -264,9 +264,9 @@ pub async fn put_profile(State(s): State<AppState>, Admin(a): Admin, Path(id): P
 
 /// The full payee identifier, for a manual 지급명세서 entry. Owner only, needs a recent step-up, and the read and
 /// its audit row share one transaction, as for a bank-account reveal.
-pub async fn reveal_payee_identifier(State(s): State<AppState>, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Response> {
+pub async fn reveal_payee_identifier(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Response> {
     live_admin(&s, a.id).await?;
-    require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     let mut tx = s.db.begin().await?;
     // A deleted partner's number is kept for the tax record but no longer revealed.
     let row: Option<Option<String>> =

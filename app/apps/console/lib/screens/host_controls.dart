@@ -7,26 +7,25 @@ import 'package:ui/ui.dart';
 
 import '../host_job.dart';
 import '../state.dart';
-import '../widgets/copy_row.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'confirm_action.dart';
+import 'stepup.dart';
 
 const _days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 final _hhmm = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
-/// Queues one owner job behind the owner's code; resolves true when it was queued.
+/// Queues one owner job behind the owner's password step-up; resolves true when it was queued.
 Future<bool> sendOwnerJob(BuildContext context, String kind, String arg) async {
   final api = context.api;
   final sent = await runOwnerAction(
     context,
-    (h) => queueHostJob(api, kind, arg, h),
+    () => queueHostJob(api, kind, arg),
     done: context.t.cRbJobQueued,
   );
   return sent != null;
 }
 
 /// Owner-only server settings that used to need a terminal: update channel, update schedule, backup,
-/// restart and skip. Each sends one server job (owner code each time); [onQueued] refreshes the job list.
+/// restart and skip. Each sends one server job (owner step-up); [onQueued] refreshes the job list.
 class HostControls extends StatefulWidget {
   const HostControls({super.key, required this.onQueued});
   final Future<void> Function() onQueued;
@@ -88,8 +87,14 @@ class _HostControlsState extends State<HostControls> {
           children: [
             SegmentedButton<String>(
               segments: [
-                ButtonSegment(value: 'stable', label: KeepAllText(t.cRbChannelStable)),
-                ButtonSegment(value: 'beta', label: KeepAllText(t.cRbChannelBeta)),
+                ButtonSegment(
+                  value: 'stable',
+                  label: KeepAllText(t.cRbChannelStable),
+                ),
+                ButtonSegment(
+                  value: 'beta',
+                  label: KeepAllText(t.cRbChannelBeta),
+                ),
               ],
               selected: {_channel},
               onSelectionChanged: (s) => setState(() => _channel = s.first),
@@ -110,7 +115,10 @@ class _HostControlsState extends State<HostControls> {
               value: _day,
               items: [
                 for (var i = 0; i < _days.length; i++)
-                  DropdownMenuItem(value: _days[i], child: KeepAllText(dayNames[i])),
+                  DropdownMenuItem(
+                    value: _days[i],
+                    child: KeepAllText(dayNames[i]),
+                  ),
                 DropdownMenuItem(value: 'off', child: KeepAllText(t.cRbOff)),
               ],
               onChanged: (v) => setState(() => _day = v ?? _day),
@@ -127,7 +135,10 @@ class _HostControlsState extends State<HostControls> {
                   ),
                 ),
               ),
-            OutlinedButton(onPressed: _schedule, child: KeepAllText(t.cRbApply)),
+            OutlinedButton(
+              onPressed: _schedule,
+              child: KeepAllText(t.cRbApply),
+            ),
           ],
         ),
         const SizedBox(height: Space.md),
@@ -143,7 +154,10 @@ class _HostControlsState extends State<HostControls> {
               onPressed: () => _send('update-skip', ''),
               child: KeepAllText(t.cRbSkipUpdate),
             ),
-            OutlinedButton(onPressed: _restart, child: KeepAllText(t.cRbRestart)),
+            OutlinedButton(
+              onPressed: _restart,
+              child: KeepAllText(t.cRbRestart),
+            ),
           ],
         ),
       ],
@@ -152,7 +166,7 @@ class _HostControlsState extends State<HostControls> {
 }
 
 /// The uptime heartbeat: shows whether a ping URL is set and lets the owner set or clear it
-/// (`heartbeat` job, owner code). The server agent checks the URL again before writing it.
+/// (`heartbeat` job, owner step-up). The server agent checks the URL again before writing it.
 class HeartbeatCard extends StatefulWidget {
   const HeartbeatCard({super.key, required this.configured});
   final bool configured;
@@ -241,91 +255,6 @@ class _HeartbeatCardState extends State<HeartbeatCard> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// The setup key from an `otpauth://` URI, or null.
-String? otpSecret(String uri) =>
-    Uri.tryParse(uri.trim())?.queryParameters['secret'];
-
-/// Sets up the server approval code once (`host-approval-enroll`, owner code). The agent makes the secret;
-/// the console shows it only for this visit, with copy buttons as in the staff code setup.
-class ApprovalEnrollCard extends StatefulWidget {
-  const ApprovalEnrollCard({super.key});
-
-  @override
-  State<ApprovalEnrollCard> createState() => _ApprovalEnrollCardState();
-}
-
-class _ApprovalEnrollCardState extends State<ApprovalEnrollCard> {
-  bool _busy = false;
-  String? _uri;
-  String? _error;
-
-  Future<void> _start() async {
-    final api = context.api, t = context.t;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final job = await runOwnerAction(
-        context,
-        (h) => queueHostJob(api, 'host-approval-enroll', '', h),
-        done: t.cRbEnrollWaiting,
-      );
-      if (job is! Json) return;
-      final end = await waitHostJob(api, job['id'] as String);
-      final uri = end['state'] == 'ok'
-          ? await hostJobOutput(api, job['id'] as String)
-          : null;
-      if (!mounted) return;
-      setState(() {
-        _uri = uri?.trim();
-        if (uri == null) {
-          _error = t.cRbEnrollFailed(jobReason(end, t) ?? t.cRbDomainNoReason);
-        }
-      });
-    } catch (e) {
-      if (mounted) setState(() => _error = t.error(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final uri = _uri;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        KeepAllText(t.cRbEnrollTitle, style: context.text.labelLarge),
-        const SizedBox(height: Space.xs),
-        KeepAllText(t.cRbEnrollBody, style: context.text.bodySmall),
-        if (uri != null) ...[
-          CopyRow(label: t.cRbEnrollSecret, value: otpSecret(uri) ?? ''),
-          CopyRow(label: t.cRbEnrollUri, value: uri),
-          KeepAllText(t.cRbEnrollDone, style: context.text.bodySmall),
-        ] else ...[
-          if (_error case final e?)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.xs),
-              child: KeepAllText(
-                e,
-                style: context.text.bodySmall?.copyWith(
-                  color: context.colors.danger,
-                ),
-              ),
-            ),
-          const SizedBox(height: Space.sm),
-          OutlinedButton(
-            onPressed: _busy ? null : _start,
-            child: KeepAllText(_busy ? t.cRbEnrollWaiting : t.cRbEnrollStart),
-          ),
-        ],
-      ],
     );
   }
 }

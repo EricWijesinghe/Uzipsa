@@ -11,7 +11,7 @@
 4. "다해 관리자" 앱을 여세요. 처음 한 번 서버 주소를 물어봐요.
    설치할 때 안내받은 https:// 로 시작하는 주소 (예: https://내도메인) 를 입력하고 "저장하고 계속" 을 누르세요.
    https 가 아닌 주소는 받지 않아요.
-5. 관리자 이메일과 비밀번호로 로그인하세요 (2단계 인증을 켰다면 인증 앱 코드도 필요해요).
+5. 관리자 이메일과 비밀번호로 로그인하세요.
 
 주소를 잘못 넣었거나 서버를 옮긴 경우: 로그아웃 상태의 로그인 화면 맨 아래 "서버 주소 변경" 을 누르세요.
 
@@ -27,6 +27,6 @@ Not on any store: copy Dahae-Console.apk to the phone and install it yourself.
 2. Open it and allow "install unknown apps" for that app only (Settings > Allow). Turn it off again afterwards if you like.
 3. Tap Install. If Google Play Protect warns about an unrecognised app, choose "Install anyway".
 4. Open "다해 관리자". On first launch enter the server address (https:// only), then "저장하고 계속" (Save and continue).
-5. Sign in with the admin email and password (plus the authenticator code if two-step sign-in is on).
+5. Sign in with the admin email and password.
 Wrong address: on the sign-in screen tap "서버 주소 변경" (Change server address).
 Updates install over the old app if the new APK is signed with the same key.

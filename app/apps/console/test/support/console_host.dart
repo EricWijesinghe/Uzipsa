@@ -106,3 +106,29 @@ Json bookingDetail({
   'payments': <Json>[],
   'estimate_breakdown': estimate,
 };
+
+/// The step-up token a gated test server hands out for the password.
+const testStepUp = 'step-1';
+
+/// Answers the step-up route, so the console's password prompt gets [testStepUp].
+void allowStepUp(FakeApi api) => api.reply('POST', '/auth/staff/step-up', {
+  'stepup_token': testStepUp,
+  'valid_minutes': 5,
+});
+
+/// The server's owner or step-up gate in front of [handler]: 403 `stepup_required` until the call carries
+/// [testStepUp].
+RouteHandler gated(RouteHandler handler) =>
+    (call) => call.headers['x-step-up'] == testStepUp
+    ? handler(call)
+    : const ApiReply(403, {
+        'error': {'code': 'stepup_required'},
+      });
+
+/// Answers the password prompt that a gated call opened.
+Future<void> enterStepUpPassword(WidgetTester tester) async {
+  await pumpUntilFound(tester, find.text(koT.cStepUpTitle));
+  await tester.enterText(find.byType(TextField).last, 'owner-password-123');
+  await tester.tap(find.text(koT.cStepUpConfirm));
+  await settle(tester);
+}

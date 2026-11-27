@@ -50,7 +50,7 @@ Code reading behind case 2 (not a device test): the shared `AsyncView` (`app/pac
 4. **Network returns while the app is open.** Lists refresh on the next visit or refresh action. No stale "saved" state remains.
 5. **Session expiry while offline.** After reconnecting, the app sends the user to sign-in instead of showing empty lists. Signing in again restores the previous screen.
 6. **Slow network (throttled to 3G).** Loading indicators appear for every list. No screen shows zero bookings or zero payouts while still loading.
-7. **Staff MFA and payout account screens** load only when online. Offline, the screen shows the network message and does not show partial bank or account data.
+7. **The password prompt and payout account screens** load only when online. Offline, the screen shows the network message and does not show partial bank or account data.
 8. **Update after deploy.** A cached copy from before a deploy must not break the console. `/admin/` is served with `Cache-Control: no-cache` (`deploy/Caddyfile`), so a reload picks up the new build. Close and reopen the installed app once after each deploy and confirm it loads the new version. Note: the Flutter web build may still register a service worker; whether it caches the console shell is not verified and this case must confirm it.
 9. **Uninstall.** Removing the app from the Start menu, Android launcher or iPhone home screen leaves the browser tab working. No data is kept on the device after sign-out.
 

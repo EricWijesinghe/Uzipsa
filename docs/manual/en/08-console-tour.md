@@ -1,11 +1,10 @@
 # 08. Console tour
 
 **In this chapter:** see how the admin console is laid out and what each menu item does.
-You also learn the quick-jump keys, the code prompt that appears before sensitive actions, and the **[My account]** page.
+You also learn the quick-jump keys, the password prompt that appears before sensitive actions, and the **[My account]** page.
 
 > **Before you start**
 > - The owner account email and password you created in chapter 6
-> - The phone with your authenticator app (the app that shows 6-digit codes)
 > - Chrome or Edge on a computer. A phone browser also works.
 
 ---
@@ -105,7 +104,7 @@ The owner is also an admin, so the owner sees all 20 items.
 
 ---
 
-## 8.4 Signing out, and the code before sensitive actions
+## 8.4 Signing out, and the password before sensitive actions
 
 **[Sign out]**
 
@@ -116,25 +115,19 @@ The owner is also an admin, so the owner sees all 20 items.
 
 > **Warning** On a shared computer, always **[Sign out]** when you finish.
 
-**The window "Confirm with your authenticator"**
+**The window "Confirm your password"**
 
-Some actions that touch money or personal data ask for an authenticator code again, even while you are signed in.
-Examples: viewing a partner's bank account, showing a partner's full identifier, running payouts, downloading finance data, exporting or deleting a customer's data.
+Actions that touch money, personal data, accounts or the server ask for the password again, even while you are signed in.
+Examples: viewing a partner's bank account, showing a partner's full identifier, running payouts, downloading finance data, exporting or deleting a customer's data, saving a payment card, server jobs.
 
-![The authenticator code window before a sensitive action](../img/en/console-stepup-prompt.png)
+![The password window before a sensitive action](../img/en/console-stepup-prompt.png)
 
-1. Click the action. The **Confirm with your authenticator** window opens.
-2. On your phone, open the authenticator app and find the console entry you added in chapter 6.
-3. Type its 6 digits into **6-digit code from your authenticator app**.
-4. Click **[Confirm and continue]**.
+1. Click the action. The **Confirm your password** window opens.
+2. Type the password you sign in with into **Password**.
+3. Click **[Confirm and continue]**.
 
 **You should now see:** the window closes and the action goes ahead.
-After one confirmation, the window does not appear again for 5 minutes.
-
-> **Tip** The console has three similar code windows. All of them take the same 6 digits from your authenticator app.
-> - **Confirm with your authenticator**: before the sensitive actions above
-> - **Enter your code**: before actions on the **[My account]** page (8.5)
-> - **Owner authenticator code**: on the **[Setup]** page, to unlock a card or save a payment card the first time (chapter 9)
+After one confirmation, this device does not ask again for 5 minutes. More in 6.5.
 
 ---
 
@@ -145,12 +138,9 @@ After one confirmation, the window does not appear again for 5 minutes.
 1. Click **[My account]** in the left menu.
 2. If the top card says **My account · Owner**, you are signed in as the owner.
 
-**You should now see:** the cards **Alert phone**, **[Change password]**, **[Make new recovery codes]**, **[Sign out everywhere]** and **[Hand over the owner role]**, one under the other.
+**You should now see:** the cards **Alert phone**, **[Change password]**, **[Sign out everywhere]** and **[Hand over the owner role]**, one under the other.
 
-> **Warning** If the top card says **Finish two-step sign-in and saving your recovery codes before owner actions open up.**, finish two-step sign-in and saving recovery codes first (chapter 6).
-> If you received recovery codes but have not confirmed them, the card **[I wrote down my recovery codes]** appears. Click it and type one of the codes you wrote down.
-
-Every button on this page opens the **Enter your code** window. Type the 6 digits from your authenticator app into **6-digit code** and click **[Continue]**. Each code works once.
+The actions on this page ask for the password once more (the **Confirm your password** window in 8.4). After one confirmation they do not ask again for 5 minutes.
 
 ### Alert phone
 
@@ -159,7 +149,7 @@ The owner's mobile number for important alerts by SMS. If none is set, the card 
 1. On the **Alert phone** card, click **[Change number]**.
 2. Type the number into **Mobile number starting with 010**.
 3. Click **[Change number]** at the bottom of the window.
-4. In **Enter your code**, type the 6 digits and click **[Continue]**.
+4. If the password window opens, type the password and click **[Confirm and continue]**.
 
 **You should now see:** **Alert number updated** at the bottom of the screen. The old number gets an SMS about the change.
 
@@ -167,23 +157,9 @@ The owner's mobile number for important alerts by SMS. If none is set, the card 
 
 1. On the **[Change password]** card, click **[Change password]**.
 2. Fill in **Current password** and **New password**. The new password needs at least 12 characters.
-3. Click **[Change password]** at the bottom of the window.
-4. In **Enter your code**, type the 6 digits and click **[Continue]**.
+3. Click **[Change password]** at the bottom of the window. The current password is the check, so no password window opens.
 
 **You should now see:** **Password changed. Please sign in again.** and the sign-in page. Every device is signed out.
-
-### Make new recovery codes
-
-Get new recovery codes (used if you lose your phone). All old codes stop working.
-
-1. Click **[Make new recovery codes]**.
-2. In the **Are you sure?** window, click **[Make new recovery codes]**.
-3. In **Enter your code**, type the 6 digits and click **[Continue]**.
-4. The **New recovery codes** window lists the codes. Write all of them on paper. (The **[Copy]** button copies them.)
-5. Click **[I wrote down my recovery codes]**.
-6. In **Confirm you saved the codes**, type one of the codes into **One recovery code** and click **[Continue]**.
-
-**You should now see:** **Recovery codes confirmed**.
 
 ### Sign out everywhere
 
@@ -191,7 +167,7 @@ Use this if a phone or computer is lost. The card shows **Signed-in devices**.
 
 1. Click **[Sign out everywhere]**.
 2. In the **Are you sure?** window, click **[Sign out everywhere]**.
-3. In **Enter your code**, type the 6 digits and click **[Continue]**.
+3. If the password window opens, type the password and click **[Confirm and continue]**.
 
 **You should now see:** **Please sign in again**. This device is signed out too. This cannot be undone.
 
@@ -199,12 +175,11 @@ Use this if a phone or computer is lost. The card shows **Signed-in devices**.
 
 Give the owner role to another admin. Your account then loses owner powers.
 
-1. Check that the new owner is already an admin under **[Staff]** and has finished two-step sign-in (chapter 20).
+1. Check that the new owner is already an admin under **[Staff]** and has signed in once (chapter 20).
 2. Click **[Hand over the owner role]**.
 3. Pick the person in **New owner**.
-4. Ask them to read out the 6 digits from the authenticator app on **their** phone.
-5. Type those digits into **New owner's 6-digit code** and click **[Hand over the owner role]**.
-6. In **Enter your code**, type the 6 digits from **your own** app and click **[Continue]**.
+4. In the **Are you sure?** window, click **[Hand over the owner role]**.
+5. If the password window opens, type **your own** password and click **[Confirm and continue]**.
 
 **You should now see:** **Owner role handed over. This account no longer has owner actions.**
 
@@ -214,7 +189,7 @@ Give the owner role to another admin. Your account then loses owner powers.
 
 The top card says **Only the owner can change account security and server settings.**
 If nobody is owner yet, the **Claim the owner role** card and the **[Make me the owner]** button appear.
-Only an admin who finished two-step sign-in and saved recovery codes can press it.
+Pressing it asks for your password once more.
 
 ---
 
@@ -223,9 +198,8 @@ Only an admin who finished two-step sign-in and saved recovery codes can press i
 | What you see | Why | What to do |
 |---|---|---|
 | No **[Setup]**, **[Staff]** or **[Finance]** in the menu | You signed in with a Consultant account | Sign in with an admin account |
-| **That code does not match. Check that your phone's clock is right, then try again.** | The code changed, or the phone clock is wrong | Set the phone's date and time to automatic and type a fresh code |
-| **Too many attempts. Wait a few minutes and try again.** | Several wrong codes | Wait a few minutes, then try again |
-| **Sign-in expired. Start again from the password step.** | Your sign-in ended | Sign out and sign in again |
-| **That code was already used. Wait about 30 seconds for the next code** | The same code was typed twice | Wait for a new code in the app |
+| **The current password is wrong** in the password window | The password was mistyped | Type the password you sign in with again |
+| **Too many wrong passwords. Try again in about 15 minutes.** | Several wrong passwords locked the account | Wait about 15 minutes, then try again |
+| **Enter your password again to continue.** | The password window was closed | Click the action again and enter the password |
 | The console shows Korean | Your browser language is not English | Set the browser language to English and reload |
 | The **[My account]** page looks broken or its buttons look wrong | Possibly a layout problem (to be confirmed) | Widen the browser window; if it stays, tell your developer |

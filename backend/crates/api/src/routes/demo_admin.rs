@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Console: sample data for demos and training. Load needs an admin and refuses over real data; clear also
-//! needs the owner's TOTP code, the same gate as the keys bundle.
+//! needs the owner with a password step-up, the same gate as the keys bundle.
 
 use super::audit;
 use crate::{
     auth::Admin,
     demo::{self, DemoError},
     error::{ApiError, ApiResult},
-    owner::OwnerTotp,
+    owner::Owner,
     state::AppState,
 };
 use axum::{Json, Router, extract::State, routing::post};
@@ -33,7 +33,7 @@ async fn load(State(s): State<AppState>, Admin(a): Admin) -> ApiResult<Json<Valu
     Ok(Json(json!({ "ok": true, "tables": report })))
 }
 
-async fn clear(State(s): State<AppState>, OwnerTotp(a): OwnerTotp) -> ApiResult<Json<Value>> {
+async fn clear(State(s): State<AppState>, Owner(a): Owner) -> ApiResult<Json<Value>> {
     let report = demo::clear(&s.db, &s.config).await.map_err(demo_failure)?;
     audit(&s.db, "staff", Some(a.id), "demo.clear", "demo", json!(report)).await?;
     Ok(Json(json!({ "ok": true, "tables": report })))

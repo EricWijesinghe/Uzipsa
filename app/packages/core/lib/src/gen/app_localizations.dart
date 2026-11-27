@@ -1408,14 +1408,8 @@ abstract class T {
   /// No description provided for @cgDemoClearBody.
   ///
   /// In ko, this message translates to:
-  /// **'샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 인증 앱에 보이는 6자리 코드를 입력하세요.'**
+  /// **'샘플 데이터만 지워요. 실제 기록은 그대로 남아요. 지우기 전에 비밀번호를 한 번 더 확인해요.'**
   String get cgDemoClearBody;
-
-  /// No description provided for @cgDemoOwnerCode.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱 6자리 코드'**
-  String get cgDemoOwnerCode;
 
   /// No description provided for @cgDemoLoaded.
   ///
@@ -1440,12 +1434,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'샘플 데이터가 이미 들어 있어요'**
   String get cgDemoAlready;
-
-  /// No description provided for @cgCodeWrong.
-  ///
-  /// In ko, this message translates to:
-  /// **'코드가 맞지 않아요. 새 코드를 입력하세요'**
-  String get cgCodeWrong;
 
   /// No description provided for @cgTabGroups.
   ///
@@ -6532,7 +6520,7 @@ abstract class T {
   /// No description provided for @err_sms_required.
   ///
   /// In ko, this message translates to:
-  /// **'인증 앱을 아직 등록하지 않은 직원은 본인 휴대폰으로 가는 문자로만 재설정할 수 있어요.'**
+  /// **'비밀번호 재설정은 직원 본인 휴대폰으로 가는 문자로만 할 수 있어요. 휴대폰 번호가 등록돼 있어야 해요.'**
   String get err_sms_required;
 
   /// No description provided for @err_invite_pending.
@@ -7900,7 +7888,7 @@ abstract class T {
   /// No description provided for @srRollbackBody.
   ///
   /// In ko, this message translates to:
-  /// **'업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 사장님 코드와 서버 승인 코드가 필요해요.'**
+  /// **'업데이트 뒤에 문제가 생기면 바로 전 버전으로 돌아가요. 먼저 백업하고, 데이터는 그대로예요. 토스 결과를 기다리는 정산이 있으면 되돌리지 않아요. 되돌린 뒤에는 새 버전이 나올 때까지 자동 업데이트가 그 버전을 다시 올리지 않아요. 비밀번호를 한 번 더 확인해요.'**
   String get srRollbackBody;
 
   /// No description provided for @srRollbackButton.
@@ -7926,18 +7914,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'이전 버전으로 되돌렸어요. 새 버전이 나올 때까지 자동 업데이트는 이 버전을 지켜요.'**
   String get srRollbackDone;
-
-  /// No description provided for @srApprovalCancelled.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버 승인 코드를 넣지 않아서 되돌리지 않았어요. 기다리던 작업은 10분 뒤에 저절로 취소돼요.'**
-  String get srApprovalCancelled;
-
-  /// No description provided for @srApprovalNoSummary.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버가 보낸 요약이 되돌리기가 아니어서 승인 코드를 보내지 않았어요. 아래 최근 작업을 확인해 주세요.'**
-  String get srApprovalNoSummary;
 
   /// No description provided for @srStillRunning.
   ///
@@ -8935,18 +8911,6 @@ abstract class T {
   /// **'이미 소유자가 있어요'**
   String get err_owner_exists;
 
-  /// No description provided for @err_second_factor_required.
-  ///
-  /// In ko, this message translates to:
-  /// **'2단계 인증과 복구 코드 저장을 먼저 마쳐 주세요'**
-  String get err_second_factor_required;
-
-  /// No description provided for @err_recovery_unconfirmed.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드 저장 확인이 아직이에요. 내 계정에서 \'복구 코드를 종이에 적어 보관했어요\'를 눌러 코드 한 개를 입력해 주세요'**
-  String get err_recovery_unconfirmed;
-
   /// No description provided for @err_owner_transfer_self.
   ///
   /// In ko, this message translates to:
@@ -8965,16 +8929,10 @@ abstract class T {
   /// **'현재 비밀번호가 맞지 않아요'**
   String get err_wrong_password;
 
-  /// No description provided for @err_mfa_not_enabled.
-  ///
-  /// In ko, this message translates to:
-  /// **'2단계 인증을 먼저 설정해 주세요'**
-  String get err_mfa_not_enabled;
-
   /// No description provided for @err_reset_code_invalid.
   ///
   /// In ko, this message translates to:
-  /// **'초기화 코드가 맞지 않거나 만료됐어요'**
+  /// **'재설정 코드가 맞지 않거나 만료됐어요. 서버에서 새 코드를 받아 주세요'**
   String get err_reset_code_invalid;
 
   /// No description provided for @err_sms_failed.
@@ -9024,24 +8982,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'이제 소유자예요'**
   String get oaClaimDone;
-
-  /// No description provided for @oaTwoFactorHint.
-  ///
-  /// In ko, this message translates to:
-  /// **'2단계 인증 설정과 복구 코드 저장을 마쳐야 소유자 기능을 쓸 수 있어요.'**
-  String get oaTwoFactorHint;
-
-  /// No description provided for @oaConfirmCodes.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드를 종이에 적어 보관했어요'**
-  String get oaConfirmCodes;
-
-  /// No description provided for @oaCodesConfirmed.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드 저장을 확인했어요'**
-  String get oaCodesConfirmed;
 
   /// No description provided for @oaAlertPhone.
   ///
@@ -9127,24 +9067,6 @@ abstract class T {
   /// **'로그인된 기기 수'**
   String get oaSessions;
 
-  /// No description provided for @oaRecoveryCodes.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드 다시 만들기'**
-  String get oaRecoveryCodes;
-
-  /// No description provided for @oaRecoveryBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'기존 복구 코드는 모두 쓸 수 없게 돼요. 새 코드를 종이에 적어 안전한 곳에 보관하세요.'**
-  String get oaRecoveryBody;
-
-  /// No description provided for @oaRecoveryShown.
-  ///
-  /// In ko, this message translates to:
-  /// **'새 복구 코드'**
-  String get oaRecoveryShown;
-
   /// No description provided for @oaTransfer.
   ///
   /// In ko, this message translates to:
@@ -9154,7 +9076,7 @@ abstract class T {
   /// No description provided for @oaTransferBody.
   ///
   /// In ko, this message translates to:
-  /// **'넘겨받을 관리자가 본인 인증 번호도 입력해야 해요. 넘기면 이 계정은 소유자 기능을 잃어요.'**
+  /// **'넘기면 이 계정은 소유자 기능을 잃어요. 넘기기 전에 비밀번호를 한 번 더 확인해요.'**
   String get oaTransferBody;
 
   /// No description provided for @oaTransferTarget.
@@ -9162,12 +9084,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'넘겨받을 관리자'**
   String get oaTransferTarget;
-
-  /// No description provided for @oaTransferCode.
-  ///
-  /// In ko, this message translates to:
-  /// **'넘겨받을 사람의 인증 번호'**
-  String get oaTransferCode;
 
   /// No description provided for @oaTransferNone.
   ///
@@ -9180,30 +9096,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'소유자를 넘겼어요. 이 계정은 더 이상 소유자 기능을 쓸 수 없어요.'**
   String get oaTransferDone;
-
-  /// No description provided for @oaTotpTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 번호 입력'**
-  String get oaTotpTitle;
-
-  /// No description provided for @oaTotpBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱에 보이는 6자리 번호를 입력하세요. 번호는 한 번만 쓸 수 있어요.'**
-  String get oaTotpBody;
-
-  /// No description provided for @oaTotpLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 번호 6자리'**
-  String get oaTotpLabel;
-
-  /// No description provided for @oaTotpInvalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'숫자 6자리를 입력해 주세요'**
-  String get oaTotpInvalid;
 
   /// No description provided for @oaContinue.
   ///
@@ -9223,53 +9115,47 @@ abstract class T {
   /// **'다시 로그인해 주세요'**
   String get oaSignInAgain;
 
-  /// No description provided for @oaRecoveryTypeTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'저장 확인'**
-  String get oaRecoveryTypeTitle;
-
-  /// No description provided for @oaRecoveryTypeBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'저장을 확인하려고 방금 보신 복구 코드 한 개를 입력해 주세요.'**
-  String get oaRecoveryTypeBody;
-
-  /// No description provided for @oaRecoveryTypeLabel.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드 한 개'**
-  String get oaRecoveryTypeLabel;
-
-  /// No description provided for @err_recovery_code_invalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'입력한 코드가 방금 받은 복구 코드와 맞지 않아요'**
-  String get err_recovery_code_invalid;
-
-  /// No description provided for @err_totp_invalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 번호가 맞지 않아요. 앱에 보이는 6자리 번호를 입력해 주세요'**
-  String get err_totp_invalid;
-
-  /// No description provided for @err_totp_required.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 번호를 입력해 주세요'**
-  String get err_totp_required;
-
-  /// No description provided for @err_totp_reused.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 인증 번호는 이미 썼어요. 30초쯤 뒤 새로 나온 번호를 입력해 주세요'**
-  String get err_totp_reused;
-
   /// No description provided for @err_owner_cannot_deactivate.
   ///
   /// In ko, this message translates to:
   /// **'소유자 계정은 끌 수 없어요. 먼저 소유자를 다른 관리자에게 넘겨 주세요'**
   String get err_owner_cannot_deactivate;
+
+  /// No description provided for @cOwnerResetLink.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호를 잊으셨나요? 서버 코드로 재설정'**
+  String get cOwnerResetLink;
+
+  /// No description provided for @cOwnerResetTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'사장님 비밀번호 재설정'**
+  String get cOwnerResetTitle;
+
+  /// No description provided for @cOwnerResetBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'서버에서 \'dahae owner-reset\' 을 실행하면 1시간 동안 한 번 쓸 수 있는 코드가 나와요 (SSH, 세션 관리자 또는 데스크톱 도우미). 그 코드와 새 비밀번호를 넣으세요. 모든 기기에서 로그아웃돼요.'**
+  String get cOwnerResetBody;
+
+  /// No description provided for @cOwnerResetCode.
+  ///
+  /// In ko, this message translates to:
+  /// **'서버 코드'**
+  String get cOwnerResetCode;
+
+  /// No description provided for @cOwnerResetSubmit.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호 바꾸기'**
+  String get cOwnerResetSubmit;
+
+  /// No description provided for @cOwnerResetDone.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.'**
+  String get cOwnerResetDone;
 
   /// No description provided for @pTabJobs.
   ///
@@ -11886,30 +11772,6 @@ abstract class T {
   /// **'예전 주소를 닫았어요'**
   String get cRbRetired;
 
-  /// No description provided for @cRbApprovalTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버 승인 코드'**
-  String get cRbApprovalTitle;
-
-  /// No description provided for @cRbApprovalBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱의 서버 승인 코드 6자리를 넣으세요. 사장님 코드와 달라요.'**
-  String get cRbApprovalBody;
-
-  /// No description provided for @cRbApprovalNoSummary.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버가 쓴 작업 내용을 읽지 못했거나 입력한 도메인과 달라요. 승인하지 마세요.'**
-  String get cRbApprovalNoSummary;
-
-  /// No description provided for @cRbApprovalEnter.
-  ///
-  /// In ko, this message translates to:
-  /// **'승인 코드 넣기'**
-  String get cRbApprovalEnter;
-
   /// No description provided for @cRbChecklistTitle.
   ///
   /// In ko, this message translates to:
@@ -12198,71 +12060,11 @@ abstract class T {
   /// **'도메인 바꾸기'**
   String get cRbKindDomainSet;
 
-  /// No description provided for @cRbKindEnroll.
-  ///
-  /// In ko, this message translates to:
-  /// **'승인 코드 등록'**
-  String get cRbKindEnroll;
-
-  /// No description provided for @cRbStateAwaiting.
-  ///
-  /// In ko, this message translates to:
-  /// **'승인 코드를 기다려요'**
-  String get cRbStateAwaiting;
-
   /// No description provided for @cRbStateRejected.
   ///
   /// In ko, this message translates to:
   /// **'거절됨'**
   String get cRbStateRejected;
-
-  /// No description provided for @cRbEnrollTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버 승인 코드'**
-  String get cRbEnrollTitle;
-
-  /// No description provided for @cRbEnrollBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'도메인 바꾸기 같은 큰 작업은 서버가 이 두 번째 코드를 직접 확인해요. 인증 앱에 한 번만 등록하세요.'**
-  String get cRbEnrollBody;
-
-  /// No description provided for @cRbEnrollStart.
-  ///
-  /// In ko, this message translates to:
-  /// **'등록하기'**
-  String get cRbEnrollStart;
-
-  /// No description provided for @cRbEnrollWaiting.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버가 코드를 만들고 있어요'**
-  String get cRbEnrollWaiting;
-
-  /// No description provided for @cRbEnrollSecret.
-  ///
-  /// In ko, this message translates to:
-  /// **'설정 키'**
-  String get cRbEnrollSecret;
-
-  /// No description provided for @cRbEnrollUri.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱 주소'**
-  String get cRbEnrollUri;
-
-  /// No description provided for @cRbEnrollDone.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱에 추가했으면 끝이에요. 이 화면을 떠나면 다시 볼 수 없어요.'**
-  String get cRbEnrollDone;
-
-  /// No description provided for @cRbEnrollFailed.
-  ///
-  /// In ko, this message translates to:
-  /// **'등록하지 못했어요: {reason}'**
-  String cRbEnrollFailed(String reason);
 
   /// No description provided for @cRbPayoutSwitch.
   ///
@@ -12273,7 +12075,7 @@ abstract class T {
   /// No description provided for @cRbPayoutSwitchHint.
   ///
   /// In ko, this message translates to:
-  /// **'켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때마다 사장님 코드가 필요해요.'**
+  /// **'켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때 비밀번호를 한 번 더 확인해요.'**
   String get cRbPayoutSwitchHint;
 
   /// No description provided for @cRbPayoutOn.
@@ -12305,6 +12107,18 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'비워 두면 기본 앱 ID를 써요. 바꾸면 스토어 빌드에도 같은 값을 넣고, 설정 > 애플 로그인의 번들 ID와 카카오·네이버·Google 콘솔의 패키지·번들 ID(키 해시)도 새 값으로 등록하세요. 안 하면 그 로그인이 막혀요.'**
   String get cRbAppIdsHint;
+
+  /// No description provided for @cRbDomainLost.
+  ///
+  /// In ko, this message translates to:
+  /// **'진행 상황을 확인하지 못했어요. 도메인 바꾸기는 서버에서 계속돼요.'**
+  String get cRbDomainLost;
+
+  /// No description provided for @cRbDomainFollow.
+  ///
+  /// In ko, this message translates to:
+  /// **'진행 상황 다시 보기'**
+  String get cRbDomainFollow;
 
   /// No description provided for @rnwTitle.
   ///
@@ -13503,7 +13317,7 @@ abstract class T {
   /// No description provided for @cSetupUnlock.
   ///
   /// In ko, this message translates to:
-  /// **'잠금 해제 (소유자 코드)'**
+  /// **'잠금 해제 (비밀번호 확인)'**
   String get cSetupUnlock;
 
   /// No description provided for @cSetupDevMode.
@@ -13529,42 +13343,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'실거래'**
   String get cSetupModeLive;
-
-  /// No description provided for @cOwnerCodeTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'사장님 인증 코드'**
-  String get cOwnerCodeTitle;
-
-  /// No description provided for @cOwnerCodeBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 설정을 바꾸려면 인증 앱에 나온 6자리 코드를 입력하세요.'**
-  String get cOwnerCodeBody;
-
-  /// No description provided for @cOwnerCodeField.
-  ///
-  /// In ko, this message translates to:
-  /// **'6자리 인증 코드'**
-  String get cOwnerCodeField;
-
-  /// No description provided for @cOwnerCodeConfirm.
-  ///
-  /// In ko, this message translates to:
-  /// **'확인'**
-  String get cOwnerCodeConfirm;
-
-  /// No description provided for @cOwnerCodeWrong.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 코드가 맞지 않아요. 앱에 지금 나온 코드를 입력해 주세요'**
-  String get cOwnerCodeWrong;
-
-  /// No description provided for @cOwnerCodeLocked.
-  ///
-  /// In ko, this message translates to:
-  /// **'잘못된 코드가 여러 번 입력됐어요. 잠시 후 다시 시도해 주세요'**
-  String get cOwnerCodeLocked;
 
   /// No description provided for @cIntSolapi.
   ///
@@ -13794,138 +13572,6 @@ abstract class T {
   /// **'보내기'**
   String get cStaffSendCode;
 
-  /// No description provided for @cMfaTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'2단계 인증'**
-  String get cMfaTitle;
-
-  /// No description provided for @cMfaCode.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱의 6자리 코드'**
-  String get cMfaCode;
-
-  /// No description provided for @cMfaRecovery.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드'**
-  String get cMfaRecovery;
-
-  /// No description provided for @cMfaUseRecovery.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드 사용'**
-  String get cMfaUseRecovery;
-
-  /// No description provided for @cMfaUseCode.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱 코드 사용'**
-  String get cMfaUseCode;
-
-  /// No description provided for @cMfaVerify.
-  ///
-  /// In ko, this message translates to:
-  /// **'확인'**
-  String get cMfaVerify;
-
-  /// No description provided for @cMfaBack.
-  ///
-  /// In ko, this message translates to:
-  /// **'로그인 화면으로'**
-  String get cMfaBack;
-
-  /// No description provided for @cMfaEnrolTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'2단계 인증 설정'**
-  String get cMfaEnrolTitle;
-
-  /// No description provided for @cMfaEnrolBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'관리자는 인증 앱 사용이 필요해요. Google Authenticator, 1Password 같은 앱에 아래 키를 추가한 뒤 앱에 표시된 6자리 코드를 입력하세요.'**
-  String get cMfaEnrolBody;
-
-  /// No description provided for @cMfaSecret.
-  ///
-  /// In ko, this message translates to:
-  /// **'설정 키'**
-  String get cMfaSecret;
-
-  /// No description provided for @cMfaLink.
-  ///
-  /// In ko, this message translates to:
-  /// **'설정 링크 (otpauth)'**
-  String get cMfaLink;
-
-  /// No description provided for @cMfaCopy.
-  ///
-  /// In ko, this message translates to:
-  /// **'복사'**
-  String get cMfaCopy;
-
-  /// No description provided for @cMfaCopied.
-  ///
-  /// In ko, this message translates to:
-  /// **'복사했어요'**
-  String get cMfaCopied;
-
-  /// No description provided for @cMfaConfirm.
-  ///
-  /// In ko, this message translates to:
-  /// **'확인하고 2단계 인증 켜기'**
-  String get cMfaConfirm;
-
-  /// No description provided for @cMfaCodesTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'복구 코드를 저장하세요'**
-  String get cMfaCodesTitle;
-
-  /// No description provided for @cMfaCodesBody.
-  ///
-  /// In ko, this message translates to:
-  /// **'인증 앱을 잃어버리면 각 코드를 한 번씩 쓸 수 있어요. 이 화면에서만 보여요.'**
-  String get cMfaCodesBody;
-
-  /// No description provided for @cMfaDownload.
-  ///
-  /// In ko, this message translates to:
-  /// **'파일로 저장'**
-  String get cMfaDownload;
-
-  /// No description provided for @cMfaSaveFailed.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 기기에서 파일을 저장할 수 없어요. 복사해서 보관하세요.'**
-  String get cMfaSaveFailed;
-
-  /// No description provided for @cMfaContinue.
-  ///
-  /// In ko, this message translates to:
-  /// **'콘솔로 들어가기'**
-  String get cMfaContinue;
-
-  /// No description provided for @cMfaInvalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'코드가 맞지 않아요. 휴대폰 시간이 맞는지 확인하고 다시 입력하세요.'**
-  String get cMfaInvalid;
-
-  /// No description provided for @cMfaExpired.
-  ///
-  /// In ko, this message translates to:
-  /// **'로그인 시간이 지났어요. 비밀번호부터 다시 입력하세요.'**
-  String get cMfaExpired;
-
-  /// No description provided for @cMfaLocked.
-  ///
-  /// In ko, this message translates to:
-  /// **'시도가 너무 많아요. 몇 분 뒤에 다시 시도하세요.'**
-  String get cMfaLocked;
-
   /// No description provided for @cStaffReset.
   ///
   /// In ko, this message translates to:
@@ -13953,13 +13599,13 @@ abstract class T {
   /// No description provided for @cStepUpTitle.
   ///
   /// In ko, this message translates to:
-  /// **'인증 앱 코드로 한 번 더 확인'**
+  /// **'비밀번호를 한 번 더 확인할게요'**
   String get cStepUpTitle;
 
   /// No description provided for @cStepUpBody.
   ///
   /// In ko, this message translates to:
-  /// **'이 작업은 인증 앱의 6자리 코드가 필요해요. 확인하면 5분 동안 이어서 쓸 수 있어요.'**
+  /// **'이 작업은 비밀번호를 다시 입력해야 해요. 확인하면 이 기기에서 5분 동안 이어서 쓸 수 있어요.'**
   String get cStepUpBody;
 
   /// No description provided for @cStepUpConfirm.
@@ -13977,8 +13623,14 @@ abstract class T {
   /// No description provided for @err_stepup_required.
   ///
   /// In ko, this message translates to:
-  /// **'이 작업은 인증 앱 코드로 한 번 더 확인해야 해요.'**
+  /// **'비밀번호를 다시 입력해 주세요.'**
   String get err_stepup_required;
+
+  /// No description provided for @cStepUpLocked.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호를 여러 번 틀렸어요. 15분쯤 뒤에 다시 해 주세요.'**
+  String get cStepUpLocked;
 
   /// No description provided for @subTitle.
   ///

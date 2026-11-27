@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'stepup.dart';
 import '../widgets/inline_button.dart';
 
@@ -19,16 +18,12 @@ Future<bool> confirmPayoutNotSent(BuildContext context, Json payout) async {
     builder: (_) => PayoutNotSentDialog(payout: payout),
   );
   if (ok != true || !context.mounted) return false;
-  final code = await askOwnerTotp(context);
-  if (code == null || !context.mounted) return false;
   try {
     await withStepUp(
       context,
       () => context.api.post(
         '/admin/settlements/payouts/${payout['id']}/not-sent',
         {},
-        null,
-        ownerHeaders(code),
       ),
     );
     if (context.mounted) showToast(context, context.t.poNotSentDone);
@@ -64,7 +59,9 @@ class _PayoutNotSentDialogState extends State<PayoutNotSentDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            KeepAllText(t.poNotSentBody('${p['pro_name']}', context.won(amount))),
+            KeepAllText(
+              t.poNotSentBody('${p['pro_name']}', context.won(amount)),
+            ),
             const SizedBox(height: Space.sm),
             KeepAllText(
               t.poNotSentWarning,

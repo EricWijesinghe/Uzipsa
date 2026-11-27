@@ -7,8 +7,8 @@ And you learn to turn on the **store review demo account**, so app store reviewe
 
 > **Before you start**
 > - Offsite backup: a Cloudflare account (R2) or a Naver Cloud account (Object Storage). Cost depends on storage used; see each provider's price list. Not needed on a server made with the AWS command (chapter 4): see the tip in 17.1.
-> - Heartbeat: an account with an uptime service such as healthchecks.io, the owner account and its authenticator app
-> - Demo account: one mobile number nobody uses, and the authenticator app on the owner's phone (chapter 6)
+> - Heartbeat: an account with an uptime service such as healthchecks.io, the owner account
+> - Demo account: one mobile number nobody uses, and the owner password (chapter 6)
 
 ## 17.1 Offsite backup (S3-compatible)
 
@@ -92,7 +92,7 @@ You can now enter the address right on this card. No server terminal is needed. 
 4. On the console's **[Setup]** page, find the **Uptime heartbeat** card.
 5. Paste the address into **Heartbeat URL (https://...)**.
 6. Click **[Save]**.
-7. The **Enter your code** window opens. Type the 6 digits your authenticator app shows into **6-digit code** and click **[Continue]**.
+7. If the password window opens, type the owner password and click **[Confirm and continue]**.
 8. **Requested. See it under Recent server jobs** appears. The server saves the address and sends one test signal.
 9. After about a minute, reload the **[Setup]** page.
 
@@ -100,7 +100,7 @@ You should now see: the card says **Connected. An outside service is notified wh
 
 > **Tip** The URL must start with `https://`. Otherwise you see **Enter an address that starts with https://**.
 
-> **Tip** To turn it off, click **[Off]** on the card and enter your authenticator code. **[Off]** shows only while it is connected.
+> **Tip** To turn it off, click **[Off]** on the card and enter your password. **[Off]** shows only while it is connected.
 
 > **Note** Progress shows under **Recent server jobs** on the **[System status]** → **Server update** card, for example `Heartbeat · Done` (chapter 26). The developer can do the same on the server terminal with `sudo dahae heartbeat https://…`.
 
@@ -108,7 +108,7 @@ You should now see: the card says **Connected. An outside service is notified wh
 
 App store reviewers are abroad and can't receive Korean SMS codes. So you fix a **sign-in code** for **one phone number** and write both in the review notes. Chapter 25 covers the whole store release.
 
-- **Only the owner** can turn it on or off. Both ask for the authenticator code.
+- **Only the owner** can turn it on or off. Both ask for the password once more.
 - It stays on for **14 days**, then switches off by itself.
 - Turning it on adds **2 sample bookings** (one upcoming, one completed) to this account, so reviewers see history without paying. They are not added if no service is on sale in the console, or if this number already has bookings.
 
@@ -118,7 +118,7 @@ App store reviewers are abroad and can't receive Korean SMS codes. So you fix a 
 2. In **Demo phone number**, enter a mobile number nobody uses (starting with 010).
 3. In **Fixed sign-in code (6 digits)**, choose 6 digits. Don't reuse a password from elsewhere.
 4. Click **[Turn on (14 days)]**.
-5. The **Enter your code** window opens. Type the 6 digits from your authenticator app into **6-digit code** and click **[Continue]**.
+5. If the password window opens, type the owner password and click **[Confirm and continue]**.
 
 You should now see: **Saved**, and **Active until (date)** under the card title.
 
@@ -133,7 +133,7 @@ You should now see: **Saved**, and **Active until (date)** under the card title.
 ### Turn it off
 
 1. Click **[Disconnect]** on the card. (It shows only while the account is on.)
-2. Enter your authenticator code and click **[Continue]**.
+2. Enter your password and click **[Confirm and continue]**.
 
 You should now see: the date under the card title is gone.
 

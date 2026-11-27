@@ -18,7 +18,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, Query, State},
+    extract::{Path, Query, State},
     http::HeaderMap,
     routing::{get, post, put},
 };
@@ -30,7 +30,6 @@ use domain::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::net::SocketAddr;
 use uuid::Uuid;
 
 const LIST_LIMIT: i64 = 200;
@@ -564,13 +563,7 @@ struct NewStaff {
     password: String,
 }
 
-async fn create_staff(
-    State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(a): Admin,
-    Json(n): Json<NewStaff>,
-) -> ApiResult<Json<Value>> {
+async fn create_staff(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Json(n): Json<NewStaff>) -> ApiResult<Json<Value>> {
     let too_long =
         n.email.len() > contract::MAX_EMAIL_BYTES || n.name.chars().count() > contract::MAX_TEXT_CHARS || n.password.len() > contract::MAX_PASSWORD_BYTES;
     if too_long
@@ -583,7 +576,7 @@ async fn create_staff(
     }
     // An admin account carries the whole console, so only the owner, with a fresh code, can make one.
     if n.role == "admin" {
-        owner::verify_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+        owner::require_owner(&s, a, &headers).await?;
     }
     let id: Uuid = sqlx::query_scalar("INSERT INTO staff (email, name, role, password_hash) VALUES ($1,$2,$3,$4) RETURNING id")
         .bind(n.email.trim().to_lowercase())
@@ -600,6 +593,9 @@ async fn create_staff(
             }
         })?;
     audit(&s.db, "staff", Some(a.id), "staff.create", &id.to_string(), json!({ "role": n.role })).await?;
+    if n.role == "admin" {
+        owner::notify(&s, a.id, "owner.notice", "새 관리자 계정을 만들었어요").await;
+    }
     Ok(Json(json!({ "id": id })))
 }
 
@@ -611,7 +607,6 @@ struct Active {
 
 async fn set_staff_active(
     State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Admin(a): Admin,
     Path(id): Path<Uuid>,
@@ -628,9 +623,9 @@ async fn set_staff_active(
     if row.as_ref().is_some_and(|(owner, _)| *owner) && !x.active {
         return Err(ApiError::BadRequest("owner_cannot_deactivate"));
     }
-    // Switching an admin back on is making an admin: the owner's code, as for a new one.
+    // Switching an admin back on is making an admin: the owner, as for a new one.
     if x.active && row.as_ref().is_some_and(|(_, role)| role == "admin") {
-        owner::verify_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+        owner::require_owner(&s, a, &headers).await?;
     }
     // An invite that has not been redeemed has no password yet, so it cannot be switched on by hand.
     let mut tx = s.db.begin().await?;
@@ -648,6 +643,9 @@ async fn set_staff_active(
     }
     tx.commit().await?;
     audit(&s.db, "staff", Some(a.id), "staff.active", &id.to_string(), json!({ "active": x.active })).await?;
+    if x.active && row.as_ref().is_some_and(|(_, role)| role == "admin") {
+        owner::notify(&s, a.id, "owner.notice", "관리자 계정을 다시 켰어요").await;
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

@@ -7,7 +7,7 @@
 > - A console admin account (chapter 6).
 > - An offsite backup store connected (the **Offsite backup (S3-compatible)** card in chapter 17). On a server made with the AWS command (chapter 4) it is already connected by itself (27.3). Otherwise, read this chapter and do chapter 17 first.
 > - Somewhere to keep the secret key copy: a password manager or a USB stick.
-> - The **Owner** account and its authenticator app, to make the secret key copy in the console (27.4).
+> - The **Owner** account, to make the secret key copy in the console (27.4).
 > - Restores need commands on the server, so you need help from your **developer (installer)**.
 
 ---
@@ -114,7 +114,7 @@ You make the copy yourself in the console, with the owner account. The copy hold
 1. Click **[System status]** in the left menu.
 2. Scroll down to the **Server update** card and find **Recovery** → **Download the secret key copy**.
 3. Type a passphrase of 12 characters or more in **Passphrase (12 characters or more)** and the same in **Passphrase again**. This is the copy's **lock password**.
-4. Click **[Make and download]**, type your owner code in the **Enter your code** window and click **[Continue]**.
+4. Click **[Make and download]**, type the owner password in the password window and click **[Confirm and continue]**.
 5. The browser downloads a file named like `dahae-keys-date-time.env.enc`.
 6. Store the file in a **password manager** or on a **USB stick**, somewhere other than the server, and delete it from the Downloads folder. Never paste it into KakaoTalk or an email body.
 7. Write the lock password down in a **different place** from the file (for example the file on USB, the password in the password manager).
@@ -180,7 +180,7 @@ These steps are for when the server broke or you move to another company's serve
 3. Put the **secret key copy** on the new server. This needs the lock password. Give the developer the file and password you kept (by phone or another way that is not chat).
 4. In the new server's console, fill the **Offsite backup (S3-compatible)** card again with the same values as before and save (chapter 17). On AWS with `--backup-bucket`, skip this step: the card shows **AWS S3 (automatic)**.
 5. The developer puts the data back from the offsite backup.
-6. Sign in with the **old owner account** (email, password, authenticator app). An account you created fresh on the new server disappears during the restore.
+6. Sign in with the **old owner account** (email and password). An account you created fresh on the new server disappears during the restore.
 7. Change the domain's A record to the **new server's IP** (chapter 5).
 8. Turn the old server off only after you have checked that the new server works.
 

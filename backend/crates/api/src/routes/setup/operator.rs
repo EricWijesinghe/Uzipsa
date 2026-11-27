@@ -44,7 +44,7 @@ pub(super) struct SwitchInput {
 
 /// `PUT /setup/payout/switch`: the owner's console switch for Toss payouts (the env `TOSS_PAYOUTS_ENABLED` still works).
 /// Switching off while the payout card is in Toss mode would drop the card on reload, so the card goes manual first.
-pub(super) async fn put_payout_switch(State(s): State<AppState>, owner::OwnerTotp(a): owner::OwnerTotp, Json(i): Json<SwitchInput>) -> ApiResult<Json<Value>> {
+pub(super) async fn put_payout_switch(State(s): State<AppState>, owner::Owner(a): owner::Owner, Json(i): Json<SwitchInput>) -> ApiResult<Json<Value>> {
     let toss_mode = s.providers.integ().payout.as_ref().is_some_and(|p| p.mode == PayoutMode::Toss);
     if !i.on && toss_mode && !crate::integrations::toss_env_enabled() {
         return Err(ApiError::Conflict("payout_in_toss_mode"));
@@ -60,6 +60,12 @@ pub(super) async fn put_payout_switch(State(s): State<AppState>, owner::OwnerTot
         json!({ "on": i.on }),
     )
     .await?;
+    let what = if i.on {
+        "토스 지급 스위치를 켰어요"
+    } else {
+        "토스 지급 스위치를 껐어요"
+    };
+    owner::notify(&s, a.id, "owner.notice", what).await;
     super::reload(&s).await?;
     Ok(Json(value))
 }

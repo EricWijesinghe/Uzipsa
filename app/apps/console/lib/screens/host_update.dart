@@ -5,10 +5,11 @@ import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:ui/ui.dart';
 
+import '../host_job.dart';
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'host_controls.dart';
 import 'server_recovery.dart';
+import 'stepup.dart';
 
 /// "Update now" for the owner, plus the recent server jobs with their state. The button needs the owner's
 /// code for each press and is hidden from other admins; a run already queued or running turns it off.
@@ -60,8 +61,6 @@ class _HostUpdateCardState extends State<HostUpdateCard> {
               const SizedBox(height: Space.lg),
               HostControls(onQueued: reload),
               const SizedBox(height: Space.lg),
-              const ApprovalEnrollCard(),
-              const SizedBox(height: Space.lg),
               ServerRecoveryCard(onQueued: reload),
             ],
             const SizedBox(height: Space.md),
@@ -93,12 +92,7 @@ class _HostUpdateCardState extends State<HostUpdateCard> {
     try {
       sent = await runOwnerAction(
         context,
-        (headers) => context.api.post(
-          '/admin/host/jobs',
-          {'kind': 'update', 'arg': ''},
-          ApiClient.newIdempotencyKey(),
-          headers,
-        ),
+        () => queueHostJob(context.api, 'update', ''),
         done: context.t.hjQueued,
       );
     } finally {
@@ -119,7 +113,6 @@ String _kind(T t, String kind) => switch (kind) {
   'heartbeat' => t.cRbKindHeartbeat,
   'domain-check' => t.cRbKindDomainCheck,
   'domain-set' => t.cRbKindDomainSet,
-  'host-approval-enroll' => t.cRbKindEnroll,
   'rollback' => t.srKindRollback,
   'keys-backup' => t.srKindKeysBackup,
   'keys-confirm' => t.srKindKeysConfirm,
@@ -132,7 +125,6 @@ String _state(T t, String state) => switch (state) {
   'ok' => t.hjStateOk,
   'failed' => t.hjStateFailed,
   'rolled_back' => t.hjStateRolledBack,
-  'awaiting_approval' => t.cRbStateAwaiting,
   'rejected' => t.cRbStateRejected,
   'unknown' => t.hjStateUnclaimed,
   _ => t.hjStateCheck,

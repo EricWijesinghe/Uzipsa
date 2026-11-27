@@ -8,8 +8,9 @@ import 'package:ui/ui.dart';
 import '../state.dart';
 import '../widgets/inline_button.dart';
 
-/// Runs a sensitive owner action. When the server answers 403 stepup_required (no fresh TOTP step-up),
-/// asks for an authenticator code, posts it, and runs the action once more. Cancelling rethrows that error.
+/// Runs a sensitive or owner-only action. When the server answers 403 stepup_required, asks for the password
+/// again, gets a step-up token (kept in memory for its few minutes and sent with every call meanwhile), and runs
+/// the action once more. Cancelling rethrows that error. A non-owner gets 403 forbidden first and is never asked.
 Future<R> withStepUp<R>(
   BuildContext context,
   Future<R> Function() action,
@@ -29,6 +30,23 @@ Future<R> withStepUp<R>(
   }
 }
 
+/// Runs one owner-only request through [withStepUp] and toasts [done]. Resolves to the server's answer, or
+/// null when the prompt was cancelled or the request failed (the failure is shown).
+Future<dynamic> runOwnerAction(
+  BuildContext context,
+  Future<dynamic> Function() send, {
+  required String done,
+}) async {
+  try {
+    final result = await withStepUp(context, send);
+    if (context.mounted) showToast(context, done);
+    return result;
+  } catch (e) {
+    if (context.mounted) showToast(context, context.t.error(e));
+    return null;
+  }
+}
+
 class _StepUpDialog extends StatefulWidget {
   const _StepUpDialog();
 
@@ -37,13 +55,13 @@ class _StepUpDialog extends StatefulWidget {
 }
 
 class _StepUpDialogState extends State<_StepUpDialog> {
-  final _code = TextEditingController();
+  final _password = TextEditingController();
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _code.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -54,9 +72,7 @@ class _StepUpDialogState extends State<_StepUpDialog> {
       _error = null;
     });
     try {
-      await context.api.post('/auth/staff/mfa/step-up', {
-        'code': _code.text.trim(),
-      });
+      await Deps.read(context).session.staffStepUp(_password.text);
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = _message(e));
@@ -68,9 +84,7 @@ class _StepUpDialogState extends State<_StepUpDialog> {
   String _message(ApiException e) {
     final t = context.t;
     return switch (e.status) {
-      401 => t.cMfaExpired,
-      429 => t.cMfaLocked,
-      400 when e.code == 'mfa_invalid_code' => t.cMfaInvalid,
+      429 => t.cStepUpLocked,
       _ => t.error(e),
     };
   }
@@ -93,15 +107,19 @@ class _StepUpDialogState extends State<_StepUpDialog> {
           KeepAllText(t.cStepUpBody, style: context.text.bodyMedium),
           const SizedBox(height: Space.md),
           TextField(
-            controller: _code,
-            keyboardType: TextInputType.number,
+            controller: _password,
+            obscureText: true,
             autofocus: true,
-            decoration: InputDecoration(labelText: t.cMfaCode),
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(labelText: t.cPassword),
             onSubmitted: (_) => _submit(),
           ),
           if (_error != null) ...[
             const SizedBox(height: Space.sm),
-            KeepAllText(_error!, style: TextStyle(color: context.colors.danger)),
+            KeepAllText(
+              _error!,
+              style: TextStyle(color: context.colors.danger),
+            ),
           ],
         ],
       ),

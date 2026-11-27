@@ -121,7 +121,6 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae-install/beta/i
 | `dahae load 파일.tar` | 미리 받아 둔 이미지 묶음 불러오기 (인터넷 없이 업데이트) | 서명 확인을 건너뛰어요 (설치 파일이 알려 줘요) |
 | `dahae heartbeat <https 주소>\|off` | 외부 가동 확인 주소 저장, 테스트 핑 | https 만 받아요 |
 | `dahae domain <새 도메인> [--yes]` | 서비스 주소 바꾸기: 먼저 새 주소로 `/health` 확인 (인증서 발급, 5분까지) → `.env` 백업 → `DOMAIN` 변경 → api·web 다시 시작 → 한 번 더 확인 | 먼저 확인할 때 실패하면 아무것도 바꾸지 않아요. 바꾼 뒤 실패하면 `.env` 를 되돌리고 종료 코드 3. 예전 주소는 계속 응답해요 |
-| `dahae host-approval enroll <사장님 계정 번호>\|status` | 서버 승인 코드 만들기 (인증 앱 6자리) | 버전 올리기·되돌리기·도메인 바꾸기 승인에 써요. 콘솔에서도 만들 수 있어요 |
 | `dahae owner-reset` | 서버 승인 코드 지우기 | 확인 문구 `초기화` |
 | `dahae applinks --android-sha256 …  --apple-team-id …` | 네이버 로그인 앱 링크 설정 | 개발자가 값을 알려 줘요 |
 | `dahae demo load [--force]` / `dahae demo clear` | 체험용 데이터 넣기 / 지우기 (실제 고객 데이터는 지우지 않아요) | `demo clear` 는 확인 문구 `yes` |
@@ -185,7 +184,7 @@ v1.6.0 이하로 설치한 서버는 이 기능이 없으니 설치 줄을 한 �
 허용된 종류는 다음뿐이에요: `backup-now`, `update`, `update-skip`, `channel stable|beta`, `restart api|web|db|all`, `schedule`,
 `heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `host-approval-enroll`, `rollback`, `keys-backup`
 (근거: [backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs), [deploy/agent.sh](../deploy/agent.sh) `job_args_ok`).
-상태 확인(`status-refresh`)과 DNS 확인(`domain-check`)을 빼면 모든 종류에 사장님의 TOTP 인증 코드가 필요해요 (`needs_owner`).
+상태 확인(`status-refresh`)과 DNS 확인(`domain-check`)을 빼면 모든 종류에 사장님의 재인증(비밀번호)이 필요해요 (`needs_owner`).
 `host-approval-enroll` 의 계정 번호는 서버가 요청한 사장님 번호로 채워요. 결과(DNS 확인 JSON, 인증 앱 주소)는
 `GET /v1/admin/host/jobs/{id}/output` 으로 10분 동안 읽을 수 있어요 (인증 앱 주소는 요청한 사장님만).
 
@@ -431,7 +430,6 @@ AWS 템플릿의 `SystemCheckAlarm` (EC2 시스템 점검 실패 → 자동 복�
 | `DB_PASSWORD`, `API_DB_PASSWORD` | 데이터베이스 접속 (`app` 관리 계정, `dahae_api` 앱 계정) | `dahae update` 가 `dahae_api` 계정을 `.env` 의 값으로 다시 맞춰요 (`db_roles`). 교체는 개발자 확인 후에 하세요. |
 | 연동 키 (Solapi, Toss, FCM, 소셜 로그인, 외부 백업 S3) | 각 서비스 | 서비스 쪽에서 새로 발급하고 콘솔 **설정** 에 다시 입력한 뒤 [연결 확인] 을 눌러요 (토스페이먼츠는 [API 키 확인]). 입력값은 `DATA_KEY` 로 암호화돼요. |
 | 보안 키 | 결제 알림 서명 검사 | 토스 개발자센터와 **설정 > 결제 (토스페이먼츠)** 에서 같은 값으로 맞춰요. |
-| 승인 코드 (TOTP) | 서버 작업 승인 | `dahae owner-reset` 후 `dahae host-approval enroll <번호>` 로 새로 만들어요. |
 | 비밀 키 사본 비밀번호 | `keys-backup` 파일 | 새 사본을 만들면 옛 사본은 쓸 수 없어요. 새 사본을 보관하고 옛 것은 기록에 남겨 두세요. |
 | 사장님 세션 | 로그인 | 콘솔 **내 계정 > 모든 기기에서 로그아웃** (`POST /v1/me/sign-out-all`, [backend/crates/api/src/routes/owner.rs](../backend/crates/api/src/routes/owner.rs)). |
 
@@ -488,6 +486,8 @@ Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
 
 ## 5. Rollback
 `sudo dahae rollback` restores the images recorded before the last update (`PREV_API_IMAGE`, `PREV_WEB_IMAGE`) after taking a backup. It never removes data. When the last update left `host/install.prev.sh` (and `host/agent.prev.sh`), the host tools go back to that version too (`tools_rollback`, no new download); that record moves only when the images really change. The console has the same rollback (System status > Server update > Recovery: owner code, then the server approval code for the agent's own summary, which names the target version); exit 4 = payout check, 5 = tools not rolled back, 6 = no previous version, and the console shows why. After a rollback, `host/rollback-hold` keeps the weekly auto-update from re-applying the version rolled back from until the channel moves on; a manual update clears it. Migration 0326 makes saved-card key sealing one-way: after it runs, a rollback breaks saved-card charges. Roll forward, or restore the pre-update backup ([docs/DEPLOY.md](DEPLOY.md) §2).
+
+**Rollback to Dahae 1.6.5 after the 2FA removal.** Migration `9000_clear_staff_2fa.sql` clears the staff TOTP columns and the recovery codes. It drops nothing, and 1.6.5 runs with `set_ignore_missing(true)`, so it starts on the migrated database. On 1.6.5 `STAFF_MFA_REQUIRED` defaults to on, so an admin with cleared TOTP gets `mfa_enrol_required` and a challenge token after the password. The enrolment path then works: `POST /v1/auth/staff/mfa/enrol` gives a new secret, `/enrol/confirm` with a code from a new authenticator turns TOTP on and returns session tokens with ten new recovery codes. This is a sign-in path, not a lock-out. Proof: `backend/crates/api/tests/wipe_rollback.rs` in the 1.6.5 tree (run on the Dahae 1.6.5 tree, F:/EC tag v1.6.5, against the migrated schema with 9000 applied): PASS on 2026-11-28. Copy kept at D:/scrub/handover/uzipsa-wipe-rollback-proof.rs. Rollback is limited to before the first Version 1 booking (decision D7). Before a rollback, tell the owner that the admin will need an authenticator app again.
 
 Do not roll 1.5 back to 1.4 while a Toss payout waits on Toss. Migrations 0472 (`toss_ref`) and 0473 (`owner_not_sent_at`, `toss_memo`) add payout states 1.4 does not know: with a payout `failed` with `owner_not_sent_at` set, or `requested`/`sent` with a `failure_reason` (a send with no answer), 1.4 lets a cancel refund the job and may re-send under a new key, so the same payout can go out twice. `dahae rollback` refuses while any such payout exists, or when it cannot run the check, and prints the count (`payouts_settled_for_rollback` in [deploy/install.sh](../deploy/install.sh)). Settle them with the status check in the console's 정산 page first.
 

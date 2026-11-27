@@ -277,7 +277,7 @@ void _lockedTests() {
   );
 
   testWidgets(
-    'the owner runs the connection test on a locked card with no unlock, no owner code and no values',
+    'the owner runs the connection test on a locked card with no unlock, no step-up and no values',
     (tester) async {
       final api = FakeApi()
         ..reply('POST', '/admin/setup/tosspayments/test', {
@@ -293,10 +293,10 @@ void _lockedTests() {
       await tester.tap(check);
       await settle(tester);
 
-      expect(find.byType(AlertDialog), findsNothing, reason: 'no owner code');
+      expect(find.byType(AlertDialog), findsNothing, reason: 'no password prompt');
       final call = api.lastCall('POST', '/admin/setup/tosspayments/test')!;
       expect(call.body, isNull, reason: 'the server tests the saved values');
-      expect(call.headers.keys, isNot(contains('x-owner-totp')));
+      expect(call.headers.keys, isNot(contains('x-step-up')));
       expect(api.callsTo('POST', '/admin/setup/tosspayments/unlock'), isEmpty);
       await unmount(tester);
     },
@@ -355,34 +355,21 @@ void _lockedTests() {
   );
 
   testWidgets(
-    'a wrong owner code shows the owner copy, not the generic message',
+    'a cancelled password prompt says the password is needed, not owner-only',
     (tester) async {
       final api = FakeApi()
-        ..reply('POST', '/admin/setup/tosspayments/unlock', {
-          'error': {'code': 'totp_invalid'},
-        }, status: 400);
+        ..on('POST', '/admin/setup/tosspayments/unlock', gated((_) => {'ok': true}));
       await _pump(tester, _lockedToss(), api: api, size: _fullCardSize);
       await tester.tap(find.byType(ExpansionTile));
       await settle(tester);
 
       await tester.tap(find.widgetWithText(OutlinedButton, koT.cSetupUnlock));
-      await settle(tester);
-      final dialog = find.byType(AlertDialog);
-      await tester.enterText(
-        find.descendant(of: dialog, matching: find.byType(TextField)),
-        '123456',
-      );
-      await settle(tester);
-      await tester.tap(
-        find.descendant(
-          of: dialog,
-          matching: find.widgetWithText(FilledButton, koT.cOwnerCodeConfirm),
-        ),
-      );
+      await pumpUntilFound(tester, find.text(koT.cStepUpTitle));
+      await tester.tap(find.text(koT.cStepUpCancel));
       await settle(tester);
 
-      expect(find.text(koT.cOwnerCodeWrong), findsOneWidget);
-      expect(find.text(koT.cInvalidValue), findsNothing);
+      expect(find.text(koT.err_stepup_required), findsOneWidget);
+      expect(find.text(koT.cSetupOwnerOnly), findsNothing);
       await unmount(tester);
     },
   );
@@ -660,10 +647,15 @@ void _tossPaymentsTests() {
   );
 
   testWidgets(
-    'the first save of the Toss Payments card asks for the owner code and sends it',
+    'the first save of the Toss Payments card asks for the owner\'s password step-up',
     (tester) async {
       final api = FakeApi()
-        ..reply('PUT', '/admin/setup/tosspayments', _tossPaymentsCard());
+        ..on(
+          'PUT',
+          '/admin/setup/tosspayments',
+          gated((_) => _tossPaymentsCard()),
+        );
+      allowStepUp(api);
       await _pump(tester, _tossPaymentsCard(), api: api, size: _fullCardSize);
 
       await tester.enterText(
@@ -678,23 +670,10 @@ void _tossPaymentsTests() {
       await tester.tap(find.widgetWithText(FilledButton, koT.cSetupSave));
       await settle(tester);
 
-      final dialog = find.byType(AlertDialog);
-      expect(dialog, findsOneWidget, reason: 'the owner code is asked first');
-      await tester.enterText(
-        find.descendant(of: dialog, matching: find.byType(TextField)),
-        '123456',
-      );
-      await settle(tester);
-      await tester.tap(
-        find.descendant(
-          of: dialog,
-          matching: find.widgetWithText(FilledButton, koT.cOwnerCodeConfirm),
-        ),
-      );
-      await settle(tester);
+      await enterStepUpPassword(tester);
 
       final call = api.lastCall('PUT', '/admin/setup/tosspayments')!;
-      expect(call.headers['x-owner-totp'], '123456');
+      expect(call.headers['x-step-up'], testStepUp);
       expect(call.body, {
         'client_key': 'test_ck_fakefakefake',
         'secret_key': 'test_sk_fakefakefake',

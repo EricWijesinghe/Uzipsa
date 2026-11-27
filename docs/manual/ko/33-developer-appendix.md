@@ -29,12 +29,11 @@
 | `dahae load 파일.tar` | 미리 받아 둔 이미지 불러오기 (인터넷 없이 업데이트, 체험용) |
 | `dahae heartbeat <https 주소>\|off` | 외부 가동 확인 핑 주소 설정 (예: healthchecks.io, 주기 5분·유예 15분 권장) |
 | `dahae domain <새 도메인> [--yes]` | 서비스 주소 바꾸기: `.env` 백업 → `DOMAIN` 변경 → api·web 다시 시작 → 새 주소로 `/health` 확인 (5분까지). 실패하면 `.env` 를 되돌리고 종료 코드 3. 보통은 콘솔(28장 28.8)에서 해요 |
-| `dahae host-approval enroll <번호>\|status` | 서버 승인 코드 만들기 / 상태 (버전 올리기·되돌리기·도메인 바꾸기 승인에 써요. 콘솔에서도 만들어요) |
-| `dahae owner-reset` | **서버 승인 코드**를 지워요 (확인 글자 입력 필요). 사장님 2단계 인증 초기화가 아니에요 |
+| `dahae owner-reset` | 사장님 비밀번호 재설정 코드를 만들어요: api 컨테이너에서 `api owner-reset` 을 실행해 1시간짜리 일회용 코드를 출력해요. 사장님이 콘솔 로그인 화면의 **[비밀번호를 잊으셨나요? 서버 코드로 재설정]** 에 넣어요 (6장 6.6) |
 | `dahae applinks --android-sha256 지문[,지문] --apple-team-id 팀ID` | 앱 링크 설정 |
 | `dahae demo load [--force]` / `demo clear` | 체험용 데이터 넣기 / 지우기 |
 | `dahae setup-code [--renew]` | 사장님 계정 설치 코드. 처음 보인 뒤 7일 동안 써요. `--renew` 는 새 코드 |
-| `dahae keys-backup` | `DATA_KEY` 와 `JWT_SECRET` (`keys-restore` 가 읽는 값) 을 비밀번호(12자 이상)로 잠근 사본 `backups/keys-….env.enc` 를 만들어요. 끝에 "보관했어요" 를 직접 입력해야 보관 확인이 기록돼요. 콘솔 **복구** 카드도 같은 사본을 만들고 (사장님 코드, 한 번만 내려받기), 사장님이 **[서버 밖에 보관했어요]** 를 눌러야 기록해요 |
+| `dahae keys-backup` | `DATA_KEY` 와 `JWT_SECRET` (`keys-restore` 가 읽는 값) 을 비밀번호(12자 이상)로 잠근 사본 `backups/keys-….env.enc` 를 만들어요. 끝에 "보관했어요" 를 직접 입력해야 보관 확인이 기록돼요. 콘솔 **복구** 카드도 같은 사본을 만들고 (사장님 비밀번호 확인, 한 번만 내려받기), 사장님이 **[서버 밖에 보관했어요]** 를 눌러야 기록해요 |
 | `dahae keys-restore 파일 [--yes]` | 새 서버에 예전 `DATA_KEY`·`JWT_SECRET` 을 넣어요 (`restore-offsite` 전에) |
 | `dahae alert update\|backup\|ssh` | 자동 작업 실패·SSH 차단 증가를 외부 가동 확인 주소로 알려요 (예약 작업용) |
 | `dahae uninstall [--yes]` | 서비스 끄기. 데이터, `.env`, 백업은 남겨요 |
@@ -47,7 +46,7 @@
 - WAL 보관을 켰으면 매주 일요일 02:15 전체 백업 (33.8).
 - 자동 업데이트(`dahae auto-update`)는 `update-skip` 표시가 있거나 기다리는 서버 작업이 있으면 건너뛰어요. 안정 채널에서는 새 `stable` 이미지를 처음 본 뒤 24시간이 지나야 받아요.
 
-**사장님 2단계 인증 초기화:** 사장님이 인증 앱과 복구 코드를 모두 잃었을 때는 API 프로그램의 `owner-reset` 명령(`api owner-reset`)이 한 시간짜리 일회용 코드를 출력해요. 컨테이너에서 실행하는 정확한 명령줄과, 그 코드를 넣는 화면(콘솔에는 아직 없음)은 **확인 필요** 예요. 서버 경로는 `POST /v1/auth/staff/owner-reset` 이에요.
+**사장님 비밀번호 재설정:** `sudo dahae owner-reset` 은 컨테이너 안에서 `api owner-reset` 을 실행해 한 시간짜리 일회용 코드를 출력해요 (해시만 저장, 새로 만들면 예전 코드는 무효). 사장님은 로그인 화면에서 이메일·코드·새 비밀번호를 넣어요. 서버 경로는 `POST /v1/auth/staff/owner-reset` (`{email, code, new_password}`) 이고, 성공하면 비밀번호를 바꾸고 계정 잠금을 풀고 모든 세션을 끝내요. 틀린 이메일·코드·만료는 같은 오류이고 `owner_reset` 잠금에 세요. HTTP 로 코드를 만드는 경로는 없어요.
 
 ---
 
@@ -145,24 +144,23 @@ sudo dahae restore-offsite db-20261110-033000.sql.gz.enc
 
 ## 33.5 콘솔의 서버 작업과 서버 에이전트
 
-콘솔 **[시스템 상태]** 의 **서버 업데이트** 카드는 `POST /admin/host/jobs` 에 `kind=update` 작업을 넣어요. 소유자 인증 앱 코드(`X-Owner-Totp`)가 요청마다 필요하고, 업데이트가 대기 중·진행 중이면 버튼이 꺼져요. 서버의 작업 실행기(`deploy/agent.sh`)가 작업 파일을 읽어 실행해요. 작업을 넣으면 요청한 소유자 계정의 휴대폰으로 "서버 작업이 요청됐어요: 업데이트. …" 문자가 가요.
+콘솔 **[시스템 상태]** 의 **서버 업데이트** 카드는 `POST /admin/host/jobs` 에 `kind=update` 작업을 넣어요. 소유자 계정과 비밀번호 확인 토큰(`X-Step-Up`, `POST /auth/staff/step-up` 이 비밀번호로 내주고 5분 동안 유효)이 필요하고, 업데이트가 대기 중·진행 중이면 버튼이 꺼져요. 서버의 작업 실행기(`deploy/agent.sh`)가 작업 파일을 읽어 실행해요. 작업을 넣으면 요청한 소유자 계정의 휴대폰으로 "서버 작업이 요청됐어요: 업데이트. …" 문자가 가요.
 
 | 에이전트 작업 종류 | 콘솔에 버튼 | 메모 |
 |---|---|---|
 | `update` | 있음 (**[지금 업데이트]**) | `dahae update` 실행 |
-| `channel`, `schedule`, `backup-now`, `update-skip`, `restart` (`all`) | 있음 (**서버 설정**, 26장) | 소유자 코드. `channel` 은 `dahae channel` 처럼 바로 업데이트해요. `schedule` 값은 `mon@04:00` 또는 `off` |
-| `heartbeat` | 있음 (**업타임 하트비트** 카드, 17장) | 소유자 코드. `https://` 주소 또는 `off`. 에이전트가 `dahae heartbeat` 를 실행해요 (api 다시 시작, 테스트 핑) |
+| `channel`, `schedule`, `backup-now`, `update-skip`, `restart` (`all`) | 있음 (**서버 설정**, 26장) | 소유자 + 비밀번호 확인. `channel` 은 `dahae channel` 처럼 바로 업데이트해요. `schedule` 값은 `mon@04:00` 또는 `off` |
+| `heartbeat` | 있음 (**업타임 하트비트** 카드, 17장) | 소유자 + 비밀번호 확인. `https://` 주소 또는 `off`. 에이전트가 `dahae heartbeat` 를 실행해요 (api 다시 시작, 테스트 핑) |
 | `domain-check` | 있음 (**도메인** 카드의 **[DNS 확인]**, 28장) | 관리자 세션만. 결과 JSON 은 `GET /admin/host/jobs/{id}/output` 으로 10분 동안 읽어요 |
-| `domain-set` | 있음 (**도메인** 카드의 **[바꾸기]**, 28장) | 소유자 코드 + 서버 승인 코드 (`POST /admin/host/jobs/{id}/approve`). `dahae domain` 실행, 실패하면 `.env` 를 되돌리고 `rolled_back` |
-| `host-approval-enroll` | 있음 (**서버 승인 코드** → **[등록하기]**, 28장 28.8.1) | 소유자 코드. 계정 번호는 서버가 채워요. 인증 앱 주소는 요청한 소유자만 읽어요. 이미 있으면 실패 |
-| `rollback` | 있음 (**복구** → **[이전 버전으로 되돌리기]**, 26장) | 소유자 코드 + 서버 승인 코드. 승인 창에 실행기가 직접 쓴 요약과 돌아갈 버전이 보여요. `dahae rollback` 실행, 종료 코드 4/5/6 의 이유를 콘솔이 보여 줘요 |
-| `keys-backup`, `keys-confirm` | 있음 (**복구** → **[만들고 내려받기]**, 26장) | 소유자 코드. 봉인된 사본은 한 번만 내려받아요. 사장님이 확인한 뒤에만 `POST /admin/host/jobs/{id}/kept` 가 `keys-confirm` 을 넣어요 (`KEY_ESCROW_AT` 기록) |
-| `update-tag` | 없음 | `rollback`, `domain-set` 처럼 서버 승인 코드(TOTP)가 필요한 작업. 승인 칸에서 10분 안에 승인, 5번 틀리면 취소, 1시간에 10번 틀리면 잠김 |
+| `domain-set` | 있음 (**도메인** 카드의 **[바꾸기]**, 28장) | 소유자 + 비밀번호 확인. `dahae domain` 실행, 실패하면 `.env` 를 되돌리고 `rolled_back` |
+| `rollback` | 있음 (**복구** → **[이전 버전으로 되돌리기]**, 26장) | 소유자 + 비밀번호 확인. `dahae rollback` 실행, 종료 코드 4/5/6 의 이유를 콘솔이 보여 줘요 |
+| `keys-backup`, `keys-confirm` | 있음 (**복구** → **[만들고 내려받기]**, 26장) | 소유자 + 비밀번호 확인. 봉인된 사본은 한 번만 내려받아요. 사장님이 확인한 뒤에만 `POST /admin/host/jobs/{id}/kept` 가 `keys-confirm` 을 넣어요 (`KEY_ESCROW_AT` 기록) |
+| `update-tag` | 없음 | 정한 버전으로 업데이트 (버전을 내릴 수는 없어요). 콘솔에서는 보내지 않아요 |
 | `status-refresh`, `logs`, `offsite-list` | 없음 | 에이전트는 받지만 지금 콘솔에서는 보내지 않아요 |
 
-- 콘솔의 작업 상태 표시: `queued` **대기 중**, `running` **진행 중**, `ok` **완료**, `failed` **실패**, `rolled_back` **실패해서 이전 버전으로 되돌렸어요**, `awaiting_approval` **승인 코드를 기다려요**, `rejected` **거절됨**, 그 밖 **확인이 필요해요**.
+- 콘솔의 작업 상태 표시: `queued` **대기 중**, `running` **진행 중**, `ok` **완료**, `failed` **실패**, `rolled_back` **실패해서 이전 버전으로 되돌렸어요**, `rejected` **거절됨**, 그 밖 **확인이 필요해요**.
 - v1.6.0 이하로 설치한 서버는 설치 줄을 **한 번** 다시 실행해야 새 작업 실행기, `dahae domain`, 되돌리기와 키 사본 작업이 들어가요 (그 버전의 `dahae update` 는 이미지만 바꿔요). 그 전에는 이 작업들이 이유 없이 `rejected` 로 끝나요. 그다음부터는 `dahae update` 가 관리 도구도 바꾸니, 업데이트마다 다시 실행할 필요는 없어요.
-- 서버 승인 코드는 콘솔(28장 28.8.1) 또는 `dahae host-approval enroll <사장님 계정 번호>` 로 만들고, 새어 나갔으면 `dahae owner-reset` 후 다시 만들어요.
+- 예전 버전의 서버 승인 코드는 없어졌어요. 새 실행기는 예전 실행기가 승인을 기다리며 둔 작업(`host/awaiting.job`)을 취소하고, 남은 `host/approval.key` 는 읽지 않아요. 소유자 작업마다 소유자 알림 휴대폰으로 문자가 가요.
 
 ---
 

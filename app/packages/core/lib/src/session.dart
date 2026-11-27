@@ -9,13 +9,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api.dart';
 import 'attribution.dart';
 
-/// Staff second-factor step after the password. [enrol] means TOTP must be set up first (admins).
-class StaffMfaChallenge {
-  const StaffMfaChallenge({required this.enrol, required this.token});
-  final bool enrol;
-  final String token;
-}
-
 /// Who is signed in. Tokens live in the OS keystore (Keychain / Keystore / DPAPI).
 /// Web: flutter_secure_storage has no keystore, so the refresh token sits in localStorage, encrypted
 /// with a WebCrypto key kept in IndexedDB. Any script on the page can still read it while the tab is
@@ -35,6 +28,16 @@ class Session extends ChangeNotifier {
   String? role;
   String? subject;
   bool restored = false;
+
+  /// Staff step-up token (the password entered again) and when it stops working. Memory only, never stored:
+  /// the API client sends it as `X-Step-Up` while it is valid.
+  String? _stepUp;
+  DateTime? _stepUpUntil;
+
+  String? get stepUpToken =>
+      _stepUpUntil != null && DateTime.now().isBefore(_stepUpUntil!)
+      ? _stepUp
+      : null;
 
   bool get signedIn => refreshToken != null;
   ApiClient get api => _api!;
@@ -78,7 +81,8 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> clear() async {
-    accessToken = refreshToken = role = subject = null;
+    accessToken = refreshToken = role = subject = _stepUp = null;
+    _stepUpUntil = null;
     // Only this app's keys: other namespaces and the language setting stay.
     for (final k in ['refresh', 'role', 'subject']) {
       await _storage.delete(key: _k(k));
@@ -118,56 +122,42 @@ class Session extends ChangeNotifier {
     return r['is_new'] as bool? ?? false;
   }
 
-  /// Password step. Returns the second factor the server wants (null once signed in).
-  Future<StaffMfaChallenge?> staffLogin(String email, String password) async {
-    final r =
-        await api.post('/auth/staff/login', {
-              'email': email,
-              'password': password,
-            })
-            as Map<String, dynamic>;
-    if (r['mfa_required'] == true || r['mfa_enrol_required'] == true) {
-      return StaffMfaChallenge(
-        enrol: r['mfa_enrol_required'] == true,
-        token: r['mfa_token'] as String,
-      );
-    }
-    await save(r);
-    return null;
-  }
-
-  /// Second factor at sign-in: a TOTP [code] or one unused [recoveryCode]. Signs in on success.
-  Future<void> staffMfaVerify(
-    String token, {
-    String? code,
-    String? recoveryCode,
-  }) async {
+  /// Staff sign-in with the password.
+  Future<void> staffLogin(String email, String password) async {
     await save(
-      await api.post('/auth/staff/mfa/verify', {
-            'mfa_token': token,
-            'code': ?code,
-            'recovery_code': ?recoveryCode,
+      await api.post('/auth/staff/login', {
+            'email': email,
+            'password': password,
           })
           as Map<String, dynamic>,
     );
   }
 
-  /// Enrolment step 1: the TOTP secret and its otpauth URI (for a QR code or manual entry).
-  Future<Map<String, dynamic>> staffMfaEnrolStart(String token) async =>
-      await api.post('/auth/staff/mfa/enrol', {'mfa_token': token})
-          as Map<String, dynamic>;
+  /// Enters the password again for sensitive actions. The token lives in memory for its few minutes.
+  Future<void> staffStepUp(String password) async {
+    final r =
+        await api.post('/auth/staff/step-up', {'password': password})
+            as Map<String, dynamic>;
+    final minutes = (r['valid_minutes'] as num?)?.toInt() ?? 5;
+    _stepUp = r['stepup_token'] as String?;
+    // Ends a little early, so a call never leaves with a token that dies on the way.
+    _stepUpUntil = DateTime.now().add(
+      Duration(minutes: minutes) - const Duration(seconds: 20),
+    );
+  }
 
-  /// Enrolment step 2: confirms the first code. Returns the tokens plus `recovery_codes` (shown once).
-  /// Does not sign in: the caller saves the tokens after the owner has kept the codes.
-  Future<Map<String, dynamic>> staffMfaEnrolConfirm(
-    String token,
-    String code,
-  ) async =>
-      await api.post('/auth/staff/mfa/enrol/confirm', {
-            'mfa_token': token,
-            'code': code,
-          })
-          as Map<String, dynamic>;
+  /// Forgotten owner password: [code] comes from `dahae owner-reset` on the server. Signs nobody in.
+  Future<void> staffOwnerReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await api.post('/auth/staff/owner-reset', {
+      'email': email,
+      'code': code,
+      'new_password': newPassword,
+    });
+  }
 
   /// Runs before local sign-out, while the access token still works (push token removal).
   Future<void> Function()? beforeLogout;

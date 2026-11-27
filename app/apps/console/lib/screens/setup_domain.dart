@@ -10,19 +10,20 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../host_job.dart';
 import '../state.dart';
-import '../widgets/owner_totp_dialog.dart';
 import 'setup_domain_checklist.dart';
+import 'stepup.dart';
 
 /// The server agent's domain rule (`DOMAIN_RE` in deploy/agent.sh), so a typo fails before a job is queued.
 final domainPattern = RegExp(
   r'^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$',
 );
 
-/// How far a domain move got. [reason] is the agent's last step text when it stopped.
-enum MovePhase { idle, running, awaiting, done, rolledBack, rejected, failed }
+/// How far a domain move got. [reason] is the agent's last step text when it stopped. [lost]: the console lost
+/// track of a running move (network); the owner checks again.
+enum MovePhase { idle, running, lost, done, rolledBack, rejected, failed }
 
 /// Domain settings: the current address and old ones still answering, a checked move (DNS check, owner
-/// code, server approval code) and, after a move, the outside-service checklist.
+/// step-up) and, after a move, the outside-service checklist.
 class DomainCard extends StatelessWidget {
   const DomainCard({super.key, required this.business});
 
@@ -112,7 +113,7 @@ class _DomainBodyState extends State<_DomainBody> {
     final api = context.api;
     final job = await runOwnerAction(
       context,
-      (h) => queueHostJob(api, 'domain-set', d, h),
+      () => queueHostJob(api, 'domain-set', d),
       done: context.t.cRbDomainRunning,
     );
     if (job is! Json || !mounted) return;
@@ -124,40 +125,14 @@ class _DomainBodyState extends State<_DomainBody> {
     await _follow();
   }
 
-  /// Waits for the job; on the agent's hold, asks for the server approval code and sends it.
+  /// Waits for the job to end.
   Future<void> _follow() async {
     final id = _jobId;
     if (id == null) return;
     final api = context.api;
+    setState(() => _phase = MovePhase.running);
     try {
-      var job = await waitHostJob(api, id, until: {'awaiting_approval'});
-      while (job['state'] == 'awaiting_approval') {
-        if (!mounted) return;
-        setState(() => _phase = MovePhase.awaiting);
-        final t = context.t;
-        final summary = await _serverSummary(api, job);
-        if (!mounted) return;
-        if (summary == null) {
-          showToast(context, t.cRbApprovalNoSummary);
-          return;
-        }
-        final code = await askOwnerTotp(
-          context,
-          title: t.cRbApprovalTitle,
-          body: '${t.cRbApprovalBody}\n\n$summary',
-        );
-        if (code == null || !mounted) return;
-        setState(() => _phase = MovePhase.running);
-        await api.post('/admin/host/jobs/$id/approve', {'code': code});
-        // The job stays on hold until the agent reads the code, so wait for it to start. Still on hold after
-        // that means a wrong code: ask again, until the agent cancels the job.
-        job = await waitHostJob(
-          api,
-          id,
-          until: {'running'},
-          limit: const Duration(seconds: 60),
-        );
-      }
+      var job = await waitHostJob(api, id, until: {'running'});
       // A move waits up to 10 minutes for the new address, then may roll back (agent run limit 30 minutes).
       if (job['state'] == 'running') {
         job = await waitHostJob(api, id, limit: const Duration(minutes: 30));
@@ -165,26 +140,9 @@ class _DomainBodyState extends State<_DomainBody> {
       if (mounted) _finish(job);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _phase = MovePhase.awaiting);
+      setState(() => _phase = MovePhase.lost);
       showToast(context, context.t.error(e));
     }
-  }
-
-  /// The root agent's own summary of the held job, which the API cannot write (Caddy serves it from the agent's
-  /// public folder). Null unless it says the domain moves to what the owner typed: then do not approve.
-  Future<String?> _serverSummary(ApiClient api, Json job) async {
-    final token = job['progress_token'], moved = _moved;
-    if (token is! String || moved == null) return null;
-    // The agent writes the hold state a moment before the summary.
-    for (var i = 0; i < 5; i++) {
-      final p = await api.getServerFile('/ops-progress/$token');
-      final s = p is Map ? p['summary'] : null;
-      if (p is Map && p['state'] == 'awaiting_approval' && s is String) {
-        return s.contains('도메인을 $moved 로') ? s : null;
-      }
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    return null;
   }
 
   void _finish(Json job) {
@@ -213,7 +171,10 @@ class _DomainBodyState extends State<_DomainBody> {
         children: [
           KeepAllText(t.cRbDomainTitle, style: context.text.titleSmall),
           const SizedBox(height: Space.xs),
-          KeepAllText(t.cRbDomainCurrent(_current), style: context.text.bodyMedium),
+          KeepAllText(
+            t.cRbDomainCurrent(_current),
+            style: context.text.bodyMedium,
+          ),
           if (aliases.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
             KeepAllText(t.cRbDomainAliases, style: context.text.labelLarge),
@@ -248,7 +209,7 @@ class _DomainBodyState extends State<_DomainBody> {
       ];
     }
     final dns = _dns;
-    final busy = _phase == MovePhase.running || _phase == MovePhase.awaiting;
+    final busy = _phase == MovePhase.running || _phase == MovePhase.lost;
     return [
       TextField(
         controller: _domain,
@@ -290,7 +251,7 @@ class _DomainBodyState extends State<_DomainBody> {
     final text = switch (_phase) {
       MovePhase.idle => null,
       MovePhase.running => t.cRbDomainRunning,
-      MovePhase.awaiting => t.cRbApprovalTitle,
+      MovePhase.lost => t.cRbDomainLost,
       MovePhase.done => t.cRbDomainDone(_moved ?? ''),
       MovePhase.rolledBack => t.cRbDomainRolledBack(why),
       // An agent from before domain moves refuses the kind without saying why.
@@ -315,8 +276,11 @@ class _DomainBodyState extends State<_DomainBody> {
               color: bad ? context.colors.danger : null,
             ),
           ),
-          if (_phase == MovePhase.awaiting)
-            TextButton(onPressed: _follow, child: KeepAllText(t.cRbApprovalEnter)),
+          if (_phase == MovePhase.lost)
+            TextButton(
+              onPressed: _follow,
+              child: KeepAllText(t.cRbDomainFollow),
+            ),
           if (_phase == MovePhase.done && _moved != null)
             TextButton(
               onPressed: () => launchUrl(Uri.parse('https://$_moved/admin/')),

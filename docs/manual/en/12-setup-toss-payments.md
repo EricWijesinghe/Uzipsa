@@ -10,7 +10,7 @@ You save and test with test keys, then move to live keys. You also learn what go
 > - Easy-pay services such as KakaoPay and NaverPay are approved separately, one by one
 > - A login for developers.tosspayments.com (the Toss Payments developer center)
 > - Customer apps new enough to open Toss Payments (chapter 25, **App versions**)
-> - The owner account and authenticator app
+> - The owner account (saving asks for the owner password once more)
 > - An Android phone and an iPhone for testing (to check the hand-off to payment apps and back)
 
 > **Warning** This card carries the **Needs a developer the first time** badge. Do it with your developer the first time.
@@ -69,7 +69,7 @@ You save and test with test keys, then move to live keys. You also learn what go
 
 1. Look at the switch **Active: take payments with Toss Payments (Optional)**. Before the first save it shows on, but test keys are saved with it **off** unless you touch it. Leave it as it is.
 2. Click **[Save]**.
-3. In **Owner authenticator code**, type the 6 digits and click **[Confirm]**. (Asked on the first save only.)
+3. If the password window opens, type the owner password and click **[Confirm and continue]**. (Asked on the first save only.)
 4. The card header shows **Saved**, **Locked** and **Test**, and the **Active** switch shows off.
 5. Click **[Check API key]**.
 
@@ -119,8 +119,8 @@ While **Active** is on, every switched-on method is offered to customers through
 
 Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already on, skip them.
 
-1. In the **Payments (Toss Payments)** card, click **[Unlock (owner code)]**.
-2. In **Owner authenticator code**, type the 6 digits and click **[Confirm]**.
+1. In the **Payments (Toss Payments)** card, click **[Unlock (password check)]**.
+2. If the password window opens, type the owner password and click **[Confirm and continue]**.
 3. Click the switch **Active: take payments with Toss Payments (Optional)** to turn it on.
 4. Click **[Save]** within 5 minutes.
 
@@ -155,7 +155,7 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 ## 12.8 Move to live keys
 
 1. In the developer center, get the **live keys** (`live_ck_…`, `live_sk_…`) of the same MIDs.
-2. In the console card, click **[Unlock (owner code)]** and type the 6 digits.
+2. In the console card, click **[Unlock (password check)]** and type your password.
 3. Paste live keys into **all** four key boxes (two if you do not use billing). Check that **Active** is on: it keeps the value it had.
 4. Click **[Save]** within 5 minutes.
 5. Click **[Check API key]**.
@@ -201,7 +201,7 @@ Toss Payments is the only gateway.
 
 ## 12.10 Pause Toss Payments
 
-1. In the **Payments (Toss Payments)** card, click **[Unlock (owner code)]** and type the 6 digits.
+1. In the **Payments (Toss Payments)** card, click **[Unlock (password check)]** and type your password.
 2. Turn off **Active: take payments with Toss Payments (Optional)**.
 3. Click **[Save]**.
 

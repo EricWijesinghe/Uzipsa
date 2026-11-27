@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+import 'package:console/screens/owner_account.dart';
 import 'package:console/widgets/owner_forms.dart';
-import 'package:console/widgets/owner_totp_dialog.dart';
 import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:test_support/test_support.dart';
+
+import 'support/console_host.dart';
 
 Widget _app(Widget child) => MaterialApp(
   locale: const Locale('ko'),
@@ -41,39 +44,69 @@ Future<void> _openFrom(
 }
 
 void main() {
-  test('owner requests carry the code in the X-Owner-Totp header only', () {
-    expect(ownerHeaders('123456'), {'X-Owner-Totp': '123456'});
-  });
+  testWidgets(
+    'an admin may claim a free owner role with no second factor set up',
+    (tester) async {
+      setViewport(tester, tallPhoneSize);
+      final fake = FakeApi()
+        ..reply('GET', '/admin/me/account', {
+          'id': 's-1',
+          'is_owner': false,
+          'owner_exists': false,
+          'active_sessions': 1,
+        })
+        ..reply('POST', '/admin/owner/claim', {'ok': true});
+      final env = await TestEnv.create(fake: fake, role: 'staff_admin');
+      await pumpConsoleScreen(tester, env, const OwnerAccountScreen());
+      await pumpUntilFound(tester, find.text(koT.oaClaim));
+      expect(find.text(koT.oaClaimBody), findsOneWidget);
+      await unmount(tester);
+    },
+  );
 
-  testWidgets('owner code must be six digits before it is sent', (
-    tester,
-  ) async {
-    final result = <Object?>[];
-    await _openFrom(tester, (c) => askOwnerTotp(c), result);
+  testWidgets(
+    'the owner screen has no recovery codes and the handover sends only the new owner',
+    (tester) async {
+      setViewport(tester, tallPhoneSize);
+      final fake = FakeApi()
+        ..reply('GET', '/admin/me/account', {
+          'id': 'o-1',
+          'is_owner': true,
+          'owner_exists': true,
+          'alert_phone_masked': null,
+          'active_sessions': 1,
+        })
+        ..reply('GET', '/admin/staff', [
+          {
+            'id': 'a-2',
+            'name': '김관리',
+            'email': 'a2@test.local',
+            'role': 'admin',
+            'active': true,
+          },
+        ])
+        ..reply('POST', '/admin/owner/transfer', {'ok': true});
+      final env = await TestEnv.create(fake: fake, role: 'staff_admin');
+      await pumpConsoleScreen(tester, env, const OwnerAccountScreen());
+      await pumpUntilFound(tester, find.text(koT.oaTransfer));
+      expect(find.textContaining('복구 코드'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), '12345');
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-    expect(
-      find.byType(AlertDialog),
-      findsOneWidget,
-      reason: 'five digits do not submit',
-    );
-    expect(result, isEmpty);
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, koT.oaTransfer),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, koT.oaTransfer));
+      await pumpUntilFound(tester, find.text('김관리'));
+      await tester.tap(find.text('김관리'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, koT.oaTransfer).last);
+      await settle(tester);
 
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-    expect(result, ['123456']);
-  });
-
-  testWidgets('cancelling an owner prompt sends nothing', (tester) async {
-    final result = <Object?>[];
-    await _openFrom(tester, (c) => askOwnerTotp(c), result);
-    await tester.tap(find.text('취소'));
-    await tester.pumpAndSettle();
-    expect(result, [null]);
-  });
+      expect(fake.callsTo('POST', '/admin/owner/transfer').single.body, {
+        'to': 'a-2',
+      });
+      await unmount(tester);
+    },
+  );
 
   testWidgets(
     'a form with two fields stays disabled until both are filled and trims values',

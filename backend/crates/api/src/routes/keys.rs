@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-//! Keys bundle for restores on a fresh server (`keys_bundle.rs`). Every request needs the owner and a TOTP code
-//! in `X-Owner-Totp` (`owner::OwnerTotp`).
+//! Keys bundle for restores on a fresh server (`keys_bundle.rs`). Every request needs the owner and a password
+//! step-up in `X-Step-Up` (`owner::Owner`).
 
 use crate::{
     auth::Admin,
     error::{ApiError, ApiResult},
     keys_bundle::{self, BundleError, Keys},
-    owner::OwnerTotp,
+    owner::{self, Owner},
     state::AppState,
 };
 use axum::{
@@ -46,7 +46,7 @@ async fn status(State(s): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Va
 }
 
 /// Seals the live keys under a new passphrase and returns both. The passphrase is never stored.
-async fn make_bundle(State(s): State<AppState>, OwnerTotp(_): OwnerTotp) -> ApiResult<impl IntoResponse> {
+async fn make_bundle(State(s): State<AppState>, Owner(a): Owner) -> ApiResult<impl IntoResponse> {
     let keys = Keys::from_parts(s.config.data_key, &s.config.jwt_secret).map_err(bundle_failure)?;
     let passphrase = keys_bundle::new_passphrase();
     let sealed = keys_bundle::seal(&keys, &passphrase).map_err(bundle_failure)?;
@@ -55,6 +55,9 @@ async fn make_bundle(State(s): State<AppState>, OwnerTotp(_): OwnerTotp) -> ApiR
     if !opened.matches(&s.config.data_key, &s.config.jwt_secret) {
         return Err(ApiError::Internal("keys bundle self-test failed".into()));
     }
+    // The bundle carries the master keys: never hand it out unseen.
+    super::audit(&s.db, "staff", Some(a.id), "owner.keys_bundle_issued", &a.id.to_string(), json!({})).await?;
+    owner::notify(&s, a.id, "owner.keys_bundle", "서버 열쇠 묶음을 내려받았어요").await;
     let body = json!({
         "file_name": format!("keys-{}.mkk", Utc::now().format("%Y%m%d")),
         "bundle": STANDARD.encode(&sealed),
@@ -70,7 +73,7 @@ struct VerifyInput {
 }
 
 /// Upload test: a bundle that opens with the passphrase and matches the live keys sets `verified_at`.
-async fn verify(State(s): State<AppState>, OwnerTotp(_): OwnerTotp, Json(req): Json<VerifyInput>) -> ApiResult<Json<Value>> {
+async fn verify(State(s): State<AppState>, Owner(a): Owner, Json(req): Json<VerifyInput>) -> ApiResult<Json<Value>> {
     let raw = STANDARD.decode(req.bundle.trim()).map_err(|_| ApiError::BadRequest("keys_not_opened"))?;
     let opened = keys_bundle::open(&raw, &req.passphrase).map_err(|_| ApiError::BadRequest("keys_not_opened"))?;
     if !opened.matches(&s.config.data_key, &s.config.jwt_secret) {
@@ -83,5 +86,7 @@ async fn verify(State(s): State<AppState>, OwnerTotp(_): OwnerTotp, Json(req): J
     )
     .fetch_one(&s.db)
     .await?;
+    super::audit(&s.db, "staff", Some(a.id), "owner.keys_bundle_verified", &a.id.to_string(), json!({})).await?;
+    owner::notify(&s, a.id, "owner.keys_bundle", "서버 열쇠 묶음을 확인했어요").await;
     Ok(Json(json!({ "verified_at": verified_at })))
 }

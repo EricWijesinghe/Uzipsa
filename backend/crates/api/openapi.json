@@ -656,6 +656,26 @@
         }
       }
     },
+    "/v1/auth/staff/step-up": {
+      "post": {
+        "operationId": "staffStepUp",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Enter the password again: returns a five-minute step-up token (sent as X-Step-Up) for customer export and deletion, bank-detail reveals, payouts and owner actions. Wrong passwords count toward the sign-in lockout",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Object"
+        }
+      }
+    },
     "/v1/auth/apple/notifications": {
       "post": {
         "operationId": "appleNotifications",
@@ -3244,7 +3264,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Show a partner's decrypted payee identifier once (admin with recent TOTP step-up, audited, not cached)",
+        "summary": "Show a partner's decrypted payee identifier once (admin with a recent password step-up, audited, not cached)",
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
@@ -3397,10 +3417,10 @@
             "$ref": "#/components/parameters/Id"
           },
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -3615,7 +3635,7 @@
             "description": "OK"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -3632,7 +3652,7 @@
             "description": "OK"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -3649,7 +3669,7 @@
             "description": "OK"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -3963,16 +3983,16 @@
         "tags": [
           "admin"
         ],
-        "summary": "Owner switch for Toss payouts {on:bool} (owner code required; the TOSS_PAYOUTS_ENABLED env still works). Audited",
+        "summary": "Owner switch for Toss payouts {on:bool} (owner step-up required; the TOSS_PAYOUTS_ENABLED env still works). Audited",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -3983,7 +4003,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "totp_required"
+            "description": "stepup_required"
           },
           "403": {
             "description": "owner only"
@@ -4029,7 +4049,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Store the app-review test account (owner code required)",
+        "summary": "Store the app-review test account (owner step-up required)",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -4038,7 +4058,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "totp_required: the X-Owner-Totp header is missing; invalid_phone, invalid_code: not a Korean mobile number or not 6 digits"
+            "description": "stepup_required: no valid X-Step-Up token; invalid_phone, invalid_code: not a Korean mobile number or not 6 digits"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -4052,10 +4072,10 @@
         },
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -4067,13 +4087,13 @@
         "tags": [
           "admin"
         ],
-        "summary": "Remove the app-review test account (owner code required)",
+        "summary": "Remove the app-review test account (owner step-up required)",
         "responses": {
           "200": {
             "description": "OK"
           },
           "400": {
-            "description": "totp_required: the X-Owner-Totp header is missing"
+            "description": "stepup_required: no valid X-Step-Up token"
           },
           "403": {
             "description": "owner only (is_owner)"
@@ -4084,10 +4104,10 @@
         },
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -4106,7 +4126,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Store a setup section. The tosspayments card needs the owner TOTP header on first save and an owner unlock afterwards. tosspayments 400 codes: missing_field, invalid_client_key, invalid_secret_key, invalid_security_key, key_mode_mismatch, invalid_toggle; 409 card_locked. tosspayments `active` (untouched: on with live keys, off with test keys) lets Toss Payments, the only gateway, take new payments and new saved cards. Off stops only new payments and new saved cards; webhooks, confirms, refunds and saved-card charges keep running. The setup.integration audit records `gateways`",
+        "summary": "Store a setup section. The tosspayments card needs the owner step-up (X-Step-Up) on first save and an owner unlock afterwards. tosspayments 400 codes: missing_field, invalid_client_key, invalid_secret_key, invalid_security_key, key_mode_mismatch, invalid_toggle; 409 card_locked. tosspayments `active` (untouched: on with live keys, off with test keys) lets Toss Payments, the only gateway, take new payments and new saved cards. Off stops only new payments and new saved cards; webhooks, confirms, refunds and saved-card charges keep running. The setup.integration audit records `gateways`",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -4178,10 +4198,10 @@
             "$ref": "#/components/parameters/Section"
           },
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -4397,7 +4417,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Owner saves the app link values (overrides the env values; owner TOTP, logged)",
+        "summary": "Owner saves the app link values (overrides the env values; owner step-up, logged)",
         "responses": {
           "200": {
             "description": "OK"
@@ -4747,7 +4767,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -4767,7 +4787,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -4787,7 +4807,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -4892,74 +4912,6 @@
         }
       }
     },
-    "/v1/auth/staff/mfa/enrol": {
-      "post": {
-        "operationId": "staffMfaEnrol",
-        "tags": [
-          "auth"
-        ],
-        "summary": "Start staff TOTP enrolment",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/auth/staff/mfa/enrol/confirm": {
-      "post": {
-        "operationId": "staffMfaEnrolConfirm",
-        "tags": [
-          "auth"
-        ],
-        "summary": "Confirm staff TOTP enrolment with a code",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/auth/staff/mfa/verify": {
-      "post": {
-        "operationId": "staffMfaVerify",
-        "tags": [
-          "auth"
-        ],
-        "summary": "Second factor for a staff sign-in",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/auth/staff/mfa/step-up": {
-      "post": {
-        "operationId": "staffMfaStepUp",
-        "tags": [
-          "auth"
-        ],
-        "summary": "Fresh TOTP step-up for customer export and deletion, bank-detail reveals and payouts (valid for five minutes)",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/v1/admin/staff/{id}/password-reset": {
       "post": {
         "operationId": "adminIssueStaffPasswordReset",
@@ -4980,7 +4932,7 @@
             "$ref": "#/components/responses/Error"
           },
           "400": {
-            "description": "sms_required: the account has no authenticator app, so a copy code or an admin-typed phone is refused"
+            "description": "sms_required: a set account resets only by SMS to its own number, so a copy code or an admin-typed phone is refused"
           }
         }
       }
@@ -5042,7 +4994,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -5065,7 +5017,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "stepup_required when no authenticator step-up in the last 5 minutes; forbidden unless a live admin"
+            "description": "stepup_required when no password step-up in the last 5 minutes; forbidden unless a live admin"
           }
         }
       }
@@ -6239,7 +6191,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Remove sample data (owner authenticator code needed)",
+        "summary": "Remove sample data (owner step-up needed)",
         "responses": {
           "200": {
             "description": "OK"
@@ -6386,7 +6338,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Create the sealed keys bundle (owner authenticator code needed)",
+        "summary": "Create the sealed keys bundle (owner step-up needed)",
         "responses": {
           "200": {
             "description": "OK"
@@ -6438,7 +6390,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Queue one server job (backup, update, update-skip, channel, restart, schedule, heartbeat, domain-check, domain-set, host-approval-enroll); owner TOTP except status-refresh and domain-check, and an Idempotency-Key header (admin only, logged)",
+        "summary": "Queue one server job (backup, update, update-skip, channel, restart, schedule, heartbeat, domain-check, domain-set); owner step-up except status-refresh and domain-check, and an Idempotency-Key header (admin only, logged)",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -6459,26 +6411,6 @@
           "admin"
         ],
         "summary": "One queued server job and its live state (admin only)",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/host/jobs/{id}/approve": {
-      "post": {
-        "operationId": "adminApproveHostJob",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Owner hands the server approval code to a job the server holds for it (domain-set); the server checks the code (owner only, logged)",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
         "responses": {
           "200": {
             "description": "OK"
@@ -6512,7 +6444,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Result text a job published (domain-check JSON, approval enrolment address), capped at 64 KB; 404 once pruned (admin; owner only for enrolment)",
+        "summary": "Result text a job published (domain-check JSON), capped at 64 KB; 404 once pruned (admin)",
         "responses": {
           "200": {
             "description": "OK"
@@ -6546,7 +6478,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Retire a former domain: it stops getting certificates (owner TOTP, logged)",
+        "summary": "Retire a former domain: it stops getting certificates (owner step-up, logged)",
         "responses": {
           "200": {
             "description": "OK"
@@ -6659,11 +6591,11 @@
     },
     "/v1/auth/staff/owner-reset": {
       "post": {
-        "operationId": "ownerResetSecondFactor",
+        "operationId": "ownerResetPassword",
         "tags": [
           "auth"
         ],
-        "summary": "Lost second factor: owner signs in with password plus a server-issued reset code; TOTP and recovery codes are cleared",
+        "summary": "Forgotten owner password: email, a one-time code from `api owner-reset` (run on the server) and a new password. The lockout clears and every session ends",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -6683,13 +6615,13 @@
         "tags": [
           "admin"
         ],
-        "summary": "Claim the owner role while no owner exists (claimant's own TOTP)",
+        "summary": "Claim the owner role while no owner exists (claimant's own password step-up)",
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -6711,13 +6643,13 @@
         "tags": [
           "admin"
         ],
-        "summary": "Hand the owner role to another active admin (both TOTPs, one transaction)",
+        "summary": "Hand the owner role to another active admin (owner step-up, one transaction)",
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -6742,55 +6674,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Owner-facing account status (masked phone, factor and recovery-code state)",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/me/recovery-codes": {
-      "post": {
-        "operationId": "reissueRecoveryCodes",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Replace every recovery code; owner gates stay shut until the new codes are confirmed",
-        "parameters": [
-          {
-            "name": "X-Owner-Totp",
-            "in": "header",
-            "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/admin/me/recovery-codes/confirm": {
-      "post": {
-        "operationId": "confirmRecoveryCodes",
-        "tags": [
-          "admin"
-        ],
-        "summary": "Confirm the recovery codes were saved by typing one back",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/Object"
-        },
+        "summary": "Owner-facing account status (owner flag, masked alert phone, active sessions)",
         "responses": {
           "200": {
             "description": "OK"
@@ -6810,10 +6694,10 @@
         "summary": "Set the SMS number for owner alerts; the replaced number is told when possible",
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }
@@ -6838,18 +6722,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Change the owner's password; every session ends",
-        "parameters": [
-          {
-            "name": "X-Owner-Totp",
-            "in": "header",
-            "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "summary": "Change the owner's password with the current one; every session ends",
         "requestBody": {
           "$ref": "#/components/requestBodies/Object"
         },
@@ -6872,10 +6745,10 @@
         "summary": "End every session of the owner, this one included",
         "parameters": [
           {
-            "name": "X-Owner-Totp",
+            "name": "X-Step-Up",
             "in": "header",
             "required": true,
-            "description": "The owner's current authenticator code (one use per request)",
+            "description": "Step-up token from POST /v1/auth/staff/step-up (the password entered again, valid five minutes)",
             "schema": {
               "type": "string"
             }

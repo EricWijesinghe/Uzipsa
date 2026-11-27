@@ -17,10 +17,10 @@ import 'setup_domain.dart';
 import 'setup_formats.dart';
 import 'setup_guides.dart';
 import 'setup_operator.dart';
-import 'setup_owner_code.dart';
 import 'setup_pay_methods.dart';
 import 'setup_review.dart';
 import 'setup_store_build.dart';
+import 'stepup.dart';
 import '../widgets/inline_button.dart';
 
 /// Owner's launch checklist: business profile plus one card per external service.
@@ -84,9 +84,6 @@ class _SetupScreenState extends State<SetupScreen> {
                 const AppLinksCard(),
                 const SizedBox(height: Space.md),
                 DomainCard(business: business),
-                // A domain move needs the server approval code, so it can be made here too.
-                const SizedBox(height: Space.md),
-                const AppCard(child: ApprovalEnrollCard()),
                 for (final c in cards) ...[
                   const SizedBox(height: Space.md),
                   if (c['code'] == 'tosspayments') ...[
@@ -270,7 +267,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
   Timer? _lockTimer;
 
   String get _code => widget.card['code'] as String;
-  // Payment gateway cards: owner code on first save, "API 키 확인" as the check label.
+  // Payment gateway cards: owner step-up on first save, "API 키 확인" as the check label.
   bool get _gatewayCard => _code == 'tosspayments';
   // The server locks a saved card; the screen only reflects it.
   bool get _locked => widget.card['locked'] == true;
@@ -380,43 +377,16 @@ class _IntegrationCardState extends State<IntegrationCard> {
     }
   }
 
-  /// A wrong owner code and too many wrong codes get their own copy on every card, not only on payouts.
+  /// A refused step-up (the password prompt was cancelled) keeps its own copy; any other 403 is owner-only.
   String _errorText(Object e) {
     final t = context.t;
     if (e is! ApiException) return t.error(e);
-    if (e.code == 'totp_invalid') return t.cOwnerCodeWrong;
-    if (e.status == 429) return t.cOwnerCodeLocked;
     return switch (e.status) {
       400 => setupMessage(t, e.code),
       409 when e.code == 'card_locked' => t.cSetupLocked,
-      403 => t.cSetupOwnerOnly,
+      403 when e.code != 'stepup_required' => t.cSetupOwnerOnly,
       _ => t.error(e),
     };
-  }
-
-  String? get _savedMode {
-    if (widget.card['source'] != 'console') return null;
-    for (final f in _fields) {
-      if (f['name'] == 'mode') return f['preview'] as String?;
-    }
-    return null;
-  }
-
-  /// Toss payouts move money: the server refuses a change without the owner's code. Saving also counts a
-  /// typed-in toss mode; clearing counts only the saved one. Null means the owner cancelled the prompt.
-  Future<Map<String, String>?> _ownerHeaders({required bool clearing}) async {
-    // An open unlock window already carries the owner's code; the server ignores a second one.
-    if (widget.card['unlock_expires_at'] != null) return const {};
-    // The first save of a payment gateway card adds a place checkout money goes, so it needs the owner too.
-    final typedToss = !clearing && _text['mode']?.text.trim() == 'toss';
-    final needsCode = _gatewayCard
-        ? !clearing && !_locked
-        : _code == 'payout' && (typedToss || _savedMode == 'toss');
-    if (!needsCode) {
-      return const {};
-    }
-    final code = await askOwnerCode(context);
-    return code == null ? null : {ownerTotpHeader: code};
   }
 
   Future<void> _test() async {
@@ -473,9 +443,11 @@ class _IntegrationCardState extends State<IntegrationCard> {
       if (mounted) showToast(context, setupMessage(context.t, bad));
       return;
     }
-    final headers = await _ownerHeaders(clearing: false);
-    if (headers == null || !mounted) return;
-    await context.api.put('/admin/setup/$_code', _body(), headers);
+    // Toss payouts and a first gateway save move money: the server asks for the owner's step-up then.
+    await withStepUp(
+      context,
+      () => context.api.put('/admin/setup/$_code', _body()),
+    );
     if (!mounted) return;
     _clearTyped();
     showToast(context, context.t.cSetupSaved);
@@ -483,11 +455,10 @@ class _IntegrationCardState extends State<IntegrationCard> {
   });
 
   Future<void> _unlock() => _run(() async {
-    final code = await askOwnerCode(context);
-    if (code == null || !mounted) return;
-    await context.api.post('/admin/setup/$_code/unlock', null, null, {
-      ownerTotpHeader: code,
-    });
+    await withStepUp(
+      context,
+      () => context.api.post('/admin/setup/$_code/unlock'),
+    );
     widget.onChanged();
   });
 
@@ -497,9 +468,7 @@ class _IntegrationCardState extends State<IntegrationCard> {
   });
 
   Future<void> _clear() => _run(() async {
-    final headers = await _ownerHeaders(clearing: true);
-    if (headers == null || !mounted) return;
-    await context.api.delete('/admin/setup/$_code', null, headers);
+    await withStepUp(context, () => context.api.delete('/admin/setup/$_code'));
     widget.onChanged();
   });
 

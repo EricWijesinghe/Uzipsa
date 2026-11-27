@@ -116,7 +116,7 @@ class ApiClient {
   }
 
   /// [idempotencyKey]: send the same key on every retry of one user action (server replays the first answer for 24h).
-  /// [headers]: extra request headers, such as the owner's `X-Owner-Totp` on owner-only actions.
+  /// [headers]: extra request headers.
   Future<dynamic> post(
     String path, [
     Object? body,
@@ -139,7 +139,7 @@ class ApiClient {
     ).join();
   }
 
-  /// [headers]: extra request headers, e.g. the owner's authenticator code on a guarded change.
+  /// [headers]: extra request headers.
   Future<dynamic> put(
     String path, [
     Object? body,
@@ -195,7 +195,7 @@ class ApiClient {
   /// Auth calls sent with the access token: their 401 means it expired, so they refresh and retry like any call.
   /// The other /auth/ calls (sign-in, codes, refresh itself) answer 401 for a wrong credential instead.
   static const _bearerAuthPaths = [
-    '/auth/staff/mfa/step-up',
+    '/auth/staff/step-up',
     '/auth/sessions',
     '/auth/logout-all',
   ];
@@ -219,6 +219,8 @@ class ApiClient {
     final req = build();
     final token = session.accessToken;
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    final stepUp = session.stepUpToken;
+    if (stepUp != null) req.headers['X-Step-Up'] = stepUp;
     final http.Response res;
     try {
       res = await http.Response.fromStream(

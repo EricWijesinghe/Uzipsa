@@ -22,8 +22,8 @@
 ### Owner account and security
 
 - [ ] You created the **owner account** yourself with the setup code. The developer did not create it for you (chapter 6).
-- [ ] Two-step sign-in is registered in the authenticator app on your phone (chapter 6).
-- [ ] The 10 recovery codes are written **on paper** and kept somewhere safe (chapters 6, 32).
+- [ ] The owner password has 12 characters or more and is kept in the password manager (chapters 6, 32).
+- [ ] You know how to run `sudo dahae owner-reset` on the server if you forget it (chapter 6, 6.6).
 - [ ] The **secret key copy** (made in the console, chapter 27, 27.4) and its lock password are kept off the server, apart from each other.
 - [ ] The console is installed like an app on your PC and phone (chapter 6).
 
@@ -107,7 +107,6 @@
 - [ ] Renew the Apple developer account.
 - [ ] Check the offsite backup storage billing and access keys.
 - [ ] **Secret key copy check**: check that both the copy file and the lock password are there (chapter 27).
-- [ ] Check that the paper with the recovery codes is still there (chapter 32).
 - [ ] Do a real restore practice on a test server with your developer (chapter 27).
 - [ ] Confirm the VAT filing deadlines with your tax adviser. Keep the **VAT filing deadline approaching** alert on (chapter 26).
 
@@ -115,8 +114,8 @@
 
 - [ ] It is a quiet time with few customers.
 - [ ] No red in **[System status]**.
-- [ ] The owner's authenticator app is at hand.
-- [ ] **[Update now]** → 6 digits → **[Continue]** (chapter 26).
+- [ ] You know the owner password (if not, chapter 6, 6.6).
+- [ ] **[Update now]** → password → **[Confirm and continue]** (chapter 26).
 - [ ] **Recent server jobs** shows **Done**.
 - [ ] **Version** changed and **Uptime** is short.
 - [ ] The booking screen opens in the customer app.

@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui/ui.dart';
+
 import '../widgets/inline_button.dart';
 
 /// How a one-time staff code leaves the console: a text to the staff member, or shown once to copy by hand.
@@ -42,8 +43,14 @@ Future<CodeDelivery?> pickCodeDelivery(
             ],
             SegmentedButton<String>(
               segments: [
-                ButtonSegment(value: 'sms', label: KeepAllText(t.cStaffChannelSms)),
-                ButtonSegment(value: 'copy', label: KeepAllText(t.cStaffChannelCopy)),
+                ButtonSegment(
+                  value: 'sms',
+                  label: KeepAllText(t.cStaffChannelSms),
+                ),
+                ButtonSegment(
+                  value: 'copy',
+                  label: KeepAllText(t.cStaffChannelCopy),
+                ),
               ],
               selected: {channel},
               onSelectionChanged: (s) => set(() => channel = s.first),
@@ -117,10 +124,10 @@ class _CodeDialog extends StatelessWidget {
         TextButton.icon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: code));
-            if (context.mounted) showToast(context, t.cMfaCopied);
+            if (context.mounted) showToast(context, t.cCopied);
           },
           icon: const Icon(Icons.copy_rounded, size: 18),
-          label: KeepAllText(t.cMfaCopy),
+          label: KeepAllText(t.cCopy),
         ),
         FilledButton(
           style: compactFilled,

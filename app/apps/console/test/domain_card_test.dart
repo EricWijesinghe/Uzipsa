@@ -15,18 +15,16 @@ const _dnsOk =
     '{"domain":"new.example","server_ip":"1.2.3.4","a":["1.2.3.4"],"aaaa":[],"match":true,"aaaa_ok":true}';
 
 const _token = '0123456789abcdef0123456789abcdef';
+const _stepUp = 'step-1';
 
-/// A server that runs the DNS check, holds `domain-set` for the approval code and then ends in [end].
-/// Like the agent, it stays on hold for one poll after the code is sent, then runs for one poll.
-/// [summary] is what the root agent wrote to `/ops-progress/<token>` for the held job.
+/// A server that runs the DNS check, then `domain-set` behind the owner's password step-up; the move runs for
+/// one poll and ends in [end].
 FakeApi _server({
   required Json end,
   List<Json> checklist = const [],
   List<Json> aliases = const [],
   String dns = _dnsOk,
-  String summary = '도메인을 new.example 로 바꿔요 (예전 주소도 계속 응답해요)',
 }) {
-  var approved = false;
   var polls = 0;
   return FakeApi()
     ..reply('GET', '/admin/domains', {
@@ -34,37 +32,31 @@ FakeApi _server({
       'aliases': aliases,
       'checklist': checklist,
     })
-    ..on(
-      'POST',
-      '/admin/host/jobs',
-      (c) => ApiReply(202, {
-        'id': (c.body as Json)['kind'] == 'domain-check' ? 'chk' : 'set',
+    ..on('POST', '/admin/host/jobs', (c) {
+      final kind = (c.body as Json)['kind'];
+      if (kind == 'domain-set' && c.headers['x-step-up'] != _stepUp) {
+        return const ApiReply(403, {
+          'error': {'code': 'stepup_required'},
+        });
+      }
+      return ApiReply(202, {
+        'id': kind == 'domain-check' ? 'chk' : 'set',
         'progress_token': _token,
-      }),
-    )
-    ..reply('GET', '/ops-progress/$_token', {
-      'state': 'awaiting_approval',
-      'summary': summary,
+      });
+    })
+    ..reply('POST', '/auth/staff/step-up', {
+      'stepup_token': _stepUp,
+      'valid_minutes': 5,
     })
     ..reply('GET', '/admin/host/jobs/chk', {'id': 'chk', 'state': 'ok'})
     ..reply('GET', '/admin/host/jobs/chk/output', {'text': dns})
     ..on(
       'GET',
       '/admin/host/jobs/set',
-      (_) => switch (approved ? ++polls : 0) {
-        0 || 1 => {
-          'id': 'set',
-          'state': 'awaiting_approval',
-          'progress_token': _token,
-        },
-        2 => {'id': 'set', 'state': 'running', 'progress_token': _token},
-        _ => end,
-      },
-    )
-    ..on('POST', '/admin/host/jobs/set/approve', (_) {
-      approved = true;
-      return null;
-    });
+      (_) => ++polls == 1
+          ? {'id': 'set', 'state': 'running', 'progress_token': _token}
+          : end,
+    );
 }
 
 Future<FakeApi> _pump(WidgetTester tester, FakeApi fake) async {
@@ -79,14 +71,8 @@ Future<FakeApi> _pump(WidgetTester tester, FakeApi fake) async {
   return fake;
 }
 
-Future<void> _code(WidgetTester tester, String code) async {
-  await tester.enterText(find.byType(TextField).last, code);
-  await tester.tap(find.widgetWithText(FilledButton, koT.oaContinue));
-  await settle(tester);
-}
-
-/// Domain typed, DNS checked, owner code given; the approval dialog is not answered yet.
-Future<void> _toApproval(WidgetTester tester) async {
+/// Domain typed, DNS checked, the move applied and the password entered for the step-up.
+Future<void> _move(WidgetTester tester) async {
   await tester.tap(find.text(koT.cRbDomainChange));
   await settle(tester);
   await tester.enterText(find.byType(TextField), 'New.Example');
@@ -96,22 +82,17 @@ Future<void> _toApproval(WidgetTester tester) async {
   await tester.ensureVisible(find.text(koT.cRbDomainApply));
   await tester.tap(find.text(koT.cRbDomainApply));
   await settle(tester);
-  await _code(tester, '111111'); // owner code
-}
-
-/// Domain typed, DNS checked, owner code and server approval code given.
-Future<void> _move(WidgetTester tester) async {
-  await _toApproval(tester);
-  expect(find.textContaining(koT.cRbApprovalBody), findsOneWidget);
-  expect(find.textContaining('도메인을 new.example 로 바꿔요'), findsOneWidget);
-  await _code(tester, '222222'); // server approval code
+  expect(find.text(koT.cStepUpTitle), findsOneWidget);
+  await tester.enterText(find.byType(TextField).last, 'owner-password-123');
+  await tester.tap(find.text(koT.cStepUpConfirm));
+  await settle(tester);
 }
 
 void main() {
   setUp(() => hostJobPoll = const Duration(milliseconds: 100));
 
   testWidgets(
-    'check, owner code, server approval code: the move is queued once and ends on the new address',
+    'check, then the password step-up: the move is queued once and ends on the new address',
     (tester) async {
       final fake = await _pump(
         tester,
@@ -122,38 +103,16 @@ void main() {
       final check = fake.callsTo('POST', '/admin/host/jobs').first;
       expect(check.body, {'kind': 'domain-check', 'arg': 'new.example'});
       expect(
-        check.headers['x-owner-totp'],
+        check.headers['x-step-up'],
         isNull,
-        reason: 'a DNS check needs no owner code',
+        reason: 'a DNS check needs no step-up',
       );
       final set = fake.callsTo('POST', '/admin/host/jobs').last;
       expect(set.body, {'kind': 'domain-set', 'arg': 'new.example'});
-      expect(set.headers['x-owner-totp'], '111111');
-      expect(fake.lastCall('POST', '/admin/host/jobs/set/approve')!.body, {
-        'code': '222222',
-      });
-      expect(
-        fake.callsTo('POST', '/admin/host/jobs/set/approve'),
-        hasLength(1),
-        reason: 'the hold before the agent reads the code asks for nothing',
-      );
+      expect(set.headers['x-step-up'], _stepUp);
+      expect(fake.callsTo('POST', '/auth/staff/step-up'), hasLength(1));
       expect(find.text(koT.cRbDomainDone('new.example')), findsOneWidget);
       expect(find.text(koT.cRbDomainOpenNew), findsOneWidget);
-      await unmount(tester);
-    },
-  );
-
-  testWidgets(
-    'a server summary naming another domain stops before the approval code',
-    (tester) async {
-      final fake = await _pump(
-        tester,
-        _server(end: const {}, summary: '도메인을 evil.example 로 바꿔요'),
-      );
-      await _toApproval(tester);
-      expect(find.text(koT.cRbApprovalNoSummary), findsOneWidget);
-      expect(find.textContaining(koT.cRbApprovalBody), findsNothing);
-      expect(fake.callsTo('POST', '/admin/host/jobs/set/approve'), isEmpty);
       await unmount(tester);
     },
   );
@@ -180,10 +139,10 @@ void main() {
   ) async {
     await _pump(
       tester,
-      _server(end: {'id': 'set', 'state': 'rejected', 'step': '승인 코드가 틀렸어요'}),
+      _server(end: {'id': 'set', 'state': 'rejected', 'step': '도메인 모양이 달라요'}),
     );
     await _move(tester);
-    expect(find.text(koT.cRbDomainRejected('승인 코드가 틀렸어요')), findsOneWidget);
+    expect(find.text(koT.cRbDomainRejected('도메인 모양이 달라요')), findsOneWidget);
     await unmount(tester);
 
     await _pump(tester, _server(end: {'id': 'set', 'state': 'rejected'}));

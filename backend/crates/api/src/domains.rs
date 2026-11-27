@@ -18,7 +18,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, Query, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     routing::{delete, get, put},
 };
@@ -28,7 +28,6 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::{
     collections::BTreeMap,
-    net::SocketAddr,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -329,22 +328,16 @@ async fn list(State(s): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Valu
     Ok(Json(document(&d, base_host(&s.config.public_base_url))))
 }
 
-/// Owner code. The alias stops getting certificates; a cached one may answer until it expires, which is harmless.
-async fn retire(
-    State(s): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    Admin(a): Admin,
-    Path(host): Path<String>,
-) -> ApiResult<Json<Value>> {
+/// Owner step-up. The alias stops getting certificates; a cached one may answer until it expires, which is harmless.
+async fn retire(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Path(host): Path<String>) -> ApiResult<Json<Value>> {
     let host = host.to_ascii_lowercase();
-    let step = owner::check_owner(&s, a, &headers, Some(peer.ip()), true).await?;
+    owner::require_owner(&s, a, &headers).await?;
     if !load(&s.db).await?.aliases.iter().any(|x| x.host == host) {
         return Err(ApiError::NotFound);
     }
-    owner::burn_totp(&s, a.id, owner::client_ip(&s, Some(peer.ip()), &headers), step).await?;
     let d = update(&s.db, |d| without_alias(d, &host, Utc::now()).ok_or(ApiError::NotFound)).await?;
     audit(&s.db, "staff", Some(a.id), "domains.retire", &host, json!({})).await?;
+    owner::notify(&s, a.id, "owner.notice", "이전 주소를 정리했어요").await;
     Ok(Json(document(&d, base_host(&s.config.public_base_url))))
 }
 

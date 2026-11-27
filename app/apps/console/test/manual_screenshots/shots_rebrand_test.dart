@@ -11,7 +11,6 @@ import 'package:console/brand_assets.dart';
 import 'package:console/host_job.dart';
 import 'package:console/main.dart';
 import 'package:console/screens/brand_preview.dart';
-import 'package:console/screens/host_controls.dart';
 import 'package:console/screens/setup_business.dart';
 import 'package:console/screens/setup_domain.dart';
 import 'package:console/screens/setup_operator.dart';
@@ -73,10 +72,10 @@ Json _checklist() => {
   ],
 };
 
-/// The server side of a domain move (see test/domain_card_test.dart): DNS check, a held `domain-set`,
-/// the approval, then the move ends ok and `/admin/domains` answers from the new address.
+/// The server side of a domain move (see test/domain_card_test.dart): DNS check, `domain-set` behind the
+/// owner's password step-up, then the move ends ok and `/admin/domains` answers from the new address.
 void _domainApi(FakeApi f, {bool match = true}) {
-  var approved = false, polls = 0, moved = false;
+  var polls = 0, moved = false;
   f
     ..on(
       'GET',
@@ -88,14 +87,20 @@ void _domainApi(FakeApi f, {bool match = true}) {
     ..on(
       'POST',
       '/admin/host/jobs',
-      (c) => ApiReply(202, {
-        'id': (c.body as Json)['kind'] == 'domain-check' ? 'chk' : 'set',
-        'progress_token': _token,
-      }),
+      (c) =>
+          (c.body as Json)['kind'] == 'domain-set' &&
+              c.headers['x-step-up'] != 'step-1'
+          ? const ApiReply(403, {
+              'error': {'code': 'stepup_required'},
+            })
+          : ApiReply(202, {
+              'id': (c.body as Json)['kind'] == 'domain-check' ? 'chk' : 'set',
+              'progress_token': _token,
+            }),
     )
-    ..reply('GET', '/ops-progress/$_token', {
-      'state': 'awaiting_approval',
-      'summary': '도메인을 $_new 로 바꿔요 (예전 주소도 계속 응답해요)',
+    ..reply('POST', '/auth/staff/step-up', {
+      'stepup_token': 'step-1',
+      'valid_minutes': 5,
     })
     ..reply('GET', '/admin/host/jobs/chk', {'id': 'chk', 'state': 'ok'})
     ..reply('GET', '/admin/host/jobs/chk/output', {
@@ -103,21 +108,9 @@ void _domainApi(FakeApi f, {bool match = true}) {
           '{"domain":"$_new","server_ip":"$_ip","a":["${match ? _ip : '198.51.100.7'}"],"aaaa":[],"match":$match,"aaaa_ok":true}',
     })
     ..on('GET', '/admin/host/jobs/set', (_) {
-      final n = approved ? ++polls : 0;
-      if (n <= 1) {
-        return {
-          'id': 'set',
-          'state': 'awaiting_approval',
-          'progress_token': _token,
-        };
-      }
-      if (n == 2) return {'id': 'set', 'state': 'running'};
+      if (++polls == 1) return {'id': 'set', 'state': 'running'};
       moved = true;
       return {'id': 'set', 'state': 'ok', 'step': '완료'};
-    })
-    ..on('POST', '/admin/host/jobs/set/approve', (_) {
-      approved = true;
-      return null;
     })
     ..reply('PUT', '/admin/domains/checklist/naver_callback', null);
 }
@@ -125,9 +118,9 @@ void _domainApi(FakeApi f, {bool match = true}) {
 Widget _domainCard(TestEnv env) =>
     cardHost(env, DomainCard(business: sampleBusiness()));
 
-Future<void> _code(WidgetTester tester, T t, String code) async {
-  await tester.enterText(find.byType(TextField).last, code);
-  await tester.tap(find.widgetWithText(FilledButton, t.oaContinue));
+Future<void> _password(WidgetTester tester, T t) async {
+  await tester.enterText(find.byType(TextField).last, 'sample-password-1');
+  await tester.tap(find.text(t.cStepUpConfirm));
   await shotSettle(tester);
 }
 
@@ -138,11 +131,10 @@ Future<void> _checkDns(WidgetTester tester, T t) async {
   await shotSettle(tester);
 }
 
-/// DNS checked and the owner code given: the server approval code dialog is open.
-Future<void> _toApproval(WidgetTester tester, T t) async {
+/// DNS checked and the move applied: the password prompt is open.
+Future<void> _toStepUp(WidgetTester tester, T t) async {
   await _checkDns(tester, t);
   await tapText(tester, t.cRbDomainApply);
-  await _code(tester, t, '111111');
   await shotSettle(tester);
 }
 
@@ -247,41 +239,12 @@ final _shots = <ManualShot>[
       ),
     ),
   ),
-  ManualShot(
-    'console-ops-approval-enrol',
-    device: cardView,
-    api: (f) => f
-      ..reply('POST', '/admin/host/jobs', {'id': 'en'}, status: 202)
-      ..reply('GET', '/admin/host/jobs/en', {'id': 'en', 'state': 'ok'})
-      ..reply('GET', '/admin/host/jobs/en/output', {
-        // Not a real key: the test font draws the X strings as solid bars, which works as the blur.
-        'text':
-            'otpauth://totp/Dahae:server?secret=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX&issuer=Dahae\n',
-      }),
-    build: (env) => consoleScreen(
-      env,
-      ListView(
-        padding: const EdgeInsets.all(24),
-        children: const [
-          ApprovalEnrollCard(),
-          SizedBox(height: 32),
-          ApprovalEnrollCard(),
-        ],
-      ),
-    ),
-    act: (tester, t) async {
-      await tester.tap(find.text(t.cRbEnrollStart).last);
-      await shotSettle(tester);
-      await _code(tester, t, '123456');
-      await shotSettle(tester, duration: const Duration(seconds: 6));
-    },
-  ),
   _domainShot('console-setup-domain-dns-ok', _checkDns),
   _domainShot('console-setup-domain-dns-bad', _checkDns, match: false),
-  _domainShot('console-domain-approval-code', _toApproval),
+  _domainShot('console-domain-stepup', _toStepUp),
   _domainShot('console-setup-domain-done', (tester, t) async {
-    await _toApproval(tester, t);
-    await _code(tester, t, '222222');
+    await _toStepUp(tester, t);
+    await _password(tester, t);
     await shotSettle(tester, duration: const Duration(seconds: 8));
   }),
   _domainShot(

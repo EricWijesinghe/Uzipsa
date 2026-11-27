@@ -77,7 +77,7 @@ const DEAD_LETTER_WINDOW_MIN: i64 = 60;
 const SOCIAL_WINDOW_MIN: i64 = 30;
 const SOCIAL_FAILURES: i64 = 5;
 const SOCIAL_PROVIDERS: [&str; 4] = ["kakao", "naver", "google", "apple"];
-/// Lockouts, refresh-token reuse and MFA lockouts across the window before the owner hears about it.
+/// Lockouts and refresh-token reuse across the window before the owner hears about it.
 const AUTH_WINDOW_MIN: i64 = 60;
 const AUTH_EVENTS: i64 = 5;
 const KST_OFFSET_SECS: i32 = 9 * 3600;

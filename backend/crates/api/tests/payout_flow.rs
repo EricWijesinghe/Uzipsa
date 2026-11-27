@@ -334,6 +334,7 @@ async fn revealed_account_is_never_cached(pool: PgPool) {
         .method("GET")
         .uri(format!("/v1/admin/settlements/payouts/{id}/account"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-step-up", common::stepup_of(&token))
         .body(Body::empty())
         .expect("request");
     let res = app.clone().oneshot(req).await.expect("router is infallible");
@@ -548,7 +549,6 @@ async fn a_send_refused_for_missing_keys_leaves_the_batch_as_it_was(pool: PgPool
 }
 
 const SECURITY_HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-const OWNER_SEED: &[u8] = b"payout-owner-seed-0001";
 
 /// Toss mock: `GET /v2/payouts` answers `items` as one complete page.
 async fn start_toss(items: serde_json::Value) -> String {
@@ -597,12 +597,11 @@ async fn payout_row(pool: &PgPool, id: &str) -> (String, Option<String>, String)
         .expect("row")
 }
 
-/// An owner-admin token (stepped up, TOTP enrolled) and a code for now.
+/// An owner-admin token and its step-up token.
 async fn owner(pool: &PgPool) -> (String, String) {
     let (token, staff) = common::staff_token(pool, Role::StaffAdmin).await;
-    common::enrol_owner(pool, staff, OWNER_SEED).await;
-    let step = (chrono::Utc::now().timestamp() / api::totp::STEP_SECS) as u64;
-    (token, format!("{:06}", api::totp::code_at(OWNER_SEED, step)))
+    common::make_owner(pool, staff).await;
+    (token, common::stepup_token(staff))
 }
 
 async fn not_sent(app: &axum::Router, id: &str, token: &str, code: Option<&str>) -> (StatusCode, serde_json::Value) {
@@ -647,23 +646,23 @@ async fn owner_not_sent_when_toss_lists_nothing_fails_the_batch_and_keeps_the_ke
     let (id, _) = ambiguous_batch(&pool, 0).await;
     let (_, _, key_before) = payout_row(&pool, &id).await;
     let app = api::routes::router(toss_state(&pool, &start_toss(json!([])).await));
-    let (token, totp) = owner(&pool).await;
+    let (token, stepup) = owner(&pool).await;
 
-    let (code, body) = not_sent(&app, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
     assert_eq!((code, body["state"].as_str()), (StatusCode::OK, Some("failed")), "{body}");
     let (st, _, key) = payout_row(&pool, &id).await;
     assert_eq!((st.as_str(), key), ("failed", key_before), "the owner's word never rotates the key");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn owner_not_sent_needs_the_owner_and_a_code(pool: PgPool) {
+async fn owner_not_sent_needs_the_owner_and_a_step_up(pool: PgPool) {
     let (id, _) = ambiguous_batch(&pool, 0).await;
     let app = api::routes::router(toss_state(&pool, "http://127.0.0.1:9"));
     let (owner_token, _) = owner(&pool).await;
     let (code, body) = not_sent(&app, &id, &owner_token, None).await;
     assert_eq!(
         (code, body["error"]["code"].as_str()),
-        (StatusCode::BAD_REQUEST, Some("totp_required")),
+        (StatusCode::FORBIDDEN, Some("stepup_required")),
         "{body}"
     );
 
@@ -678,9 +677,9 @@ async fn owner_not_sent_is_refused_when_toss_shows_the_transfer(pool: PgPool) {
     let (id, _) = ambiguous_batch(&pool, 0).await;
     let ours = json!({ "id": "FPA_ours", "refPayoutId": id, "status": "IN_PROGRESS" });
     let app = api::routes::router(toss_state(&pool, &start_toss(json!([ours])).await));
-    let (token, totp) = owner(&pool).await;
+    let (token, stepup) = owner(&pool).await;
 
-    let (code, body) = not_sent(&app, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
     assert_eq!((code, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("payout_checked")), "{body}");
     assert_eq!(payout_row(&pool, &id).await.0, "sent", "the answer from Toss wins over the owner");
 }
@@ -690,14 +689,14 @@ async fn owner_not_sent_while_toss_is_unreachable_fails_the_batch_and_keeps_it_f
     let (id, settlement) = ambiguous_batch(&pool, 0).await;
     let (_, _, key_before) = payout_row(&pool, &id).await;
     let app = api::routes::router(toss_state(&pool, "http://127.0.0.1:9"));
-    let (token, totp) = owner(&pool).await;
+    let (token, stepup) = owner(&pool).await;
     let booking = booking_of(&pool, settlement).await;
     set_active(&pool, booking).await;
     let cancel = format!("/v1/admin/bookings/{booking}/cancel");
     let (_, body) = call(&app, "POST", &cancel, Some(&token), Some(json!({}))).await;
     assert_eq!(body["error"]["code"].as_str(), Some("settlement_in_transfer"), "blocked first: {body}");
 
-    let (code, body) = not_sent(&app, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
     assert_eq!((code, body["state"].as_str()), (StatusCode::OK, Some("failed")), "{body}");
     let (st, _, key) = payout_row(&pool, &id).await;
     assert_eq!(st, "failed");
@@ -710,7 +709,7 @@ async fn owner_not_sent_while_toss_is_unreachable_fails_the_batch_and_keeps_it_f
             .expect("audit row");
     assert!(actor.is_some(), "who confirmed it");
     assert_eq!(detail["send_error"], "status 502 Bad Gateway", "{detail}");
-    let (code, body) = not_sent(&app, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
     assert_eq!(code, StatusCode::CONFLICT, "only once: {body}");
 
     // Toss may still hold the send under the kept key, so the batch keeps its amount until Toss settles it.
@@ -794,9 +793,9 @@ async fn a_retry_after_toss_failed_the_transfer_sends_a_new_ref_payout_id(pool: 
 async fn an_ambiguous_send_keeps_its_ref_payout_id_through_the_owners_not_sent(pool: PgPool) {
     let (id, _) = ambiguous_batch(&pool, 0).await;
     toss_seller(&pool).await;
-    let (token, totp) = owner(&pool).await;
+    let (token, stepup) = owner(&pool).await;
     let toss = api::routes::router(toss_state(&pool, &start_toss(json!([])).await));
-    let (code, body) = not_sent(&toss, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&toss, &id, &token, Some(&stepup)).await;
     assert_eq!((code, body["state"].as_str()), (StatusCode::OK, Some("failed")), "{body}");
 
     let dev = app(pool.clone());
@@ -949,8 +948,8 @@ async fn after_the_owners_not_sent_the_batch_body_stays_fixed_until_a_send_settl
     let (code, body) = send_now(&app, &token, &id).await;
     assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     let (_, _, key_before) = payout_row(&pool, &id).await;
-    let (owner_token, totp) = owner(&pool).await;
-    let (code, body) = not_sent(&app, &id, &owner_token, Some(&totp)).await;
+    let (owner_token, stepup) = owner(&pool).await;
+    let (code, body) = not_sent(&app, &id, &owner_token, Some(&stepup)).await;
     assert_eq!((code, body["state"].as_str()), (StatusCode::OK, Some("failed")), "{body}");
 
     // The owner may be wrong and Toss may hold the first send under the kept key: the batch must not shrink.
@@ -1012,7 +1011,7 @@ async fn a_refused_list_lookup_is_unreachable_so_the_owners_not_sent_stays_open(
     let refused = (StatusCode::BAD_REQUEST, json!({ "code": "INVALID_REQUEST", "message": "잘못된 요청" }));
     let toss = start_toss_mock(vec![(StatusCode::BAD_GATEWAY, json!({}))], refused).await;
     let app = api::routes::router(toss_state(&pool, &toss.base));
-    let (token, totp) = owner(&pool).await;
+    let (token, stepup) = owner(&pool).await;
 
     let (code, body) = call(&app, "POST", &format!("/v1/admin/settlements/payouts/{id}/sync"), Some(&token), Some(json!({}))).await;
     assert_eq!(
@@ -1020,7 +1019,7 @@ async fn a_refused_list_lookup_is_unreachable_so_the_owners_not_sent_stays_open(
         (StatusCode::SERVICE_UNAVAILABLE, Some("provider_unreachable")),
         "{body}"
     );
-    let (code, body) = not_sent(&app, &id, &token, Some(&totp)).await;
+    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
     assert_eq!((code, body["state"].as_str()), (StatusCode::OK, Some("failed")), "{body}");
 }
 

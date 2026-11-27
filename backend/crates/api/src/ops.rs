@@ -134,7 +134,7 @@ pub async fn record_failure(db: &PgPool, integration: &str, code: &str) -> Resul
         .map(|_| ())
 }
 
-/// One auth-abuse event (`code` says which: lockout, refresh reuse, MFA failure). Feeds the `auth_suspicious` alert.
+/// One auth-abuse event (`code` says which: lockout, refresh reuse). Feeds the `auth_suspicious` alert.
 /// Best effort: a failed log write must not change the auth answer the caller is about to give.
 pub async fn auth_abuse(db: &PgPool, code: &str) {
     if let Err(e) = record_failure(db, "auth_abuse", code).await {

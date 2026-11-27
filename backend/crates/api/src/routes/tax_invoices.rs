@@ -19,6 +19,7 @@ use crate::{
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
+    http::HeaderMap,
     response::Response,
     routing::{get, post, put},
 };
@@ -237,9 +238,9 @@ fn invoice_csv(rows: &[ExportRow], from: NaiveDate, to: NaiveDate) -> ApiResult<
 
 /// CSV for the 홈택스 upload: queued requests not exported yet, in the range. Marks them exported and writes the
 /// audit row in the same transaction, so a failed write hands out no file and marks nothing.
-async fn export(State(s): State<AppState>, Admin(a): Admin, Query(q): Query<PeriodQuery>) -> ApiResult<Response> {
+async fn export(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Query(q): Query<PeriodQuery>) -> ApiResult<Response> {
     crate::auth::live_admin(&s, a.id).await?;
-    super::staff_mfa::require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     let (from, to) = resolve(&q)?;
     let mut tx = s.db.begin().await?;
     let rows = queued_rows(&mut *tx, from, to, Queue::Unexported).await?;
@@ -274,9 +275,9 @@ struct ReExportQuery {
 /// `POST /finance/export/tax-invoices/re-export?confirm=true`: sends the same queued rows again, for a lost or
 /// damaged file. Only repeats rows already exported (a never-exported row is not handed out here). Leaves
 /// exported_at as it is. Needs the explicit confirm flag and writes an audit row.
-async fn re_export(State(s): State<AppState>, Admin(a): Admin, Query(q): Query<ReExportQuery>) -> ApiResult<Response> {
+async fn re_export(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin, Query(q): Query<ReExportQuery>) -> ApiResult<Response> {
     crate::auth::live_admin(&s, a.id).await?;
-    super::staff_mfa::require_recent_stepup(&s, a.id).await?;
+    super::staff_stepup::require_recent_stepup(&s, &a, &headers).await?;
     if !q.confirm {
         return Err(ApiError::BadRequest("confirm_required"));
     }

@@ -6,13 +6,12 @@
 >
 > - A password manager app. The company decides which one to use.
 > - A screen lock on your phone (PIN or fingerprint).
-> - A safe place for the paper with your recovery codes (a safe, a locking drawer).
 
 ---
 
 ## 32.1 Never put secrets in chat
 
-Secrets are passwords, payment and SMS keys, webhook secrets, recovery codes, setup codes, the secret key copy and its lock password.
+Secrets are passwords, payment and SMS keys, webhook secrets, setup codes, the owner password reset code, the secret key copy and its lock password.
 
 1. Do not write secrets in **KakaoTalk, text messages, email bodies or documents**.
 2. Keep secrets in a **password manager**.
@@ -24,17 +23,16 @@ Secrets are passwords, payment and SMS keys, webhook secrets, recovery codes, se
 
 ---
 
-## 32.2 The owner's phone and authenticator app
+## 32.2 The owner's password and phone
 
-1. **The owner creates the owner account personally.** The owner code (authenticator app) ends up on the phone of whoever creates the account with the setup code. If the developer creates it, the key that guards the payment cards ends up on the developer's phone (chapter 6).
-2. Keep the owner's authenticator entry **only on the owner's phone**. Do not register the same entry on anyone else's phone.
-3. Always use a **screen lock** on the phone.
-4. Keep the phone's time on **automatic**. A wrong clock makes codes fail.
-5. **Write the 10 recovery codes on paper** and keep it locked away. Do not keep a photo of them in the phone's gallery.
-6. If you use or lose recovery codes, do **[My account]** → **[Make new recovery codes]** straight away. The old codes stop working (chapter 8).
-7. When you change phones, check with your developer how to move the authenticator **before you wipe the old phone** (**to be confirmed**).
+1. **The owner creates the owner account personally.** Saving payment cards, creating admin accounts and server jobs ask for the owner's password once more. If the developer creates it, the developer knows that password (chapter 6).
+2. Make the owner password **12 characters or longer** with a password manager, and keep it only there. Do not reuse a password from another site.
+3. **Never share** the owner password. Give the developer a separate admin account under **[Staff]**.
+4. Always use a **screen lock** on the phone, all the more if the console stays signed in on it.
+5. If a phone or PC is lost, use **[My account]** → **[Sign out everywhere]** and **[Change password]** from another device (chapter 8).
+6. If you forget the password, get a one-hour, one-time code with `sudo dahae owner-reset` on the server and set a new password on the sign-in screen (chapter 6, 6.6). Only someone who can open the server can make that code.
 
-> **Warning** If anyone asks for your authenticator code by phone or message, never give it. The Dahae developer has no reason to ask for your 6-digit code either.
+> **Warning** If anyone asks for your password or a reset code by phone or message, never give it. The Dahae developer has no reason to ask for your owner password either.
 
 ---
 
@@ -45,7 +43,7 @@ Secrets are passwords, payment and SMS keys, webhook secrets, recovery codes, se
 3. If your developer needs an admin account, create a separate one in **[Staff]**. When the work is done, **[Deactivate]** it.
 4. On a PC that several people use, click **[Sign out]** when you finish.
 5. Saved setup cards lock by themselves, and only the owner can unlock them. If you unlocked one, lock it with **[Lock now]** as soon as you finish. Even if you do not, it locks again by itself after 5 minutes (chapter 9).
-6. Actions with money or personal data (payouts, showing an account, customer data copies, account deletion) ask for the authenticator code again. This is normal, even if it feels slow. It checks that the person really is who they say.
+6. Actions with money, personal data, accounts or the server (payouts, showing an account, customer data copies, account deletion, payment cards, server jobs) ask for the password again. This is normal, even if it feels slow. It checks that the person really is who they say.
 7. Sensitive values such as a partner's bank account or resident number are **logged every time they are viewed**. Open them only when you must (chapters 20, 21).
 
 ---
@@ -95,8 +93,8 @@ Do the checklist in chapter 31, 31.7, on the same day.
 
 The server and installer protect you in these ways without you doing anything.
 
-- Staff sign-in needs both the password and the authenticator code. This two-step sign-in cannot be turned off.
-- Too many wrong passwords or codes lock the account for a short time and send the **Suspicious sign-in activity** alert.
+- Staff sign in with a password and enter it again before important actions. Passwords need 12 characters or more, and ones on the breached-password list are refused.
+- Too many wrong passwords (sign-in and the password window together) lock the account for a short time and send the **Suspicious sign-in activity** alert.
 - Keys saved in the console and values such as partner bank accounts are stored encrypted.
 - **[Activity log]** and consent records cannot be edited or deleted.
 - Personal data whose keeping period has ended is deleted automatically.
@@ -120,6 +118,6 @@ If you find a security weakness in the Dahae program itself, **do not post it on
 > **If something goes wrong**
 >
 > - **A staff member sent a key in chat** → Treat the key as leaked: issue a new one on the company's site, put it in **[Setup]**, then revoke the old one (29.9).
-> - **I lost the paper with my recovery codes** → Do **[My account]** → **[Make new recovery codes]** straight away.
-> - **Someone asks me for my authenticator code** → Do not give it; tell your developer.
+> - **I forgot the owner password** → Set a new one with a code from `sudo dahae owner-reset` on the server (chapter 6, 6.6).
+> - **Someone asks me for my password or a reset code** → Do not give it; tell your developer.
 > - **I did not sign out on a shared PC** → Click **[My account]** → **[Sign out everywhere]**.

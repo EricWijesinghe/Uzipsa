@@ -24,18 +24,11 @@ const finalJobStates = {
 };
 
 /// Queues one server job. Owner kinds need [headers] with the owner's code.
-Future<Json> queueHostJob(
-  ApiClient api,
-  String kind,
-  String arg, [
-  Map<String, String>? headers,
-]) async =>
-    await api.post(
-          '/admin/host/jobs',
-          {'kind': kind, 'arg': arg},
-          ApiClient.newIdempotencyKey(),
-          headers,
-        )
+Future<Json> queueHostJob(ApiClient api, String kind, String arg) async =>
+    await api.post('/admin/host/jobs', {
+          'kind': kind,
+          'arg': arg,
+        }, ApiClient.newIdempotencyKey())
         as Json;
 
 /// Polls job [id] until its state is final or in [until]. After [limit], or [hostJobClaimLimit] still

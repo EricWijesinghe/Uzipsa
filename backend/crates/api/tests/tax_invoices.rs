@@ -33,6 +33,7 @@ async fn send(app: &Router, method: &str, uri: &str) -> (StatusCode, String) {
         .method(method)
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-step-up", common::stepup_of(&token))
         .body(Body::empty())
         .expect("request");
     request.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40_000))));
@@ -45,8 +46,8 @@ async fn send(app: &Router, method: &str, uri: &str) -> (StatusCode, String) {
 /// Two queued (state 'requested') invoices in March, each with a paid payment.
 async fn seed_requests(db: &PgPool) {
     seed_catalog(db).await;
-    // The exporting admin is a live staff row with a fresh step-up (exports check both).
-    sqlx::query("INSERT INTO staff (id, email, name, password_hash, role, stepup_at) VALUES ($1, 'exporter@test.local', 'tester', 'x', 'admin', now()) ON CONFLICT DO NOTHING")
+    // The exporting admin is a live staff row (`send` adds the step-up token the exports need).
+    sqlx::query("INSERT INTO staff (id, email, name, password_hash, role) VALUES ($1, 'exporter@test.local', 'tester', 'x', 'admin') ON CONFLICT DO NOTHING")
         .bind(EXPORTER)
         .execute(db)
         .await

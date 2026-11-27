@@ -5,7 +5,7 @@ You also read the record of who did what, handle a customer's request for a data
 
 > **Before you start**
 > - You can sign in to the console with an **Admin** account (chapter 6). **[Operating rules]**, **[Notification text]**, **[Activity log]** and **[Renewal calendar]** show only for admins.
-> - A phone with your authenticator app (the app that shows 6-digit codes). Downloading a customer's data and deleting an account ask for a code (chapter 8).
+> - Your password. Downloading a customer's data and deleting an account ask for it once more (chapter 8).
 > - For renewal reminder texts: the SMS service (Solapi) connected (chapter 14) and **[System status]** → **Alert settings** → **Phone for alerts** (chapter 26)
 
 ---
@@ -184,7 +184,7 @@ Make sure the person really is that customer. The usual check is the registered 
 ### Give a copy of the data (CSV)
 
 1. Click **[Download a copy of the data (CSV)]**.
-2. If the code prompt opens, type the 6-digit code from your authenticator app (chapter 8).
+2. If the password window opens, type your password (chapter 8).
 3. The file is saved on your computer.
 
 **You should now see:** **The copy of the data was saved.**
@@ -199,7 +199,7 @@ Make sure the person really is that customer. The usual check is the registered 
 2. Read the dialog: name, contact details and other personal data are erased and this **cannot be undone**. Booking and payment records are kept as the law requires.
 3. Type the customer's number again in **Type the phone number again**.
 4. Click **[Delete account]** in the dialog.
-5. If the code prompt opens, type the 6-digit code from your authenticator app.
+5. If the password window opens, type your password.
 
 **You should now see:** **The account was deleted.** If the numbers differ, you see **The phone number does not match.**
 
@@ -259,7 +259,7 @@ The list may show a **Secret key copy check** row. It is due one year after the 
 | Notification text: **Enter both a title and a message.** | Fill both fields. |
 | Notification text: **Too long. …** | Keep titles within 40 characters and messages within 120. |
 | Notification text: **Line breaks and control characters are not allowed.** | Remove the Enter line breaks and write it on one line. |
-| **This action needs a fresh authenticator code. Confirm it, then try again.** | Type the code your authenticator app shows **now** and try again. |
+| **Enter your password again to continue.** | Click again and type your password in the password window. |
 | **Only an admin can delete an account.** | Sign in again with an **Admin** account. |
 | The buttons on the data requests screen look broken | **To be confirmed**: a known layout problem. Send the developer a screenshot. |
 | No renewal texts arrive | Check that **Phone for alerts** or **Support phone** is set and SMS is connected (chapter 14). |

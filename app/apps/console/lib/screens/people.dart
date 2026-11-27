@@ -19,7 +19,6 @@ import 'points_ledger.dart';
 import 'staff_invite.dart';
 import 'member_approvals.dart';
 import '../widgets/inline_button.dart';
-import '../widgets/owner_totp_dialog.dart';
 
 Future<void> _act(
   BuildContext context,
@@ -810,20 +809,15 @@ class _StaffState extends State<StaffScreen> {
                             return;
                           }
                           if (!context.mounted) return;
-                          // Switching an admin back on is making an admin: the owner's code, as for an invite.
-                          final needsOwner =
-                              !deactivating && s['role'] == 'admin';
-                          final code = needsOwner
-                              ? await askOwnerTotp(context)
-                              : '';
-                          if (code == null || !context.mounted) return;
+                          // Switching an admin back on is making an admin: the owner's step-up, as for an invite.
                           await _act(
                             context,
-                            () => context.api.post(
-                              '/admin/staff/${s['id']}/active',
-                              {'active': !deactivating},
-                              null,
-                              needsOwner ? ownerHeaders(code) : null,
+                            () => withStepUp(
+                              context,
+                              () => context.api.post(
+                                '/admin/staff/${s['id']}/active',
+                                {'active': !deactivating},
+                              ),
                             ),
                             reload,
                           );

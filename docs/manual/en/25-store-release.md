@@ -8,7 +8,7 @@ The developer builds the apps. You create the store accounts in your company's n
 > - A **D-U-N-S number** (a company ID number; free, but it takes a few days; both Apple and Google need it for organisation accounts)
 > - A company payment card (store fees: see each store's price list; the docs give 99 USD a year for Apple)
 > - The developer's Google account email and Apple ID (ask the developer)
-> - Your console owner account and authenticator app (needed to switch on the store review demo account, chapter 17)
+> - Your console owner account (needed to switch on the store review demo account, chapter 17)
 > - The server running with its domain connected (chapters 4 and 5)
 
 > **Note** The stores change their menus and screens from time to time. If a store menu name in this chapter does not match your screen, look for the closest name.
@@ -154,7 +154,7 @@ Reviewers cannot receive Korean text messages, so one review-only number gets a 
 1. In the console **[Setup]**, find the **Store review demo account** card (details in chapter 17).
 2. In **Demo phone number**, enter a mobile number **that nobody uses**.
 3. In **Fixed sign-in code (6 digits)**, choose six digits.
-4. Click **[Turn on (14 days)]**. If asked for the owner code, enter the number from your authenticator app.
+4. Click **[Turn on (14 days)]**. If asked for your password, enter it.
 
 **You should now see:** **Active until (date)** on the card. Signing in to the customer app with this number shows two sample bookings (one upcoming, one completed), as long as at least one service is switched on.
 

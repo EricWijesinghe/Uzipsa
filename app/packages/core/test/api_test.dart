@@ -102,7 +102,7 @@ void main() {
     expect(session.refreshToken, 'new-refresh');
   });
 
-  // The access token can expire while the owner types the step-up code: that call must refresh like any other,
+  // The access token can expire while the owner types the password again: that call must refresh like any other,
   // not tell a signed-in owner to start again from the password.
   test(
     'a step-up sent with an expired access token refreshes and retries',
@@ -119,11 +119,37 @@ void main() {
                 'error': {'code': 'unauthorized'},
               });
       });
-      expect(await api.post('/auth/staff/mfa/step-up', {'code': '123456'}), {
+      expect(await api.post('/auth/staff/step-up', {'password': 'pw'}), {
         'ok': true,
       });
       expect(await api.get('/auth/sessions'), {'ok': true});
       expect(refreshes, 1);
+    },
+  );
+
+  test(
+    'a step-up token rides on every call until sign-out, and is never stored',
+    () async {
+      final seen = <String?>[];
+      final (api, session, storage) = await signedIn((req) async {
+        if (req.url.path == '/v1/auth/staff/step-up') {
+          return json(200, {'stepup_token': 'step-1', 'valid_minutes': 5});
+        }
+        seen.add(req.headers['X-Step-Up']);
+        return json(200, {'ok': true});
+      });
+      await api.get('/admin/me/account');
+      await session.staffStepUp('pw');
+      await api.get('/admin/me/account');
+      await api.post('/admin/owner/claim');
+      expect(seen, [null, 'step-1', 'step-1']);
+      expect(
+        storage.data.values,
+        isNot(contains('step-1')),
+        reason: 'memory only',
+      );
+      await session.clear();
+      expect(session.stepUpToken, isNull);
     },
   );
 
@@ -241,7 +267,7 @@ void main() {
   );
 
   test('a CSV download refused by the server keeps its error code', () async {
-    // The console asks for the authenticator code only on `stepup_required`; `http_403` skips it.
+    // The console asks for the password again only on `stepup_required`; `http_403` skips it.
     final (api, _, _) = await signedIn(
       (req) async => json(403, {
         'error': {'code': 'stepup_required'},
