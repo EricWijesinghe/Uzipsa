@@ -7,7 +7,7 @@
 S = {
   # Business profile
   "cRbNameEn": ["영문 이름", "English name"],
-  "cRbShortName": ["짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 예약금)·알림 채널 이름, 홈 화면 이름)", "Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ deposit) and notification channel name, home screen label)"],
+  "cRbShortName": ["짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 청소 예약)·알림 채널 이름, 홈 화면 이름)", "Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ cleaning booking) and notification channel name, home screen label)"],
   "cRbTagline": ["한 줄 소개", "Tagline"],
   "cRbTaglineEn": ["영문 한 줄 소개", "English tagline"],
   "cRbPrivacyEmail": ["개인정보 문의 이메일", "Privacy contact email"],

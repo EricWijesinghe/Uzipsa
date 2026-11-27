@@ -62,10 +62,14 @@ class _BookingsScreenState extends State<BookingsScreen> with LiveReload {
         _ => null,
       },
       'service': _service,
-      // A search looks through every date: a booking number must be found whenever its visit is.
+      // A search, and the done/cancelled stages, look through every date: those visits are mostly past.
       'from': _dayOnly != null
           ? _day(_dayOnly!)
-          : widget.quoteDesk || _past || _search.text.trim().isNotEmpty
+          : widget.quoteDesk ||
+                _past ||
+                _stage == 'done' ||
+                _stage == 'cancelled' ||
+                _search.text.trim().isNotEmpty
           ? null
           : _day(DateTime.now()),
       'to': _dayOnly == null ? null : _day(_dayOnly!),
@@ -433,7 +437,13 @@ class _PaidCalendarState extends State<_PaidCalendar> with LiveReload {
       context.api,
       '/admin/bookings',
       Booking.fromJson,
-      query: () => {'from': _iso(month), 'to': _iso(last), 'limit': '100'},
+      // Paid, assigned and done visits, filtered on the server.
+      query: () => {
+        'from': _iso(month),
+        'to': _iso(last),
+        'stage': 'visits',
+        'limit': '100',
+      },
     );
     try {
       await pager.first();
@@ -448,9 +458,7 @@ class _PaidCalendarState extends State<_PaidCalendar> with LiveReload {
     if (!mounted || gen != _gen) return;
     final counts = <int, int>{};
     for (final b in pager.rows) {
-      if (b.status >= 1) {
-        counts[b.visitDate.day] = (counts[b.visitDate.day] ?? 0) + 1;
-      }
+      counts[b.visitDate.day] = (counts[b.visitDate.day] ?? 0) + 1;
     }
     setState(() => _counts = counts);
   }
@@ -1145,7 +1153,12 @@ class _QuoteDeskState extends State<_QuoteDesk> {
             if (override) 'override': true,
           });
       if (!mounted) return;
-      showToast(context, context.t.cQuoteSent);
+      showToast(
+        context,
+        context.console.config.consultFirst
+            ? context.t.cPayRequestSent
+            : context.t.cQuoteSent,
+      );
       widget.onSent();
     } on ApiException catch (e) {
       if (!mounted) return;

@@ -10,6 +10,7 @@ import 'package:core/core.dart';
 import 'package:customer/screens/booking_flow.dart';
 import 'package:customer/screens/bookings.dart';
 import 'package:customer/screens/chat.dart';
+import 'package:customer/screens/quote_review.dart';
 import 'package:customer/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -375,6 +376,75 @@ void main() {
       await unmount(tester);
     },
   );
+
+  testWidgets(
+    'the request review states one full payment and never a balance (잔금)',
+    (tester) async {
+      setViewport(tester, const Size(390, 4000));
+      final env = await TestEnv.create(fake: FakeApi());
+      final draft = BookingDraft(Service.fromJson(serviceJson('move_out')))
+        ..address = Address.fromJson(addressJson())
+        ..date = DateTime(2026, 12, 3)
+        ..hour = 9;
+      await pumpCustomerScreen(
+        tester,
+        env,
+        Scaffold(
+          body: QuoteReviewPage(
+            chip: '6/6',
+            draft: draft,
+            estimate: Future.value(<String, dynamic>{
+              'total': 300000,
+              'deposit': 30000,
+              'deposit_bps': 1000,
+            }),
+            onEdit: (_) {},
+          ),
+        ),
+        config: CustomerTestHost.consultFlow,
+      );
+      await settle(tester);
+
+      // NoteBox draws each item after a '·  ' bullet.
+      expect(find.text('·  ${koT.dfNote2Full}'), findsOneWidget);
+      expect(find.text('·  ${koT.dfNote2}'), findsNothing);
+      expect(
+        find.textContaining('잔금'),
+        findsNothing,
+        reason: 'the balance rule is gone with full payment',
+      );
+      await unmount(tester);
+    },
+  );
+
+  testWidgets('a request in consultation is drawn in the 상담 중 hue', (
+    tester,
+  ) async {
+    final env = await TestEnv.create(
+      fake: FakeApi(),
+      themeMode: ThemeMode.light,
+    );
+    await pumpCustomerScreen(
+      tester,
+      env,
+      const Scaffold(body: BookingStatusChip(status: 0)),
+      config: CustomerTestHost.consultFlow,
+    );
+    await tester.pump();
+    final box = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(BookingStatusChip),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(
+      (box.decoration! as BoxDecoration).color,
+      StatusHues.consultation.tint,
+    );
+    final label = tester.widget<Text>(find.text(koT.v1StConsult));
+    expect(label.style!.color, StatusHues.consultation.tone);
+    await unmount(tester);
+  });
 
   testWidgets('with consult-first off the flow still goes to checkout', (
     tester,

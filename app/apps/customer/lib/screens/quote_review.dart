@@ -238,18 +238,21 @@ class QuoteReviewPage extends StatelessWidget {
             children: [
               _EstimateView(
                 estimate: estimate,
-                builder: (context, e) => NoteBox(
-                  items: [
-                    if (RemoteConfigScope.of(context).consultFirst)
-                      t.dfFullNote
-                    else
-                      t.dfDepositNote(pctOf(_n(e, 'deposit_bps'))),
-                    t.dfNote2,
-                    t.dfNote3,
-                    t.dfNoteWarn,
-                  ],
-                  danger: const {3},
-                ),
+                builder: (context, e) {
+                  final full = RemoteConfigScope.of(context).consultFirst;
+                  return NoteBox(
+                    items: [
+                      if (full)
+                        t.dfFullNote
+                      else
+                        t.dfDepositNote(pctOf(_n(e, 'deposit_bps'))),
+                      if (full) t.dfNote2Full else t.dfNote2,
+                      t.dfNote3,
+                      t.dfNoteWarn,
+                    ],
+                    danger: const {3},
+                  );
+                },
               ),
             ],
           ),

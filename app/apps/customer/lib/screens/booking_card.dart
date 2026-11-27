@@ -173,7 +173,8 @@ class BookingStatusChip extends StatelessWidget {
     final hue = consult
         ? StatusHues.stage(status, priced: priced)
         : StatusHues.of(status);
-    final outlined = status == 0 && !(consult && priced);
+    // Consult-first fills 상담 중 with its own hue (design guide 5-2); the classic flow keeps the outline.
+    final outlined = status == 0 && !consult;
     return AnimatedSwitcher(
       duration: motionFor(context, Motion.standard),
       child: Container(

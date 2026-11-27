@@ -363,16 +363,19 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           const SizedBox(height: Space.xs),
           Row(
             children: [
-              Expanded(
-                child: RescheduleGate(
-                  bookingId: b.id,
-                  child: OutlinedButton(
-                    onPressed: () => _reschedule(b),
-                    child: KeepAllText(t.reschedule),
+              // Consult-first has no self-service change: the cancel button takes the full width.
+              if (!RemoteConfigScope.of(context).consultFirst) ...[
+                Expanded(
+                  child: RescheduleGate(
+                    bookingId: b.id,
+                    child: OutlinedButton(
+                      onPressed: () => _reschedule(b),
+                      child: KeepAllText(t.reschedule),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: Space.xs),
+                const SizedBox(width: Space.xs),
+              ],
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _cancel(b),

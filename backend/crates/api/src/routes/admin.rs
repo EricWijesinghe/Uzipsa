@@ -104,7 +104,8 @@ struct BookingFilter {
     from: Option<NaiveDate>,
     to: Option<NaiveDate>,
     q: Option<String>,
-    /// Consult-first stage: `consult` (no price yet), `requested` (priced, unpaid) or `paid` (to be visited).
+    /// Consult-first stage: `consult` (no price yet), `requested` (priced, unpaid), `paid` (to be visited)
+    /// or `visits` (paid or done: the console's paid-visits calendar).
     stage: Option<String>,
     limit: Option<i64>,
     cursor: Option<String>,
@@ -117,6 +118,7 @@ fn stage_sql(stage: Option<&str>) -> ApiResult<&'static str> {
         Some("consult") => "b.status = 0 AND b.final_price IS NULL",
         Some("requested") => "b.status = 0 AND b.final_price IS NOT NULL",
         Some("paid") => "b.status IN (1, 2)",
+        Some("visits") => "b.status IN (1, 2, 3)",
         Some(_) => return Err(ApiError::BadRequest("invalid_stage")),
     })
 }

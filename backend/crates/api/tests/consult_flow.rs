@@ -1236,6 +1236,40 @@ async fn the_console_list_filters_by_consult_stage(pool: PgPool) {
     }
     let (st, rows) = call(&e.app, "GET", "/v1/admin/bookings", Some(e.desk.as_str()), None).await;
     assert_eq!((st, ids(&rows).len()), (StatusCode::OK, 3), "{rows}");
+    // The paid-visits calendar also counts a finished visit; a finished visit is no longer "paid".
+    sqlx::query("UPDATE bookings SET status = 3 WHERE id = $1")
+        .bind(paid)
+        .execute(&e.pool)
+        .await
+        .expect("done");
+    let (st, rows) = call(&e.app, "GET", "/v1/admin/bookings?stage=visits", Some(e.desk.as_str()), None).await;
+    assert_eq!((st, ids(&rows)), (StatusCode::OK, vec![paid.to_string()]), "{rows}");
+    let (st, rows) = call(&e.app, "GET", "/v1/admin/bookings?stage=paid", Some(e.desk.as_str()), None).await;
+    assert_eq!((st, ids(&rows).len()), (StatusCode::OK, 0), "{rows}");
     let (st, r) = call(&e.app, "GET", "/v1/admin/bookings?stage=assigned", Some(e.desk.as_str()), None).await;
     assert_eq!((st, code(&r)), (StatusCode::BAD_REQUEST, "invalid_stage"), "{r}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_no_show_job_goes_back_to_staff_while_consult_first_is_on(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0043").await;
+    let id = paid_booking(&e, &c, weekday_in(7), None).await;
+    // Staff gave the job to a partner by hand; another matching partner is free.
+    let (_, first) = verified_pro(&e.app, &e.pool, "010-7100-0044").await;
+    let (_, _other) = verified_pro(&e.app, &e.pool, "010-7100-0045").await;
+    sqlx::query("UPDATE bookings SET status = 2, pro_id = $2 WHERE id = $1")
+        .bind(id)
+        .bind(first)
+        .execute(&e.pool)
+        .await
+        .expect("assigned by hand");
+    let err = api::noshow::reassign(&e.state, id, 0).await.expect_err("no automatic offer");
+    assert!(matches!(err, api::error::ApiError::Conflict("reassign_by_hand")), "{err:?}");
+    let pro: Option<Uuid> = sqlx::query_scalar("SELECT pro_id FROM bookings WHERE id = $1")
+        .bind(id)
+        .fetch_one(&e.pool)
+        .await
+        .expect("row");
+    assert_eq!(pro, Some(first), "the job stays with staff to move by hand");
 }

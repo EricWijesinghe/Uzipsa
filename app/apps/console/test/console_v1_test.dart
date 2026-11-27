@@ -164,6 +164,8 @@ void main() {
         '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
       );
       expect(sent.containsKey('quote_id'), isFalse);
+      expect(find.text(koT.cPayRequestSent), findsOneWidget);
+      expect(find.text(koT.cQuoteSent), findsNothing);
       await unmount(tester);
     },
   );
@@ -176,17 +178,11 @@ void main() {
       final fake = FakeApi()
         ..onGet('/admin/bookings', (call) {
           if (call.query.containsKey('to')) {
-            // The calendar's month load: two paid, one request, one cancelled today.
+            // The calendar's month load asks the server for paid and done visits only.
+            expect(call.query['stage'], 'visits');
             return [
               bookingJson(id: 'p1', status: 1, visitDate: today),
               bookingJson(id: 'p2', status: 3, visitDate: today),
-              bookingJson(
-                id: 'r1',
-                status: 0,
-                visitDate: today,
-                finalPrice: 45000,
-              ),
-              bookingJson(id: 'x1', status: -1, visitDate: today),
             ];
           }
           return [bookingJson(id: 'bk-1', status: 0, visitDate: today)];
@@ -201,11 +197,7 @@ void main() {
         '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}, 2',
       );
       await pumpUntilFound(tester, cell);
-      expect(
-        cell,
-        findsOneWidget,
-        reason: 'paid and done count, request and cancelled do not',
-      );
+      expect(cell, findsOneWidget, reason: 'paid and done both count');
       expect(
         find.text(koT.v1StConsult),
         findsWidgets,
@@ -232,6 +224,11 @@ void main() {
           .last;
       expect(done.query['status'], '3');
       expect(done.query.containsKey('stage'), isFalse);
+      expect(
+        done.query['from'],
+        isNull,
+        reason: 'finished visits are mostly past: no from=today limit',
+      );
       semantics.dispose();
       await unmount(tester);
     },

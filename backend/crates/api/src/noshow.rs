@@ -12,6 +12,7 @@ use crate::{
     routes::{
         bookings::load_booking,
         cases::{self, NewCase},
+        consult,
         partner_jobs::VISIBLE,
     },
     schedule::{clash, lock_schedule},
@@ -118,6 +119,10 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
 /// is free that slot. The old partner, the new partner and the customer are told. `coupon` is an
 /// apology coupon amount (0 for none). Returns the new partner.
 pub async fn reassign(s: &AppState, booking: Uuid, coupon: i64) -> ApiResult<Uuid> {
+    // Consult-first offers no job to partners on its own: staff pick the next partner by hand.
+    if consult::enabled(s).await? {
+        return Err(ApiError::Conflict("reassign_by_hand"));
+    }
     let b = load_booking(&s.db, booking).await?;
     if b.status()? != BookingStatus::TeamAssigned || b.checked_in_at.is_some() || b.visit_date < today_kst() {
         return Err(ApiError::Conflict("reassign_closed"));

@@ -252,7 +252,7 @@ You should now see: **Saved**, and the row shows the new frequency and time.
 | A customer paid but says the booking is missing | Wait 1–2 minutes; payments are matched with the gateway automatically. If still missing, search **[Bookings]** for the customer's phone |
 | The **[Assign team]** field is missing | It only shows on **Confirmed** bookings with no partner yet |
 | **[Mark completed]** is missing | The booking was assigned through the partner app. The partner must finish it in the app |
-| **The deposit must be paid first.** | A quote booking cannot change status before the customer pays the deposit |
+| **Only a paid booking can be changed.** | A booking cannot change status before the customer pays |
 | **The booking changed. Refresh and check the details.** | Someone changed the booking first. Refresh and look again |
 | **Enter a valid amount.** | Quote price must be 10,000–50,000,000 won. A refund amount must be 0 or more |
 | A consultant cannot send a quote | The price is far from the estimate. An admin must send it |

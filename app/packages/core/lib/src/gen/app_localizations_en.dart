@@ -3452,7 +3452,11 @@ class TEn extends T {
       'The settlement can\'t be changed right now.';
 
   @override
-  String get err_deposit_required => 'The deposit must be paid first.';
+  String get err_deposit_required => 'Only a paid booking can be changed.';
+
+  @override
+  String get err_reassign_by_hand =>
+      'While consult-first is on, pick the next partner by hand.';
 
   @override
   String get err_payout_state =>
@@ -6236,7 +6240,7 @@ class TEn extends T {
 
   @override
   String get cRbShortName =>
-      'Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ deposit) and notification channel name, home screen label)';
+      'Short name (up to 12 characters: the name in [ ] at the start of text messages, the payment name (○○ cleaning booking) and notification channel name, home screen label)';
 
   @override
   String get cRbTagline => 'Tagline';
@@ -8021,6 +8025,10 @@ class TEn extends T {
       '※ Nothing is charged now. Once the price is agreed, paying it in full confirms the booking.';
 
   @override
+  String get dfNote2Full =>
+      'The final price is set in chat and paid in one go. There is nothing more to pay after the clean.';
+
+  @override
   String get dfFullPayInfo =>
       'The price may change after consultation. You pay the agreed price in one go.';
 
@@ -8152,6 +8160,9 @@ class TEn extends T {
   @override
   String get cPayInChatHint =>
       'Set the price and visit date in the chat and send them as a payment request.';
+
+  @override
+  String get cPayRequestSent => 'Payment request sent';
 
   @override
   String get cPayRequestAgain => 'Change and send again';

@@ -6454,8 +6454,14 @@ abstract class T {
   /// No description provided for @err_deposit_required.
   ///
   /// In ko, this message translates to:
-  /// **'예약금을 먼저 받아야 해요.'**
+  /// **'결제가 끝난 예약만 바꿀 수 있어요.'**
   String get err_deposit_required;
+
+  /// No description provided for @err_reassign_by_hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'상담 우선 모드에서는 다른 파트너를 직접 지정해 주세요.'**
+  String get err_reassign_by_hand;
 
   /// No description provided for @err_payout_state.
   ///
@@ -11505,7 +11511,7 @@ abstract class T {
   /// No description provided for @cRbShortName.
   ///
   /// In ko, this message translates to:
-  /// **'짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 예약금)·알림 채널 이름, 홈 화면 이름)'**
+  /// **'짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 청소 예약)·알림 채널 이름, 홈 화면 이름)'**
   String get cRbShortName;
 
   /// No description provided for @cRbTagline.
@@ -14712,6 +14718,12 @@ abstract class T {
   /// **'※ 지금은 결제되지 않아요. 상담으로 금액을 확정한 뒤 한 번에 결제하면 예약이 확정돼요.'**
   String get dfFullNote;
 
+  /// No description provided for @dfNote2Full.
+  ///
+  /// In ko, this message translates to:
+  /// **'최종 금액은 상담 채팅에서 확정되며, 확정 금액을 한 번에 결제해요. 청소 후 추가 결제는 없어요.'**
+  String get dfNote2Full;
+
   /// No description provided for @dfFullPayInfo.
   ///
   /// In ko, this message translates to:
@@ -14939,6 +14951,12 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'금액과 방문 날짜는 상담 채팅에서 정해 결제 요청으로 보냅니다.'**
   String get cPayInChatHint;
+
+  /// No description provided for @cPayRequestSent.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 요청을 보냈어요'**
+  String get cPayRequestSent;
 
   /// No description provided for @cPayRequestAgain.
   ///

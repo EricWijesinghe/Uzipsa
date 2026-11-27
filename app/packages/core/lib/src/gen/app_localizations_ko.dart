@@ -3366,7 +3366,10 @@ class TKo extends T {
   String get err_settlement_state => '지금은 정산 상태를 바꿀 수 없어요.';
 
   @override
-  String get err_deposit_required => '예약금을 먼저 받아야 해요.';
+  String get err_deposit_required => '결제가 끝난 예약만 바꿀 수 있어요.';
+
+  @override
+  String get err_reassign_by_hand => '상담 우선 모드에서는 다른 파트너를 직접 지정해 주세요.';
 
   @override
   String get err_payout_state => '정산 상태가 바뀌었어요. 새로고침 후 다시 확인해 주세요.';
@@ -6060,7 +6063,7 @@ class TKo extends T {
 
   @override
   String get cRbShortName =>
-      '짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 예약금)·알림 채널 이름, 홈 화면 이름)';
+      '짧은 이름 (12자 이내: 문자 맨 앞 [ ] 안의 이름, 결제 이름(○○ 청소 예약)·알림 채널 이름, 홈 화면 이름)';
 
   @override
   String get cRbTagline => '한 줄 소개';
@@ -7773,6 +7776,10 @@ class TKo extends T {
   String get dfFullNote => '※ 지금은 결제되지 않아요. 상담으로 금액을 확정한 뒤 한 번에 결제하면 예약이 확정돼요.';
 
   @override
+  String get dfNote2Full =>
+      '최종 금액은 상담 채팅에서 확정되며, 확정 금액을 한 번에 결제해요. 청소 후 추가 결제는 없어요.';
+
+  @override
   String get dfFullPayInfo => '서비스 금액은 상담 후 변경될 수 있어요. 확정 금액을 한 번에 결제해요.';
 
   @override
@@ -7889,6 +7896,9 @@ class TKo extends T {
 
   @override
   String get cPayInChatHint => '금액과 방문 날짜는 상담 채팅에서 정해 결제 요청으로 보냅니다.';
+
+  @override
+  String get cPayRequestSent => '결제 요청을 보냈어요';
 
   @override
   String get cPayRequestAgain => '금액·날짜 바꿔 다시 보내기';
