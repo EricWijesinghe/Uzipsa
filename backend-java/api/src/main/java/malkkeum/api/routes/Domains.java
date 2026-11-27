@@ -198,10 +198,13 @@ public class Domains {
             return cfg;
         }
         List<String> origins = new ArrayList<>(cfg.allowedOrigins());
+        List<String> former = new ArrayList<>();
         for (String a : formerHosts(row, host, rolledBackFrom(cfg.hostJobsDir()))) {
             String o = "https://" + a;
+            former.add(o);
             if (!origins.contains(o)) origins.add(o);
         }
+        Util.formerBases = List.copyOf(former);
         return cfg.withAllowedOrigins(origins);
     }
 

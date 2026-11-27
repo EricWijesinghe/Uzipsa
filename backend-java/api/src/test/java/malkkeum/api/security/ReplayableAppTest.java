@@ -79,7 +79,7 @@ class ReplayableAppTest {
         ctx = app.run();
         RequestMappingHandlerMapping mapping = ctx.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
         Routes routes = new Routes();
-        mount(mapping, routes, "/v1/bookings", RequestMethod.POST, Routes.class.getMethod("book"));
+        mount(mapping, routes, "/v1/replay-probe", RequestMethod.POST, Routes.class.getMethod("book"));
         mount(mapping, routes, "/v1/admin/host/jobs", RequestMethod.POST, Routes.class.getMethod("enqueue"));
         mount(mapping, routes, "/v1/peer", RequestMethod.GET, Routes.class.getMethod("peer", HttpServletRequest.class));
         base = "http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port");
@@ -109,19 +109,19 @@ class ReplayableAppTest {
     @Test
     void replayableRouteStoresAndReplaysThroughTheRealMapping() throws Exception {
         String key = "app-" + UUID.randomUUID();
-        HttpResponse<String> first = send("POST", "/v1/bookings", key, "{\"a\":1}", null);
+        HttpResponse<String> first = send("POST", "/v1/replay-probe", key, "{\"a\":1}", null);
         assertEquals(200, first.statusCode(), first.body());
         assertTrue(first.headers().firstValue("idempotent-replayed").isEmpty());
         int ran = CALLS.get();
-        HttpResponse<String> again = send("POST", "/v1/bookings", key, "{\"a\":1}", null);
+        HttpResponse<String> again = send("POST", "/v1/replay-probe", key, "{\"a\":1}", null);
         assertEquals(200, again.statusCode());
         assertEquals("true", again.headers().firstValue("idempotent-replayed").orElse(null));
         assertEquals(first.body(), again.body());
         assertEquals(ran, CALLS.get(), "replayed, the handler did not run again");
-        HttpResponse<String> reused = send("POST", "/v1/bookings", key, "{\"a\":2}", null);
+        HttpResponse<String> reused = send("POST", "/v1/replay-probe", key, "{\"a\":2}", null);
         assertEquals(400, reused.statusCode());
         assertTrue(reused.body().contains("\"idempotency_key_reused\""), reused.body());
-        assertEquals(1L, rows("anon:/bookings", key), "scoped below the /v1 nest, as Rust stores it");
+        assertEquals(1L, rows("anon:/replay-probe", key), "scoped below the /v1 nest, as Rust stores it");
     }
 
     @Test

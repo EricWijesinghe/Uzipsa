@@ -41,6 +41,7 @@ public class Jobs {
             new Spec("marketing", 30 * MINUTE),
             new Spec("quality", 4 * HOUR),
             new Spec("waitlist", 10 * MINUTE),
+            new Spec("booking_lifecycle", 10 * MINUTE),
             new Spec("subscription_engine", 30 * MINUTE),
             new Spec("notify_outbox", 10 * MINUTE));
 

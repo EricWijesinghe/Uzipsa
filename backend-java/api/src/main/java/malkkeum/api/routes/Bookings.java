@@ -1,0 +1,133 @@
+package malkkeum.api.routes;
+
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.UUID;
+import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.Ops;
+import malkkeum.api.core.RustTime;
+import malkkeum.api.core.Sql;
+import malkkeum.api.realtime.Notify;
+import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.routes.BookingMoney.Actor;
+import malkkeum.domain.DomainError;
+import malkkeum.domain.booking.Booking;
+import malkkeum.domain.booking.Booking.BookingStatus;
+import malkkeum.domain.cancelpolicy.CancelPolicy;
+import malkkeum.domain.points.Points;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** The cancel path shared by customers, staff and the system. rust: routes/bookings.rs (lock_status, refund_all, apply_cancel(_as), cancel_owned, days_before). */
+@Component
+public class Bookings {
+    private final JdbcClient db;
+    private final TransactionTemplate tx;
+    private final TransactionTemplate own;
+    private final Config cfg;
+    private final Notify notify;
+    private final BookingMoney money;
+    private final WaitlistOffers waitlist;
+
+    public Bookings(JdbcClient db, TransactionTemplate tx, Config cfg, Notify notify, BookingMoney money, WaitlistOffers waitlist) {
+        this.db = db;
+        this.tx = tx;
+        this.own = new TransactionTemplate(tx.getTransactionManager());
+        this.own.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.cfg = cfg;
+        this.notify = notify;
+        this.money = money;
+        this.waitlist = waitlist;
+    }
+
+    /**
+     * Why the system cancels a booking: the chat line (code, params) the customer sees instead of booking_cancelled, and
+     * {@code still}, an SQL condition on the booking row that must still hold under its lock.
+     */
+    public record SystemCancel(String code, Object params, String still) {}
+
+    /** Locks the booking row until the transaction ends and returns its status as of now. */
+    static short lockStatus(JdbcClient tx, UUID id) {
+        return Sql.on(tx, "SELECT status FROM bookings WHERE id = $1 FOR UPDATE", id).query(Short.class).optional().orElseThrow(ApiError::notFound);
+    }
+
+    /** Whole KST calendar days from today to the visit; the policy's unit. */
+    static long daysBefore(BookingRow b) { return ChronoUnit.DAYS.between(RustTime.todayKst(), b.visitDate()); }
+
+    /** Refunds every paid payment on a booking (full or capped) under the booking lock. */
+    public long refundAll(UUID booking, Long maxAmount, Actor actor) {
+        return tx.execute(s -> {
+            lockStatus(db, booking);
+            PayoutDetach.detachBooking(db, booking);
+            return money.refundLocked(db, booking, maxAmount, actor);
+        });
+    }
+
+    public void applyCancel(BookingRow b, Long refundCap, Actor actor) { applyCancelAs(b, refundCap, actor, null); }
+
+    /**
+     * One transaction holds the booking row lock from the status check through the refund to the status change. With
+     * {@code why}, its condition is re-checked under the lock, so a request re-sent or paid since it was picked is left alone.
+     */
+    public void applyCancelAs(BookingRow b, Long refundCap, Actor actor, SystemCancel why) {
+        long refunded = tx.execute(s -> {
+            if (lockStatus(db, b.id()) != b.status()) throw ApiError.conflict("booking_changed");
+            if (why != null) {
+                boolean still = Sql.on(db, "SELECT " + why.still() + " FROM bookings WHERE id = $1", b.id()).query(Boolean.class).single();
+                if (!still) throw ApiError.conflict("booking_changed");
+            }
+            // Before any money moves: a settlement already at the provider cannot be pulled back.
+            PayoutDetach.detachBooking(db, b.id());
+            // The intent commits on its own before the provider call, so a refund that lands just before a crash leaves a trace.
+            own.executeWithoutResult(o -> Ops.audit(db, actor.role(), actor.id(), "booking.cancel_intent", b.id().toString(),
+                    Json.obj("status", (long) b.status(), "refund_cap", refundCap)));
+            money.refundLocked(db, b.id(), refundCap, actor);
+            Sql.on(db, "UPDATE bookings SET status = " + BookingStatus.CANCELLED.asI16() + ", cancelled_at = now(), updated_at = now() WHERE id = $1", b.id()).update();
+            if (refundCap == null || b.status() == BookingStatus.CONSULTATION.asI16()) {
+                // Full refund, or nothing was paid yet: the coupon goes back to the customer.
+                Sql.on(db, "UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1", b.id()).update();
+            }
+            // Points spent come back in proportion to the cash refunded so far (all of it on a full cancel).
+            long[] pr = Sql.on(db, """
+                    SELECT COALESCE(SUM(amount), 0)::bigint, COALESCE(SUM(refunded_amount), 0)::bigint FROM payments WHERE booking_id = $1 AND kind <> 'tip'""",
+                    b.id()).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
+            PointsLedger.reverseSpend(db, b.id(), pr[1], pr[0]);
+            Sql.on(db, "UPDATE quotes SET state = 'closed', updated_at = now() WHERE booking_id = $1 AND state = 'waiting'", b.id()).update();
+            Sql.on(db, "UPDATE settlements SET state = 'held' WHERE booking_id = $1 AND state IN ('pending','waiting_balance')", b.id()).update();
+            return pr[1];
+        });
+        if (b.threadId() != null) {
+            String code = why != null ? why.code() : "booking_cancelled";
+            Object params = why != null ? why.params() : Json.obj("by", actor.role(), "refunded", refunded);
+            Util.bestEffort("chat", () -> ChatCore.postSystem(db, cfg, notify, b.threadId(), code, params));
+        }
+        if (b.proId() != null) {
+            notify.notify(Recipient.pro(b.proId()), "job.cancelled", "예약 취소", b.number(), Json.obj("booking_id", b.id().toString()));
+        }
+        notify.notify(Recipient.user(b.userId()), "booking.cancelled", "예약이 취소됐어요", b.number(),
+                Json.obj("booking_id", b.id().toString(), "refunded", refunded));
+        notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", b.id().toString()));
+    }
+
+    /** The customer's cancel with the cancel-fee policy. {@code acceptedFee} must match the fee shown in the preview. */
+    public void cancelOwned(UUID user, UUID id, Long acceptedFee, String reason) {
+        BookingRow b = BookingRow.owned(db, user, id);
+        BookingStatus status = b.statusEnum();
+        CancelPolicy policy = PolicyRoutes.loadCancelPolicy(db).policy();
+        CancelPolicy.Quote quote = Booking.cancelQuote(policy, status, daysBefore(b), b.paidAmount())
+                .orElseThrow(DomainError::cancellationWindowClosed);
+        status.transition(BookingStatus.CANCELLED);
+        if (quote.fee() > 0 && (acceptedFee == null || acceptedFee != quote.fee())) throw ApiError.conflict("fee_changed");
+        // A fee keeps the coupon used and refunds only what remains; no fee is a full refund.
+        long spent = PointsLedger.netSpent(db, b.id());
+        Long cap = quote.fee() > 0 ? Points.cashShare(quote.refund(), b.paidAmount(), spent) : null;
+        applyCancel(b, cap, new Actor("customer", user));
+        Map<String, Object> data = Json.obj("fee", quote.fee(), "refund", quote.refund(), "reason", reason);
+        Ops.audit(db, "customer", user, "booking.cancel", id.toString(), data);
+        Util.bestEffort("waitlist offer on cancel", () -> waitlist.offerForSlot(b.visitDate(), b.startHour()));
+    }
+}

@@ -33,18 +33,20 @@ public class Scheduler implements SmartLifecycle {
     private final Providers providers;
     private final Jobs jobs;
     private final Retention retention;
+    private final BookingJobs booking;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
 
-    public Scheduler(Providers providers, Jobs jobs, Retention retention) {
+    public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
+        this.booking = booking;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
-    private void loop(String name, long periodSecs, boolean skipFirst, Runnable pass) {
+    void loop(String name, long periodSecs, boolean skipFirst, Runnable pass) {
         Thread t = Thread.ofPlatform().daemon().name("job-" + name).start(() -> {
             long periodNanos = TimeUnit.SECONDS.toNanos(periodSecs);
             long next = System.nanoTime() + (skipFirst ? periodNanos : 0);
@@ -87,6 +89,7 @@ public class Scheduler implements SmartLifecycle {
             JobMetrics.jobPass("settings_refresh", ok);
         });
         loop(Retention.JOB, Retention.EVERY_SECS, false, () -> jobs.run(Retention.JOB, retention::pass));
+        booking.start(this::loop);
         running = true;
     }
 

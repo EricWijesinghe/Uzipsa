@@ -22,7 +22,10 @@ class ConfigContractTest {
         assertEquals("application/json", r.header("content-type"));
         assertEquals("public, max-age=30", r.header("cache-control"));
         Map<String, Object> d = r.object();
-        assertEquals(Set.of("api_base", "app_versions", "brand_version", "flags", "install_id", "maintenance", "providers"), d.keySet());
+        assertEquals(Set.of("api_base", "app_versions", "booking", "brand_version", "flags", "install_id", "maintenance", "providers"), d.keySet());
+        Map<String, Object> booking = (Map<String, Object>) d.get("booking");
+        assertEquals(Set.of("consult_first", "max_open_requests", "payment_request_hours", "visit_hour_end", "visit_hour_start"), booking.keySet());
+        assertTrue(booking.get("consult_first") instanceof Boolean);
         Map<String, Object> flags = (Map<String, Object>) d.get("flags");
         assertEquals(Set.of("booking", "chat", "payments"), flags.keySet());
         flags.values().forEach(v -> assertTrue(v instanceof Boolean));
@@ -40,7 +43,7 @@ class ConfigContractTest {
     @Test
     void topLevelKeysComeOutSorted() {
         String text = t.get("/v1/config").text();
-        List<String> order = List.of("\"api_base\"", "\"app_versions\"", "\"brand_version\"", "\"flags\"", "\"install_id\"", "\"maintenance\"", "\"providers\"");
+        List<String> order = List.of("\"api_base\"", "\"app_versions\"", "\"booking\"", "\"brand_version\"", "\"flags\"", "\"install_id\"", "\"maintenance\"", "\"providers\"");
         int last = -1;
         for (String k : order) {
             int at = text.indexOf(k + ":");

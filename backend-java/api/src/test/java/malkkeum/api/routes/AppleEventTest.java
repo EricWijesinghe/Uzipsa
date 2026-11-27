@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,11 +12,12 @@ import malkkeum.api.TestDb;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Apple;
+import malkkeum.api.privacy.Privacy;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Apple server notifications: sign-outs and the stored Apple token go even while account deletion is not ported. */
+/** Apple server notifications: account deletion per role, sign-outs and the stored Apple token on consent-revoked. */
 class AppleEventTest {
     private static JdbcClient db;
 
@@ -45,14 +47,27 @@ class AppleEventTest {
                 Sql.on(db, "SELECT count(*) FROM refresh_tokens WHERE subject = $1 AND revoked_at IS NULL", user).query(Long.class).single());
     }
 
+    /** A Privacy whose account deletion records the subject and then fails, as a gateway outage would. */
+    private static Privacy failingDeletion(List<UUID> called) {
+        return new Privacy(null, null, null, null, null) {
+            @Override
+            public void deleteAccount(UUID user) {
+                called.add(user);
+                throw ApiError.internal("deletion failed", null);
+            }
+        };
+    }
+
     @Test
-    void accountDeleteSignsOutBeforeItFailsForRedelivery() {
+    void accountDeleteDeletesTheCustomerAndAFailureReleasesTheJti() {
         for (String kind : List.of("account-delete", "account-deleted")) {
             String sub = "001." + UUID.randomUUID();
             UUID user = appleCustomer(sub);
             String jti = "j-" + UUID.randomUUID();
-            assertEquals(500, assertThrows(ApiError.class, () -> SocialRoutes.appleNotification(db, new Apple.Notification(jti, kind, sub))).status(), kind);
-            assertEquals(List.of(0L, 0L), state(user), kind + ": no live session or Apple token left");
+            List<UUID> called = new ArrayList<>();
+            assertEquals(500, assertThrows(ApiError.class,
+                    () -> SocialRoutes.appleNotification(db, failingDeletion(called), null, new Apple.Notification(jti, kind, sub))).status(), kind);
+            assertEquals(List.of(user), called, kind + ": the customer's account deletion ran");
             assertEquals(0L, Sql.on(db, "SELECT count(*) FROM apple_notifications WHERE jti = $1", jti).query(Long.class).single(), "jti released for redelivery");
         }
     }
@@ -61,9 +76,9 @@ class AppleEventTest {
     void consentRevokedEndsSessionsAndOtherEventsDoNothing() {
         String sub = "001." + UUID.randomUUID();
         UUID user = appleCustomer(sub);
-        SocialRoutes.appleNotification(db, new Apple.Notification("j-" + UUID.randomUUID(), "email-disabled", sub));
+        SocialRoutes.appleNotification(db, null, null, new Apple.Notification("j-" + UUID.randomUUID(), "email-disabled", sub));
         assertEquals(List.of(1L, 1L), state(user));
-        SocialRoutes.appleNotification(db, new Apple.Notification("j-" + UUID.randomUUID(), "consent-revoked", sub));
+        SocialRoutes.appleNotification(db, null, null, new Apple.Notification("j-" + UUID.randomUUID(), "consent-revoked", sub));
         assertEquals(List.of(0L, 0L), state(user));
     }
 }

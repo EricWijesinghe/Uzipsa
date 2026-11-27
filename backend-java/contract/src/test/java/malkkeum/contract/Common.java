@@ -87,9 +87,12 @@ final class Common {
     }
 
     private static PreparedStatement prepare(String sql, Object... args) throws SQLException {
+        // Rust SQL binds by number: each $n occurrence becomes a JDBC ? bound to argument n, in any order or repeated.
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\$(\\d+)").matcher(sql);
+        List<Integer> order = new ArrayList<>();
+        while (m.find()) order.add(Integer.parseInt(m.group(1)));
         PreparedStatement ps = db().prepareStatement(sql.replaceAll("\\$\\d+", "?"));
-        // Rust SQL binds by number; every test query here uses each $n once, in order.
-        for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+        for (int i = 0; i < order.size(); i++) ps.setObject(i + 1, args[order.get(i) - 1]);
         return ps;
     }
 

@@ -110,3 +110,20 @@ as reference and against Rust alone (new KeysBundleContractTest case: BOM and UT
 both); ParityTest differs only on GET /v1/payments/methods (dev mode, Toss only, as before). backup-upload/list/fetch
 without an offsite target: same output, exit codes and backup_status on both binaries; backup-fetch with an unreachable
 target: same message and exit 1, the existing local file kept by Java and removed by Rust.
+Phase 5, slice j5a (me/privacy, addresses, bookings without payment, consult-first V1, waitlist, cases, booking jobs): G:/Uzipsa
+backend/ at 103329404834525de2da2248461c69489ec30410 (master), clean tree; none of these files differ in the G:/Uzipsa-2fa
+no-2FA tree. Files: routes/me.rs (all but payment-methods), privacy.rs (consents, export, delete_account, revoke_billing_key
+dev/retired paths, handle_apple_event deletions), routes/address.rs + address.rs, routes/bookings.rs (all but deposit and
+balance) + routes/booking_core.rs, routes/consult.rs (create, request_slot, request_hours, apply_coupon, finish_visit,
+expire_payment_requests, close_stale_requests, auto_complete_visits, pass, spawn), routes/admin.rs (send_quote,
+resend_quote only), routes/waitlist.rs, routes/cases.rs, noshow.rs, routes/partner_jobs.rs::close_stale_quotes, jobs.rs (13
+jobs with booking_lifecycle), routes/config.rs::booking_rules, settings_registry.rs (the booking-flow keys), config.rs
+(CONSULT_FIRST). Money steps of these routes run the dev gateway only (BookingMoney: Toss billing charge, refunds) until
+the money slice replaces them. Jobs in Java: noshow, waitlist, quote_close, booking_lifecycle (beside settings_refresh,
+retention). Ported tests: tests/consult_flow.rs (non-money cases; paid states written as the deposit route writes them),
+tests/cancel_policy.rs, tests/counts_booking.rs (not the subscription case), tests/address.rs, tests/privacy.rs (consents,
+export, deletion of finished/open bookings), tests/waitlist_tips.rs (waitlist), tests/safety.rs (cases workflow),
+tests/jobs.rs (parallel no-show scans) as contract suites (ConsultFlowTest, BookingRulesTest, MeTest, WaitlistCasesTest,
+BookingParityTest) and DB tests (BookingJobsDbTest, AppleEventTest). Runs (Rust: debug build of 10332940; Java: this tree,
+-PrustBackend=G:/Uzipsa/backend) on one database, DEV_MODE=1: the j5a suites green on Rust alone and on Java with Rust as
+reference (BookingParityTest: 21 reads byte-equal, 63 refusal cases equal); api and domain unit + DB tests green.

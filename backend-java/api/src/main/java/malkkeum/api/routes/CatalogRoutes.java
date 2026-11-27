@@ -130,8 +130,8 @@ public class CatalogRoutes {
         short[] arr = new short[hours.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = hours.get(i).shortValue();
         List<Object> out = Sql.on(db, """
-                SELECT h.hour, c.capacity, (SELECT count(*) FROM bookings b WHERE b.visit_date = $1 AND b.start_hour = h.hour AND b.status >= 0)
-                         FROM unnest($2::smallint[]) AS h(hour) LEFT JOIN slot_capacity c ON c.start_hour = h.hour""", date, arr)
+                SELECT h.hour, c.capacity, (SELECT count(*) FROM bookings b WHERE b.visit_date = $1 AND b.start_hour = h.hour AND %s)
+                         FROM unnest($2::smallint[]) AS h(hour) LEFT JOIN slot_capacity c ON c.start_hour = h.hour""".formatted(Util.HOLDS_SEAT), date, arr)
                 .query((rs, n) -> {
                     int hour = rs.getShort(1);
                     long capRaw = rs.getLong(2);

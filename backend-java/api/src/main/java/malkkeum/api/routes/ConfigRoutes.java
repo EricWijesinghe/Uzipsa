@@ -83,8 +83,18 @@ public class ConfigRoutes {
         Map<String, Object> d = publicDocument(load(db, CONFIG_KEY), load(db, BUSINESS_KEY), maintenance);
         d.put("api_base", stripTrailing(cfg.publicBaseUrl(), '/'));
         d.put("install_id", installId(cfg.dataKey()));
+        d.put("booking", bookingRules(db, cfg));
         cache = new Cached(key, System.nanoTime(), d);
         return d;
+    }
+
+    /** The owner's booking-flow settings the apps follow: consult-first, the payment window and the visit hours. rust: config.rs::booking_rules. */
+    static Map<String, Object> bookingRules(JdbcClient db, Config cfg) {
+        return malkkeum.api.core.Json.obj("consult_first", SettingsRegistry.getFlag(db, cfg, "consult_first"),
+                "payment_request_hours", SettingsRegistry.getInt(db, cfg, "payment_request_hours"),
+                "visit_hour_start", SettingsRegistry.getInt(db, cfg, "visit_hour_start"),
+                "visit_hour_end", SettingsRegistry.getInt(db, cfg, "visit_hour_end"),
+                "max_open_requests", SettingsRegistry.getInt(db, cfg, "max_open_quote_requests"));
     }
 
     /** Called after any write that changes what publicDocument returns. */

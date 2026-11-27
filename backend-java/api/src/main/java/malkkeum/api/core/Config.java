@@ -64,7 +64,8 @@ public record Config(
         DbSettings db,
         Optional<String> metricsToken,
         Optional<S3Instance> instanceBackup,
-        long noshowGraceMinutes) {
+        long noshowGraceMinutes,
+        boolean consultFirst) {
 
     static final int MIN_SECRET_BYTES = 32;
     private static final int SHA256_BYTES = 32;
@@ -173,13 +174,15 @@ public record Config(
         }
         Optional<S3Instance> backup = instanceBackup(e);
         long noshow = e.number("NOSHOW_GRACE_MINUTES", 30, 1, U32_MAX);
+        // Seed for the consult_first setting: on unless 0/false; the console value wins.
+        boolean consultFirst = e.raw("CONSULT_FIRST").map(v -> !(v.strip().equals("0") || v.strip().equals("false"))).orElse(true);
         return new Config(databaseUrl, bind, jwtSecret, jwtPrevious, otpPepper, dataKey,
                 Path.of(e.raw("UPLOAD_DIR").orElse("./data/uploads")), Path.of(e.raw("HOST_JOBS_DIR").orElse("/jobs")),
                 publicBaseUrl, devMode, origins, seedAdmin, setupCode, setupCodeAt,
                 e.opt("KAKAO_APP_ID"), e.opt("KAKAO_ADMIN_KEY"), e.list("GOOGLE_CLIENT_IDS"), e.list("APPLE_CLIENT_IDS"),
                 portone, solapi, fcm, trustedProxy, rateAuth, rateUpload, rateGeneral, uploadQuota, openQuotes,
                 reportThreshold, threadsPerDay, reconcile, paymentDiff, android, appleTeamId, appleSignin,
-                orphanDays, db, metricsToken, backup, noshow);
+                orphanDays, db, metricsToken, backup, noshow, consultFirst);
     }
 
     /** This config with another CORS and link-host list (domains startup adds the former domains). */
@@ -189,7 +192,7 @@ public record Config(
                 googleClientIds, appleClientIds, portone, solapi, fcm, trustedProxy, rateAuthPerMin, rateUploadPerMin, rateGeneralPerMin,
                 uploadDailyQuota, maxOpenQuoteRequests, reviewReportThreshold, maxThreadsPerDay, reconcileIntervalSecs,
                 paymentDiffIntervalSecs, androidCertSha256, appleTeamId, appleSignin, uploadOrphanDays, db, metricsToken,
-                instanceBackup, noshowGraceMinutes);
+                instanceBackup, noshowGraceMinutes, consultFirst);
     }
 
     /** Env lookups with the Rust helper semantics: opt() trims and treats empty as unset; flag() is only 1/true. */
