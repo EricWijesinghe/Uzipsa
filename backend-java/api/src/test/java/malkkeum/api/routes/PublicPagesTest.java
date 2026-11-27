@@ -191,7 +191,7 @@ class PublicPagesTest {
         assertEquals("billing", PaymentRoutes.flow("card", true));
         assertEquals("checkout", PaymentRoutes.flow("card", false));
         assertEquals("checkout", PaymentRoutes.flow("kakaopay", true));
-        assertTrue(PaymentRoutes.opens(java.util.Optional.empty(), "portone"));
+        assertFalse(PaymentRoutes.opens(java.util.Optional.empty(), "portone"), "Toss only: apps from before Toss are offered nothing");
         assertFalse(PaymentRoutes.opens(java.util.Optional.empty(), "tosspayments"));
         assertTrue(PaymentRoutes.opens(java.util.Optional.of("portone, tosspayments"), "tosspayments"));
         assertEquals(4.3, GrowthRoutes.roundRating(4.25));

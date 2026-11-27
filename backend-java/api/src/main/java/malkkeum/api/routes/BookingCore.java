@@ -45,6 +45,35 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonNaming;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.Refunds;
+import malkkeum.api.core.RustTime;
+import malkkeum.api.core.SerdeJson;
+import malkkeum.api.core.Sql;
+import malkkeum.domain.booking.Booking.BookingStatus;
+import malkkeum.domain.partner.Partner;
+import malkkeum.domain.peak.Peak;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Booking rules shared by the booking routes, waitlist offers and (later) checkouts: request validation, server-side
@@ -312,4 +341,175 @@ public final class BookingCore {
     }
 
     static OffsetDateTime utc(Instant t) { return t == null ? null : OffsetDateTime.ofInstant(t, ZoneOffset.UTC); }
+
+    // ---- payment-request money steps (rust: routes/booking_core.rs) ----
+
+    /** The quote card the customer tapped to pay its deposit: all three fields, or none (apps before v1.4). */
+    @JsonNaming(SnakeCaseStrategy.class)
+    public record SeenQuote(Long expectedDeposit, Long expectedFinalPrice, UUID expectedQuoteMessageId) {
+        public static final SeenQuote NONE = new SeenQuote(null, null, null);
+
+        /** All or nothing: a partial card binding is a client bug, not an old client. */
+        public void validate() {
+            int given = (expectedDeposit != null ? 1 : 0) + (expectedFinalPrice != null ? 1 : 0) + (expectedQuoteMessageId != null ? 1 : 0);
+            if (given != 0 && given != 3) throw ApiError.badRequest("invalid_request");
+        }
+
+        /** As serde writes it into the checkout draft. */
+        public Map<String, Object> json() {
+            return Json.obj("expected_deposit", expectedDeposit, "expected_final_price", expectedFinalPrice,
+                    "expected_quote_message_id", expectedQuoteMessageId == null ? null : expectedQuoteMessageId.toString());
+        }
+
+        /** serde_json::from_value of a stored card (absent and null fields are None). */
+        public static SeenQuote of(Object v) {
+            if (!(v instanceof Map<?, ?>)) throw ApiError.internal("seen quote is not an object", null);
+            Object d = Json.at(v, "expected_deposit");
+            Object f = Json.at(v, "expected_final_price");
+            Object m = Json.at(v, "expected_quote_message_id");
+            if ((d != null && !(d instanceof Long)) || (f != null && !(f instanceof Long)) || (m != null && !(m instanceof String))) {
+                throw ApiError.internal("seen quote does not decode", null);
+            }
+            UUID id = m == null ? null : RustTime.parseUuid((String) m).orElseThrow(() -> ApiError.internal("seen quote id does not decode", null));
+            return new SeenQuote((Long) d, (Long) f, id);
+        }
+    }
+
+    /** The deposit body of POST /checkouts and /bookings/{id}/deposit: the three card fields (all Option). */
+    @JsonNaming(SnakeCaseStrategy.class)
+    public record SeenBody(Long expectedDeposit, Long expectedFinalPrice, UUID expectedQuoteMessageId) {
+        SeenQuote seen() { return new SeenQuote(expectedDeposit, expectedFinalPrice, expectedQuoteMessageId); }
+    }
+
+    /**
+     * Locks the booking row and checks the card the customer tapped is still the current quote: same deposit, same price,
+     * and no newer quote message. A mismatch is 409 price_changed with the current values. Returns the locked current card.
+     */
+    public static SeenQuote checkSeenQuote(JdbcClient db, UUID id, SeenQuote seen) {
+        Long[] dp = Sql.on(db, "SELECT deposit, final_price FROM bookings WHERE id = $1 FOR UPDATE", id)
+                .query((rs, n) -> new Long[] {rs.getObject(1, Long.class), rs.getObject(2, Long.class)}).single();
+        Optional<UUID> latest = Sql.on(db, """
+                SELECT m.id FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
+                         WHERE t.booking_id = $1 AND t.audience = 'customer' AND m.kind = 'quote' ORDER BY m.created_at DESC, m.id DESC LIMIT 1""", id)
+                .query(UUID.class).optional();
+        SeenQuote current = new SeenQuote(dp[0], dp[1], latest.orElse(null));
+        if (seen.expectedDeposit() == null) {
+            LOG.warn("deposit without expected_deposit booking_id={}", id);
+        } else if (!seen.equals(current)) {
+            throw ApiError.priceChanged(Json.obj("current", dp[0], "final_price", dp[1], "quote_message_id", latest.map(UUID::toString).orElse(null)));
+        }
+        return current;
+    }
+
+    /**
+     * Amount due on a payment request while it is open: the whole price less the chosen coupon (consult-first), or the
+     * deposit of a quote paid in two parts. A request past its pay_due_at, or whose visit has started, is no longer payable.
+     */
+    public static long depositDue(BookingRow b) {
+        if (b.finalPrice() == null || b.deposit() == null) throw ApiError.conflict("quote_not_sent");
+        if (b.statusEnum() != BookingStatus.CONSULTATION) throw ApiError.conflict("already_confirmed");
+        Instant now = Instant.now();
+        boolean started = Peak.kstToUtc(b.visitDate(), b.startHour()).map(start -> !start.isAfter(now)).orElse(true);
+        if (started || (b.payDueAt() != null && !b.payDueAt().isAfter(now))) throw ApiError.conflict("payment_request_expired");
+        return b.deposit();
+    }
+
+    /** True when paying the open amount settles the booking: nothing is left to collect after the visit. */
+    public static boolean paysInFull(BookingRow b) {
+        return b.finalPrice() != null && b.deposit() != null && b.deposit() + b.discount() >= b.finalPrice();
+    }
+
+    /** take_deposit's pro checks, read without locks, so a PG deposit window never opens for a paused or booked pro. */
+    public static void checkDepositPro(JdbcClient db, Config cfg, UUID id) {
+        Optional<UUID> pro = Sql.on(db, "SELECT pro_id FROM quotes WHERE booking_id = $1 AND state = 'selected'", id).query(UUID.class).optional();
+        if (pro.isEmpty()) return;
+        QualityGate.checkOfferGate(db, cfg, pro.get());
+        if (Schedule.scheduleClash(db, id, "pro_id", pro.get())) throw ApiError.conflict("schedule_overlap");
+    }
+
+    /**
+     * Confirms a quoted booking on payment: attaches the chosen pro and rejects the other quotes. {@code seen} and the
+     * request's deadline are re-checked under the booking row lock. Returns whether the payment settled the whole price.
+     * Inside the caller's transaction.
+     */
+    public static boolean takeDeposit(JdbcClient db, Config cfg, UUID id, long deposit, SeenQuote seen) {
+        Long finalPrice = checkSeenQuote(db, id, seen).expectedFinalPrice();
+        Optional<UUID[]> selected = Sql.on(db, "SELECT id, pro_id FROM quotes WHERE booking_id = $1 AND state = 'selected' FOR UPDATE", id)
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional();
+        short newStatus = (selected.isPresent() ? BookingStatus.TEAM_ASSIGNED : BookingStatus.CONFIRMED).asI16();
+        UUID pro = selected.map(q -> q[1]).orElse(null);
+        if (pro != null) {
+            QualityGate.checkOfferGate(db, cfg, pro);
+            Schedule.lockSchedule(db, pro);
+        }
+        Optional<Boolean> full = Sql.on(db, """
+                UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, balance_paid = (paid_amount + $3 + discount >= final_price),
+                           pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now()
+                         WHERE id = $1 AND status =\s""" + BookingStatus.CONSULTATION.asI16()
+                + " AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND NOT " + PAY_REQUEST_LAPSED + "\n         RETURNING balance_paid",
+                id, newStatus, deposit, uuidParam(pro), finalPrice).query(Boolean.class).optional();
+        if (full.isEmpty()) {
+            boolean expired = Sql.on(db, "SELECT " + PAY_REQUEST_LAPSED + " FROM bookings WHERE id = $1", id).query(Boolean.class).single();
+            throw ApiError.conflict(expired ? "payment_request_expired" : "booking_changed");
+        }
+        if (pro != null && Schedule.scheduleClash(db, id, "pro_id", pro)) throw ApiError.conflict("schedule_overlap");
+        Sql.on(db, "UPDATE quotes SET state = 'rejected', updated_at = now(), seen_by_pro = FALSE WHERE booking_id = $1 AND state = 'waiting'", id).update();
+        return full.get();
+    }
+
+    /**
+     * A uuid parameter that keeps its type when null: the Rust SQL repeats $4 (`CASE WHEN $4 IS NULL`), and a repeated
+     * placeholder is a separate untyped JDBC parameter, so a plain null leaves Postgres unable to type it.
+     */
+    static org.postgresql.util.PGobject uuidParam(UUID v) {
+        org.postgresql.util.PGobject o = new org.postgresql.util.PGobject();
+        o.setType("uuid");
+        try {
+            o.setValue(v == null ? null : v.toString());
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        return o;
+    }
+
+    /** Balance due on a completed quote booking, if it is still unpaid. */
+    public static long balanceDue(BookingRow b) {
+        if (b.finalPrice() == null || b.deposit() == null) throw ApiError.conflict("not_quote_booking");
+        if (b.statusEnum() != BookingStatus.COMPLETED || b.balancePaid()) throw ApiError.conflict("balance_not_due");
+        // A coupon chosen at payment is part of what was settled, never a balance to collect.
+        long balance = b.finalPrice() - b.deposit() - b.discount();
+        if (balance <= 0) throw ApiError.conflict("balance_not_due");
+        return balance;
+    }
+
+    /** Marks the balance paid and releases the pro's settlement. Inside the caller's transaction. */
+    public static void takeBalance(JdbcClient db, BookingRow b, long balance) {
+        int moved = Sql.on(db, "UPDATE bookings SET balance_paid = TRUE, paid_amount = paid_amount + $2, updated_at = now() WHERE id = $1 AND NOT balance_paid",
+                b.id(), balance).update();
+        if (moved == 0) throw ApiError.conflict("balance_not_due");
+        GrowthRewards.rewardOnPaidCompletion(db, b.id());
+        Points.onCompleted(db, b.id());
+        LocalDate today = RustTime.todayKst();
+        LocalDate completed = b.completedAt() == null ? today : b.completedAt().plus(Duration.ofHours(9)).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
+        LocalDate from = today.isAfter(completed) ? today : completed;
+        Sql.on(db, "UPDATE settlements SET state = 'pending', payout_date = $2 WHERE booking_id = $1 AND state = 'waiting_balance'",
+                b.id(), Partner.payoutDate(from)).update();
+    }
+
+    /** Chat line and notifications after a payment request is paid. {@code b} must be reloaded after the commit. */
+    public static void afterDeposit(JdbcClient db, BookingRow b, long deposit) {
+        boolean full = b.balancePaid();
+        if (b.threadId() != null) Refunds.bestEffort("chat", () -> ChatSystem.postSystem(db, b.threadId(), "deposit_paid", Json.obj("amount", deposit, "full", full)));
+        if (b.proId() != null) {
+            Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Pro(b.proId()), "quote.selected", "견적이 선택됐어요", b.number(),
+                    Json.obj("booking_id", b.id().toString())));
+        }
+        Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Staff(), "booking.deposit_paid", full ? "결제 완료" : "예약금 결제", b.number(),
+                Json.obj("booking_id", b.id().toString())));
+    }
+
+    public static void afterBookingCreated(JdbcClient db, UUID id, String number) {
+        Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Staff(), "booking.created", "새 예약", number,
+                Json.obj("booking_id", id.toString())));
+    }
 }

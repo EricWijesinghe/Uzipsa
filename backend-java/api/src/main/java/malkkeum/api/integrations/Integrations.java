@@ -37,7 +37,12 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     private static final int SECURITY_KEY_BYTES = 32;
 
     /** The Toss Payments card: window MID keys, the optional 자동결제 (billing) pair, 보안 키 and the 사용 switch. */
-    public record TossPayments(String clientKey, String secretKey, boolean billing, Optional<String> securityKey, boolean active) {
+    public record TossPayments(String clientKey, String secretKey, boolean billing, Optional<String> securityKey, boolean active,
+            Optional<String> billingSecretKey) {
+        public TossPayments(String clientKey, String secretKey, boolean billing, Optional<String> securityKey, boolean active) {
+            this(clientKey, secretKey, billing, securityKey, active, Optional.empty());
+        }
+
         @Override public String toString() { return "TossPayments[active=" + active + ", billing=" + billing + "]"; }
     }
 
@@ -175,6 +180,28 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             }
         }
         return out;
+    }
+
+    /**
+     * The payout card's 보안 키 when the saved payout section is valid (rust: integ.payout.security_key), read from the
+     * database each call. Signs the payout webhooks.
+     */
+    // shortcut: read per call instead of carried in the snapshot record, so the payout slice can add its own payout fields
+    // to Integrations without a collision; fold into the record when payouts are ported.
+    public static Optional<String> payoutSecurityKey(JdbcClient db, Config cfg) {
+        List<Object[]> rows = db.sql("SELECT secret, last_test::text FROM integration_settings WHERE section = 'payout'")
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2)}).list();
+        if (rows.isEmpty()) return Optional.empty();
+        Map<String, Object> values = decode(cfg.dataKey(), (String) rows.get(0)[0]);
+        if (values == null || values.isEmpty()) return Optional.empty();
+        String secret = values.get("secret_key") instanceof String s ? s : "";
+        Object lastTest = rows.get(0)[1] == null ? null : SerdeJson.parse((String) rows.get(0)[1]);
+        try {
+            payoutSettings(values, tossReady(tossSwitchOn(db), lastTest, cfg.dataKey(), secret));
+        } catch (Invalid e) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(text(values, "security_key"));
     }
 
     @SuppressWarnings("unchecked")
@@ -370,7 +397,8 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         if (security != null && !securityKeyOk(security)) throw new Invalid("invalid_security_key");
         Boolean active = toggle(v, "active");
         boolean live = secretKey.startsWith(LIVE_SECRET_PREFIX);
-        return new TossPayments(clientKey, secretKey, billing, Optional.ofNullable(security), active != null ? active : live);
+        return new TossPayments(clientKey, secretKey, billing, Optional.ofNullable(security), active != null ? active : live,
+                Optional.ofNullable(billing ? bsk : null));
     }
 
     private static String orInvalid(String v, String reason) throws Invalid {
