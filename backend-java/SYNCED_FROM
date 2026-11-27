@@ -258,3 +258,18 @@ Runs (Rust: debug build of that tree; Java: this tree, -PrustBackend=G:/Uzipsa-2
 DEV_MODE=1, shared JWT_SECRET/DATA_KEY/UPLOAD_DIR/HOST_JOBS_DIR): api 414 (1 skipped) + 1 route-table and domain 230 unit
 and DB tests green; contract suite against Java with Rust as reference: 828 tests green, including ConsoleParityTest,
 OpsConsoleParityTest, ParityTest, AuthParityTest and every j6a/j6b ported suite; contract suite against Rust alone: green.
+Phase 7 slice j7a (money: checkouts, payments, refunds, Toss Payments webhooks, idempotent money POSTs): G:/Uzipsa backend/
+at 10332940 (master: AI removed, Toss only, V1 consult-first), clean tree. Files: routes/checkouts.rs, routes/checkout_policy.rs,
+routes/checkout_recon.rs, reconciler.rs, routes/payments.rs (enabled, admin list/update, ensure_enabled), routes/webhooks.rs
+(tosspayments and the toss payout hint; no PortOne route), util.rs (refund_durably, retry_refund, refund queue),
+providers/tosspayments.rs, providers/toss_webhook.rs, providers.rs (payment, refund, refund_checked, charge_billing, dev
+fake), routes/bookings.rs (pay_deposit, pay_balance) and the payment parts of routes/booking_core.rs, routes/consult.rs
+(pay_due / payment request amount), idempotency.rs applied to POST /v1/checkouts, /v1/checkouts/{id}/confirm,
+/v1/bookings/{id}/deposit and /v1/bookings/{id}/balance. Minimal shared pieces other slices own, ported only as far as the
+money paths call them: points (spend/refund on a checkout), realtime notify (outbox rows), chat system lines, cases,
+growth rewards, quality gate, schedule, tax invoice cancel, settings_registry flags consult_first/training_gate_enabled.
+Runs (Rust: debug build of G:/Uzipsa 10332940; Java: this tree): api tests of this slice green on TEST_DATABASE_URL
+(CheckoutPolicyTest, TossPaymentsTest, ReconcilerTest, CheckoutsDevAppTest, CheckoutsTossAppTest,
+WebhooksRefundsTossAppTest: ports of tests/checkout_recon.rs, payment_integrity.rs, toss_payments.rs, webhooks.rs,
+payments.rs, payments_e2e.rs, idempotency_scope.rs, the money parts of consult_flow.rs, gateways.rs and cancel_refund.rs,
+against a fake Toss API). Contract: MoneyParityTest (10 scenarios) on one database with both servers in DEV_MODE, no diffs.

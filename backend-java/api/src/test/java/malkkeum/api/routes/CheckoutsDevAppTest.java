@@ -319,6 +319,38 @@ class CheckoutsDevAppTest {
     }
 
     @Test
+    void aCompensatingRefundThatLandsIsRefundedAtOnce() throws Exception {
+        Customer c = app.customer();
+        UUID id = app.request(c.id(), 26_000, 0, 48, 7);
+        UUID ck = newCheckout(c, id, 26_000, 26_000);
+        Sql.on(app.db, "UPDATE checkouts SET expires_at = now() - interval '1 minute', points = 1000 WHERE id = $1", ck).update();
+        Res r = confirm(c, ck, ck.toString());
+        assertEquals(409, r.status(), r.toString());
+        assertEquals("checkout_refunded", r.code());
+        assertEquals("refunded", app.checkout(ck)[0]);
+        assertEquals(1, notices(c.id(), "payment.refunded"));
+        assertEquals(1L, app.count("SELECT count(*) FROM refund_queue WHERE checkout_id = $1 AND done_at IS NOT NULL", ck), "the refund is recorded as done");
+        assertEquals(409, confirm(c, ck, ck.toString()).status(), "a replay refunds nothing again");
+        assertEquals(1, queued(ck));
+    }
+
+    @Test
+    void oneTossPaymentCannotBeRecordedTwice() throws Exception {
+        Customer c = app.customer();
+        UUID id = app.request(c.id(), 14_000, 0, 48, 7);
+        UUID ck = newCheckout(c, id, 14_000, 14_000);
+        assertEquals("paid", confirm(c, ck, ck.toString()).at("status"));
+        String provider = Sql.on(app.db, "SELECT provider FROM payments WHERE booking_id = $1", id).query(String.class).single();
+        try {
+            Sql.on(app.db, "INSERT INTO payments (booking_id, amount, kind, status, provider, provider_tx_id, idempotency_key) VALUES ($1, 1000, 'full', 'paid', $2, $3, 'dup')",
+                    id, provider, ck.toString()).update();
+            throw new AssertionError("the unique index refuses a second row for one payment");
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            assertTrue(e.getMessage().contains("23505") || e.getCause() instanceof java.sql.SQLException s && "23505".equals(s.getSQLState()), e.getMessage());
+        }
+    }
+
+    @Test
     void aReplayedTossEventSettlesACheckoutOnce() throws Exception {
         Customer c = app.customer();
         UUID id = app.request(c.id(), 33_000, 0, 48, 7);
