@@ -39,6 +39,26 @@ public final class Target {
 
     public String base() { return base; }
 
+    private static final long CONFIG_CACHE_WAIT_NANOS = 35_000_000_000L;
+    private static final long CONFIG_POLL_MILLIS = 500;
+
+    /**
+     * Waits (at most one 30 s cache lifetime) until both servers stamp the same x-brand-version. Each keeps the config
+     * document 30 s in process, so a settings row another suite changed in SQL reaches the two copies at different times.
+     */
+    public static void awaitSameBrand(Target a, Target b) {
+        long until = System.nanoTime() + CONFIG_CACHE_WAIT_NANOS;
+        while (!java.util.Objects.equals(a.send("GET", "/v1/config", null).header("x-brand-version"),
+                b.send("GET", "/v1/config", null).header("x-brand-version")) && System.nanoTime() < until) {
+            try {
+                Thread.sleep(CONFIG_POLL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
     public record Response(int status, Map<String, List<String>> headers, byte[] body) {
         public String text() { return new String(body, StandardCharsets.UTF_8); }
         /** The body as plain Java (Map, List, String, Number, Boolean, null). */

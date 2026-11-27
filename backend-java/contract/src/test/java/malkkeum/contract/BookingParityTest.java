@@ -30,6 +30,7 @@ class BookingParityTest {
         ref = Target.reference().orElse(null);
         assumeTrue(ref != null && Bk.enabled(), "CONTRACT_REFERENCE_URL, CONTRACT_DATABASE_URL, CONTRACT_JWT_SECRET and CONTRACT_DATA_KEY needed");
         Bk.reset();
+        Target.awaitSameBrand(app, ref);
     }
 
     record Case(String method, String path, String token, String body) {

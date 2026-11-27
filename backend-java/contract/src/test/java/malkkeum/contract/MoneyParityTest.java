@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +34,7 @@ class MoneyParityTest {
     private static final Pattern UUID_RE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     private static final Pattern TS_RE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})");
     private static final String SERVICE = "j7a_clean";
+    private static final String PRICING = "{\"type\":\"fixed\",\"price\":100000,\"minutes\":120}";
     private static Target app;
     private static Target ref;
 
@@ -41,7 +43,18 @@ class MoneyParityTest {
         assumeTrue(Common.enabled(), "CONTRACT_DATABASE_URL / CONTRACT_JWT_SECRET not set");
         app = Target.underTest();
         ref = Target.reference().orElse(null);
-        Common.exec("INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT (code) DO NOTHING", SERVICE);
+        // Valid pricing: GET /v1/services decodes every active row, so an undecodable fixture would 500 it for every later suite.
+        Common.exec("""
+                INSERT INTO services (code, pricing) VALUES ($1, $2::jsonb)
+                ON CONFLICT (code) DO UPDATE SET pricing = EXCLUDED.pricing, active = TRUE""", SERVICE, PRICING);
+    }
+
+    /** The fixture service leaves the catalogue: deleted when nothing points at it, else made inactive. */
+    @AfterAll
+    static void tearDown() {
+        if (!Common.enabled()) return;
+        Common.exec("UPDATE services SET active = FALSE WHERE code = $1", SERVICE);
+        Common.exec("DELETE FROM services s WHERE s.code = $1 AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.service_code = s.code)", SERVICE);
     }
 
     /** One run's record: answers and rows, normalised. */

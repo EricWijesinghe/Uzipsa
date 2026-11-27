@@ -25,6 +25,7 @@ class ConsoleParityTest extends ConsoleSuite {
     void needsTwoServers() {
         ref = Target.reference().orElse(null);
         assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
+        Target.awaitSameBrand(app, ref);
     }
 
     private record Case(String method, String path, String body, String[] headers) {
@@ -196,5 +197,92 @@ class ConsoleParityTest extends ConsoleSuite {
                 as(admin, "PUT", "/v1/admin/cancel-policy", "{\"tiers\":[{\"min_days\":3,\"percent\":0},{\"min_days\":1,\"percent\":50}],\"min_fee\":0,\"reschedule_min_days\":1}"),
                 as(admin, "PUT", "/v1/admin/slot-capacity", "[[9,3],[10,null]]"),
                 as(admin, "GET", "/v1/admin/slot-capacity", null)));
+    }
+
+    /**
+     * routes/admin.rs (list, detail, quotes, status, cancel, inbox, admin thread routes, dashboard) and /metrics on both
+     * servers. Every case answers the same when sent twice; writes that change a booking go to its own copy per server.
+     */
+    @Test
+    void adminDeskMatches() {
+        String admin = tok(owner());
+        String consultant = tok(consultant());
+        Customer c = customer("010-7800-0011");
+        UUID open = deskBooking(c, "BK-DESK-0", 0, null);
+        UUID thread = Common.one("INSERT INTO chat_threads (audience, user_id, booking_id, topic) VALUES ('customer', $1, $2, 'booking') RETURNING id", c.user(), open);
+        sql("INSERT INTO chat_messages (thread_id, sender, kind, body) VALUES ($1, 'customer', 'text', '{\"text\":\"안녕\"}'::jsonb)", thread);
+        sql("UPDATE chat_threads SET unread_staff = 1 WHERE id = $1", thread);
+        UUID pro = Common.one("INSERT INTO pros (phone, name, team_name, status) VALUES ('01078000012', '김청소', '반짝팀', 'verified') RETURNING id");
+        sql("INSERT INTO quotes (booking_id, pro_id, amount, note, state) VALUES ($1, $2, 50000, '가능', 'waiting')", open, pro);
+        String id = open.toString();
+        String unknown = UUID.randomUUID().toString();
+        List<Case> cases = new ArrayList<>();
+        for (String p : List.of("/v1/admin/dashboard", "/v1/admin/bookings", "/v1/admin/bookings?stage=consult", "/v1/admin/bookings?stage=requested",
+                "/v1/admin/bookings?stage=paid", "/v1/admin/bookings?stage=visits", "/v1/admin/bookings?stage=assigned", "/v1/admin/bookings?status=0",
+                "/v1/admin/bookings?status=x", "/v1/admin/bookings?status=99999", "/v1/admin/bookings?limit=0", "/v1/admin/bookings?limit=1",
+                "/v1/admin/bookings?cursor=junk", "/v1/admin/bookings?q=BK-DESK", "/v1/admin/bookings?q=%25", "/v1/admin/bookings?service=studio",
+                "/v1/admin/bookings?from=2026-01-01&to=2026-12-31", "/v1/admin/bookings?from=bad", "/v1/admin/bookings/" + id,
+                "/v1/admin/bookings/" + unknown, "/v1/admin/bookings/not-a-uuid", "/v1/admin/bookings/" + id + "/quotes", "/v1/admin/threads",
+                "/v1/admin/threads?audience=partner", "/v1/admin/threads?audience=nope", "/v1/admin/threads/" + thread + "/messages",
+                "/v1/admin/threads/" + unknown + "/messages")) {
+            cases.add(as(admin, "GET", p, null));
+            cases.add(as(consultant, "GET", p, null));
+            cases.add(as(null, "GET", p, null));
+        }
+        cases.addAll(List.of(
+                as(admin, "POST", "/v1/admin/threads/" + thread + "/read", null),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/status", "{\"status\":-1}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/status", "{\"status\":9}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/status", "{\"status\":1}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/status", "{\"status\":null}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/status", "{}"),
+                as(admin, "POST", "/v1/admin/bookings/" + unknown + "/status", "{\"status\":1}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/cancel", "{\"refund_amount\":-1}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/cancel", "{\"junk\":1}"),
+                as(admin, "POST", "/v1/admin/bookings/" + id + "/cancel", "not json"),
+                as(admin, "POST", "/v1/admin/bookings/" + unknown + "/cancel", "{}"),
+                as(null, "POST", "/v1/admin/bookings/" + id + "/cancel", "{}"),
+                as(admin, "POST", "/v1/admin/bookings/" + unknown + "/send-quote", "{\"final_price\":10000,\"override\":null}"),
+                as(admin, "POST", "/v1/admin/bookings/" + unknown + "/send-quote", "{\"final_price\":10000,\"override\":false}"),
+                as(admin, "DELETE", "/v1/admin/bookings/" + id, null),
+                // An Idempotency-Key answer that is not stored: status and JSON content type kept, body empty (idempotency.rs::finish).
+                new Case("POST", "/v1/bookings", "{\"x\":1}", new String[] {"content-type", JSON, "idempotency-key", "abc"}),
+                new Case("POST", "/v1/bookings", "{\"x\":1}", new String[] {"content-type", JSON, "idempotency-key", "abc", "authorization", "Bearer garbage"}),
+                new Case("POST", "/v1/admin/bookings/" + id + "/cancel", "{}", new String[] {"content-type", JSON, "idempotency-key", "abc"})));
+        same(cases);
+        // A write on its own copy per server: the answers match once ids, numbers and times are normalised.
+        samePair(c, admin, 1, null, "/status", "{\"status\":2,\"team_name\":\" 깨끗팀 \"}");
+        samePair(c, admin, 1, null, "/status", "{\"status\":3}");
+        samePair(c, admin, 2, "반짝팀", "/status", "{\"status\":1}");
+        samePair(c, admin, 1, null, "/cancel", "{\"refund_amount\":0}");
+        samePair(c, admin, 0, null, "/cancel", "{}");
+        // /metrics: counts differ between the two processes, so only the access answer and content type are compared.
+        Target.Response mr = ref.send("GET", "/metrics", null);
+        Target.Response ma = app.send("GET", "/metrics", null);
+        assertEquals(mr.status(), ma.status(), "metrics status");
+        assertEquals(mr.header("content-type"), ma.header("content-type"), "metrics content type");
+    }
+
+    private static UUID deskBooking(Customer c, String number, int status, String team) {
+        return Common.one("""
+                INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, final_price, list_price, discount, team_name)
+                 VALUES ($1, $2, 'studio', '{}'::jsonb, '11680', '2026-03-16', 9, $3::smallint, 30000, 30000, 0, $4) RETURNING id""", number, c.user(), (short) status, team);
+    }
+
+    private static final java.util.regex.Pattern TS = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+(Z|[+-]\\d{2}:\\d{2})");
+
+    private void samePair(Customer c, String admin, int status, String team, String action, String body) {
+        String tag = "BK-PAIR-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID forRef = deskBooking(c, tag + "-R", status, team);
+        UUID forApp = deskBooking(c, tag + "-A", status, team);
+        Case cr = as(admin, "POST", "/v1/admin/bookings/" + forRef + action, body);
+        Case ca = as(admin, "POST", "/v1/admin/bookings/" + forApp + action, body);
+        Target.Response b = ref.send(cr.method(), cr.path(), cr.body(), cr.headers());
+        Target.Response a = app.send(ca.method(), ca.path(), ca.body(), ca.headers());
+        String nb = TS.matcher(normalised(b).replace(forRef.toString(), "<id>").replace(tag + "-R", "<number>")).replaceAll("<ts>");
+        String na = TS.matcher(normalised(a).replace(forApp.toString(), "<id>").replace(tag + "-A", "<number>")).replaceAll("<ts>");
+        assertEquals(b.status(), a.status(), action + " " + body + ": " + na + " | " + nb);
+        assertEquals(Common.JSON.readTree(nb), Common.JSON.readTree(na), action + " " + body);
+        assertEquals(headers(b), headers(a), action + " " + body);
     }
 }

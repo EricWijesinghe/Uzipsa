@@ -9,6 +9,7 @@ val rustBackend = rootProject.file((findProperty("rustBackend") as String?) ?: "
 val migrationsDir = rustBackend.resolve("migrations")
 val breachedPasswords = rustBackend.resolve("crates/api/src/data/breached_passwords.txt")
 val openapiSpec = rustBackend.resolve("crates/api/openapi.json")
+val cargoToml = rustBackend.resolve("Cargo.toml")
 
 dependencies {
     implementation(project(":domain"))
@@ -40,6 +41,22 @@ val migrationIndex = tasks.register("migrationIndex") {
     }
 }
 
+// The Rust workspace version (rust: env!("CARGO_PKG_VERSION")), which the ops status page reports as the release.
+val pkgVersion = tasks.register("pkgVersion") {
+    val out = layout.buildDirectory.dir("generated/pkg-version")
+    inputs.file(cargoToml)
+    outputs.dir(out)
+    doLast {
+        val text = cargoToml.readText()
+        val section = text.substringAfter("[workspace.package]", "").substringBefore("\n[")
+        val version = Regex("""(?m)^version\s*=\s*"([^"]+)"""").find(section)?.groupValues?.get(1)
+            ?: throw GradleException("no [workspace.package] version in $cargoToml")
+        val file = out.get().file("data/pkg-version.txt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(version)
+    }
+}
+
 tasks.processResources {
     from(migrationsDir) {
         include("*.sql")
@@ -48,12 +65,14 @@ tasks.processResources {
     from(migrationIndex)
     from(breachedPasswords) { into("data") }
     from(openapiSpec) { into("data") }
+    from(pkgVersion)
 }
 
 tasks.test {
     // Unit tests compare the packaged copies with the source files.
     systemProperty("migrations.source", migrationsDir.absolutePath)
     systemProperty("openapi.source", openapiSpec.absolutePath)
+    systemProperty("cargo.toml", cargoToml.absolutePath)
     environment("TEST_DATABASE_URL", System.getenv("TEST_DATABASE_URL") ?: "")
 }
 
