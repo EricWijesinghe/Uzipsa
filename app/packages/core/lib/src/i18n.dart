@@ -150,6 +150,7 @@ extension Labels on T {
     'training_required' => err_training_required,
     'no_partner_available' => err_no_partner_available,
     'reassign_closed' => err_reassign_closed,
+    'reassign_by_hand' => err_reassign_by_hand,
     _ => null,
   };
 
