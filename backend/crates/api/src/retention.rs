@@ -10,6 +10,8 @@ use std::{path::Path, time::Duration};
 use tokio::task::JoinHandle;
 
 const EVERY: Duration = Duration::from_secs(60 * 60);
+/// AI chat was removed; messages in threads that once had AI usage keep the 180-day limit the feature used.
+const LEGACY_AI_RETENTION_DAYS: i32 = 180;
 /// Tables that can hold a reference to an upload URL. A file named in any of them is not orphaned.
 /// shortcut: hand-kept list, a new column that stores a `/files/` URL must be added here, tests/retention_uploads.rs covers the added ones.
 const UPLOAD_REFERENCE_TABLES: [&str; 10] = [
@@ -34,6 +36,7 @@ pub struct Report {
     pub analytics_events: u64,
     pub checkout_snapshots: u64,
     pub closed_bookings: u64,
+    pub legacy_ai_messages: u64,
 }
 
 pub fn spawn(state: AppState) -> JoinHandle<()> {
@@ -79,6 +82,14 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         .rows_affected();
     crate::ops::prune(db).await?;
     crate::client_errors::prune(db).await?;
+    let legacy_ai_messages = sqlx::query(
+        "DELETE FROM chat_messages WHERE created_at < now() - make_interval(days => $1)
+           AND thread_id IN (SELECT thread_id FROM ai_usage WHERE thread_id IS NOT NULL AND created_at < now() - make_interval(days => $1))",
+    )
+    .bind(LEGACY_AI_RETENTION_DAYS)
+    .execute(db)
+    .await?
+    .rows_affected();
     let entry_codes = crate::safety::purge_codes(db).await?;
     let uploads = purge_orphan_uploads(db, &cfg.upload_dir, orphan_days).await?;
     let analytics_events = sqlx::query("DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)")
@@ -105,6 +116,7 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         entry_codes,
         analytics_events,
         checkout_snapshots,
+        legacy_ai_messages,
     })
 }
 
