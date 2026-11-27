@@ -44,6 +44,7 @@ KEYS_PASS_HEX_RE='^([0-9a-f]{2}){12,256}$' # 비밀 키 사본의 잠금 비밀�
 RC_PAYOUTS_IN_DOUBT=4               # dahae rollback 이 정산 확인 때문에 멈췄을 때의 종료 코드
 RC_TOOLS_STALE=5                    # 새(또는 되돌린) 버전은 정상인데 관리 도구만 바꾸지 못했을 때 (dahae update·rollback)
 RC_NO_PREVIOUS=6                    # dahae rollback: 되돌릴 이전 버전 기록이 없어요
+RC_V1_ROLLBACK_BLOCKED=7               # dahae rollback: 이전 버전이 Dahae 인데 V1 예약이 있어서 되돌리지 않았어요
 LOG_MIN_LINES=50
 LOG_MAX_LINES=2000
 
@@ -63,7 +64,7 @@ write_file() { # write_file 경로 내용 : 임시 파일에 쓴 뒤 바꿔요 (
 say_step() { # say_step 기호 내용 : 단계 줄을 덧붙여요 (기록이 안 돼도 작업은 계속해요)
   local log="$JOBS/status/$JOB_ID.log"
   # shortcut: -L 검사와 쓰기 사이에 틈이 남아요. status/ 가 관리자 소유라야 API 가 링크를 못 만들어요 (dir_ok)
-  [ ! -L "$log" ] && printf '%s %s\n' "$1" "$2" >> "$log" || warn "단계 기록을 못 했어요"
+  if [ ! -L "$log" ] && printf '%s %s\n' "$1" "$2" >> "$log"; then :; else warn "단계 기록을 못 했어요"; fi
 }
 
 set_state() { # set_state 상태 [이유] : status/<id>.json 을 쓰고, 공개 토큰이 있으면 public/<토큰>.json 에도 상태만 써요. 이유는 고정 문장만 받아요
@@ -382,6 +383,7 @@ fail_reason() { # fail_reason 종료코드 : 도메인 바꾸기가 끝나지 �
     rollback:"$RC_PAYOUTS_IN_DOUBT") echo "토스 결과를 기다리는 정산이 있어서 되돌리지 않았어요. 콘솔 [정산]에서 상태 확인으로 정리한 뒤 다시 해 주세요" ;;
     update:"$RC_TOOLS_STALE"|update-tag:"$RC_TOOLS_STALE"|channel:"$RC_TOOLS_STALE") echo "새 버전으로 바꿨고 정상이에요. 관리 도구만 바꾸지 못했어요: 설치 줄을 한 번 다시 실행해 주세요 (안내서 10 C-5)" ;;
     rollback:"$RC_TOOLS_STALE") echo "이전 버전으로 되돌렸고 정상이에요. 관리 도구만 되돌리지 못했어요: 설치 줄을 한 번 다시 실행해 주세요 (안내서 10 C-5)" ;;
+    rollback:"$RC_V1_ROLLBACK_BLOCKED") echo "V1 예약이 있어서 이전(Dahae) 버전으로 되돌리지 않았어요. Uzipsa 최신 버전을 유지하세요" ;;
     rollback:"$RC_NO_PREVIOUS") echo "되돌릴 이전 버전이 없어요 (업데이트를 한 번 한 뒤에 쓸 수 있어요). 지금 버전 그대로예요" ;;
     rollback:*) echo "되돌리지 못했어요. 시스템 상태를 확인하고 'dahae logs' 를 개발자에게 보여 주세요" ;;
     domain-set:*) echo "도메인을 바꾸지 못했어요: 새 도메인 A 레코드가 이 서버를 가리키는지, 방화벽(80·443)이 열려 있는지 확인하세요. 지금 서비스는 그대로예요" ;;
@@ -422,11 +424,11 @@ sweep_work() { # 예전 실행이 중간에 끝나서 남긴 작업 파일과 �
 recover_interrupted() { # 실행 중에 꺼져서 running 으로 남은 작업은 중단으로 바꿔요 (잠금을 잡은 지금 실행 중인 작업은 없어요)
   local f id
   for f in "$JOBS"/status/*.json; do
-    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    if [ ! -f "$f" ] || [ -L "$f" ]; then continue; fi
     grep -q '"state":"running"' "$f" || continue
     id=$(basename -- "$f" .json)
     write_file "$f" "$(sed 's/"state":"running"/"state":"failed"/' "$f")" || { warn "중단된 작업을 못 고쳤어요: $id"; continue; }
-    [ ! -L "$JOBS/status/$id.log" ] && printf '✘ %s\n' "중단됨 (서버가 실행 중에 다시 시작됐어요)" >> "$JOBS/status/$id.log" 2>/dev/null || true
+    if [ ! -L "$JOBS/status/$id.log" ]; then printf '✘ %s\n' "중단됨 (서버가 실행 중에 다시 시작됐어요)" >> "$JOBS/status/$id.log" 2>/dev/null || true; fi
   done
 }
 
@@ -485,7 +487,7 @@ main() {
     run)
       trap 'exit 143' TERM INT HUP
       trap abort_job EXIT
-      exec 9>"$LOCK" && flock -w "$LOCK_WAIT" 9 || die "잠금을 잡지 못했어요"
+      if ! { exec 9>"$LOCK" && flock -w "$LOCK_WAIT" 9; }; then die "잠금을 잡지 못했어요"; fi
       dirs_ok || die "작업 폴더의 주인이나 권한이 안전하지 않아요"
       sweep_work
       recover_interrupted

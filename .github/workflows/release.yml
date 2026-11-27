@@ -4,7 +4,7 @@ name: release
 # listing check -> server images on GHCR (SBOM + provenance, cosign-signed by digest) -> installer, signed
 # SHA256SUMS and manifest, the install page and the AWS CloudFormation template (deploy/aws, pinned to the same
 # install.sh) into the PUBLIC delivery repo (repo variable DIST_REPO, e.g. owner/Dahae-install) -> GitHub Release
-# with the same files as assets. deploy-aws.yml then rolls a client's AWS server to a stable tag.
+# with the same files as assets. the installed server updates itself from the signed release (no CI deploy job).
 # Nothing is published unless ci.yml and e2e.yml pass on the tagged commit, and a tag must point into master.
 # workflow_dispatch on a branch is a dry run: tests, install e2e and the listing check only.
 # GitHub-hosted runners only (signing identity, deploy key and package write access never touch a
@@ -116,7 +116,7 @@ jobs:
         id: meta
         env: { NAME: "${{ matrix.name }}" }
         run: |
-          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uzipsa"
           ver="${GITHUB_REF_NAME#v}"
           tags="$repo/$NAME:$ver,$repo/$NAME:beta"
           case "$ver" in *-*) ;; *) tags="$tags,$repo/$NAME:stable,$repo/$NAME:latest" ;; esac
@@ -151,7 +151,7 @@ jobs:
       # Signs the multi-arch index digest (what every tag points at), never a movable tag.
       - name: Sign by digest
         env: { NAME: "${{ matrix.name }}", DIGEST: "${{ steps.build.outputs.digest }}" }
-        run: cosign sign --yes "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$NAME@$DIGEST"
+        run: cosign sign --yes "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uzipsa/$NAME@$DIGEST"
 
   # The installer pulls without a login, so both packages must be public and carry both CPU types.
   # Runs before delivery: an installer that cannot pull its images is never published.
@@ -175,7 +175,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           bad=0
           for name in malkkeum-api malkkeum-web; do
-            ref="ghcr.io/$owner/$name:$ver"
+            ref="ghcr.io/$owner/uzipsa/$name:$ver"
             if ! manifest=$(docker manifest inspect "$ref" 2>&1); then
               echo "::error title=$name is not public::Cannot pull $ref without a login. Make the GHCR package public once: https://github.com/users/$GITHUB_REPOSITORY_OWNER/packages/container/$name/settings -> Danger Zone -> Change visibility -> Public (organisation: https://github.com/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$name/settings). Then re-run this job. Registry said: $(printf '%s' "$manifest" | tail -n 1)"
               bad=1
@@ -205,7 +205,7 @@ jobs:
           # shellcheck source=/dev/null
           DAHAE_SELFTEST=1 . ./dahae
           for name in malkkeum-api malkkeum-web; do
-            echo "ok: signed $(verify_image "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$name:${GITHUB_REF_NAME#v}")"
+            echo "ok: signed $(verify_image "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uzipsa/$name:${GITHUB_REF_NAME#v}")"
           done
           rm -rf "$DOCKER_CONFIG" "$w"
 
@@ -247,7 +247,7 @@ jobs:
           ASSET_DIR: ${{ runner.temp }}/assets
           SIGN_RELEASE: "1"
         # Branches beta/main + annotated tag v<VER> with install.sh, SHA256SUMS and manifest (deploy key only).
-        run: IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" SIGNER_REPO="$GITHUB_REPOSITORY" bash deploy/publish-delivery.sh
+        run: IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uzipsa" SIGNER_REPO="$GITHUB_REPOSITORY" bash deploy/publish-delivery.sh
       - name: Release notes and assets in this repo
         env: { GH_TOKEN: "${{ github.token }}", VER: "${{ github.ref_name }}", ASSET_DIR: "${{ runner.temp }}/assets" }
         run: |

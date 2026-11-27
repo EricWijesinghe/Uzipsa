@@ -20,6 +20,15 @@ bash -n "$ROOT/deploy/agent.sh"
 # shellcheck source=deploy/install.sh
 DAHAE_SELFTEST=1 . "$ROOT/deploy/install.sh"
 set +e # the sourced installer turned on -e; failures are counted below, not fatal
+# ---- editions bridge: the table the installer bakes (deploy/editions) follows the installer's own row rule ----
+# shellcheck disable=SC2034 # read by edition_row in the sourced installer
+EDITIONS=$(cat "$ROOT/deploy/editions")
+t  "editions: uzipsa row is the one the installer reads"  eq "$(edition_row uzipsa | cut -d' ' -f2)" ghcr.io/ericwijesinghe/uzipsa
+t  "editions: uzipsa row passes the row rule"             edition_row_ok "$(edition_row uzipsa)"
+t  "editions: dahae row passes the row rule"              edition_row_ok "$(edition_row dahae)"
+nt "editions: a row with an http delivery address fails"  edition_row_ok "uzipsa ghcr.io/ericwijesinghe/uzipsa EricWijesinghe/Uzipsa http://x.example uzipsa.co.kr"
+nt "editions: a row with a bad domain fails"              edition_row_ok "uzipsa ghcr.io/ericwijesinghe/uzipsa EricWijesinghe/Uzipsa https://raw.githubusercontent.com/a/b bad_domain"
+nt "editions: an unknown edition is not found"            edition_row nosuch
 
 # ---- installer: input checks ----
 t  "domain plain"          valid_domain myshop.co.kr
@@ -1010,6 +1019,51 @@ nt "...and an unreadable registry leaves no hold"   test -e "$SB/host/rollback-h
 rm -f "$SB/tools.log"; env_set PREV_API_IMAGE ''; rb 0; rc=$?
 t  "rollback with no previous version exits 6"      eq "$rc" 6
 nt "...before any backup"                           test -e "$SB/tools.log"
+# v1g LABEL COUNT : v1_rollback_guard 을 돌려요. LABEL 은 이전 이미지 버전 표식(빈 값이면 못 읽음), COUNT 는 V1 예약 수(빈 값이면 확인 실패)
+v1g() {
+  ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"
+    docker() { [ "$1" = image ] || return 0; [ -n "$V1_LABEL" ] && printf '%s\n' "$V1_LABEL" || return 1; }
+    dc() { [ "$1" = exec ] && printf '%s\n' "$V1_COUNT"; return 0; }
+    V1_LABEL=$1 V1_COUNT=$2 v1_rollback_guard prev-api ) >/dev/null 2>&1
+}
+t  "v1 guard: Dahae 1.6.6 with no V1 booking may roll back" v1g '1.6.6' '0'
+nt "v1 guard: Dahae 1.6.6 with V1 bookings is refused"       v1g '1.6.6' '3'
+t  "v1 guard: an Uzipsa previous release is never refused"   v1g '2.0.0' '3'
+t  "v1 guard: an unreadable label counts as Dahae (no V1 means allowed)" v1g '' '0'
+nt "v1 guard: an unreadable label with V1 bookings is refused" v1g '' '3'
+nt "v1 guard: a V1 check that cannot run is refused"          v1g '1.6.6' ''
+# edition_recover: a cut-off edition switch is settled before the next command (old values back, or the new edition kept)
+ED=$SB/edrec; mkdir -p "$ED/host"
+er() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$ED"; dc() { return 0; }; edition_recover ) >/dev/null 2>&1; }
+printf 'EDITION=uzipsa\nIMAGE_REPO=repo/uz\nAPI_IMAGE=repo/uz/malkkeum-api@sha256:new\n' > "$ED/.env"
+rm -f "$ED/host/edition.prev"; er
+t  "edition recover: no journal changes nothing"        eq "$(grep '^EDITION=' "$ED/.env")" "EDITION=uzipsa"
+printf 'EDITION=dahae\nAPI_IMAGE=repo/dh/malkkeum-api@sha256:old\n' > "$ED/host/edition.prev"; er
+nt "edition recover: a journal without its end mark is dropped" test -e "$ED/host/edition.prev"
+t  "edition recover: ...and the .env is left as it was"  eq "$(grep '^EDITION=' "$ED/.env")" "EDITION=uzipsa"
+printf 'EDITION=dahae\nIMAGE_REPO=repo/dh\nAPI_IMAGE=repo/dh/malkkeum-api@sha256:old\n#complete\n' > "$ED/host/edition.prev"
+printf 'EDITION=uzipsa\nIMAGE_REPO=repo/uz\nAPI_IMAGE=repo/dh/malkkeum-api@sha256:old\n' > "$ED/.env"; er
+t  "edition recover: switch cut before the new image runs puts the old edition back" eq "$(grep '^EDITION=' "$ED/.env")" "EDITION=dahae"
+nt "edition recover: ...and clears the journal"          test -e "$ED/host/edition.prev"
+printf 'EDITION=dahae\nIMAGE_REPO=repo/dh\nAPI_IMAGE=repo/dh/malkkeum-api@sha256:old\n#complete\n' > "$ED/host/edition.prev"
+printf 'EDITION=uzipsa\nIMAGE_REPO=repo/uz\nAPI_IMAGE=repo/uz/malkkeum-api@sha256:new\n' > "$ED/.env"; er
+t  "edition recover: new image already running keeps the new edition" eq "$(grep '^EDITION=' "$ED/.env")" "EDITION=uzipsa"
+nt "edition recover: ...and clears the journal"          test -e "$ED/host/edition.prev"
+# rbv1 LABEL COUNT : cmd_rollback 을 돌려요 (이전 버전 표식과 V1 예약 수를 흉내 내요)
+rbv1() {
+  ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"
+    log() { printf '%s\n' "$*" >> "$SB/tools.log"; }
+    cmd_backup() { log backup; }; running_image() { echo "$2"; }; digest_ref() { echo "$1"; }
+    dc() { [ "$1" = exec ] || return 0; case "$*" in *pay_due_at*) printf '%s\n' "$V1_COUNT" ;; *) echo 0 ;; esac; }
+    docker() { if [ "$1" = image ]; then [ -n "$V1_LABEL" ] && printf '%s\n' "$V1_LABEL" || return 1; else echo "manifest-$*"; fi; }
+    set_images() { log "images $1"; }; wait_healthy() { return 0; }
+    run_installer_tools() { log "tools"; }
+    cmd_rollback ) >/dev/null 2>&1
+}
+env_set PREV_API_IMAGE prev4; rm -f "$SB/tools.log"
+V1_LABEL=1.6.6 V1_COUNT=3 rbv1; rc=$?
+t  "rollback: Dahae previous with V1 bookings exits 7" eq "$rc" 7
+nt "...with the images unchanged"                    grep -q '^images' "$SB/tools.log"
 # shellcheck disable=SC2016 # literal text on purpose
 t  "the CLI is written by rename (a running dahae update keeps its file)" grep -qF 'mv -f "$tmp" "$1"' "$ROOT/deploy/install.sh"
 # shellcheck disable=SC2016 # literal text on purpose
@@ -1025,7 +1079,7 @@ t  "keys-backup seals exactly the two keys keys-restore reads" eq "$(keys_open '
 
 # ---- install.sh tools mode (what dahae update and rollback run): only the tools are rewritten, the server stays ----
 tools_main() { # tools_main : 설치된 서버(가짜)에서 MALKKEUM_HOST_UPDATE=tools 로 main 을 돌려요. 단계는 main.log 에
-  ( DAHAE_SELFTEST=1 . "$ROOT/deploy/install.sh"; set +e
+  ( DAHAE_SELFTEST=1 . "$ROOT/deploy/install.sh"; set +e; EDITIONS=$(cat "$ROOT/deploy/editions") # the baked table, as a release installer has it
     DIR=$SB/srv BIN=$SB/srv/bin; mkdir -p "$BIN"
     log() { printf '%s\n' "$*" >> "$SB/main.log"; }
     id() { echo 0; }

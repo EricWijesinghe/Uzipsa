@@ -29,7 +29,7 @@
 #   MALKKEUM_AGENT_FILE=<agent.sh>    작업 실행기를 이 로컬 파일로 설치 (개발·테스트용. 배포본은 이 install.sh 에 적힌 지문으로 확인해요)
 set -euo pipefail
 
-IMAGE_REPO_DEFAULT=ghcr.io/ericwijesinghe
+IMAGE_REPO_DEFAULT=ghcr.io/ericwijesinghe/uzipsa
 DEFAULT_CHANNEL=stable
 DIR=/opt/malkkeum
 BIN=/usr/local/bin
@@ -43,7 +43,13 @@ APT_LOCK_WAIT=600
 DNS_MAX_TRIES=30
 HB_URL_RE='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/:@+=?-]*)?$'
 # 서버 이미지는 이 저장소의 .github/workflows/release.yml 이 v 태그에서 cosign(키 없는 서명)으로 서명해요.
-SIGNER_REPO_DEFAULT=EricWijesinghe/Dahae
+SIGNER_REPO_DEFAULT=EricWijesinghe/Uzipsa
+# 판(edition) 표: 서버가 따르는 릴리스 흐름(이미지 저장소·서명자·배포 주소)과 그 판을 고를 수 있는 도메인.
+# publish-delivery.sh 가 deploy/editions 를 아래 표시 줄 다음에 넣어요 (서명된 SHA256SUMS 에도 들어가요).
+EDITIONS=$(cat <<'EDITIONS_EOF'
+# @editions: name image_repo signer_repo delivery_raw domains...
+EDITIONS_EOF
+)
 # 이 버전의 배포 주소(agent.sh 가 있는 곳). publish-delivery.sh 가 채워 넣어요. 비어 있으면 MALKKEUM_AGENT_FILE 이 필요해요.
 RELEASE_RAW=
 # 작업 실행기(agent.sh)의 SHA-256. publish-delivery.sh 가 이 배포본에 맞춰 채워 넣어요. 받은 agent.sh 가 이 지문과 다르면 설치를 멈춰요.
@@ -127,6 +133,18 @@ sha256_is() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; } # sha256_is 파�
 cosign_sha256() { case "$1" in x86_64|amd64) echo "$COSIGN_SHA256_AMD64" ;; aarch64|arm64) echo "$COSIGN_SHA256_ARM64" ;; *) return 1 ;; esac; }
 lock_env() { chmod 600 .env; } # .env 에는 모든 비밀 키가 있어요: 실행할 때마다 root 만 읽게 맞춰요
 
+edition_row() { printf '%s\n' "$EDITIONS" | awk -v n="$1" '$1 == n && $1 !~ /^#/ && NF >= 5 { print; f = 1; exit } END { exit !f }'; } # edition_row 이름 -> 표의 그 줄
+field() { printf '%s\n' "$1" | awk -v i="$2" '{ print $i }'; } # field 줄 번호 -> 그 칸
+# 판 표 한 줄의 칸마다 규칙을 확인해요: 서명된 표라도 .env 에 넣기 전에 (compose 가 읽는 $ 나 http:// 배포 주소를 막아요).
+# 둘째 인자가 file 이면 file:/// 배포 주소도 받아요: 서명 확인을 끈 테스트 설치(e2e)만 써요
+EDITION_RAW_RE='^https://raw\.githubusercontent\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'
+edition_row_ok() { # edition_row_ok 줄 [file]
+  local cols d re="$EDITION_RAW_RE"; read -ra cols <<< "$1"
+  [ "${2:-}" != file ] || re="$re|^file:///[A-Za-z0-9._/-]+\$"
+  [ "${#cols[@]}" -ge 5 ] && printf '%s' "${cols[0]}" | grep -Eq '^[a-z][a-z0-9-]{1,30}$' && printf '%s' "${cols[1]}" | grep -Eq '^[a-z0-9./-]+$|^[a-z0-9.-]+:[0-9]{1,5}(/[a-z0-9./-]+)?$' \
+    && printf '%s' "${cols[2]}" | grep -Eq '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' && printf '%s' "${cols[3]}" | grep -Eq "$re" || return 1
+  for d in "${cols[@]:4}"; do [ "$d" = '*' ] || { [ "${#d}" -le 253 ] && printf '%s' "$d" | grep -Eq "$DOMAIN_RE"; } || return 1; done
+}
 rand_hex() { openssl rand -hex "$1"; }
 setup_code() { # 0/O/1/I/L 을 뺀 12자리. 화면을 보고 손으로 입력하는 코드예요.
   local alphabet=23456789ABCDEFGHJKMNPQRSTUVWXYZ code=""
@@ -378,6 +396,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       DATA_KEY: ${DATA_KEY:?set DATA_KEY}
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      EDITION: ${EDITION:-uzipsa}
+      EDITIONS_OFFERED: ${EDITIONS_OFFERED:-}
       # AWS template only: offsite backups to the stack's own bucket with the server's role (no keys typed).
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
@@ -448,7 +468,7 @@ BACKUP_KEEP_DAYS=14
 # 사진 묶음은 매번 전체 사본이라 14일치를 두면 50 GB 디스크가 사진 3 GB 쯤에서 차요. 이번 사진 묶음이 외부 백업(S3)에
 # 올라갔을 때만 서버에는 3일치를 남겨요 (DB 덤프는 그대로 14일치). 외부 백업이 없거나 실패하면 14일치 그대로예요
 PHOTO_KEEP_DAYS_OFFSITE=3
-UPDATE_WAIT_SECS=${DAHAE_HEALTH_WAIT:-${MALKKEUM_HEALTH_WAIT:-180}}
+UPDATE_WAIT_SECS=${DAHAE_HEALTH_WAIT:-${MALKKEUM_HEALTH_WAIT:-300}}
 HB_URL_RE='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/:@+=?-]*)?$'
 DOMAIN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$' # 설치 프로그램·작업 실행기와 같은 규칙
 DOMAIN_WAIT_SECS=${DAHAE_DOMAIN_WAIT:-300} # 새 도메인의 인증서 발급을 기다리는 시간
@@ -465,6 +485,10 @@ ROLLBACK_HOLD=host/rollback-hold     # 되돌린 뒤 자동 업데이트가 같�
 RC_PAYOUTS_IN_DOUBT=4                # 되돌리기를 정산 확인 때문에 멈췄을 때의 종료 코드 (작업 실행기가 이유를 보여 줘요)
 RC_TOOLS_STALE=5                     # 새(또는 되돌린) 버전은 정상인데 관리 도구만 바꾸지 못했을 때의 종료 코드
 RC_NO_PREVIOUS=6                     # 되돌릴 이전 버전 기록이 없을 때의 종료 코드
+RC_V1_ROLLBACK_BLOCKED=7             # 이전 버전이 Dahae(v2.0.0 미만)인데 V1 예약이 있어서 되돌리기를 막았을 때의 종료 코드
+EDITION_JOURNAL=host/edition.prev    # 판을 바꾸는 동안의 이전 값. 끝나면 지워요. 남아 있으면 다음 명령이 먼저 정리해요
+EDITION_KEYS="EDITION IMAGE_REPO SIGNER_REPO DELIVERY_RAW VERSION API_IMAGE WEB_IMAGE PREV_API_IMAGE PREV_WEB_IMAGE EDITIONS_OFFERED"
+EDITION_DONE="#complete"            # 기록의 마지막 줄: 이 줄이 없는 기록은 다 쓰기 전에 끊긴 것이라 .env 는 아직 그대로예요
 UPDATE_SPARE_KB=3145728              # 업데이트에 필요한 디스크: 사진 크기의 두 배(백업 묶음과 봉인 사본) + 3 GB (새 이미지·DB 덤프)
 USAGE='사용법: dahae <명령>
   status                      서비스 상태
@@ -553,6 +577,35 @@ valid_fingerprints() { printf '%s' "$1" | grep -Eq '^([0-9A-Fa-f]{2}(:[0-9A-Fa-f
 valid_team_id() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9]{10}$'; }
 valid_backup_name() { printf '%s' "$1" | grep -Eq "$BACKUP_NAME_RE"; }
 valid_signer() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'; }
+env_del() { local tmp; tmp=$(mktemp); K="$1" awk 'index($0, ENVIRON["K"] "=") != 1' .env > "$tmp"; cat "$tmp" > .env; rm -f "$tmp"; } # env_del 키
+edition_journal() { # 이전 값을 기록해요: 다 쓴 뒤 끝 표시를 붙이고 디스크에 내린 다음 제자리로 옮겨요 (그다음에야 .env 를 바꿔요)
+  local k t="$EDITION_JOURNAL.new"
+  { for k in $EDITION_KEYS; do grep -E "^$k=" .env | tail -n1 || true; done; printf '%s\n' "$EDITION_DONE"; } > "$t"
+  chmod 600 "$t"; sync "$t"; mv -f "$t" "$EDITION_JOURNAL"; sync "$(dirname "$EDITION_JOURNAL")"
+}
+edition_restore() { # 기록해 둔 이전 값으로 되돌리고 기록을 지워요. 기록에 없던 키는 지워요 (예전 .env 그대로)
+  local k line
+  for k in $EDITION_KEYS; do
+    line=$(grep -E "^$k=" "$EDITION_JOURNAL" | tail -n1 || true)
+    if [ -n "$line" ]; then env_set "$k" "${line#*=}"; else env_del "$k"; fi
+  done
+  rm -f "$ROLLBACK_HOLD" "$EDITION_JOURNAL"
+  # 앱이 새 판 값(EDITION)으로 떠 있었을 수 있어요: 되돌린 .env 로 다시 띄워요 (값이 같으면 compose 가 그대로 둬요)
+  dc up -d api >/dev/null 2>&1 || warn "앱을 되돌린 설정으로 다시 띄우지 못했어요. 'dahae status' 로 확인하세요."
+}
+edition_recover() { # 판 바꾸기가 끊겼으면(전원·강제 종료) 먼저 정리해요: 새 판 이미지가 이미 떠 있으면 새 판 그대로, 아니면 이전 판으로
+  local old cur repo
+  rm -f "$EDITION_JOURNAL.new" # 옮기기 전에 끊긴 기록: .env 는 아직 그대로예요
+  [ -f "$EDITION_JOURNAL" ] && [ -z "${EDITION_SWITCHING:-}" ] || return 0
+  if ! grep -qxF "$EDITION_DONE" "$EDITION_JOURNAL"; then rm -f "$EDITION_JOURNAL"; return 0; fi # 끝 표시가 없으면 .env 를 바꾸기 전이에요
+  old=$(sed -n 's/^API_IMAGE=//p' "$EDITION_JOURNAL" | tail -n1); cur=$(env_get API_IMAGE); repo=$(env_get IMAGE_REPO)
+  case "$cur" in
+    "$old"|*:keep-*) ;; # 새 이미지를 띄우기 전이거나, 이전 이미지로 되돌린 뒤예요
+    "$repo"/malkkeum-api[:@]*) rm -f "$EDITION_JOURNAL"; warn "판 바꾸기가 끊겼지만 새 판이 이미 떠 있어서 새 판 그대로 둬요"; return 0 ;;
+  esac
+  edition_restore
+  warn "판 바꾸기가 끝나지 않아서 이전 판으로 되돌려 두었어요"
+}
 # 서명 인증서는 이 저장소의 release.yml 이 v 태그에서 실행됐을 때만 맞아요 (GitHub 이름은 대소문자 구분 없음).
 signer_re() { # signer_re 서명자 [태그] : 태그를 주면 정확히 그 태그에서 서명한 것만 맞아요 (관리 도구는 받은 버전 그대로여야 해요)
   local tag='v[0-9]'
@@ -984,6 +1037,20 @@ payouts_settled_for_rollback() { # 토스에서 결과를 기다리는 정산이
   esac
 }
 
+# V1 예약 여부 (상태 0 은 V1 이전 대기 행도 포함해서, 과하게 막을 수 있어요)
+V1_BOOKINGS_SQL="SELECT count(*) FROM bookings WHERE pay_due_at IS NOT NULL OR status = 0" # shortcut: 상태 0 은 V1 전용 표식이 없어 과하게 막을 수 있어요, V1 전용 열이 생기면 바꿔요
+v1_rollback_guard() { # v1_rollback_guard 이전 이미지 : 이전 버전이 Dahae(v2.0.0 미만)이고 V1 예약이 있으면 되돌리지 않아요 (Dahae 는 V1 상태 값을 읽지 못해요)
+  local pv n
+  pv=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$1" 2>/dev/null) || pv=
+  case "$pv" in ''|'<no value>') pv=0.0.0 ;; esac # 버전을 못 읽으면 Dahae 로 보고 확인해요 (안전한 쪽)
+  ver_older "$pv" v2.0.0 || return 0
+  n=$(dc exec -T db psql -X -U app -d cleaning -tAc "$V1_BOOKINGS_SQL" 2>/dev/null | tr -d '[:space:]') || n=
+  case "$n" in
+    0) return 0 ;;
+    ''|*[!0-9]*) die_code "$RC_V1_ROLLBACK_BLOCKED" "V1 예약을 확인하지 못해서 되돌리지 않았어요. 'dahae logs db' 로 확인하세요." ;;
+    *) die_code "$RC_V1_ROLLBACK_BLOCKED" "V1 예약이 ${n}건 있어서 되돌리지 않았어요. 이전 버전(Dahae)은 V1 상태를 읽지 못해요. Uzipsa 최신 버전을 유지하세요." ;;
+  esac
+}
 cmd_rollback() {
   local prev_api prev_web cur_api cur_web repo
   prev_api=$(env_get PREV_API_IMAGE); prev_web=$(env_get PREV_WEB_IMAGE); repo=$(env_get IMAGE_REPO)
@@ -992,6 +1059,7 @@ cmd_rollback() {
   fi
   cmd_backup || die "백업을 끝내지 못해서 되돌리기를 멈췄어요. 지금 버전 그대로예요."
   payouts_settled_for_rollback
+  v1_rollback_guard "$prev_api"
   cur_api=$(digest_ref "$(running_image api "$(env_get API_IMAGE)")" "$repo/malkkeum-api")
   cur_web=$(digest_ref "$(running_image web "$(env_get WEB_IMAGE)")" "$repo/malkkeum-web")
   env_set PREV_API_IMAGE "$cur_api"; env_set PREV_WEB_IMAGE "$cur_web"
@@ -1409,6 +1477,7 @@ main() {
   YES=${DAHAE_YES:-0}
   # 복원 중 풀린 평문 백업은 명령이 어떻게 끝나든 지워요 (실패하거나 취소해도 디스크에 남지 않아요).
   SCRATCH=(); trap 'rm -f -- ${SCRATCH[@]+"${SCRATCH[@]}"}' EXIT
+  case "${1:-status}" in update|rollback|channel|domain|restore|restore-offsite|auto-update) edition_recover ;; esac # 끊긴 판 바꾸기를 먼저 정리해요
   case "${1:-status}" in
     status) cmd_status ;;
     update) shift; cmd_update "$@" ;;
@@ -1712,6 +1781,14 @@ main() {
   fi
   SIGNER_REPO=${MALKKEUM_SIGNER:-$(env_get SIGNER_REPO)}; SIGNER_REPO=${SIGNER_REPO:-$SIGNER_REPO_DEFAULT}
   IMAGE_VERIFY=on; [ -z "${MALKKEUM_SKIP_SIGNATURE:-}" ] || IMAGE_VERIFY=off
+  if [ -n "${DAHAE_EDITIONS_FILE:-}" ]; then # e2e-install.sh 전용: 서명 확인을 끈 테스트 설치에서만 판 표를 바꿔 써요
+    [ "$IMAGE_VERIFY" = off ] || die "DAHAE_EDITIONS_FILE 은 서명 확인을 끈 테스트 설치(MALKKEUM_SKIP_SIGNATURE)에서만 써요."
+    EDITIONS=$(cat "$DAHAE_EDITIONS_FILE") || die "판 표 파일을 읽지 못했어요: $DAHAE_EDITIONS_FILE"
+  fi
+  EDITION=$(env_get EDITION); EDITION=${EDITION:-uzipsa}; EDITION_RAW="" # 판이 없으면 uzipsa 판을 따라요
+  row=$(edition_row "$EDITION") || die "이 설치 프로그램의 판 표에 '$EDITION' 이 없어요. 아무것도 바꾸지 않고 멈춰요."
+  edition_row_ok "$row" "$( [ "$IMAGE_VERIFY" != off ] || echo file)" || die "판 표의 '$EDITION' 줄이 이상해요. 아무것도 바꾸지 않고 멈춰요."
+  IMAGE_REPO=$(field "$row" 2); SIGNER_REPO=$(field "$row" 3); EDITION_RAW=$(field "$row" 4)
   case "$CHANNEL" in stable|beta) ;; *) die "채널은 stable 또는 beta 중 하나예요." ;; esac
   printf '%s' "$SIGNER_REPO" | grep -Eq '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' || die "MALKKEUM_SIGNER 는 owner/repo 형식이에요: $SIGNER_REPO"
   case "$TLS_MODE" in ""|internal) ;; *) die "MALKKEUM_TLS 는 internal 만 쓸 수 있어요." ;; esac
@@ -1759,7 +1836,12 @@ main() {
   env_set IMAGE_VERIFY "$IMAGE_VERIFY"
   if [ -n "${MALKKEUM_HEARTBEAT_URL:-}" ]; then env_set HEARTBEAT_URL "$MALKKEUM_HEARTBEAT_URL"; fi
   # 배포 저장소 주소(…/Dahae-install): dahae update 가 새 버전의 관리 도구를 여기서 받아요
-  if [ -n "$RELEASE_RAW" ]; then env_set DELIVERY_RAW "${RELEASE_RAW%/*}"; fi
+  env_set EDITION "$EDITION"
+  # 배포 저장소 주소(…/Uzipsa-install): dahae update 가 새 버전의 관리 도구를 여기서 받아요
+  if [ -n "$EDITION_RAW" ]; then env_set DELIVERY_RAW "$EDITION_RAW"
+  elif [ -n "$RELEASE_RAW" ]; then env_set DELIVERY_RAW "${RELEASE_RAW%/*}"; fi
+  { mkdir -p "$DIR/host" && printf '%s\n' "$EDITIONS" > "$DIR/host/editions.new" && mv -f "$DIR/host/editions.new" "$DIR/host/editions"; } \
+    || die "판 표(host/editions)를 쓰지 못했어요."
   apply_backup_s3_env
 
   # 관리 도구만 바꿀 때는 작업 실행기부터 받아 확인해요: 받지 못하면 아무것도 바꾸지 않고 멈춰요

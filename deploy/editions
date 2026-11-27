@@ -1,0 +1,8 @@
+# Editions: the signed release streams a server can follow. publish-delivery.sh bakes this table into the delivered
+# install.sh and lists it in SHA256SUMS, so the release signature covers it. One edition per line, fields split by spaces:
+#   name  image_repo (images are <image_repo>/malkkeum-api and -web)  signer_repo (owner/repo whose release.yml signs)
+#   delivery_raw (raw URL of the public delivery repo)  domains (the servers that may switch to it; * = any, never offered)
+# A server with no EDITION in .env follows the uzipsa row. The dahae row is here only so a Dahae 1.6.6 bridge server
+# reads the same table; no domain is listed for it, so nothing offers it (no Edition card in Uzipsa).
+dahae ghcr.io/ericwijesinghe EricWijesinghe/Dahae https://raw.githubusercontent.com/EricWijesinghe/Dahae-install never.invalid
+uzipsa ghcr.io/ericwijesinghe/uzipsa EricWijesinghe/Uzipsa https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install uzipsa.co.kr 15.165.87.232.sslip.io scratch.uzipsa.co.kr
