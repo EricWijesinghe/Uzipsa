@@ -44,6 +44,9 @@ public class Seo {
         {"sofa", "소파청소", "Sofa cleaning"}, {"disinfection", "방역소독", "Pest control and disinfection"},
     };
     /** Seoul districts: legal-dong code (what partners and bookings store), Korean and English names. */
+    /** The Seoul district table (code, Korean name, English name), for the demo data. */
+    public static String[][] seoulDistricts() { return SEOUL_DISTRICTS; }
+
     static final String[][] SEOUL_DISTRICTS = {
         {"11680", "강남구", "Gangnam-gu"}, {"11650", "서초구", "Seocho-gu"}, {"11710", "송파구", "Songpa-gu"}, {"11740", "강동구", "Gangdong-gu"},
         {"11440", "마포구", "Mapo-gu"}, {"11560", "영등포구", "Yeongdeungpo-gu"}, {"11170", "용산구", "Yongsan-gu"}, {"11200", "성동구", "Seongdong-gu"},

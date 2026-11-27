@@ -420,19 +420,7 @@ public class AdminContentRoutes {
     @GetMapping("/v1/admin/pros/{id}/quality")
     public ResponseEntity<byte[]> proQuality(HttpServletRequest req, @PathVariable("id") String idText) {
         guard.staff(req);
-        UUID id = AuthRoutes.pathUuid(idText);
-        Optional<Object[]> row = Sql.on(db, "SELECT score, status, inputs::text FROM partner_quality WHERE pro_id = $1", id)
-                .query((rs, n) -> new Object[] {rs.getShort(1), rs.getString(2), rs.getString(3)}).optional();
-        if (row.isEmpty()) return Http.json(200, Json.obj("score", null, "status", null, "components", null, "tips", List.of()));
-        Quality.QualityInputs inputs;
-        try {
-            inputs = Serde.read((String) row.get()[2], Quality.QualityInputs.class);
-        } catch (RuntimeException e) {
-            throw ApiError.internal("partner_quality.inputs unreadable", e);
-        }
-        Quality.QualityComponents components = Quality.components(inputs);
-        return Http.json(200, Json.obj("score", (long) (Short) row.get()[0], "status", row.get()[1], "components", json(components),
-                "tips", json(Quality.tips(components))));
+        return Http.json(200, malkkeum.api.routes.Quality.read(db, AuthRoutes.pathUuid(idText)));
     }
 
     /** {@code #[serde(deny_unknown_fields)]}. */

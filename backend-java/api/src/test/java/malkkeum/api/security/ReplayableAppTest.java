@@ -80,7 +80,7 @@ class ReplayableAppTest {
         RequestMappingHandlerMapping mapping = ctx.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
         Routes routes = new Routes();
         mount(mapping, routes, "/v1/replay-probe", RequestMethod.POST, Routes.class.getMethod("book"));
-        mount(mapping, routes, "/v1/admin/host/jobs", RequestMethod.POST, Routes.class.getMethod("enqueue"));
+        mount(mapping, routes, "/v1/admin/test/replay", RequestMethod.POST, Routes.class.getMethod("enqueue"));
         mount(mapping, routes, "/v1/peer", RequestMethod.GET, Routes.class.getMethod("peer", HttpServletRequest.class));
         base = "http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port");
     }
@@ -129,8 +129,8 @@ class ReplayableAppTest {
         String key = "app-" + UUID.randomUUID();
         UUID admin = UUID.randomUUID();
         String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), admin, Auth.Role.STAFF_ADMIN);
-        assertEquals(200, send("POST", "/v1/admin/host/jobs", key, "{}", bearer).statusCode());
-        assertEquals(1L, rows("user:" + admin + ":/host/jobs", key));
+        assertEquals(200, send("POST", "/v1/admin/test/replay", key, "{}", bearer).statusCode());
+        assertEquals(1L, rows("user:" + admin + ":/test/replay", key));
     }
 
     @Test

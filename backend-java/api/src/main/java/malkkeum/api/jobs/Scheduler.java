@@ -19,8 +19,8 @@ import org.springframework.stereotype.Component;
  * lib.rs::spawn_settings_refresh, lifecycle.rs::{next_tick, join_jobs}.
  *
  * Ported jobs: settings_refresh, retention, notify_outbox, the realtime listener, noshow, waitlist, booking_lifecycle,
- * quality and quote_close. The other Rust jobs land with their modules (00-plan.md §11): reconciler, payout_sync,
- * points, subscription_engine (money, phase 7); ops_alerts, marketing (phase 6); renewals (phase 7).
+ * quality, quote_close, ops_alerts and marketing. The other Rust jobs land with their modules (00-plan.md §11):
+ * reconciler, payout_sync, points, subscription_engine and renewals (money, phase 7).
  */
 @Component
 @ConditionalOnProperty(name = "malkkeum.jobs", havingValue = "on")
@@ -38,13 +38,15 @@ public class Scheduler implements SmartLifecycle {
     private final malkkeum.api.realtime.Notify notify;
     private final org.springframework.jdbc.core.simple.JdbcClient db;
     private final malkkeum.api.core.Config cfg;
+    private final malkkeum.api.ops.OpsAlerts opsAlerts;
+    private final malkkeum.api.marketing.Marketing marketing;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
 
     public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
             malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
-            malkkeum.api.core.Config cfg) {
+            malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
@@ -53,6 +55,8 @@ public class Scheduler implements SmartLifecycle {
         this.notify = notify;
         this.db = db;
         this.cfg = cfg;
+        this.opsAlerts = opsAlerts;
+        this.marketing = marketing;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
@@ -115,6 +119,11 @@ public class Scheduler implements SmartLifecycle {
         hub.spawnListener();
         loop(malkkeum.api.routes.Quality.JOB, malkkeum.api.routes.Quality.RECOMPUTE_EVERY_SECS, false,
                 () -> jobs.run(malkkeum.api.routes.Quality.JOB, () -> malkkeum.api.routes.Quality.recomputePass(db, cfg, notify, java.time.Instant.now())));
+        // Not leader-locked, as in Rust (ops_alerts.rs::spawn): replicas never mix Rust and Java.
+        loop(malkkeum.api.ops.OpsAlerts.JOB, malkkeum.api.ops.OpsAlerts.EVERY_SECS, false,
+                () -> JobMetrics.jobPass(malkkeum.api.ops.OpsAlerts.JOB, opsAlerts.pass()));
+        loop(malkkeum.api.marketing.Marketing.JOB, malkkeum.api.marketing.Marketing.EVERY_SECS, false,
+                () -> jobs.run(malkkeum.api.marketing.Marketing.JOB, marketing::pass));
         running = true;
     }
 

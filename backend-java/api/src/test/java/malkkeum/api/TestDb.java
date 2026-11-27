@@ -42,4 +42,12 @@ public record TestDb(JdbcClient db, TransactionTemplate tx, String url) {
         ds.setConnectionProperties(t.props());
         return Optional.of(new TestDb(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), scratch));
     }
+
+    /** TRUNCATE ... CASCADE on one connection with triggers off, so the append-only tables in the cascade go too. */
+    public static void truncate(JdbcClient db, TransactionTemplate tx, String tables) {
+        tx.executeWithoutResult(s -> {
+            db.sql("SET LOCAL session_replication_role = replica").update();
+            db.sql("TRUNCATE " + tables + " CASCADE").update();
+        });
+    }
 }

@@ -65,10 +65,9 @@ public final class Main {
             cliLogging(Level.WARN);
             System.exit(BackupCli.cli(args, UTF8_OUT, UTF8_ERR));
         }
-        // shortcut: demo is not ported yet (phase 6); it fails loudly.
         if (first.equals("demo")) {
-            System.err.println(first + ": not available in this build yet");
-            System.exit(1);
+            cliLogging(Level.WARN);
+            System.exit(demo(java.util.Arrays.copyOfRange(args, 1, args.length)));
         }
         Logger log = LoggerFactory.getLogger(Main.class);
         try {
@@ -104,6 +103,48 @@ public final class Main {
         DriverManagerDataSource ds = new DriverManagerDataSource(t.jdbcUrl());
         ds.setConnectionProperties(t.props());
         return Owner.resetCli(JdbcClient.create(ds), new TransactionTemplate(new DataSourceTransactionManager(ds)), UTF8_OUT, UTF8_ERR);
+    }
+
+    /**
+     * {@code api demo load [--force] | api demo clear}: config, migrations and the first-run seed (so a load works before
+     * the server ever started on this database), then the demo command. rust: demo/mod.rs::cli.
+     */
+    static int demo(String[] args) {
+        Config cfg;
+        try {
+            cfg = Config.fromEnv();
+        } catch (Exception e) {
+            return cliFail("config: " + oneLine(e));
+        }
+        try (Connection c = Db.connect(Db.migrationTarget(cfg.databaseUrl(), cfg.db()))) {
+            try {
+                SqlxMigrator.run(c, SqlxMigrator.embedded());
+            } catch (Exception e) {
+                return cliFail("migrate: " + oneLine(e));
+            }
+        } catch (Exception e) {
+            return cliFail("database: " + oneLine(e));
+        }
+        Db.Target t = Db.target(cfg.databaseUrl(), cfg.db());
+        DriverManagerDataSource ds = new DriverManagerDataSource(t.jdbcUrl());
+        ds.setConnectionProperties(t.props());
+        JdbcClient db = JdbcClient.create(ds);
+        TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+        try {
+            malkkeum.api.seed.Seed.run(db, cfg);
+        } catch (RuntimeException e) {
+            return cliFail("seed: " + oneLine(e));
+        }
+        String cmd = args.length > 0 ? args[0] : "";
+        try {
+            return switch (cmd) {
+                case "load" -> malkkeum.api.demo.Demo.print(malkkeum.api.demo.Demo.load(db, tx, cfg, java.util.Arrays.asList(args).contains("--force")), UTF8_OUT);
+                case "clear" -> malkkeum.api.demo.Demo.print(malkkeum.api.demo.Demo.clear(db, tx, cfg), UTF8_OUT);
+                default -> cliFail("usage: api demo load [--force] | api demo clear");
+            };
+        } catch (malkkeum.api.demo.Demo.DemoError e) {
+            return cliFail(e.getMessage());
+        }
     }
 
     /** A subcommand runs before Spring sets up logging: without this, logback's default prints DEBUG lines on stdout. */

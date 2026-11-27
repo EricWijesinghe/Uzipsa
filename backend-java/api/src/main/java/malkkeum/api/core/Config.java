@@ -292,7 +292,7 @@ public record Config(
     }
 
     /** Upper-cased `AA:BB:..` form, 32 hex pairs, as Android's assetlinks.json expects. */
-    static List<String> certFingerprints(String key, List<String> values) throws ConfigError {
+    public static List<String> certFingerprints(String key, List<String> values) throws ConfigError {
         List<String> out = new ArrayList<>();
         for (String raw : values) {
             String v = raw.toUpperCase(Locale.ROOT);
@@ -304,7 +304,7 @@ public record Config(
         return List.copyOf(out);
     }
 
-    static Optional<String> teamId(Optional<String> raw) throws ConfigError {
+    public static Optional<String> teamId(Optional<String> raw) throws ConfigError {
         if (raw.isEmpty()) return raw;
         String t = raw.get();
         if (t.length() == TEAM_ID_LEN && t.chars().allMatch(c -> c < 128) && ALNUM.matcher(t).matches()) return raw;

@@ -37,6 +37,7 @@ public class Sms {
     private static final long OTP_RETRY_DELAY_MS = 500;
     private static final int SALT_BYTES = 16;
     public static final String CHANNEL_SMS = "sms";
+    public static final String CHANNEL_ALIMTALK = "alimtalk";
     private static final int HTTP_OK_MIN = 200;
     private static final int HTTP_OK_MAX = 299;
 
@@ -181,6 +182,25 @@ public class Sms {
                          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now()) RETURNING id""",
                 owner.map(o -> "customer").orElse(null), owner.orElse(null), kind, "", text, Sql.jsonb(Map.of()), CHANNEL_SMS, phone)
                 .query(Long.class).single();
+    }
+
+    /**
+     * An AlimTalk message as a due outbox row: kept as AlimTalk when the template and sender profile are set up, else as
+     * the SMS fallback text. rust: sms_outbox.rs::{enqueue, stored} with Message::Alimtalk.
+     */
+    public long enqueueAlimtalk(Optional<UUID> owner, String phone, String kind, String template, String brand, String title, String body) {
+        Optional<Config.Solapi> solapi = providers.integ().solapi();
+        if (solapi.isEmpty() && !cfg.devMode()) throw new SmsError("provider not configured: sms", true);
+        boolean ready = solapi.isPresent() && solapi.get().templates().containsKey(template) && solapi.get().pfId().isPresent();
+        String sql = """
+                INSERT INTO notification_outbox (owner_role, owner_id, kind, title, body, data, channel, phone, next_attempt_at)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now()) RETURNING id""";
+        String role = owner.map(o -> "customer").orElse(null);
+        if (ready) {
+            return Sql.on(db, sql, role, owner.orElse(null), kind, title, body, Sql.jsonb(Map.of("template", template, "brand", brand)), CHANNEL_ALIMTALK, phone)
+                    .query(Long.class).single();
+        }
+        return Sql.on(db, sql, role, owner.orElse(null), kind, "", title + "\n" + body, Sql.jsonb(Map.of()), CHANNEL_SMS, phone).query(Long.class).single();
     }
 
     /** {@code HMAC-SHA256(apiSecret, date + salt)} as lowercase hex. */

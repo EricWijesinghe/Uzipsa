@@ -30,7 +30,7 @@ class DomainsStartupTest {
         try (Connection c = Db.connect(Db.target(t.url(), SETTINGS))) {
             Config plain = cfg("https://shop.example.com");
             assertEquals(plain.allowedOrigins(), Domains.withFormerOrigins(plain, c).allowedOrigins(), "no row, no former domains");
-            t.db().sql("INSERT INTO settings (key, value) VALUES ('domains', CAST(? AS jsonb))")
+            t.db().sql("INSERT INTO settings (key, value) VALUES ('domains', CAST(? AS jsonb)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value")
                     .param("{\"current\":\"shop.example.com\",\"aliases\":[{\"host\":\"old.example.com\",\"since\":\"2026-01-01T00:00:00Z\"},"
                             + "{\"host\":\"older.example.com\",\"since\":\"2026-01-01T00:00:00Z\"}]}")
                     .update();

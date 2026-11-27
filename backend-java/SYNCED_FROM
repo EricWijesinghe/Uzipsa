@@ -213,3 +213,28 @@ DEV_MODE=1. Unit + DB tests green (api 270, 1 skipped; domain). Contract suite: 
 reference (374 cases, new ConsoleParityTest: reads, errors and repeatable writes of every route above, no diffs; ParityTest
 now without differences) and green against Rust alone. Ported Rust integration tests: AdminContentTest, AuditTest,
 IntegrationsStructuredTest, NotifyTemplatesTest, PrivacyRequestsTest, SettingsRegistryTest, SetupConsoleTest, SetupLockTest.
+Phase 6, slice j6b (console: ops, host jobs, domains, app links, marketing, analytics, acquisition, client errors, demo,
+member approval, service groups admin): G:/Uzipsa-2fa backend/ at 10332940 (master: V1 consult-first, Toss only) plus the
+staged 2FA removal whose `git diff --cached -- backend` has SHA-256
+fa94b6b8a93781eee105985057068626835f868183e92a9b6aa56ab9bfcde391 (unchanged from start to end of this work). Files: ops.rs
+(status page, count_5xx, flow figures; no PortOne, no test channel, no cash receipts), ops_alerts.rs (rules, prefs, the
+job), routes/ops.rs, host_jobs.rs + routes/host_jobs.rs (job file contract, status/out files, key copy), domains.rs
+(startup write half, list, retire, checklist; no PortOne webhook item), app_links.rs (admin get/put/verify),
+marketing.rs (campaigns, preview, test, the job: campaigns, nudges, day-before reminders, advertising notices),
+analytics.rs, acquisition.rs (table), client_errors.rs (ingest, list), routes/demo_admin.rs + demo/ (load, clear, the
+`api demo` CLI) + seed.rs, routes/member_approval.rs, routes/service_groups.rs (admin list and edit), i18n.rs (V1 labels),
+sms_outbox.rs (AlimTalk enqueue), settings_registry.rs (only the ops and marketing keys these jobs read). Keys (MKK1),
+owner routes and staff SMS are unchanged since 762b53a4 in that tree and stay as ported in phases 4 and 8.
+Runs (Rust: debug build of that tree; Java: this tree; one database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY):
+- api + domain unit and DB tests green, including the ports of the ops.rs, ops_alerts.rs, host_jobs.rs, domains.rs,
+  app_links.rs, marketing.rs, client_errors.rs, analytics.rs unit tests, tests/ops_alerts.rs, tests/marketing_db.rs (job
+  passes), tests/demo.rs and tests/member_approval_migration.rs.
+- Contract suite: new OpsContractTest (tests/ops.rs), HostJobsContractTest (tests/host_jobs.rs, job files compared byte for
+  byte), DomainsContractTest (tests/domains.rs over HTTP), AppLinksContractTest (tests/app_links.rs), MarketingContractTest
+  (the HTTP cases of tests/marketing_db.rs), ServiceGroupsAdminContractTest (tests/service_groups.rs console cases),
+  ConsoleMiscContractTest (demo cases of tests/catalog_gaps.rs, tests/public_limits.rs, member approval): green against
+  Rust and against Java. OpsConsoleParityTest (313 cases over every j6b route, guards and refusals, plus the status page)
+  shows no diffs on a fresh database, on a Rust `demo load` database and on a Java `demo load` database. The earlier
+  suites stay green on Java; ParityTest and ConfigContractTest now differ on GET /v1/config (V1 `booking`),
+  /v1/receipt-options and seller-info `uses_portone`, which are Rust changes after 762b53a4 owned by other slices.
+- `api demo load` / `demo clear`: each binary clears the other's load, and both print the same bytes.

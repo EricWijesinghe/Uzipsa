@@ -10,6 +10,8 @@
 //   CONTRACT_DATA_KEY       the servers\' DATA_KEY as hex (the booking suites seal dev cards; the uploads suite signs a file link)
 //   CONTRACT_UPLOAD_DIR     optional, the servers' UPLOAD_DIR when readable here (compares stored and served files)
 //   CONTRACT_PARITY_DUMP    optional path prefix: PartnerParityTest writes both transcripts there (<prefix>.reference.txt, .under-test.txt)
+//   CONTRACT_HOST_JOBS_DIR  the server's HOST_JOBS_DIR (the host-jobs suite reads and empties its inbox, status, out)
+//   CONTRACT_ANDROID_CERT / CONTRACT_APPLE_TEAM  the server's ANDROID_CERT_SHA256 and APPLE_TEAM_ID (app-links suite)
 dependencies {
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.junit.jupiter)
@@ -22,7 +24,9 @@ dependencies {
 tasks.test {
     val base = System.getenv("CONTRACT_BASE_URL")
     onlyIf("CONTRACT_BASE_URL is set") { !base.isNullOrBlank() }
-    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN", "CONTRACT_DATABASE_URL", "CONTRACT_JWT_SECRET", "CONTRACT_DATA_KEY", "CONTRACT_UPLOAD_DIR", "CONTRACT_PARITY_DUMP").forEach { k ->
+    listOf("CONTRACT_BASE_URL", "CONTRACT_REFERENCE_URL", "CONTRACT_ALLOWED_ORIGIN", "CONTRACT_ADMIN_TOKEN", "CONTRACT_DATABASE_URL", "CONTRACT_JWT_SECRET",
+        "CONTRACT_DATA_KEY", "CONTRACT_UPLOAD_DIR", "CONTRACT_PARITY_DUMP", "CONTRACT_HOST_JOBS_DIR", "CONTRACT_ANDROID_CERT", "CONTRACT_APPLE_TEAM",
+        "CONTRACT_INGEST_BUDGET").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
     // The former-domain cases send their own Host header, which the JDK client refuses by default.

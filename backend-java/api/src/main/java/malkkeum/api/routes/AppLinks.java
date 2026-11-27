@@ -7,14 +7,28 @@ import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
+import malkkeum.api.core.Ops;
+import malkkeum.api.core.RustStr;
+import malkkeum.api.core.Body;
+import malkkeum.api.core.Sql;
+import malkkeum.api.security.Auth;
+import malkkeum.api.security.Guard;
+import malkkeum.api.security.Owner;
+import malkkeum.api.security.StepUp;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Android App Links and Apple Universal Links for the Naver login callback. No values = a bare 404, so the link is
- * not verified. Saved console values (settings `app_links`) replace the env values as a set. rust: app_links.rs (public part).
+ * not verified. Saved console values (settings `app_links`) replace the env values as a set. The owner console reads, saves and dry-runs the values. rust: app_links.rs.
  */
 @RestController
 public class AppLinks {
@@ -27,12 +41,22 @@ public class AppLinks {
     /** Link values: certificate fingerprints, Apple team id, app ids (empty = built-in). */
     record Links(List<String> androidCertSha256, Optional<String> appleTeamId, List<String> androidPackages, List<String> iosBundleIds) {}
 
+    /** Customer, partner, and a spare for a renamed or second app. */
+    private static final int MAX_APP_IDS = 4;
+    /** Debug, upload, Play app signing and one rotation spare fit comfortably. */
+    private static final int MAX_CERTS = 8;
+    private static final int MAX_APP_ID_LEN = 150;
+
     private final JdbcClient db;
     private final Config cfg;
+    private final Guard guard;
+    private final Owner owner;
 
-    public AppLinks(JdbcClient db, Config cfg) {
+    public AppLinks(JdbcClient db, Config cfg, Guard guard, Owner owner) {
         this.db = db;
         this.cfg = cfg;
+        this.guard = guard;
+        this.owner = owner;
     }
 
     /** Saved values when the owner has saved any, otherwise the env values. A row that does not decode is a 500. */
@@ -87,5 +111,126 @@ public class AppLinks {
         Links links = current();
         if (links.appleTeamId().isEmpty()) return ResponseEntity.status(404).build();
         return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds())));
+    }
+
+    // ------------------------------------------------------------------ owner console
+
+    /** The admin API body: every field serde-default. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record LinksInput(List<String> androidCertSha256, String appleTeamId, List<String> androidPackages, List<String> iosBundleIds) {}
+
+    private static List<String> orEmpty(List<String> l) { return l == null ? List.of() : l; }
+
+    /** A refused value, with the error code for the 400. */
+    static final class Refused extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        Refused(String code) { super(code, null, false, false); }
+    }
+
+    /** Checks and normalises owner input with the env rules: SHA-256 fingerprints and 10-character Team IDs. rust: app_links.rs::clean. */
+    static Links clean(LinksInput in) throws Refused {
+        List<String> certsIn = orEmpty(in.androidCertSha256());
+        if (certsIn.size() > MAX_CERTS) throw new Refused("app_link_too_many_certs");
+        List<String> certs;
+        try {
+            certs = new ArrayList<>(Config.certFingerprints("ANDROID_CERT_SHA256", certsIn.stream().map(RustStr::trim).toList()));
+        } catch (Config.ConfigError e) {
+            throw new Refused("app_link_fingerprint");
+        }
+        java.util.Collections.sort(certs);
+        List<String> deduped = new ArrayList<>();
+        for (String c : certs) if (deduped.isEmpty() || !deduped.get(deduped.size() - 1).equals(c)) deduped.add(c);
+        Optional<String> team = Optional.ofNullable(in.appleTeamId()).map(RustStr::trim).filter(t -> !t.isEmpty());
+        Optional<String> teamId;
+        try {
+            teamId = Config.teamId(team);
+        } catch (Config.ConfigError e) {
+            throw new Refused("app_link_team_id");
+        }
+        return new Links(List.copyOf(deduped), teamId, cleanIds(orEmpty(in.androidPackages()), false), cleanIds(orEmpty(in.iosBundleIds()), true));
+    }
+
+    /** Trimmed, deduplicated in order, at most four. */
+    private static List<String> cleanIds(List<String> input, boolean ios) throws Refused {
+        if (input.size() > MAX_APP_IDS) throw new Refused("app_link_too_many_ids");
+        List<String> out = new ArrayList<>();
+        for (String raw : input) {
+            String id = RustStr.trim(raw);
+            if (!validAppId(id, ios)) throw new Refused("app_link_app_id");
+            if (!out.contains(id)) out.add(id);
+        }
+        return List.copyOf(out);
+    }
+
+    /** Dot-separated segments that start with a letter; Android takes `_`, iOS `-`. At least two segments, 150 bytes at most. */
+    static boolean validAppId(String id, boolean ios) {
+        if (id.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_APP_ID_LEN) return false;
+        String[] segs = id.split("\\.", -1);
+        if (segs.length < 2) return false;
+        for (String s : segs) {
+            if (s.isEmpty() || !asciiAlpha(s.charAt(0))) return false;
+            for (char c : s.toCharArray()) {
+                if (!(asciiAlpha(c) || (c >= '0' && c <= '9') || (c == '_' && !ios) || (ios && c == '-'))) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean asciiAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+    /** What the two well-known files would contain, so the console can show it before the owner saves. */
+    static Map<String, Object> preview(Links links, String source) {
+        return Json.obj("android_cert_sha256", links.androidCertSha256(), "apple_team_id", links.appleTeamId().orElse(null),
+                "android_packages", links.androidPackages(), "ios_bundle_ids", links.iosBundleIds(), "source", source,
+                "assetlinks", links.androidCertSha256().isEmpty() ? null : assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages())),
+                "aasa", links.appleTeamId().map(t -> (Object) aasaDocument(t, idsOrDefault(links.iosBundleIds()))).orElse(null));
+    }
+
+    /** The stored row, the audit payload: serde's Links. */
+    private static Map<String, Object> linksJson(Links l) {
+        return Json.obj("android_cert_sha256", l.androidCertSha256(), "apple_team_id", l.appleTeamId().orElse(null),
+                "android_packages", l.androidPackages(), "ios_bundle_ids", l.iosBundleIds());
+    }
+
+    private String source() { return Json.setting(db, SETTINGS_KEY) == null ? "environment" : "database"; }
+
+    private static Links input(HttpServletRequest req) {
+        Body.Parsed p = Body.struct(req, LinksInput.class);
+        LinksInput in = Body.bind(p.node(), LinksInput.class);
+        p.end();
+        try {
+            return clean(in);
+        } catch (Refused e) {
+            throw ApiError.badRequest(e.getMessage());
+        }
+    }
+
+    // rust: app_links.rs::get_links
+    @GetMapping("/v1/admin/app-links")
+    public ResponseEntity<byte[]> getLinks(HttpServletRequest req) {
+        guard.staff(req);
+        Links links = current();
+        return Http.json(200, preview(links, source()));
+    }
+
+    /** Owner step-up: the package ids decide which app receives the Naver login callback. Validated before the gate. */
+    @PutMapping("/v1/admin/app-links")
+    public ResponseEntity<byte[]> putLinks(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        Links links = input(req);
+        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()",
+                SETTINGS_KEY, Sql.jsonb(linksJson(links))).update();
+        Ops.audit(db, "staff", a.id(), "app_links.update", "app_links", linksJson(links));
+        owner.notify(a.id(), "owner.notice", "앱 링크 설정을 바꿨어요");
+        return Http.json(200, preview(links, "database"));
+    }
+
+    /** Dry run of the save: checks the values and shows the two files that would be served. Saves nothing. */
+    @PostMapping("/v1/admin/app-links/verify")
+    public ResponseEntity<byte[]> verifyLinks(HttpServletRequest req) {
+        guard.admin(req);
+        return Http.json(200, preview(input(req), "unsaved"));
     }
 }
