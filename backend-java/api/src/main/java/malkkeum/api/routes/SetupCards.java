@@ -142,12 +142,6 @@ public class SetupCards {
         if (!u.by().equals(a.id()) || !owner.isOwner(a.id())) throw ApiError.forbidden();
     }
 
-    /** rust: payout_sync.rs::toss_transfers_open — Toss transfers still open at Toss (their sync needs the keys). */
-    private boolean tossTransfersOpen() {
-        return Boolean.TRUE.equals(db.sql("SELECT EXISTS (SELECT 1 FROM payouts WHERE provider = 'toss' AND (state = 'sent' OR (state = 'requested' AND failure_reason IS NOT NULL)))")
-                .query(Boolean.class).single());
-    }
-
     @PutMapping("/v1/admin/setup/{section}")
     @SuppressWarnings("unchecked")
     public ResponseEntity<byte[]> putSection(HttpServletRequest req, @PathVariable("section") String code) {
@@ -172,7 +166,7 @@ public class SetupCards {
             throw ApiError.badRequest(e.getMessage());
         }
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
-        if (sec == Section.PAYOUT && !isToss(merged) && tossTransfersOpen()) throw ApiError.conflict("payout_in_transfer");
+        if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");
         if (!Integrations.saveSection(db, cfg.dataKey(), sec, merged, a.id())) throw ApiError.conflict("card_locked");
         providers.reload();
@@ -191,7 +185,7 @@ public class SetupCards {
         if (lock instanceof LockState.Locked) throw ApiError.conflict("card_locked");
         if (lock instanceof LockState.Unsaved) return Http.json(200, card(sec, null));
         requireUnlocker(a, lock);
-        if (sec == Section.PAYOUT && tossTransfersOpen()) throw ApiError.conflict("payout_in_transfer");
+        if (sec == Section.PAYOUT && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         // The payment card can be cleared, but its keys still serve the rows on it.
         if (sec == Section.TOSS_PAYMENTS) {
             String why = gatewayInUse(Integrations.TOSS, new String[] {Integrations.TOSS, TOSS_BILLING});

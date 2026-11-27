@@ -67,8 +67,6 @@ public class OpsAlerts {
     private static final int[] VAT_MONTHS = {1, 4, 7, 10};
     private static final int VAT_DAY = 25;
     /** rust: payout_sync.rs ALERT_AFTER_HOURS, UNCONFIRMED_AFTER_MINS. */
-    private static final int PAYOUT_ALERT_AFTER_HOURS = 24;
-    private static final int PAYOUT_UNCONFIRMED_AFTER_MINS = 30;
 
     private final JdbcClient db;
     private final Config cfg;
@@ -274,15 +272,8 @@ public class OpsAlerts {
 
     /** Payout alerts; stuck and failed are not owner-toggleable. rust: payout_sync.rs::{alert_counts, unconfirmed_count}. */
     static List<Finding> payoutFindings(JdbcClient db) {
-        long[] counts = Sql.on(db, """
-                SELECT
-                  count(*) FILTER (WHERE (state = 'sent' OR (state = 'requested' AND failure_reason IS NOT NULL))
-                                     AND updated_at < now() - make_interval(hours => $1)),
-                  count(*) FILTER (WHERE state = 'failed' AND updated_at > now() - make_interval(hours => $1))
-                FROM payouts WHERE provider = 'toss'""", PAYOUT_ALERT_AFTER_HOURS).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
-        long unconfirmed = Sql.on(db, """
-                SELECT count(*) FROM payouts WHERE provider = 'toss' AND state = 'requested' AND failure_reason IS NOT NULL
-                           AND updated_at < now() - make_interval(mins => $1)""", PAYOUT_UNCONFIRMED_AFTER_MINS).query(Long.class).single();
+        long[] counts = malkkeum.api.jobs.PayoutSync.alertCounts(db);
+        long unconfirmed = malkkeum.api.jobs.PayoutSync.unconfirmedCount(db);
         List<Finding> out = new ArrayList<>();
         if (counts[0] > 0) {
             out.add(new Finding("payout_stuck", "정산 송금이 24시간 넘게 끝나지 않았어요",

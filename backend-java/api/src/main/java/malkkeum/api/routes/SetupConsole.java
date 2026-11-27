@@ -251,7 +251,7 @@ public class SetupConsole {
         Body.Parsed p = Body.struct(req, SwitchInput.class);
         SwitchInput i = Body.bind(p.node(), SwitchInput.class);
         p.end();
-        boolean tossMode = providers.integ().payoutMode().filter("toss"::equals).isPresent();
+        boolean tossMode = providers.integ().payout().map(malkkeum.api.integrations.Integrations.PayoutSettings::mode).filter("toss"::equals).isPresent();
         if (!i.on() && tossMode && !Integrations.tossEnvEnabled()) throw ApiError.conflict("payout_in_toss_mode");
         Map<String, Object> value = Json.obj("on", i.on(), "by", a.id().toString(), "at", SetupCards.rfc3339(Instant.now()));
         save(Integrations.TOSS_SWITCH_KEY, value);

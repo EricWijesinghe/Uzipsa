@@ -69,7 +69,7 @@ class CheckoutsDevAppTest {
     }
 
     private static long notices(UUID user, String kind) {
-        return app.count("SELECT count(*) FROM notification_outbox WHERE owner_role = 'customer' AND owner_id = $1 AND kind = $2", user, kind);
+        return app.count("SELECT count(*) FROM notifications WHERE owner_role = 'customer' AND owner_id = $1 AND kind = $2", user, kind);
     }
 
     private static long queued(UUID checkout) { return app.count("SELECT count(*) FROM refund_queue WHERE checkout_id = $1", checkout); }

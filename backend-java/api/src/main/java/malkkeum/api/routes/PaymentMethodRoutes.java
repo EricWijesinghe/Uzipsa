@@ -14,8 +14,8 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Query;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Integrations;
-import malkkeum.api.integrations.Payments;
 import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.privacy.BillingKeys;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Crypto;
@@ -44,17 +44,15 @@ public class PaymentMethodRoutes {
     private final TransactionTemplate tx;
     private final Guard guard;
     private final Providers providers;
-    private final Payments payments;
     private final BillingKeys billingKeys;
     private final Config cfg;
 
-    public PaymentMethodRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Providers providers, Payments payments, BillingKeys billingKeys,
+    public PaymentMethodRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Providers providers, BillingKeys billingKeys,
             Config cfg) {
         this.db = db;
         this.tx = tx;
         this.guard = guard;
         this.providers = providers;
-        this.payments = payments;
         this.billingKeys = billingKeys;
         this.cfg = cfg;
     }
@@ -104,7 +102,7 @@ public class PaymentMethodRoutes {
             throw ApiError.badRequest("invalid_payment_method");
         }
         String gw = providers.integ().billingGateway();
-        if (gw == null && providers.dev()) gw = Payments.TOSS;
+        if (gw == null && providers.dev()) gw = Integrations.TOSS;
         if (gw == null) throw ApiError.unavailable("provider_not_configured");
         String gateway = gw;
         Map<String, Object> row = tx.execute(s -> {
@@ -114,8 +112,8 @@ public class PaymentMethodRoutes {
                     a.id()).query(UUID.class).optional().orElseThrow(() -> ApiError.badRequest("billing_issue_expired"));
             String key;
             try {
-                key = payments.issueBillingKey(gateway, r.authKey(), issue.toString());
-            } catch (Payments.ProviderError e) {
+                key = providers.issueBillingKey(gateway, r.authKey(), issue.toString());
+            } catch (ProviderError e) {
                 throw ApiError.paymentFailed(e.getMessage());
             }
             Sql.on(db, "UPDATE billing_issues SET consumed_at = now() WHERE id = $1", issue).update();

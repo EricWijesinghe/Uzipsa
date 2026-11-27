@@ -8,11 +8,9 @@ import malkkeum.api.core.Body;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
-import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
-import malkkeum.api.security.Crypto;
 import malkkeum.api.security.Guard;
 import malkkeum.domain.Req;
 import malkkeum.domain.Won;
@@ -46,7 +44,10 @@ public class TipsRoutes {
     private final Config cfg;
     private final Guard guard;
 
-    public TipsRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard) {
+    private final BookingMoney money;
+
+    public TipsRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, BookingMoney money) {
+        this.money = money;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -77,34 +78,11 @@ public class TipsRoutes {
             Optional<Long> existing = Sql.on(db, "SELECT amount FROM booking_tips WHERE booking_id = $1", id).query(Long.class).optional();
             Tip.checkTipAllowed(completed, existing.map(Won::new).orElse(null));
             Tip.TipSplit split = Tip.splitTip(amount);
-            String txId = charge(a.id(), method, id, amount, "tip");
+            String txId = money.charge(db, a.id(), method, id, amount.value(), "tip").paymentId();
             Sql.on(db, "INSERT INTO booking_tips (booking_id, user_id, pro_id, amount, payment_key) VALUES ($1, $2, $3, $4, $5)",
                     id, a.id(), pro, split.partner().value(), txId).update();
             Sql.on(db, "UPDATE settlements SET tip = tip + $2, net = net + $2 WHERE booking_id = $1", id, split.partner().value()).update();
         });
         return Http.json(200, Json.obj("ok", true, "amount", amount.value()));
-    }
-
-    /**
-     * Charges a saved card and records the payment, inside the caller's transaction. Returns our payment id (the Toss
-     * orderId). rust: bookings.rs::{saved_card, charge} + providers.rs::charge_billing.
-     */
-    // shortcut: dev mode's fake charge only; a live Toss billing charge (and its lookup and refund on an unclear answer)
-    // comes with the saved-card billing slice, so a live server answers 503 here until then.
-    String charge(UUID user, UUID method, UUID booking, Won amount, String kind) {
-        record Card(String sealedKey, String gateway) {}
-        Card card = Sql.on(db, "SELECT billing_key, gateway, customer_key FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", method, user)
-                .query((rs, n) -> new Card(rs.getString(1), rs.getString(2))).optional()
-                .orElseThrow(() -> ApiError.badRequest("payment_method_required"));
-        // A card saved on a gateway this edition no longer runs (PortOne) cannot be charged: declined, so the customer adds it again.
-        if (!TOSS.equals(card.gateway())) throw ApiError.paymentFailed("saved_card_gateway_retired");
-        String idem = booking + ":" + kind;
-        String pid = kind + "-" + RequestId.uuidV7().toString().replace("-", "");
-        Optional<String> billingKey = Crypto.openBillingKey(cfg.dataKey(), card.sealedKey());
-        if (billingKey.isEmpty()) throw ApiError.paymentFailed("billing_key_unreadable");
-        if (!cfg.devMode()) throw ApiError.unavailable("provider_not_configured");
-        if (billingKey.get().equals(FAKE_DECLINE_KEY)) throw ApiError.paymentFailed("card_declined");
-        BookingCore.recordPayment(db, booking, amount.value(), kind, TOSS_BILLING, pid, idem);
-        return pid;
     }
 }

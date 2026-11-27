@@ -17,8 +17,8 @@ import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
-import malkkeum.api.integrations.Payments.ProviderError;
+import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.security.Crypto;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -74,12 +74,12 @@ class BillingKeysDbTest {
     @Test
     void chargeOpensTheStoredKeyBeforeTheGatewayCheck() {
         UUID user = UUID.randomUUID();
-        String declined = Crypto.sealBillingKey(MoneyDb.DATA_KEY, Payments.FAKE_DECLINE_KEY).sealed();
-        ProviderError e = assertThrows(ProviderError.class, () -> dev.payments.chargeBilling(new Payments.SavedCard("tosspayments", declined, null), 1000, "pid-decline", "order", user));
+        String declined = Crypto.sealBillingKey(MoneyDb.DATA_KEY, Providers.FAKE_DECLINE_KEY).sealed();
+        ProviderError e = assertThrows(ProviderError.class, () -> dev.payments.chargeBilling(new Providers.SavedCard("tosspayments", declined, null), 1000, "pid-decline", "order", user));
         assertEquals(List.of(ProviderError.Kind.DECLINED, "card_declined"), List.of(e.kind(), e.detail()));
         String ok = Crypto.sealBillingKey(MoneyDb.DATA_KEY, "bk_live_ok").sealed();
-        assertTrue(dev.payments.chargeBilling(new Payments.SavedCard("tosspayments", ok, null), 1000, "pid-ok", "order", user).startsWith("tx_"));
-        e = assertThrows(ProviderError.class, () -> dev.payments.chargeBilling(new Payments.SavedCard("tosspayments", "bk_plaintext", null), 1000, "pid-plain", "order", user));
+        assertTrue(dev.payments.chargeBilling(new Providers.SavedCard("tosspayments", ok, null), 1000, "pid-ok", "order", user).startsWith("tx_"));
+        e = assertThrows(ProviderError.class, () -> dev.payments.chargeBilling(new Providers.SavedCard("tosspayments", "bk_plaintext", null), 1000, "pid-plain", "order", user));
         assertEquals("billing_key_unreadable", e.detail());
     }
 
@@ -121,7 +121,7 @@ class BillingKeysDbTest {
         return c.card();
     }
 
-    private BillingKeys prodKeys() { return new BillingKeys(prod.db, prod.cfg, prod.providers, prod.payments); }
+    private BillingKeys prodKeys() { return new BillingKeys(prod.db, prod.cfg, prod.providers); }
 
     @Test
     void deletingASavedCardRevokesItsBillingKeyAtTheGateway() {
@@ -148,6 +148,6 @@ class BillingKeysDbTest {
         assertEquals("billing_key_delete_failed", e.code());
         prodKeys().revoke(card, "portone", stored(card).get(0));
         assertTrue(SEEN.isEmpty(), "nothing is sent for a card on a retired gateway");
-        new BillingKeys(dev.db, dev.cfg, dev.providers, dev.payments).revoke(card, "tosspayments", "anything");
+        new BillingKeys(dev.db, dev.cfg, dev.providers).revoke(card, "tosspayments", "anything");
     }
 }

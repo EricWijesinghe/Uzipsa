@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import malkkeum.api.core.SerdeJson;
-import malkkeum.api.integrations.Payments.ProviderError;
+import malkkeum.api.integrations.ProviderError;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +56,7 @@ class TossBillingTest {
     /** Integrations with only the given Toss card saved. */
     static Integrations withToss(Integrations.TossPayments card) {
         return new Integrations(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                Optional.ofNullable(card), Optional.empty(), false, Optional.empty(), Optional.empty(), Optional.empty(), false);
+                Optional.ofNullable(card), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false);
     }
 
     @Test
@@ -199,12 +199,12 @@ class TossBillingTest {
 
     @Test
     void devGatewayPaysCheckoutIdsAndKeepsFakes() {
-        assertEquals("PAID", Payments.devPayment(java.util.UUID.randomUUID().toString(), 52_000).orElseThrow().status());
-        assertEquals("PAID", Payments.devPayment("dev:paid", 1).orElseThrow().status());
-        assertEquals("VIRTUAL_ACCOUNT_ISSUED", Payments.devPayment("dev:va", 1).orElseThrow().status());
-        assertEquals("PAID", Payments.devPayment("dev:kakaopay", 1).orElseThrow().status());
-        assertEquals(Optional.of("kakaopay"), Payments.devMethod("dev:kakaopay"));
-        assertEquals(Optional.empty(), Payments.devMethod("dev:nope"));
-        assertTrue(Payments.devPayment("random-string", 1).isEmpty());
+        assertEquals("PAID", malkkeum.api.integrations.DevPg.devPayment(java.util.UUID.randomUUID().toString(), 52_000).orElseThrow().status());
+        assertEquals("PAID", malkkeum.api.integrations.DevPg.devPayment("dev:paid", 1).orElseThrow().status());
+        assertEquals("VIRTUAL_ACCOUNT_ISSUED", malkkeum.api.integrations.DevPg.devPayment("dev:va", 1).orElseThrow().status());
+        assertEquals("PAID", malkkeum.api.integrations.DevPg.devPayment("dev:kakaopay", 1).orElseThrow().status());
+        assertEquals(Optional.of("kakaopay"), malkkeum.api.integrations.DevPg.devMethod("dev:kakaopay"));
+        assertEquals(Optional.empty(), malkkeum.api.integrations.DevPg.devMethod("dev:nope"));
+        assertTrue(malkkeum.api.integrations.DevPg.devPayment("random-string", 1).isEmpty());
     }
 }

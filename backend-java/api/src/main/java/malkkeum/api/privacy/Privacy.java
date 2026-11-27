@@ -45,7 +45,10 @@ public class Privacy {
     private final SocialUnlink unlink;
     private final WaitlistOffers waitlist;
 
-    public Privacy(JdbcClient db, TransactionTemplate tx, Config cfg, SocialUnlink unlink, WaitlistOffers waitlist) {
+    private final BillingKeys billingKeys;
+
+    public Privacy(JdbcClient db, TransactionTemplate tx, Config cfg, SocialUnlink unlink, WaitlistOffers waitlist, BillingKeys billingKeys) {
+        this.billingKeys = billingKeys;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -145,21 +148,8 @@ public class Privacy {
                       'chat_replies', (SELECT COALESCE(jsonb_agg(jsonb_build_object('thread_id', m.thread_id, 'sender', m.sender, 'kind', m.kind, 'body', m.body, 'created_at', m.created_at) ORDER BY m.created_at), '[]'::jsonb) FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id WHERE t.audience = 'customer' AND t.user_id = $1 AND m.sender <> 'customer')
                     )""";
 
-    /**
-     * Revokes one saved card's key at its gateway; fails closed. Dev mode saves no gateway keys; a retired gateway's key is
-     * erased locally.
-     */
-    // shortcut: the Toss billing-key delete call belongs to the billing slice; until it lands a live Toss key refuses the
-    // deletion (billing_key_delete_failed, as Rust does when the gateway's secret is missing), so a card is never erased while billable.
-    public void revokeBillingKey(UUID method, String gateway, String stored) {
-        if (cfg.devMode()) return;
-        if (!gateway.equals("tosspayments")) {
-            LOG.warn("billing key on a retired gateway: erased locally, delete it in the gateway console payment_method={} gateway={}", method, gateway);
-            return;
-        }
-        LOG.warn("billing key cannot be deleted from this build payment_method={} gateway={}", method, gateway);
-        throw ApiError.unavailable("billing_key_delete_failed");
-    }
+    /** Revokes one saved card's key at its gateway; fails closed. rust: privacy.rs::revoke_billing_key. */
+    public void revokeBillingKey(UUID method, String gateway, String stored) { billingKeys.revoke(method, gateway, stored); }
 
     /**
      * Account deletion: anonymises the user row and removes contact data, sign-in identities, addresses, devices,

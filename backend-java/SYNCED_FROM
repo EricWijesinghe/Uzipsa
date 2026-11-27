@@ -315,3 +315,32 @@ Runs (Rust: debug build of the G:/Uzipsa-2fa tree above; Java: this tree):
   dashboard cases of tests/finance.rs skip until GET /v1/admin/dashboard is ported (slice j6a). Whole suite: 332 cases,
   only two ParityTest diffs, both outside this slice and from Rust commits newer than phase 3: GET /v1/config (the V1
   `booking` block, slice j5a) and seller-info?field=uses_portone (404 on this Rust tree).
+Phase 7 integration (j7a, j7b, j7c on port, linear): reference G:/Uzipsa backend/ at
+103329404834525de2da2248461c69489ec30410 (master); staff gates as in the G:/Uzipsa-2fa no-2FA working tree. Pieces ported
+twice kept once: TossPayments (j7a's client, plus j7b's billing key issue and delete; Integrations.TossPayments keeps j7b's
+billing key pair as Rust's Option<(client, secret)>), Providers (j7a; j7b's Payments folded into it: issue/delete billing
+key, retired_gateway, Gateway::parse, SavedCard.billing_provider; j7c's second withTossApi/tossBase/observe removed),
+ProviderError and TossWebhook (j7a; j7c's toApi callers use api), Refunds (j7a, with dev refund failures; j7b's RefundQueue
+removed, flag_retired_gateway moved into Refunds), PointsRoutes (j7b, all of points.rs; j7a's points.Points and phase 5's
+PointsLedger removed), GrowthRoutes.rewardOnPaidCompletion (j7a's GrowthRewards removed), Quality.checkOfferGate and
+ProSchedule (j7a's QualityGate and Schedule removed; SubscriptionEngine's clash uses ProSchedule), ChatRoutes.postSystem
+(j7a's ChatSystem removed), realtime Notify (j7a's and j7b's static outbox stand-ins removed; payment, subscription and
+payout notices go through the hub, inbox and push), BookingRow and BookingCore (phase 5's, with j7a's payment-request
+steps; j7b's subscription booking shape uses phase 5's BookingBody, prepare, insert_paid and Util.lockAndCountSlot),
+TaxInvoiceRoutes (j7c; j7a's TaxInvoices and phase 5's BookingMoney.cancelForRefundedPayment removed, one Actor type),
+PayoutRoutes.detachBooking (j7c; phase 5's PayoutDetach removed), PayoutSync.tossTransfersOpen/alertCounts/unconfirmedCount
+(j7c; the setup cards and ops_alerts call them), GET /v1/admin/settlements and POST .../hold (j6a's AdminContentRoutes,
+where Rust has them; j7c's copies removed), POST /v1/webhooks/toss (j7c's PayoutWebhookRoutes; j7a's copy and its
+PayoutKick removed), Integrations.payoutSecurityKey (removed; the key comes from the snapshot as in Rust). Phase 5's
+BookingMoney now does Rust's charge, confirm_charge, refund_locked (Toss refund_checked, PortOne flagged for staff) and
+refund_or_alert through Providers and Refunds instead of the dev-only stand-ins; BookingPayRoutes, Consult and TipsRoutes
+charge through it, and Privacy revokes saved cards through BillingKeys. The reconciler runs from the Scheduler. Duplicate
+test helpers renamed: j7b's TossPaymentsTest -> TossBillingTest, MoneyParityTest -> SubscriptionParityTest; j7c's
+MoneyApp -> PayoutApp, MoneySuite -> PayoutSuite, MoneyParityTest -> PayoutParityTest. Inbox notices are counted in
+notifications, as the Rust tests count them.
+Runs (Java: this tree, -PrustBackend=G:/Uzipsa/backend; Rust: debug build of the G:/Uzipsa-2fa tree at 10332940 with its
+staged no-2FA change): build + api, domain unit and DB tests green (670 tests, 2 skipped; TEST_DATABASE_URL on :5434),
+RouteTableTest (generated from the packaged spec) green. Contract on one fresh database, DEV_MODE=1, Java under test with
+Rust as reference: MoneyParityTest 10/10, SubscriptionParityTest 4/4, PayoutParityTest 4/4, MoneyRoutesContractTest 11/11,
+SubscriptionsContractTest 13/13, PayoutsContractTest 9/9, TaxInvoicesContractTest 6/6, FinanceContractTest 8 + 2 skipped
+(GET /v1/admin/dashboard not ported).

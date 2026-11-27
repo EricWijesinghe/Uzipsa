@@ -24,8 +24,8 @@ import org.springframework.stereotype.Component;
  * derived from {@code key_bundle_checks.verified_at}. rust: renewals.rs, plus ops_alerts.rs::{load_prefs, business_phone}
  * (the alert phone only).
  */
-// shortcut: the text is queued in notification_outbox (sms_outbox::enqueue) and sent by the notify_outbox job; the
-// immediate attempt that sms_outbox::send spawns lands with the outbox job port.
+// shortcut: the text is queued in notification_outbox and sent by the text outbox job, without the immediate attempt
+// sms_outbox::send spawns (RenewalsDbTest reads the queued row); switch to SmsOutbox.send if the reminder must go at once.
 @Component
 public class Renewals {
     private static final Logger LOG = LoggerFactory.getLogger(Renewals.class);

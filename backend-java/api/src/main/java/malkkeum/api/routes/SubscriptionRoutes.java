@@ -149,7 +149,7 @@ public class SubscriptionRoutes {
     static Map<String, Object> view(JdbcClient db, UUID id) {
         SubView sub = fetch(db, id);
         List<Object> visits = Sql.on(db, "SELECT id, visit_date, start_hour, state, booking_id, charge_attempts FROM subscription_visits\n"
-                + "         WHERE subscription_id = $1 AND visit_date >= " + BookingCore.KST_TODAY + " - 7 ORDER BY visit_date LIMIT 40", id).query((rs, n) -> {
+                + "         WHERE subscription_id = $1 AND visit_date >= " + Util.KST_TODAY + " - 7 ORDER BY visit_date LIMIT 40", id).query((rs, n) -> {
                     Map<String, Object> v = new HashMap<>();
                     v.put("id", rs.getObject(1, UUID.class).toString());
                     v.put("visit_date", rs.getObject(2, LocalDate.class).toString());
@@ -228,7 +228,7 @@ public class SubscriptionRoutes {
         Cadence cadence = Cadence.fromWeeks(r.cadenceWeeks());
         java.time.DayOfWeek weekday = Subscription.weekdayFromIndex(weekdayIndex);
         LocalDate first = Subscription.firstVisit(RustTime.todayKst().plusDays(1), weekday);
-        BookingCore.BookingBody body = new BookingCore.BookingBody(r.serviceCode(), unitIndex, List.of(), r.addressId(), first, startHour);
+        BookingCore.BookingBody body = new BookingCore.BookingBody(r.serviceCode(), unitIndex == null ? null : (long) unitIndex, List.of(), r.addressId(), first, startHour, null, null, null, null);
         BookingCore.Prepared prep = BookingCore.prepare(db, user, body);
         // Quote services are priced by hand, and counts services are not offered as subscriptions.
         if (prep.service().isQuote() || prep.service().pricing() instanceof Catalog.Pricing.Counts) throw ApiError.badRequest("subscription_not_supported");
@@ -303,7 +303,7 @@ public class SubscriptionRoutes {
             Sql.on(db, "UPDATE subscription_visits SET state = 'cancelled', updated_at = now() WHERE subscription_id = $1 AND state = 'planned'", id).update();
         });
         List<Object> booked = Sql.on(db, "SELECT v.booking_id FROM subscription_visits v JOIN bookings b ON b.id = v.booking_id\n"
-                + "         WHERE v.subscription_id = $1 AND v.state = 'booked' AND b.status >= 0 AND v.visit_date >= " + BookingCore.KST_TODAY
+                + "         WHERE v.subscription_id = $1 AND v.state = 'booked' AND b.status >= 0 AND v.visit_date >= " + Util.KST_TODAY
                 + " ORDER BY v.visit_date", id).query((rs, n) -> rs.getObject(1, UUID.class)).list().stream()
                 .filter(java.util.Objects::nonNull).map(u -> (Object) u.toString()).toList();
         Ops.audit(db, "customer", a.id(), "subscription.cancel", id.toString(), Map.of());
@@ -378,8 +378,8 @@ public class SubscriptionRoutes {
         Schedule.checkDate(RustTime.todayKst(), m.visitDate());
         Schedule.checkSlot(false, hour);
         tx.executeWithoutResult(s -> {
-            long[] uc = BookingCore.lockAndCountSlot(db, m.visitDate(), hour, visit);
-            Schedule.checkCapacity(uc[0], uc[1] < 0 ? null : uc[1]);
+            Util.SlotCount uc = Util.lockAndCountSlot(db, m.visitDate(), hour, visit);
+            Schedule.checkCapacity(uc.used(), uc.capacity());
             int moved = Sql.on(db, """
                     UPDATE subscription_visits SET visit_date = $3, start_hour = $4, updated_at = now()
                              WHERE id = $1 AND state = 'planned'
@@ -401,7 +401,7 @@ public class SubscriptionRoutes {
                          FROM subscriptions s JOIN addresses ad ON ad.id = s.address_id
                          WHERE s.status <> 'cancelled'
                            AND (s.preferred_pro_id = $1 OR EXISTS (SELECT 1 FROM bookings b WHERE b.subscription_id = s.id AND b.pro_id = $1))
-                         ORDER BY next_visit_date NULLS LAST, s.id LIMIT 200""".formatted(BookingCore.KST_TODAY), a.id()).query((rs, n) -> {
+                         ORDER BY next_visit_date NULLS LAST, s.id LIMIT 200""".formatted(Util.KST_TODAY), a.id()).query((rs, n) -> {
                     Map<String, Object> m = new HashMap<>();
                     m.put("id", rs.getObject(1, UUID.class).toString());
                     m.put("service_code", rs.getString(2));
@@ -477,7 +477,7 @@ public class SubscriptionRoutes {
                     UPDATE subscriptions SET cadence_weeks = $2, weekday = $3, start_hour = $4, anchor_date = $5,
                                preferred_pro_id = COALESCE($6, preferred_pro_id), updated_at = now()
                              WHERE id = $1""", id, (short) cadence.weeks(), (short) weekdayIndex, (short) hour, anchor, e.preferredProId()).update();
-            Sql.on(db, "DELETE FROM subscription_visits WHERE subscription_id = $1 AND state = 'planned' AND visit_date > " + BookingCore.KST_TODAY + " + 1", id)
+            Sql.on(db, "DELETE FROM subscription_visits WHERE subscription_id = $1 AND state = 'planned' AND visit_date > " + Util.KST_TODAY + " + 1", id)
                     .update();
         });
         engine.planSubscription(id);

@@ -189,28 +189,6 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         return out;
     }
 
-    /**
-     * The payout card's 보안 키 when the saved payout section is valid (rust: integ.payout.security_key), read from the
-     * database each call. Signs the payout webhooks.
-     */
-    // shortcut: read per call instead of carried in the snapshot record, so the payout slice can add its own payout fields
-    // to Integrations without a collision; fold into the record when payouts are ported.
-    public static Optional<String> payoutSecurityKey(JdbcClient db, Config cfg) {
-        List<Object[]> rows = db.sql("SELECT secret, last_test::text FROM integration_settings WHERE section = 'payout'")
-                .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2)}).list();
-        if (rows.isEmpty()) return Optional.empty();
-        Map<String, Object> values = decode(cfg.dataKey(), (String) rows.get(0)[0]);
-        if (values == null || values.isEmpty()) return Optional.empty();
-        String secret = values.get("secret_key") instanceof String s ? s : "";
-        Object lastTest = rows.get(0)[1] == null ? null : SerdeJson.parse((String) rows.get(0)[1]);
-        try {
-            payoutSettings(values, tossReady(tossSwitchOn(db), lastTest, cfg.dataKey(), secret));
-        } catch (Invalid e) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(text(values, "security_key"));
-    }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> decode(byte[] key, String enc) {
         Optional<String> plain = Crypto.decrypt(key, Crypto.Aad.INTEGRATION, enc);
@@ -389,14 +367,10 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         modes.add(orInvalid(tossKey(secretKey, "sk"), "invalid_secret_key"));
         String bck = text(v, "billing_client_key");
         String bsk = text(v, "billing_secret_key");
-        boolean billing;
-        if (bck == null && bsk == null) {
-            billing = false;
-        } else if (bck != null && bsk != null) {
+        if (bck != null && bsk != null) {
             modes.add(orInvalid(tossKey(bck, "ck"), "invalid_client_key"));
             modes.add(orInvalid(tossKey(bsk, "sk"), "invalid_secret_key"));
-            billing = true;
-        } else {
+        } else if (bck != null || bsk != null) {
             throw new Invalid("missing_field");
         }
         if (modes.stream().anyMatch(m -> !m.equals(modes.get(0)))) throw new Invalid("key_mode_mismatch");

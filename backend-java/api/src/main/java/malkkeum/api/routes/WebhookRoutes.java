@@ -20,7 +20,6 @@ import malkkeum.api.integrations.TossWebhook;
 import malkkeum.api.routes.CheckoutRoutes.CheckoutRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,26 +40,18 @@ public class WebhookRoutes {
     /** The gateway's name in staff case summaries. */
     static final String TOSS_NAME = "Toss Payments";
 
-    /** Starts one payout sync pass now (rust: payout_sync::kick); repeats coalesce. Implemented by the payout job. */
-    public interface PayoutKick {
-        void kick();
-    }
-
     private final JdbcClient db;
     private final Config cfg;
     private final TransactionTemplate tx;
     private final Providers providers;
     private final CheckoutRoutes checkouts;
-    private final ObjectProvider<PayoutKick> payoutKick;
 
-    public WebhookRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Providers providers, CheckoutRoutes checkouts,
-            ObjectProvider<PayoutKick> payoutKick) {
+    public WebhookRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Providers providers, CheckoutRoutes checkouts) {
         this.db = db;
         this.cfg = cfg;
         this.tx = tx;
         this.providers = providers;
         this.checkouts = checkouts;
-        this.payoutKick = payoutKick;
     }
 
     /** How a Toss Payments webhook is let in. */
@@ -155,30 +146,6 @@ public class WebhookRoutes {
         }
     }
 
-    /** Toss payout.changed / seller.changed, signed with the payout 보안 키. A verified event only kicks the payout sync. */
-    @PostMapping("/v1/webhooks/toss")
-    public ResponseEntity<byte[]> toss(HttpServletRequest req) {
-        byte[] body = Body.bytes(req, Body.JSON_BODY_LIMIT);
-        Optional<String> key = Integrations.payoutSecurityKey(db, cfg);
-        if (key.isPresent()) {
-            boolean verified = TossWebhook.verify(key.get(), header(req, TossWebhook.TRANSMISSION_TIME_HEADER), header(req, TossWebhook.SIGNATURE_HEADER), body);
-            if (!verified) {
-                LOG.warn("toss webhook rejected: bad signature");
-                providers.observe("toss_webhook", "bad_signature");
-                throw ApiError.unauthorized();
-            }
-            providers.observe("toss_webhook", null);
-        } else if (cfg.devMode()) {
-            LOG.warn("unsigned toss webhook accepted: DEV_MODE without a payout security key");
-        } else {
-            throw ApiError.unavailable("provider_not_configured");
-        }
-        PayoutKick kick = payoutKick.getIfAvailable();
-        if (kick != null) kick.kick();
-        else LOG.info("payout webhook received; no payout sync in this build");
-        return ResponseEntity.ok().build();
-    }
-
     /** What a provider cancellation changes: null when unchanged (our own refund or a replay), else the external status. */
     static String planCancellation(long amount, long recorded, long providerCancelled) {
         if (providerCancelled < 0 || providerCancelled > amount) {
@@ -230,7 +197,7 @@ public class WebhookRoutes {
 
     private void recordExternalCancel(UUID payment, UUID booking, String kind, long cancelled, String status) {
         Sql.on(db, "UPDATE payments SET refunded_amount = $2, status = $3 WHERE id = $1", payment, cancelled, status).update();
-        if (status.equals("refunded")) TaxInvoices.cancelForRefundedPayment(db, payment, "system", null);
+        if (status.equals("refunded")) TaxInvoiceRoutes.cancelForRefundedPayment(db, payment, BookingMoney.Actor.SYSTEM);
         String key = payment + ":" + cancelled;
         Optional<UUID> opened = Sql.on(db,
                 "INSERT INTO disputes (payment_id, provider_tx_id, kind) VALUES ($1, $2, $3) ON CONFLICT (provider_tx_id) DO NOTHING RETURNING id", payment, key, kind)

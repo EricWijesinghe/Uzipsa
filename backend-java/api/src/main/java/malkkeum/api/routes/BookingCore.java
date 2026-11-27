@@ -81,6 +81,7 @@ import tools.jackson.databind.annotation.JsonNaming;
  * payment step: deposit, balance and job completion belong to the money and partner slices).
  */
 public final class BookingCore {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(BookingCore.class);
     static final int CHECKLIST_ITEMS = 4;
     static final int MAX_REPORT_PHOTOS = 20;
     static final int MAX_OVERRIDE_REASON_CHARS = 200;
@@ -231,6 +232,16 @@ public final class BookingCore {
         return number;
     }
 
+    /** Whether a counted slot has a free seat. */
+    public static boolean hasSeat(Util.SlotCount c) {
+        try {
+            Schedule.checkCapacity(c.used(), c.capacity());
+            return true;
+        } catch (malkkeum.domain.DomainError e) {
+            return false;
+        }
+    }
+
     /** The per-option counts to store: only counts services keep them. */
     public static short[] storedCounts(Catalog.Service service, BookingBody b) {
         if (!(service.pricing() instanceof Catalog.Pricing.Counts)) return null;
@@ -241,6 +252,8 @@ public final class BookingCore {
     }
 
     /** Counts read from a stored row (null means none); a value past u8 becomes 255, which pricing rejects. */
+    public static List<Integer> countsFromRow(Short[] stored) { return countsFromRow(stored == null ? null : java.util.Arrays.asList(stored)); }
+
     public static List<Integer> countsFromRow(List<Short> stored) {
         if (stored == null) return List.of();
         List<Integer> out = new ArrayList<>();
@@ -325,7 +338,7 @@ public final class BookingCore {
             Sql.on(db, "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, payout_date, state) VALUES ($1,$2,$3,$4,$5,$6,$7)",
                     pro, b.id(), p.gross().value(), p.fee().value(), p.net().value(), payoutOn, state).update();
             GrowthRoutes.rewardOnPaidCompletion(db, b.id());
-            PointsLedger.onCompleted(db, b.id());
+            PointsRoutes.onCompleted(db, b.id());
             return notify.enqueue(Recipient.user(b.userId()), "booking.completed", "청소가 끝났어요", "전후 사진을 확인하고 후기를 남겨 주세요",
                     Json.obj("booking_id", b.id().toString(), "status", 3L));
         });
@@ -423,8 +436,8 @@ public final class BookingCore {
     public static void checkDepositPro(JdbcClient db, Config cfg, UUID id) {
         Optional<UUID> pro = Sql.on(db, "SELECT pro_id FROM quotes WHERE booking_id = $1 AND state = 'selected'", id).query(UUID.class).optional();
         if (pro.isEmpty()) return;
-        QualityGate.checkOfferGate(db, cfg, pro.get());
-        if (Schedule.scheduleClash(db, id, "pro_id", pro.get())) throw ApiError.conflict("schedule_overlap");
+        Quality.checkOfferGate(db, cfg, pro.get());
+        if (ProSchedule.scheduleClash(db, id, "pro_id", pro.get())) throw ApiError.conflict("schedule_overlap");
     }
 
     /**
@@ -439,20 +452,20 @@ public final class BookingCore {
         short newStatus = (selected.isPresent() ? BookingStatus.TEAM_ASSIGNED : BookingStatus.CONFIRMED).asI16();
         UUID pro = selected.map(q -> q[1]).orElse(null);
         if (pro != null) {
-            QualityGate.checkOfferGate(db, cfg, pro);
-            Schedule.lockSchedule(db, pro);
+            Quality.checkOfferGate(db, cfg, pro);
+            ProSchedule.lockSchedule(db, pro);
         }
         Optional<Boolean> full = Sql.on(db, """
                 UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, balance_paid = (paid_amount + $3 + discount >= final_price),
                            pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now()
                          WHERE id = $1 AND status =\s""" + BookingStatus.CONSULTATION.asI16()
-                + " AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND NOT " + PAY_REQUEST_LAPSED + "\n         RETURNING balance_paid",
+                + " AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND NOT " + Util.PAY_REQUEST_LAPSED + "\n         RETURNING balance_paid",
                 id, newStatus, deposit, uuidParam(pro), finalPrice).query(Boolean.class).optional();
         if (full.isEmpty()) {
-            boolean expired = Sql.on(db, "SELECT " + PAY_REQUEST_LAPSED + " FROM bookings WHERE id = $1", id).query(Boolean.class).single();
+            boolean expired = Sql.on(db, "SELECT " + Util.PAY_REQUEST_LAPSED + " FROM bookings WHERE id = $1", id).query(Boolean.class).single();
             throw ApiError.conflict(expired ? "payment_request_expired" : "booking_changed");
         }
-        if (pro != null && Schedule.scheduleClash(db, id, "pro_id", pro)) throw ApiError.conflict("schedule_overlap");
+        if (pro != null && ProSchedule.scheduleClash(db, id, "pro_id", pro)) throw ApiError.conflict("schedule_overlap");
         Sql.on(db, "UPDATE quotes SET state = 'rejected', updated_at = now(), seen_by_pro = FALSE WHERE booking_id = $1 AND state = 'waiting'", id).update();
         return full.get();
     }
@@ -487,8 +500,8 @@ public final class BookingCore {
         int moved = Sql.on(db, "UPDATE bookings SET balance_paid = TRUE, paid_amount = paid_amount + $2, updated_at = now() WHERE id = $1 AND NOT balance_paid",
                 b.id(), balance).update();
         if (moved == 0) throw ApiError.conflict("balance_not_due");
-        GrowthRewards.rewardOnPaidCompletion(db, b.id());
-        Points.onCompleted(db, b.id());
+        GrowthRoutes.rewardOnPaidCompletion(db, b.id());
+        PointsRoutes.onCompleted(db, b.id());
         LocalDate today = RustTime.todayKst();
         LocalDate completed = b.completedAt() == null ? today : b.completedAt().plus(Duration.ofHours(9)).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
         LocalDate from = today.isAfter(completed) ? today : completed;
@@ -497,19 +510,14 @@ public final class BookingCore {
     }
 
     /** Chat line and notifications after a payment request is paid. {@code b} must be reloaded after the commit. */
-    public static void afterDeposit(JdbcClient db, BookingRow b, long deposit) {
+    public static void afterDeposit(Notify notify, ChatRoutes chat, BookingRow b, long deposit) {
         boolean full = b.balancePaid();
-        if (b.threadId() != null) Refunds.bestEffort("chat", () -> ChatSystem.postSystem(db, b.threadId(), "deposit_paid", Json.obj("amount", deposit, "full", full)));
+        if (b.threadId() != null) Refunds.bestEffort("chat", () -> chat.postSystem(b.threadId(), "deposit_paid", Json.obj("amount", deposit, "full", full)));
         if (b.proId() != null) {
-            Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Pro(b.proId()), "quote.selected", "견적이 선택됐어요", b.number(),
+            Refunds.bestEffort("notify", () -> notify.notify(Recipient.pro(b.proId()), "quote.selected", "견적이 선택됐어요", b.number(),
                     Json.obj("booking_id", b.id().toString())));
         }
-        Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Staff(), "booking.deposit_paid", full ? "결제 완료" : "예약금 결제", b.number(),
+        Refunds.bestEffort("notify", () -> notify.notify(Recipient.STAFF, "booking.deposit_paid", full ? "결제 완료" : "예약금 결제", b.number(),
                 Json.obj("booking_id", b.id().toString())));
-    }
-
-    public static void afterBookingCreated(JdbcClient db, UUID id, String number) {
-        Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.Staff(), "booking.created", "새 예약", number,
-                Json.obj("booking_id", id.toString())));
     }
 }
