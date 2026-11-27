@@ -1,7 +1,6 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -10,6 +9,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
+import javax.sql.DataSource;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
@@ -28,6 +28,8 @@ import malkkeum.domain.finance.Finance.DateRange;
 import malkkeum.domain.finance.Finance.Grain;
 import malkkeum.domain.tax.Tax;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -100,16 +102,28 @@ public class FinanceRoutes {
             )
             """;
 
+    /** Rows the driver holds per round trip in an export: inside a transaction the JDBC driver then reads through a cursor. */
+    static final int EXPORT_FETCH_ROWS = 500;
+
     private final JdbcClient db;
+    /** The same pool and transaction as {@code db}, with a fetch size so an export never holds its whole result set. */
+    final JdbcClient exportDb;
     private final TransactionTemplate tx;
     private final Config cfg;
     private final Guard guard;
 
-    public FinanceRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard) {
+    public FinanceRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, DataSource ds) {
         this.db = db;
+        this.exportDb = exportClient(ds);
         this.tx = tx;
         this.cfg = cfg;
         this.guard = guard;
+    }
+
+    static JdbcClient exportClient(DataSource ds) {
+        JdbcTemplate t = new JdbcTemplate(ds);
+        t.setFetchSize(EXPORT_FETCH_ROWS);
+        return JdbcClient.create(t);
     }
 
     /** {@code PeriodQuery}: period day | week | month | custom (default month), anchor (default today KST), from, to. */
@@ -340,9 +354,9 @@ public class FinanceRoutes {
 
     static Cell text(String v) { return Cell.text(v); }
 
-    static ResponseEntity<byte[]> csvResponse(String name, String body) {
+    static ResponseEntity<byte[]> csvResponse(String name, byte[] body) {
         return ResponseEntity.ok().header("content-type", "text/csv; charset=utf-8").header("cache-control", "no-store")
-                .header("content-disposition", "attachment; filename=\"" + name + ".csv\"").body(body.getBytes(StandardCharsets.UTF_8));
+                .header("content-disposition", "attachment; filename=\"" + name + ".csv\"").body(body);
     }
 
     static String exportName(String kind, LocalDate from, LocalDate to) { return kind + "-" + from + "_" + to; }
@@ -363,22 +377,21 @@ public class FinanceRoutes {
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        String doc = tx.execute(s -> {
-            List<List<Cell>> rows = new ArrayList<>();
-            rows.add(List.of(text("결제일"), text("결제ID"), text("예약번호"), text("서비스"), text("구분"), text("결제수단"), text("PG거래번호"),
+        byte[] doc = tx.execute(s -> {
+            CsvOut out = new CsvOut();
+            out.row(List.of(text("결제일"), text("결제ID"), text("예약번호"), text("서비스"), text("구분"), text("결제수단"), text("PG거래번호"),
                     text("결제금액"), text("환불금액"), text("상태")));
-            Sql.on(db, """
+            Sql.on(exportDb, """
                     SELECT (p.created_at AT TIME ZONE 'Asia/Seoul')::date AS day, p.id AS payment_id, b.number, b.service_code, p.kind,
                                p.provider, p.provider_tx_id, p.amount, p.refunded_amount, p.status
                              FROM payments p JOIN bookings b ON b.id = p.booking_id
                              WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul') AND p.created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul') ORDER BY p.created_at, p.id""",
                     r.from(), r.to())
-                    .query((rs, n) -> rows.add(List.of(text(rs.getObject(1, LocalDate.class).toString()), text(rs.getObject(2, UUID.class).toString()),
+                    .query((RowCallbackHandler) rs -> out.row(List.of(text(rs.getObject(1, LocalDate.class).toString()), text(rs.getObject(2, UUID.class).toString()),
                             text(rs.getString(3)), text(rs.getString(4)), text(rs.getString(5)), text(rs.getString(6)),
-                            text(rs.getString(7) == null ? "" : rs.getString(7)), Cell.number(rs.getLong(8)), Cell.number(rs.getLong(9)), text(rs.getString(10)))))
-                    .list();
+                            text(rs.getString(7) == null ? "" : rs.getString(7)), Cell.number(rs.getLong(8)), Cell.number(rs.getLong(9)), text(rs.getString(10)))));
             Ops.audit(db, "staff", a.id(), "finance.export", "ledger", range(r.from(), r.to()));
-            return Finance.csvDocument(rows);
+            return out.bytes();
         });
         return csvResponse(exportName("ledger", r.from(), r.to()), doc);
     }
@@ -395,18 +408,18 @@ public class FinanceRoutes {
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        String doc = tx.execute(s -> {
-            List<List<Cell>> rows = new ArrayList<>();
-            rows.add(settlementHeader());
+        byte[] doc = tx.execute(s -> {
+            CsvOut out = new CsvOut();
+            out.row(settlementHeader());
             long[] sum = new long[3];
-            Sql.on(db, """
+            Sql.on(exportDb, """
                     SELECT st.id, b.number, b.service_code, b.visit_date, p.name AS pro_name, p.team_name, st.gross, st.fee, st.net,
                                st.payout_date, st.state, (st.paid_at AT TIME ZONE 'Asia/Seoul')::date AS paid_day,
                                (st.created_at AT TIME ZONE 'Asia/Seoul')::date AS created_day
                              FROM settlements st JOIN bookings b ON b.id = st.booking_id JOIN pros p ON p.id = st.pro_id
                              WHERE st.created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul') AND st.created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul') ORDER BY st.created_at, st.id""",
                     r.from(), r.to())
-                    .query((rs, n) -> {
+                    .query((RowCallbackHandler) rs -> {
                         long gross = rs.getLong("gross");
                         long fee = rs.getLong("fee");
                         long net = rs.getLong("net");
@@ -415,15 +428,15 @@ public class FinanceRoutes {
                         sum[2] += net;
                         LocalDate payout = rs.getObject("payout_date", LocalDate.class);
                         LocalDate paid = rs.getObject("paid_day", LocalDate.class);
-                        return rows.add(List.of(text(rs.getObject("id", UUID.class).toString()), text(rs.getObject("created_day", LocalDate.class).toString()),
+                        out.row(List.of(text(rs.getObject("id", UUID.class).toString()), text(rs.getObject("created_day", LocalDate.class).toString()),
                                 text(rs.getString("number")), text(rs.getString("service_code")), text(rs.getObject("visit_date", LocalDate.class).toString()),
                                 text(rs.getString("pro_name")), text(rs.getString("team_name")), Cell.number(gross), Cell.number(fee), Cell.number(net),
                                 text(payout == null ? "" : payout.toString()), text(paid == null ? "" : paid.toString()), text(rs.getString("state"))));
-                    }).list();
-            rows.add(List.of(text("합계"), text(""), text(""), text(""), text(""), text(""), text(""), Cell.number(sum[0]), Cell.number(sum[1]),
+                    });
+            out.row(List.of(text("합계"), text(""), text(""), text(""), text(""), text(""), text(""), Cell.number(sum[0]), Cell.number(sum[1]),
                     Cell.number(sum[2]), text(""), text(""), text("")));
             Ops.audit(db, "staff", a.id(), "finance.export", "settlements", range(r.from(), r.to()));
-            return Finance.csvDocument(rows);
+            return out.bytes();
         });
         return csvResponse(exportName("settlements", r.from(), r.to()), doc);
     }
@@ -443,7 +456,7 @@ public class FinanceRoutes {
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        String doc = tx.execute(s -> {
+        byte[] doc = tx.execute(s -> {
             List<Object[]> points = seriesPoints(Grain.MONTH, r.from(), r.to());
             Totals total = totalOf(aggregate(r.from(), r.to(), "year"));
             List<List<Cell>> rows = new ArrayList<>();
@@ -461,7 +474,7 @@ public class FinanceRoutes {
             totalRow.addAll(metricCells(total));
             rows.add(totalRow);
             Ops.audit(db, "staff", a.id(), "finance.export", "monthly", range(r.from(), r.to()));
-            return Finance.csvDocument(rows);
+            return new CsvOut().rows(rows).bytes();
         });
         return csvResponse(exportName("monthly", r.from(), r.to()), doc);
     }
@@ -488,13 +501,13 @@ public class FinanceRoutes {
         int quarter = (int) requiredInt(q, "quarter", 0, 0xFFFF_FFFFL);
         exportGate(req, a);
         DateRange r = Tax.quarterRange(year, quarter);
-        String doc = tx.execute(s -> {
+        byte[] doc = tx.execute(s -> {
             List<MethodRow> methods = paymentMethods(r.from(), r.to());
             Totals totals = totalOf(aggregate(r.from(), r.to(), "year"));
             Tax.VatInput input = new Tax.VatInput(methods.stream().map(m -> new Tax.VatMethod(m.method(), m.count(), m.amount())).toList(),
                     new Won(totals.fee), new Won(totals.refunds));
             Ops.audit(db, "staff", a.id(), "finance.export", "vat", range(r.from(), r.to()));
-            return Finance.csvDocument(Tax.vatDocument(input));
+            return new CsvOut().rows(Tax.vatDocument(input)).bytes();
         });
         return csvResponse(exportName("vat", r.from(), r.to()), doc);
     }

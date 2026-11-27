@@ -148,4 +148,40 @@ class ReplayableAppTest {
         assertEquals(200, res.statusCode(), res.body());
         assertEquals("\"127.0.0.1\"", res.body());
     }
+
+    /**
+     * An answer that is not stored (401, 403, 429, 5xx) keeps its status and JSON content type with an empty body, as
+     * idempotency.rs::finish returns it, and the key is released.
+     */
+    @Test
+    void anUnstoredAnswerKeepsItsStatusWithAnEmptyBody() throws Exception {
+        for (String auth : new String[] {null, "Bearer garbage"}) {
+            String key = "app-" + UUID.randomUUID();
+            HttpResponse<String> r = send("POST", "/v1/bookings", key, "{\"x\":1}", auth);
+            assertEquals(401, r.statusCode(), r.body());
+            assertEquals("", r.body(), "rust drops the body of an answer it does not store");
+            assertEquals("application/json", r.headers().firstValue("content-type").orElse(null));
+            assertEquals("0", r.headers().firstValue("content-length").orElse(null));
+            assertEquals(0L, db.sql("SELECT count(*) FROM idempotency_keys WHERE key = ?").param(key).query(Long.class).single(), "key released");
+        }
+    }
+
+    /**
+     * Parity exception (README): a stored 4xx is replayed as the enveloped body the first answer had. Rust stores before its
+     * error envelope runs, so its replay of an axum rejection is the raw rejection text under a JSON content type.
+     */
+    @Test
+    void aStoredRejectionReplaysTheEnvelopedBody() throws Exception {
+        String key = "app-" + UUID.randomUUID();
+        UUID user = db.sql("INSERT INTO users (phone) VALUES (?) RETURNING id").param("010" + (10_000_000 + (int) (Math.random() * 89_999_999)))
+                .query(UUID.class).single();
+        String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), user, Auth.Role.CUSTOMER);
+        HttpResponse<String> first = send("POST", "/v1/bookings", key, "{\"x\":1}", bearer);
+        assertEquals(422, first.statusCode(), first.body());
+        assertEquals("{\"error\":{\"code\":\"invalid_body\"}}", first.body());
+        HttpResponse<String> again = send("POST", "/v1/bookings", key, "{\"x\":1}", bearer);
+        assertEquals(422, again.statusCode());
+        assertEquals("true", again.headers().firstValue("idempotent-replayed").orElse(null));
+        assertEquals(first.body(), again.body());
+    }
 }

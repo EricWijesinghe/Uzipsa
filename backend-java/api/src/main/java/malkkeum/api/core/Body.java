@@ -603,6 +603,12 @@ public final class Body {
 
     /** Binds part of a body to a serde-profile type; any shape error is 422. */
     public static <T> T bind(JsonNode node, Class<T> type) {
+        // A Rust bool or integer field (serde default or not) refuses an explicit null; Jackson would read it as false or 0.
+        if (node != null && node.isObject()) {
+            fields(type).forEach((name, t) -> {
+                if (t instanceof Class<?> c && c.isPrimitive() && node.get(name) != null && node.get(name).isNull()) throw invalid();
+            });
+        }
         try {
             return Serde.read(node, type);
         } catch (JacksonException | IllegalArgumentException e) {

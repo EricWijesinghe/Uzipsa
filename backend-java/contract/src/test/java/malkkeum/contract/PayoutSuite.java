@@ -36,7 +36,7 @@ abstract class PayoutSuite {
             st.execute("SET session_replication_role = DEFAULT");
             st.execute("DELETE FROM settings WHERE key = 'business'");
             // The tests' bookings use the Rust tests' catalogue code; a fresh install has no catalogue.
-            st.execute("INSERT INTO services (code, pricing) VALUES ('studio', '{}'::jsonb) ON CONFLICT DO NOTHING");
+            st.execute("INSERT INTO services (code, pricing) VALUES ('studio', '{\"type\":\"fixed\",\"price\":100000,\"minutes\":120}'::jsonb) ON CONFLICT DO NOTHING");
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }

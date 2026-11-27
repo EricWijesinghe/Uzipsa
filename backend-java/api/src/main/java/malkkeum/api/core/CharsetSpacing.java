@@ -66,7 +66,8 @@ public final class CharsetSpacing extends OncePerRequestFilter {
         if (coyote.isCommitted()) return;
         String type = coyote.getContentType();
         if (type == null || !type.contains(TOMCAT_FORM)) return;
-        coyote.setContentTypeNoCharset(type.replace(TOMCAT_FORM, "; charset=").replace("charset=UTF-8", "charset=utf-8"));
+        // Every parameter, not only the charset: `text/plain; version=0.0.4; charset=utf-8` (the /metrics type) keeps its spaces.
+        coyote.setContentTypeNoCharset(type.replaceAll(";(?=\\S)", "; ").replace("charset=UTF-8", "charset=utf-8"));
         coyote.setCharsetHolder(CharsetHolder.EMPTY);
     }
 }

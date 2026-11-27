@@ -43,6 +43,7 @@ class AuthParityTest extends AuthSuite {
     void needsTwoServers() {
         ref = Target.reference().orElse(null);
         assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
+        Target.awaitSameBrand(app, ref);
     }
 
     private static Case post(String path, String body) { return new Case("POST", path, body, new String[] {"content-type", JSON}); }

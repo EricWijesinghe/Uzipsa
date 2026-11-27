@@ -22,7 +22,6 @@ import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.domain.Req;
 import malkkeum.domain.cashreceipt.CashReceipt;
-import malkkeum.domain.finance.Finance;
 import malkkeum.domain.finance.Finance.DateRange;
 import malkkeum.domain.tax.Tax;
 import org.slf4j.Logger;
@@ -186,7 +185,7 @@ public class TaxInvoiceRoutes {
                          FROM tax_invoice_requests t JOIN payments p ON p.id = t.payment_id
                          WHERE t.state = 'requested' %s AND (t.created_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1 AND $2
                          ORDER BY t.created_at, t.id %s""".formatted(fresh, lock);
-        return Sql.on(db, sql, from, to).query((rs, n) -> new ExportRow(rs.getObject("id", UUID.class),
+        return Sql.on(finance.exportDb, sql, from, to).query((rs, n) -> new ExportRow(rs.getObject("id", UUID.class),
                 new Tax.InvoiceRow(rs.getObject("day", LocalDate.class), rs.getString("business_number"), rs.getString("company_name"),
                         rs.getString("representative"), rs.getString("business_type"), rs.getString("business_item"), rs.getString("address"),
                         rs.getString("email"), ITEM_NAME, rs.getLong("amount")))).list();
@@ -194,7 +193,7 @@ public class TaxInvoiceRoutes {
 
     static ResponseEntity<byte[]> invoiceCsv(List<ExportRow> rows, LocalDate from, LocalDate to) {
         return FinanceRoutes.csvResponse("tax-invoices-" + from + "_" + to,
-                Finance.csvDocument(Tax.taxInvoiceDocument(rows.stream().map(ExportRow::invoice).toList())));
+                new CsvOut().rows(Tax.taxInvoiceDocument(rows.stream().map(ExportRow::invoice).toList())).bytes());
     }
 
     /**

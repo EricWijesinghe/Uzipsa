@@ -9,7 +9,6 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.routes.FinanceRoutes.PeriodQuery;
 import malkkeum.api.security.Auth;
 import malkkeum.domain.Won;
-import malkkeum.domain.finance.Finance;
 import malkkeum.domain.finance.Finance.DateRange;
 import malkkeum.domain.tax.Tax;
 import org.springframework.http.ResponseEntity;
@@ -42,8 +41,8 @@ public class FinancePayroll {
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         finance.exportGate(req, a);
         DateRange r = FinanceRoutes.resolve(pq);
-        String doc = tx.execute(s -> {
-            List<Tax.WithholdingLine> lines = Sql.on(db, """
+        byte[] doc = tx.execute(s -> {
+            List<Tax.WithholdingLine> lines = Sql.on(finance.exportDb, """
                     SELECT (p.paid_at AT TIME ZONE 'Asia/Seoul')::date, pr.name, pr.team_name, p.amount, p.tax_type
                              FROM payouts p JOIN pros pr ON pr.id = p.pro_id
                              WHERE p.state = 'paid' AND p.tax_type IN ('freelancer', 'unset')
@@ -52,7 +51,7 @@ public class FinancePayroll {
                     .query((rs, n) -> new Tax.WithholdingLine(rs.getObject(1, LocalDate.class), rs.getString(2), rs.getString(3),
                             Tax.payoutWithholding(rs.getString(5), new Won(rs.getLong(4))))).list();
             Ops.audit(db, "staff", a.id(), "finance.export", "withholding", FinanceRoutes.range(r.from(), r.to()));
-            return Finance.csvDocument(Tax.withholdingDocument(lines));
+            return new CsvOut().rows(Tax.withholdingDocument(lines)).bytes();
         });
         return FinanceRoutes.csvResponse(FinanceRoutes.exportName("withholding", r.from(), r.to()), doc);
     }
@@ -64,8 +63,8 @@ public class FinancePayroll {
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         finance.exportGate(req, a);
         DateRange r = FinanceRoutes.resolve(pq);
-        String doc = tx.execute(s -> {
-            List<Tax.PayrollLine> lines = Sql.on(db, """
+        byte[] doc = tx.execute(s -> {
+            List<Tax.PayrollLine> lines = Sql.on(finance.exportDb, """
                     SELECT pr.id::text, pr.name, pr.team_name, pp.employment_type, p.amount, p.tax_type
                              FROM payouts p
                              JOIN pros pr ON pr.id = p.pro_id
@@ -76,7 +75,7 @@ public class FinancePayroll {
                     .query((rs, n) -> new Tax.PayrollLine(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             Tax.payoutWithholding(rs.getString(6), new Won(rs.getLong(5))))).list();
             Ops.audit(db, "staff", a.id(), "finance.export", "payroll", FinanceRoutes.range(r.from(), r.to()));
-            return Finance.csvDocument(Tax.payrollDocument(lines));
+            return new CsvOut().rows(Tax.payrollDocument(lines)).bytes();
         });
         return FinanceRoutes.csvResponse(FinanceRoutes.exportName("payroll", r.from(), r.to()), doc);
     }

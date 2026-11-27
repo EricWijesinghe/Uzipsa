@@ -37,6 +37,15 @@ Uzipsa edition: no AI features, Toss only. Toss is the only gateway (dev mode an
 `portone`), a saved PortOne section is never applied, `uses_portone` reads "not used" and PortOne cash receipts are off;
 these differ from the Rust server only where PortOne is configured. `SYNCED_FROM` names the Rust commit this tree matches.
 
+## Parity exceptions (on purpose)
+
+- **Replay of a stored 4xx** (`Idempotency-Key`): Java stores and replays the enveloped body the first answer had
+  (`{"error":{"code":"invalid_body"}}`). Rust stores the response before `error_envelope` runs, so its replay of an axum
+  rejection is the raw rejection text under `content-type: application/json` (not valid JSON). Status and the
+  `idempotent-replayed: true` header match. Pinned by `ReplayableAppTest.aStoredRejectionReplaysTheEnvelopedBody`; the fix
+  belongs in Rust (store the enveloped body).
+- `/metrics` counts and latencies are per process; a 405 is labelled `unmatched` on Java (axum labels it with the route).
+
 ## Layout
 
 | Path | What |
@@ -53,6 +62,10 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
 | `docker/` | `Dockerfile` (context = repo root), `api` sh wrapper installed as `/usr/local/bin/api` |
 
 ## Build and test (this machine: toolchain and output on G:)
+
+Build every test run with `-PrustBackend=<Uzipsa no-2FA backend tree>`: the route table test reads that tree's
+`openapi.json` and fails (it does not skip) on a spec that still has two-factor routes; the ops status page reports that
+tree's workspace version.
 
 ```sh
 export JAVA_HOME=G:/tools/jdk-21 GRADLE_USER_HOME=G:/cache/gradle BACKEND_JAVA_BUILD_DIR=G:/build/backend-java

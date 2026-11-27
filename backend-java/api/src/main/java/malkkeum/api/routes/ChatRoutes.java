@@ -291,7 +291,7 @@ public class ChatRoutes {
         if (!ok) throw ApiError.notFound();
     }
 
-    @GetMapping("/v1/chat/threads/{id}/messages")
+    @GetMapping({"/v1/chat/threads/{id}/messages", "/v1/admin/threads/{id}/messages"})
     public ResponseEntity<byte[]> messages(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.auth(req);
         UUID id = AuthRoutes.pathUuid(idText);
@@ -320,7 +320,7 @@ public class ChatRoutes {
                 .orElseThrow(() -> ApiError.badRequest("invalid_message"));
     }
 
-    @PostMapping("/v1/chat/threads/{id}/messages")
+    @PostMapping({"/v1/chat/threads/{id}/messages", "/v1/admin/threads/{id}/messages"})
     public ResponseEntity<byte[]> send(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.auth(req);
         UUID id = AuthRoutes.pathUuid(idText);
@@ -344,7 +344,7 @@ public class ChatRoutes {
         return Http.json(200, msg.json());
     }
 
-    @PostMapping("/v1/chat/threads/{id}/read")
+    @PostMapping({"/v1/chat/threads/{id}/read", "/v1/admin/threads/{id}/read"})
     public ResponseEntity<byte[]> markRead(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.auth(req);
         UUID id = AuthRoutes.pathUuid(idText);

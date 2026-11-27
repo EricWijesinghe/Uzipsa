@@ -129,10 +129,12 @@ public final class Growth {
         return finalPrice != null && paid > 0 && paid >= finalPrice;
     }
 
-    /** What a booking owes: the quoted final price, else the list price less every discount taken. Both nullable. */
+    /**
+     * What a booking owes: the quoted final price, else the list price, less every discount taken (a fixed booking's coupon
+     * and offers, or the coupon chosen when a payment request is paid). Both nullable.
+     */
     public static Optional<Long> owedAmount(Long finalPrice, Long listPrice, long discount) {
-        if (finalPrice != null) return Optional.of(finalPrice);
-        return Optional.ofNullable(listPrice).map(list -> list - discount);
+        return Optional.ofNullable(finalPrice != null ? finalPrice : listPrice).map(price -> price - discount);
     }
 
     /** Shows a social-proof count only once it is persuasive. */

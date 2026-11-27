@@ -74,7 +74,9 @@ class GrowthTest {
     @Test
     void owedIsThePriceAfterDiscounts() {
         assertEquals(Optional.of(37_000L), Growth.owedAmount(null, 52_000L, 15_000), "fixed price after coupon");
-        assertEquals(Optional.of(40_000L), Growth.owedAmount(40_000L, 52_000L, 15_000), "quoted price wins");
+        assertEquals(Optional.of(40_000L), Growth.owedAmount(40_000L, 52_000L, 0), "quoted price wins");
+        assertEquals(Optional.of(40_000L), Growth.owedAmount(45_000L, null, 5_000), "payment request less its coupon");
+        assertTrue(Growth.paidInFull(40_000, Growth.owedAmount(45_000L, null, 5_000).orElse(null)), "coupon share is not owed");
         assertEquals(Optional.empty(), Growth.owedAmount(null, null, 0), "no price known");
         assertTrue(Growth.paidInFull(37_000, Growth.owedAmount(null, 52_000L, 15_000).orElse(null)), "paid what it cost after discount");
     }

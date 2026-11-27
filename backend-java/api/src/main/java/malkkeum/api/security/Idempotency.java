@@ -18,6 +18,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
+import malkkeum.api.core.ContainerErrorValve;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.Sql;
@@ -140,7 +141,7 @@ public final class Idempotency extends OncePerRequestFilter {
         }
         ContentCachingResponseWrapper capture = new ContentCachingResponseWrapper(res);
         chain.doFilter(new Replay(req, body), capture);
-        finish(scope, key, capture);
+        finish(req, scope, key, capture);
     }
 
     record Done(int status, String body) {}
@@ -166,14 +167,25 @@ public final class Idempotency extends OncePerRequestFilter {
     }
 
     /** Stores a final answer, or releases the key (and drops the body) when the outcome is not safe to replay. */
-    private void finish(String scope, String key, ContentCachingResponseWrapper res) throws IOException {
+    private void finish(HttpServletRequest req, String scope, String key, ContentCachingResponseWrapper res) throws IOException {
         int status = res.getStatus();
         boolean replayable = (status >= 200 && status < 300) || (status >= 400 && status < 500 && status != 401 && status != 403 && status != 429);
         byte[] out = res.getContentAsByteArray();
         if (!replayable || out.length > RESPONSE_LIMIT) {
             db(() -> release(scope, key));
+            // rust: the status and headers stay, the body is empty; error_envelope leaves a JSON-typed response alone, and
+            // so does ErrorEnvelope. The container's error valve is told to leave this empty error body alone too.
+            String type = res.getContentType();
             res.resetBuffer();
-            res.setContentLength(0);
+            if (type == null || !type.startsWith("application/json")) {
+                res.setContentLength(0); // not JSON: the envelope filter writes the body, as error_envelope does
+                return;
+            }
+            HttpServletResponse raw = (HttpServletResponse) res.getResponse();
+            raw.setStatus(status);
+            raw.setContentType(type);
+            raw.setContentLength(0);
+            req.setAttribute(ContainerErrorValve.KEEP_EMPTY_BODY, Boolean.TRUE);
             return;
         }
         db(() -> Sql.on(db, "UPDATE idempotency_keys SET status = $3, body = $4 WHERE scope = $1 AND key = $2",

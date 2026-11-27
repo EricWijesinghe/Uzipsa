@@ -40,6 +40,7 @@ public class App {
     private static final int ORDER_CHARSET_SPACING = 0;
     private static final int ORDER_REQUEST_ID = 1;
     private static final int ORDER_ERROR_ENVELOPE = 2;
+    private static final int ORDER_METRICS = 4;
     private static final int ORDER_COUNT_5XX = 5;
     private static final int ORDER_RATE_LIMIT = 7;
     private static final int ORDER_SIGN_JSON = 8;
@@ -128,6 +129,10 @@ public class App {
     FilterRegistrationBean<ConfigEnforce> configEnforceFilter(JdbcClient db, Config cfg) {
         return filter(new ConfigEnforce(db, cfg), ORDER_CONFIG_ENFORCE);
     }
+
+    /** /metrics request counts and latency by route template (rust: metrics::track, inside the error envelope). */
+    @Bean
+    FilterRegistrationBean<malkkeum.api.ops.Metrics.Track> metricsTrackFilter() { return filter(new malkkeum.api.ops.Metrics.Track(), ORDER_METRICS); }
 
     /** The status page's hourly 5xx count (rust: ops::count_5xx, inside the error envelope). */
     @Bean

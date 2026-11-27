@@ -6,7 +6,6 @@ import static malkkeum.contract.Common.one;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -174,11 +173,6 @@ class FinanceContractTest extends PayoutSuite {
         assertTrue(vat.lines().anyMatch(l -> l.equals("환불액,0,50000")), vat);
     }
 
-    /** /v1/admin/dashboard belongs to admin.rs (another slice); these cases assert once that route is in the build. */
-    private void assumeDashboard(String token) {
-        assumeTrue(call(app, "GET", "/v1/admin/dashboard", token, null).status() != 404, "GET /v1/admin/dashboard not in this build");
-    }
-
     @Test
     void dashboardRevenueMatchesTheFinanceSummary() {
         UUID user = one("INSERT INTO users (phone, name) VALUES ('01070000002', 'recent') RETURNING id");
@@ -189,7 +183,6 @@ class FinanceContractTest extends PayoutSuite {
         String token = adminToken();
         var s = call(app, "GET", "/v1/admin/finance/summary?period=custom&from=" + today.minusDays(29) + "&to=" + today, token, null).body();
         assertEquals(70_000, s.get("net_revenue").asLong());
-        assumeDashboard(token);
         var dash = call(app, "GET", "/v1/admin/dashboard", token, null).body();
         assertEquals(70_000, dash.get("revenue_30d").asLong());
     }
@@ -206,7 +199,6 @@ class FinanceContractTest extends PayoutSuite {
         String token = adminToken();
         var s = call(app, "GET", "/v1/admin/finance/summary?period=custom&from=" + today.minusDays(29) + "&to=" + today, token, null).body();
         assertEquals(-80_000, s.get("net_revenue").asLong());
-        assumeDashboard(token);
         assertEquals(-80_000, call(app, "GET", "/v1/admin/dashboard", token, null).body().get("revenue_30d").asLong());
     }
 

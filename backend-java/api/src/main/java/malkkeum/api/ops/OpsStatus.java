@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
@@ -38,6 +37,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpsStatus {
     private static final Logger LOG = LoggerFactory.getLogger(OpsStatus.class);
+    /** The Rust workspace version this build was made from (rust: env!("CARGO_PKG_VERSION")), stamped in by the build. */
+    public static final String PKG_VERSION = pkgVersion();
+
+    private static String pkgVersion() {
+        try (java.io.InputStream in = OpsStatus.class.getResourceAsStream("/data/pkg-version.txt")) {
+            if (in == null) throw new IllegalStateException("data/pkg-version.txt missing from the build");
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
     private static final long ERRORS_WARN = 20;
     private static final long ERRORS_BAD = 100;
     private static final long SIGNATURE_BAD = 3;
@@ -263,7 +273,7 @@ public class OpsStatus {
         dbInfo.put("pool_idle", mx == null ? 0L : (long) mx.getIdleConnections());
         Map<String, Object> out = Json.obj(
                 "level", level.wire(),
-                "version", Optional.ofNullable(OpsStatus.class.getPackage().getImplementationVersion()).orElse("dev"),
+                "version", PKG_VERSION,
                 "uptime_secs", Jobs.uptimeSecs(),
                 "dev_mode", cfg.devMode(),
                 "db", dbInfo,

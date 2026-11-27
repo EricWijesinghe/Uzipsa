@@ -181,13 +181,10 @@ class PayoutFlowDbTest {
 
     static Object transferIn(Object body) { return body instanceof List<?> l ? l.get(0) : body; }
 
-    /** Admin booking cancel belongs to another module; the cancel steps assert once it is in the build. */
+    /** The staff booking cancel (rust: routes/admin.rs::cancel). */
     static PayoutApp.Res cancel(PayoutApp app, UUID booking, String token) {
         return app.staff("POST", "/v1/admin/bookings/" + booking + "/cancel", token, "{}");
     }
-
-    /** The admin booking cancel lands with the bookings module (another phase): until then the path is an unknown route. */
-    static boolean cancelRouteMissing(PayoutApp.Res r) { return r.status() == 404 && "not_found".equals(r.code()); }
 
     static UUID bookingOf(UUID settlement) { return one("SELECT booking_id FROM settlements WHERE id = ?", settlement); }
 
@@ -347,7 +344,7 @@ class PayoutFlowDbTest {
         UUID booking = bookingOf((UUID) b[1]);
         setActive(booking);
         PayoutApp.Res c = cancel(prod, booking, o[0]);
-        if (!cancelRouteMissing(c)) assertEquals("settlement_in_transfer", c.code(), "blocked first: " + c);
+        assertEquals("settlement_in_transfer", c.code(), "blocked first: " + c);
         PayoutApp.Res r = notSent(prod, id, o[0], o[1]);
         assertEquals("200 failed", r.status() + " " + r.str("state"), r.toString());
         PayoutRow after = payoutRow(id);
@@ -364,7 +361,7 @@ class PayoutFlowDbTest {
         // Toss may still hold the send under the kept key, so the batch keeps its amount until Toss settles it.
         assertThrows(ApiError.class, () -> tx.executeWithoutResult(s -> PayoutRoutes.detachBooking(db, booking)));
         c = cancel(prod, booking, o[0]);
-        if (!cancelRouteMissing(c)) assertEquals("settlement_in_transfer", c.code(), c.toString());
+        assertEquals("settlement_in_transfer", c.code(), c.toString());
     }
 
     // ---- sends against a Toss fake ----
@@ -475,7 +472,7 @@ class PayoutFlowDbTest {
             // The owner may be wrong and Toss may hold the first send under the kept key: the batch must not shrink.
             setActive(booking);
             PayoutApp.Res c = cancel(prod, booking, o[0]);
-            if (!cancelRouteMissing(c)) assertEquals("409 settlement_in_transfer", c.status() + " " + c.code(), c.toString());
+            assertEquals("409 settlement_in_transfer", c.status() + " " + c.code(), c.toString());
             assertThrows(ApiError.class, () -> tx.executeWithoutResult(s -> PayoutRoutes.detachBooking(db, booking)));
             db.sql("UPDATE settings SET value = '{\"name\":\"다른이름\"}'::jsonb WHERE key = 'business'").update();
             assertEquals("requested", payoutAction(prod, token, id, "retry"));
@@ -496,7 +493,7 @@ class PayoutFlowDbTest {
         }
         assertEquals("failed", payoutRow(id).state());
         PayoutApp.Res c = cancel(prod, booking, o[0]);
-        if (!cancelRouteMissing(c)) assertEquals(200, c.status(), c.toString());
+        assertEquals(200, c.status(), c.toString());
         tx.executeWithoutResult(s -> PayoutRoutes.detachBooking(db, booking));
         assertNull(db.sql("SELECT payout_id::text FROM settlements WHERE id = ?").params(settlement).query(String.class).list().get(0), "detached once Toss settled it");
     }
@@ -589,6 +586,35 @@ class PayoutFlowDbTest {
         assertEquals(0L, db.sql("SELECT count(*) FROM payouts WHERE id = ?").params(batch).query(Long.class).single(), "an emptied batch is deleted");
     }
 
+    /** rust: payout_flow.rs::cancelling_a_booking_takes_it_out_of_an_unsent_batch, through the staff cancel route. */
+    @Test
+    void cancellingABookingTakesItOutOfAnUnsentBatch() {
+        UUID[] s = seed();
+        String id = firstPayoutId(admin());
+        UUID other = secondSettlement(s[1]);
+        UUID batch = UUID.fromString(id);
+        db.sql("UPDATE settlements SET payout_id = ? WHERE id = ?").params(batch, other).update();
+        db.sql("UPDATE payouts SET amount = 160000, items = 2 WHERE id = ?").params(batch).update();
+        setActive(bookingOf(s[0]));
+        PayoutApp.Res c = cancel(dev, bookingOf(s[0]), admin());
+        assertEquals(200, c.status(), c.toString());
+        assertEquals("held", db.sql("SELECT state FROM settlements WHERE id = ?").params(s[0]).query(String.class).single());
+        Object[] row = db.sql("SELECT amount, items FROM payouts WHERE id = ?").params(batch).query((rs, n) -> new Object[] {rs.getLong(1), rs.getInt(2)}).single();
+        assertEquals(List.of(80_000L, 1), List.of(row), "batch shrinks to the remaining job");
+        assertNull(db.sql("SELECT payout_id::text FROM settlements WHERE id = ?").params(s[0]).query(String.class).list().get(0), "cancelled job is detached");
+    }
+
+    /** rust: payout_flow.rs::cancel_is_refused_while_the_transfer_is_at_the_provider. */
+    @Test
+    void cancelIsRefusedWhileTheTransferIsAtTheProvider() {
+        UUID settlement = seed()[0];
+        String id = firstPayoutId(admin());
+        makeToss(id, "sent", "tp_3", null, 0);
+        setActive(bookingOf(settlement));
+        PayoutApp.Res c = cancel(dev, bookingOf(settlement), admin());
+        assertEquals("409 settlement_in_transfer", c.status() + " " + c.code(), c.toString());
+    }
+
     @Test
     void detachIsRefusedWhileTheTransferIsAtTheProviderButNotAfterAFailure() {
         UUID settlement = seed()[0];
@@ -601,8 +627,9 @@ class PayoutFlowDbTest {
         makeToss(id, "failed", null, "계좌 오류", 0);
         tx.executeWithoutResult(x -> PayoutRoutes.detachBooking(db, bookingOf(settlement)));
         assertNull(db.sql("SELECT payout_id::text FROM settlements WHERE id = ?").params(settlement).query(String.class).list().get(0));
+        setActive(bookingOf(settlement));
         PayoutApp.Res c = cancel(dev, bookingOf(settlement), admin());
-        assertTrue(cancelRouteMissing(c) || c.status() == 200 || c.status() == 409, c.toString());
+        assertEquals(200, c.status(), "rust: failed_toss_transfer_does_not_block_a_cancel: " + c);
     }
 
     // ---- webhooks (tests/webhooks.rs, tests/setup.rs) ----

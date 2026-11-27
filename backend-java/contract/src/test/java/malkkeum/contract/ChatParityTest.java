@@ -28,13 +28,17 @@ class ChatParityTest extends ChatSuite {
     private Target ref;
 
     record Case(String method, String path, byte[] body, String[] headers) {
-        @Override public String toString() { return method + " " + path + (body == null ? "" : " " + new String(body, StandardCharsets.UTF_8).substring(0, Math.min(80, body.length))); }
+        @Override public String toString() {
+            String text = body == null ? null : new String(body, StandardCharsets.UTF_8);
+            return method + " " + path + (text == null ? "" : " " + text.substring(0, Math.min(80, text.length())));
+        }
     }
 
     @BeforeEach
     void needsTwoServers() {
         ref = Target.reference().orElse(null);
         assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
+        Target.awaitSameBrand(app, ref);
     }
 
     private static Case as(String token, String method, String path, String body, String... more) {

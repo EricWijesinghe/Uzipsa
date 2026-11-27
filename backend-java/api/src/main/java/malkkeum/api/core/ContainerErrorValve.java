@@ -19,11 +19,13 @@ import org.slf4j.LoggerFactory;
  */
 public final class ContainerErrorValve extends ErrorReportValve {
     private static final Logger LOG = LoggerFactory.getLogger(ContainerErrorValve.class);
+    /** Request attribute: this error answer has an empty body on purpose (an Idempotency-Key answer that is not stored). */
+    public static final String KEEP_EMPTY_BODY = ContainerErrorValve.class.getName() + ".keepEmpty";
 
     @Override
     protected void report(Request request, Response response, Throwable throwable) {
         int status = response.getStatus();
-        if (status < 400 || response.getContentWritten() > 0) return;
+        if (status < 400 || response.getContentWritten() > 0 || Boolean.TRUE.equals(request.getAttribute(KEEP_EMPTY_BODY))) return;
         AtomicBoolean ioAllowed = new AtomicBoolean(false);
         response.getCoyoteResponse().action(ActionCode.IS_IO_ALLOWED, ioAllowed);
         if (!ioAllowed.get()) return;

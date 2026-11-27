@@ -344,3 +344,27 @@ RouteTableTest (generated from the packaged spec) green. Contract on one fresh d
 Rust as reference: MoneyParityTest 10/10, SubscriptionParityTest 4/4, PayoutParityTest 4/4, MoneyRoutesContractTest 11/11,
 SubscriptionsContractTest 13/13, PayoutsContractTest 9/9, TaxInvoicesContractTest 6/6, FinanceContractTest 8 + 2 skipped
 (GET /v1/admin/dashboard not ported).
+Review fixes (port, after a9f03eb4): reference G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master);
+staff gates and the no-2FA spec from the G:/Uzipsa-2fa working tree at the same commit. routes/admin.rs ported as
+AdminRoutes (dashboard, bookings list with stage filter and keyset cursor, detail with the PII audit row and estimate
+breakdown, status change, staff cancel as a replayable route under /v1/admin, pro quotes, chat inbox; send-quote and
+resend-quote moved in; the admin thread message and read routes mount ChatRoutes' handlers) and metrics.rs as Metrics
+(GET /metrics behind METRICS_TOKEN or a loopback peer, request counts and latency by route template). RouteTableTest has
+no not-ported list left and fails, not skips, on a spec with two-factor routes. An Idempotency-Key answer that is not
+stored keeps its status and JSON content type with an empty body. A stored 4xx replays the enveloped body: parity
+exception, README. A JSON null for a non-Option bool or integer body field is 422 (send-quote "override", coupons
+"all_customers"). Ops status reports the Rust workspace version (data/pkg-version.txt from -PrustBackend's Cargo.toml).
+Finance and tax-invoice CSV exports read through a cursor (fetch size 500) and write UTF-8 bytes row by row. A tip whose
+charge went through but whose record failed is refunded (inherited from Rust routes/tips.rs, which still has the gap).
+domain Growth.owedAmount subtracts the discount from a quoted price too, as domain/growth.rs does since the V1 rules.
+Content types keep a space before every parameter (text/plain; version=0.0.4; charset=utf-8). Contract fixtures:
+MoneyParityTest's service has valid pricing and leaves the catalogue afterwards; PayoutSuite's studio row has valid
+pricing; parity suites wait until both servers' 30 s config caches agree on x-brand-version.
+Runs (Java: this tree, -PrustBackend=G:/Uzipsa-2fa/backend; Rust: debug build of the G:/Uzipsa-2fa tree, DEV_MODE=1,
+both on one database seeded by the Rust `api demo load`, Java at -Xmx208m as in the image): domain 230 green; api 685,
+1 skipped, green after the tip test fix (TEST_DATABASE_URL on :5434). RouteTableTest green on the no-2FA spec and failing
+on G:/Uzipsa/backend's spec. Full contract suite, Java under test with Rust as reference: 904 tests, 11 skipped, 2 failed:
+PartnerSuiteTest.entryCodeIsRevealedOnlyToTheAssignedPartnerOnTheVisitDay fails on Rust alone too, and
+ConsultFlowTest.paymentRequestSetsPriceSlotAndDeadlineAndTakesTheSeat fails only inside the whole run (green on its own
+against Java and against Rust). AdminDeskTest 7/7 against Rust alone and against Java. ExportSoakTest (CONTRACT_SOAK=1:
+200k payments, two concurrent 799-day ledger exports) green against Java at -Xmx208m, no OutOfMemoryError.
