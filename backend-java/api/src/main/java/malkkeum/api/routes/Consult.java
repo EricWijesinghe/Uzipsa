@@ -239,7 +239,7 @@ public class Consult {
 
     /** Chat line, rewards and the review request once a visit is completed by staff or by the next-day pass. */
     public void finishVisit(BookingRow b) {
-        Util.bestEffort("referral", () -> Rewards.rewardInOwnTx(db, tx, b.id()));
+        Util.bestEffort("referral", () -> GrowthRoutes.rewardInOwnTx(db, tx, b.id()));
         if (b.threadId() != null) Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "job_completed", new TreeMap<>()));
         notify.notify(Recipient.user(b.userId()), "booking.completed", "청소가 끝났어요", "어떠셨나요? 후기를 남겨 주세요",
                 Json.obj("booking_id", b.id().toString(), "status", (long) BookingStatus.COMPLETED.asI16()));

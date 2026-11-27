@@ -152,3 +152,27 @@ ChatContractTest (tests/hardening.rs chat paging, the handler rules), CrossServe
 exchange both ways, inline and through realtime_events past 7000 bytes, no echo copies), ChatParityTest (reads, error
 answers, socket upgrade refusals and write answers diffed; stored rows and stripped files equal). The full contract
 suite against Java alone: green. AuthParityTest against master differs only on two-factor routes (master still has them).
+Phase 5, slice j5c (partner, partner jobs, site, member, member approval, growth review routes, tips, quality): G:/Uzipsa
+backend/ at 10332940 (master; none of the files below differ in G:/Uzipsa-2fa's staged 2FA removal, whose tree built the
+reference binary). Files: routes/partner.rs (all but delete_pro, phase 8), routes/partner_jobs.rs (feed, job, accept,
+quotes, assign, memo, complete, reschedule answer, my_quotes, schedule, close_stale_quotes + the quote_close job),
+routes/site.rs (check-in/out, entry code), routes/member.rs, routes/member_approval.rs, routes/growth.rs (customer and
+admin routes: referral code and claim, offers and welcome pack settings, review moderation, reports, decisions, author
+block), routes/tips.rs, quality.rs (recompute pass + the quality job, offer gate, partner card), uploads.rs (owned,
+owned_by_team), settings_registry.rs (get/get_flag for review_report_threshold, quality_window_days,
+quality_on_time_grace_min, consult_first, training_gate_enabled). Minimum shared pieces of other slices, ported only as
+far as these routes call them: booking_core.rs/bookings.rs (row JSON, completion), chat.rs (partner threads, notices),
+points.rs (cashback/referral rewards), realtime.rs (enqueue only; no hub, inbox store or push), safety.rs, schedule.rs,
+util.rs, i18n.rs.
+Runs (Rust: debug build of the G:/Uzipsa-2fa working tree, staged-diff SHA-256 prefix 049d7347fd54b8fe; Java: this tree,
+-PrustBackend=G:/Uzipsa-2fa/backend), one scratch database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY:
+- PartnerParityTest (330 scripted requests over every route above, every validation branch, then the writes; tables
+  compared after): no differences. PartnerSuiteTest (27 cases ported from tests/quality.rs, partner_count_units.rs,
+  review_reports.rs, waitlist_tips.rs, flows.rs, jobs.rs, safety.rs and scheduling_guards.rs; bookings and reviews seeded
+  in SQL): green against Rust and against Java. The other contract suites: green; ParityTest differs only where the Rust
+  reference moved past the phase 3/4 ports (GET /v1/config body, /v1/receipt-options and seller-info uses_portone now 404
+  on Rust), none in this slice.
+- Job parity: jobs/quality_seed.sql seeded, each server started alone so its start-up quality and quote_close passes ran:
+  partner_quality rows (score, status, lift_pause, inputs) and quote states identical. The one warning notice is an inbox
+  row on Rust and an outbox row on Java (realtime delivery belongs to the realtime slice). QualityJobDbTest pins the Rust
+  rows. Unit + DB tests green (api 227, domain 230).

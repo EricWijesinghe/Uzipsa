@@ -18,9 +18,9 @@ import org.springframework.stereotype.Component;
  * (property {@code malkkeum.jobs=on}), so tests and one-off commands never run jobs. rust: lib.rs::serve (job spawns),
  * lib.rs::spawn_settings_refresh, lifecycle.rs::{next_tick, join_jobs}.
  *
- * Ported jobs: settings_refresh, retention, notify_outbox and the realtime listener. The other Rust jobs land with their
- * modules (00-plan.md §11): reconciler, payout_sync, points, subscription_engine (money, phase 7); noshow, waitlist,
- * quality, quote_close (phase 5); ops_alerts, marketing (phase 6); renewals (phase 7).
+ * Ported jobs: settings_refresh, retention, notify_outbox, the realtime listener, noshow, waitlist, booking_lifecycle,
+ * quality and quote_close. The other Rust jobs land with their modules (00-plan.md §11): reconciler, payout_sync,
+ * points, subscription_engine (money, phase 7); ops_alerts, marketing (phase 6); renewals (phase 7).
  */
 @Component
 @ConditionalOnProperty(name = "malkkeum.jobs", havingValue = "on")
@@ -36,18 +36,23 @@ public class Scheduler implements SmartLifecycle {
     private final BookingJobs booking;
     private final malkkeum.api.realtime.Hub hub;
     private final malkkeum.api.realtime.Notify notify;
+    private final org.springframework.jdbc.core.simple.JdbcClient db;
+    private final malkkeum.api.core.Config cfg;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
 
     public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
-            malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify) {
+            malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
+            malkkeum.api.core.Config cfg) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
         this.booking = booking;
         this.hub = hub;
         this.notify = notify;
+        this.db = db;
+        this.cfg = cfg;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
@@ -108,6 +113,8 @@ public class Scheduler implements SmartLifecycle {
             JobMetrics.jobPass("notify_outbox", ok);
         });
         hub.spawnListener();
+        loop(malkkeum.api.routes.Quality.JOB, malkkeum.api.routes.Quality.RECOMPUTE_EVERY_SECS, false,
+                () -> jobs.run(malkkeum.api.routes.Quality.JOB, () -> malkkeum.api.routes.Quality.recomputePass(db, cfg, notify, java.time.Instant.now())));
         running = true;
     }
 

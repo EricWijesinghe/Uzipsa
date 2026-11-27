@@ -1,5 +1,6 @@
 package malkkeum.api.routes;
 
+import malkkeum.api.uploads.Uploads;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -340,7 +341,7 @@ public class BookingRoutes {
     List<String> checkPhotos(UUID owner, List<String> photos) {
         List<String> paths = Util.ownUploads(cfg.publicBaseUrl(), photos);
         if (paths == null || paths.size() > MAX_REVIEW_PHOTOS) throw ApiError.badRequest("invalid_photos");
-        if (!Util.uploadsOwned(db, owner, paths)) throw ApiError.badRequest("invalid_photos");
+        if (!Uploads.owned(db, owner, paths)) throw ApiError.badRequest("invalid_photos");
         return paths;
     }
 }

@@ -20,6 +20,7 @@ import malkkeum.api.integrations.Sms;
 import malkkeum.api.integrations.SmsOutbox;
 import malkkeum.api.realtime.Hub;
 import malkkeum.api.realtime.Notify;
+import malkkeum.api.routes.PartnerJobsRoutes;
 import malkkeum.api.routes.WaitlistOffers;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -145,9 +146,9 @@ class BookingJobsDbTest {
         for (UUID b : new UUID[] {past, cancelled, open}) {
             Sql.on(db, "INSERT INTO quotes (booking_id, pro_id, amount) VALUES ($1, $2, 50000)", b, p).update();
         }
-        assertEquals(2L, QuoteClose.pass(db));
+        assertEquals(2L, PartnerJobsRoutes.closeStaleQuotes(db));
         assertEquals("waiting", Sql.on(db, "SELECT state FROM quotes WHERE booking_id = $1", open).query(String.class).single());
         assertEquals(2L, count("SELECT count(*) FROM quotes WHERE state = 'closed'"));
-        assertEquals(0L, QuoteClose.pass(db), "closed quotes stay closed");
+        assertEquals(0L, PartnerJobsRoutes.closeStaleQuotes(db), "closed quotes stay closed");
     }
 }

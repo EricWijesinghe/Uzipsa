@@ -1,5 +1,6 @@
 package malkkeum.api.jobs;
 
+import malkkeum.api.routes.PartnerJobsRoutes;
 import malkkeum.api.routes.Consult;
 import malkkeum.api.routes.WaitlistOffers;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,7 +32,8 @@ public class BookingJobs {
     void start(Looper l) {
         l.loop(Noshow.JOB, Noshow.EVERY_SECS, false, () -> jobs.run(Noshow.JOB, noshow::scan));
         l.loop(WaitlistOffers.JOB, WaitlistOffers.EVERY_SECS, false, () -> jobs.run(WaitlistOffers.JOB, waitlist::expirePass));
-        l.loop(QuoteClose.JOB, QuoteClose.EVERY_SECS, false, () -> jobs.run(QuoteClose.JOB, () -> QuoteClose.pass(db)));
+        l.loop(PartnerJobsRoutes.QUOTE_CLOSE_JOB, PartnerJobsRoutes.STALE_QUOTE_PASS_EVERY_SECS, false,
+                () -> jobs.run(PartnerJobsRoutes.QUOTE_CLOSE_JOB, () -> PartnerJobsRoutes.closeStaleQuotes(db)));
         l.loop(Consult.JOB, Consult.EVERY_SECS, false, () -> jobs.run(Consult.JOB, consult::pass));
     }
 }

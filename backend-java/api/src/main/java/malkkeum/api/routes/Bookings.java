@@ -1,5 +1,13 @@
 package malkkeum.api.routes;
 
+import malkkeum.api.core.SerdeJson;
+import java.util.List;
+import java.util.ArrayList;
+import java.time.OffsetDateTime;
+import java.time.Instant;
+import java.sql.SQLException;
+import java.sql.ResultSet;
+import java.sql.Array;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
@@ -131,5 +139,41 @@ public class Bookings {
         Map<String, Object> data = Json.obj("fee", quote.fee(), "refund", quote.refund(), "reason", reason);
         Ops.audit(db, "customer", user, "booking.cancel", id.toString(), data);
         Util.bestEffort("waitlist offer on cancel", () -> waitlist.offerForSlot(b.visitDate(), b.startHour()));
+    }
+
+    /** Rows of {@code SELECT BOOKING_COLS ...} as serde writes Vec&lt;BookingRow&gt;. */
+    public static List<Object> rows(JdbcClient.StatementSpec spec) { return spec.query((rs, n) -> (Object) BookingRow.map(rs, n).json()).list(); }
+
+    // ------------------------------------------------------------------ column readers (sqlx decode + serde encode)
+
+    /** An Instant bound as timestamptz (null stays SQL NULL). */
+    public static OffsetDateTime odt(Instant t) { return t == null ? null : OffsetDateTime.ofInstant(t, java.time.ZoneOffset.UTC); }
+
+    static String text(Object v) { return v == null ? null : v.toString(); }
+
+    /** timestamptz as chrono's DateTime&lt;Utc&gt; (Instant.toString writes the 0/3/6/9 fraction digits chrono's AutoSi writes). */
+    public static Instant ts(ResultSet rs, String col) throws SQLException {
+        OffsetDateTime t = rs.getObject(col, OffsetDateTime.class);
+        return t == null ? null : t.toInstant();
+    }
+
+    public static Object jsonb(ResultSet rs, String col) throws SQLException {
+        String raw = rs.getString(col);
+        return raw == null ? null : SerdeJson.parse(raw);
+    }
+
+    public static Long i64(ResultSet rs, String col) throws SQLException {
+        long v = rs.getLong(col);
+        return rs.wasNull() ? null : v;
+    }
+
+    static Long i16(ResultSet rs, String col) throws SQLException { return i64(rs, col); }
+
+    public static List<Object> shorts(ResultSet rs, String col) throws SQLException {
+        Array a = rs.getArray(col);
+        if (a == null) return null;
+        List<Object> out = new ArrayList<>();
+        for (Object o : (Object[]) a.getArray()) out.add(o == null ? null : ((Number) o).longValue());
+        return out;
     }
 }

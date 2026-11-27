@@ -1,5 +1,6 @@
 package malkkeum.api.routes;
 
+import malkkeum.api.uploads.Uploads;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -144,7 +145,7 @@ public class Cases {
         if (urls.isEmpty()) return List.of();
         List<String> stored = Util.ownUploads(cfg.publicBaseUrl(), urls);
         if (stored == null) throw ApiError.badRequest("invalid_photo");
-        boolean ours = team ? Util.uploadsOwnedByTeam(db, owner, stored) : Util.uploadsOwned(db, owner, stored);
+        boolean ours = team ? Uploads.ownedByTeam(db, owner, stored) : Uploads.owned(db, owner, stored);
         if (!ours) throw ApiError.badRequest("invalid_photo");
         return stored;
     }

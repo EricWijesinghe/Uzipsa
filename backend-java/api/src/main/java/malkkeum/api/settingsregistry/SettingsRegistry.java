@@ -92,6 +92,31 @@ public final class SettingsRegistry {
         return "";
     }
 
+    /** An integer key: bounds, default and the move a stored value may make from the default (tighten). */
+    private record IntSpec(long min, long max, long fallback, int tighten) {}
+
+    /** rust: settings_registry.rs SPECS (the keys the partner, review-report and quality paths read). */
+    private static final java.util.Map<String, IntSpec> INTS = java.util.Map.of(
+            "review_report_threshold", new IntSpec(1, 50, 3, 1),
+            "quality_window_days", new IntSpec(7, 365, 90, 0),
+            "quality_on_time_grace_min", new IntSpec(0, 60, 15, 0));
+
+    /** rust: settings_registry::get_flag (the booking-flow flags, consult_first seeded from CONSULT_FIRST). */
+    public static boolean flag(JdbcClient db, Config cfg, String key) { return getFlag(db, cfg, key); }
+
+    /** rust: settings_registry::get for the keys in INTS (validate_int on the stored value, then the seed, then the default). */
+    public static long number(JdbcClient db, Config cfg, String key) {
+        IntSpec spec = INTS.get(key);
+        if (spec == null) throw ApiError.internal("unknown setting " + key, null);
+        Object stored = stored(db, key);
+        if (stored != null) {
+            boolean tightened = stored instanceof Long n && (spec.tighten() == 0 || (spec.tighten() > 0 ? n >= spec.fallback() : n <= spec.fallback()));
+            if (stored instanceof Long n && n >= spec.min() && n <= spec.max() && tightened) return n;
+            LOG.warn("stored setting fails the registry; using the fallback key={}", key);
+        }
+        return key.equals("review_report_threshold") ? cfg.reviewReportThreshold() : spec.fallback();
+    }
+
     /** The stored JSON value, or null when the row is missing. A JSON null counts as stored (and fails validation). */
     private static Object stored(JdbcClient db, String key) {
         var raw = db.sql("SELECT value FROM settings WHERE key = ?").param(STORAGE_PREFIX + key).query(String.class).optional();

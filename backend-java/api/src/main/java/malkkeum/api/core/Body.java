@@ -87,6 +87,20 @@ public final class Body {
         return new Parsed(o, r.trailing());
     }
 
+    /**
+     * A body that is not a struct (a transparent newtype over a Vec): the whole value parsed with serde_json's syntax
+     * rules, trailing text 400. The caller binds it with {@link #bind}.
+     */
+    // shortcut: parsed before binding, so a syntax error after a wrong-typed element is 400 where serde reports 422 first.
+    public static JsonNode any(HttpServletRequest req) {
+        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
+        if (r.peek() < 0) throw Reader.syntax();
+        JsonNode n = r.value(1, null);
+        if (r.trailing()) throw Reader.syntax();
+        return n;
+    }
+
     /** serde_json over the raw bytes. {@code buffered}: serde's flatten (or a non-struct target), see {@link #struct}. */
     private static final class Reader {
         /** More elements than the top-level struct has fields. */

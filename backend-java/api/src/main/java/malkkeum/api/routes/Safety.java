@@ -6,7 +6,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.RustStr;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Entry codes, case rules and emergency numbers. rust: safety.rs (take_entry, can_move, may_file, emergency_contacts) + ops_alerts.rs::business_phone. */
+/** Entry codes, case rules and emergency numbers. rust: safety.rs (take_entry, reveal_allowed, can_move, may_file, emergency_contacts) + ops_alerts.rs::business_phone. */
 public final class Safety {
     private Safety() {}
 
@@ -17,6 +17,9 @@ public final class Safety {
         String t = RustStr.trim(s);
         return t.isEmpty() ? null : t;
     }
+
+    /** The code is revealed only on the visit day (KST), to the assigned partner or to staff. */
+    public static boolean revealAllowed(java.time.LocalDate visit, java.time.LocalDate todayKst) { return visit.equals(todayKst); }
 
     /** Legal case moves: open -> investigating -> resolved | rejected; open may also be rejected directly. */
     public static boolean canMove(String from, String to) {

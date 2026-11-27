@@ -34,6 +34,9 @@ public final class Util {
     /** Seats used and the slot capacity (null: no limit). */
     public record SlotCount(long used, Long capacity) {}
 
+    /** Runs a statement that returns rows nobody reads (a lock, a NOTIFY). */
+    public static void select(JdbcClient db, String rustSql, Object... args) { Sql.on(db, rustSql, args).query((rs, n) -> 0).list(); }
+
     /** A post-commit side effect: a failure is logged, never returned. rust: best_effort. */
     public static void bestEffort(String what, Runnable f) {
         try {
@@ -79,31 +82,7 @@ public final class Util {
     }
 
     /** Stored form of one of our upload URLs (/files/<32 hex>.<ext>), or null. rust: own_upload. */
-    public static String ownUpload(String base, List<String> former, String url) {
-        String path = url;
-        if (url.startsWith(base)) {
-            path = url.substring(base.length());
-        } else {
-            for (String b : former) {
-                if (url.startsWith(b)) {
-                    path = url.substring(b.length());
-                    break;
-                }
-            }
-        }
-        if (path.startsWith("/v1")) path = path.substring(3);
-        if (!path.startsWith("/files/")) return null;
-        String name = path.substring("/files/".length());
-        int q = name.indexOf('?');
-        if (q >= 0) name = name.substring(0, q);
-        int dot = name.indexOf('.');
-        if (dot < 0) return null;
-        String stem = name.substring(0, dot);
-        String ext = name.substring(dot + 1);
-        boolean ok = stem.length() == 32 && stem.chars().allMatch(c -> (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
-                && Uploads.IMAGE_EXTS.contains(ext);
-        return ok ? "/files/" + name : null;
-    }
+    public static String ownUpload(String base, List<String> former, String url) { return Uploads.ownUpload(base, former, url).orElse(null); }
 
     /** Stored paths for a list of upload URLs; null if any entry is not one of ours. */
     public static List<String> ownUploads(String base, List<String> urls) { return ownUploads(base, Domains.formerBases, urls); }
@@ -116,23 +95,5 @@ public final class Util {
             out.add(p);
         }
         return out;
-    }
-
-    /** uploads::owned: every named file exists and (with an owner) belongs to it. */
-    public static boolean uploadsOwned(JdbcClient db, UUID owner, List<String> paths) {
-        String[] names = paths.stream().map(p -> p.startsWith("/files/") ? p.substring(7) : p).distinct().toArray(String[]::new);
-        long found = Sql.on(db, "SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1) AND ($2::uuid IS NULL OR owner_id = $2)", names, owner)
-                .query(Long.class).single();
-        return found == names.length;
-    }
-
-    /** uploads::owned_by_team: files uploaded by the pro or by anyone on the pro's team. */
-    public static boolean uploadsOwnedByTeam(JdbcClient db, UUID pro, List<String> paths) {
-        String[] names = paths.stream().map(p -> p.startsWith("/files/") ? p.substring(7) : p).distinct().toArray(String[]::new);
-        long found = Sql.on(db, """
-                SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1)
-                           AND (owner_id = $2 OR owner_id IN (SELECT id FROM team_members WHERE pro_id = $2))""", names, pro)
-                .query(Long.class).single();
-        return found == names.length;
     }
 }

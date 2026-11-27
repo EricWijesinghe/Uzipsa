@@ -1,5 +1,15 @@
 package malkkeum.api.routes;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import malkkeum.domain.partner.Partner;
+import malkkeum.domain.booking.Booking.BookingStatus;
+import malkkeum.api.uploads.Uploads;
+import malkkeum.api.realtime.Recipient;
+import malkkeum.api.realtime.Notify;
+import malkkeum.api.core.RustStr;
+import malkkeum.api.core.Ops;
+import malkkeum.api.core.Config;
+import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,6 +52,10 @@ import tools.jackson.databind.annotation.JsonNaming;
  * payment step: deposit, balance and job completion belong to the money and partner slices).
  */
 public final class BookingCore {
+    static final int CHECKLIST_ITEMS = 4;
+    static final int MAX_REPORT_PHOTOS = 20;
+    static final int MAX_OVERRIDE_REASON_CHARS = 200;
+
     private BookingCore() {}
 
     /** A booking request without any payment details. {@code visitNotes} and {@code household} stay raw JSON (null when absent). */
@@ -203,6 +217,92 @@ public final class BookingCore {
         List<Integer> out = new ArrayList<>();
         for (short c : stored) out.add(c < 0 || c > Text.U8_MAX ? (int) Text.U8_MAX : (int) c);
         return out;
+    }
+
+    /** Completion report as both partner apps send it. check_in_override: owner only, why there is no recorded arrival. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    public record CompletionBody(@Req List<String> beforePhotos, @Req List<String> afterPhotos, @Req List<Boolean> checklist, @Body.Default String checkInOverride) {}
+
+    /** What a completion settled: the team's net, and when it is paid out (null while a quote's balance is open). */
+    public record Completed(long net, LocalDate payoutDate) {}
+
+    /** Pros must have a verified phone before they take, quote or finish jobs. */
+    public static void requirePhone(JdbcClient db, UUID pro) {
+        boolean has = Sql.on(db, "SELECT phone IS NOT NULL FROM pros WHERE id = $1", pro).query(Boolean.class).single();
+        if (!has) throw ApiError.conflict("phone_required");
+    }
+
+    /** A completion that already landed: the first result, no second write. */
+    static Optional<Completed> settledOnce(JdbcClient db, UUID booking, UUID pro) {
+        return Sql.on(db, "SELECT net, payout_date FROM settlements WHERE booking_id = $1 AND pro_id = $2", booking, pro)
+                .query((rs, n) -> new Completed(rs.getLong(1), rs.getObject(2, LocalDate.class))).optional();
+    }
+
+    /** The owner's reason for completing without an arrival, or null when the arrival is recorded. */
+    static String checkInGate(BookingRow b, UUID member, CompletionBody c) {
+        if (b.checkedInAt() != null) return null;
+        String reason = c.checkInOverride() == null ? null : RustStr.trim(c.checkInOverride());
+        if (member != null || reason == null || reason.isEmpty()) throw ApiError.conflict("not_checked_in");
+        if (reason.codePointCount(0, reason.length()) > MAX_OVERRIDE_REASON_CHARS) throw ApiError.badRequest("override_reason_too_long");
+        return reason;
+    }
+
+    /** The report's photos as stored names (before, after) when complete: 1..=20 on each side, ours, every item ticked. */
+    static List<List<String>> checkedReport(JdbcClient db, Config cfg, UUID pro, UUID member, CompletionBody c) {
+        Optional<List<String>> before = Optional.ofNullable(Util.ownUploads(cfg.publicBaseUrl(), c.beforePhotos()));
+        Optional<List<String>> after = Optional.ofNullable(Util.ownUploads(cfg.publicBaseUrl(), c.afterPhotos()));
+        if (before.isEmpty() || after.isEmpty()) throw ApiError.badRequest("completion_incomplete");
+        boolean photosOk = inRange(before.get().size()) && inRange(after.get().size());
+        if (!photosOk || c.checklist().size() != CHECKLIST_ITEMS || !c.checklist().stream().allMatch(Boolean.TRUE::equals)) {
+            throw ApiError.badRequest("completion_incomplete");
+        }
+        for (List<String> photos : List.of(before.get(), after.get())) {
+            boolean owned = member != null ? Uploads.owned(db, member, photos) : Uploads.ownedByTeam(db, pro, photos);
+            if (!owned) throw ApiError.badRequest("completion_incomplete");
+        }
+        return List.of(before.get(), after.get());
+    }
+
+    private static boolean inRange(int n) { return n >= 1 && n <= MAX_REPORT_PHOTOS; }
+
+    /**
+     * Completes an assigned job: phone gate, report checks, status move, completion report, the settlement for the owner
+     * {@code pro}, rewards, points and the customer's notification. A repeat after a lost response writes nothing.
+     */
+    public static Completed completeJob(JdbcClient db, TransactionTemplate tx, Config cfg, BookingRow b, UUID pro, UUID member, CompletionBody c,
+            Notify notify, ChatRoutes chat) {
+        requirePhone(db, pro);
+        List<List<String>> report = checkedReport(db, cfg, pro, member, c);
+        Optional<Completed> once = settledOnce(db, b.id(), pro);
+        if (once.isPresent()) return once.get();
+        LocalDate today = RustTime.todayKst();
+        if (b.visitDate().isAfter(today)) throw ApiError.conflict("job_not_started");
+        String overrideReason = checkInGate(b, member, c);
+        Long gross = b.finalPrice() != null ? b.finalPrice() : b.listPrice();
+        if (gross == null) throw ApiError.conflict("job_unpriced");
+        int feeBps = Sql.on(db, "SELECT fee_bps FROM pros WHERE id = $1", pro).query(Integer.class).single();
+        Partner.Payout p = Partner.payout(new Won(gross), feeBps);
+        boolean waits = b.answers() != null && !b.balancePaid();
+        LocalDate payoutOn = waits ? null : Partner.payoutDate(today);
+        String state = waits ? "waiting_balance" : "pending";
+        Notify.Queued done = tx.execute(s -> {
+            int moved = Sql.on(db, "UPDATE bookings SET status = %d, completed_at = now(), updated_at = now() WHERE id = $1 AND pro_id = $2 AND status = %d"
+                    .formatted(BookingStatus.COMPLETED.asI16(), BookingStatus.TEAM_ASSIGNED.asI16()), b.id(), pro).update();
+            if (moved == 0) throw ApiError.conflict("job_not_active");
+            if (overrideReason != null) Ops.audit(db, "pro", pro, "check_in.override", b.id().toString(), Json.obj("reason", overrideReason));
+            Sql.on(db, "INSERT INTO completion_reports (booking_id, before_photos, after_photos, checklist, submitted_by) VALUES ($1,$2,$3,$4,$5)",
+                    b.id(), report.get(0).toArray(String[]::new), report.get(1).toArray(String[]::new), Sql.jsonb(c.checklist()),
+                    member != null ? member : pro).update();
+            Sql.on(db, "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, payout_date, state) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                    pro, b.id(), p.gross().value(), p.fee().value(), p.net().value(), payoutOn, state).update();
+            GrowthRoutes.rewardOnPaidCompletion(db, b.id());
+            PointsLedger.onCompleted(db, b.id());
+            return notify.enqueue(Recipient.user(b.userId()), "booking.completed", "청소가 끝났어요", "전후 사진을 확인하고 후기를 남겨 주세요",
+                    Json.obj("booking_id", b.id().toString(), "status", 3L));
+        });
+        if (b.threadId() != null) Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "job_completed", Json.obj()));
+        notify.deliver(done, Instant.now());
+        return new Completed(p.net().value(), payoutOn);
     }
 
     /** Records a successful charge or payment. {@code idem} must be unique per payment. */
