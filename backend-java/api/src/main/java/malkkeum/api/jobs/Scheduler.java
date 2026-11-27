@@ -19,8 +19,7 @@ import org.springframework.stereotype.Component;
  * lib.rs::spawn_settings_refresh, lifecycle.rs::{next_tick, join_jobs}.
  *
  * Ported jobs: settings_refresh, retention, notify_outbox, the realtime listener, noshow, waitlist, booking_lifecycle,
- * quality, quote_close, ops_alerts and marketing. The other Rust jobs land with their modules (00-plan.md §11):
- * reconciler, payout_sync, points, subscription_engine and renewals (money, phase 7).
+ * quality, quote_close, ops_alerts, marketing, subscription_engine, points, renewals, reconciler and payout_sync.
  */
 @Component
 @ConditionalOnProperty(name = "malkkeum.jobs", havingValue = "on")
@@ -29,6 +28,8 @@ public class Scheduler implements SmartLifecycle {
     /** Other replicas pick up keys saved in the setup wizard within this period. rust: lib.rs::SETTINGS_REFRESH. */
     static final long SETTINGS_REFRESH_SECS = 60;
     static final long JOB_STOP_TIMEOUT_MS = 10_000;
+    static final String POINTS_JOB = "points";
+    static final long POINTS_EVERY_SECS = 3600;
 
     private final Providers providers;
     private final Jobs jobs;
@@ -40,13 +41,17 @@ public class Scheduler implements SmartLifecycle {
     private final malkkeum.api.core.Config cfg;
     private final malkkeum.api.ops.OpsAlerts opsAlerts;
     private final malkkeum.api.marketing.Marketing marketing;
+    private final SubscriptionEngine subscriptionEngine;
+    private final Renewals renewals;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
 
     public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
             malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
-            malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing) {
+            malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing,
+            SubscriptionEngine subscriptionEngine, Renewals renewals, org.springframework.transaction.support.TransactionTemplate tx) {
         this.providers = providers;
         this.jobs = jobs;
         this.retention = retention;
@@ -57,6 +62,9 @@ public class Scheduler implements SmartLifecycle {
         this.cfg = cfg;
         this.opsAlerts = opsAlerts;
         this.marketing = marketing;
+        this.subscriptionEngine = subscriptionEngine;
+        this.renewals = renewals;
+        this.tx = tx;
     }
 
     /** One tick loop: runs {@code pass} at each tick until the drain signal. */
@@ -124,6 +132,20 @@ public class Scheduler implements SmartLifecycle {
                 () -> JobMetrics.jobPass(malkkeum.api.ops.OpsAlerts.JOB, opsAlerts.pass()));
         loop(malkkeum.api.marketing.Marketing.JOB, malkkeum.api.marketing.Marketing.EVERY_SECS, false,
                 () -> jobs.run(malkkeum.api.marketing.Marketing.JOB, marketing::pass));
+        loop(SubscriptionEngine.JOB, SubscriptionEngine.EVERY_SECS, false, () -> jobs.run(SubscriptionEngine.JOB, subscriptionEngine::pass));
+        loop(POINTS_JOB, POINTS_EVERY_SECS, false, () -> jobs.run(POINTS_JOB, () -> malkkeum.api.routes.PointsRoutes.expireLapsed(db, tx)));
+        // Not leader-locked (rust: renewals::spawn): each pass records its own job_pass.
+        loop(Renewals.JOB, Renewals.EVERY_SECS, false, () -> {
+            boolean ok;
+            try {
+                renewals.runOnce();
+                ok = true;
+            } catch (RuntimeException e) {
+                LOG.warn("renewal pass failed error={}", e.toString());
+                ok = false;
+            }
+            JobMetrics.jobPass(Renewals.JOB, ok);
+        });
         running = true;
     }
 

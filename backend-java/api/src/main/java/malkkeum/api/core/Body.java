@@ -101,6 +101,18 @@ public final class Body {
         return n;
     }
 
+    /**
+     * axum's {@code Option<Json<T>>} body: no content-type header is None (null); a JSON content type is parsed as
+     * {@link #struct} would; any other content type is 415.
+     */
+    public static <T> T optional(HttpServletRequest req, Class<T> type) {
+        if (req.getHeader("content-type") == null) return null;
+        Parsed p = struct(req, type);
+        T v = bind(p.node(), type);
+        p.end();
+        return v;
+    }
+
     /** serde_json over the raw bytes. {@code buffered}: serde's flatten (or a non-struct target), see {@link #struct}. */
     private static final class Reader {
         /** More elements than the top-level struct has fields. */
