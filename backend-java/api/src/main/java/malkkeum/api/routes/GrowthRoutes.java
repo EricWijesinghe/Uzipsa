@@ -239,7 +239,7 @@ public class GrowthRoutes {
     public static void rewardInOwnTx(JdbcClient db, org.springframework.transaction.support.TransactionTemplate tx, UUID booking) {
         tx.executeWithoutResult(s -> {
             rewardOnPaidCompletion(db, booking);
-            PointsLedger.onCompleted(db, booking);
+            PointsRoutes.onCompleted(db, booking);
         });
     }
 
@@ -262,12 +262,12 @@ public class GrowthRoutes {
         }
         Instant now = Instant.now();
         Instant expires = now.plus(java.time.Duration.ofDays(Coupon.COUPON_LIFETIME_DAYS));
-        Points.PointsPolicy points = PointsLedger.loadPolicy(db);
+        Points.PointsPolicy points = PointsRoutes.loadPolicy(db);
         UUID friend = b.friend();
         UUID referrer = row.get().referrer();
         if (points.enabled()) {
             for (UUID who : List.of(friend, referrer)) {
-                PointsLedger.grant(db, who, "referral", points.referralPoints(), "referral:" + friend + ":" + who);
+                PointsRoutes.grant(db, who, "referral", points.referralPoints(), "referral:" + friend + ":" + who);
             }
         } else {
             for (Object[] c : List.of(new Object[] {friend, "referral_friend"}, new Object[] {referrer, "referral_reward"})) {

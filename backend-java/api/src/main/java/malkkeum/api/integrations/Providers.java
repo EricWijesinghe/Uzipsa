@@ -42,7 +42,8 @@ public class Providers {
         return this;
     }
 
-    String tossBase() { return tossApi; }
+    /** Where Toss calls go: the real API unless a test pointed them elsewhere. rust: providers.rs::toss_target. */
+    public String tossBase() { return tossApi; }
 
     private TossPayments toss() {
         TossPayments t = tossClient;
@@ -114,8 +115,37 @@ public class Providers {
         LOG.info("fake_pg refunded provider={} tx_id={} amount={}", provider, txId, amount);
     }
 
+    /** rust: providers.rs::PORTONE, the retired gateway's code on rows of an older release. */
+    public static final String PORTONE = "portone";
+
+    /** Whether {@code provider} names a gateway this server no longer connects to. rust: providers.rs::retired_gateway. */
+    public static boolean retiredGateway(String provider) { return PORTONE.equals(provider); }
+
+    /** The gateway a stored code names; only Toss parses (rows of an older release say `portone`). rust: Gateway::parse. */
+    public static java.util.Optional<String> parseGateway(String code) {
+        return Integrations.TOSS.equals(code) ? java.util.Optional.of(Integrations.TOSS) : java.util.Optional.empty();
+    }
+
     /** A saved card as the charge path reads it. rust: providers.rs::SavedCard. */
-    public record SavedCard(String gateway, String sealedKey, String customerKey) {}
+    public record SavedCard(String gateway, String sealedKey, String customerKey) {
+        /** `payments.provider` of this card's charges: Toss bills on its own MID. rust: Gateway::billing_provider. */
+        public String billingProvider() { return TOSS_BILLING; }
+    }
+
+    /** The card-auth result exchanged for a billing key bound to the customerKey {@code issue}. Dev fakes it. rust: issue_billing_key. */
+    public String issueBillingKey(String gateway, String authKey, String issue) {
+        if (!dev()) return observed(() -> toss().issueBillingKey(authKey, issue));
+        if (authKey.equals(FAKE_DECLINE_KEY)) return FAKE_DECLINE_KEY;
+        return "bk_" + Codec.hex(Codec.random(12));
+    }
+
+    /** Stops a saved card at its gateway; takes the opened key. Not faked in dev mode, as in Rust. rust: delete_billing_key. */
+    public void deleteBillingKey(String gateway, String key) {
+        observed(() -> {
+            toss().deleteBillingKey(key);
+            return null;
+        });
+    }
 
     /** Charges a saved card once under {@code paymentId}. rust: providers.rs::charge_billing. */
     public String chargeBilling(SavedCard card, long amount, String paymentId, String order, UUID customer) {
@@ -158,17 +188,6 @@ public class Providers {
 
     /** Switches to these keys at once (rust: set_integrations); a later refresh or reload reads the database again. */
     public void setIntegrations(Integrations integ) { snapshot = integ; }
-
-    /** Points the Toss calls at another base URL (a test fake). rust: providers.rs::with_toss_api. */
-    public void withTossApi(String base) { tossApi = base.replaceAll("/+$", ""); }
-
-    /** Where Toss calls go: the real API unless a test pointed them elsewhere. rust: providers.rs::toss_target. */
-    public String tossBase() { return tossApi; }
-
-    /** Feeds the status page and alert rules ({@code failure} null for success). Live traffic only: dev fakes never count. */
-    public void observe(String integration, String failure) {
-        if (!dev()) malkkeum.api.core.Ops.record(db, integration, failure);
-    }
 
     /** Dev mode: every provider call is answered by the in-process fake. */
     public boolean dev() { return cfg.devMode(); }

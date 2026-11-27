@@ -24,12 +24,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Toss Payments (direct, API 개별 연동 keys): window confirm, lookup by orderId, cancels, saved-card charges on the
- * 자동결제 MID and the transaction list for the daily diff. Answers are mapped into {@link PaymentInfo}, shared with the
+ * Toss Payments (direct, API 개별 연동 keys): window confirm, lookup by orderId, cancels, billing key issue, charge and
+ * delete on the 자동결제 MID and the transaction list for the daily diff. Answers are mapped into {@link PaymentInfo}, shared with the
  * dev gateway. The orderId is always our own id (checkout id or charge pid). rust: providers/toss_payments.rs.
  */
-// shortcut: billing key issue/delete, reads_order and the setup-wizard check are not here (saved cards and the setup
-// wizard are other slices of the port); add them beside these calls when those land.
 public class TossPayments {
     private static final Logger LOG = LoggerFactory.getLogger(TossPayments.class);
     /** rust: providers/payout.rs::TOSS_API. */

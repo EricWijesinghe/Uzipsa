@@ -15,14 +15,15 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
-import malkkeum.api.integrations.Payments.PaymentInfo;
-import malkkeum.api.integrations.Payments.ProviderError;
-import malkkeum.api.integrations.Payments.SavedCard;
+import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.DevPg.PaymentInfo;
+import malkkeum.api.integrations.ProviderError;
+import malkkeum.api.integrations.Providers.SavedCard;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.realtime.Notify.Recipient;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingCore;
-import malkkeum.api.routes.RefundQueue;
+import malkkeum.api.routes.Util;
+import malkkeum.api.core.Refunds;
 import malkkeum.domain.DomainError;
 import malkkeum.domain.Won;
 import malkkeum.domain.pricing.Pricing;
@@ -51,7 +52,6 @@ public class SubscriptionEngine {
     /** What a dev lookup reports as captured for its mock ids; the gateway reports the real amount. */
     static final long DEV_LOOKUP_TOTAL = 1;
     private static final long KST_HOURS = 9;
-    private static final int SLOT_MINUTES = 60;
     private static final int U8_MAX = 255;
     static final String VISIBLE = """
             p.status = 'verified'
@@ -107,10 +107,13 @@ public class SubscriptionEngine {
 
     private final JdbcClient db;
     private final TransactionTemplate tx;
-    private final Payments payments;
-    private final RefundQueue refunds;
+    private final Providers payments;
+    private final Refunds refunds;
 
-    public SubscriptionEngine(JdbcClient db, TransactionTemplate tx, Payments payments, RefundQueue refunds) {
+    private final Notify notify;
+
+    public SubscriptionEngine(JdbcClient db, TransactionTemplate tx, Providers payments, Refunds refunds, Notify notify) {
+        this.notify = notify;
         this.db = db;
         this.tx = tx;
         this.payments = payments;
@@ -173,10 +176,10 @@ public class SubscriptionEngine {
         Map<String, Object> data = Json.obj("subscription_id", sub.toString(), "visit_date", date.toString());
         if (placed != null && placed != preferred) {
             Map<String, Object> moved = Json.obj("subscription_id", sub.toString(), "visit_date", date.toString(), "start_hour", (long) placed);
-            Notify.notify(db, Recipient.user(user), "subscription.visit_moved", "정기 청소 시간이 바뀌었어요", "요청하신 시간이 가득 차 가까운 시간으로 옮겼어요", moved);
+            notify.notify(Recipient.user(user), "subscription.visit_moved", "정기 청소 시간이 바뀌었어요", "요청하신 시간이 가득 차 가까운 시간으로 옮겼어요", moved);
         } else if (placed == null) {
-            Notify.notify(db, Recipient.user(user), "subscription.visit_unplaced", "정기 청소 시간을 잡지 못했어요", "고객센터로 문의해 주세요", data);
-            Notify.notify(db, Recipient.STAFF, "subscription.capacity_full", "정기 청소 정원이 가득 찼어요", "배정 시간을 확인해 주세요", data);
+            notify.notify(Recipient.user(user), "subscription.visit_unplaced", "정기 청소 시간을 잡지 못했어요", "고객센터로 문의해 주세요", data);
+            notify.notify(Recipient.STAFF, "subscription.capacity_full", "정기 청소 정원이 가득 찼어요", "배정 시간을 확인해 주세요", data);
         }
     }
 
@@ -184,7 +187,7 @@ public class SubscriptionEngine {
     private Integer freeHour(LocalDate date, int preferred) {
         List<Integer> order = Stream.concat(Stream.of(preferred), Schedule.STANDARD_SLOTS.stream().filter(h -> h != preferred)).toList();
         for (int hour : order) {
-            if (BookingCore.hasSeat(BookingCore.lockAndCountSlot(db, date, hour, null))) return hour;
+            if (BookingCore.hasSeat(Util.lockAndCountSlot(db, date, hour, null))) return hour;
         }
         return null;
     }
@@ -196,7 +199,7 @@ public class SubscriptionEngine {
                          FROM subscription_visits v JOIN subscriptions s ON s.id = v.subscription_id
                          WHERE v.state = 'planned' AND s.status = 'active' AND v.visit_date = %s + 1
                            AND (v.retry_at IS NULL OR v.retry_at <= now())
-                         ORDER BY v.start_hour, v.id LIMIT $1""".formatted(BookingCore.KST_TODAY), DUE_BATCH)
+                         ORDER BY v.start_hour, v.id LIMIT $1""".formatted(Util.KST_TODAY), DUE_BATCH)
                 .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, LocalDate.class),
                         rs.getShort(5) & U8_MAX)).list();
         long booked = 0;
@@ -288,8 +291,8 @@ public class SubscriptionEngine {
                     return new SubRow(rs.getObject(1, UUID.class), rs.getString(2), unit == null ? null : ((Number) unit).shortValue(), counts,
                             rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getObject(7, UUID.class), rs.getShort(8));
                 }).single();
-        BookingCore.BookingBody body = new BookingCore.BookingBody(sub.serviceCode(), sub.unitIndex() == null ? null : sub.unitIndex() & 0xFFFF,
-                BookingCore.countsFromRow(sub.unitCounts()), sub.addressId(), d.visitDate(), d.startHour());
+        BookingCore.BookingBody body = new BookingCore.BookingBody(sub.serviceCode(), sub.unitIndex() == null ? null : (long) (sub.unitIndex() & 0xFFFF),
+                BookingCore.countsFromRow(sub.unitCounts()), sub.addressId(), d.visitDate(), d.startHour(), null, null, null, null);
         BookingCore.Prepared prep;
         try {
             prep = BookingCore.prepare(db, sub.userId(), body);
@@ -297,7 +300,7 @@ public class SubscriptionEngine {
             return blocked(e);
         }
         long peak = BookingCore.fixedPeakBps(db, body.visitDate(), body.startHour());
-        Pricing.PriceBreakdown list = Pricing.priceBookingWith(prep.service(), body.unitIndex(), body.counts(), null, peak, Instant.now());
+        Pricing.PriceBreakdown list = Pricing.priceBookingWith(prep.service(), body.unit(), body.counts(), null, peak, Instant.now());
         // The visit discount applies after the multi-item discount, which list.total already holds.
         int pct = sub.discountPercent() >= 0 && sub.discountPercent() <= U8_MAX ? sub.discountPercent() : 0;
         Subscription.VisitPrice vp = Subscription.visitPrice(list.total().value(), pct);
@@ -323,13 +326,13 @@ public class SubscriptionEngine {
         Optional<Row> row = Sql.on(db, "SELECT billing_key, gateway, customer_key FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL",
                 method, user).query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3))).optional();
         if (row.isEmpty()) return Optional.empty();
-        String gw = Payments.parseGateway(row.get().gateway()).orElseThrow(() -> ApiError.paymentFailed("saved_card_gateway_retired"));
+        String gw = Providers.parseGateway(row.get().gateway()).orElseThrow(() -> ApiError.paymentFailed("saved_card_gateway_retired"));
         return Optional.of(new SavedCard(gw, row.get().sealed(), row.get().customerKey()));
     }
 
     /** Whether the slot still has a seat, checked before the card so a full slot is never charged and refunded. */
     private boolean seatFree(Due d) {
-        return Boolean.TRUE.equals(tx.execute(s -> BookingCore.hasSeat(BookingCore.lockAndCountSlot(db, d.visitDate(), d.startHour(), d.visitId()))));
+        return Boolean.TRUE.equals(tx.execute(s -> BookingCore.hasSeat(Util.lockAndCountSlot(db, d.visitDate(), d.startHour(), d.visitId()))));
     }
 
     /** Whether {@code pid} is a charge the engine itself queued a refund for. */
@@ -351,7 +354,7 @@ public class SubscriptionEngine {
         try {
             info = lookup(c.d().visitId(), sentTo, pid, total);
         } catch (ProviderError e) {
-            if (e.kind() != ProviderError.Kind.NOT_FOUND) {
+            if (!e.is(ProviderError.Kind.NOT_FOUND)) {
                 LOG.warn("subscription payment lookup failed; checked again next pass payment={}: {}", pid, e.getMessage());
                 return Attempt.PENDING;
             }
@@ -385,10 +388,10 @@ public class SubscriptionEngine {
 
     /** Asks the gateway the charge was sent to; one sent to retired PortOne opens a staff case and answers as not found. */
     private PaymentInfo lookup(UUID visit, String sentTo, String pid, long devTotal) {
-        if (!Payments.retiredGateway(sentTo)) return payments.payment(sentTo, pid, devTotal);
+        if (!Providers.retiredGateway(sentTo)) return payments.payment(sentTo, pid, devTotal);
         String summary = "정기 청소 방문 " + visit + "의 결제 " + pid
                 + "는 PortOne(이전 결제대행사)으로 요청되어 확인할 수 없습니다. PortOne 관리자 콘솔에서 결제 여부를 확인하고, 결제되었다면 직접 환불해 주세요. A subscription charge sent to PortOne cannot be checked here: look it up in the PortOne console and refund it there if it was paid.";
-        RefundQueue.flagRetiredGateway(db, null, summary);
+        Refunds.flagRetiredGateway(db, null, summary);
         throw ProviderError.notFound();
     }
 
@@ -443,13 +446,13 @@ public class SubscriptionEngine {
             } catch (ApiError e) {
                 return blocked(e);
             }
-            number[0] = BookingCore.insertPaid(db, id, c.d().userId(), c.prep(), c.body(), c.price());
+            number[0] = BookingCore.insertPaid(db, null, id, c.d().userId(), c.prep(), c.body(), c.price());
             if (txId != null) BookingCore.recordPayment(db, id, c.price().total().value(), "full", provider, txId, pid);
             commitBooking(id, c.d(), c.sub());
             return Attempt.booked(id);
         });
         if (a != null && a.kind().equals("booked")) {
-            Notify.notify(db, Recipient.STAFF, "booking.created", "새 예약", number[0], Json.obj("booking_id", id.toString()));
+            notify.notify(Recipient.STAFF, "booking.created", "새 예약", number[0], Json.obj("booking_id", id.toString()));
         }
         return a;
     }
@@ -472,18 +475,11 @@ public class SubscriptionEngine {
         Sql.on(db, "UPDATE subscriptions SET consecutive_failures = 0, updated_at = now() WHERE id = $1", d.subId()).update();
     }
 
-    /** SQL: booking o clashes with the booking aliased {@code cand}. rust: schedule.rs::clash. */
-    static String clash(String cand) {
-        return ("o.id <> %1$s.id AND o.visit_date = %1$s.visit_date AND o.status >= 0\n"
-                + "           AND o.start_hour * 60 < %1$s.start_hour * 60 + COALESCE(%1$s.minutes, %2$d)\n"
-                + "           AND %1$s.start_hour * 60 < o.start_hour * 60 + COALESCE(o.minutes, %2$d)").formatted(cand, SLOT_MINUTES);
-    }
-
     /** Whether the preferred partner may take this booking: verified, prefs match, no live job overlapping its window. */
     private boolean proFreeFor(UUID booking, UUID pro) {
         return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM bookings b, pros p JOIN partner_prefs pp ON pp.pro_id = p.id\n"
                 + "           WHERE b.id = $1 AND p.id = $2 AND " + VISIBLE + "\n"
-                + "             AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.pro_id = p.id AND " + clash("b") + "))", booking, pro).query(Boolean.class).single();
+                + "             AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.pro_id = p.id AND " + malkkeum.api.routes.ProSchedule.clash("b") + "))", booking, pro).query(Boolean.class).single();
     }
 
     /** Counts a failed attempt, schedules the retry, pauses after repeated failures, and tells the customer. */
@@ -503,7 +499,7 @@ public class SubscriptionEngine {
         String[] n = notice(failure);
         // A full slot is retried at the same slot: the customer hears it once per visit, not on every retry.
         if (n != null && !(failure instanceof Failure.Full && alreadyTold(d.userId(), n[0], data))) {
-            Notify.notify(db, Recipient.user(d.userId()), n[0], n[1], n[2], data);
+            notify.notify(Recipient.user(d.userId()), n[0], n[1], n[2], data);
         }
         if (lost) announceMissed(d.userId());
     }
@@ -520,13 +516,13 @@ public class SubscriptionEngine {
         int paused = Sql.on(db, "UPDATE subscriptions SET status = 'paused', paused_reason = $2, updated_at = now() WHERE id = $1 AND status = 'active'",
                 d.subId(), reason).update();
         if (paused == 1) {
-            Notify.notify(db, Recipient.user(d.userId()), "subscription.paused", "정기 청소가 일시 정지됐어요", "결제 수단을 확인한 뒤 재개해 주세요",
+            notify.notify(Recipient.user(d.userId()), "subscription.paused", "정기 청소가 일시 정지됐어요", "결제 수단을 확인한 뒤 재개해 주세요",
                     Json.obj("subscription_id", d.subId().toString()));
         }
     }
 
     private void announceMissed(UUID user) {
-        Notify.notify(db, Recipient.user(user), "subscription.visit_missed", "이번 정기 청소를 잡지 못했어요", "고객센터로 문의해 주세요", Map.of());
+        notify.notify(Recipient.user(user), "subscription.visit_missed", "이번 정기 청소를 잡지 못했어요", "고객센터로 문의해 주세요", Map.of());
     }
 
     /** Planned visits whose day has arrived without a charge become missed; open charges are settled first. */
@@ -535,7 +531,7 @@ public class SubscriptionEngine {
         List<UUID> missed = db.sql("""
                 UPDATE subscription_visits v SET state = 'missed', updated_at = now() FROM subscriptions s
                          WHERE s.id = v.subscription_id AND v.state = 'planned' AND v.visit_date <= %s AND v.payment_ref IS NULL
-                         RETURNING s.user_id""".formatted(BookingCore.KST_TODAY)).query(UUID.class).list();
+                         RETURNING s.user_id""".formatted(Util.KST_TODAY)).query(UUID.class).list();
         for (UUID user : missed) announceMissed(user);
         return missed.size();
     }
@@ -545,7 +541,7 @@ public class SubscriptionEngine {
         record Open(UUID visit, String pid, String provider) {}
         List<Open> open = db.sql("""
                 SELECT v.id, v.payment_ref, COALESCE(v.payment_provider, 'portone') FROM subscription_visits v
-                         WHERE v.payment_ref IS NOT NULL AND v.state <> 'booked' AND (v.state <> 'planned' OR v.visit_date <= %s)""".formatted(BookingCore.KST_TODAY))
+                         WHERE v.payment_ref IS NOT NULL AND v.state <> 'booked' AND (v.state <> 'planned' OR v.visit_date <= %s)""".formatted(Util.KST_TODAY))
                 .query((rs, n) -> new Open(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).list();
         for (Open o : open) {
             boolean done;

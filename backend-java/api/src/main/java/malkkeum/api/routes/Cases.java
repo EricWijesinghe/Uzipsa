@@ -77,7 +77,17 @@ public class Cases {
     }
 
     /** Fields a new case needs. {@code booking} is null only for cases not tied to a job. */
-    public record NewCase(UUID booking, String kind, String source, String reporter, UUID reporterId, String summary, Object photos) {}
+    public record NewCase(UUID booking, String kind, String source, String reporter, UUID reporterId, String summary, Object photos) {
+        /** A system case from the payment provider, as the money paths open them. */
+        public static NewCase provider(UUID booking, String summary) {
+            return new NewCase(booking, "payment_dispute", "provider", "system", null, summary, List.of());
+        }
+    }
+
+    /** Whether a payment_dispute case with this exact summary is already open. */
+    public static boolean disputeOpen(JdbcClient db, String summary) {
+        return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM cases WHERE kind = 'payment_dispute' AND summary = $1)", summary).query(Boolean.class).single();
+    }
 
     public static UUID insert(JdbcClient db, NewCase c) {
         // A second no-show on a booking is a clean conflict, not a unique violation (500).

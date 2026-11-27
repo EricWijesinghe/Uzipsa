@@ -66,7 +66,7 @@ class PayoutFlowDbTest {
             db.sql("SET LOCAL session_replication_role = replica").update();
             db.sql("""
                     TRUNCATE tax_invoice_requests, settlements, payouts, payout_accounts, payments, checkouts, bookings, pro_profiles, pros, users, staff,
-                             audit_log, notification_outbox, idempotency_keys, ops_health, ops_failures CASCADE""").update();
+                             audit_log, notification_outbox, notifications, idempotency_keys, ops_health, ops_failures CASCADE""").update();
         });
         db.sql("DELETE FROM settings WHERE key = 'business'").update();
         db.sql("INSERT INTO services (code, pricing) VALUES ('studio', '{}'::jsonb) ON CONFLICT DO NOTHING").update();
@@ -206,7 +206,7 @@ class PayoutFlowDbTest {
         assertEquals(List.of("paid", 1, "tp_1"), List.of(row), "paid by status only, no second send");
         assertEquals("paid", settlementState(settlement));
         assertEquals(1L, db.sql("SELECT count(*) FROM audit_log WHERE action = 'payout.sync' AND actor_role = 'system'").query(Long.class).single());
-        assertEquals(1L, db.sql("SELECT count(*) FROM notification_outbox WHERE kind = 'settlement.paid' AND owner_role = 'pro' AND body = '80000원'")
+        assertEquals(1L, db.sql("SELECT count(*) FROM notifications WHERE kind = 'settlement.paid' AND owner_role = 'pro' AND data->>'body' = '80000원'")
                 .query(Long.class).single(), "the pro is told");
     }
 
@@ -689,7 +689,7 @@ class PayoutFlowDbTest {
 
     /** What the full refund of the booking cancel runs inside its transaction. */
     static void fullRefund(UUID payment) {
-        tx.executeWithoutResult(s -> TaxInvoiceRoutes.cancelForRefundedPayment(db, payment, new TaxInvoiceRoutes.Actor("staff", UUID.randomUUID())));
+        tx.executeWithoutResult(s -> TaxInvoiceRoutes.cancelForRefundedPayment(db, payment, new BookingMoney.Actor("staff", UUID.randomUUID())));
     }
 
     @Test

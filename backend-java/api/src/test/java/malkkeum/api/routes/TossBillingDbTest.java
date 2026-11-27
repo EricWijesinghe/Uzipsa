@@ -24,7 +24,7 @@ import malkkeum.api.MoneyDb;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
+import malkkeum.api.integrations.Providers;
 import malkkeum.api.privacy.BillingKeys;
 import malkkeum.api.security.Crypto;
 import org.junit.jupiter.api.AfterAll;
@@ -167,7 +167,7 @@ class TossBillingDbTest {
 
     /** register_toss_card: the issue ticket, the billing-MID issue call and the stored row as registerMethod writes it. */
     private UUID registerTossCard(MoneyDb.Customer c, String customerKey) {
-        String key = m.payments.issueBillingKey(Payments.TOSS, "auth_1", customerKey);
+        String key = m.payments.issueBillingKey(malkkeum.api.integrations.Integrations.TOSS, "auth_1", customerKey);
         Crypto.SealedBillingKey sealed = Crypto.sealBillingKey(MoneyDb.DATA_KEY, key);
         return Sql.on(m.db, """
                 INSERT INTO payment_methods (user_id, provider, billing_key, billing_key_digest, display_name, gateway, customer_key)
@@ -187,7 +187,7 @@ class TossBillingDbTest {
         assertFalse(sealed.contains("bk_auth_1"), "the billing key is sealed");
 
         // Deleting the card fails closed when Toss refuses, then deletes it at Toss.
-        BillingKeys keys = new BillingKeys(m.db, m.cfg, m.providers, m.payments);
+        BillingKeys keys = new BillingKeys(m.db, m.cfg, m.providers);
         FAKE.push("delete", 500, Json.obj("code", "FAILED_INTERNAL_SYSTEM_PROCESSING"));
         malkkeum.api.core.ApiError e = assertThrows(malkkeum.api.core.ApiError.class, () -> keys.revoke(card, "tosspayments", sealed));
         assertEquals(503, e.status());

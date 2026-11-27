@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.MoneyDb;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
+import malkkeum.api.integrations.Providers;
 import malkkeum.api.jobs.SubscriptionEngine.PassReport;
 import malkkeum.api.security.Crypto;
 import org.junit.jupiter.api.BeforeAll;
@@ -76,7 +76,7 @@ class SubscriptionDbTest {
     }
 
     private void useDecliningCard(MoneyDb.Customer c) {
-        Crypto.SealedBillingKey k = Crypto.sealBillingKey(MoneyDb.DATA_KEY, Payments.FAKE_DECLINE_KEY);
+        Crypto.SealedBillingKey k = Crypto.sealBillingKey(MoneyDb.DATA_KEY, Providers.FAKE_DECLINE_KEY);
         Sql.on(m.db, "UPDATE payment_methods SET billing_key = $2, billing_key_digest = $3 WHERE id = $1", c.card(), k.sealed(), k.digest()).update();
     }
 

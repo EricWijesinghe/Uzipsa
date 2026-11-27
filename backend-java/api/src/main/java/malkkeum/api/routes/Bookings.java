@@ -72,7 +72,7 @@ public class Bookings {
     public long refundAll(UUID booking, Long maxAmount, Actor actor) {
         return tx.execute(s -> {
             lockStatus(db, booking);
-            PayoutDetach.detachBooking(db, booking);
+            PayoutRoutes.detachBooking(db, booking);
             return money.refundLocked(db, booking, maxAmount, actor);
         });
     }
@@ -91,7 +91,7 @@ public class Bookings {
                 if (!still) throw ApiError.conflict("booking_changed");
             }
             // Before any money moves: a settlement already at the provider cannot be pulled back.
-            PayoutDetach.detachBooking(db, b.id());
+            PayoutRoutes.detachBooking(db, b.id());
             // The intent commits on its own before the provider call, so a refund that lands just before a crash leaves a trace.
             own.executeWithoutResult(o -> Ops.audit(db, actor.role(), actor.id(), "booking.cancel_intent", b.id().toString(),
                     Json.obj("status", (long) b.status(), "refund_cap", refundCap)));
@@ -105,7 +105,7 @@ public class Bookings {
             long[] pr = Sql.on(db, """
                     SELECT COALESCE(SUM(amount), 0)::bigint, COALESCE(SUM(refunded_amount), 0)::bigint FROM payments WHERE booking_id = $1 AND kind <> 'tip'""",
                     b.id()).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
-            PointsLedger.reverseSpend(db, b.id(), pr[1], pr[0]);
+            PointsRoutes.reverseSpend(db, b.id(), pr[1], pr[0]);
             Sql.on(db, "UPDATE quotes SET state = 'closed', updated_at = now() WHERE booking_id = $1 AND state = 'waiting'", b.id()).update();
             Sql.on(db, "UPDATE settlements SET state = 'held' WHERE booking_id = $1 AND state IN ('pending','waiting_balance')", b.id()).update();
             return pr[1];
@@ -133,7 +133,7 @@ public class Bookings {
         status.transition(BookingStatus.CANCELLED);
         if (quote.fee() > 0 && (acceptedFee == null || acceptedFee != quote.fee())) throw ApiError.conflict("fee_changed");
         // A fee keeps the coupon used and refunds only what remains; no fee is a full refund.
-        long spent = PointsLedger.netSpent(db, b.id());
+        long spent = PointsRoutes.netSpent(db, b.id());
         Long cap = quote.fee() > 0 ? Points.cashShare(quote.refund(), b.paidAmount(), spent) : null;
         applyCancel(b, cap, new Actor("customer", user));
         Map<String, Object> data = Json.obj("fee", quote.fee(), "refund", quote.refund(), "reason", reason);

@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import malkkeum.api.integrations.Payments.ProviderError;
+import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.jobs.SubscriptionEngine.Failure;
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +75,6 @@ class SubscriptionEngineTest {
     void clashSqlMatchesTheRustText() {
         assertEquals("o.id <> b.id AND o.visit_date = b.visit_date AND o.status >= 0\n"
                 + "           AND o.start_hour * 60 < b.start_hour * 60 + COALESCE(b.minutes, 60)\n"
-                + "           AND b.start_hour * 60 < o.start_hour * 60 + COALESCE(o.minutes, 60)", SubscriptionEngine.clash("b"));
+                + "           AND b.start_hour * 60 < o.start_hour * 60 + COALESCE(o.minutes, 60)", malkkeum.api.routes.ProSchedule.clash("b"));
     }
 }

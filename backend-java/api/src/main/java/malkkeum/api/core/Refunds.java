@@ -169,6 +169,12 @@ public class Refunds {
         providers.refundChecked(r.provider(), r.txId(), r.amount(), r.cancellable());
     }
 
+    /** Money left on retired PortOne: one staff case per {@code summary} and the payment_stuck alert. rust: util.rs::flag_retired_gateway. */
+    public static void flagRetiredGateway(JdbcClient db, UUID booking, String summary) {
+        if (!Cases.disputeOpen(db, summary)) Cases.insert(db, Cases.NewCase.provider(booking, summary));
+        Ops.record(db, "payment_stuck", "retired_gateway");
+    }
+
     /** Dev fakes only: the next {@code times} refunds of {@code txId} fail like a provider outage. For tests. */
     public static void failDevRefunds(String txId, int times) {
         synchronized (DEV_REFUND_FAILURES) {

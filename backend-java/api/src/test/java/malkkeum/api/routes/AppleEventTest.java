@@ -49,7 +49,7 @@ class AppleEventTest {
 
     /** A Privacy whose account deletion records the subject and then fails, as a gateway outage would. */
     private static Privacy failingDeletion(List<UUID> called) {
-        return new Privacy(null, null, null, null, null) {
+        return new Privacy(null, null, null, null, null, null) {
             @Override
             public void deleteAccount(UUID user) {
                 called.add(user);

@@ -6,8 +6,8 @@ import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
 import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.security.Crypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +25,11 @@ public class BillingKeys {
     private final JdbcClient db;
     private final Config cfg;
     private final Providers providers;
-    private final Payments payments;
-
-    public BillingKeys(JdbcClient db, Config cfg, Providers providers, Payments payments) {
+    
+    public BillingKeys(JdbcClient db, Config cfg, Providers providers) {
         this.db = db;
         this.cfg = cfg;
         this.providers = providers;
-        this.payments = payments;
     }
 
     /** Seals every live plaintext billing key and fills its digest; v1 rows are skipped, so a rerun changes nothing. */
@@ -54,7 +52,7 @@ public class BillingKeys {
     public void revoke(UUID method, String gateway, String stored) {
         // Dev mode saves no gateway keys (the test cards are local rows), so there is nothing to revoke.
         if (cfg.devMode()) return;
-        Optional<String> gw = Payments.parseGateway(gateway);
+        Optional<String> gw = Providers.parseGateway(gateway);
         if (gw.isEmpty()) {
             LOG.warn("billing key on a retired gateway: erased locally, delete it in the gateway console payment_method={} gateway={}", method, gateway);
             return;
@@ -70,8 +68,8 @@ public class BillingKeys {
             throw ApiError.unavailable("billing_key_delete_failed");
         }
         try {
-            payments.deleteBillingKey(gw.get(), key.get());
-        } catch (Payments.ProviderError e) {
+            providers.deleteBillingKey(gw.get(), key.get());
+        } catch (ProviderError e) {
             throw ApiError.unavailable("billing_key_delete_failed");
         }
     }

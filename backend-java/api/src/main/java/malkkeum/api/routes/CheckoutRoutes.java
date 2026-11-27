@@ -30,9 +30,9 @@ import malkkeum.api.integrations.Integrations;
 import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.integrations.Providers;
 import malkkeum.api.integrations.TossPayments;
-import malkkeum.api.points.Points;
 import malkkeum.api.realtime.Notify;
-import malkkeum.api.routes.BookingCore.BookingRow;
+import malkkeum.api.realtime.Recipient;
+import malkkeum.api.routes.BookingRow;
 import malkkeum.api.routes.BookingCore.SeenQuote;
 import malkkeum.api.routes.CheckoutPolicy.Action;
 import malkkeum.api.security.Auth;
@@ -79,14 +79,19 @@ public class CheckoutRoutes {
     private final Guard guard;
     private final Providers providers;
     private final Refunds refunds;
+    private final Notify notify;
+    private final ChatRoutes chat;
 
-    public CheckoutRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Providers providers, Refunds refunds) {
+    public CheckoutRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Providers providers, Refunds refunds, Notify notify,
+            ChatRoutes chat) {
         this.db = db;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
         this.providers = providers;
         this.refunds = refunds;
+        this.notify = notify;
+        this.chat = chat;
     }
 
     // ------------------------------------------------------------------ rows
@@ -232,7 +237,7 @@ public class CheckoutRoutes {
             case BookingVariant v -> bookingIntent(v);
             case DepositVariant v -> depositIntent(a.id(), v);
             case BalanceVariant v -> {
-                BookingRow b = BookingCore.owned(db, a.id(), v.bookingId());
+                BookingRow b = BookingRow.owned(db, a.id(), v.bookingId());
                 yield new Intent("balance", orderName("balance", false), b.id(), null, BookingCore.balanceDue(b));
             }
             default -> throw new IllegalStateException();
@@ -240,7 +245,7 @@ public class CheckoutRoutes {
         // Nothing is debited yet; the same rules run again under lock when the checkout settles.
         long applied = 0;
         if (points != 0) {
-            var split = Points.quote(db, a.id(), intent.bookingId(), new Won(intent.amount()), points);
+            var split = PointsRoutes.quote(db, a.id(), intent.bookingId(), new Won(intent.amount()), points);
             if (split.pg().value() <= 0) throw ApiError.badRequest("points_cover_total"); // the PG cannot charge zero won
             applied = split.points();
         }
@@ -261,7 +266,7 @@ public class CheckoutRoutes {
     private Intent depositIntent(UUID user, DepositVariant v) {
         SeenQuote seen = new SeenQuote(v.expectedDeposit(), v.expectedFinalPrice(), v.expectedQuoteMessageId());
         seen.validate();
-        BookingRow b = BookingCore.owned(db, user, v.bookingId());
+        BookingRow b = BookingRow.owned(db, user, v.bookingId());
         BookingCore.depositDue(b);
         // Early answer for the app. The card stored is the server's locked read, so settlement binds create->settle.
         SeenQuote card = BookingCore.checkSeenQuote(db, b.id(), seen);
@@ -484,7 +489,7 @@ public class CheckoutRoutes {
                            AND status IN ('pending','awaiting_deposit','expired','failed','cancelled','refund_pending')""", ck.id(), reason, status).update();
         // Already in this state (retry or webhook replay): the customer was told the first time.
         if (moved == 0) return;
-        Refunds.bestEffort("notify", () -> Notify.notify(db, new Notify.Recipient.User(ck.userId()), done ? "payment.refunded" : "payment.refund_pending",
+        Refunds.bestEffort("notify", () -> notify.notify(Recipient.user(ck.userId()), done ? "payment.refunded" : "payment.refund_pending",
                 done ? "결제가 자동으로 취소됐어요" : "결제 취소를 진행하고 있어요",
                 done ? "예약 조건이 바뀌어 결제 금액을 환불했어요" : "예약 조건이 바뀌어 결제 금액을 환불하고 있어요. 환불이 끝나면 알려드릴게요",
                 Json.obj("checkout_id", ck.id().toString())));
@@ -520,7 +525,7 @@ public class CheckoutRoutes {
 
     private BookingRow checkoutBooking(CheckoutRow ck) {
         if (ck.bookingId() == null) throw ApiError.internal("checkout without booking", null);
-        return BookingCore.loadBooking(db, ck.bookingId());
+        return BookingRow.load(db, ck.bookingId());
     }
 
     /** Books or applies the payment and marks the checkout paid, in one transaction. Idempotent for the same payment. */
@@ -559,7 +564,7 @@ public class CheckoutRoutes {
                 dbKind = "balance";
             }
             // Same transaction as the booking and the payment: a failure rolls everything back (the charge is then refunded).
-            if (ck.points() > 0) Points.spend(db, ck.userId(), bookingId, new Won(ck.amount()), ck.points());
+            if (ck.points() > 0) PointsRoutes.spend(db, ck.userId(), bookingId, new Won(ck.amount()), ck.points());
             BookingCore.recordPayment(db, bookingId, ck.charge(), dbKind, ck.gateway(), paymentId, "checkout:" + ck.id());
             Sql.on(db, "UPDATE checkouts SET status = 'paid', provider_payment_id = $2, result_booking_id = $3 WHERE id = $1", ck.id(), paymentId, bookingId)
                     .update();
@@ -567,10 +572,10 @@ public class CheckoutRoutes {
         });
         UUID bookingId = (UUID) done[0];
         if (!(Boolean) done[1]) return bookingId;
-        Refunds.bestEffort("payment receipt", () -> Notify.notify(db, new Notify.Recipient.User(ck.userId()), "payment.receipt", "결제가 완료됐어요",
+        Refunds.bestEffort("payment receipt", () -> notify.notify(Recipient.user(ck.userId()), "payment.receipt", "결제가 완료됐어요",
                 "결제 내역은 예약 상세에서 확인할 수 있어요", Json.obj("checkout_id", ck.id().toString(), "booking_id", bookingId.toString())));
-        TaxInvoices.onSettled(db, ck.id(), ck.gateway(), paymentId);
-        if (ck.kind().equals("deposit")) BookingCore.afterDeposit(db, BookingCore.loadBooking(db, bookingId), ck.amount());
+        TaxInvoiceRoutes.onSettled(db, ck.id(), ck.gateway(), paymentId);
+        if (ck.kind().equals("deposit")) BookingCore.afterDeposit(notify, chat, BookingRow.load(db, bookingId), ck.amount());
         return bookingId;
     }
 

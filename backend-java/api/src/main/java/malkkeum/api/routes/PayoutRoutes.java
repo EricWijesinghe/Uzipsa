@@ -69,8 +69,6 @@ public class PayoutRoutes {
     private static final int ACCOUNT_MAX_BYTES = 14;
     private static final int HOLDER_MAX_CHARS = 50;
     private static final int SIMPLE_ID_PREFIX = 12;
-    /** rust: realtime.rs::OUTBOX_GRACE_SECS. */
-    private static final double OUTBOX_GRACE_SECS = 60.0;
 
     /**
      * Settlements due by the date that no payout covers yet, grouped per verified pro. Runs under an advisory lock, so
@@ -118,8 +116,11 @@ public class PayoutRoutes {
     private final Guard guard;
     private final Owner owner;
     private final PayoutProvider provider;
+    private final malkkeum.api.realtime.Notify notify;
 
-    public PayoutRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Owner owner, PayoutProvider provider) {
+    public PayoutRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Owner owner, PayoutProvider provider,
+            malkkeum.api.realtime.Notify notify) {
+        this.notify = notify;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -478,7 +479,7 @@ public class PayoutRoutes {
             return new Outcome(State.FAILED, null);
         }
         // Refused before any request left (no key, or Toss refused it): nothing was sent, so the row stays as it was.
-        if (e.kind() == ProviderError.Kind.NOT_CONFIGURED) throw e.toApi();
+        if (e.kind() == ProviderError.Kind.NOT_CONFIGURED) throw e.api();
         // Ambiguous (timeout, 5xx): the transfer may exist. Stay requested with the same key.
         Sql.on(db, "UPDATE payouts SET failure_reason = $2, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND state = 'requested'",
                 id, truncate(e.getMessage())).update();
@@ -510,7 +511,7 @@ public class PayoutRoutes {
                 status = found.get();
             }
         } catch (ProviderError e) {
-            throw e.toApi();
+            throw e.api();
         }
         if (status.kind().equals("pending")) return State.SENT;
         if (status.kind().equals("paid")) {
@@ -611,22 +612,14 @@ public class PayoutRoutes {
 
     static String truncate(String s) { return PayoutProvider.firstChars(s, REASON_MAX); }
 
-    /**
-     * Tells the pro the payout is paid. shortcut: queued in notification_outbox only (realtime.rs::insert_outbox); the
-     * inbox row, live event and push come from the notify_outbox job and realtime hub of phase 5 — switch to that
-     * module's notify once it lands.
-     */
+    /** Tells the pro the payout is paid. Best effort. rust: payouts.rs::notify_paid. */
     public void notifyPaid(UUID id) {
         try {
             Optional<Object[]> row = Sql.on(db, "SELECT pro_id, amount FROM payouts WHERE id = $1", id)
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2)}).optional();
             if (row.isEmpty()) return;
             long amount = (Long) row.get()[1];
-            Sql.on(db, """
-                    INSERT INTO notification_outbox (owner_role, owner_id, kind, title, body, data, next_attempt_at)
-                             VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7)) RETURNING id""",
-                    "pro", row.get()[0], "settlement.paid", "정산 완료", amount + "원", Sql.jsonb(Json.obj("total", amount)), OUTBOX_GRACE_SECS)
-                    .query(Long.class).single();
+            notify.notify(malkkeum.api.realtime.Recipient.pro((UUID) row.get()[0]), "settlement.paid", "정산 완료", amount + "원", Json.obj("total", amount));
         } catch (RuntimeException e) {
             LOG.warn("post-commit side effect failed what=notify error={}", e.toString());
         }
@@ -634,37 +627,4 @@ public class PayoutRoutes {
 
     /** Text on the partner's bank statement. Toss keeps the first 7 characters, so the shop name leads. */
     static String payoutMemo(String brand, LocalDate payoutDate) { return brand + " 정산 " + payoutDate; }
-
-    /** Pending and held settlements for the console. rust: admin_content.rs::list_settlements. */
-    @GetMapping("/v1/admin/settlements")
-    public ResponseEntity<byte[]> listSettlements(HttpServletRequest req) {
-        guard.admin(req);
-        String state = Query.parse(req.getQueryString()).opt("state").orElse(null);
-        String v = Sql.on(db, """
-                SELECT COALESCE(jsonb_agg(x), '[]') FROM (SELECT st.*, p.name AS pro_name, p.team_name, b.number FROM settlements st JOIN pros p ON p.id = st.pro_id JOIN bookings b ON b.id = st.booking_id
-                         WHERE $1::text IS NULL OR st.state = $1 ORDER BY st.payout_date NULLS LAST, st.created_at LIMIT $2) x""", state, SETTLEMENT_LIST_LIMIT)
-                .query(String.class).single();
-        return Http.json(200, SerdeJson.parse(v));
-    }
-
-    /** rust: admin_content.rs::LIST_LIMIT. */
-    static final long SETTLEMENT_LIST_LIMIT = 200;
-
-    /** {@code #[serde(deny_unknown_fields)]}. */
-    record Hold(@Req boolean hold) {}
-
-    /** Holds or releases a settlement that no payout covers. rust: admin_content.rs::hold_settlement. */
-    @PostMapping("/v1/admin/settlements/{id}/hold")
-    public ResponseEntity<byte[]> holdSettlement(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.admin(req);
-        UUID id = AuthRoutes.pathUuid(idText);
-        Hold h = body(req, Hold.class, true);
-        String from = h.hold() ? "pending" : "held";
-        String to = h.hold() ? "held" : "pending";
-        if (Sql.on(db, "UPDATE settlements SET state = $3 WHERE id = $1 AND state = $2 AND payout_id IS NULL", id, from, to).update() == 0) {
-            throw ApiError.conflict("settlement_state");
-        }
-        Ops.audit(db, "staff", a.id(), "settlement.hold", id.toString(), Json.obj("hold", h.hold()));
-        return Http.json(200, Json.obj("ok", true));
-    }
 }

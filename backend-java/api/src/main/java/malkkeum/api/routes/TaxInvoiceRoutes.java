@@ -1,5 +1,6 @@
 package malkkeum.api.routes;
 
+import malkkeum.api.routes.BookingMoney.Actor;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -74,8 +75,6 @@ public class TaxInvoiceRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record IssuedBody(@Req String approvalNumber, @Req LocalDate issuedOn) {}
 
-    /** Who acted, for the audit row (rust: bookings::Actor). */
-    public record Actor(String role, UUID id) {}
 
     /** Trims a free-text field and bounds its length. */
     static String clean(String v) {

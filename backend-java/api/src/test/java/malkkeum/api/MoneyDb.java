@@ -11,11 +11,9 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
-import malkkeum.api.integrations.Payments;
 import malkkeum.api.integrations.Providers;
-import malkkeum.api.integrations.TossPayments;
 import malkkeum.api.jobs.SubscriptionEngine;
-import malkkeum.api.routes.RefundQueue;
+import malkkeum.api.core.Refunds;
 import malkkeum.api.security.Crypto;
 import malkkeum.domain.Serde;
 import malkkeum.domain.catalog.Catalog;
@@ -42,8 +40,9 @@ public final class MoneyDb {
     public final TransactionTemplate tx;
     public final Config cfg;
     public final Providers providers;
-    public final Payments payments;
-    public final RefundQueue refunds;
+    public final Providers payments;
+    public final Refunds refunds;
+    public final malkkeum.api.realtime.Notify notify;
     public final SubscriptionEngine engine;
 
     private MoneyDb(TestDb t, Config cfg, String tossApi) {
@@ -51,9 +50,13 @@ public final class MoneyDb {
         this.tx = t.tx();
         this.cfg = cfg;
         this.providers = new Providers(db, cfg);
-        this.payments = tossApi == null ? new Payments(providers, cfg, db) : new Payments(providers, cfg, db, new TossPayments(providers, tossApi));
-        this.refunds = new RefundQueue(db, payments);
-        this.engine = new SubscriptionEngine(db, tx, payments, refunds);
+        if (tossApi != null) providers.withTossApi(tossApi);
+        this.payments = providers;
+        this.refunds = new Refunds(db, providers, tx);
+        malkkeum.api.integrations.Sms sms = new malkkeum.api.integrations.Sms(providers, cfg, db);
+        this.notify = new malkkeum.api.realtime.Notify(db, new malkkeum.api.realtime.Hub(db, cfg), new malkkeum.api.integrations.Push(providers, db),
+                new malkkeum.api.integrations.SmsOutbox(providers, cfg, db, sms), providers);
+        this.engine = new SubscriptionEngine(db, tx, providers, refunds, notify);
     }
 
     public static Map<String, String> env(boolean dev) {
