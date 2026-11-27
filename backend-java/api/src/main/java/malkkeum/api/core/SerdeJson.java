@@ -56,6 +56,19 @@ public final class SerdeJson {
     private static void write(StringBuilder sb, Object v) {
         switch (v) {
             case null -> sb.append("null");
+            case Struct st -> {
+                // A derived struct: declaration order.
+                sb.append('{');
+                boolean first = true;
+                for (Map.Entry<String, Object> e : st.entrySet()) {
+                    if (!first) sb.append(',');
+                    first = false;
+                    string(sb, e.getKey());
+                    sb.append(':');
+                    write(sb, e.getValue());
+                }
+                sb.append('}');
+            }
             case Map<?, ?> m -> {
                 // serde_json's Map is a BTreeMap: keys come out in byte order (same as UTF-16 order below U+10000).
                 Map<String, Object> sorted = new TreeMap<>();

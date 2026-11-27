@@ -71,8 +71,15 @@ class ExportForRustTest {
             String pass = malkkeum.api.keys.KeysBundle.newPassphrase();
             mkk1.add(Map.of("passphrase", pass, "bundle", Codec.b64(malkkeum.api.keys.KeysBundle.seal(keys, pass)), "lines", keys.lines()));
         }
+        List<Object> tossJwe = new ArrayList<>();
+        String security = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        byte[] payoutKey = malkkeum.api.integrations.TossJwe.keyBytes(security).orElseThrow();
+        for (Object body : List.<Object>of(Map.of("refPayoutId", "p-1", "amount", Map.of("currency", "KRW", "value", 120_000L)), List.of("한글 정산", 1L),
+                "\u0001 \"quoted\" 🔑")) {
+            tossJwe.add(Map.of("key", security, "plaintext", SerdeJson.write(body), "jwe", malkkeum.api.integrations.TossJwe.seal(payoutKey, body)));
+        }
         Map<String, Object> doc = new TreeMap<>(Map.of("jwt_access", access, "jwt_stepup", stepup, "argon2", argon, "field", field, "codes", codes,
-                "mkb1", mkb1, "mkk1", mkk1));
+                "mkb1", mkb1, "mkk1", mkk1, "toss_jwe", tossJwe));
         Files.writeString(Path.of(out), SerdeJson.write(doc));
     }
 }

@@ -57,7 +57,208 @@ fn gen_all(dir: &str) {
     write(dir, "time", time_vectors());
     write(dir, "backup", backup_vectors());
     write(dir, "keys", keys_vectors());
+    write(dir, "money", money_vectors());
 }
+
+/// Toss payouts: JWE bodies sealed by the Rust adapter (fixed iat and nonce), its verdicts on damaged ones, webhook
+/// signature verdicts, payout response parsing, bank codes and account fingerprints.
+fn money_vectors() -> Value {
+    use api::providers::{payout, toss_jwe, toss_webhook};
+    const SEC: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let key = toss_jwe::key_bytes(SEC).expect("key");
+    let bodies = [
+        json!([{"refPayoutId": "p-1", "destination": "seller-7", "scheduleType": "EXPRESS", "amount": {"currency": "KRW", "value": 120000}, "transactionDescription": "다해 정산"}]),
+        json!({"refSellerId": "mk0123456789abr1", "businessType": "INDIVIDUAL", "individual": {"name": "홍길동", "email": "a@b.kr", "phone": "01000000000"}}),
+        json!({"entityBody": {"id": "FPA_1", "status": "COMPLETED"}}),
+        json!(null),
+        json!("text with \u{0001} control and \"quotes\""),
+    ];
+    let sealed: Vec<Value> = bodies
+        .iter()
+        .map(|b| {
+            let jwe = toss_jwe::seal_with(&key, b.to_string().as_bytes(), "2026-11-11T10:00:00+00:00", "00112233445566778899aabbccddeeff");
+            json!({"key": SEC, "plaintext": b.to_string(), "jwe": jwe})
+        })
+        .collect();
+    let good = toss_jwe::seal_with(&key, br#"{"x":1}"#, "2026-11-11T10:00:00+00:00", "n");
+    let parts: Vec<&str> = good.split('.').collect();
+    let flip = |i: usize| {
+        let mut p: Vec<String> = parts.iter().map(|s| s.to_string()).collect();
+        let mut b = URL_SAFE_NO_PAD.decode(&p[i]).expect("b64");
+        b[0] ^= 1;
+        p[i] = URL_SAFE_NO_PAD.encode(b);
+        p.join(".")
+    };
+    let raw_header = |h: &str| URL_SAFE_NO_PAD.encode(h);
+    let not_json = toss_jwe::seal_with(&key, b"not json", "t", "n");
+    let opened_cases = vec![
+        good.clone(),
+        format!(" {good}\n"),
+        flip(0),
+        flip(2),
+        flip(3),
+        flip(4),
+        format!("{}..{}.{}.{}", raw_header(r#"{"alg":"RSA-OAEP","enc":"A256GCM"}"#), parts[2], parts[3], parts[4]),
+        format!("{}..{}.{}.{}", raw_header(r#"{"alg":"dir","enc":"A128GCM"}"#), parts[2], parts[3], parts[4]),
+        format!("{}..{}.{}.{}", raw_header("[1]"), parts[2], parts[3], parts[4]),
+        format!("{}..{}.{}.{}", raw_header("\u{feff}{}"), parts[2], parts[3], parts[4]),
+        format!("{}.x.{}.{}.{}", parts[0], parts[2], parts[3], parts[4]),
+        format!("{}..{}.{}", parts[0], parts[2], parts[3]),
+        format!("{}..{}=.{}.{}", parts[0], parts[2], parts[3], parts[4]),
+        format!("{}..{}.{}.{}.", parts[0], parts[2], parts[3], parts[4]),
+        not_json,
+        "a..b.c.d".into(),
+        String::new(),
+    ];
+    let opened: Vec<Value> = opened_cases
+        .iter()
+        .map(|c| match toss_jwe::open(&key, c) {
+            Ok(v) => json!({"jwe": c, "ok": v.to_string()}),
+            Err(e) => json!({"jwe": c, "err": e}),
+        })
+        .collect();
+    let zz = "zz".repeat(32);
+    let long = "00".repeat(33);
+    let keys: Vec<Value> = [SEC, " 0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef ", "abcd", "zz", zz.as_str(), long.as_str(), ""]
+        .iter()
+        .map(|k| json!({"key": k, "ok": toss_jwe::key_bytes(k).is_ok()}))
+        .collect();
+    let body = r#"{"eventType":"payout.changed","data":{"id":"p1"}}"#;
+    let sign = |k: &str, t: &str, b: &str| {
+        let mut m = Vec::new();
+        m.extend_from_slice(b.as_bytes());
+        m.push(b':');
+        m.extend_from_slice(t.as_bytes());
+        format!("v1:{}", STANDARD.encode(hmac256(k.as_bytes(), &m)))
+    };
+    let sig = sign(SEC, "1800000000", body);
+    let hooks: Vec<Value> = [
+        (SEC, "1800000000", sig.clone(), body),
+        (SEC, "1800000000", format!("v1:bogus {sig}"), body),
+        (SEC, "1800000000", format!("v1:bogus,{sig}"), body),
+        (SEC, "1800000000", format!("v1:bogus\u{3000}{sig}"), body),
+        (SEC, "1800000000", format!("v2:x {}", &sig[3..]), body),
+        (SEC, "1800000001", sig.clone(), body),
+        (SEC, "1800000000", sig.clone(), r#"{"eventType":"payout.changed"}"#),
+        ("another-key", "1800000000", sig.clone(), body),
+        (SEC, "", sig.clone(), body),
+        (SEC, "1800000000", String::new(), body),
+        ("", "1800000000", sign("", "1800000000", body), body),
+        (SEC, "1800000000", format!(" {sig} "), body),
+        (SEC, "1800000000", sig.to_uppercase(), body),
+    ]
+    .into_iter()
+    .map(|(k, t, h, b)| json!({"key": k, "time": t, "header": h, "body": b, "ok": toss_webhook::verify(k, t, &h, b.as_bytes())}))
+    .collect();
+    let status = |s: payout::TransferStatus| match s {
+        payout::TransferStatus::Pending => json!({"kind": "pending"}),
+        payout::TransferStatus::Paid => json!({"kind": "paid"}),
+        payout::TransferStatus::Failed(r) => json!({"kind": "failed", "reason": r}),
+    };
+    let perr = |e: api::providers::ProviderError| e.to_string();
+    let responses = [
+        json!({"id": "tp_1"}),
+        json!({"payoutId": "tp_1"}),
+        json!({"entityBody": {"items": [{"id": "tp_2"}]}}),
+        json!({"entityBody": {"id": "tp_3"}}),
+        json!({"entityBody": {"items": []}}),
+        json!({"entityBody": {"items": ["x"], "id": "tp_4"}}),
+        json!({"entityBody": null}),
+        json!({"id": "", "status": "APPROVED"}),
+        json!({"id": "s_1", "status": "KYC_REQUIRED"}),
+        json!({"id": "s_1"}),
+        json!({"status": "COMPLETED"}),
+        json!({"status": "FAILED", "error": {"message": "잔액 부족"}}),
+        json!({"status": "REJECTED", "error": "계좌 오류"}),
+        json!({"status": "FAILED"}),
+        json!({"status": "CANCELED"}),
+        json!({"status": "DELETED"}),
+        json!({"status": "IN_PROGRESS"}),
+        json!({"entityType": "payout", "entityBody": {"status": "COMPLETED"}}),
+        json!({"status": 3}),
+        json!([1]),
+        json!(null),
+    ];
+    let parsed: Vec<Value> = responses
+        .iter()
+        .map(|r| {
+            json!({
+                "body": r,
+                "sent": payout::parse_sent(r).map_err(perr).map_or_else(|e| json!({"err": e}), |v| json!({"ok": v})),
+                "seller": payout::parse_seller(r).map_err(perr).map_or_else(|e| json!({"err": e}), |(i, s)| json!({"ok": [i, s]})),
+                "status": status(payout::parse_status(r)),
+            })
+        })
+        .collect();
+    let lists = [
+        json!({"entityBody": {"hasMore": false, "items": [{"id": "FPA_1", "refPayoutId": "other", "status": "COMPLETED"}, {"id": "FPA_2", "refPayoutId": "ours", "status": "IN_PROGRESS"}, {"refPayoutId": "ours", "status": "FAILED"}]}}),
+        json!({"entityBody": {"hasMore": false, "items": [{"id": "FPA_2", "refPayoutId": "ours", "status": "FAILED", "error": {"message": "x"}}, {"id": "FPA_3", "refPayoutId": "ours"}]}}),
+        json!({"entityBody": {"hasMore": true, "items": []}}),
+        json!({"hasMore": false, "items": []}),
+        json!({"items": []}),
+        json!({"entityBody": {"hasMore": "false", "items": []}}),
+        json!({"entityBody": {"hasMore": false, "items": {}}}),
+    ];
+    let found: Vec<Value> = lists
+        .iter()
+        .map(|l| match payout::find_in_list(l, "ours") {
+            Ok(v) => json!({"body": l, "ok": v.into_iter().map(|(i, s)| json!([i, status(s)])).collect::<Vec<_>>()}),
+            Err(e) => json!({"body": l, "err": perr(e)}),
+        })
+        .collect();
+    let classified: Vec<Value> = [
+        (400, json!({"message": "계좌 오류"})),
+        (400, json!({})),
+        (404, json!({"code": "PAYOUT_NOT_FOUND"})),
+        (408, json!({})),
+        (409, json!({})),
+        (413, json!({})),
+        (422, json!({"message": 1})),
+        (429, json!({})),
+        (401, json!({})),
+        (403, json!({})),
+        (500, json!({})),
+        (502, json!({})),
+        (503, json!({})),
+        (599, json!({})),
+        (302, json!({})),
+    ]
+    .into_iter()
+    .map(|(c, b)| {
+        let s = reqwest::StatusCode::from_u16(c).expect("status");
+        json!({"status": c, "body": b, "err": perr(payout::classify(s, &b)), "lookup": perr(payout::lookup_error(payout::classify(s, &b)))})
+    })
+    .collect();
+    let jwe2 = sealed[2]["jwe"].as_str().expect("jwe").to_string();
+    let read: Vec<Value> = ["", "  ", r#"{"id":"plain"}"#, "{bad", "[1]", "x.y", jwe2.as_str()]
+        .iter()
+        .map(|t| match payout::read_body(t, Some(&key)) {
+            Ok(v) => json!({"text": t, "ok": v}),
+            Err(e) => json!({"text": t, "err": perr(e)}),
+        })
+        .collect();
+    let banks: Vec<Value> = ["국민은행", "KB국민", "카카오뱅크", "신 한 은행", "없는은행", "IBK기업은행", "SC제일", "K뱅크", "토스뱅크", "농협", "NH농협", "우리", "", "카카오", "ibk"]
+        .iter()
+        .map(|b| json!({"name": b, "code": payout::bank_code(b)}))
+        .collect();
+    let fps: Vec<Value> = [("004", "12345678901", "홍길동"), ("090", "3333-00-0000000", "김 철수"), ("", "", "")]
+        .iter()
+        .map(|(b, a, h)| json!({"bank": b, "account": a, "holder": h, "fp": payout::account_fingerprint(b, a, h)}))
+        .collect();
+    json!({
+        "jwe_sealed": sealed,
+        "jwe_open": opened,
+        "jwe_keys": keys,
+        "webhook": hooks,
+        "parse": parsed,
+        "find_in_list": found,
+        "classify": classified,
+        "read_body": read,
+        "banks": banks,
+        "fingerprints": fps,
+    })
+}
+
 
 /// chrono's DateTime::parse_from_rfc3339 verdicts (routes/setup.rs review_account expires_at): unix seconds and nanos, or null.
 fn time_vectors() -> Value {
@@ -1142,6 +1343,11 @@ fn check(file: &str) -> i32 {
         let bundle = STANDARD.decode(e["bundle"].as_str().expect("bundle")).expect("b64");
         let r = keys_bundle::open(&bundle, e["passphrase"].as_str().expect("p")).ok().map(|k| k.lines());
         expect(r.as_deref() == e["lines"].as_str(), format!("mkk1 {}", e["passphrase"]));
+    }
+    for e in v["toss_jwe"].as_array().into_iter().flatten() {
+        let key = api::providers::toss_jwe::key_bytes(e["key"].as_str().expect("k")).expect("key");
+        let r = api::providers::toss_jwe::open(&key, e["jwe"].as_str().expect("jwe")).ok().map(|v| v.to_string());
+        expect(r.as_deref() == e["plaintext"].as_str(), format!("toss jwe {e}"));
     }
     println!("checked {ok} ok, {failed} failed");
     i32::from(failed > 0)

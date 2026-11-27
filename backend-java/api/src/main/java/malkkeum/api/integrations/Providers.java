@@ -156,6 +156,20 @@ public class Providers {
     /** Called after a console save so this node switches keys at once. */
     public void reload() { snapshot = null; }
 
+    /** Switches to these keys at once (rust: set_integrations); a later refresh or reload reads the database again. */
+    public void setIntegrations(Integrations integ) { snapshot = integ; }
+
+    /** Points the Toss calls at another base URL (a test fake). rust: providers.rs::with_toss_api. */
+    public void withTossApi(String base) { tossApi = base.replaceAll("/+$", ""); }
+
+    /** Where Toss calls go: the real API unless a test pointed them elsewhere. rust: providers.rs::toss_target. */
+    public String tossBase() { return tossApi; }
+
+    /** Feeds the status page and alert rules ({@code failure} null for success). Live traffic only: dev fakes never count. */
+    public void observe(String integration, String failure) {
+        if (!dev()) malkkeum.api.core.Ops.record(db, integration, failure);
+    }
+
     /** Dev mode: every provider call is answered by the in-process fake. */
     public boolean dev() { return cfg.devMode(); }
 

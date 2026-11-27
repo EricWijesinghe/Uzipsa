@@ -1,0 +1,879 @@
+{
+  "banks": [
+    {
+      "code": "004",
+      "name": "국민은행"
+    },
+    {
+      "code": "004",
+      "name": "KB국민"
+    },
+    {
+      "code": "090",
+      "name": "카카오뱅크"
+    },
+    {
+      "code": "088",
+      "name": "신 한 은행"
+    },
+    {
+      "code": null,
+      "name": "없는은행"
+    },
+    {
+      "code": "003",
+      "name": "IBK기업은행"
+    },
+    {
+      "code": "023",
+      "name": "SC제일"
+    },
+    {
+      "code": "089",
+      "name": "K뱅크"
+    },
+    {
+      "code": "092",
+      "name": "토스뱅크"
+    },
+    {
+      "code": "011",
+      "name": "농협"
+    },
+    {
+      "code": "011",
+      "name": "NH농협"
+    },
+    {
+      "code": "020",
+      "name": "우리"
+    },
+    {
+      "code": null,
+      "name": ""
+    },
+    {
+      "code": "090",
+      "name": "카카오"
+    },
+    {
+      "code": null,
+      "name": "ibk"
+    }
+  ],
+  "classify": [
+    {
+      "body": {
+        "message": "계좌 오류"
+      },
+      "err": "declined: 계좌 오류",
+      "lookup": "provider request failed: lookup refused: 계좌 오류",
+      "status": 400
+    },
+    {
+      "body": {},
+      "err": "declined: transfer rejected",
+      "lookup": "provider request failed: lookup refused: transfer rejected",
+      "status": 400
+    },
+    {
+      "body": {
+        "code": "PAYOUT_NOT_FOUND"
+      },
+      "err": "declined: transfer rejected",
+      "lookup": "provider request failed: lookup refused: transfer rejected",
+      "status": 404
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 408 Request Timeout",
+      "lookup": "provider request failed: status 408 Request Timeout",
+      "status": 408
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 409 Conflict",
+      "lookup": "provider request failed: status 409 Conflict",
+      "status": 409
+    },
+    {
+      "body": {},
+      "err": "declined: transfer rejected",
+      "lookup": "provider request failed: lookup refused: transfer rejected",
+      "status": 413
+    },
+    {
+      "body": {
+        "message": 1
+      },
+      "err": "declined: transfer rejected",
+      "lookup": "provider request failed: lookup refused: transfer rejected",
+      "status": 422
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 429 Too Many Requests",
+      "lookup": "provider request failed: status 429 Too Many Requests",
+      "status": 429
+    },
+    {
+      "body": {},
+      "err": "provider not configured: payout",
+      "lookup": "provider not configured: payout",
+      "status": 401
+    },
+    {
+      "body": {},
+      "err": "provider not configured: payout",
+      "lookup": "provider not configured: payout",
+      "status": 403
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 500 Internal Server Error",
+      "lookup": "provider request failed: status 500 Internal Server Error",
+      "status": 500
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 502 Bad Gateway",
+      "lookup": "provider request failed: status 502 Bad Gateway",
+      "status": 502
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 503 Service Unavailable",
+      "lookup": "provider request failed: status 503 Service Unavailable",
+      "status": 503
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 599 <unknown status code>",
+      "lookup": "provider request failed: status 599 <unknown status code>",
+      "status": 599
+    },
+    {
+      "body": {},
+      "err": "provider request failed: status 302 Found",
+      "lookup": "provider request failed: status 302 Found",
+      "status": 302
+    }
+  ],
+  "find_in_list": [
+    {
+      "body": {
+        "entityBody": {
+          "hasMore": false,
+          "items": [
+            {
+              "id": "FPA_1",
+              "refPayoutId": "other",
+              "status": "COMPLETED"
+            },
+            {
+              "id": "FPA_2",
+              "refPayoutId": "ours",
+              "status": "IN_PROGRESS"
+            },
+            {
+              "refPayoutId": "ours",
+              "status": "FAILED"
+            }
+          ]
+        }
+      },
+      "err": "provider request failed: missing payout id"
+    },
+    {
+      "body": {
+        "entityBody": {
+          "hasMore": false,
+          "items": [
+            {
+              "error": {
+                "message": "x"
+              },
+              "id": "FPA_2",
+              "refPayoutId": "ours",
+              "status": "FAILED"
+            },
+            {
+              "id": "FPA_3",
+              "refPayoutId": "ours"
+            }
+          ]
+        }
+      },
+      "ok": [
+        [
+          "FPA_2",
+          {
+            "kind": "failed",
+            "reason": "x"
+          }
+        ],
+        [
+          "FPA_3",
+          {
+            "kind": "pending"
+          }
+        ]
+      ]
+    },
+    {
+      "body": {
+        "entityBody": {
+          "hasMore": true,
+          "items": []
+        }
+      },
+      "err": "provider request failed: payout list incomplete"
+    },
+    {
+      "body": {
+        "hasMore": false,
+        "items": []
+      },
+      "ok": []
+    },
+    {
+      "body": {
+        "items": []
+      },
+      "err": "provider request failed: payout list incomplete"
+    },
+    {
+      "body": {
+        "entityBody": {
+          "hasMore": "false",
+          "items": []
+        }
+      },
+      "err": "provider request failed: payout list incomplete"
+    },
+    {
+      "body": {
+        "entityBody": {
+          "hasMore": false,
+          "items": {}
+        }
+      },
+      "err": "provider request failed: unreadable payout list"
+    }
+  ],
+  "fingerprints": [
+    {
+      "account": "12345678901",
+      "bank": "004",
+      "fp": "10cb189d48d08f7a22e3d1978d1d285701a0d867cc7d26ff791a6c074501ab9c",
+      "holder": "홍길동"
+    },
+    {
+      "account": "3333-00-0000000",
+      "bank": "090",
+      "fp": "d1e7cec1a0e0d39327ba031c25fe67ce3e58381105dc9f1412df062827d120a1",
+      "holder": "김 철수"
+    },
+    {
+      "account": "",
+      "bank": "",
+      "fp": "565d240f5343e625ae579a4d45a770f1f02c6368b5ed4d06da4fbe6f47c28866",
+      "holder": ""
+    }
+  ],
+  "jwe_keys": [
+    {
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true
+    },
+    {
+      "key": " 0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef ",
+      "ok": true
+    },
+    {
+      "key": "abcd",
+      "ok": false
+    },
+    {
+      "key": "zz",
+      "ok": false
+    },
+    {
+      "key": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "ok": false
+    },
+    {
+      "key": "000000000000000000000000000000000000000000000000000000000000000000",
+      "ok": false
+    },
+    {
+      "key": "",
+      "ok": false
+    }
+  ],
+  "jwe_open": [
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw",
+      "ok": "{\"x\":1}"
+    },
+    {
+      "jwe": " eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw\n",
+      "ok": "{\"x\":1}"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "eiJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_auth",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0wazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_auth",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qKKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_auth",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg.JIi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_algorithm",
+      "jwe": "eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZHQ00ifQ..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_algorithm",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4R0NNIn0..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_algorithm",
+      "jwe": "WzFd..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "77u_e30..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9.x.0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg=.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoibiJ9..0gazAr7OltHmzpcg.qaKM1nDzVg.JYi5yq_7qz3XEVzU0Mz9Lw."
+    },
+    {
+      "err": "jwe_payload",
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoidCIsIm5vbmNlIjoibiJ9..Dx4d5Ab2rX5L2U5U.ge1mmacIcsI.FrOz_9ANUtBJCsVc8SEw9g"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": "a..b.c.d"
+    },
+    {
+      "err": "jwe_format",
+      "jwe": ""
+    }
+  ],
+  "jwe_sealed": [
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ..EEktPBzOe0BzRTIG.eb19J7k1dNu5oQ5qJCSUs-e0q45LnlnfVC3uolOYu7_E1DA148y-vy0MYKEUThkmplrUdSlw2oaB-G9WMLP7uEFGBSnpUvIHoje49eOYieBJRM8R6o1iyQ6r14EDNuk8SqweqAGqIM9T3jj60ceXvo3wem6vPAFQSdkG9GSf0EfKJr2uBOeynXeL62rOF-kTH7mbDfULY8ZU9KWd3w.yVSK9brAYrx_AsHz6WEfRA",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "plaintext": "[{\"amount\":{\"currency\":\"KRW\",\"value\":120000},\"destination\":\"seller-7\",\"refPayoutId\":\"p-1\",\"scheduleType\":\"EXPRESS\",\"transactionDescription\":\"다해 정산\"}]"
+    },
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ..R-vdCuu8vDY9ys5j.VJB-Go8mExQJLmvxSmvt24PfYaiejnKA0JTDj70kCHTRt2bGsMkWMCoPvNiCyiHW7rz5SYbcsV8p8HRWGvXfgFklPWmDszFacBtzNAAZhZg_f4HK_qP0AK2wQEqn7KY2elj-9oHQhDEeNxEOdfQVf7ShZZcMi5ful9K2dA64rt6907FtfoYm.OIYO9GC4ghRzLGBiDmm8zA",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "plaintext": "{\"businessType\":\"INDIVIDUAL\",\"individual\":{\"email\":\"a@b.kr\",\"name\":\"홍길동\",\"phone\":\"01000000000\"},\"refSellerId\":\"mk0123456789abr1\"}"
+    },
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ.._QxDjJBXWrjJZLbk.zu_39NHE4HBj5P3oOFj5ePc_5qI6i808toS1pW79dpdfq-FnJ2NIebw2j9_7J-DHpmM.PqaqkJy-RXS3hTeLp0YVIA",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "plaintext": "{\"entityBody\":{\"id\":\"FPA_1\",\"status\":\"COMPLETED\"}}"
+    },
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ..xKmhJvNPLRIZxIGS.yvt4PQ.HLCWGxGDGsvCSZbNpXuyrg",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "plaintext": "null"
+    },
+    {
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ..Kiw5nlGmWiQvTQAM.yUv4nhzQ8nVihFAgU4_wXpTLmZInnMnOcdzXB55XT0OBTOtw1P94DWY.a05eFqwoiF9-SaKPH2hEFg",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "plaintext": "\"text with \\u0001 control and \\\"quotes\\\"\""
+    }
+  ],
+  "parse": [
+    {
+      "body": {
+        "id": "tp_1"
+      },
+      "seller": {
+        "ok": [
+          "tp_1",
+          "UNKNOWN"
+        ]
+      },
+      "sent": {
+        "ok": "tp_1"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "payoutId": "tp_1"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": {
+          "items": [
+            {
+              "id": "tp_2"
+            }
+          ]
+        }
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "ok": "tp_2"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": {
+          "id": "tp_3"
+        }
+      },
+      "seller": {
+        "ok": [
+          "tp_3",
+          "UNKNOWN"
+        ]
+      },
+      "sent": {
+        "ok": "tp_3"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": {
+          "items": []
+        }
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": {
+          "id": "tp_4",
+          "items": [
+            "x"
+          ]
+        }
+      },
+      "seller": {
+        "ok": [
+          "tp_4",
+          "UNKNOWN"
+        ]
+      },
+      "sent": {
+        "ok": "tp_4"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": null
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "id": "",
+        "status": "APPROVED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "id": "s_1",
+        "status": "KYC_REQUIRED"
+      },
+      "seller": {
+        "ok": [
+          "s_1",
+          "KYC_REQUIRED"
+        ]
+      },
+      "sent": {
+        "ok": "s_1"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "id": "s_1"
+      },
+      "seller": {
+        "ok": [
+          "s_1",
+          "UNKNOWN"
+        ]
+      },
+      "sent": {
+        "ok": "s_1"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "status": "COMPLETED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "paid"
+      }
+    },
+    {
+      "body": {
+        "error": {
+          "message": "잔액 부족"
+        },
+        "status": "FAILED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "failed",
+        "reason": "잔액 부족"
+      }
+    },
+    {
+      "body": {
+        "error": "계좌 오류",
+        "status": "REJECTED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "failed",
+        "reason": "계좌 오류"
+      }
+    },
+    {
+      "body": {
+        "status": "FAILED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "failed",
+        "reason": "transfer failed"
+      }
+    },
+    {
+      "body": {
+        "status": "CANCELED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "failed",
+        "reason": "canceled"
+      }
+    },
+    {
+      "body": {
+        "status": "DELETED"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "failed",
+        "reason": "canceled"
+      }
+    },
+    {
+      "body": {
+        "status": "IN_PROGRESS"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": {
+        "entityBody": {
+          "status": "COMPLETED"
+        },
+        "entityType": "payout"
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "paid"
+      }
+    },
+    {
+      "body": {
+        "status": 3
+      },
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": [
+        1
+      ],
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    },
+    {
+      "body": null,
+      "seller": {
+        "err": "provider request failed: missing seller id"
+      },
+      "sent": {
+        "err": "provider request failed: missing payout id"
+      },
+      "status": {
+        "kind": "pending"
+      }
+    }
+  ],
+  "read_body": [
+    {
+      "ok": null,
+      "text": ""
+    },
+    {
+      "ok": null,
+      "text": "  "
+    },
+    {
+      "ok": {
+        "id": "plain"
+      },
+      "text": "{\"id\":\"plain\"}"
+    },
+    {
+      "err": "provider request failed: unreadable response",
+      "text": "{bad"
+    },
+    {
+      "err": "provider request failed: response jwe_format",
+      "text": "[1]"
+    },
+    {
+      "err": "provider request failed: response jwe_format",
+      "text": "x.y"
+    },
+    {
+      "ok": {
+        "entityBody": {
+          "id": "FPA_1",
+          "status": "COMPLETED"
+        }
+      },
+      "text": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiaWF0IjoiMjAyNi0xMS0xMVQxMDowMDowMCswMDowMCIsIm5vbmNlIjoiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYifQ.._QxDjJBXWrjJZLbk.zu_39NHE4HBj5P3oOFj5ePc_5qI6i808toS1pW79dpdfq-FnJ2NIebw2j9_7J-DHpmM.PqaqkJy-RXS3hTeLp0YVIA"
+    }
+  ],
+  "webhook": [
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:bogus v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:bogus,v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:bogus　v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v2:x SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": "1800000001"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\"}",
+      "header": "v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "another-key",
+      "ok": false,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": ""
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "v1:Xr2kAhisAwbrWcaUGOtnakcJm16vaKcVOgbE6eXJCeY=",
+      "key": "",
+      "ok": false,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": " v1:SwSnhnMwZTqg5v4aKGorV21WmKSOQF08XKY3fmafFZU= ",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": true,
+      "time": "1800000000"
+    },
+    {
+      "body": "{\"eventType\":\"payout.changed\",\"data\":{\"id\":\"p1\"}}",
+      "header": "V1:SWSNHNMWZTQG5V4AKGORV21WMKSOQF08XKY3FMAFFZU=",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ok": false,
+      "time": "1800000000"
+    }
+  ]
+}
