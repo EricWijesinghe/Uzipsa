@@ -1,0 +1,26 @@
+# Compose shape the installed server runs on Dahae 1.6.6 (services, volumes, env refs). update-path-check.sh requires the Uzipsa compose to match.
+service db
+service api
+service web
+service uptime-kuma
+envref ACME_EMAIL
+envref ANDROID_CERT_SHA256
+envref API_DB_PASSWORD
+envref API_IMAGE
+envref APPLE_TEAM_ID
+envref BACKUP_S3_BUCKET
+envref BACKUP_S3_REGION
+envref DATA_KEY
+envref DB_PASSWORD
+envref DOMAIN
+envref EDITION
+envref EDITIONS_OFFERED
+envref HEARTBEAT_URL
+envref IMAGE_REPO
+envref JWT_SECRET
+envref SETUP_CODE
+envref SETUP_CODE_AT
+envref TLS_MODE
+envref VERSION
+envref WAL_ARCHIVE_MODE
+envref WEB_IMAGE

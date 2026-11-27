@@ -48,7 +48,7 @@ requests that touch the installer or the server build; `ci.yml` runs on every pu
      moves `:stable` before delivery, so its gate is what holds back what servers pull.
    - `release-delivery`: the publish job. Move `DIST_DEPLOY_KEY` and `DAHAE_MANIFEST_KEY` here (remove the
      repo-level copies). Keep `DIST_REPO` as a repository variable.
-   Check: a `v*` tag run waits at both jobs for approval. The store builds run in environment `store` (§3) and `deploy-aws` in `doda-aws` (guide 10 C-1).
+   Check: a `v*` tag run waits for approval at the store job. The store builds run in environment `store` (§3). The servers update themselves from the signed release; there is no deploy job (guide 10 C-1).
 
 Send the client the delivery repo link. Guides 00 (one page) and 01 contain the exact install line
 (`https://raw.githubusercontent.com/<owner>/Dahae-install/main/install.sh`, the stable channel's
@@ -126,7 +126,7 @@ process holds port 80 or 443.
   Monday 04:00 KST it backs up, pulls the tag, checks health, and rolls back to the recorded previous
   image digests if the new one does not answer within 3 minutes. After such an automatic rollback it
   holds that build (`host/rollback-hold`) and tries again only when a newer release ships.
-- `dahae update <tag>` (console update-tag, `deploy-aws.yml`) pins `VERSION` to that tag (`host.json`
+- `dahae update <tag>` (console update-tag, the self-update chain) pins `VERSION` to that tag (`host.json`
   `"pinned":true`). The next auto-update reads the channel's `VERSION` in the delivery repo: at or above
   the pin, the server goes back to its channel; below it, the server keeps the pin and skips that week.
 - Every update first checks free disk on the install folder and on `/var/lib/docker`: twice the photo
