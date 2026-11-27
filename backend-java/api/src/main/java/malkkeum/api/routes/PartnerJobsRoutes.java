@@ -88,7 +88,7 @@ public class PartnerJobsRoutes {
     }
 
     /** Whether the consult-first flow is on (owner setting consult_first). rust: consult.rs::enabled. */
-    static boolean consultEnabled(JdbcClient db, Config cfg) { return SettingsRegistry.flag(db, cfg, "consult_first"); }
+    static boolean consultEnabled(JdbcClient db, Config cfg) { return SettingsRegistry.getFlag(db, cfg, "consult_first"); }
 
     Object countUnits(UUID id) {
         return Sql.on(db, "SELECT " + COUNT_UNITS + " FROM bookings b WHERE b.id = $1", id).query((rs, n) -> Optional.ofNullable(rs.getString(1)).map(malkkeum.api.core.SerdeJson::parse))

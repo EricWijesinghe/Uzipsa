@@ -28,7 +28,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     private static final Logger LOG = LoggerFactory.getLogger(Integrations.class);
     public static final String TOSS = "tosspayments";
     static final String TOSS_ENV = "TOSS_PAYOUTS_ENABLED";
-    static final String TOSS_SWITCH_KEY = "payout_toss_switch";
+    public static final String TOSS_SWITCH_KEY = "payout_toss_switch";
     private static final String TEST_SECRET_PREFIX = "test_sk_";
     private static final String LIVE_SECRET_PREFIX = "live_sk_";
     private static final List<String> TEMPLATE_KEYS = List.of("booking.confirmed", "partner.assigned", "booking.reminder",
@@ -58,8 +58,52 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         }
     }
 
+    /** The wizard's cards, in display order: every section except PortOne (not in the Uzipsa edition, so its routes 404). */
+    public static final List<Section> ALL = List.of(Section.TOSS_PAYMENTS, Section.SOLAPI, Section.PUSH, Section.KAKAO, Section.NAVER,
+            Section.GOOGLE, Section.APPLE, Section.BACKUP, Section.PAYOUT, Section.JUSO);
+
+    /** A card's code as the wizard routes take it; PortOne is not a card here. */
+    public static Optional<Section> card(String code) { return ALL.stream().filter(s -> s.code().equals(code)).findFirst(); }
+
+    /** How a field is entered and shown in the wizard. */
+    public enum Kind {
+        TEXT("text"), SECRET("secret"), LIST("list"), MAP("map"), FILE("file"), TOGGLE("toggle");
+
+        private final String wire;
+
+        Kind(String wire) { this.wire = wire; }
+
+        public String wire() { return wire; }
+    }
+
+    public record Field(String name, Kind kind, boolean required) {}
+
+    private static Field f(String name, Kind kind, boolean required) { return new Field(name, kind, required); }
+
+    /** rust: integrations.rs::Section::fields. */
+    public static List<Field> fields(Section s) {
+        return switch (s) {
+            case TOSS_PAYMENTS -> List.of(f("client_key", Kind.TEXT, true), f("secret_key", Kind.SECRET, true), f("billing_client_key", Kind.TEXT, false),
+                    f("billing_secret_key", Kind.SECRET, false), f("security_key", Kind.SECRET, false), f("active", Kind.TOGGLE, false));
+            case SOLAPI -> List.of(f("api_key", Kind.SECRET, true), f("api_secret", Kind.SECRET, true), f("sender", Kind.TEXT, true),
+                    f("pf_id", Kind.TEXT, false), f("templates", Kind.MAP, false));
+            case PUSH -> List.of(f("service_account", Kind.FILE, true));
+            case KAKAO -> List.of(f("app_id", Kind.TEXT, true), f("admin_key", Kind.SECRET, false));
+            case NAVER -> List.of(f("client_id", Kind.TEXT, true), f("client_secret", Kind.SECRET, true));
+            case GOOGLE -> List.of(f("client_ids", Kind.LIST, true));
+            // The key fields are optional together: without them sign-in works but deletion cannot revoke the Apple token.
+            case APPLE -> List.of(f("client_ids", Kind.LIST, true), f("team_id", Kind.TEXT, false), f("key_id", Kind.TEXT, false),
+                    f("private_key", Kind.FILE, false));
+            case BACKUP -> List.of(f("endpoint", Kind.TEXT, true), f("region", Kind.TEXT, true), f("bucket", Kind.TEXT, true),
+                    f("access_key", Kind.SECRET, true), f("secret_key", Kind.SECRET, true), f("retention_days", Kind.TEXT, false));
+            case PAYOUT -> List.of(f("mode", Kind.TEXT, true), f("secret_key", Kind.SECRET, false), f("security_key", Kind.SECRET, false));
+            case JUSO -> List.of(f("confm_key", Kind.SECRET, true));
+            case PORTONE -> List.of();
+        };
+    }
+
     /** A wizard value that fails validation; the section is then ignored. */
-    static final class Invalid extends Exception {
+    public static final class Invalid extends Exception {
         private static final long serialVersionUID = 1L;
 
         Invalid(String reason) { super(reason, null, false, false); }
@@ -80,6 +124,12 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
 
     /** Where a new saved card goes: Toss when offered with its 자동결제 pair. */
     public String billingGateway() { return tossOffered().filter(TossPayments::billing).isPresent() ? TOSS : null; }
+
+    /** Gateways a new payment can reach with the {@code enabled} methods (Toss, or none). {@code known}: the catalogue's codes. */
+    public List<String> paymentGateways(List<String> enabled, List<String> known) {
+        boolean reach = TOSS.equals(billingGateway()) || enabled.stream().anyMatch(m -> known.contains(m) && TOSS.equals(gatewayFor(m)));
+        return reach ? List.of(TOSS) : List.of();
+    }
 
     /** Whether the section is in use (env or console). */
     public boolean has(Section s) {
@@ -138,21 +188,34 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         }
     }
 
+    /** TOSS_PAYOUTS_ENABLED=1. */
+    public static boolean tossEnvEnabled() { return "1".equals(System.getenv(TOSS_ENV)); }
+
     /** The env switch or the owner's console switch: either opens the Toss payouts gate. */
-    static boolean tossSwitchOn(JdbcClient db) {
-        if ("1".equals(System.getenv(TOSS_ENV))) return true;
+    public static boolean tossSwitchOn(JdbcClient db) {
+        if (tossEnvEnabled()) return true;
         return Boolean.TRUE.equals(Json.at(Json.setting(db, TOSS_SWITCH_KEY), "on"));
     }
 
+    /** Keyed digest of a secret, stored with the test result so a changed key must be re-tested. */
+    public static String keyFingerprint(byte[] dataKey, String secret) { return Crypto.secretDigest(dataKey, secret); }
+
+    /** `test` or `live` from the Toss secret key prefix, for the wizard badge; null otherwise. */
+    public static String tossKeyMode(String secret) {
+        if (secret.startsWith(TEST_SECRET_PREFIX)) return "test";
+        if (secret.startsWith(LIVE_SECRET_PREFIX)) return "live";
+        return null;
+    }
+
     /** `sandbox_connected` for a test key, `live_connected` for a live key. */
-    static String connectedCode(String secret) {
+    public static String connectedCode(String secret) {
         if (secret.startsWith(TEST_SECRET_PREFIX)) return "sandbox_connected";
         if (secret.startsWith(LIVE_SECRET_PREFIX)) return "live_connected";
         return null;
     }
 
     /** Toss payouts open only when the switch is on and the last test passed for this very key, in its mode. */
-    static boolean tossReady(boolean envEnabled, Object lastTest, byte[] dataKey, String secret) {
+    public static boolean tossReady(boolean envEnabled, Object lastTest, byte[] dataKey, String secret) {
         String code = connectedCode(secret);
         if (code == null) return false;
         String fp = Crypto.secretDigest(dataKey, secret);
@@ -160,13 +223,13 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
                 && fp.equals(Json.at(lastTest, "key_fp"));
     }
 
-    private Integrations withPayoutTossReady(boolean ready) {
+    public Integrations withPayoutTossReady(boolean ready) {
         return new Integrations(kakaoAppId, kakaoAdminKey, naverClientId, naverClientSecret, googleClientIds, appleClientIds, appleSignin,
                 tossPayments, solapi, fcm, backup, jusoConfmKey, payoutMode, ready);
     }
 
     /** This snapshot with one console section applied. rust: integrations.rs::apply. */
-    Integrations apply(Section section, Map<String, Object> v) throws Invalid {
+    public Integrations apply(Section section, Map<String, Object> v) throws Invalid {
         Optional<String> kakao = kakaoAppId;
         Optional<String> kakaoAdmin = kakaoAdminKey;
         Optional<String> naverId = naverClientId;
@@ -441,5 +504,135 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             if (!tossReady) throw new Invalid("toss_unverified");
         }
         return mode;
+    }
+
+    // ------------------------------------------------------------------ console write path (setup wizard)
+
+    /**
+     * New stored values: {@code incoming} over {@code current}. A blank or missing field keeps the saved value (the
+     * wizard never sends secrets back); null clears it. Unknown fields are dropped. rust: integrations.rs::merge.
+     */
+    public static Map<String, Object> merge(Section section, Map<String, Object> current, Map<String, Object> incoming) {
+        Map<String, Object> out = new java.util.TreeMap<>();
+        for (Field field : fields(section)) {
+            Object next;
+            if (!incoming.containsKey(field.name())) {
+                next = current.get(field.name());
+            } else {
+                Object v = incoming.get(field.name());
+                if (v == null) next = null;
+                else if (field.kind() == Kind.MAP) next = mergeMap(current.get(field.name()), v);
+                else if (v instanceof String s && RustStr.trim(s).isEmpty()) next = current.get(field.name());
+                else next = v;
+            }
+            if (next != null) out.put(field.name(), next);
+        }
+        // The Toss switch is stored on save, so the console shows what runs and a later key change keeps it.
+        if (section == Section.TOSS_PAYMENTS && !out.containsKey("active")) {
+            boolean live = out.get("secret_key") instanceof String sk && "live".equals(tossKeyMode(sk));
+            out.put("active", live);
+        }
+        return out;
+    }
+
+    /** A map field's saved entries overlaid with the incoming ones; null removes an entry, a blank keeps it. */
+    static Object mergeMap(Object current, Object incoming) {
+        Map<String, Object> next = mapEntries(incoming);
+        if (next == null) return incoming;
+        Map<String, Object> cur = current == null ? null : mapEntries(current);
+        Map<String, Object> out = new java.util.TreeMap<>(cur == null ? Map.of() : cur);
+        next.forEach((k, v) -> {
+            if (v == null) out.remove(k);
+            else if (!(v instanceof String s && RustStr.trim(s).isEmpty())) out.put(k, v);
+        });
+        return out.isEmpty() ? null : out;
+    }
+
+    /** A map field as an object: a JSON object, or the same object as text (how the wizard sends template ids). */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> mapEntries(Object v) {
+        if (v instanceof Map<?, ?> m) return (Map<String, Object>) m;
+        if (v instanceof String s) {
+            if (RustStr.trim(s).isEmpty()) return new java.util.TreeMap<>();
+            try {
+                return SerdeJson.parse(s) instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    static final String MASK = "••••";
+
+    /** What the wizard shows for a saved value: secrets and map values only the mask, identifiers and switches in full. */
+    public static Object preview(Kind kind, Object v) {
+        return switch (kind) {
+            case TEXT, LIST, TOGGLE -> v;
+            case SECRET -> v == null ? null : MASK;
+            case MAP -> {
+                if (!(v instanceof Map<?, ?> m)) yield v;
+                Map<String, Object> out = new java.util.TreeMap<>();
+                m.keySet().forEach(k -> out.put((String) k, MASK));
+                yield out;
+            }
+            case FILE -> {
+                String email = null;
+                if (v instanceof String s) {
+                    try {
+                        email = Json.str(SerdeJson.parse(s), "client_email");
+                    } catch (IllegalArgumentException e) {
+                        email = null;
+                    }
+                } else if (v instanceof Map<?, ?>) {
+                    email = Json.str(v, "client_email");
+                }
+                yield email != null ? email : MASK;
+            }
+        };
+    }
+
+    /** The value a toggle shows when nothing is saved. */
+    public static boolean toggleDefault(Section section, String name) { return section == Section.TOSS_PAYMENTS && name.equals("active"); }
+
+    /** Saved console values for one section, decrypted. Empty when nothing was saved (or it cannot be read). */
+    public static Map<String, Object> loadSection(JdbcClient db, byte[] key, Section section) {
+        Optional<String> enc = db.sql("SELECT secret FROM integration_settings WHERE section = ?").param(section.code()).query(String.class).optional();
+        Map<String, Object> out = enc.map(e -> decode(key, e)).orElse(null);
+        return out == null ? new java.util.TreeMap<>() : out;
+    }
+
+    /** Where a saved card stands: a saved card is locked unless an owner unlock is still inside its window. */
+    public sealed interface LockState {
+        record Unsaved() implements LockState {}
+        record Locked() implements LockState {}
+        /** Open until the instant, for the owner with this staff id. */
+        record Unlocked(java.time.Instant until, java.util.UUID by) implements LockState {}
+    }
+
+    public static LockState lockState(JdbcClient db, Section section) {
+        Optional<Object[]> row = db.sql("SELECT CASE WHEN unlocked_until > now() THEN unlocked_until END, unlocked_by FROM integration_settings WHERE section = ?")
+                .param(section.code()).query((rs, n) -> new Object[] {rs.getTimestamp(1), rs.getObject(2, java.util.UUID.class)}).optional();
+        if (row.isEmpty()) return new LockState.Unsaved();
+        if (row.get()[0] instanceof java.sql.Timestamp until && row.get()[1] instanceof java.util.UUID by) {
+            return new LockState.Unlocked(until.toInstant(), by);
+        }
+        // An open window with no owner recorded fails closed.
+        return new LockState.Locked();
+    }
+
+    /**
+     * Saves the card and locks it again. False unless {@code by} holds an open unlock of the card: the condition is in
+     * the statement, so two saves racing inside one unlock window cannot both pass. An empty map clears the card.
+     */
+    public static boolean saveSection(JdbcClient db, byte[] key, Section section, Map<String, Object> values, java.util.UUID by) {
+        String enc = Crypto.encrypt(key, Crypto.Aad.INTEGRATION, SerdeJson.write(values));
+        int n = malkkeum.api.core.Sql.on(db, """
+                INSERT INTO integration_settings (section, secret, updated_by) VALUES ($1, $2, $3)
+                 ON CONFLICT (section) DO UPDATE SET secret = EXCLUDED.secret, updated_by = EXCLUDED.updated_by, updated_at = now(), last_test = NULL, last_check = NULL,
+                     unlocked_until = NULL, unlocked_by = NULL
+                 WHERE integration_settings.unlocked_until > now() AND integration_settings.unlocked_by = EXCLUDED.updated_by""",
+                section.code(), enc, by).update();
+        return n == 1;
     }
 }

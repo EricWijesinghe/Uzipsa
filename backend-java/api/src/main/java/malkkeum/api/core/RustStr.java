@@ -35,4 +35,11 @@ public final class RustStr {
         int count = s.codePointCount(0, s.length());
         return count <= n ? s : s.substring(0, s.offsetByCodePoints(0, n));
     }
+
+    /** Rust {@code i64::from_str}: an optional sign then ASCII digits; anything else (or overflow) is NumberFormatException. */
+    public static long parseI64(String s) {
+        String digits = s.startsWith("+") || s.startsWith("-") ? s.substring(1) : s;
+        if (digits.isEmpty() || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) throw new NumberFormatException(s);
+        return Long.parseLong(s);
+    }
 }

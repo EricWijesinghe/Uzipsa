@@ -382,7 +382,7 @@ public class GrowthRoutes {
         int inserted = Sql.on(db, "INSERT INTO review_reports (booking_id, reporter_id, reason, note) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
                 booking, a.id(), r.reason(), note).update();
         if (inserted == 0) throw ApiError.conflict("already_reported");
-        long threshold = SettingsRegistry.number(db, cfg, "review_report_threshold");
+        long threshold = SettingsRegistry.getInt(db, cfg, "review_report_threshold");
         long reports = Sql.on(db, "SELECT count(*) FROM review_reports WHERE booking_id = $1", booking).query(Long.class).single();
         if (reports >= threshold) Sql.on(db, "UPDATE reviews SET report_pending = TRUE WHERE booking_id = $1", booking).update();
         return Http.json(200, Json.obj("ok", true));

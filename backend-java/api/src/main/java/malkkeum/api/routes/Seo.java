@@ -73,6 +73,11 @@ public class Seo {
         this.cfg = cfg;
     }
 
+    /** A Search Console / Search Advisor token: 1..=128 of ASCII letters, digits, '-' and '_'. rust: seo.rs::is_verification_token. */
+    public static boolean isVerificationToken(String s) {
+        return !s.isEmpty() && s.length() <= 128 && s.chars().allMatch(c -> c < 128 && (Character.isLetterOrDigit(c) || c == '-' || c == '_'));
+    }
+
     public static String escapeHtml(String s) {
         StringBuilder out = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {

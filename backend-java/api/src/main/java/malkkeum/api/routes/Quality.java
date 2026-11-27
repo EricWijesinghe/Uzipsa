@@ -72,7 +72,7 @@ public final class Quality {
         Optional<String> status = Sql.on(db, "SELECT status FROM partner_quality WHERE pro_id = $1", pro).query(String.class).optional();
         Optional<QualityStatus> parsed = status.flatMap(Quality::parseStatus);
         if (parsed.isPresent() && !malkkeum.domain.quality.Quality.canReceiveOffers(parsed.get())) throw ApiError.conflict("quality_paused");
-        if (!SettingsRegistry.flag(db, cfg, "training_gate_enabled")) return;
+        if (!SettingsRegistry.getFlag(db, cfg, "training_gate_enabled")) return;
         List<Boolean> requiredDone = Sql.on(db, """
                 SELECT tp.completed_at IS NOT NULL FROM training_modules m
                          LEFT JOIN training_progress tp ON tp.module_id = m.id AND tp.pro_id = $1
@@ -123,8 +123,8 @@ public final class Quality {
     /** Recomputes every partner. A partner that fails is logged and skipped. Returns how many were stored. */
     public static long recomputePass(JdbcClient db, Config cfg, Notify notify, Instant now) {
         QualityThresholds t = thresholds(db);
-        long windowDays = SettingsRegistry.number(db, cfg, "quality_window_days");
-        long graceMin = SettingsRegistry.number(db, cfg, "quality_on_time_grace_min");
+        long windowDays = SettingsRegistry.getInt(db, cfg, "quality_window_days");
+        long graceMin = SettingsRegistry.getInt(db, cfg, "quality_on_time_grace_min");
         Instant sinceTs = now.minus(Duration.ofDays(windowDays));
         LocalDate sinceDate = LocalDate.ofInstant(sinceTs, ZoneOffset.UTC);
         record In(UUID pro, long[] counts) {}

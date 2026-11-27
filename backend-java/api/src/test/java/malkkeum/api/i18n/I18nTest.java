@@ -75,4 +75,11 @@ class I18nTest {
     void tableHasNoBlankTranslation() {
         for (String[] row : I18n.TABLE) assertFalse(row[1].isBlank(), "blank translation for " + row[0]);
     }
+
+    @Test
+    void sampleValuesUseTheBrandAndTheSampleNumber() {
+        Map<String, String> s = I18n.sampleValues(I18n.event("booking.completed").orElseThrow().vars(), "반짝");
+        assertEquals(I18n.SAMPLE_BOOKING_NO, s.get(I18n.BOOKING_NO));
+        assertEquals("반짝", s.get(I18n.BRAND));
+    }
 }

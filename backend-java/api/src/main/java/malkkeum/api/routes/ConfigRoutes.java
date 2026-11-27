@@ -24,13 +24,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Remote config: feature flags, maintenance mode and store version floors in one public document.
- * rust: routes/config.rs (public part; GET/PUT /v1/admin/config arrive with the console phase).
+ * rust: routes/config.rs (public part; GET/PUT /v1/admin/config are in SettingsRoutes).
  */
 @RestController
 public class ConfigRoutes {
     static final List<String> FLAGS = List.of("booking", "chat", "payments");
-    private static final String CONFIG_KEY = "app_config";
-    private static final String BUSINESS_KEY = "business";
+    static final String CONFIG_KEY = "app_config";
+    static final String BUSINESS_KEY = "business";
     private static final long CACHE_TTL_NANOS = 30_000_000_000L;
     static final String CACHE_CONTROL = "public, max-age=30";
     private static final byte[] INSTALL_ID_CONTEXT = "malkkeum/install-id/v1".getBytes(StandardCharsets.UTF_8);
@@ -77,10 +77,7 @@ public class ConfigRoutes {
         String key = cfg.databaseUrl();
         Cached c = cache;
         if (c != null && c.db.equals(key) && System.nanoTime() - c.at < CACHE_TTL_NANOS) return c.doc;
-        Map<String, Object> maintenance = new TreeMap<>();
-        maintenance.put("on", SettingsRegistry.getFlag(db, "maintenance_on"));
-        maintenance.put("message", SettingsRegistry.getText(db, "maintenance_message"));
-        Map<String, Object> d = publicDocument(load(db, CONFIG_KEY), load(db, BUSINESS_KEY), maintenance);
+        Map<String, Object> d = publicDocument(load(db, CONFIG_KEY), load(db, BUSINESS_KEY), maintenanceState(db, cfg));
         d.put("api_base", stripTrailing(cfg.publicBaseUrl(), '/'));
         d.put("install_id", installId(cfg.dataKey()));
         d.put("booking", bookingRules(db, cfg));
@@ -90,17 +87,27 @@ public class ConfigRoutes {
 
     /** The owner's booking-flow settings the apps follow: consult-first, the payment window and the visit hours. rust: config.rs::booking_rules. */
     static Map<String, Object> bookingRules(JdbcClient db, Config cfg) {
-        return malkkeum.api.core.Json.obj("consult_first", SettingsRegistry.getFlag(db, cfg, "consult_first"),
-                "payment_request_hours", SettingsRegistry.getInt(db, cfg, "payment_request_hours"),
-                "visit_hour_start", SettingsRegistry.getInt(db, cfg, "visit_hour_start"),
-                "visit_hour_end", SettingsRegistry.getInt(db, cfg, "visit_hour_end"),
-                "max_open_requests", SettingsRegistry.getInt(db, cfg, "max_open_quote_requests"));
+        Map<String, Object> m = new TreeMap<>();
+        m.put("consult_first", SettingsRegistry.getFlag(db, cfg, "consult_first"));
+        m.put("payment_request_hours", SettingsRegistry.getInt(db, cfg, "payment_request_hours"));
+        m.put("visit_hour_start", SettingsRegistry.getInt(db, cfg, "visit_hour_start"));
+        m.put("visit_hour_end", SettingsRegistry.getInt(db, cfg, "visit_hour_end"));
+        m.put("max_open_requests", SettingsRegistry.getInt(db, cfg, "max_open_quote_requests"));
+        return m;
+    }
+
+    /** The owner's maintenance switch and message from the settings registry. rust: config.rs::maintenance_state. */
+    static Map<String, Object> maintenanceState(JdbcClient db, Config cfg) {
+        Map<String, Object> m = new TreeMap<>();
+        m.put("on", SettingsRegistry.getFlag(db, cfg, "maintenance_on"));
+        m.put("message", SettingsRegistry.getText(db, cfg, "maintenance_message"));
+        return m;
     }
 
     /** Called after any write that changes what publicDocument returns. */
     public static void invalidate() { cache = null; }
 
-    private static Object load(JdbcClient db, String key) {
+    static Object load(JdbcClient db, String key) {
         return db.sql("SELECT value FROM settings WHERE key = ?").param(key).query(String.class).optional()
                 .map(SerdeJson::parse).orElseGet(TreeMap::new);
     }

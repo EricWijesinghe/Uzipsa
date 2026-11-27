@@ -193,3 +193,23 @@ api + domain unit and DB tests green; full contract suite against Java with Rust
 and CrossServerAuthTest (master still has two-factor auth; this edition has none); the edited partner, cases, booking-rules
 and me suites also green against Rust alone. Route check (Rust router vs Java mappings): no Java route Rust lacks except
 POST /v1/auth/staff/step-up (no-2FA design); the Rust routes still missing belong to phases 6 and 7.
+Phase 6, slice j6a (console, non-money): G:/Uzipsa-2fa backend/ working tree on 103329404834525de2da2248461c69489ec30410 (master,
+Uzipsa edition: AI and PortOne removed, V1 consult-first) with the 2FA removal staged (`git diff --cached backend` SHA-256
+fa94b6b8a93781eee105985057068626835f868183e92a9b6aa56ab9bfcde391), no unstaged backend changes. Files: routes/admin_content.rs
+(all but the payouts routes, which land with payouts), routes/pro_verification.rs, routes/setup.rs (overview, business,
+review, sections: put/clear/test/lock/unlock) + setup/operator.rs (payout switch, store-build ack) + setup/brand.rs,
+routes/settings.rs, settings_registry.rs (every key incl. the V1 business keys consult_first, payment_request_hours,
+visit_hour_start/end, auto_complete_visits, max_open_quote_requests; group_view, save_group, ensure_can_write),
+integrations.rs (write path: sealed integration_settings, merge, validate, lock state), routes/notify_templates.rs +
+i18n.rs (events, default texts, owner templates), routes/privacy_requests.rs + privacy.rs (export_doc, delete_account),
+routes/audit.rs, routes/config.rs (PUT /v1/admin/config, clean_config, booking block of GET /v1/config). Minimal shared
+pieces used by these routes: realtime.rs::notify (outbox half only), quality.rs::read, finance.rs::csv_response,
+checkout_recon.rs::RECON_MAX_AGE_HOURS, payout_sync.rs::toss_transfers_open, providers/toss_payments.rs check probe,
+providers/toss_jwe.rs::key_bytes. PortOne leftovers of phase 3 removed as in ba6b9927 (GET /v1/receipt-options and the
+seller-info field uses_portone now 404 / unknown). Not ported here: routes/admin.rs (dashboard, booking desk, inbox; it
+needs bookings, chat, consult, growth, finance and ops of slices j5a, j5b, j5c, j6b, j7c).
+Runs: Rust api debug build of that tree; this Java build (-PrustBackend=G:/Uzipsa-2fa/backend); one scratch database,
+DEV_MODE=1. Unit + DB tests green (api 270, 1 skipped; domain). Contract suite: green against Java with Rust as
+reference (374 cases, new ConsoleParityTest: reads, errors and repeatable writes of every route above, no diffs; ParityTest
+now without differences) and green against Rust alone. Ported Rust integration tests: AdminContentTest, AuditTest,
+IntegrationsStructuredTest, NotifyTemplatesTest, PrivacyRequestsTest, SettingsRegistryTest, SetupConsoleTest, SetupLockTest.

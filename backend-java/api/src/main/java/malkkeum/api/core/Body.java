@@ -570,6 +570,19 @@ public final class Body {
         return null;
     }
 
+    /**
+     * axum's {@code Json<serde_json::Value>}: any JSON value as plain Java (Map, List, String, Long, Double, Boolean, null).
+     * Nothing about the shape can fail, so every error is 400 (syntax, depth, trailing text).
+     */
+    public static Object value(HttpServletRequest req) {
+        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
+        if (r.peek() < 0) throw Reader.syntax(); // EOF while parsing a value
+        JsonNode n = r.value(1, null);
+        if (r.trailing()) throw status(HttpStatus.BAD_REQUEST);
+        return SerdeJson.parse(n.toString());
+    }
+
     /** {@code #[serde(deny_unknown_fields)]}: a top-level field the struct does not declare is 422 (checked before the trailing-text rule). */
     public static void denyUnknown(Parsed p, Class<?> type) {
         Map<String, Type> own = fields(type);
