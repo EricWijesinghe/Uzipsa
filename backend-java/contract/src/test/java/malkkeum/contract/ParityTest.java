@@ -20,6 +20,8 @@ class ParityTest {
     private static final List<String> HEADERS = List.of("content-type", "content-length", "cache-control", "vary", "allow", "connection",
             "x-brand-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers",
             "access-control-expose-headers", "x-next-cursor");
+    /** routes/config.rs CACHE_TTL (30 s) and a second of slack. */
+    private static final long CONFIG_CACHE_MILLIS = 31_000;
 
     record Case(String method, String path, String body, String[] headers) {
         @Override public String toString() { return method + " " + path; }
@@ -155,6 +157,18 @@ class ParityTest {
         assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
         Target.Response a = Target.underTest().send(c.method(), c.path(), c.body(), c.headers());
         Target.Response b = ref.send(c.method(), c.path(), c.body(), c.headers());
+        // Both servers keep GET /v1/config 30 s in process; a setting another suite wrote through one server (or in SQL)
+        // leaves the other's copy stale until it expires, so a differing answer is asked again once both have expired.
+        if (c.path().startsWith("/v1/config") && !normalised(a).equals(normalised(b))) {
+            try {
+                Thread.sleep(CONFIG_CACHE_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+            a = Target.underTest().send(c.method(), c.path(), c.body(), c.headers());
+            b = ref.send(c.method(), c.path(), c.body(), c.headers());
+        }
         assertEquals(b.status(), a.status(), "status");
         Map<String, List<String>> ha = contractHeaders(a);
         Map<String, List<String>> hb = contractHeaders(b);

@@ -238,3 +238,23 @@ Runs (Rust: debug build of that tree; Java: this tree; one database, DEV_MODE=1,
   suites stay green on Java; ParityTest and ConfigContractTest now differ on GET /v1/config (V1 `booking`),
   /v1/receipt-options and seller-info `uses_portone`, which are Rust changes after 762b53a4 owned by other slices.
 - `api demo load` / `demo clear`: each binary clears the other's load, and both print the same bytes.
+Phase 6 integration (j6a, j6b on port after phase 5, linear): reference G:/Uzipsa-2fa backend/ working tree on
+103329404834525de2da2248461c69489ec30410 (master + the staged 2FA removal, staged-diff SHA-256 prefix 049d7347fd54b8fe,
+no source newer than the reference binary). Pieces ported twice kept once: SettingsRegistry (j6a's whole registry; the
+phase 5 flag/number callers now use getFlag/getInt, j6b's partial key map dropped), realtime/Notify (phase 5's; the
+console pro.status notice and the marketing advertising notices go through notify/notifyAt as Rust's notify and
+notify_at do, j6a's and j6b's outbox-only stand-ins removed), I18n (phase 5's; NotifyTemplateRoutes reads event() as
+Optional), Privacy (phase 5's; privacy requests export through it), Uploads/Domains.formerBases (phase 5's; the setup,
+brand, content and verification upload checks call Util.ownUpload), MemberApprovalRoutes (j5c; j6b's MemberApproval
+removed), quality.rs::read (routes/Quality.read; the console partner-quality route calls it), Body.value (j6a; Body.any
+kept beside it), Marketing (j6b's campaign job + phase 5's adSuppressed). Scheduler runs the booking, outbox, listener,
+quality, ops_alerts and marketing loops. SetupCards reads the parsed FCM account as Optional.
+New: api RouteTableTest, generated from the packaged openapi.json: every Rust method+path is mounted, plus the routes Rust
+keeps out of the spec (SEO, verification files, member check-in/out), minus a listed set not ported yet (routes/admin.rs
+dashboard, bookings and threads; /metrics; the phase 7 money routes); it skips on a pre-Uzipsa spec. ParityTest asks GET
+/v1/config again after 31 s when the answers differ (both servers cache it 30 s, so a write another suite made through one
+server is stale on the other).
+Runs (Rust: debug build of that tree; Java: this tree, -PrustBackend=G:/Uzipsa-2fa/backend; one scratch database,
+DEV_MODE=1, shared JWT_SECRET/DATA_KEY/UPLOAD_DIR/HOST_JOBS_DIR): api 414 (1 skipped) + 1 route-table and domain 230 unit
+and DB tests green; contract suite against Java with Rust as reference: 828 tests green, including ConsoleParityTest,
+OpsConsoleParityTest, ParityTest, AuthParityTest and every j6a/j6b ported suite; contract suite against Rust alone: green.
