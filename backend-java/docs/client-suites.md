@@ -24,6 +24,10 @@ None of them depends on a server answer. The tests need these updates in Uzipsa 
 - partner: the phone and code fields are on one screen, so the code field is `find.byType(TextField).last`.
 - console: the bookings section is `t.navSchedule` (V1 console), not `t.cBookings`.
 
+Done in Uzipsa master f9b58f11 (the three files are the updated copies, still skipped unless `E2E=true`). Re-run
+2026-11-29 against the Java jar of `port` 72f5e5de on a fresh database (owner created with the printed setup code),
+Android 14 emulator, Flutter 3.47.9: customer, partner and console all pass, and the Java log has no error.
+
 The Rust server was not run as a control. Docker Desktop stopped responding during this job, and the Rust server only
 runs as a container on this host (no MSVC). The failures above happen in the app's widget tree before or after the
 server calls, so they do not depend on which server is behind the app.
