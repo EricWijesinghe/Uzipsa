@@ -219,7 +219,7 @@ async fn card(c: &mut Ctx<'_>, user: Uuid, created: DateTime<Utc>) -> Result<(),
     let id = c.id();
     let token = format!("demo_bk_{}", c.hex(12));
     let (key, digest) = crypto::seal_billing_key(&c.data_key, &token);
-    sqlx::query("INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at) VALUES ($1,$2,'card',$3,$4,'데모 카드 1234',$5)")
+    sqlx::query("INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at, gateway) VALUES ($1,$2,'card',$3,$4,'데모 카드 1234',$5,'tosspayments')")
         .bind(id)
         .bind(user)
         .bind(&key)
@@ -233,7 +233,7 @@ async fn card(c: &mut Ctx<'_>, user: Uuid, created: DateTime<Utc>) -> Result<(),
         let token = format!("demo_bk_{}", c.hex(12));
         let (key, digest) = crypto::seal_billing_key(&c.data_key, &token);
         sqlx::query(
-            "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at) VALUES ($1,$2,'kakaopay',$3,$4,'데모 카카오페이',$5)",
+            "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at, gateway) VALUES ($1,$2,'kakaopay',$3,$4,'데모 카카오페이',$5,'tosspayments')",
         )
         .bind(extra)
         .bind(user)

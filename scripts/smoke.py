@@ -136,8 +136,10 @@ def main():
     call("POST", "/v1/bookings", {"service_code": "studio", "address_id": small["id"], "visit_date": visit, "start_hour": 9, "payment_method_id": card["id"]}, cust)
     step("studio rule blocks >10 pyeong, allows small home")
 
-    call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust, expect=402)
-    step("declined card creates no booking")
+    # Consult-first (default): the request is created with nothing charged, so the card is not tried here.
+    req = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust)
+    assert req["status"] == 0 and req["paid_amount"] == 0, req
+    step("consult request takes no card and charges nothing")
 
     b = call("POST", "/v1/bookings", {"service_code": "bathroom", "unit_index": 1, "address_id": big["id"], "visit_date": visit, "start_hour": 9, "coupon_id": any_coupon["id"], "payment_method_id": card["id"]}, cust)
     assert (b["status"], b["list_price"], b["discount"], b["paid_amount"]) == (1, 52000, off, 52000 - off), b
