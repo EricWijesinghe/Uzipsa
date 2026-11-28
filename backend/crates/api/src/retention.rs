@@ -10,7 +10,7 @@ use std::{path::Path, time::Duration};
 use tokio::task::JoinHandle;
 
 const EVERY: Duration = Duration::from_secs(60 * 60);
-/// AI chat was removed; messages in threads that once had AI usage keep the 180-day limit the feature used.
+/// AI chat was removed; the replies it wrote (staff sender with no staff id and `body.ai`) keep the 180-day limit it used.
 const LEGACY_AI_RETENTION_DAYS: i32 = 180;
 /// Tables that can hold a reference to an upload URL. A file named in any of them is not orphaned.
 /// shortcut: hand-kept list, a new column that stores a `/files/` URL must be added here, tests/retention_uploads.rs covers the added ones.
@@ -82,14 +82,11 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         .rows_affected();
     crate::ops::prune(db).await?;
     crate::client_errors::prune(db).await?;
-    let legacy_ai_messages = sqlx::query(
-        "DELETE FROM chat_messages WHERE created_at < now() - make_interval(days => $1)
-           AND thread_id IN (SELECT thread_id FROM ai_usage WHERE thread_id IS NOT NULL AND created_at < now() - make_interval(days => $1))",
-    )
-    .bind(LEGACY_AI_RETENTION_DAYS)
-    .execute(db)
-    .await?
-    .rows_affected();
+    // A failure here is logged and the rest of the purge still runs; the next hourly pass retries it.
+    let legacy_ai_messages = purge_legacy_ai(db).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "legacy AI message purge failed");
+        0
+    });
     let entry_codes = crate::safety::purge_codes(db).await?;
     let uploads = purge_orphan_uploads(db, &cfg.upload_dir, orphan_days).await?;
     let analytics_events = sqlx::query("DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)")
@@ -118,6 +115,19 @@ pub async fn purge(db: &PgPool, cfg: &Config) -> Result<Report, Box<dyn std::err
         checkout_snapshots,
         legacy_ai_messages,
     })
+}
+
+/// Only the replies the AI wrote: a staff message with no staff id and `body.ai`. Human staff, customer and
+/// partner messages in the same thread never match.
+async fn purge_legacy_ai(db: &PgPool) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query(
+        "DELETE FROM chat_messages WHERE sender = 'staff' AND sender_id IS NULL AND body ->> 'ai' = 'true'
+           AND created_at < now() - make_interval(days => $1)",
+    )
+    .bind(LEGACY_AI_RETENTION_DAYS)
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected())
 }
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
