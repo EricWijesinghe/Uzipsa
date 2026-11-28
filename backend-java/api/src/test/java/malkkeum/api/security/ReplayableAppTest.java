@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import malkkeum.api.App;
@@ -183,5 +184,42 @@ class ReplayableAppTest {
         assertEquals(422, again.statusCode());
         assertEquals("true", again.headers().firstValue("idempotent-replayed").orElse(null));
         assertEquals(first.body(), again.body());
+    }
+
+    /**
+     * Rust stores an axum rejection as axum wrote it (plain text, replayed under application/json): the first answer is
+     * the envelope, the replay is the text. The texts below are what axum 0.8.9 + serde_json 1.0.154 write.
+     */
+    @Test
+    void aStoredSyntaxRejectionReplaysAxumsText() throws Exception {
+        UUID user = db.sql("INSERT INTO users (phone) VALUES (?) RETURNING id").param("010" + (10_000_000 + (int) (Math.random() * 89_999_999)))
+                .query(UUID.class).single();
+        String bearer = "Bearer " + Auth.issueAccess(cfg.jwtSecret(), user, Auth.Role.CUSTOMER);
+        String valid = "{\"service_code\":\"studio\",\"address_id\":\"" + UUID.randomUUID() + "\",\"visit_date\":\"2030-01-02\",\"start_hour\":9}";
+        for (String[] c : new String[][] {
+                {"", "Failed to parse the request body as JSON: EOF while parsing a value at line 1 column 0"},
+                {"  \n ", "Failed to parse the request body as JSON: EOF while parsing a value at line 2 column 1"},
+                {"x", "Failed to parse the request body as JSON: expected value at line 1 column 1"},
+                {"\n  ?", "Failed to parse the request body as JSON: expected value at line 2 column 3"},
+                {valid + " x", "Failed to parse the request body as JSON: trailing characters at line 1 column " + (valid.length() + 2)},
+                {valid + "\n\n {}", "Failed to parse the request body as JSON: trailing characters at line 3 column 2"}}) {
+            String key = "app-" + UUID.randomUUID();
+            HttpResponse<String> first = send("POST", "/v1/bookings", key, c[0], bearer);
+            assertEquals(400, first.statusCode(), c[0] + ": " + first.body());
+            assertEquals("{\"error\":{\"code\":\"bad_request\"}}", first.body(), "the client sees the envelope");
+            HttpResponse<String> again = send("POST", "/v1/bookings", key, c[0], bearer);
+            assertEquals(400, again.statusCode());
+            assertEquals("true", again.headers().firstValue("idempotent-replayed").orElse(null));
+            assertEquals("application/json", again.headers().firstValue("content-type").orElse(null));
+            assertEquals(c[1], again.body(), "stored as axum wrote it: " + c[0]);
+        }
+        // No JSON content type: 415, stored as axum's text.
+        String key = "app-" + UUID.randomUUID();
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + "/v1/bookings")).POST(HttpRequest.BodyPublishers.ofString(valid))
+                .header("content-type", "text/plain").header("idempotency-key", key).header("authorization", bearer);
+        HttpResponse<String> first = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(415, first.statusCode(), first.body());
+        HttpResponse<String> again = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(List.of(415, "Expected request with `Content-Type: application/json`"), List.of(again.statusCode(), again.body()));
     }
 }

@@ -39,11 +39,13 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
 
 ## Parity exceptions (on purpose)
 
-- **Replay of a stored 4xx** (`Idempotency-Key`): Java stores and replays the enveloped body the first answer had
-  (`{"error":{"code":"invalid_body"}}`). Rust stores the response before `error_envelope` runs, so its replay of an axum
-  rejection is the raw rejection text under `content-type: application/json` (not valid JSON). Status and the
-  `idempotent-replayed: true` header match. Pinned by `ReplayableAppTest.aStoredRejectionReplaysTheEnvelopedBody`; the fix
-  belongs in Rust (store the enveloped body).
+- **Replay of a stored 4xx** (`Idempotency-Key`): Rust stores the response before `error_envelope` runs, so an axum
+  rejection is stored (and replayed under `content-type: application/json`) as axum's plain text. Java stores the same
+  text where it is known: a missing JSON content type (415), an empty body, a body that is no JSON value and text after
+  the value (400, serde_json's message with its line and column). For serde's data errors (422) and syntax errors inside
+  a value Java stores the envelope the first answer had (`{"error":{"code":"invalid_body"}}`). Status and the
+  `idempotent-replayed: true` header always match. Pinned by `ReplayableAppTest`; the fix belongs in Rust (store the
+  enveloped body).
 - `/metrics` counts and latencies are per process; a 405 is labelled `unmatched` on Java (axum labels it with the route).
 
 ## Layout

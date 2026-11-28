@@ -113,11 +113,19 @@ final class MoneyApp implements AutoCloseable {
         return new Customer(id, Auth.issueAccess(JWT_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), id, Auth.Role.CUSTOMER));
     }
 
-    String staffToken(String role) {
+    String staffToken(String role) { return staff(role).token(); }
+
+    record Staff(UUID id, String token) {
+        /** A fresh X-Step-Up for this staff member, as after the console's password prompt. */
+        String stepup() { return Auth.issueStepup(JWT_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), id, 0); }
+    }
+
+    /** A live staff row of {@code role} (admin or consultant) and an access token for it. */
+    Staff staff(String role) {
         UUID id = Sql.on(db, "INSERT INTO staff (email, name, role, password_hash, active) VALUES ($1, 'j7a', $2, '', TRUE) RETURNING id",
                 "j7a-" + UUID.randomUUID() + "@example.com", role).query(UUID.class).single();
-        return Auth.issueAccess(JWT_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), id,
-                role.equals("admin") ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT);
+        return new Staff(id, Auth.issueAccess(JWT_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), id,
+                role.equals("admin") ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT));
     }
 
     /**

@@ -232,6 +232,12 @@ public final class BookingCore {
         return number;
     }
 
+    /** Partner offers and staff alert once a paid booking exists. rust: booking_core.rs::after_booking_created. */
+    public static void afterBookingCreated(malkkeum.api.realtime.Notify notify, UUID id, String number) {
+        Refunds.bestEffort("notify", () -> notify.notify(malkkeum.api.realtime.Recipient.STAFF, "booking.created", "새 예약", number,
+                Json.obj("booking_id", id.toString())));
+    }
+
     /** Whether a counted slot has a free seat. */
     public static boolean hasSeat(Util.SlotCount c) {
         try {

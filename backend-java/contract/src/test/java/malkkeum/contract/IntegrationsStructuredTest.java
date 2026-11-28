@@ -76,7 +76,9 @@ class IntegrationsStructuredTest extends ConsoleSuite {
         String t = tok(owner());
         Common.Res r = callOwner(app, "PUT", "/v1/admin/setup/backup", t, null, SetupLockTest.backup("examplesecret"));
         assertEquals(200, r.status(), r.toString());
-        r = callOwner(app, "POST", "/v1/admin/setup/backup/test", t, null, null);
+        // The lookup of backup.invalid fails in the server; on a loaded Windows host the resolver can take longer than the
+        // suite's 10 s default, so this one call waits longer (the server's own answer is what is checked).
+        r = callOwner(app.withTimeout(java.time.Duration.ofSeconds(90)), "POST", "/v1/admin/setup/backup/test", t, null, null);
         assertEquals(200, r.status(), r.toString());
         assertEquals(false, r.body().get("ok").asBoolean());
         assertEquals("unreachable", r.str("code"));

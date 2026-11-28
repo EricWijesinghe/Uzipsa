@@ -218,4 +218,57 @@ class AdminDeskTest {
         Target.Response bad = app.send("GET", "/metrics", null, "authorization", "Bearer nope");
         assertEquals(200, bad.status(), "without a token configured only the peer counts");
     }
+
+    /** The first Saturday at least {@code ahead} days out, in KST. */
+    private static java.time.LocalDate saturdayFrom(int ahead) {
+        java.time.LocalDate d = Bk.todayKst().plusDays(ahead);
+        while (d.getDayOfWeek() != java.time.DayOfWeek.SATURDAY) d = d.plusDays(1);
+        return d;
+    }
+
+    /** A weekend move-out consultation; its breakdown on the desk carries the peak and totals the quoted estimate. */
+    private void weekendBreakdownMatches(String phone, int ahead, boolean rate) {
+        Bk.setting("consult_first", "false");
+        Bk.Customer c = Bk.customer(app, phone);
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("service_code", "move_out", "address_id", c.address().toString(),
+                "visit_date", saturdayFrom(ahead).toString(), "start_hour", 8, "visit_notes", Map.of()));
+        body.put("answers", Common.JSON.readValue(QuoteChatTest.MOVE_ANSWERS, Map.class));
+        Common.Res booked = call(app, "POST", "/v1/bookings", c.token(), body);
+        assertEquals(200, booked.status(), "quote request: " + booked);
+        long estimate = booked.body().get("estimate").asLong();
+        Common.Res detail = call(app, "GET", "/v1/admin/bookings/" + booked.str("id"), Bk.admin(), null);
+        assertEquals(200, detail.status(), "booking detail: " + detail);
+        JsonNode breakdown = detail.body().get("estimate_breakdown");
+        if (rate) assertTrue(breakdown.path("peak_bps").asLong(0) > 0, "weekend rate missing: " + breakdown);
+        assertTrue(breakdown.path("peak").asLong(0) > 0, "weekend peak line missing: " + breakdown);
+        assertEquals(estimate, breakdown.path("total").asLong(-1), "breakdown must equal the quoted estimate: " + breakdown);
+    }
+
+    /** rust: tests/booking_breakdown.rs. */
+    @Test
+    void weekendBookingBreakdownTotalEqualsItsEstimate() { weekendBreakdownMatches("010-5400-0042", 3, true); }
+
+    /** rust: tests/quote_desk_estimate.rs. */
+    @Test
+    void breakdownIncludesTheSlotPeakSoItMatchesTheBookingTotal() { weekendBreakdownMatches("010-5400-0043", 1, false); }
+
+    /** rust: tests/ops_alerts.rs::dashboard_and_status_page_show_the_flow_figures. */
+    @Test
+    void dashboardAndStatusPageShowTheFlowFigures() {
+        UUID u = (UUID) Common.one("INSERT INTO users (phone, name) VALUES ('01080000006', 'kpi') RETURNING id");
+        UUID id = (UUID) Common.one("""
+                INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, final_price, list_price, discount)
+                VALUES ('DASH-1', $1, 'studio', '{}'::jsonb, '11680', '2026-03-15', 10, 2, 50000, 50000, 0) RETURNING id""", u);
+        Common.exec("UPDATE bookings SET accepted_at = created_at + interval '3 hours' WHERE id = $1", id);
+        String admin = Bk.admin();
+        Common.Res dash = call(app, "GET", "/v1/admin/dashboard", admin, null);
+        assertEquals(200, dash.status(), dash.toString());
+        assertEquals(3.0, dash.body().get("flow").get("median_hours_to_assign").asDouble(), dash.toString());
+        assertEquals(0, dash.body().get("flow").get("unassigned_over_24h").asLong());
+        assertTrue(dash.body().get("flow").get("no_show_by_service").isArray());
+        Common.Res status = call(app, "GET", "/v1/admin/ops/status", admin, null);
+        assertEquals(200, status.status(), status.toString());
+        assertEquals(3.0, status.body().get("flow").get("median_hours_to_assign").asDouble(), status.toString());
+        assertEquals(0, status.body().get("flow").get("unassigned_over_24h").asLong());
+    }
 }

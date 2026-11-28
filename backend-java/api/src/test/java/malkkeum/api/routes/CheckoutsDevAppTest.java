@@ -122,6 +122,28 @@ class CheckoutsDevAppTest {
         assertEquals("already_confirmed", next.code());
     }
 
+    /** rust: tests/quote_chat.rs::a_settle_read_before_the_payment_landed_returns_the_same_booking_and_never_refunds. */
+    @Test
+    void aSettleReadBeforeThePaymentLandedReturnsTheSameBookingAndNeverRefunds() throws Exception {
+        Customer c = app.customer();
+        UUID id = app.request(c.id(), 80_000, 0, 48, 7);
+        UUID ck = newCheckout(c, id, 80_000, 80_000);
+        CheckoutRoutes routes = app.bean(CheckoutRoutes.class);
+        // The webhook reads the checkout while it is still pending...
+        CheckoutRoutes.CheckoutRow stale = routes.findById(ck).orElseThrow();
+        assertEquals("pending", stale.status());
+        // ...the client's confirm fulfils it...
+        Res done = confirm(c, ck, "dev:paid");
+        assertEquals(200, done.status(), done.toString());
+        // ...and the webhook settles the same payment from its stale read: same result, no refund.
+        CheckoutRoutes.ConfirmResult late = routes.settle(stale, "dev:paid");
+        assertEquals(List.of(done.at("status"), done.at("booking_id")), List.of(late.status(), late.bookingId().toString()));
+        assertEquals("paid", app.checkout(ck)[0], "never refunded");
+        assertEquals(1, app.booking(id)[0], "confirmed");
+        assertEquals(0, queued(ck), "nothing refunded");
+        assertEquals(1, payments(id).size(), "one payment");
+    }
+
     @Test
     void aStaleCardIsAPriceChangeWithTheCurrentValues() throws Exception {
         Customer c = app.customer();

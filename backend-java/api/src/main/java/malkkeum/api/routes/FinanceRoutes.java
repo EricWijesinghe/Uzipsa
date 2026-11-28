@@ -1,6 +1,8 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -354,11 +356,6 @@ public class FinanceRoutes {
 
     static Cell text(String v) { return Cell.text(v); }
 
-    static ResponseEntity<byte[]> csvResponse(String name, byte[] body) {
-        return ResponseEntity.ok().header("content-type", "text/csv; charset=utf-8").header("cache-control", "no-store")
-                .header("content-disposition", "attachment; filename=\"" + name + ".csv\"").body(body);
-    }
-
     static String exportName(String kind, LocalDate from, LocalDate to) { return kind + "-" + from + "_" + to; }
 
     Auth.Caller exporter(HttpServletRequest req) { return guard.admin(req); }
@@ -372,13 +369,12 @@ public class FinanceRoutes {
     static Object range(LocalDate from, LocalDate to) { return Json.obj("from", from.toString(), "to", to.toString()); }
 
     @GetMapping("/v1/admin/finance/export/ledger")
-    public ResponseEntity<byte[]> exportLedger(HttpServletRequest req) {
+    public void exportLedger(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        byte[] doc = tx.execute(s -> {
-            CsvOut out = new CsvOut();
+        CsvOut.download(res, exportName("ledger", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             out.row(List.of(text("결제일"), text("결제ID"), text("예약번호"), text("서비스"), text("구분"), text("결제수단"), text("PG거래번호"),
                     text("결제금액"), text("환불금액"), text("상태")));
             Sql.on(exportDb, """
@@ -391,9 +387,7 @@ public class FinanceRoutes {
                             text(rs.getString(3)), text(rs.getString(4)), text(rs.getString(5)), text(rs.getString(6)),
                             text(rs.getString(7) == null ? "" : rs.getString(7)), Cell.number(rs.getLong(8)), Cell.number(rs.getLong(9)), text(rs.getString(10)))));
             Ops.audit(db, "staff", a.id(), "finance.export", "ledger", range(r.from(), r.to()));
-            return out.bytes();
-        });
-        return csvResponse(exportName("ledger", r.from(), r.to()), doc);
+        }));
     }
 
     static List<Cell> settlementHeader() {
@@ -403,13 +397,12 @@ public class FinanceRoutes {
 
     /** Settlements in the KST range, one row each, then a 합계 row summing gross, fee and net of those rows. */
     @GetMapping("/v1/admin/finance/export/settlements")
-    public ResponseEntity<byte[]> exportSettlements(HttpServletRequest req) {
+    public void exportSettlements(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        byte[] doc = tx.execute(s -> {
-            CsvOut out = new CsvOut();
+        CsvOut.download(res, exportName("settlements", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             out.row(settlementHeader());
             long[] sum = new long[3];
             Sql.on(exportDb, """
@@ -436,9 +429,7 @@ public class FinanceRoutes {
             out.row(List.of(text("합계"), text(""), text(""), text(""), text(""), text(""), text(""), Cell.number(sum[0]), Cell.number(sum[1]),
                     Cell.number(sum[2]), text(""), text(""), text("")));
             Ops.audit(db, "staff", a.id(), "finance.export", "settlements", range(r.from(), r.to()));
-            return out.bytes();
-        });
-        return csvResponse(exportName("settlements", r.from(), r.to()), doc);
+        }));
     }
 
     static List<Cell> metricCells(Totals t) {
@@ -451,12 +442,12 @@ public class FinanceRoutes {
 
     /** Monthly summary for the accountant: one row per month and a total row (sums of the same events). */
     @GetMapping("/v1/admin/finance/export/monthly")
-    public ResponseEntity<byte[]> exportMonthly(HttpServletRequest req) {
+    public void exportMonthly(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         exportGate(req, a);
         DateRange r = resolve(pq);
-        byte[] doc = tx.execute(s -> {
+        CsvOut.download(res, exportName("monthly", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             List<Object[]> points = seriesPoints(Grain.MONTH, r.from(), r.to());
             Totals total = totalOf(aggregate(r.from(), r.to(), "year"));
             List<List<Cell>> rows = new ArrayList<>();
@@ -474,9 +465,8 @@ public class FinanceRoutes {
             totalRow.addAll(metricCells(total));
             rows.add(totalRow);
             Ops.audit(db, "staff", a.id(), "finance.export", "monthly", range(r.from(), r.to()));
-            return new CsvOut().rows(rows).bytes();
-        });
-        return csvResponse(exportName("monthly", r.from(), r.to()), doc);
+            out.rows(rows);
+        }));
     }
 
     /** {@code i32} / {@code u32} from the query string (required); anything else is 400. */
@@ -494,21 +484,20 @@ public class FinanceRoutes {
      * aggregate as the summary, so held settlements are excluded; the VAT estimate is on the fee only.
      */
     @GetMapping("/v1/admin/finance/export/vat")
-    public ResponseEntity<byte[]> exportVat(HttpServletRequest req) {
+    public void exportVat(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = exporter(req);
         Query q = Query.parse(req.getQueryString());
         int year = (int) requiredInt(q, "year", Integer.MIN_VALUE, Integer.MAX_VALUE);
         int quarter = (int) requiredInt(q, "quarter", 0, 0xFFFF_FFFFL);
         exportGate(req, a);
         DateRange r = Tax.quarterRange(year, quarter);
-        byte[] doc = tx.execute(s -> {
+        CsvOut.download(res, exportName("vat", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             List<MethodRow> methods = paymentMethods(r.from(), r.to());
             Totals totals = totalOf(aggregate(r.from(), r.to(), "year"));
             Tax.VatInput input = new Tax.VatInput(methods.stream().map(m -> new Tax.VatMethod(m.method(), m.count(), m.amount())).toList(),
                     new Won(totals.fee), new Won(totals.refunds));
             Ops.audit(db, "staff", a.id(), "finance.export", "vat", range(r.from(), r.to()));
-            return new CsvOut().rows(Tax.vatDocument(input)).bytes();
-        });
-        return csvResponse(exportName("vat", r.from(), r.to()), doc);
+            out.rows(Tax.vatDocument(input));
+        }));
     }
 }

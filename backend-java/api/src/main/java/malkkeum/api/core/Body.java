@@ -51,11 +51,52 @@ public final class Body {
      * A parsed struct body. serde_json checks for trailing characters only after the struct is built, so a shape error
      * (422) wins over them: the handler binds every field, then calls {@link #end()}.
      */
-    public record Parsed(ObjectNode node, boolean trailing) {
+    public record Parsed(ObjectNode node, boolean trailing, String trailingText) {
         public void end() {
-            if (trailing) throw status(HttpStatus.BAD_REQUEST); // serde_json: trailing characters
+            if (trailing) throw trailingText == null ? status(HttpStatus.BAD_REQUEST) : new Rejection(HttpStatus.BAD_REQUEST, trailingText);
         }
     }
+
+    /**
+     * An extractor rejection whose axum body text is known: the client still gets the bare envelope ({@link ErrorEnvelope}),
+     * but a replayable route stores this text, as Rust's replay layer stores the response before error_envelope runs.
+     * Known for a missing JSON content type, an empty body, a body that is no JSON value and text after the value; the
+     * texts of serde's data errors (422) and of syntax errors inside a value are not reproduced (README).
+     */
+    public static final class Rejection extends ResponseStatusException {
+        private static final long serialVersionUID = 1L;
+        /** The request attribute {@code ApiErrorAdvice} records the text under for {@code Idempotency}. */
+        public static final String ATTRIBUTE = Rejection.class.getName();
+        private final String text;
+
+        Rejection(HttpStatus status, String text) {
+            super(status);
+            this.text = text;
+        }
+
+        public String text() { return text; }
+    }
+
+    /** axum's JsonRejection::MissingJsonContentType body. */
+    static final String NOT_JSON_TEXT = "Expected request with `Content-Type: application/json`";
+
+    private static Rejection notJson() { return new Rejection(HttpStatus.UNSUPPORTED_MEDIA_TYPE, NOT_JSON_TEXT); }
+
+    /** axum's JsonSyntaxError body: serde_json's message at its line and column. */
+    static String syntaxText(String message, byte[] b, int index) {
+        int start = 0;
+        int line = 1;
+        for (int k = 0; k < index; k++) {
+            if (b[k] == '\n') {
+                line++;
+                start = k + 1;
+            }
+        }
+        return "Failed to parse the request body as JSON: " + message + " at line " + line + " column " + (index - start);
+    }
+
+    /** serde_json's peek_position of byte {@code at}: one past it, never past the end. */
+    static int peekPosition(byte[] b, int at) { return Math.min(b.length, at + 1); }
 
     /**
      * The body of a handler taking a struct: {@code type}'s fields plus {@code extra} top-level fields (serde's
@@ -72,7 +113,7 @@ public final class Body {
 
     /** {@link #struct} under a route group's own DefaultBodyLimit (the auth routes take 16 KiB). */
     public static Parsed struct(HttpServletRequest req, int limit, Class<?> type, String... extra) {
-        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        if (!jsonContentType(req.getHeader("content-type"))) throw notJson();
         Reader r = new Reader(read(req, limit), extra.length > 0 || !type.isRecord());
         Map<String, Type> top = fields(type);
         for (String f : extra) top.put(f, Object.class);
@@ -81,10 +122,12 @@ public final class Body {
             n = r.top(type, top);
         } catch (Reader.TooMany stop) {
             // serde: the struct's sequence has more elements; what was read binds, then end_seq is a syntax error.
-            return new Parsed(stop.node, true);
+            // A trailing comma before `]` is refused while reading; anything else after the comma is trailing characters.
+            return new Parsed(stop.node, true, syntaxText("trailing characters", r.b, peekPosition(r.b, r.at())));
         }
         if (!(n instanceof ObjectNode o) || r.shape) throw status(HttpStatus.UNPROCESSABLE_CONTENT);
-        return new Parsed(o, r.trailing());
+        boolean trailing = r.trailing();
+        return new Parsed(o, trailing, trailing ? syntaxText("trailing characters", r.b, peekPosition(r.b, r.at())) : null);
     }
 
     /**
@@ -93,7 +136,7 @@ public final class Body {
      */
     // shortcut: parsed before binding, so a syntax error after a wrong-typed element is 400 where serde reports 422 first.
     public static JsonNode any(HttpServletRequest req) {
-        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        if (!jsonContentType(req.getHeader("content-type"))) throw notJson();
         Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
         if (r.peek() < 0) throw Reader.syntax();
         JsonNode n = r.value(1, null);
@@ -126,7 +169,7 @@ public final class Body {
             }
         }
 
-        private final byte[] b;
+        final byte[] b;
         private final boolean buffered;
         private int i;
         /** A shape error (422) found while buffering, ranked after the syntax. */
@@ -139,7 +182,8 @@ public final class Body {
 
         JsonNode top(Class<?> type, Map<String, Type> own) {
             int c = peek();
-            if (c < 0) throw syntax(); // EOF while parsing a value
+            if (c < 0) throw new Rejection(HttpStatus.BAD_REQUEST, syntaxText("EOF while parsing a value", b, peekPosition(b, i)));
+            if (!startsValue(c)) throw new Rejection(HttpStatus.BAD_REQUEST, syntaxText("expected value", b, peekPosition(b, i)));
             if (buffered && c == '[') throw status(HttpStatus.UNPROCESSABLE_CONTENT); // serde: invalid type, before reading it
             if (c == '{') return object(1, own, !buffered);
             if (c == '[') return sequence(1, type);
@@ -147,6 +191,17 @@ public final class Body {
         }
 
         boolean trailing() { return peek() >= 0; }
+
+        /** The index of the next byte that is not whitespace. */
+        int at() {
+            peek();
+            return i;
+        }
+
+        /** A byte that can start a JSON value (serde_json parse_value / peek_invalid_type). */
+        private static boolean startsValue(int c) {
+            return c == '{' || c == '[' || c == '"' || c == 'n' || c == 't' || c == 'f' || c == '-' || (c >= '0' && c <= '9');
+        }
 
         /** A 422 that serde reports where it stands (when buffering: after the whole body parsed). */
         private void shapeError() {
@@ -587,7 +642,7 @@ public final class Body {
      * Nothing about the shape can fail, so every error is 400 (syntax, depth, trailing text).
      */
     public static Object value(HttpServletRequest req) {
-        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        if (!jsonContentType(req.getHeader("content-type"))) throw notJson();
         Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
         if (r.peek() < 0) throw Reader.syntax(); // EOF while parsing a value
         JsonNode n = r.value(1, null);

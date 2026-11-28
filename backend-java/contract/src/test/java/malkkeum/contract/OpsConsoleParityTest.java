@@ -134,8 +134,8 @@ class OpsConsoleParityTest {
     }
 
     /**
-     * The status page: the same checks, integrations and figures. Each process's own disk reading, job list, uptime and
-     * pool counts differ, and the version is the build's (-PappVersion; `dev` for a local Java build).
+     * The status page: the same checks, integrations, figures and version (the api crate's version, CARGO_PKG_VERSION in
+     * Rust, the -PrustBackend Cargo.toml's in Java). Each process's own disk reading, job list, uptime and pool counts differ.
      */
     @Test
     void opsStatusAnswersAlike() {
@@ -154,7 +154,7 @@ class OpsConsoleParityTest {
 
     private static JsonNode stable(JsonNode status) {
         ObjectNode o = (ObjectNode) status.deepCopy();
-        for (String k : List.of("jobs", "disk", "uptime_secs", "version")) o.remove(k);
+        for (String k : List.of("jobs", "disk", "uptime_secs")) o.remove(k);
         if (o.get("db") instanceof ObjectNode db) {
             db.remove("pool_idle");
             db.remove("pool_open");

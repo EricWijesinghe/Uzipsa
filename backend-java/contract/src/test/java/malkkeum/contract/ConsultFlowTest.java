@@ -120,7 +120,10 @@ class ConsultFlowTest {
         assertEquals(List.of(visit.toString(), 7), List.of(row.get("visit_date").asString(), row.get("start_hour").asInt()));
         assertEquals(50_000, row.get("deposit").asLong(), "the whole price is due at once");
         Instant due = Instant.parse(row.get("pay_due_at").asString());
-        assertTrue(!due.isBefore(before.plusSeconds(48 * 3600 - 5)) && !due.isAfter(Instant.now().plusSeconds(48 * 3600)), due.toString());
+        // The JVM clock can trail the database's by a timer tick (Windows), so the upper bound allows a second.
+        Instant after = Instant.now();
+        assertTrue(!due.isBefore(before.plusSeconds(48 * 3600 - 5)) && !due.isAfter(after.plusSeconds(48 * 3600 + 1)),
+                due + " not within 48 h of [" + before + ", " + after + "]");
         assertEquals(body.get("pay_due_at"), row.get("pay_due_at"));
         r = send(app, desk, second, slotBody(50_000, visit, 7));
         assertEquals(List.of(409, "slot_full"), List.of(r.status(), r.code()));
@@ -133,7 +136,12 @@ class ConsultFlowTest {
         sendOk(app, desk, second, 50_000, visit, 9);
         Instant due2 = Instant.parse(Bk.booking(app, b, second).body().get("pay_due_at").asString());
         assertTrue(!due2.isAfter(Instant.now().plusSeconds(24 * 3600 + 5)), "24 hour window: " + due2);
+        // GET /v1/config is cached 30 s in each server: a suite that switched consult-first off a moment ago may still show.
         Common.Res cfg = call(app, "GET", "/v1/config", null, null);
+        for (long until = System.nanoTime() + 35_000_000_000L; !cfg.body().path("booking").path("consult_first").asBoolean() && System.nanoTime() < until;) {
+            sleep(500);
+            cfg = call(app, "GET", "/v1/config", null, null);
+        }
         assertEquals(200, cfg.status());
         assertTrue(cfg.body().path("booking").path("consult_first").asBoolean(), cfg.toString());
         assertTrue(cfg.body().path("booking").path("payment_request_hours").isIntegralNumber(), cfg.toString());
@@ -195,11 +203,15 @@ class ConsultFlowTest {
         LocalDate visit = weekdayIn(7);
         capacity(11, 1);
         UUID id = requestId(app, c, weekdayIn(5));
-        sendOk(app, desk, id, 45_000, visit, 11);
+        JsonNode msg = sendOk(app, desk, id, 45_000, visit, 11).body();
         UUID other = requestId(app, rival, weekdayIn(5));
         Common.Res r = send(app, desk, other, slotBody(45_000, visit, 11));
         assertEquals(List.of(409, "slot_full"), List.of(r.status(), r.code()));
         Common.exec("UPDATE bookings SET pay_due_at = now() - interval '1 minute' WHERE id = $1", id);
+        // Past the deadline it cannot be paid, even before the pass runs.
+        r = pay(c, Bk.booking(app, c, id).body(), msg);
+        assertEquals(List.of(409, "payment_request_expired"), List.of(r.status(), r.code()), r.toString());
+        assertTrue(Bk.payments(id).isEmpty(), "nothing charged");
         r = chooseCoupon(app, c, id, null);
         assertEquals(List.of(409, "payment_request_expired"), List.of(r.status(), r.code()));
         r = call(app, "POST", "/v1/admin/bookings/" + id + "/resend-quote", desk, null);
@@ -317,12 +329,83 @@ class ConsultFlowTest {
         Common.Res r = call(app, "POST", "/v1/waitlist", c.token(), Map.of("service_code", "studio", "address_id", c.address().toString(),
                 "visit_date", visit.toString(), "start_hour", 9, "visit_notes", Map.of()));
         assertEquals(List.of(400, "consultation_required"), List.of(r.status(), r.code()));
-        Common.exec("""
-                INSERT INTO waitlist_entries (id, user_id, service_code, visit_date, start_hour, end_hour, body)
-                 VALUES (gen_random_uuid(), $1, 'studio', $2, 9, 10, '{}'::jsonb)""", c.user(), visit);
+        // A seat freed at 9 is offered to a waiter for 9 only; while consult-first is on, to nobody.
+        UUID atNine = waitAt(c.user(), visit, 9);
+        UUID atTen = waitAt(c.user(), visit, 10);
         UUID id = Bk.paidBooking(app, desk, c, visit, null);
         assertEquals(200, call(app, "POST", "/v1/bookings/" + id + "/cancel", c.token(), Map.of()).status());
-        assertEquals(0L, Common.count("SELECT count(*) FROM waitlist_entries WHERE status = 'offered'"));
+        assertEquals("waiting", entryStatus(atNine), "no offer while consult-first is on");
+        assertEquals("waiting", entryStatus(atTen));
+    }
+
+    /** A waiting entry for studio at {@code visit}/{@code hour}, straight in the table (the waitlist route is closed while consult-first is on). */
+    private static UUID waitAt(UUID user, LocalDate visit, int hour) {
+        return (UUID) Common.one("""
+                INSERT INTO waitlist_entries (id, user_id, service_code, visit_date, start_hour, end_hour, body)
+                 VALUES (gen_random_uuid(), $1, 'studio', $2, $3, $3 + 1, '{}'::jsonb) RETURNING id""", user, visit, (short) hour);
+    }
+
+    private static String entryStatus(UUID id) { return Common.one("SELECT status FROM waitlist_entries WHERE id = $1", id); }
+
+    @Test
+    void aFreedSeatIsOfferedToTheWaiterForItsSlotWhenConsultFirstIsOff() {
+        Bk.Customer c = Bk.customer(app, "010-7100-0037");
+        LocalDate visit = weekdayIn(7);
+        Common.Res r = call(app, "PUT", "/v1/admin/settings/business", Bk.admin(), Map.of("values", Map.of("consult_first", false)));
+        assertEquals(200, r.status(), r.toString());
+        UUID atNine = waitAt(c.user(), visit, 9);
+        UUID atTen = waitAt(c.user(), visit, 10);
+        Common.Res b = request(app, c, visit);
+        assertEquals(200, b.status(), "direct booking: " + b);
+        r = call(app, "POST", "/v1/bookings/" + b.str("id") + "/cancel", c.token(), Map.of());
+        assertEquals(200, r.status(), r.toString());
+        assertEquals("offered", entryStatus(atNine), "the waiter for the freed slot gets the offer");
+        assertEquals("waiting", entryStatus(atTen), "another slot's waiter does not");
+    }
+
+    /** rust: paying_while_staff_re_send_charges_at_most_the_current_price. */
+    @Test
+    void payingWhileStaffReSendChargesAtMostTheCurrentPrice() {
+        Bk.Customer c = Bk.customer(app, "010-7100-0023");
+        UUID id = requestId(app, c, weekdayIn(5));
+        JsonNode msg = sendOk(app, desk, id, 45_000, weekdayIn(7), 9).body();
+        JsonNode row = Bk.booking(app, c, id).body();
+        CompletableFuture<Common.Res> fp = CompletableFuture.supplyAsync(() -> pay(c, row, msg));
+        CompletableFuture<Common.Res> fr = CompletableFuture.supplyAsync(() -> send(app, desk, id, slotBody(50_000, weekdayIn(7), 9)));
+        Common.Res p = fp.join();
+        Common.Res r = fr.join();
+        JsonNode after = Bk.booking(app, c, id).body();
+        List<List<Object>> pays = Bk.payments(id);
+        if (p.status() == 200 && r.status() == 409) {
+            assertEquals("not_open_quote", r.code());
+            assertEquals(List.of(1L, 45_000L), List.of(after.get("status").asLong(), after.get("final_price").asLong()));
+            assertEquals(List.of(List.of("full", 45_000L, 0L, "paid")), pays);
+        } else if (p.status() == 409 && r.status() == 200) {
+            assertTrue(List.of("price_changed", "booking_changed").contains(p.code()), p.toString());
+            assertEquals(List.of(0L, 50_000L), List.of(after.get("status").asLong(), after.get("final_price").asLong()));
+            assertTrue(pays.isEmpty(), pays.toString());
+        } else {
+            throw new AssertionError("both or neither went through: " + p + " " + r);
+        }
+    }
+
+    /** rust: consult_flow.rs::pay: the deposit route with the card the customer saw. */
+    private Common.Res pay(Bk.Customer c, JsonNode b, JsonNode msg) {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("payment_method_id", c.card().toString());
+        body.put("expected_deposit", b.get("deposit").isNull() ? null : b.get("deposit").asLong());
+        body.put("expected_final_price", b.get("final_price").isNull() ? null : b.get("final_price").asLong());
+        body.put("expected_quote_message_id", msg.get("id").asString());
+        return call(app, "POST", "/v1/bookings/" + b.get("id").asString() + "/deposit", c.token(), body);
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test
@@ -440,6 +523,23 @@ class ConsultFlowTest {
         assertEquals(1, status(today), "not on the visit day");
         assertEquals(0, status(resent));
         assertEquals(1L, Common.count("SELECT count(*) FROM notifications WHERE owner_id = $1 AND kind = 'booking.completed'", c.user()));
+    }
+
+    /** rust: a_deposit_only_visit_is_not_completed_by_itself, through the server's own minute job. */
+    @Test
+    void aDepositOnlyVisitIsNotCompletedByItself() throws InterruptedException {
+        Bk.setting("max_open_quote_requests", "50");
+        Bk.Customer c = Bk.customer(app, "010-7100-0034");
+        UUID full = Bk.paidBooking(app, desk, c, weekdayIn(7), null);
+        UUID depositOnly = Bk.paidBooking(app, desk, c, weekdayIn(7), null);
+        // A quote request that paid only its 10% deposit inside its window, visit now past, balance unpaid.
+        Common.exec("UPDATE bookings SET visit_date = $2, final_price = 45000, discount = 0, paid_amount = 4500, balance_paid = FALSE WHERE id = $1",
+                depositOnly, Bk.todayKst().minusDays(1));
+        Common.exec("UPDATE bookings SET visit_date = $2 WHERE id = $1", full, Bk.todayKst().minusDays(1));
+        awaitPass(expiredSentinel(c));
+        assertEquals(3, status(full), "only the paid-in-full visit");
+        assertEquals(1, status(depositOnly), "the unpaid balance stays with staff");
+        assertTrue(!Bk.systemCodes(depositOnly).contains("job_completed"));
     }
 
     private static int status(UUID id) { return ((Number) Common.one("SELECT status FROM bookings WHERE id = $1", id)).intValue(); }

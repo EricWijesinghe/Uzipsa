@@ -41,7 +41,8 @@ import malkkeum.api.security.Replayable;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import malkkeum.domain.Req;
 import malkkeum.domain.Won;
-import malkkeum.domain.quote.Quote.QuoteAnswers;
+import malkkeum.domain.catalog.Catalog;
+import malkkeum.domain.schedule.Schedule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -126,19 +127,8 @@ public class CheckoutRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record CreateHead(long points) {}
 
-    /** rust: booking_core.rs::BookingBody (a booking request without any payment details). */
-    // shortcut: bound here so a booking checkout gets serde's 422s; the bookings slice owns this type and prepares it.
     @JsonNaming(SnakeCaseStrategy.class)
-    record BookingBody(@Req String serviceCode, Long unitIndex, List<Long> counts, @Req UUID addressId, @Req java.time.LocalDate visitDate,
-            @Req long startHour, UUID couponId, QuoteAnswers answers, Object visitNotes, Object household) {
-        void checkRanges() {
-            boolean u8 = startHour >= 0 && startHour <= 255 && (counts == null || counts.stream().allMatch(c -> c != null && c >= 0 && c <= 255));
-            if (!u8 || (unitIndex != null && unitIndex < 0)) throw Body.invalid();
-        }
-    }
-
-    @JsonNaming(SnakeCaseStrategy.class)
-    record BookingVariant(@Req BookingBody booking, @Req String method, Long expectedTotal) {}
+    record BookingVariant(@Req BookingCore.BookingBody booking, @Req String method, Long expectedTotal) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     record DepositVariant(@Req UUID bookingId, @Req String method, Long expectedDeposit, Long expectedFinalPrice, UUID expectedQuoteMessageId) {}
@@ -215,11 +205,7 @@ public class CheckoutRoutes {
         JsonNode tag = n.get("kind");
         if (tag == null || !tag.isString()) throw Body.invalid();
         Object variant = switch (tag.asString()) {
-            case "booking" -> {
-                BookingVariant v = Body.bind(n, BookingVariant.class);
-                v.booking().checkRanges();
-                yield v;
-            }
+            case "booking" -> Body.bind(n, BookingVariant.class);
             case "deposit" -> Body.bind(n, DepositVariant.class);
             case "balance" -> Body.bind(n, BalanceVariant.class);
             default -> throw Body.invalid();
@@ -234,7 +220,7 @@ public class CheckoutRoutes {
         String gw = PaymentRoutes.ensureEnabled(db, providers, method);
         if (variant instanceof BookingVariant && maintenanceOn(db, cfg)) throw ApiError.unavailable("maintenance");
         Intent intent = switch (variant) {
-            case BookingVariant v -> bookingIntent(v);
+            case BookingVariant v -> bookingIntent(a.id(), v);
             case DepositVariant v -> depositIntent(a.id(), v);
             case BalanceVariant v -> {
                 BookingRow b = BookingRow.owned(db, a.id(), v.bookingId());
@@ -279,12 +265,22 @@ public class CheckoutRoutes {
     }
 
     /** Validates a new booking exactly like pay-now, then freezes it as a draft. */
-    private Intent bookingIntent(BookingVariant v) {
+    private Intent bookingIntent(UUID user, BookingVariant v) {
         // Consult-first: a booking is asked for (POST /bookings) and paid from staff's payment request, never paid up front.
         if (SettingsRegistry.getFlag(db, cfg, "consult_first")) throw ApiError.badRequest("consultation_required");
-        // shortcut: prepare/price_for/lock_slot (booking_core.rs) are the bookings slice of the port; until they merge a
-        // booking checkout with consult-first switched off is refused here, before any row or charge exists.
-        throw ApiError.internal("booking checkout needs the bookings port (consult_first off)", null);
+        BookingCore.BookingBody body = v.booking();
+        BookingCore.Prepared prep = BookingCore.prepare(db, user, body);
+        if (prep.service().isQuote()) throw ApiError.badRequest("quote_not_payable");
+        // Read-only: the transaction only holds the slot lock while the price is read.
+        malkkeum.domain.pricing.Pricing.PriceBreakdown price = tx.execute(s -> {
+            BookingCore.lockSlot(db, body.visitDate(), body.startHour(), null);
+            return BookingCore.priceFor(db, user, prep, body, false);
+        });
+        BookingCore.checkExpectedTotal(v.expectedTotal(), price);
+        if (price.total().value() <= 0) throw ApiError.badRequest("amount_required");
+        Map<String, Object> draft = Json.obj("body", body.json(), "district_code", prep.districtCode(), "snapshot", prep.snapshot(), "notes",
+                prep.notes(), "household", prep.household());
+        return new Intent("booking", orderName("booking", true), null, draft, price.total().value());
     }
 
     @Replayable(nest = "/v1")
@@ -497,6 +493,8 @@ public class CheckoutRoutes {
 
     /** What a settled checkout changes. Loaded before the transaction; re-checked inside it. */
     private sealed interface Plan {
+        record Booking(BookingCore.Prepared prep, BookingCore.BookingBody body) implements Plan {}
+
         record Deposit(BookingRow booking, long amount) implements Plan {}
 
         record Balance(BookingRow booking, long amount) implements Plan {}
@@ -504,9 +502,23 @@ public class CheckoutRoutes {
 
     private Plan plan(CheckoutRow ck) {
         return switch (ck.kind()) {
-            // shortcut: the booking plan (draft -> Prepared, book under the slot lock) is the bookings slice of the port. A
-            // paid booking checkout fails here and is refunded by apply, never kept unfulfilled.
-            case "booking" -> throw ApiError.internal("booking checkout needs the bookings port", null);
+            case "booking" -> {
+                if (!(ck.draft() instanceof Map<?, ?> draft)) throw ApiError.internal("booking checkout without draft", null);
+                BookingCore.BookingBody body;
+                try {
+                    body = malkkeum.domain.Serde.read(SerdeJson.write(draft.get("body")), BookingCore.BookingBody.class);
+                } catch (RuntimeException e) {
+                    throw ApiError.internal("booking checkout draft: " + e.getMessage(), e);
+                }
+                if (!(draft.get("district_code") instanceof String district)) throw ApiError.internal("booking checkout draft: district_code", null);
+                @SuppressWarnings("unchecked")
+                Map<String, Object> snapshot = draft.get("snapshot") instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+                @SuppressWarnings("unchecked")
+                Map<String, Object> notes = draft.get("notes") instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+                if (snapshot == null || notes == null) throw ApiError.internal("booking checkout draft: snapshot or notes", null);
+                Catalog.Service service = CatalogRoutes.loadService(db, body.serviceCode());
+                yield new Plan.Booking(new BookingCore.Prepared(service, district, snapshot, notes, draft.get("household")), body);
+            }
             case "deposit" -> {
                 BookingRow b = checkoutBooking(ck);
                 long amount = BookingCore.depositDue(b);
@@ -546,14 +558,19 @@ public class CheckoutRoutes {
                     .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getObject(3, UUID.class)}).single();
             if (row[0].equals("paid")) {
                 // A parallel confirm or webhook got here first: the same payment gets the same result.
-                if (row[2] != null && paymentId.equals(row[1])) return new Object[] {row[2], false};
+                if (row[2] != null && paymentId.equals(row[1])) return new Object[] {row[2], false, null};
                 throw ApiError.conflict("already_paid");
             }
             if (!canSettle((String) row[0])) throw ApiError.conflict("checkout_closed");
             if (failure != null) throw failure;
             UUID bookingId;
             String dbKind;
-            if (plan instanceof Plan.Deposit d) {
+            String number = null;
+            if (plan instanceof Plan.Booking b) {
+                bookingId = RequestId.uuidV7();
+                number = book(b.prep(), b.body(), ck, bookingId);
+                dbKind = "full";
+            } else if (plan instanceof Plan.Deposit d) {
                 boolean full = BookingCore.takeDeposit(db, cfg, d.booking().id(), d.amount(), seenOn(ck));
                 bookingId = d.booking().id();
                 dbKind = full ? "full" : "deposit";
@@ -568,15 +585,26 @@ public class CheckoutRoutes {
             BookingCore.recordPayment(db, bookingId, ck.charge(), dbKind, ck.gateway(), paymentId, "checkout:" + ck.id());
             Sql.on(db, "UPDATE checkouts SET status = 'paid', provider_payment_id = $2, result_booking_id = $3 WHERE id = $1", ck.id(), paymentId, bookingId)
                     .update();
-            return new Object[] {bookingId, true};
+            return new Object[] {bookingId, true, number};
         });
         UUID bookingId = (UUID) done[0];
         if (!(Boolean) done[1]) return bookingId;
         Refunds.bestEffort("payment receipt", () -> notify.notify(Recipient.user(ck.userId()), "payment.receipt", "결제가 완료됐어요",
                 "결제 내역은 예약 상세에서 확인할 수 있어요", Json.obj("checkout_id", ck.id().toString(), "booking_id", bookingId.toString())));
         TaxInvoiceRoutes.onSettled(db, ck.id(), ck.gateway(), paymentId);
-        if (ck.kind().equals("deposit")) BookingCore.afterDeposit(notify, chat, BookingRow.load(db, bookingId), ck.amount());
+        if (done[2] instanceof String number) BookingCore.afterBookingCreated(notify, bookingId, number);
+        else if (ck.kind().equals("deposit")) BookingCore.afterDeposit(notify, chat, BookingRow.load(db, bookingId), ck.amount());
         return bookingId;
+    }
+
+    /** Re-runs the slot, date and coupon rules inside the transaction and inserts the booking. Returns its number. */
+    private String book(BookingCore.Prepared prep, BookingCore.BookingBody body, CheckoutRow ck, UUID id) {
+        Schedule.checkDate(RustTime.todayKst(), body.visitDate());
+        Schedule.checkSlot(prep.service().isQuote(), body.startHour());
+        BookingCore.lockSlot(db, body.visitDate(), body.startHour(), null);
+        malkkeum.domain.pricing.Pricing.PriceBreakdown price = BookingCore.priceFor(db, ck.userId(), prep, body, true);
+        if (price.total().value() != ck.amount()) throw ApiError.conflict("price_changed");
+        return BookingCore.insertPaid(db, cfg.dataKey(), id, ck.userId(), prep, body, price);
     }
 
     CheckoutRow loadOwned(UUID user, UUID id) {

@@ -188,8 +188,11 @@ public final class Idempotency extends OncePerRequestFilter {
             req.setAttribute(ContainerErrorValve.KEEP_EMPTY_BODY, Boolean.TRUE);
             return;
         }
+        // rust: an extractor rejection is stored as axum wrote it (plain text), before error_envelope turns it into the envelope.
+        String stored = req.getAttribute(malkkeum.api.core.Body.Rejection.ATTRIBUTE) instanceof String text && status >= 400 ? text
+                : new String(out, StandardCharsets.UTF_8);
         db(() -> Sql.on(db, "UPDATE idempotency_keys SET status = $3, body = $4 WHERE scope = $1 AND key = $2",
-                scope, key, (short) status, new String(out, StandardCharsets.UTF_8)).update());
+                scope, key, (short) status, stored).update());
         res.copyBodyToResponse();
     }
 

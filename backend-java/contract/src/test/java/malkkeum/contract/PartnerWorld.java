@@ -23,11 +23,18 @@ final class PartnerWorld {
     static final String PHOTO = "0123456789abcdef0123456789abcdef.jpg";
     static final String PHOTO_M = "fedcba9876543210fedcba9876543210.jpg";
     static final String PHOTO_U = "00112233445566778899aabbccddeeff.jpg";
-    /** Rust test DATA_KEY ([7u8; 32]); the servers run with the same key (DATA_KEY=07…07). */
-    static final byte[] DATA_KEY = new byte[32];
+    /**
+     * The servers' DATA_KEY (CONTRACT_DATA_KEY), else the Rust test key ([7u8; 32]). A fixed key sealed codes that a
+     * server on another key could not open (the entry-code case then failed on both servers).
+     */
+    static final byte[] DATA_KEY = dataKey();
 
-    static {
-        java.util.Arrays.fill(DATA_KEY, (byte) 7);
+    private static byte[] dataKey() {
+        String hex = System.getenv("CONTRACT_DATA_KEY");
+        if (hex != null && !hex.isBlank()) return java.util.HexFormat.of().parseHex(hex);
+        byte[] k = new byte[32];
+        java.util.Arrays.fill(k, (byte) 7);
+        return k;
     }
 
     static final UUID U1 = id(1), U2 = id(2), U3 = id(3);

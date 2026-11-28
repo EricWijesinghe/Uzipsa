@@ -615,6 +615,42 @@ class PayoutFlowDbTest {
         assertEquals("409 settlement_in_transfer", c.status() + " " + c.code(), c.toString());
     }
 
+    /** rust: payout_flow.rs::refund_waits_for_a_send_in_flight_and_refuses_without_moving_money. */
+    @Test
+    void refundWaitsForASendInFlightAndRefusesWithoutMovingMoney() throws Exception {
+        UUID settlement = seed()[0];
+        String token = admin();
+        UUID batch = UUID.fromString(firstPayoutId(token));
+        UUID booking = bookingOf(settlement);
+        setActive(booking);
+        UUID payment = db.sql("""
+                INSERT INTO payments (booking_id, amount, kind, status, provider, provider_tx_id, idempotency_key)
+                 VALUES (?, 100000, 'full', 'paid', 'fake', 'tx-race', 'pay-race') RETURNING id""").params(booking).query(UUID.class).single();
+        // A send holds the batch row while it calls Toss; the cancel must wait for it before any refund.
+        PayoutApp.Res c;
+        try (java.sql.Connection sending = malkkeum.api.core.Db.connect(malkkeum.api.core.Db.target(t.url(),
+                new malkkeum.api.core.Config.DbSettings(1, 30_000, 60_000, 500)))) {
+            sending.setAutoCommit(false);
+            try (java.sql.PreparedStatement ps = sending.prepareStatement("SELECT id FROM payouts WHERE id = ? FOR UPDATE")) {
+                ps.setObject(1, batch);
+                ps.executeQuery().close();
+            }
+            java.util.concurrent.CompletableFuture<PayoutApp.Res> cancel = java.util.concurrent.CompletableFuture.supplyAsync(() -> cancel(dev, booking, token));
+            Thread.sleep(300);
+            try (java.sql.PreparedStatement ps = sending.prepareStatement("UPDATE payouts SET state = 'sent', attempts = 1, provider_transfer_id = 'tp_race' WHERE id = ?")) {
+                ps.setObject(1, batch);
+                ps.executeUpdate();
+            }
+            sending.commit();
+            c = cancel.get();
+        }
+        assertEquals("409 settlement_in_transfer", c.status() + " " + c.code(), c.toString());
+        Object[] pay = db.sql("SELECT refunded_amount, status FROM payments WHERE id = ?").params(payment).query((rs, n) -> new Object[] {rs.getLong(1), rs.getString(2)})
+                .single();
+        assertEquals(List.of(0L, "paid"), List.of(pay), "nothing refunded for a job that stays active");
+        assertEquals(1, db.sql("SELECT status FROM bookings WHERE id = ?").params(booking).query(Integer.class).single());
+    }
+
     @Test
     void detachIsRefusedWhileTheTransferIsAtTheProviderButNotAfterAFailure() {
         UUID settlement = seed()[0];

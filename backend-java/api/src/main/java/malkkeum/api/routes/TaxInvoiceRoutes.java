@@ -2,6 +2,8 @@ package malkkeum.api.routes;
 
 import malkkeum.api.routes.BookingMoney.Actor;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -191,9 +193,8 @@ public class TaxInvoiceRoutes {
                         rs.getString("email"), ITEM_NAME, rs.getLong("amount")))).list();
     }
 
-    static ResponseEntity<byte[]> invoiceCsv(List<ExportRow> rows, LocalDate from, LocalDate to) {
-        return FinanceRoutes.csvResponse("tax-invoices-" + from + "_" + to,
-                new CsvOut().rows(Tax.taxInvoiceDocument(rows.stream().map(ExportRow::invoice).toList())).bytes());
+    static void invoiceCsv(HttpServletResponse res, List<ExportRow> rows, LocalDate from, LocalDate to) throws IOException {
+        CsvOut.download(res, "tax-invoices-" + from + "_" + to, out -> out.rows(Tax.taxInvoiceDocument(rows.stream().map(ExportRow::invoice).toList())));
     }
 
     /**
@@ -201,7 +202,7 @@ public class TaxInvoiceRoutes {
      * row in the same transaction, so a failed write hands out no file and marks nothing.
      */
     @GetMapping("/v1/admin/finance/export/tax-invoices")
-    public ResponseEntity<byte[]> export(HttpServletRequest req) {
+    public void export(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = finance.exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         finance.exportGate(req, a);
@@ -214,7 +215,7 @@ public class TaxInvoiceRoutes {
                     Json.obj("from", r.from().toString(), "to", r.to().toString(), "rows", (long) ids.length));
             return got;
         });
-        return invoiceCsv(rows, r.from(), r.to());
+        invoiceCsv(res, rows, r.from(), r.to());
     }
 
     /**
@@ -222,7 +223,7 @@ public class TaxInvoiceRoutes {
      * file. Only rows already exported; exported_at stays. Needs the explicit confirm flag and writes an audit row.
      */
     @PostMapping("/v1/admin/finance/export/tax-invoices/re-export")
-    public ResponseEntity<byte[]> reExport(HttpServletRequest req) {
+    public void reExport(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = finance.exporter(req);
         Query q = Query.parse(req.getQueryString());
         PeriodQuery pq = PeriodQuery.parse(q);
@@ -233,7 +234,7 @@ public class TaxInvoiceRoutes {
         List<ExportRow> rows = queuedRows(r.from(), r.to(), false);
         Ops.audit(db, "staff", a.id(), "tax_invoice.re_export", "tax_invoices",
                 Json.obj("from", r.from().toString(), "to", r.to().toString(), "rows", (long) rows.size()));
-        return invoiceCsv(rows, r.from(), r.to());
+        invoiceCsv(res, rows, r.from(), r.to());
     }
 
     /** {@code POST /finance/tax-invoices/{id}/issued}: the owner issued it on 홈택스. Only for queued requests. */

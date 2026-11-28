@@ -39,6 +39,7 @@ public class ApiErrorAdvice {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<byte[]> other(Exception e, HttpServletRequest req) {
         // Framework failures (404 route, 405, 415, …): status and headers only; ErrorEnvelope writes the body, without a request id.
+        if (e instanceof Body.Rejection r) req.setAttribute(Body.Rejection.ATTRIBUTE, r.text());
         if (e instanceof ErrorResponse er) {
             HttpHeaders headers = new HttpHeaders();
             headers.putAll(er.getHeaders());
