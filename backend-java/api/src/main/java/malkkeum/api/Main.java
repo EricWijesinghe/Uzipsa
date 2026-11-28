@@ -201,9 +201,8 @@ public final class Main {
         public int getOrder() { return EnvironmentPostProcessorApplicationListener.DEFAULT_ORDER + 1; }
     }
 
-    // shortcut: startup steps seed, legacy-code encryption, setup code and recording the domain move
-    // are not ported yet; each lands with its module (00-plan.md §11). The jobs start with Spring (jobs.Scheduler). Setup.ensureSetupCode
-    // exists but must run after seed (a seeded admin means no code), so it is called from here once seed is ported.
+    // Startup steps in lib.rs::serve order: migrate, seed, legacy entry codes, billing keys, setup code (after seed: a seeded
+    // admin means no code), uploads dir, domain move. The jobs start with Spring (jobs.Scheduler).
     private static void serve() throws Exception {
         Config env = Config.fromEnv();
         Config cfg;
@@ -211,10 +210,14 @@ public final class Main {
         try (Connection c = Db.connect(Db.migrationTarget(env.databaseUrl(), env.db()))) {
             Db.requireUtc(c);
             SqlxMigrator.run(c, SqlxMigrator.embedded());
-            cfg = Domains.withFormerOrigins(env, c);
-            long sealed = malkkeum.api.privacy.BillingKeys.sealStored(
-                    org.springframework.jdbc.core.simple.JdbcClient.create(new org.springframework.jdbc.datasource.SingleConnectionDataSource(c, true)), cfg.dataKey());
+            JdbcClient db = JdbcClient.create(new org.springframework.jdbc.datasource.SingleConnectionDataSource(c, true));
+            malkkeum.api.seed.Seed.run(db, env);
+            long moved = malkkeum.api.routes.Safety.encryptLegacyCodes(db, env.dataKey());
+            if (moved > 0) LoggerFactory.getLogger(Main.class).warn("entry codes moved into encrypted storage moved={}", moved);
+            long sealed = malkkeum.api.privacy.BillingKeys.sealStored(db, env.dataKey());
             if (sealed > 0) LoggerFactory.getLogger(Main.class).warn("saved-card billing keys moved into encrypted storage sealed={}", sealed);
+            malkkeum.api.routes.Setup.ensureSetupCode(db, env.setupCode(), env.setupCodeAt());
+            cfg = Domains.withFormerOrigins(env, c);
         }
         Files.createDirectories(cfg.uploadDir());
         if (cfg.devMode()) LoggerFactory.getLogger(Main.class).warn("DEV_MODE on: fake SMS, payments and push");

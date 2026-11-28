@@ -63,6 +63,12 @@ public class UploadRoutes {
     /** How long an upload waits for a slot before 429 rate_limited (the slot work is disk and CPU only). */
     static final long SLOT_WAIT_SECS = 15;
     private static final Semaphore SLOTS = new Semaphore(MAX_IMAGES_IN_MEMORY, true);
+    /**
+     * Uploads whose body is being spooled or processed at once: each part file holds up to MAX_IMAGE_BYTES, so the disk
+     * they take is capped before a byte of the body is read. Waits SLOT_WAIT_SECS, then 429 rate_limited.
+     */
+    static final int MAX_UPLOADS_IN_FLIGHT = 8;
+    private static final Semaphore SPOOLS = new Semaphore(MAX_UPLOADS_IN_FLIGHT, true);
     private static final String PART_PREFIX = ".upload-";
     private static final String PART_SUFFIX = ".part";
 
@@ -103,6 +109,17 @@ public class UploadRoutes {
     public ResponseEntity<byte[]> upload(HttpServletRequest req) {
         Auth.Caller a = guard.auth(req);
         String boundary = Multipart.boundary(req.getContentType());
+        // Checked before the body is read: a caller over quota spools nothing, and spooling is capped (see SPOOLS).
+        if (!withinQuota(a)) throw ApiError.quota("upload_quota");
+        acquire(SPOOLS);
+        try {
+            return spool(a, req, boundary);
+        } finally {
+            SPOOLS.release();
+        }
+    }
+
+    private ResponseEntity<byte[]> spool(Auth.Caller a, HttpServletRequest req, String boundary) {
         // shortcut: a part file left by a JVM crash mid-upload stays in UPLOAD_DIR (never served: safeName refuses it);
         // add a sweep of old .upload-*.part files if crashes ever leave many.
         Path part = cfg.uploadDir().resolve(PART_PREFIX + Codec.hex(Codec.random(NAME_BYTES)) + PART_SUFFIX);
@@ -128,7 +145,7 @@ public class UploadRoutes {
             throw ApiError.badRequest("invalid_upload");
         }
         if (f.tooLarge()) throw ApiError.badRequest("file_too_large");
-        acquireSlot();
+        acquire(SLOTS);
         try {
             return keep(a, readPart(part, (int) f.length()));
         } finally {
@@ -136,9 +153,9 @@ public class UploadRoutes {
         }
     }
 
-    private static void acquireSlot() {
+    private static void acquire(Semaphore slots) {
         try {
-            if (!SLOTS.tryAcquire(SLOT_WAIT_SECS, TimeUnit.SECONDS)) throw ApiError.rateLimited();
+            if (!slots.tryAcquire(SLOT_WAIT_SECS, TimeUnit.SECONDS)) throw ApiError.rateLimited();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw ApiError.rateLimited();
@@ -179,10 +196,7 @@ public class UploadRoutes {
         // removes its row. The purge only looks at rows, so a file without a committed row would never be removed.
         tx.executeWithoutResult(s -> {
             Sql.on(db, "SELECT pg_advisory_xact_lock(hashtext($1))", "upload:" + a.id()).query((rs, n) -> 0).list();
-            long used = Sql.on(db, "SELECT count(*) FROM uploads WHERE owner_role = $1 AND owner_id = $2 AND created_at > now() - interval '24 hours'",
-                    a.role().asStr(), a.id()).query(Long.class).single();
-            long quota = SettingsRegistry.getInt(db, cfg, "upload_daily_quota");
-            if (!RateLimit.withinQuota(used, quota)) throw ApiError.quota("upload_quota");
+            if (!withinQuota(a)) throw ApiError.quota("upload_quota");
             Sql.on(db, "INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ($1, $2, $3, $4)", a.role().asStr(), a.id(), file, (long) clean.length).update();
         });
         try {
@@ -193,6 +207,13 @@ public class UploadRoutes {
         }
         // Relative path; the sign_json filter makes it a signed absolute URL on the way out.
         return Http.json(200, Json.obj("url", "/files/" + file));
+    }
+
+    /** Uploads of the last 24 hours against the daily quota (inside keep's transaction, under its lock). */
+    private boolean withinQuota(Auth.Caller a) {
+        long used = Sql.on(db, "SELECT count(*) FROM uploads WHERE owner_role = $1 AND owner_id = $2 AND created_at > now() - interval '24 hours'",
+                a.role().asStr(), a.id()).query(Long.class).single();
+        return RateLimit.withinQuota(used, SettingsRegistry.getInt(db, cfg, "upload_daily_quota"));
     }
 
     /** Removes a failed upload's file (a partial write included) and then its row, so neither outlives it. */

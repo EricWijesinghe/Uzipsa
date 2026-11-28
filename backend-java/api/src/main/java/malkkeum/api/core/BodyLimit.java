@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -23,17 +24,29 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * rust: routes/mod.rs RequestBodyLimitLayer::new(BODY_LIMIT_BYTES) (12 MiB). The layer sits inside axum's method router,
  * so a matched path's 413 for a method the route lacks also carries {@code allow}; it sits outside config::enforce, so
  * no {@code x-brand-version}.
+ * <p>
+ * It also gives the body 30 s from the request's start (rust: TimeoutLayer, 408 {@code timeout}): a read past that fails
+ * and the response becomes 408. A trickled body otherwise pins a request thread for hours (tokio holds none), and 100
+ * such connections stop every route. shortcut: the check runs around each blocking read, so a body that sends one byte
+ * per read timeout (server.tomcat.connection-timeout) is cut at most one read timeout late.
  */
 public final class BodyLimit extends OncePerRequestFilter {
     public static final long MAX_BYTES = 12L * 1024 * 1024;
     private static final int STATUS = 413;
+    /** rust: routes/mod.rs REQUEST_TIMEOUT. */
+    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    private static final int TIMEOUT_STATUS = 408;
 
     private final long max;
     private final Supplier<RouteTable> routes;
+    private final long timeoutNanos;
 
-    public BodyLimit(long max, Supplier<RouteTable> routes) {
+    public BodyLimit(long max, Supplier<RouteTable> routes) { this(max, routes, REQUEST_TIMEOUT); }
+
+    BodyLimit(long max, Supplier<RouteTable> routes, Duration timeout) {
         this.max = max;
         this.routes = routes;
+        this.timeoutNanos = timeout.toNanos();
     }
 
     @Override
@@ -42,9 +55,12 @@ public final class BodyLimit extends OncePerRequestFilter {
             refuse(req, res);
             return;
         }
-        Bounded bounded = new Bounded(req, max);
+        Bounded bounded = new Bounded(req, max, System.nanoTime() + timeoutNanos);
         chain.doFilter(bounded, res);
-        if (bounded.tripped && !res.isCommitted()) {
+        if (bounded.timedOut && !res.isCommitted()) {
+            res.resetBuffer();
+            Http.write(res, TIMEOUT_STATUS, Map.of("error", Map.of("code", ErrorEnvelope.frameworkCode(TIMEOUT_STATUS))));
+        } else if (bounded.tripped && !res.isCommitted()) {
             res.resetBuffer();
             refuse(req, res);
         }
@@ -57,15 +73,18 @@ public final class BodyLimit extends OncePerRequestFilter {
         Http.write(res, STATUS, Map.of("error", Map.of("code", ErrorEnvelope.frameworkCode(STATUS))));
     }
 
-    /** The request with its body stream cut off after {@code max} bytes. */
+    /** The request with its body stream cut off after {@code max} bytes or at {@code deadline} (System.nanoTime). */
     private static final class Bounded extends HttpServletRequestWrapper {
         private final long max;
+        private final long deadline;
         private ServletInputStream stream;
         boolean tripped;
+        boolean timedOut;
 
-        Bounded(HttpServletRequest req, long max) {
+        Bounded(HttpServletRequest req, long max, long deadline) {
             super(req);
             this.max = max;
+            this.deadline = deadline;
         }
 
         @Override
@@ -87,7 +106,15 @@ public final class BodyLimit extends OncePerRequestFilter {
 
             Counting(ServletInputStream in) { this.in = in; }
 
+            private void inTime() throws IOException {
+                if (System.nanoTime() - deadline > 0) {
+                    timedOut = true;
+                    throw new IOException("request timeout");
+                }
+            }
+
             private int count(int n) throws IOException {
+                inTime();
                 if (n > 0) seen += n;
                 if (seen > max) {
                     tripped = true;
@@ -97,12 +124,17 @@ public final class BodyLimit extends OncePerRequestFilter {
             }
 
             @Override public int read() throws IOException {
+                inTime();
                 int b = in.read();
                 if (b >= 0) count(1);
+                else inTime();
                 return b;
             }
 
-            @Override public int read(byte[] b, int off, int len) throws IOException { return count(in.read(b, off, len)); }
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                inTime();
+                return count(in.read(b, off, len));
+            }
             @Override public boolean isFinished() { return in.isFinished(); }
             @Override public boolean isReady() { return in.isReady(); }
             @Override public void setReadListener(ReadListener l) { in.setReadListener(l); }

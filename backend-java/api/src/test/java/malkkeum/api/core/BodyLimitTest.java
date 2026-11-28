@@ -3,6 +3,7 @@ package malkkeum.api.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.servlet.FilterChain;
 import java.io.IOException;
@@ -83,5 +84,46 @@ class BodyLimitTest {
             assertEquals(413, res.getStatus(), c[0]);
             assertEquals(c[1], res.getHeader("allow"), c[0]);
         }
+    }
+
+    @Test
+    void bodyStillArrivingAtTheRequestTimeoutBecomes408() throws Exception {
+        // rust: TimeoutLayer (408). A trickled body: each byte arrives 40 ms after the last, the deadline here is 100 ms.
+        MockHttpServletRequest slow = new MockHttpServletRequest("POST", "/v1/x") {
+            @Override public jakarta.servlet.ServletInputStream getInputStream() {
+                return new jakarta.servlet.ServletInputStream() {
+                    @Override public int read() {
+                        try {
+                            Thread.sleep(40);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return 'x';
+                    }
+
+                    // One byte per call, as a socket read returns what has arrived.
+                    @Override public int read(byte[] b, int off, int len) {
+                        if (len == 0) return 0;
+                        b[off] = (byte) read();
+                        return 1;
+                    }
+
+                    @Override public boolean isFinished() { return false; }
+                    @Override public boolean isReady() { return true; }
+                    @Override public void setReadListener(jakarta.servlet.ReadListener l) { }
+                };
+            }
+
+            @Override public long getContentLengthLong() { return 1000; }
+        };
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        long start = System.nanoTime();
+        new BodyLimit(2000, () -> NO_ROUTES, java.time.Duration.ofMillis(100)).doFilter(slow, res, (rq, rs) -> {
+            assertThrows(IOException.class, () -> rq.getInputStream().readAllBytes());
+            ((jakarta.servlet.http.HttpServletResponse) rs).setStatus(400); // the handler's own error, replaced
+        });
+        assertEquals(408, res.getStatus());
+        assertEquals("{\"error\":{\"code\":\"timeout\"}}", res.getContentAsString());
+        assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 1000, "cut near the deadline");
     }
 }

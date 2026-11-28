@@ -317,12 +317,20 @@ public class AuthRoutes {
         if (!Sql.on(db, q, id).query(Boolean.class).single()) throw ApiError.unauthorized();
     }
 
-    /** Signs out this device: its whole rotation family is revoked. */
+    /**
+     * Moves the session epoch of the staff member whose refresh family {@code gone} just revoked, in the same statement:
+     * a step-up token (reusable for 5 minutes) and the access token carry no family, so the epoch is what ends them when
+     * one device signs out. The other devices' access tokens refresh on their next 401; their step-up tokens end too.
+     */
+    private static final String BUMP_STAFF_EPOCH =
+            "UPDATE staff SET session_epoch = session_epoch + 1 WHERE id IN (SELECT subject FROM gone WHERE role IN ('staff_admin', 'staff_consultant'))";
+
+    /** Signs out this device: its whole rotation family is revoked, and for staff the epoch moves on. */
     @PostMapping("/v1/auth/logout")
     public ResponseEntity<byte[]> logout(HttpServletRequest req) {
         RefreshRequest r = body(req, RefreshRequest.class);
-        Sql.on(db, "UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1) AND revoked_at IS NULL",
-                Auth.sha256Hex(Codec.utf8(r.refreshToken()))).update();
+        Sql.on(db, "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1) "
+                + "AND revoked_at IS NULL RETURNING subject, role) " + BUMP_STAFF_EPOCH, Auth.sha256Hex(Codec.utf8(r.refreshToken()))).update();
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -352,12 +360,16 @@ public class AuthRoutes {
         return Http.json(200, Json.obj("sessions", items));
     }
 
-    /** Signs one device out: its whole family is revoked. Another account's family looks like no family. */
+    /**
+     * Signs one device out: its whole family is revoked, and for staff the epoch moves on (see BUMP_STAFF_EPOCH). Another
+     * account's family looks like no family.
+     */
     @DeleteMapping("/v1/auth/sessions/{family}")
     public ResponseEntity<byte[]> revokeSession(HttpServletRequest req, @PathVariable("family") String familyText) {
         Auth.Caller a = guard.auth(req);
         UUID family = pathUuid(familyText);
-        int revoked = Sql.on(db, "UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND family_id = $2 AND revoked_at IS NULL", a.id(), family).update();
+        long revoked = Sql.on(db, "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND family_id = $2 AND revoked_at IS NULL "
+                + "RETURNING subject, role), bumped AS (" + BUMP_STAFF_EPOCH + ") SELECT count(*) FROM gone", a.id(), family).query(Long.class).single();
         if (revoked == 0) throw ApiError.notFound();
         return Http.json(200, Json.obj("ok", true));
     }

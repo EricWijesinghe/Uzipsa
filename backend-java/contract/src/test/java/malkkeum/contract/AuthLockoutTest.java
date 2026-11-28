@@ -79,7 +79,11 @@ class AuthLockoutTest extends AuthSuite {
         String family = Common.one("SELECT family_id::text FROM refresh_tokens WHERE token_hash = $1", Common.sha256Hex(b.str("refresh_token")));
         assertEquals(200, call(app, "DELETE", "/v1/auth/sessions/" + family, access, null).status());
         assertEquals(401, call(app, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", b.str("refresh_token"))).status(), "revoked device cannot refresh");
-        assertEquals(200, call(app, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", a.str("refresh_token"))).status(), "other device still signed in");
+        Common.Res renewed = call(app, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", a.str("refresh_token")));
+        assertEquals(200, renewed.status(), "other device still signed in");
+        // A staff sign-out moves the session epoch (step-up tokens end with it), so this device continues on a refreshed token.
+        assertEquals(401, call(app, "GET", "/v1/auth/sessions", access, null).status(), "the staff epoch moved");
+        access = renewed.str("access_token");
         assertEquals(404, call(app, "DELETE", "/v1/auth/sessions/" + family, access, null).status(), "an ended family is gone");
         assertEquals(400, call(app, "DELETE", "/v1/auth/sessions/not-a-uuid", access, null).status(), "a bad path value");
         assertEquals(401, call(app, "DELETE", "/v1/auth/sessions/not-a-uuid", null, null).status(), "the token is checked before the path");
