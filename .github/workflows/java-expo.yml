@@ -65,8 +65,7 @@ jobs:
 
   # Rust reference (backend/ or master-src/backend) and the Java jar share one scratch database for the contract suite
   # (ParityTest diffs them), then the differential replay builds its own databases and runs headless.
-  parity:
-    needs: java
+  parity: # runs beside java (builds its own jar), for faster feedback
     runs-on: ubuntu-latest
     timeout-minutes: 150
     services:
@@ -225,8 +224,7 @@ jobs:
       - run: npm run check:web
 
   # Native Android build of the customer app for testing only (debug keystore, not a store build).
-  android-apk:
-    needs: expo
+  android-apk: # runs beside expo, for faster feedback
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
