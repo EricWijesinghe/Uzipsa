@@ -3,8 +3,41 @@
 What was measured for 00-plan.md §9.3 (memory gate), §12 items 5 and 7 (docker stop, soak), and the performance check
 against the Rust server on the same box. Measured 2026-11-28 on the `port` branch (d7e1828d plus the fixes below)
 against the Rust image of Uzipsa master ab44b22a. The harness is `parity/soak/`. The raw outputs are not in the repository.
-The re-run of 2026-11-29 comes first. It replaced ParallelGC with G1. The sections after it are the 2026-11-28
-measurements they refer to.
+The latest check of the master image comes first, then the re-run of 2026-11-29 that replaced ParallelGC with G1. The
+sections after them are the 2026-11-28 measurements they refer to.
+
+## Master image 85c8cec2, 2026-11-29: §9.3 passes again
+
+Image: Uzipsa master 85c8cec2 (`docker/Dockerfile` as committed: G1, `MaxGCPauseMillis=50`, `G1ReservePercent=20`,
+`-Xms208m -Xmx208m`, no flag overrides), built from `git archive` of that commit. It has every server fix of `port`
+(fc0e2821, 0441c0c6, a3ea180b, 106afcab, a005dece, 85c8cec2) and Tomcat 11.0.29. On amd64 its runtime is the same as
+master 1c3da7b4: the later commits change tests, docs, the image label and the build stages (Gradle retries, jlink in
+its own stage, the `21-jdk-noble` tag), not the server code or `JVM_OPTS`, and the tag's linux/amd64 manifest is the
+one measured (`sha256:02414d70…`, Temurin 21.0.13.1_2). The template was seeded by a Rust image of master from before f9b58f11
+(no migration changed since). Same load as below: 200 customers, 1,000 sockets, 50 req/s, a CSV export every minute,
+a backup round trip every 30 minutes in its own container; production limits (512 MB, read-only root, `--init`,
+64 MiB `/tmp`, pids 256). The two runs overlapped for their first hour, each with its own network and Postgres, on the
+shared Docker Desktop VM.
+
+| Run | Requests | Errors | p50 / p95 / p99 ms | RSS max (at 15 min → end) | cgroup peak | OOM | GC p99 / max ms after warm-up | Full GCs | `docker stop` |
+|---|---:|---:|---|---|---:|---:|---|---:|---|
+| **2 CPUs, 2 h (the §9.3 soak)** | 360,119 | 0 | 16.9 / 26.2 / 36.4 | 419 (417 → 419) | 415 | 0 | 5.9 / 10.2 (all: 38) | 0 | 0.8 s, exit 0 |
+| **1 vCPU, 1 h** | 180,059 | 0 | 16.8 / 24.7 / 31.4 | 421 (420 → 421) | 410 | 0 | 10.7 / 16.8 (all: 107) | 0 | 1.1 s, exit 0 |
+
+- **§9.3 passes**: no OOM kill, RSS ≤ 450 MiB, p99 GC pause ≤ 100 ms. No full GC and no evacuation failure in either
+  run, GC at 0.14 % (2 CPUs) and 0.26 % (1 vCPU) of the time. RSS grew 2 MiB in the last 105 minutes on 2 CPUs and
+  1 MiB in the last 45 on 1 vCPU, so the JVM flags are unchanged. The only pauses over 100 ms were on 1 vCPU at 7 s
+  and 14 s of uptime (102 and 107 ms, before the load), as in the run below.
+- Exports: 119 and 59, none failed, p99 93 / 228 ms. Backups: 3 of 3 and 2 of 2 `backup ok`. No non-2xx answer.
+- Sockets: 1,000 open at the end of both runs, all closed and reopened at each 15-minute token lifetime (2 h: 8,000
+  opens, 14.1 M events). No 1008 any more. Instead 32 (2 CPUs) and 471 (1 vCPU) of the first 1,000 upgrades closed
+  with 1006 in the first minute and opened 5 s later. Cause: the harness. `load.mjs` sent each request with its own
+  `X-Forwarded-For` (production is behind Caddy with `TRUSTED_PROXY=1`), but not the socket upgrades. So all 1,000
+  upgrades came from the Docker gateway's address, and 0441c0c6's cap of 24 requests in progress per address refused
+  part of the burst with 429 (a refused upgrade is a 1006 for the client). `load.mjs` now sends the header on the
+  upgrade too. A 3-minute 1-vCPU check with it opened all 1,000 sockets at the first attempt, no close.
+- 1 vCPU: the first minute had p99 395 ms and a 1.6 s maximum while the 1,000 sockets connected. After that, the worst
+  minute p99 was 36 ms on 1 vCPU and 51 ms on 2 CPUs.
 
 ## Re-run 2026-11-29: clean 2 h soak, 1 vCPU, and the switch to G1
 
