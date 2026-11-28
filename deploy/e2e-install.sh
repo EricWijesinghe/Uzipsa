@@ -135,9 +135,10 @@ mode_is() { [ "$($SUDO stat -c %a "$1")" = "$2" ]; }
 version_shown() { dahae version | grep -q "$TAG"; }
 backups_count() { $SUDO sh -c 'ls /opt/malkkeum/backups/db-*.sql.gz.enc 2>/dev/null | wc -l'; }
 plaintext_dumps_count() { $SUDO sh -c 'ls /opt/malkkeum/backups/db-*.sql.gz 2>/dev/null | wc -l'; }
-create_owner() {
-  post /v1/setup/admin "{\"code\":\"$CODE\",\"email\":\"$OWNER_EMAIL\",\"name\":\"Owner\",\"password\":\"$OWNER_PASSWORD\"}" \
-    | grep -q '"ok":true'
+create_owner() { # on failure the answer is shown (an error code, never the setup code)
+  local out
+  out=$(post /v1/setup/admin "{\"code\":\"$CODE\",\"email\":\"$OWNER_EMAIL\",\"name\":\"Owner\",\"password\":\"$OWNER_PASSWORD\"}")
+  printf '%s' "$out" | grep -q '"ok":true' || { echo "setup/admin answered: $out" >&2; return 1; }
 }
 staff_login() { post /v1/auth/staff/login "{\"email\":\"$OWNER_EMAIL\",\"password\":\"$OWNER_PASSWORD\"}"; }
 owner_token() { staff_login | json access_token; } # console sign-in: the password alone
