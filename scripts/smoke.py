@@ -113,9 +113,10 @@ def main():
     staff = call("POST", "/v1/auth/staff/login", {"email": ADMIN[0], "password": ADMIN[1]})["access_token"]
     call("POST", "/v1/auth/staff/login", {"email": ADMIN[0], "password": "wrong"}, expect=401)
     step("staff login, wrong password rejected")
-    # The legacy pay-up-front path below runs with consult-first off; the consult-first flow is covered by tests/consult_flow.rs.
+    # One design for the whole run. Phase 1 (here, through social_flow) is the pay-up-front flow, so consult-first is
+    # off for it. Phase 2 (consult_flow, last) switches it back on, the V1 default, and checks the consult request.
     call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": False}}, staff)
-    step("consult-first off for the pay-up-front checks")
+    step("phase 1 (pay-up-front): consult-first off")
 
     cust = login("customer")
     call("PATCH", "/v1/me", {"name": "김지은", "locale": "ko"}, cust)
@@ -136,10 +137,10 @@ def main():
     call("POST", "/v1/bookings", {"service_code": "studio", "address_id": small["id"], "visit_date": visit, "start_hour": 9, "payment_method_id": card["id"]}, cust)
     step("studio rule blocks >10 pyeong, allows small home")
 
-    # Consult-first (default): the request is created with nothing charged, so the card is not tried here.
-    req = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust)
-    assert req["status"] == 0 and req["paid_amount"] == 0, req
-    step("consult request takes no card and charges nothing")
+    # Pay-up-front: the card is charged at create, so a declined card refuses the booking and no row is kept.
+    declined = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust, expect=402)
+    assert declined["error"]["code"] == "payment_failed", declined
+    step("declined card on the pay step -> 402 payment_failed, no booking")
 
     b = call("POST", "/v1/bookings", {"service_code": "bathroom", "unit_index": 1, "address_id": big["id"], "visit_date": visit, "start_hour": 9, "coupon_id": any_coupon["id"], "payment_method_id": card["id"]}, cust)
     assert (b["status"], b["list_price"], b["discount"], b["paid_amount"]) == (1, 52000, off, 52000 - off), b
@@ -213,7 +214,17 @@ def main():
     call("GET", "/v1/admin/dashboard", token=cust, expect=403)
     step(f"dashboard (30d bookings: {dash['bookings_30d']}); customer blocked from console")
     social_flow(staff, visit)
+    consult_flow(staff, cust, big, bad_card, visit)
     print("ALL SMOKE CHECKS PASSED")
+
+
+def consult_flow(staff, cust, big, bad_card, visit):
+    """Phase 2: consult-first on (the V1 default). A request takes no card, even a declined one."""
+    call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": True}}, staff)
+    step("phase 2 (V1 consult-first): consult-first on")
+    req = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust)
+    assert (req["status"], req["paid_amount"]) == (0, 0), req
+    step("consult request with a declined card: no card tried, nothing charged, status 0")
 
 
 def raw(method, path, body=None, headers=None):
