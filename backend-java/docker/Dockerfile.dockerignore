@@ -3,6 +3,7 @@
 !backend/migrations
 !backend/crates/api/src/data/breached_passwords.txt
 !backend/crates/api/openapi.json
+!backend/Cargo.toml
 !backend-java
 backend-java/**/build
 backend-java/.gradle

@@ -414,3 +414,10 @@ RouteTableTest green on master's spec. Contract suite against Rust alone: 630 te
 reference), 0 failed; against Java alone (Rust stopped, so Java's own jobs ran the job cases): 630, 0 failed; against
 Java with Rust as reference (Rust restarted on the same database): 941 tests, 11 skipped (app links without ANDROID_CERT/APPLE_TEAM, the ingest budget, the soak, the admin-token case), 0 failed, ParityTest, AuthParityTest, ConsoleParityTest, OpsConsoleParityTest, MoneyParityTest and the other diffing suites without differences.
 ExportSoakTest (CONTRACT_SOAK=1: 200k payments, two concurrent 799-day ledger exports) green against the streaming Java at -Xmx208m, no OutOfMemoryError in the server log.
+Phase 9 merge (java-p9a and java-p9b on port, linear: java-p9b's commit sits directly on java-p9a's, so no rebase was
+needed). Reference: E:/Uzipsa master ab44b22a (unchanged since 9a; its uncommitted migration renumber 0503/0504 ->
+9001/9002 was not taken). Fixes: the domain build reads its goldens from -PrustBackend as the api build does; the Java
+image copies backend/Cargo.toml (pkgVersion reads it; the image build failed without it). Runs: domain 230 and api 699
+(1 skipped: ExportForRustTest) green, RouteTableTest ran (3 tests, 316 pairs) green; differential replay (Rust release
+build of ab44b22a vs this jar built with -PrustBackend at a clean ab44b22a export): 316 operations, 1475 requests,
+0 explained, 0 unexplained differences; StopDrainTest (docker images of both built from that export) green.
