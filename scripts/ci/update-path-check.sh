@@ -62,5 +62,30 @@ grep -rq 'deploy-aws' .github deploy/install.sh deploy/agent.sh deploy/publish-d
 # 6. migrations: the 9000-9999 band and additive-only rules (check-migrations.py)
 python3 -I scripts/ci/check-migrations.py >/dev/null 2>&1 || fail "scripts/ci/check-migrations.py failed (band or additive rule)"
 
+# 7. the api image is built from the server deploy/api-impl names, under the same name, labels and signer (Step 5)
+IMPL_OUT=$(bash scripts/ci/api-impl.sh) || fail "deploy/api-impl does not say java or rust"
+case "$IMPL_OUT" in
+  *impl=java*) printf '%s' "$IMPL_OUT" | grep -qx 'file=backend-java/docker/Dockerfile' || fail "api-impl java does not build backend-java/docker/Dockerfile" ;;
+  *impl=rust*) printf '%s' "$IMPL_OUT" | grep -qx 'file=backend/Dockerfile' || fail "api-impl rust does not build backend/Dockerfile" ;;
+esac
+printf 'kotlin\n' > "${TMPDIR:-/tmp}/api-impl.$$"
+bash scripts/ci/api-impl.sh "${TMPDIR:-/tmp}/api-impl.$$" >/dev/null 2>&1 && fail "api-impl.sh accepts a value other than java or rust"
+rm -f "${TMPDIR:-/tmp}/api-impl.$$"
+grep -qF '{ name: malkkeum-api }' "$REL" || fail "release.yml api matrix entry is not the malkkeum-api name"
+grep -qF 'bash scripts/ci/api-impl.sh >> "$GITHUB_OUTPUT"' "$REL" || fail "release.yml does not read deploy/api-impl"
+grep -qF 'context: ${{ steps.src.outputs.context }}' "$REL" || fail "release.yml image build does not take its context from the api-impl step"
+grep -qF 'file: ${{ steps.src.outputs.file }}' "$REL" || fail "release.yml image build does not take its Dockerfile from the api-impl step"
+grep -qF 'file: backend/Dockerfile' "$REL" && fail "release.yml hard-codes the Rust Dockerfile instead of deploy/api-impl"
+grep -qF 'platforms: linux/amd64,linux/arm64' "$REL" || fail "release.yml images are not multi-arch"
+grep -qF 'APP_VERSION=${{ steps.meta.outputs.version }}' "$REL" || fail "release.yml does not pass the tag as APP_VERSION"
+grep -qF 'needs: [test, e2e, java]' "$REL" || fail "release.yml images do not wait for the Java tests (java-expo.yml)"
+for df in backend/Dockerfile backend-java/docker/Dockerfile; do
+  grep -qF 'org.opencontainers.image.version=$APP_VERSION' "$df" || fail "$df does not label the image version from APP_VERSION"
+done
+E2E=.github/workflows/e2e.yml
+grep -qF 'bash scripts/ci/api-impl.sh >> "$GITHUB_OUTPUT"' "$E2E" || fail "e2e.yml does not build the api-impl server"
+grep -qF "E2E_CROSS: \"\${{ steps.impl.outputs.impl == 'java' && '1' || '' }}\"" "$E2E" || fail "e2e.yml does not run the Java <-> Rust 2.0.0 steps"
+grep -qF 'dahae rollback' deploy/e2e-install.sh || fail "e2e-install.sh does not roll back Java -> Rust"
+
 if [ "$FAILS" -gt 0 ]; then echo "update-path-check: $FAILS failure(s)"; exit 1; fi
 echo "update-path-check: ok"
