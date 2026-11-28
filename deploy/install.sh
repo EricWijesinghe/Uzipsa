@@ -804,14 +804,14 @@ cmd_backup() { # BACKUP_WARN=1 이면 DB 는 백업됐지만 사진 파일이나
   if ! dc run --rm --no-deps -T --entrypoint tar api czf - -C /data uploads > "$up"; then
     rm -f "$up"; BACKUP_WARN=1; warn "사진 파일 백업에 실패했어요 (DB 백업은 됐어요). 'dahae logs api' 로 확인하세요."
   fi
-  # Offsite copy (콘솔: 설정 > 외부 백업). The local backup stays good if this fails or isn't set up.
+  # Offsite copy (이전 콘솔: 설정 > 외부 백업). The local backup stays good if this fails or isn't set up.
   if [ -f "$up" ] && ! api_backup backup-upload "/$up" >> backups/backup.log 2>&1; then
-    BACKUP_WARN=1; warn "사진 파일 외부 백업이 실패했어요 (로컬 백업은 됐어요). 콘솔 [설정 > 외부 백업]을 확인하세요"
+    BACKUP_WARN=1; warn "사진 파일 외부 백업이 실패했어요 (로컬 백업은 됐어요). 이전 콘솔(/admin-legacy/) [설정 > 외부 백업]을 확인하세요"
   elif tail -n 20 backups/backup.log 2>/dev/null | grep -qxF "offsite backup uploaded: ${up##*/}"; then
     photo_days=$PHOTO_KEEP_DAYS_OFFSITE # 미설정이어도 성공(0)으로 끝나요: 실제로 올라간 기록이 있을 때만 줄여요
   fi
   api_backup backup-upload "/$db" >> backups/backup.log 2>&1 \
-    || warn "외부 백업 실패 또는 미설정 — 콘솔 [설정 > 외부 백업]을 확인하세요"
+    || warn "외부 백업 실패 또는 미설정 — 이전 콘솔(/admin-legacy/) [설정 > 외부 백업]을 확인하세요"
   # 서버 디스크에 남는 로컬 사본은 봉인해요: 평문 덤프(고객 정보)가 그대로 남지 않아요.
   # 예전 설치가 남긴 평문 사본도 이때 함께 봉인해요 (업그레이드 뒤 첫 백업).
   seal_local "$db" || true
@@ -1041,18 +1041,21 @@ payouts_settled_for_rollback() { # 토스에서 결과를 기다리는 정산이
   case "$n" in
     0) return 0 ;;
     ''|*[!0-9]*) die "정산 상태를 확인하지 못해서 되돌리지 않았어요. 'dahae logs db' 로 확인하세요." ;;
-    *) die_code "$RC_PAYOUTS_IN_DOUBT" "토스 결과를 기다리는 정산이 ${n}건 있어서 되돌리지 않았어요. 콘솔 [정산]에서 상태 확인으로 정리한 뒤 다시 해 주세요." ;;
+    *) die_code "$RC_PAYOUTS_IN_DOUBT" "토스 결과를 기다리는 정산이 ${n}건 있어서 되돌리지 않았어요. 이전 콘솔(/admin-legacy/) [정산]에서 상태 확인으로 정리한 뒤 다시 해 주세요." ;;
   esac
 }
 
-# V1 예약 여부 (상태 0 은 V1 이전 대기 행도 포함해서, 과하게 막을 수 있어요)
-V1_BOOKINGS_SQL="SELECT count(*) FROM bookings WHERE pay_due_at IS NOT NULL OR status = 0" # shortcut: 상태 0 은 V1 전용 표식이 없어 과하게 막을 수 있어요, V1 전용 열이 생기면 바꿔요
+# V1 예약 여부: 9003 부터 V1 이전 행은 pre_v1 = true 예요. 열이 없는 DB (새 이미지가 마이그레이션 전에 죽었을 때) 는
+# to_jsonb 로 읽어서 V1 예약 0 건이에요. bookings 표가 없는 DB 도 V1 예약이 없어요. DB 에 닿지 못하면 확인 실패로 멈춰요.
+V1_BOOKINGS_SQL="SELECT count(*) FROM bookings WHERE NOT coalesce((to_jsonb(bookings) ->> 'pre_v1')::boolean, true)"
+NO_BOOKINGS_SQL="SELECT to_regclass('public.bookings') IS NULL"
+dbq_app() { local o; o=$(dc exec -T db psql -X -U app -d cleaning -tAc "$1" 2>/dev/null) || return 1; printf '%s' "${o//[[:space:]]/}"; }
 v1_rollback_guard() { # v1_rollback_guard 이전 이미지 : 이전 버전이 Dahae(v2.0.0 미만)이고 V1 예약이 있으면 되돌리지 않아요 (Dahae 는 V1 상태 값을 읽지 못해요)
   local pv n
   pv=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$1" 2>/dev/null) || pv=
   case "$pv" in ''|'<no value>') pv=0.0.0 ;; esac # 버전을 못 읽으면 Dahae 로 보고 확인해요 (안전한 쪽)
   ver_older "$pv" v2.0.0 || return 0
-  n=$(dc exec -T db psql -X -U app -d cleaning -tAc "$V1_BOOKINGS_SQL" 2>/dev/null | tr -d '[:space:]') || n=
+  n=$(dbq_app "$V1_BOOKINGS_SQL") || { [ "$(dbq_app "$NO_BOOKINGS_SQL")" = t ] && n=0; } || n=
   case "$n" in
     0) return 0 ;;
     ''|*[!0-9]*) die_code "$RC_V1_ROLLBACK_BLOCKED" "V1 예약을 확인하지 못해서 되돌리지 않았어요. 'dahae logs db' 로 확인하세요." ;;
@@ -1110,7 +1113,7 @@ cmd_status() {
   if [ -n "$(env_get HEARTBEAT_URL)" ]; then ok "외부 가동 확인(heartbeat) 설정됨"; else warn "외부 가동 확인이 없어요 — 'dahae heartbeat <주소>' 로 켜세요 (healthchecks.io 등)"; fi
   # 로컬 백업은 DB 와 같은 디스크에 있어요: 외부 백업이 없으면 디스크 하나를 잃을 때 전부 잃어요.
   if tail -n 40 backups/backup.log 2>/dev/null | grep -q 'offsite backup uploaded: db-'; then ok "외부 백업 정상"
-  else warn "최근 외부 백업이 없어요 — 서버 디스크를 잃으면 데이터도 모두 잃어요. 콘솔 [설정 > 외부 백업]에서 켜세요"; fi
+  else warn "최근 외부 백업이 없어요 — 서버 디스크를 잃으면 데이터도 모두 잃어요. 이전 콘솔(/admin-legacy/) [설정 > 외부 백업]에서 켜세요"; fi
   if tail -n 40 backups/backup.log 2>/dev/null | grep -q 'offsite backup uploaded: uploads-'; then ok "사진 파일 외부 백업 정상"
   else warn "최근 사진 파일 외부 백업이 없어요 — 사진은 서버 디스크에만 있어요. 'dahae logs' 로 확인하세요"; fi
   if compgen -G 'backups/keys-*.env.enc' >/dev/null; then ok "비밀 키 사본 있음"
@@ -1133,7 +1136,7 @@ cmd_keys_backup() { # dahae keys-backup : 외부 백업은 DATA_KEY 로 잠겨�
   grep -E '^(DATA_KEY|JWT_SECRET)=' .env | keys_seal "$pass" > "$out" || { rm -f "$out"; die "비밀 키 사본을 만들지 못했어요 (openssl)."; }
   ok "비밀 키 사본: $DIR/$out"
   echo "  이 파일과 비밀번호를 서버 밖(USB, 비밀번호 관리자 등)에 따로 보관하세요. 서버를 잃으면:"
-  echo "  새 서버에 설치 → dahae keys-restore <이 파일> → 콘솔에서 외부 백업 연결 → dahae restore-offsite"
+  echo "  새 서버에 설치 → dahae keys-restore <이 파일> → 이전 콘솔(/admin-legacy/)에서 외부 백업 연결 → dahae restore-offsite"
   key_escrow_confirm
 }
 
@@ -1171,7 +1174,7 @@ cmd_keys_restore() { # dahae keys-restore 파일 [--yes] : 잠근 사본의 DATA
   if [ -n "$jwt" ]; then env_set JWT_SECRET "$jwt"; fi
   dc up -d api >/dev/null
   wait_healthy || die "키를 바꾼 뒤 앱이 응답하지 않아요. 'dahae logs' 를 확인하세요. 예전 .env 는 backups/ 에 있어요."
-  ok "예전 비밀 키를 넣었어요. 이제 콘솔에서 외부 백업을 연결하고 'dahae restore-offsite' 로 되돌리세요."
+  ok "예전 비밀 키를 넣었어요. 이제 이전 콘솔(/admin-legacy/)에서 외부 백업을 연결하고 'dahae restore-offsite' 로 되돌리세요."
 }
 
 cmd_alert() { # dahae alert update|backup|ssh [차단 주소 수] : 예약 작업 실패나 SSH 차단 증가를 외부 가동 확인 주소로 알려요
@@ -1301,7 +1304,7 @@ cmd_domain() { # dahae domain <새 도메인> [--yes] : .env 를 백업하고 DO
   env_set DOMAIN "$new"
   if dc up -d api web >/dev/null 2>&1 && wait_healthy && domain_https_ok "$new"; then
     trap - TERM INT HUP
-    ok "서비스 주소를 $new 로 바꿨어요. 예전 주소 $old 도 계속 응답해요 (콘솔 설정 > 도메인에서 은퇴시켜요)."
+    ok "서비스 주소를 $new 로 바꿨어요. 예전 주소 $old 도 계속 응답해요 (이전 콘솔(/admin-legacy/) 설정 > 도메인에서 은퇴시켜요)."
     return 0
   fi
   warn "$new 가 응답하지 않아서 예전 설정으로 되돌려요."
@@ -1409,7 +1412,7 @@ stable_manifest_key() { manifest_key stable; }
 rollback_hold() { # rollback_hold [태그] : 되돌린 뒤: 채널(또는 고정 태그)이 아직 되돌리기 전 버전을 가리키면 자동 업데이트가 그 버전을 다시 올리지 않아요
   local key
   if key=$(manifest_key "${1:-$(env_get VERSION)}"); then printf '%s\n' "$key" > "$ROLLBACK_HOLD" || warn "되돌린 버전 지키기 기록을 남기지 못했어요"
-  else warn "버전 정보를 읽지 못해서, 다음 자동 업데이트가 되돌리기 전 버전을 다시 올릴 수 있어요. 막으려면 콘솔에서 '다음 업데이트 건너뛰기' 를 누르세요"; fi
+  else warn "버전 정보를 읽지 못해서, 다음 자동 업데이트가 되돌리기 전 버전을 다시 올릴 수 있어요. 막으려면 이전 콘솔(/admin-legacy/)에서 '다음 업데이트 건너뛰기' 를 누르세요"; fi
 }
 
 stable_seasoned() { # 0: 받아도 돼요. 1: 새 버전을 막 봤어요(24시간 기다려요). 2: 새 버전 정보를 못 읽었어요. 지문은 STABLE_KEY 에 둬요

@@ -200,7 +200,8 @@ t  "D7: label 1.6.6 is older than v2.0.0"           ver_older 1.6.6 v2.0.0
 t  "D7: label 1.6.6-beta.1 is older than v2.0.0"    ver_older 1.6.6-beta.1 v2.0.0
 nt "D7: label 2.0.0 is not older than v2.0.0"       ver_older 2.0.0 v2.0.0
 nt "D7: label 2.1.0 is not older than v2.0.0"       ver_older 2.1.0 v2.0.0
-t  "D7: V1 booking count reads pay_due_at and status 0" grep -qF "pay_due_at IS NOT NULL OR status = 0" "$ROOT/deploy/install.sh"
+t  "D7: V1 booking count skips rows marked pre_v1 (none when a failed first start never added the column)" \
+   grep -qF "NOT coalesce((to_jsonb(bookings) ->> 'pre_v1')::boolean, true)" "$ROOT/deploy/install.sh"
 set +e
 t  "uploads_for"           eq "$(uploads_for backups/db-20261110-033000.sql.gz)" backups/uploads-20261110-033000.tar.gz
 t  "uploads_for sealed"    eq "$(uploads_for backups/db-20261110-033000.sql.gz.enc)" backups/uploads-20261110-033000.tar.gz
@@ -1035,7 +1036,12 @@ nt "...before any backup"                           test -e "$SB/tools.log"
 v1g() {
   ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"
     docker() { [ "$1" = image ] || return 0; [ -n "$V1_LABEL" ] && printf '%s\n' "$V1_LABEL" || return 1; }
-    dc() { [ "$1" = exec ] && printf '%s\n' "$V1_COUNT"; return 0; }
+    dc() { [ "$1" = exec ] || return 0
+      case "$V1_COUNT:$*" in
+        nobookings:*to_regclass*) echo t ;; nobookings:*) return 1 ;; # bookings 표가 없는 DB
+        dbdown:*) return 1 ;;                                         # DB 에 닿지 못함
+        *) printf '%s\n' "$V1_COUNT" ;;
+      esac; }
     V1_LABEL=$1 V1_COUNT=$2 v1_rollback_guard prev-api ) >/dev/null 2>&1
 }
 t  "v1 guard: Dahae 1.6.6 with no V1 booking may roll back" v1g '1.6.6' '0'
@@ -1044,6 +1050,8 @@ t  "v1 guard: an Uzipsa previous release is never refused"   v1g '2.0.0' '3'
 t  "v1 guard: an unreadable label counts as Dahae (no V1 means allowed)" v1g '' '0'
 nt "v1 guard: an unreadable label with V1 bookings is refused" v1g '' '3'
 nt "v1 guard: a V1 check that cannot run is refused"          v1g '1.6.6' ''
+t  "v1 guard: a database without a bookings table has no V1 booking" v1g '1.6.6' nobookings
+nt "v1 guard: a database it cannot reach is refused"          v1g '1.6.6' dbdown
 # edition_recover: a cut-off edition switch is settled before the next command (old values back, or the new edition kept)
 ED=$SB/edrec; mkdir -p "$ED/host"
 er() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$ED"; dc() { return 0; }; edition_recover ) >/dev/null 2>&1; }
@@ -1066,7 +1074,7 @@ rbv1() {
   ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"
     log() { printf '%s\n' "$*" >> "$SB/tools.log"; }
     cmd_backup() { log backup; }; running_image() { echo "$2"; }; digest_ref() { echo "$1"; }
-    dc() { [ "$1" = exec ] || return 0; case "$*" in *pay_due_at*) printf '%s\n' "$V1_COUNT" ;; *) echo 0 ;; esac; }
+    dc() { [ "$1" = exec ] || return 0; case "$*" in *pre_v1*) printf '%s\n' "$V1_COUNT" ;; *) echo 0 ;; esac; }
     docker() { if [ "$1" = image ]; then [ -n "$V1_LABEL" ] && printf '%s\n' "$V1_LABEL" || return 1; else echo "manifest-$*"; fi; }
     set_images() { log "images $1"; }; wait_healthy() { return 0; }
     run_installer_tools() { log "tools"; }
