@@ -57,12 +57,13 @@ void main() {
       await tester.tap(find.text(t.introStart));
       await settle(tester);
 
-      await tester.enterText(find.byType(TextField), _phone);
+      await tester.enterText(find.byType(TextField).first, _phone);
       await settle(tester, duration: const Duration(milliseconds: 300));
       await tester.tap(find.text(t.loginSendCode));
       await settle(tester);
 
-      final codeField = find.byType(TextField);
+      // The phone screen keeps the number field and adds the code field below it after sending.
+      final codeField = find.byType(TextField).last;
       if (tester.widget<TextField>(codeField).controller!.text.isEmpty) {
         await tester.enterText(codeField, _code);
         await settle(tester, duration: const Duration(milliseconds: 300));

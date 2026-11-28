@@ -15,6 +15,14 @@ from the release branches; no tags existed for them.
 ### Added
 - The former Flutter console stays reachable at `/admin-legacy/` (same sign-in) for screens the Expo console does not have yet.
 
+### Fixed
+- An owner password reset with the reset code also clears the sign-in lockout, so the new password works at once instead of answering 429 for up to an hour.
+- The Flutter end-to-end tests (`app/apps/*/integration_test`) follow the current apps: the customer app opens guest-first and signs in from 더보기 with the signup consents, the partner phone screen holds the number and the code, and the console's bookings section is 예약 일정.
+
+### Security
+- Signing out one device (sign-out, or removing a session) ends that staff member's step-up tokens at once, the reusable 5-minute one too, on both the Java and the Rust server. The staff member's other devices refresh their sign-in on their next request and ask for the password again before an owner action.
+- `POST /v1/uploads` checks the daily quota before it reads the file and receives at most 8 uploads at once (a 15 s wait, then 429 `rate_limited`).
+
 ## [3.0.0] - 2026-11-29
 
 3.0.0 runs the same Uzipsa server on Java 21 instead of Rust. The API, the database, the image name

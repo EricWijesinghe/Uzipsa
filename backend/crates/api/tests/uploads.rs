@@ -232,6 +232,41 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn the_daily_quota_is_checked_before_the_body_is_read(pool: PgPool) {
+    seed_catalog(&pool).await;
+    std::fs::create_dir_all(test_config().upload_dir).expect("upload dir");
+    let app = common::app(pool.clone());
+    let c = customer(&app, &pool, "010-5000-0606").await;
+    sqlx::query("INSERT INTO settings (key, value) VALUES ('reg.upload_daily_quota', '1'::jsonb)")
+        .execute(&pool)
+        .await
+        .expect("quota");
+    let (status, body) = upload_raw(&app, &c.token, &jpeg_with_gps()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = upload_raw(&app, &c.token, &jpeg_with_gps()).await;
+    assert_eq!(
+        (status, body["error"]["code"].as_str()),
+        (StatusCode::TOO_MANY_REQUESTS, Some("upload_quota")),
+        "{body}"
+    );
+    // A body that is no multipart form at all gets the same answer: it is never read.
+    let req = Request::builder()
+        .method("POST")
+        .uri("/v1/uploads")
+        .header(header::AUTHORIZATION, format!("Bearer {}", c.token))
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=XBOUNDARY")
+        .body(Body::from("not a form"))
+        .expect("request");
+    let (status, _, bytes) = send(&app, req).await;
+    let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    assert_eq!(
+        (status, body["error"]["code"].as_str()),
+        (StatusCode::TOO_MANY_REQUESTS, Some("upload_quota")),
+        "{body}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn uploaded_photos_are_stored_without_exif_or_gps(pool: PgPool) {
     seed_catalog(&pool).await;
     std::fs::create_dir_all(test_config().upload_dir).expect("upload dir");

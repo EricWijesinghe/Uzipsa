@@ -35,7 +35,9 @@ use serde_json::{Value, json};
 use sha2::Sha256;
 use sqlx::PgPool;
 use std::collections::BTreeSet;
+use std::time::Duration;
 use tokio::io::AsyncReadExt;
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
@@ -50,6 +52,12 @@ const PRIVATE_CACHE: &str = "private, max-age=3600";
 /// The current logo and brand images are public without a signature. A changed image gets a new random
 /// name, so its URL never needs revalidating.
 const BRAND_CACHE: &str = "public, max-age=31536000, immutable";
+/// Uploads whose body is being received or processed at once: each holds up to UPLOAD_BODY_LIMIT, so the memory they
+/// take is capped before a byte of the body is read.
+const MAX_UPLOADS_IN_FLIGHT: usize = 8;
+/// How long an upload waits for a place before 429 rate_limited.
+const SLOT_WAIT: Duration = Duration::from_secs(15);
+static IN_FLIGHT: Semaphore = Semaphore::const_new(MAX_UPLOADS_IN_FLIGHT);
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/uploads", post(upload)).route("/files/{name}", get(serve))
@@ -260,6 +268,14 @@ async fn serve(State(s): State<AppState>, Path(name): Path<String>, Query(q): Qu
 }
 
 async fn upload(State(s): State<AppState>, a: Auth, mut form: Multipart) -> ApiResult<Json<Value>> {
+    // Checked before the body is read: a caller over quota receives nothing, and receiving is capped (IN_FLIGHT).
+    if !within_upload_quota(&s, &s.db, &a).await? {
+        return Err(ApiError::Quota("upload_quota"));
+    }
+    let _place = tokio::time::timeout(SLOT_WAIT, IN_FLIGHT.acquire())
+        .await
+        .map_err(|_| ApiError::RateLimited)?
+        .map_err(|_| ApiError::RateLimited)?;
     let field = form
         .next_field()
         .await
@@ -283,13 +299,7 @@ async fn upload(State(s): State<AppState>, a: Auth, mut form: Multipart) -> ApiR
         .bind(format!("upload:{}", a.id))
         .execute(&mut *tx)
         .await?;
-    let used: i64 = sqlx::query_scalar("SELECT count(*) FROM uploads WHERE owner_role = $1 AND owner_id = $2 AND created_at > now() - interval '24 hours'")
-        .bind(a.role.as_str())
-        .bind(a.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    let quota = settings_registry::get(&s.db, &s.config, "upload_daily_quota").await?;
-    if !within_quota(used, quota) {
+    if !within_upload_quota(&s, &mut *tx, &a).await? {
         return Err(ApiError::Quota("upload_quota"));
     }
     sqlx::query("INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ($1, $2, $3, $4)")
@@ -306,6 +316,17 @@ async fn upload(State(s): State<AppState>, a: Auth, mut form: Multipart) -> ApiR
     }
     // Relative path; sign_json makes it a signed absolute URL on the way out.
     Ok(Json(json!({ "url": format!("/files/{file}") })))
+}
+
+/// Uploads of the last 24 hours against the daily quota (inside upload's transaction, under its lock).
+async fn within_upload_quota<'e>(s: &AppState, db: impl sqlx::PgExecutor<'e>, a: &Auth) -> ApiResult<bool> {
+    let used: i64 = sqlx::query_scalar("SELECT count(*) FROM uploads WHERE owner_role = $1 AND owner_id = $2 AND created_at > now() - interval '24 hours'")
+        .bind(a.role.as_str())
+        .bind(a.id)
+        .fetch_one(db)
+        .await?;
+    let quota = settings_registry::get(&s.db, &s.config, "upload_daily_quota").await?;
+    Ok(within_quota(used, quota))
 }
 
 /// Removes a failed upload's file (a partial write included) and then its row, so neither outlives it.

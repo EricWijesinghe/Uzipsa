@@ -132,8 +132,14 @@ async fn signed_in_devices_list_and_revoke_one_family(db: PgPool) {
     assert_eq!(st, StatusCode::OK);
     let (st, _) = call(&app, "POST", "/v1/auth/refresh", None, Some(json!({ "refresh_token": b["refresh_token"] }))).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED, "revoked device cannot refresh");
-    let (st, _) = call(&app, "POST", "/v1/auth/refresh", None, Some(json!({ "refresh_token": a["refresh_token"] }))).await;
+    let (st, renewed) = call(&app, "POST", "/v1/auth/refresh", None, Some(json!({ "refresh_token": a["refresh_token"] }))).await;
     assert_eq!(st, StatusCode::OK, "other device still signed in");
+    // A staff sign-out moves the session epoch (step-up tokens end with it), so this device continues on a refreshed token.
+    let (st, _) = call(&app, "GET", "/v1/auth/sessions", Some(&access), None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED, "the staff epoch moved");
+    let access = renewed["access_token"].as_str().expect("access").to_string();
+    let (st, _) = call(&app, "DELETE", &format!("/v1/auth/sessions/{family}"), Some(&access), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "an ended family is gone");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
