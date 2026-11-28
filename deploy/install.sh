@@ -1090,12 +1090,14 @@ cmd_channel() {
 }
 
 cmd_version() {
-  local cid running=""
+  local cid running="" ed
   cid=$(dc ps -q api 2>/dev/null | head -n1 || true)
   [ -n "$cid" ] && running=$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$cid" 2>/dev/null || true)
   if [ -z "$running" ] || [ "$running" = "<no value>" ]; then
     running=$(curl -fsSk --max-time 5 --resolve "$(env_get DOMAIN):443:127.0.0.1" "https://$(env_get DOMAIN)/health" 2>/dev/null | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
   fi
+  ed=$(env_get EDITION)
+  echo "edition: ${ed:-uzipsa}" # EDITION 이 없으면 Uzipsa 판이에요 (판 표의 기본 줄)
   echo "채널: $(env_get CHANNEL)  (이미지 태그: $(env_get VERSION))"
   echo "실행 중인 버전: ${running:-알 수 없음}"
 }
