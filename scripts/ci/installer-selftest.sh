@@ -29,6 +29,12 @@ t  "editions: dahae row passes the row rule"              edition_row_ok "$(edit
 nt "editions: a row with an http delivery address fails"  edition_row_ok "uzipsa ghcr.io/ericwijesinghe/uzipsa EricWijesinghe/Uzipsa http://x.example uzipsa.co.kr"
 nt "editions: a row with a bad domain fails"              edition_row_ok "uzipsa ghcr.io/ericwijesinghe/uzipsa EricWijesinghe/Uzipsa https://raw.githubusercontent.com/a/b bad_domain"
 nt "editions: an unknown edition is not found"            edition_row nosuch
+nt "editions: dahae row is not offered on uzipsa.co.kr"  edition_offered_for "$(edition_row dahae)" uzipsa.co.kr
+# the uzipsa row is offered on its own domains, never on a domain it does not name, and * offers nothing
+nt "editions: uzipsa row is not offered on a foreign domain"  edition_offered_for "$(edition_row uzipsa)" example.com
+nt "editions: a * domain offers nothing"                       edition_offered_for "x ghcr.io/a/b a/b https://raw.githubusercontent.com/a/b *" x.co.kr
+t  "editions: uzipsa row is offered on uzipsa.co.kr"        edition_offered_for "$(edition_row uzipsa)" uzipsa.co.kr
+
 
 # ---- installer: input checks ----
 t  "domain plain"          valid_domain myshop.co.kr
@@ -189,6 +195,12 @@ cd "$SB"
 printf 'DOMAIN=myshop.co.kr\nIMAGE_SOURCE=local\n' > .env
 # shellcheck source=/dev/null
 DAHAE_SELFTEST=1 . "$SB/dahae"
+# ---- D7 rollback guard: the image label is the release tag without v (release.yml APP_VERSION), so 1.6.6 and 1.6.6-beta.1 count as Dahae ---- (ver_older lives in the CLI heredoc, so it is tested after the CLI is sourced)
+t  "D7: label 1.6.6 is older than v2.0.0"           ver_older 1.6.6 v2.0.0
+t  "D7: label 1.6.6-beta.1 is older than v2.0.0"    ver_older 1.6.6-beta.1 v2.0.0
+nt "D7: label 2.0.0 is not older than v2.0.0"       ver_older 2.0.0 v2.0.0
+nt "D7: label 2.1.0 is not older than v2.0.0"       ver_older 2.1.0 v2.0.0
+t  "D7: V1 booking count reads pay_due_at and status 0" grep -qF "pay_due_at IS NOT NULL OR status = 0" "$ROOT/deploy/install.sh"
 set +e
 t  "uploads_for"           eq "$(uploads_for backups/db-20261110-033000.sql.gz)" backups/uploads-20261110-033000.tar.gz
 t  "uploads_for sealed"    eq "$(uploads_for backups/db-20261110-033000.sql.gz.enc)" backups/uploads-20261110-033000.tar.gz

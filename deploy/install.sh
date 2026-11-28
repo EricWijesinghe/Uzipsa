@@ -145,6 +145,11 @@ edition_row_ok() { # edition_row_ok 줄 [file]
     && printf '%s' "${cols[2]}" | grep -Eq '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' && printf '%s' "${cols[3]}" | grep -Eq "$re" || return 1
   for d in "${cols[@]:4}"; do [ "$d" = '*' ] || { [ "${#d}" -le 253 ] && printf '%s' "$d" | grep -Eq "$DOMAIN_RE"; } || return 1; done
 }
+edition_offered_for() { # edition_offered_for 줄 도메인 : 판 표의 도메인 칸에 그 도메인이 그대로 있을 때만 0 (* 는 어디에도 열지 않아요)
+  local cols d; read -ra cols <<< "$1"
+  for d in "${cols[@]:4}"; do [ "$d" = "$2" ] && return 0; done
+  return 1
+}
 rand_hex() { openssl rand -hex "$1"; }
 setup_code() { # 0/O/1/I/L 을 뺀 12자리. 화면을 보고 손으로 입력하는 코드예요.
   local alphabet=23456789ABCDEFGHJKMNPQRSTUVWXYZ code=""
@@ -1800,6 +1805,7 @@ main() {
   fi
   valid_domain "$DOMAIN" || die "도메인 형식이 올바르지 않아요: $DOMAIN (예: myshop.co.kr)"
   DOMAIN=$(norm_domain "$DOMAIN")
+  edition_offered_for "$row" "$DOMAIN" || die "판 '$EDITION' 은 이 도메인($DOMAIN)에서 고를 수 없어요. 아무것도 바꾸지 않고 멈춰요."
   if [ -n "${MALKKEUM_EMAIL:-}" ] || [ "$FRESH" = 0 ]; then
     ACME_EMAIL=${MALKKEUM_EMAIL:-$(env_get ACME_EMAIL)}
   else
