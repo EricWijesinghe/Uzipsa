@@ -59,6 +59,7 @@ public final class BodyLimit extends OncePerRequestFilter {
         chain.doFilter(bounded, res);
         if (bounded.timedOut && !res.isCommitted()) {
             res.resetBuffer();
+            res.setHeader("Connection", "close"); // the rest of the body is not read (ContainerErrorValve)
             Http.write(res, TIMEOUT_STATUS, Map.of("error", Map.of("code", ErrorEnvelope.frameworkCode(TIMEOUT_STATUS))));
         } else if (bounded.tripped && !res.isCommitted()) {
             res.resetBuffer();
@@ -70,6 +71,7 @@ public final class BodyLimit extends OncePerRequestFilter {
         // axum's MethodRouter adds `allow` only on its method-not-allowed fallback; HEAD is in the list with GET.
         String allow = routes.get().allow(req.getRequestURI());
         if (allow != null && !List.of(allow.split(",")).contains(req.getMethod())) res.setHeader("allow", allow);
+        res.setHeader("Connection", "close"); // the rest of the body is not read (ContainerErrorValve)
         Http.write(res, STATUS, Map.of("error", Map.of("code", ErrorEnvelope.frameworkCode(STATUS))));
     }
 
