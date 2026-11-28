@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! Step-up for sensitive staff actions: the signed-in staff member enters the password again and gets a
-//! short-lived token, sent back as `X-Step-Up`. It belongs to that caller, dies when the sessions end
-//! (epoch), and is never renewed. Wrong passwords count against the same lockout as sign-in.
+//! short-lived token, sent back as `X-Step-Up`. It belongs to that caller, dies when the sessions end or one
+//! device signs out (both move the epoch), and is never renewed. Wrong passwords count against the same lockout as sign-in.
 
 use super::auth::{clear_staff_failures, record_staff_failure};
 use crate::{

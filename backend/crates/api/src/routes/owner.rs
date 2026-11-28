@@ -274,8 +274,8 @@ async fn reset_with_code(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// Burns the reset code, sets the new password, clears the account lock and ends every session, in one
-/// transaction. `false` when the code is not valid. The code is checked before the slow hash, so a wrong code
+/// Burns the reset code, sets the new password, clears the account lock and the sign-in lockout and ends every
+/// session, in one transaction. `false` when the code is not valid. The code is checked before the slow hash, so a wrong code
 /// answers as fast as an unknown email.
 async fn reset_password(s: &AppState, staff: Uuid, code: &str, new_password: &str) -> ApiResult<bool> {
     let code_hash = owner::code_hash(code);
@@ -305,6 +305,14 @@ async fn reset_password(s: &AppState, staff: Uuid, code: &str, new_password: &st
         .bind(new_hash)
         .execute(&mut *tx)
         .await?;
+    // The sign-in lockout too (`lockout::keys("staff", ip, email)`), or the owner still gets 429 with the new password.
+    sqlx::query(
+        "DELETE FROM auth_lockouts USING staff WHERE staff.id = $1
+         AND (key = 'staff:' || lower(staff.email) OR (starts_with(key, 'staff-ip:') AND substr(key, strpos(key, '|') + 1) = lower(staff.email)))",
+    )
+    .bind(staff)
+    .execute(&mut *tx)
+    .await?;
     owner::end_sessions_tx(&mut tx, staff).await?;
     tx.commit().await?;
     audit(&s.db, "staff", Some(staff), "owner.password_reset", &staff.to_string(), json!({})).await?;

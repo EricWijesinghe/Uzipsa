@@ -423,11 +423,17 @@ async fn ensure_active(s: &AppState, id: Uuid, role: Role) -> ApiResult<()> {
     if ok { Ok(()) } else { Err(ApiError::Unauthorized) }
 }
 
-/// Signs out this device: its whole rotation family is revoked.
+/// Moves the session epoch of the staff member whose refresh family `gone` just revoked, in the same statement: a
+/// step-up token (reusable for 5 minutes) and the access token carry no family, so the epoch is what ends them when one
+/// device signs out. The other devices' access tokens refresh on their next 401; their step-up tokens end too.
+const BUMP_STAFF_EPOCH: &str =
+    "UPDATE staff SET session_epoch = session_epoch + 1 WHERE id IN (SELECT subject FROM gone WHERE role IN ('staff_admin', 'staff_consultant'))";
+
+/// Signs out this device: its whole rotation family is revoked, and for staff the epoch moves on.
 async fn logout(State(s): State<AppState>, Json(req): Json<RefreshRequest>) -> ApiResult<Json<serde_json::Value>> {
-    sqlx::query(
-        "UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1) AND revoked_at IS NULL",
-    )
+    sqlx::query(&format!(
+        "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1)          AND revoked_at IS NULL RETURNING subject, role) {BUMP_STAFF_EPOCH}"
+    ))
     .bind(auth::sha256_hex(req.refresh_token.as_bytes()))
     .execute(&s.db)
     .await?;
@@ -479,14 +485,16 @@ async fn sessions(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> 
     Ok(Json(json!({ "sessions": items })))
 }
 
-/// Signs one device out: its whole family is revoked. Another account's family looks like no family.
+/// Signs one device out: its whole family is revoked, and for staff the epoch moves on (see `BUMP_STAFF_EPOCH`).
+/// Another account's family looks like no family.
 async fn revoke_session(State(s): State<AppState>, a: Auth, Path(family): Path<Uuid>) -> ApiResult<Json<Value>> {
-    let revoked = sqlx::query("UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND family_id = $2 AND revoked_at IS NULL")
-        .bind(a.id)
-        .bind(family)
-        .execute(&s.db)
-        .await?
-        .rows_affected();
+    let revoked: i64 = sqlx::query_scalar(&format!(
+        "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE subject = $1 AND family_id = $2 AND revoked_at IS NULL          RETURNING subject, role), bumped AS ({BUMP_STAFF_EPOCH}) SELECT count(*) FROM gone"
+    ))
+    .bind(a.id)
+    .bind(family)
+    .fetch_one(&s.db)
+    .await?;
     if revoked == 0 {
         return Err(ApiError::NotFound);
     }

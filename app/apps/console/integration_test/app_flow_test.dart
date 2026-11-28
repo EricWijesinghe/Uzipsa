@@ -12,6 +12,7 @@
 //
 // Use a dev-only staff account. The password comes from the command line and is never stored.
 import 'package:console/main.dart';
+import 'package:console/screens/bookings.dart';
 import 'package:console/shell.dart';
 import 'package:console/state.dart';
 import 'package:core/core.dart';
@@ -80,9 +81,9 @@ void main() {
 
       await tester.tap(find.byTooltip(t.cSearchCommand).first);
       await settle(tester);
-      await tester.tap(find.widgetWithText(ListTile, t.cBookings).last);
+      await tester.tap(find.widgetWithText(ListTile, t.navSchedule).last);
       await settle(tester, duration: const Duration(seconds: 2));
-      expect(find.text(t.cBookings), findsWidgets);
+      expect(find.byType(BookingsScreen), findsOneWidget);
 
       await session.logout();
     },

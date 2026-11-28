@@ -207,9 +207,8 @@ async fn non_owner_sensitive_routes_keep_a_reusable_step_up(db: PgPool) {
     let app = common::app(db.clone());
     let admin = enrolled(&db, &app, "reuse-admin@test.local", false).await;
     let code = fresh(&app, &admin).await;
-    let export = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
     for _ in 0..2 {
-        let (st, b) = owner_call(&app, "GET", export, &admin.token, Some(code.as_str()), None).await;
+        let (st, b) = owner_call(&app, "GET", EXPORT, &admin.token, Some(code.as_str()), None).await;
         assert_ne!(b["error"]["code"].as_str(), Some("stepup_required"), "the export is not owner-only: {b} {st}");
     }
 }
@@ -260,6 +259,68 @@ async fn sign_out_everywhere_kills_tokens_refresh_and_the_step_up(db: PgPool) {
     )
     .await;
     assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{b}");
+}
+
+const EXPORT: &str = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn signing_out_one_device_ends_its_step_up_tokens(db: PgPool) {
+    let app = common::app(db.clone());
+    let owner = enrolled(&db, &app, "owner-logout@test.local", true).await;
+    let code = fresh(&app, &owner).await;
+    let (_, b) = owner_call(&app, "GET", EXPORT, &owner.token, Some(code.as_str()), None).await;
+    assert_ne!(b["error"]["code"].as_str(), Some("stepup_required"), "the reusable step-up works before: {b}");
+    let (st, _) = call(&app, "POST", "/v1/auth/logout", None, Some(json!({ "refresh_token": owner.refresh }))).await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, _) = call(&app, "GET", "/v1/admin/me/account", Some(owner.token.as_str()), None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED, "the signed-out device's access token ends");
+    let (_, b) = password_step(&app, "owner-logout@test.local", PASSWORD).await;
+    let token = b["access_token"].as_str().unwrap();
+    let (st, b) = owner_call(&app, "GET", EXPORT, token, Some(code.as_str()), None).await;
+    assert_eq!(
+        (st, b["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("stepup_required")),
+        "the reusable step-up ends: {b}"
+    );
+    let (st, b) = owner_call(
+        &app,
+        PHONE_CALL.0,
+        PHONE_CALL.1,
+        token,
+        Some(code.as_str()),
+        Some(json!({ "phone": "010-1234-5678" })),
+    )
+    .await;
+    assert_eq!(
+        (st, b["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("stepup_required")),
+        "so does the owner gate: {b}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn signing_out_another_device_ends_its_step_up_and_keeps_the_others_signed_in(db: PgPool) {
+    let app = common::app(db.clone());
+    let mobile = enrolled(&db, &app, "two-devices@test.local", false).await;
+    let code = fresh(&app, &mobile).await;
+    let (_, desk) = password_step(&app, "two-devices@test.local", PASSWORD).await;
+    let desk_token = desk["access_token"].as_str().unwrap();
+    let (st, list) = owner_call(&app, "GET", "/v1/auth/sessions", desk_token, None, None).await;
+    assert_eq!(st, StatusCode::OK, "{list}");
+    // Most recently refreshed first: the phone signed in before the desk.
+    let phone_session = list["sessions"][1]["session_id"].as_str().unwrap().to_string();
+    let (st, _) = owner_call(&app, "DELETE", &format!("/v1/auth/sessions/{phone_session}"), desk_token, None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, renewed) = call(&app, "POST", "/v1/auth/refresh", None, Some(json!({ "refresh_token": desk["refresh_token"] }))).await;
+    assert_eq!(st, StatusCode::OK, "the desk stays signed in: {renewed}");
+    let (st, b) = owner_call(&app, "GET", EXPORT, renewed["access_token"].as_str().unwrap(), Some(code.as_str()), None).await;
+    assert_eq!(
+        (st, b["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("stepup_required")),
+        "the phone's step-up ends: {b}"
+    );
+    let (st, _) = call(&app, "POST", "/v1/auth/refresh", None, Some(json!({ "refresh_token": mobile.refresh }))).await;
+    assert_ne!(st, StatusCode::OK, "the phone is signed out");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -473,6 +534,52 @@ async fn reset_code_sets_a_new_password_once_and_ends_sessions(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(n, 1, "audited");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reset_code_clears_the_sign_in_lockout(db: PgPool) {
+    let app = common::app(db.clone());
+    let owner = enrolled(&db, &app, "locked@test.local", true).await;
+    with_phone(&db, owner.id).await;
+    let (st, _) = password_step(&app, "locked@test.local", "wrong-password-000").await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    // Lock the keys that failure wrote (the server's own view of this client's address) for an hour.
+    sqlx::query("UPDATE auth_lockouts SET fails = 20, locked_until = now() + interval '1 hour', expires_at = now() + interval '2 hours'")
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO auth_lockouts (key, fails, locked_until, expires_at) VALUES ('staff:other@test.local', 20, now() + interval '1 hour', now() + interval '2 hours')",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    let locked: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM auth_lockouts WHERE key = 'staff:locked@test.local' OR (key LIKE 'staff-ip:%' AND key LIKE '%|locked@test.local')",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(locked, 2, "the failure wrote the pair and the account key");
+    let (st, _) = password_step(&app, "locked@test.local", PASSWORD).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS, "locked out before the reset");
+    let code = owner::issue_reset_code(&db, owner.id).await.expect("reset code");
+    let (st, b) = call(
+        &app,
+        "POST",
+        "/v1/auth/staff/owner-reset",
+        None,
+        reset("locked@test.local", &code, NEW_PASSWORD),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    let (st, b) = password_step(&app, "locked@test.local", NEW_PASSWORD).await;
+    assert_eq!(st, StatusCode::OK, "the new password signs in at once: {b}");
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM auth_lockouts WHERE key LIKE 'staff%'")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(left, 1, "only another account's lockout is left");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
