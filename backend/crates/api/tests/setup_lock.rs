@@ -162,8 +162,11 @@ async fn one_step_up_unlocks_again_within_its_minutes(db: PgPool) {
     assert_eq!(unlock(&app, &token, &code).await.0, StatusCode::OK);
     let (st, _) = common::call_owner(&app, "POST", "/v1/admin/setup/tosspayments/lock", &token, None, Value::Null).await;
     assert_eq!(st, StatusCode::OK);
+    // The step-up is single use: the window opened by the first unlock needs no second password, but the second unlock does.
     let (st, body) = unlock(&app, &token, &code).await;
-    assert_eq!(st, StatusCode::OK, "one step-up covers a run of owner actions: {body}");
+    assert_eq!((st, body["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{body}");
+    let (st, body) = unlock(&app, &token, &common::stepup_of(&token)).await;
+    assert_eq!(st, StatusCode::OK, "a fresh step-up unlocks again: {body}");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

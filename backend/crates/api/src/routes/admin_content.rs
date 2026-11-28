@@ -577,6 +577,7 @@ async fn create_staff(State(s): State<AppState>, headers: HeaderMap, Admin(a): A
     // An admin account carries the whole console, so only the owner, with a fresh code, can make one.
     if n.role == "admin" {
         owner::require_owner(&s, a, &headers).await?;
+        owner::require_owner_sms(&s.db, a.id).await?;
     }
     let id: Uuid = sqlx::query_scalar("INSERT INTO staff (email, name, role, password_hash) VALUES ($1,$2,$3,$4) RETURNING id")
         .bind(n.email.trim().to_lowercase())
@@ -626,6 +627,7 @@ async fn set_staff_active(
     // Switching an admin back on is making an admin: the owner, as for a new one.
     if x.active && row.as_ref().is_some_and(|(_, role)| role == "admin") {
         owner::require_owner(&s, a, &headers).await?;
+        owner::require_owner_sms(&s.db, a.id).await?;
     }
     // An invite that has not been redeemed has no password yet, so it cannot be switched on by hand.
     let mut tx = s.db.begin().await?;

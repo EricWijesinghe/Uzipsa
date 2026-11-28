@@ -601,6 +601,12 @@ async fn payout_row(pool: &PgPool, id: &str) -> (String, Option<String>, String)
 async fn owner(pool: &PgPool) -> (String, String) {
     let (token, staff) = common::staff_token(pool, Role::StaffAdmin).await;
     common::make_owner(pool, staff).await;
+    // Owner-power changes need an SMS route on file (owner_phone_required).
+    sqlx::query("UPDATE staff SET phone = '01066660001' WHERE id = $1")
+        .bind(staff)
+        .execute(pool)
+        .await
+        .expect("owner phone");
     (token, common::stepup_token(staff))
 }
 
@@ -709,7 +715,8 @@ async fn owner_not_sent_while_toss_is_unreachable_fails_the_batch_and_keeps_it_f
             .expect("audit row");
     assert!(actor.is_some(), "who confirmed it");
     assert_eq!(detail["send_error"], "status 502 Bad Gateway", "{detail}");
-    let (code, body) = not_sent(&app, &id, &token, Some(&stepup)).await;
+    // The first not-sent spent the step-up, so the second needs a fresh one to reach the only-once rule.
+    let (code, body) = not_sent(&app, &id, &token, Some(&common::stepup_of(&token))).await;
     assert_eq!(code, StatusCode::CONFLICT, "only once: {body}");
 
     // Toss may still hold the send under the kept key, so the batch keeps its amount until Toss settles it.

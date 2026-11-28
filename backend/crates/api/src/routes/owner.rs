@@ -70,7 +70,7 @@ async fn claim(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin) -
     if live_staff_role(&s.db, a.id).await? != Role::StaffAdmin {
         return Err(ApiError::Forbidden);
     }
-    crate::routes::require_recent_stepup(&s, &a, &headers).await?;
+    crate::routes::require_owner_stepup(&s, &a, &headers).await?;
     let mut tx = s.db.begin().await?;
     // An owner row left inactive still holds the single-owner slot; release it so the claim can go through.
     sqlx::query("UPDATE staff SET is_owner = FALSE WHERE is_owner AND NOT active")
@@ -101,6 +101,7 @@ async fn transfer(State(s): State<AppState>, headers: HeaderMap, Admin(a): Admin
         return Err(ApiError::BadRequest("owner_transfer_self"));
     }
     owner::require_owner(&s, a, &headers).await?;
+    owner::require_owner_sms(&s.db, a.id).await?;
     let target_ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND role = 'admin' AND active AND NOT is_owner)")
         .bind(req.to)
         .fetch_one(&s.db)
@@ -259,7 +260,10 @@ async fn reset_with_code(
         .fetch_optional(&s.db)
         .await?;
     let done = match owner_id {
-        Some(id) => reset_password(&s, id, &req.code, &req.new_password).await?,
+        Some(id) => {
+            owner::require_owner_sms(&s.db, id).await?;
+            reset_password(&s, id, &req.code, &req.new_password).await?
+        }
         None => false,
     };
     if !done {

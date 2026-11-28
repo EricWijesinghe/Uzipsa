@@ -102,6 +102,8 @@ struct StepUpClaims {
     aud: String,
     /// Staff session epoch at issue: signing out everywhere ends the step-up too.
     ep: i32,
+    /// Token id. Owner-only routes burn it on use (`routes::staff_stepup::require_owner_stepup`).
+    jti: Uuid,
 }
 
 pub fn issue_stepup(secret: &[u8], staff: Uuid, epoch: i32) -> Result<String, ApiError> {
@@ -113,6 +115,7 @@ pub fn issue_stepup(secret: &[u8], staff: Uuid, epoch: i32) -> Result<String, Ap
         iss: JWT_ISS.into(),
         aud: STEPUP_AUD.into(),
         ep: epoch,
+        jti: Uuid::now_v7(),
     };
     let header = Header {
         kid: Some(key_id(secret)),
@@ -121,8 +124,8 @@ pub fn issue_stepup(secret: &[u8], staff: Uuid, epoch: i32) -> Result<String, Ap
     encode(&header, &claims, &EncodingKey::from_secret(secret)).map_err(|e| ApiError::Internal(e.to_string()))
 }
 
-/// Staff id and session epoch from a step-up token, checked against the same key set as access tokens.
-pub fn verify_stepup(keys: &[&[u8]], token: &str) -> Result<(Uuid, i32), ApiError> {
+/// Staff id, session epoch and token id from a step-up token, checked against the same key set as access tokens.
+pub fn verify_stepup(keys: &[&[u8]], token: &str) -> Result<(Uuid, i32, Uuid), ApiError> {
     let kid = decode_header(token).ok().and_then(|h| h.kid).ok_or(ApiError::Unauthorized)?;
     let key = keys.iter().find(|k| key_id(k) == kid).ok_or(ApiError::Unauthorized)?;
     let mut validation = Validation::new(Algorithm::HS256);
@@ -131,7 +134,7 @@ pub fn verify_stepup(keys: &[&[u8]], token: &str) -> Result<(Uuid, i32), ApiErro
     validation.set_audience(&[STEPUP_AUD]);
     validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
     let data = decode::<StepUpClaims>(token, &DecodingKey::from_secret(key), &validation).map_err(|_| ApiError::Unauthorized)?;
-    Ok((data.claims.sub, data.claims.ep))
+    Ok((data.claims.sub, data.claims.ep, data.claims.jti))
 }
 
 /// Public fingerprint of a signing key, carried in the token header so verifiers pick the right key during rotation.
@@ -481,7 +484,8 @@ mod tests {
     fn stepup_and_access_tokens_never_pass_as_each_other() {
         let id = Uuid::now_v7();
         let step = issue_stepup(NEW, id, 3).unwrap();
-        assert_eq!(verify_stepup(&[NEW], &step).unwrap(), (id, 3));
+        assert_eq!(verify_stepup(&[NEW], &step).unwrap().0, id);
+        assert_eq!(verify_stepup(&[NEW], &step).unwrap().1, 3);
         assert!(verify_access(&[NEW], &step).is_err(), "step-up token is not an access token");
         let access = issue_access(NEW, id, Role::StaffAdmin).unwrap();
         assert!(verify_stepup(&[NEW], &access).is_err(), "access token is not a step-up token");

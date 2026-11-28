@@ -4842,6 +4842,10 @@ class TEn extends T {
   String get err_owner_exists => 'An owner is already set';
 
   @override
+  String get err_owner_phone_required =>
+      'Add the owner\'s phone first. Owner changes are texted to it.';
+
+  @override
   String get err_owner_transfer_self =>
       'You cannot hand the owner role to yourself';
 
@@ -4888,7 +4892,7 @@ class TEn extends T {
 
   @override
   String get oaAlertPhoneNone =>
-      'Not set. Add one to get important alerts by SMS.';
+      'Not set. Without a phone, adding admins, owner transfer, owner password reset and marking payouts not sent are blocked. Add one to get important alerts by SMS.';
 
   @override
   String get oaChangePhone => 'Change number';

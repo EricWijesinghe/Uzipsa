@@ -4713,6 +4713,10 @@ class TKo extends T {
   String get err_owner_exists => '이미 소유자가 있어요';
 
   @override
+  String get err_owner_phone_required =>
+      '소유자 휴대폰 번호를 먼저 등록해 주세요. 소유자 권한 작업은 이 번호로 문자를 보내요.';
+
+  @override
   String get err_owner_transfer_self => '자기 자신에게는 소유자를 넘길 수 없어요';
 
   @override
@@ -4754,7 +4758,8 @@ class TKo extends T {
   String get oaAlertPhone => '알림 받을 휴대폰';
 
   @override
-  String get oaAlertPhoneNone => '아직 없어요. 등록하면 중요한 알림을 문자로 받아요.';
+  String get oaAlertPhoneNone =>
+      '아직 없어요. 번호가 없으면 관리자 추가, 소유자 넘기기, 비밀번호 재설정, 미발송 처리가 막혀요. 등록하면 중요한 알림을 문자로 받아요.';
 
   @override
   String get oaChangePhone => '번호 바꾸기';

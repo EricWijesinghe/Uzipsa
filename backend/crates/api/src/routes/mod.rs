@@ -42,7 +42,7 @@ mod settings;
 pub mod setup;
 pub mod site;
 mod staff_stepup;
-pub use staff_stepup::require_recent_stepup;
+pub use staff_stepup::{require_owner_stepup, require_recent_stepup};
 mod staff_sms;
 pub mod subscription_engine;
 pub(crate) mod subscriptions;

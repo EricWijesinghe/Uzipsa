@@ -198,6 +198,8 @@ async fn owner_saves_business_and_keys_secrets_come_back_masked(pool: PgPool) {
     )
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "secret is required: {b}");
+    // The refused save above spent the owner step-up, so the next save takes a fresh one.
+    let code = owner_code(&pool, &secret).await;
     let keys = json!({"client_key": "test_ck_one0001", "secret_key": "test_sk_secret9876"});
     let (st, card) = common::call_owner(&app, "PUT", "/v1/admin/setup/tosspayments", &token, Some(&code), keys).await;
     assert_eq!(st, StatusCode::OK, "{card}");

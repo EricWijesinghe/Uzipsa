@@ -47,6 +47,17 @@ async fn password_step(app: &Router, email: &str, password: &str) -> (StatusCode
     call(app, "POST", "/v1/auth/staff/login", None, Some(json!({ "email": email, "password": password }))).await
 }
 
+/// Gives an owner a sign-in phone; owner-power changes are refused without an SMS route (`owner_phone_required`).
+async fn with_phone(db: &PgPool, id: Uuid) {
+    let digits = id.as_u128() % 100_000_000;
+    sqlx::query("UPDATE staff SET phone = $2 WHERE id = $1")
+        .bind(id)
+        .bind(format!("010{digits:08}"))
+        .execute(db)
+        .await
+        .expect("owner phone");
+}
+
 /// An admin signed in with the password alone. Returns the signed-in staff member.
 async fn enrolled(db: &PgPool, app: &Router, email: &str, is_owner: bool) -> Staff {
     let id = insert_staff(db, email, "admin", is_owner).await;
@@ -151,8 +162,56 @@ async fn owner_request_needs_a_fresh_step_up(db: PgPool) {
     let code = fresh(&app, &owner).await;
     let (st, b) = owner_call(&app, PHONE_CALL.0, PHONE_CALL.1, &owner.token, Some(code.as_str()), body.clone()).await;
     assert_eq!(st, StatusCode::OK, "{b}");
+    // The token is spent by the first owner action: a second one needs a fresh password entry.
+    let (st, b) = owner_call(&app, PHONE_CALL.0, PHONE_CALL.1, &owner.token, Some(code.as_str()), body.clone()).await;
+    assert_eq!(
+        (st, b["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("stepup_required")),
+        "single use: {b}"
+    );
+    let code = fresh(&app, &owner).await;
     let (st, b) = owner_call(&app, PHONE_CALL.0, PHONE_CALL.1, &owner.token, Some(code.as_str()), body).await;
-    assert_eq!(st, StatusCode::OK, "one password entry covers a run of owner actions: {b}");
+    assert_eq!(st, StatusCode::OK, "{b}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn owner_step_up_is_burned_even_when_the_action_is_refused(db: PgPool) {
+    let app = common::app(db.clone());
+    let owner = enrolled(&db, &app, "owner-burn@test.local", true).await;
+    let code = fresh(&app, &owner).await;
+    // A bad phone number is refused by the handler, but the token is already spent.
+    let (st, _) = owner_call(
+        &app,
+        PHONE_CALL.0,
+        PHONE_CALL.1,
+        &owner.token,
+        Some(code.as_str()),
+        Some(json!({ "phone": "12" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, b) = owner_call(
+        &app,
+        PHONE_CALL.0,
+        PHONE_CALL.1,
+        &owner.token,
+        Some(code.as_str()),
+        Some(json!({ "phone": "010-1234-5678" })),
+    )
+    .await;
+    assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("stepup_required")), "{b}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn non_owner_sensitive_routes_keep_a_reusable_step_up(db: PgPool) {
+    let app = common::app(db.clone());
+    let admin = enrolled(&db, &app, "reuse-admin@test.local", false).await;
+    let code = fresh(&app, &admin).await;
+    let export = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
+    for _ in 0..2 {
+        let (st, b) = owner_call(&app, "GET", export, &admin.token, Some(code.as_str()), None).await;
+        assert_ne!(b["error"]["code"].as_str(), Some("stepup_required"), "the export is not owner-only: {b} {st}");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -241,6 +300,7 @@ async fn claim_needs_the_claimants_own_step_up(db: PgPool) {
 async fn transfer_needs_the_owner_step_up_and_an_active_admin(db: PgPool) {
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "from@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let target = enrolled(&db, &app, "to@test.local", false).await;
     let consultant = insert_staff(&db, "consultant-target@test.local", "consultant", false).await;
     let code = fresh(&app, &owner).await;
@@ -261,7 +321,8 @@ async fn transfer_needs_the_owner_step_up_and_an_active_admin(db: PgPool) {
     );
     assert!(is_owner(&db, owner.id).await, "nothing changed");
 
-    // An old console still sends the new owner's code: it is ignored.
+    // An old console still sends the new owner's code: it is ignored. The refused target spent the last step-up.
+    let code = fresh(&app, &owner).await;
     let (st, b) = owner_call(
         &app,
         "POST",
@@ -303,6 +364,7 @@ async fn alert_phone_is_validated_masked_and_told_to_the_old_number(db: PgPool) 
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 
+    let code = fresh(&app, &owner).await;
     let (st, b) = owner_call(
         &app,
         PHONE_CALL.0,
@@ -316,6 +378,7 @@ async fn alert_phone_is_validated_masked_and_told_to_the_old_number(db: PgPool) 
     assert_eq!(b["alert_phone_masked"], json!("010-****-5678"));
 
     // Second change: the number being replaced gets the SMS (dev mode only logs it, so this passes).
+    let code = fresh(&app, &owner).await;
     let (st, _) = owner_call(
         &app,
         PHONE_CALL.0,
@@ -364,6 +427,7 @@ fn reset(email: &str, code: &str, new_password: &str) -> Option<Value> {
 async fn reset_code_sets_a_new_password_once_and_ends_sessions(db: PgPool) {
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "lost@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let code = owner::issue_reset_code(&db, owner.id).await.expect("reset code");
     let ttl: f64 = sqlx::query_scalar("SELECT extract(epoch FROM expires_at - created_at)::float8 FROM owner_reset_codes WHERE staff_id = $1")
         .bind(owner.id)
@@ -415,6 +479,7 @@ async fn reset_code_sets_a_new_password_once_and_ends_sessions(db: PgPool) {
 async fn wrong_expired_or_foreign_reset_codes_all_fail_the_same_way(db: PgPool) {
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "late@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let plain = enrolled(&db, &app, "notowner@test.local", false).await;
     let code = owner::issue_reset_code(&db, owner.id).await.expect("reset code");
     sqlx::query("UPDATE owner_reset_codes SET expires_at = now() - interval '1 second' WHERE staff_id = $1")
@@ -445,6 +510,7 @@ async fn wrong_expired_or_foreign_reset_codes_all_fail_the_same_way(db: PgPool) 
 async fn repeated_wrong_reset_codes_lock_out(db: PgPool) {
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "guess@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let code = owner::issue_reset_code(&db, owner.id).await.expect("reset code");
     let mut last = StatusCode::OK;
     for _ in 0..12 {
@@ -516,6 +582,7 @@ async fn owner_cannot_be_deactivated_by_another_admin(db: PgPool) {
 async fn making_an_admin_needs_the_owner_step_up(db: PgPool) {
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "make-owner@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let plain = enrolled(&db, &app, "make-plain@test.local", false).await;
     let new_admin = json!({ "email": "new-admin@test.local", "name": "New Admin", "role": "admin", "password": "Dahae-new-admin-2026" });
     let (st, b) = call(&app, "POST", "/v1/admin/staff", Some(plain.token.as_str()), Some(new_admin.clone())).await;
@@ -618,6 +685,7 @@ async fn reactivating_an_admin_needs_the_owner_step_up(db: PgPool) {
     // AUTHZ-5: an admin the owner removed is not switched back on by another admin.
     let app = common::app(db.clone());
     let owner = enrolled(&db, &app, "revive-owner@test.local", true).await;
+    with_phone(&db, owner.id).await;
     let plain = enrolled(&db, &app, "revive-plain@test.local", false).await;
     let removed = insert_staff(&db, "revive-removed@test.local", "admin", false).await;
     let consultant = insert_staff(&db, "revive-consultant@test.local", "consultant", false).await;
@@ -677,4 +745,39 @@ async fn an_owner_without_a_phone_has_the_skipped_text_audited(db: PgPool) {
         .await
         .expect("count");
     assert_eq!(queued, 0, "no text was queued");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn owner_power_changes_need_an_sms_route_on_file(db: PgPool) {
+    let app = common::app(db.clone());
+    let owner = enrolled(&db, &app, "no-phone-owner@test.local", true).await;
+    let new_admin = json!({ "email": "gated-admin@test.local", "name": "Gated", "role": "admin", "password": "Dahae-gated-admin-2026" });
+    let code = fresh(&app, &owner).await;
+    let (st, b) = owner_call(&app, "POST", "/v1/admin/staff", &owner.token, Some(code.as_str()), Some(new_admin.clone())).await;
+    assert_eq!(
+        (st, b["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("owner_phone_required")),
+        "no phone: {b}"
+    );
+    let (st, b) = owner_call(&app, "POST", "/v1/admin/staff", &owner.token, Some(code.as_str()), Some(new_admin.clone())).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "the refused action spent the step-up too: {b}");
+
+    // A sign-in phone is an SMS route too (an alert phone is the other one).
+    with_phone(&db, owner.id).await;
+    let code = fresh(&app, &owner).await;
+    let (st, b) = owner_call(&app, "POST", "/v1/admin/staff", &owner.token, Some(code.as_str()), Some(new_admin)).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn owner_reset_is_refused_until_the_owner_has_a_phone(db: PgPool) {
+    let app = common::app(db.clone());
+    let owner = enrolled(&db, &app, "reset-no-phone@test.local", true).await;
+    let code = owner::issue_reset_code(&db, owner.id).await.expect("reset code");
+    let body = json!({ "email": "reset-no-phone@test.local", "code": code, "new_password": NEW_PASSWORD });
+    let (st, b) = call(&app, "POST", "/v1/auth/staff/owner-reset", None, Some(body.clone())).await;
+    assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("owner_phone_required")), "{b}");
+    with_phone(&db, owner.id).await;
+    let (st, b) = call(&app, "POST", "/v1/auth/staff/owner-reset", None, Some(body)).await;
+    assert_eq!(st, StatusCode::OK, "the code was not spent by the refusal: {b}");
 }

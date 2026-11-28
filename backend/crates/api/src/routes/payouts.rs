@@ -714,6 +714,7 @@ async fn find_ambiguous(s: &AppState, tx: &mut Transaction<'_, Postgres>, id: Uu
 pub async fn confirm_not_sent(AxState(s): AxState<AppState>, headers: HeaderMap, Admin(a): Admin, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
     live_admin(&s, a.id).await?;
     owner::require_owner(&s, a, &headers).await?;
+    owner::require_owner_sms(&s.db, a.id).await?;
     let mut tx = s.db.begin().await?;
     let row = lock(&mut tx, id).await?;
     if row.provider != "toss" {

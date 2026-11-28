@@ -8911,6 +8911,12 @@ abstract class T {
   /// **'이미 소유자가 있어요'**
   String get err_owner_exists;
 
+  /// No description provided for @err_owner_phone_required.
+  ///
+  /// In ko, this message translates to:
+  /// **'소유자 휴대폰 번호를 먼저 등록해 주세요. 소유자 권한 작업은 이 번호로 문자를 보내요.'**
+  String get err_owner_phone_required;
+
   /// No description provided for @err_owner_transfer_self.
   ///
   /// In ko, this message translates to:
@@ -8992,7 +8998,7 @@ abstract class T {
   /// No description provided for @oaAlertPhoneNone.
   ///
   /// In ko, this message translates to:
-  /// **'아직 없어요. 등록하면 중요한 알림을 문자로 받아요.'**
+  /// **'아직 없어요. 번호가 없으면 관리자 추가, 소유자 넘기기, 비밀번호 재설정, 미발송 처리가 막혀요. 등록하면 중요한 알림을 문자로 받아요.'**
   String get oaAlertPhoneNone;
 
   /// No description provided for @oaChangePhone.

@@ -71,16 +71,16 @@ async fn step_up(
     })))
 }
 
-/// Sensitive staff actions (exports, payouts, owner actions) need a step-up token from this caller, for
-/// the current session epoch, held by an active admin. Always on.
-pub async fn require_recent_stepup(s: &AppState, caller: &Auth, headers: &HeaderMap) -> ApiResult<()> {
+/// Checks the step-up header for `caller` and returns the token id. Valid for the current session epoch only, held
+/// by an active admin.
+async fn checked_stepup(s: &AppState, caller: &Auth, headers: &HeaderMap) -> ApiResult<uuid::Uuid> {
     let token = headers
         .get(STEP_UP_HEADER)
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .ok_or(ApiError::StepUpRequired)?;
-    let (sub, ep) = auth::verify_stepup(&s.config.jwt_keys(), token).map_err(|_| ApiError::StepUpRequired)?;
+    let (sub, ep, jti) = auth::verify_stepup(&s.config.jwt_keys(), token).map_err(|_| ApiError::StepUpRequired)?;
     if sub != caller.id {
         return Err(ApiError::StepUpRequired);
     }
@@ -88,5 +88,24 @@ pub async fn require_recent_stepup(s: &AppState, caller: &Auth, headers: &Header
         .bind(sub)
         .fetch_optional(&s.db)
         .await?;
-    if live == Some(ep) { Ok(()) } else { Err(ApiError::StepUpRequired) }
+    if live == Some(ep) { Ok(jti) } else { Err(ApiError::StepUpRequired) }
+}
+
+/// Sensitive staff actions (exports, payouts, finance) need a step-up token from this caller, for
+/// the current session epoch, held by an active admin. Always on. The token is reusable until it expires.
+pub async fn require_recent_stepup(s: &AppState, caller: &Auth, headers: &HeaderMap) -> ApiResult<()> {
+    checked_stepup(s, caller, headers).await.map(|_| ())
+}
+
+/// Owner-only routes: the same check, and the token is spent. Its id is recorded, so a second owner action needs
+/// a fresh password entry (403 `stepup_required`). Rows past the token lifetime are pruned on the way.
+pub async fn require_owner_stepup(s: &AppState, caller: &Auth, headers: &HeaderMap) -> ApiResult<()> {
+    let jti = checked_stepup(s, caller, headers).await?;
+    sqlx::query("DELETE FROM stepup_burned WHERE expires_at < now()").execute(&s.db).await?;
+    let burned = sqlx::query("INSERT INTO stepup_burned (jti, expires_at) VALUES ($1, now() + make_interval(mins => $2)) ON CONFLICT (jti) DO NOTHING")
+        .bind(jti)
+        .bind(auth::STEPUP_TTL_MIN as i32 + 1)
+        .execute(&s.db)
+        .await?;
+    if burned.rows_affected() == 1 { Ok(()) } else { Err(ApiError::StepUpRequired) }
 }

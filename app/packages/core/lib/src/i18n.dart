@@ -126,6 +126,7 @@ extension Labels on T {
     'threshold_order' => err_threshold_order,
     'read_only_setting' => err_read_only_setting,
     'owner_exists' => err_owner_exists,
+    'owner_phone_required' => err_owner_phone_required,
     'owner_transfer_self' => err_owner_transfer_self,
     'owner_target_invalid' => err_owner_target_invalid,
     'wrong_password' => err_wrong_password,

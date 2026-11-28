@@ -132,11 +132,14 @@ async fn retiring_needs_the_owner_step_up_and_an_alias(db: PgPool) {
         StatusCode::NOT_FOUND,
         "current is not an alias"
     );
+    // The refused alias spent the owner step-up (single use), so the retire needs a fresh one.
     assert_eq!(
         retire(&app, &owner, "OLD.co.kr", Some(&code)).await,
-        StatusCode::OK,
-        "the step-up still works after the refusal"
+        StatusCode::FORBIDDEN,
+        "a spent step-up is refused, even after a refused action"
     );
+    let code = common::stepup_of(&owner);
+    assert_eq!(retire(&app, &owner, "OLD.co.kr", Some(&code)).await, StatusCode::OK);
     let d = domains::load(&db).await.expect("row");
     assert!(d.aliases.is_empty());
     assert_eq!(d.retired[0].host, "old.co.kr");

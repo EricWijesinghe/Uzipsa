@@ -10,7 +10,7 @@ use crate::{
     auth::{self, Auth, Role},
     error::{ApiError, ApiResult},
     lockout,
-    routes::require_recent_stepup,
+    routes::require_owner_stepup,
     sms_outbox::{self, Message},
     state::AppState,
 };
@@ -61,7 +61,18 @@ pub async fn require_owner(s: &AppState, auth: Auth, headers: &HeaderMap) -> Api
     if auth.role != Role::StaffAdmin || !is_owner(&s.db, auth.id).await? {
         return Err(ApiError::Forbidden);
     }
-    require_recent_stepup(s, &auth, headers).await
+    require_owner_stepup(s, &auth, headers).await
+}
+
+/// Owner-power changes (make an admin, transfer, owner reset, payout not sent) need an out-of-band text route to the
+/// owner: the sign-in or alert phone. Owner SMS is the only alert that leaves the system, so without one they wait.
+pub async fn require_owner_sms(db: &PgPool, owner: Uuid) -> ApiResult<()> {
+    let has_route: bool = sqlx::query_scalar("SELECT COALESCE(NULLIF(phone, ''), NULLIF(alert_phone, '')) IS NOT NULL FROM staff WHERE id = $1 AND active")
+        .bind(owner)
+        .fetch_optional(db)
+        .await?
+        .unwrap_or(false);
+    if has_route { Ok(()) } else { Err(ApiError::Conflict("owner_phone_required")) }
 }
 
 /// Counts a failed owner action (a wrong current password) against the owner lockout.

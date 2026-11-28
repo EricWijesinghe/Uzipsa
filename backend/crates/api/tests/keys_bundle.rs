@@ -104,8 +104,12 @@ async fn bundle_opens_and_a_matching_upload_sets_the_check(db: PgPool) {
     assert_eq!(st, StatusCode::OK);
     assert!(status["verified_at"].is_string(), "{status}");
 
+    // Owner actions are single use: the same step-up cannot run a second one.
+    let (st, _) = owner_call(&app, "POST", "/v1/admin/keys/verify", &admin, Some(&code), Some(upload.clone())).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "a spent step-up is refused");
+    let code = common::stepup_of(&admin);
     let (st, _) = owner_call(&app, "POST", "/v1/admin/keys/verify", &admin, Some(&code), Some(upload)).await;
-    assert_eq!(st, StatusCode::OK, "one step-up covers a run of owner actions");
+    assert_eq!(st, StatusCode::OK, "a fresh step-up runs the next owner action");
 }
 
 /// The bundle carries the master keys, so issuing one is audited and texted to both owner phones.

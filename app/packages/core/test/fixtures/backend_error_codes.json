@@ -53,6 +53,7 @@
     "otp_invalid",
     "owner_cannot_deactivate",
     "owner_exists",
+    "owner_phone_required",
     "owner_target_invalid",
     "owner_transfer_self",
     "payment_failed",
