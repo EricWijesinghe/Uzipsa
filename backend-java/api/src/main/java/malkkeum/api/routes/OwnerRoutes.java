@@ -244,7 +244,8 @@ public class OwnerRoutes {
     }
 
     /**
-     * Burns the reset code, sets the new password, clears the account lock and ends every session, in one transaction.
+     * Burns the reset code, sets the new password, clears the account lock and the sign-in lockout and ends every session,
+     * in one transaction.
      * False when the code is not valid. The code is checked before the slow hash, so a wrong code answers as fast as an
      * unknown email.
      */
@@ -263,6 +264,11 @@ public class OwnerRoutes {
                 return false;
             }
             Sql.on(db, "UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1", staff, newHash).update();
+            // The sign-in lockout too (Lockout.keys("staff", ip, email)), or the owner still gets 429 with the new password.
+            Sql.on(db, """
+                    DELETE FROM auth_lockouts USING staff WHERE staff.id = $1
+                         AND (key = 'staff:' || lower(staff.email) OR (starts_with(key, 'staff-ip:') AND substr(key, strpos(key, '|') + 1) = lower(staff.email)))""",
+                    staff).update();
             Owner.endSessionsTx(db, staff);
             return true;
         });
