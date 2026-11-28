@@ -1115,7 +1115,7 @@ t  "keys-backup seals exactly the two keys keys-restore reads" eq "$(keys_open '
 
 # ---- install.sh tools mode (what dahae update and rollback run): only the tools are rewritten, the server stays ----
 tools_main() { # tools_main : 설치된 서버(가짜)에서 MALKKEUM_HOST_UPDATE=tools 로 main 을 돌려요. 단계는 main.log 에
-  ( DAHAE_SELFTEST=1 . "$ROOT/deploy/install.sh"; set +e; EDITIONS=$(cat "$ROOT/deploy/editions") # the baked table, as a release installer has it
+  ( DAHAE_SELFTEST=1 . "$ROOT/deploy/install.sh"; set +e; EDITIONS=$(cat "${TOOLS_TABLE:-$ROOT/deploy/editions}") # the baked table, as a release installer has it (TOOLS_TABLE: an unbaked one)
     DIR=$SB/srv BIN=$SB/srv/bin; mkdir -p "$BIN"
     log() { printf '%s\n' "$*" >> "$SB/main.log"; }
     id() { echo 0; }
@@ -1128,7 +1128,7 @@ tools_main() { # tools_main : 설치된 서버(가짜)에서 MALKKEUM_HOST_UPDAT
 mkdir -p "$SB/srv" "$SB/fakebin"; rm -f "$SB/main.log"
 printf '#!/usr/bin/env bash\necho "docker $*" >> "%s/main.log"\n' "$SB" > "$SB/fakebin/docker"; chmod +x "$SB/fakebin/docker"
 printf '#!/usr/bin/env bash\necho agent\n' > "$SB/agent-src.sh"
-printf 'DOMAIN=myshop.co.kr\nACME_EMAIL=owner@myshop.co.kr\nCHANNEL=stable\nVERSION=stable\nAPI_IMAGE=repo/api@sha256:aa\nWEB_IMAGE=repo/web@sha256:bb\nSIGNER_REPO=EricWijesinghe/Dahae\nAPI_DB_PASSWORD=%s\nDATA_KEY=%s\nJWT_SECRET=%s\n' \
+printf 'DOMAIN=uzipsa.co.kr\nACME_EMAIL=owner@uzipsa.co.kr\nCHANNEL=stable\nVERSION=stable\nAPI_IMAGE=repo/api@sha256:aa\nWEB_IMAGE=repo/web@sha256:bb\nSIGNER_REPO=EricWijesinghe/Dahae\nAPI_DB_PASSWORD=%s\nDATA_KEY=%s\nJWT_SECRET=%s\n' \
   "$(printf 'd%.0s' $(seq 48))" "$(printf 'b%.0s' $(seq 64))" "$(printf 'c%.0s' $(seq 64))" > "$SB/srv/.env"
 before=$(grep -E '^(DATA_KEY|JWT_SECRET|API_IMAGE)=' "$SB/srv/.env")
 tools_main; rc=$?
@@ -1142,6 +1142,16 @@ t  "tools mode: keys and images unchanged"          eq "$(grep -E '^(DATA_KEY|JW
 sed -i '/^API_IMAGE=/d' "$SB/srv/.env"; rm -f "$SB/main.log"; tools_main; rc=$?
 nt "tools mode on a server with no images refuses"  eq "$rc" 0
 nt "...before writing anything"                     grep -q '^dc ' "$SB/main.log"
+# the edition is offered only on its listed domains: a foreign one refuses before writing anything
+printf 'API_IMAGE=repo/api@sha256:aa\n' >> "$SB/srv/.env"; sed -i 's/^DOMAIN=.*/DOMAIN=myshop.co.kr/' "$SB/srv/.env"; rm -f "$SB/main.log"; tools_main; rc=$?
+nt "tools mode on a domain the edition is not offered on refuses" eq "$rc" 0
+nt "...before writing anything (foreign domain)"    grep -q '^dc ' "$SB/main.log"
+# an unbaked installer (empty table, the source and e2e copy) follows the server's own images and writes no EDITION
+sed -i -e 's/^DOMAIN=.*/DOMAIN=uzipsa.co.kr/' -e '/^EDITION=/d' "$SB/srv/.env"; rm -f "$SB/main.log"; TOOLS_TABLE=/dev/null tools_main; rc=$?
+t  "unbaked table without EDITION: tools mode runs"  eq "$rc:$(grep -c '^dc up' "$SB/main.log")" "0:1"
+nt "...and writes no EDITION"                       grep -q '^EDITION=' "$SB/srv/.env"
+printf 'EDITION=uzipsa\n' >> "$SB/srv/.env"; rm -f "$SB/main.log"; TOOLS_TABLE=/dev/null tools_main; rc=$?
+nt "unbaked table with EDITION set but no row refuses" eq "$rc" 0
 rm -rf "$SB/srv" "$SB/fakebin" "$SB/main.log" "$SB/agent-src.sh"
 
 # ---- AWS backup bucket from the template: checked, then written to .env for the app ----

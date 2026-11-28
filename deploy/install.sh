@@ -1793,10 +1793,16 @@ main() {
     [ "$IMAGE_VERIFY" = off ] || die "DAHAE_EDITIONS_FILE 은 서명 확인을 끈 테스트 설치(MALKKEUM_SKIP_SIGNATURE)에서만 써요."
     EDITIONS=$(cat "$DAHAE_EDITIONS_FILE") || die "판 표 파일을 읽지 못했어요: $DAHAE_EDITIONS_FILE"
   fi
-  EDITION=$(env_get EDITION); EDITION=${EDITION:-uzipsa}; EDITION_RAW="" # 판이 없으면 uzipsa 판을 따라요
-  row=$(edition_row "$EDITION") || die "이 설치 프로그램의 판 표에 '$EDITION' 이 없어요. 아무것도 바꾸지 않고 멈춰요."
-  edition_row_ok "$row" "$( [ "$IMAGE_VERIFY" != off ] || echo file)" || die "판 표의 '$EDITION' 줄이 이상해요. 아무것도 바꾸지 않고 멈춰요."
-  IMAGE_REPO=$(field "$row" 2); SIGNER_REPO=$(field "$row" 3); EDITION_RAW=$(field "$row" 4)
+  EDITION_IN_ENV=$(env_get EDITION); EDITION=${EDITION_IN_ENV:-uzipsa}; EDITION_RAW="" # 판이 없으면 uzipsa 판을 따라요
+  row=""
+  if row=$(edition_row "$EDITION"); then
+    edition_row_ok "$row" "$( [ "$IMAGE_VERIFY" != off ] || echo file)" || die "판 표의 '$EDITION' 줄이 이상해요. 아무것도 바꾸지 않고 멈춰요."
+    IMAGE_REPO=$(field "$row" 2); SIGNER_REPO=$(field "$row" 3); EDITION_RAW=$(field "$row" 4)
+  elif [ -z "$EDITION_IN_ENV" ] && ! printf '%s\n' "$EDITIONS" | grep -qvE '^(#|[[:space:]]*$)'; then
+    EDITION="" # 판 표가 비어 있는 설치 프로그램(소스·e2e): 판을 적지 않고 위의 이미지·서명 저장소를 그대로 써요 (구운 설치 프로그램은 표가 있어요)
+  else
+    die "이 설치 프로그램의 판 표에 '$EDITION' 이 없어요. 아무것도 바꾸지 않고 멈춰요."
+  fi
   case "$CHANNEL" in stable|beta) ;; *) die "채널은 stable 또는 beta 중 하나예요." ;; esac
   printf '%s' "$SIGNER_REPO" | grep -Eq '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' || die "MALKKEUM_SIGNER 는 owner/repo 형식이에요: $SIGNER_REPO"
   case "$TLS_MODE" in ""|internal) ;; *) die "MALKKEUM_TLS 는 internal 만 쓸 수 있어요." ;; esac
@@ -1808,7 +1814,7 @@ main() {
   fi
   valid_domain "$DOMAIN" || die "도메인 형식이 올바르지 않아요: $DOMAIN (예: myshop.co.kr)"
   DOMAIN=$(norm_domain "$DOMAIN")
-  edition_offered_for "$row" "$DOMAIN" || die "판 '$EDITION' 은 이 도메인($DOMAIN)에서 고를 수 없어요. 아무것도 바꾸지 않고 멈춰요."
+  if [ -n "$row" ]; then edition_offered_for "$row" "$DOMAIN" || die "판 '$EDITION' 은 이 도메인($DOMAIN)에서 고를 수 없어요. 아무것도 바꾸지 않고 멈춰요."; fi
   if [ -n "${MALKKEUM_EMAIL:-}" ] || [ "$FRESH" = 0 ]; then
     ACME_EMAIL=${MALKKEUM_EMAIL:-$(env_get ACME_EMAIL)}
   else
@@ -1845,7 +1851,7 @@ main() {
   env_set IMAGE_VERIFY "$IMAGE_VERIFY"
   if [ -n "${MALKKEUM_HEARTBEAT_URL:-}" ]; then env_set HEARTBEAT_URL "$MALKKEUM_HEARTBEAT_URL"; fi
   # 배포 저장소 주소(…/Dahae-install): dahae update 가 새 버전의 관리 도구를 여기서 받아요
-  env_set EDITION "$EDITION"
+  if [ -n "$EDITION" ]; then env_set EDITION "$EDITION"; fi
   # 배포 저장소 주소(…/Uzipsa-install): dahae update 가 새 버전의 관리 도구를 여기서 받아요
   if [ -n "$EDITION_RAW" ]; then env_set DELIVERY_RAW "$EDITION_RAW"
   elif [ -n "$RELEASE_RAW" ]; then env_set DELIVERY_RAW "${RELEASE_RAW%/*}"; fi
