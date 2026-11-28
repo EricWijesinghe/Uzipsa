@@ -57,19 +57,37 @@ final class Common {
 
     static synchronized Connection db() {
         try {
-            if (conn == null || conn.isClosed()) {
-                URI u = URI.create(System.getenv("CONTRACT_DATABASE_URL"));
-                String[] user = u.getUserInfo().split(":", 2);
-                java.util.Properties p = new java.util.Properties();
-                p.setProperty("user", user[0]);
-                if (user.length > 1) p.setProperty("password", java.net.URLDecoder.decode(user[1], StandardCharsets.UTF_8));
-                conn = DriverManager.getConnection("jdbc:postgresql://" + u.getHost() + ":" + (u.getPort() < 0 ? 5432 : u.getPort()) + u.getPath(), p);
-                conn.setAutoCommit(true);
-            }
+            if (conn == null || conn.isClosed()) conn = connect();
             return conn;
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** A new connection of its own (autocommit), e.g. to hold a row lock while the server works. The caller closes it. */
+    static Connection connect() throws SQLException {
+        URI u = URI.create(System.getenv("CONTRACT_DATABASE_URL"));
+        String[] user = u.getUserInfo().split(":", 2);
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("user", user[0]);
+        if (user.length > 1) p.setProperty("password", java.net.URLDecoder.decode(user[1], StandardCharsets.UTF_8));
+        Connection c = DriverManager.getConnection("jdbc:postgresql://" + u.getHost() + ":" + (u.getPort() < 0 ? 5432 : u.getPort()) + u.getPath(), p);
+        c.setAutoCommit(true);
+        return c;
+    }
+
+    /** Waits until some backend of this database is blocked on a lock (rust: until_lock_waiter). */
+    static void untilLockWaiter() {
+        for (int i = 0; i < 200; i++) {
+            if (count("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0) return;
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("no request reached the lock");
     }
 
     /** A fresh start for one test: the account, code, lockout, audit and outbox tables emptied; review and setup settings gone. */
@@ -224,13 +242,7 @@ final class Common {
     static String json(Object v) { return JSON.writeValueAsString(v); }
 
     private static Res send(Target t, String method, String uri, String token, String stepup, Object body, String key) {
-        List<String> h = new ArrayList<>();
-        if (key != null) h.addAll(List.of("idempotency-key", key));
-        if (token != null) h.addAll(List.of("authorization", "Bearer " + token));
-        if (stepup != null) h.addAll(List.of("x-step-up", stepup));
-        String text = body == null || body instanceof NullNode ? null : body instanceof String s ? s : json(body);
-        if (text != null) h.addAll(List.of("content-type", "application/json"));
-        Target.Response r = t.send(method, uri, text, h.toArray(String[]::new));
+        Target.Response r = raw(t, method, uri, token, stepup, body, key);
         JsonNode parsed;
         try {
             parsed = r.body().length == 0 ? NullNode.getInstance() : JSON.readTree(r.body());
@@ -238,6 +250,26 @@ final class Common {
             parsed = NullNode.getInstance();
         }
         return new Res(r.status(), parsed);
+    }
+
+    private static Target.Response raw(Target t, String method, String uri, String token, String stepup, Object body, String key) {
+        List<String> h = new ArrayList<>();
+        if (key != null) h.addAll(List.of("idempotency-key", key));
+        if (token != null) h.addAll(List.of("authorization", "Bearer " + token));
+        if (stepup != null) h.addAll(List.of("x-step-up", stepup));
+        String text = body == null || body instanceof NullNode ? null : body instanceof String s ? s : json(body);
+        if (text != null) h.addAll(List.of("content-type", "application/json"));
+        return t.send(method, uri, text, h.toArray(String[]::new));
+    }
+
+    /** common::call_keyed: {@link #call} with an Idempotency-Key header. */
+    static Res callKeyed(Target t, String method, String uri, String token, Object body, String key) {
+        return send(t, method, uri, token, token == null ? null : stepupFor(token), body, key);
+    }
+
+    /** {@link #callKeyed} with the whole response (headers and raw body). */
+    static Target.Response rawKeyed(Target t, String method, String uri, String token, Object body, String key) {
+        return raw(t, method, uri, token, token == null ? null : stepupFor(token), body, key);
     }
 
     /** common::call: a staff token goes with a fresh step-up (X-Step-Up), as after the console's password prompt. */

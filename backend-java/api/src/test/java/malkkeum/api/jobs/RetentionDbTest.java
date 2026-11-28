@@ -35,7 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * tests/privacy.rs (retention_purge_removes_expired_rows_and_unreferenced_uploads, open_booking_keeps_its_address_until_finished),
  * tests/retention_uploads.rs (photos_named_by_any_record_survive_the_orphan_purge), tests/safety.rs (entry codes purged a day
  * after completion) and tests/account_deletion.rs (apple_account_delete_for_a_busy_partner_waits_then_completes, from the
- * retention side). Fixtures are written with SQL: the booking routes are not ported yet.
+ * retention side) and tests/retention_legacy_ai.rs. Fixtures are written with SQL.
  */
 class RetentionDbTest {
     static final Map<String, String> ENV = Map.of(
@@ -62,7 +62,7 @@ class RetentionDbTest {
         Map<String, String> env = new java.util.HashMap<>(ENV);
         env.put("UPLOAD_DIR", dir.toString());
         cfg = Config.from(env::get);
-        for (String table : List.of("completion_reports", "reviews", "settlements", "bookings", "uploads", "otp_codes", "refresh_tokens",
+        for (String table : List.of("ai_usage", "chat_messages", "chat_threads", "completion_reports", "reviews", "settlements", "bookings", "uploads", "otp_codes", "refresh_tokens",
                 "social_tokens", "user_identities", "pro_profiles", "team_members", "pros", "content_items", "users", "services")) {
             db.sql("DELETE FROM " + table).update();
         }
@@ -200,5 +200,46 @@ class RetentionDbTest {
         // The retention pass runs both steps and reports success.
         Retention r = new Retention(db, cfg, deletion);
         assertNotNull(Jobs.on(malkkeum.api.core.Db.target(t.url(), cfg.db())).run(Retention.JOB, r::pass).orElse(null));
+    }
+
+    private UUID thread(UUID user) {
+        return Sql.on(db, "INSERT INTO chat_threads (audience, user_id, topic) VALUES ('customer', $1, 'support') RETURNING id", user).query(UUID.class).single();
+    }
+
+    private void message(UUID thread, int daysOld) {
+        Sql.on(db, "INSERT INTO chat_messages (thread_id, sender, kind, body, created_at) VALUES ($1, 'customer', 'text', '{}'::jsonb, now() - make_interval(days => $2))",
+                thread, daysOld).update();
+    }
+
+    private void aiCall(UUID thread, int daysOld) {
+        Sql.on(db, "INSERT INTO ai_usage (thread_id, model, outcome, created_at) VALUES ($1, 'legacy', 'answered', now() - make_interval(days => $2))", thread, daysOld)
+                .update();
+    }
+
+    private long messages(UUID thread) { return Sql.on(db, "SELECT count(*) FROM chat_messages WHERE thread_id = $1", thread).query(Long.class).single(); }
+
+    @Test
+    void legacyAiThreadsLoseTheirOldMessagesAndOnlyThose() throws Exception {
+        UUID c = user("01071000070");
+        UUID aiThread = thread(c);
+        UUID plainThread = thread(c);
+        // The AI thread: an old message (purged), a recent one (kept), and AI usage older than 180 days.
+        message(aiThread, 200);
+        message(aiThread, 10);
+        aiCall(aiThread, 200);
+        // A thread with no AI usage keeps its old message.
+        message(plainThread, 200);
+        assertEquals(1, purge().legacyAiMessages());
+        assertEquals(1, messages(aiThread), "only the recent message stays");
+        assertEquals(1, messages(plainThread), "no AI usage, no purge");
+    }
+
+    @Test
+    void recentAiUsageKeepsOldMessages() throws Exception {
+        UUID aiThread = thread(user("01071000071"));
+        message(aiThread, 200);
+        aiCall(aiThread, 10);
+        assertEquals(0, purge().legacyAiMessages());
+        assertEquals(1, messages(aiThread), "the usage is not old enough yet");
     }
 }

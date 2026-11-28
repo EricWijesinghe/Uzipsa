@@ -1,6 +1,8 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import malkkeum.api.core.Ops;
@@ -36,12 +38,12 @@ public class FinancePayroll {
 
     /** 지급명세서 for paid payouts to withheld partners, by KST payment date (layout UNVERIFIED, see Tax.WITHHOLDING_HEADERS). */
     @GetMapping("/v1/admin/finance/export/withholding")
-    public ResponseEntity<byte[]> exportWithholding(HttpServletRequest req) {
+    public void exportWithholding(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = finance.exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         finance.exportGate(req, a);
         DateRange r = FinanceRoutes.resolve(pq);
-        byte[] doc = tx.execute(s -> {
+        CsvOut.download(res, FinanceRoutes.exportName("withholding", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             List<Tax.WithholdingLine> lines = Sql.on(finance.exportDb, """
                     SELECT (p.paid_at AT TIME ZONE 'Asia/Seoul')::date, pr.name, pr.team_name, p.amount, p.tax_type
                              FROM payouts p JOIN pros pr ON pr.id = p.pro_id
@@ -51,19 +53,18 @@ public class FinancePayroll {
                     .query((rs, n) -> new Tax.WithholdingLine(rs.getObject(1, LocalDate.class), rs.getString(2), rs.getString(3),
                             Tax.payoutWithholding(rs.getString(5), new Won(rs.getLong(4))))).list();
             Ops.audit(db, "staff", a.id(), "finance.export", "withholding", FinanceRoutes.range(r.from(), r.to()));
-            return new CsvOut().rows(Tax.withholdingDocument(lines)).bytes();
-        });
-        return FinanceRoutes.csvResponse(FinanceRoutes.exportName("withholding", r.from(), r.to()), doc);
+            out.rows(Tax.withholdingDocument(lines));
+        }));
     }
 
     /** Paid payouts in the KST date range, split per payout, then summed per person by Tax.payrollDocument. */
     @GetMapping("/v1/admin/finance/export/payroll")
-    public ResponseEntity<byte[]> exportPayroll(HttpServletRequest req) {
+    public void exportPayroll(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Auth.Caller a = finance.exporter(req);
         PeriodQuery pq = PeriodQuery.parse(Query.parse(req.getQueryString()));
         finance.exportGate(req, a);
         DateRange r = FinanceRoutes.resolve(pq);
-        byte[] doc = tx.execute(s -> {
+        CsvOut.download(res, FinanceRoutes.exportName("payroll", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
             List<Tax.PayrollLine> lines = Sql.on(finance.exportDb, """
                     SELECT pr.id::text, pr.name, pr.team_name, pp.employment_type, p.amount, p.tax_type
                              FROM payouts p
@@ -75,8 +76,7 @@ public class FinancePayroll {
                     .query((rs, n) -> new Tax.PayrollLine(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             Tax.payoutWithholding(rs.getString(6), new Won(rs.getLong(5))))).list();
             Ops.audit(db, "staff", a.id(), "finance.export", "payroll", FinanceRoutes.range(r.from(), r.to()));
-            return new CsvOut().rows(Tax.payrollDocument(lines)).bytes();
-        });
-        return FinanceRoutes.csvResponse(FinanceRoutes.exportName("payroll", r.from(), r.to()), doc);
+            out.rows(Tax.payrollDocument(lines));
+        }));
     }
 }

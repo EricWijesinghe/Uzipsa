@@ -40,10 +40,12 @@ public class Retention {
     /** rust: safety.rs::CODE_RETENTION_HOURS. */
     static final int CODE_RETENTION_HOURS = 24;
     private static final long U32_MAX = 0xFFFF_FFFFL;
+    /** AI chat was removed; messages in threads that once had AI usage keep the 180-day limit the feature used. rust: retention.rs::LEGACY_AI_RETENTION_DAYS. */
+    static final int LEGACY_AI_RETENTION_DAYS = 180;
 
     /** Rows (and files) each rule removed or rewrote in one pass. */
     public record Report(long otpCodes, long refreshTokens, long uploads, long entryCodes, long analyticsEvents, long checkoutSnapshots,
-            long closedBookings) {}
+            long closedBookings, long legacyAiMessages) {}
 
     private final JdbcClient db;
     private final Config cfg;
@@ -84,6 +86,10 @@ public class Retention {
         long refresh = db.sql("DELETE FROM refresh_tokens WHERE expires_at < now() OR revoked_at < now() - interval '1 day'").update();
         Ops.prune(db);
         Sql.on(db, "DELETE FROM client_errors WHERE at < now() - make_interval(days => $1)", CLIENT_ERROR_RETENTION_DAYS).update();
+        long legacyAi = Sql.on(db, """
+                DELETE FROM chat_messages WHERE created_at < now() - make_interval(days => $1)
+                           AND thread_id IN (SELECT thread_id FROM ai_usage WHERE thread_id IS NOT NULL AND created_at < now() - make_interval(days => $1))""",
+                LEGACY_AI_RETENTION_DAYS).update();
         long codes = Sql.on(db, """
                 UPDATE bookings SET access_code_enc = NULL
                          WHERE access_code_enc IS NOT NULL AND COALESCE(completed_at, cancelled_at) < now() - make_interval(hours => $1)""",
@@ -97,7 +103,7 @@ public class Retention {
                            AND (c.draft IS NOT NULL OR c.virtual_account IS NOT NULL)""").update();
         // A deleted customer's booking that was still open at deletion loses its personal fields once it is completed or cancelled.
         long closed = pseudonymiseClosedBookings(db, null);
-        return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed);
+        return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed, legacyAi);
     }
 
     /**

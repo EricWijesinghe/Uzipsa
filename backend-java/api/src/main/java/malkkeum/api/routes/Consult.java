@@ -135,9 +135,7 @@ public class Consult {
     }
 
     /** Partner offers and staff alert once a paid booking exists. rust: booking_core.rs::after_booking_created. */
-    void afterBookingCreated(UUID id, String number) {
-        notify.notify(Recipient.STAFF, "booking.created", "새 예약", number, Json.obj("booking_id", id.toString()));
-    }
+    void afterBookingCreated(UUID id, String number) { BookingCore.afterBookingCreated(notify, id, number); }
 
     /**
      * A consultation request: status 0, no price, no payment, no seat (only a full wished slot is refused). Opens the
@@ -197,8 +195,9 @@ public class Consult {
         } else {
             throw ApiError.badRequest("invalid_slot");
         }
+        // Always: a window that already started (a kept slot whose visit has begun) cannot take a payment.
+        Schedule.checkDate(RustTime.todayKst(), slot.date());
         if (consultFirst || given) {
-            Schedule.checkDate(RustTime.todayKst(), slot.date());
             long start = SettingsRegistry.getInt(db, cfg, "visit_hour_start");
             long end = SettingsRegistry.getInt(db, cfg, "visit_hour_end");
             if (slot.hour() < start || slot.hour() > end) throw ApiError.badRequest("invalid_slot");
@@ -287,10 +286,15 @@ public class Consult {
         return cancelEach(ids, new Bookings.SystemCancel("request_expired", new TreeMap<>(), "final_price IS NULL AND visit_date < " + Util.KST_TODAY));
     }
 
-    /** Paid visits with no partner, from the day after the visit date: completed (owner setting auto_complete_visits). */
+    /**
+     * Paid visits with no partner, from the day after the visit date: completed (owner setting auto_complete_visits).
+     * Only bookings paid through a payment request (pay_due_at set) and paid in full qualify: older bookings, and a
+     * deposit-only payment, stay with staff.
+     */
     public int autoCompleteVisits() {
         if (!SettingsRegistry.getFlag(db, cfg, "auto_complete_visits")) return 0;
-        String due = "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < " + Util.KST_TODAY;
+        String due = "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < " + Util.KST_TODAY
+                + " AND (balance_paid OR paid_amount + discount >= final_price)";
         List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE " + due + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
         int done = 0;
         for (UUID id : ids) {

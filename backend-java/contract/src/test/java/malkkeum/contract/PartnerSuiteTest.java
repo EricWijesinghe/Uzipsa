@@ -413,6 +413,11 @@ class PartnerSuiteTest {
         ok(call("POST", "/v1/partner/jobs/" + B_TODAY2 + "/check-in", pro, null));
         ok(call("POST", "/v1/partner/jobs/" + B_TODAY2 + "/check-out", pro, null));
         assertEquals(1L, Common.count("SELECT count(*) FROM bookings WHERE id = $1 AND checked_in_at IS NOT NULL AND checked_out_at IS NOT NULL", B_TODAY2));
+        // rust: safety.rs::check_in_and_out_are_visit_day_only_and_visible_to_staff: staff see both stamps on the desk.
+        Res detail = call("GET", "/v1/admin/bookings/" + B_TODAY2, consultant, null);
+        ok(detail);
+        assertTrue(detail.body().path("booking").path("checked_in_at").isString() && detail.body().path("booking").path("checked_out_at").isString(),
+                detail.toString());
     }
 
     @Test

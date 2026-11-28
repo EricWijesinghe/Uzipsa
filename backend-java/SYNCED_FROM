@@ -1,16 +1,18 @@
-3629fa9bf19bcc612e8ca59c7ac6e686a132fb90
-Rust reference: G:/Uzipsa backend/ at this commit, plus the uncommitted working-tree change to
+ab44b22aa100f75d871812e889c2ef5f3c2cfa08
+Current reference: G:/Uzipsa backend/ at the commit above (master: AI removed, Toss only, V1 consult-first and its
+leftovers, no two-factor auth), clean tree; see "Phase 9a" at the end. History of the earlier phases follows.
+Phases 1-3 reference: G:/Uzipsa backend/ at 3629fa9bf19bcc612e8ca59c7ac6e686a132fb90, plus the uncommitted working-tree change to
 backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTION_DAYS, mirrored in Config) and
 routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
 Not yet ported: clean_config dropping a legacy "ai" switch (lands with PUT /v1/admin/config) and the other AI removals,
 which land with the phase that ports each module.
-Domain crate (backend-java/domain, phase 2): backend/crates/domain at this commit, plus the uncommitted working-tree change to
+Domain crate (backend-java/domain, phase 2): backend/crates/domain at 3629fa9b, plus the uncommitted working-tree change to
 domain/src/growth.rs that drops the AI reply grounding check (ungrounded_claim and its tests); the Java domain has no AI code.
 Phase 1 (security primitives): crypto.rs, auth.rs, totp.rs, owner.rs, lockout.rs, ratelimit.rs, idempotency.rs,
 realtime_ticket.rs, entropy.rs, routes/uploads.rs (signing) and the setup-code part of routes/setup.rs, all unchanged in the
-working tree at this commit; golden vectors in api/src/test/resources/vectors were generated from this commit.
+working tree at 3629fa9b; golden vectors in api/src/test/resources/vectors were generated from 3629fa9b.
 vectors/idempotency.json: idempotency_keys rows the Rust api server wrote (debug build of G:/Uzipsa, idempotency.rs and the
-router nests unchanged from this commit) for POST /v1/admin/host/jobs and POST /v1/bookings; the scopes show axum's nest
+router nests unchanged from 3629fa9b) for POST /v1/admin/host/jobs and POST /v1/bookings; the scopes show axum's nest
 prefix stripping that Replayable.nest mirrors.
 Phase 3 (read-only public surface): ported from G:/Uzipsa backend/ at 3629fa9b plus the uncommitted working tree whose
 `git diff backend` has SHA-256 f0e4679a5e7f4d507e75c9b29a62ba4b76eff6f03bae3dea75d7ff22574391dc (the AI removal; none of the
@@ -368,3 +370,47 @@ PartnerSuiteTest.entryCodeIsRevealedOnlyToTheAssignedPartnerOnTheVisitDay fails 
 ConsultFlowTest.paymentRequestSetsPriceSlotAndDeadlineAndTakesTheSeat fails only inside the whole run (green on its own
 against Java and against Rust). AdminDeskTest 7/7 against Rust alone and against Java. ExportSoakTest (CONTRACT_SOAK=1:
 200k payments, two concurrent 799-day ledger exports) green against Java at -Xmx208m, no OutOfMemoryError.
+Phase 9a (leftovers of the phase 5-7 review): reference G:/Uzipsa backend/ at ab44b22aa100f75d871812e889c2ef5f3c2cfa08
+(master), clean tree. Rust changes since the earlier references, all ported: 7b3cf861 (the two-factor removal as merged:
+none of its auth, owner, step-up, setup, keys or host-job files differ from the staged no-2FA tree the phase 4/6/7 ports
+used, except PortOne and fill_color changes already in 10332940), a7426939 (routes/consult.rs::request_slot checks the
+date of every payment request, so a quote with no slot is refused once its kept visit has started; auto_complete_visits
+completes only a visit paid in full: balance_paid or paid_amount + discount >= final_price), 18cf391c (retention.rs:
+chat messages older than 180 days in threads that had AI usage older than 180 days are purged; Report.legacyAiMessages).
+9721b1d6 (privacy policy text), 8fe5c692 / c63c8dba (release pipeline: GHCR under uzipsa, editions, EDITION keys in the
+compose file, update-path check) and ab44b22a (ARB generator) touch no server code: the Rust api reads no EDITION key,
+so neither does Java. GET /v1/receipt-options and seller-info?field=uses_portone are 404 on both servers (checked).
+Also: a 'booking' checkout with consult-first off is ported (booking_intent: prepare, quote_not_payable, slot lock,
+price, expected_total, amount_required, the frozen draft; settlement: draft -> Prepared, book() re-checks date, slot,
+capacity and price under the slot lock, insert_paid, a 'full' payment, after_booking_created); CSV exports stream rows
+to the response (CsvOut.download: no whole-document buffer; a failure before the first buffer went out is the usual
+error answer, after that the response is cut short; the export transaction commits even when the client goes away, as
+Rust's commits before it sends); an Idempotency-Key replay of an axum rejection stores axum's text where Java knows it
+(415, empty body, a body that is no JSON value, trailing characters: checked byte for byte against the Rust server),
+other 422/400 rejection texts remain the README parity exception. Tips: Rust routes/tips.rs still charges the card before
+the booking_tips INSERT with no refund when that INSERT or the commit fails (charge kept, no record); Java refunds it
+(TipsRefundAppTest). Unchanged and confirmed: send-quote "override": null is 422, the ops status page reports the api
+crate version (OpsConsoleParityTest now compares it), MoneyParityTest leaves a decodable, inactive or deleted j7a_clean.
+Ported Rust tests (admin routes and the rest): tests/quote_chat.rs (QuoteChatTest, 19 cases; the settle-from-a-stale-read
+case in CheckoutsDevAppTest), tests/cancel_refund.rs staff cancels (CancelRefundTossAppTest: refund names the staff
+member, customer and staff cancelling at once refund once, deactivated or demoted staff cannot move money, a PortOne
+payment goes to staff), tests/booking_breakdown.rs and tests/quote_desk_estimate.rs, tests/ops_alerts.rs
+dashboard_and_status_page_show_the_flow_figures (AdminDeskTest), tests/safety.rs check-in/out visible to staff
+(PartnerSuiteTest), tests/payout_flow.rs refund_waits_for_a_send_in_flight_and_refuses_without_moving_money
+(PayoutFlowDbTest), tests/consult_flow.rs (paying while staff re-send, payment refused past the deadline, a deposit-only
+visit not completed, the freed seat offered to its slot's waiter with consult-first off, the waitlist closed with two
+waiters), the booking-checkout cases of tests/points.rs, tests/payment_integrity.rs, tests/config.rs (maintenance) and
+the consult-first refusal (BookingCheckoutTest), tests/retention_legacy_ai.rs (RetentionDbTest).
+Flaky tests: ConsultFlowTest.paymentRequestSetsPriceSlotAndDeadlineAndTakesTheSeat read GET /v1/config, which each
+server caches 30 s (a suite that switched consult-first off a moment ago still showed), and compared the deadline with a
+JVM clock that trails the database by a Windows timer tick: it now polls the config and allows one second.
+IntegrationsStructuredTest's backup test waits up to 90 s for that one call (the lookup of backup.invalid can outlast the
+suite's 10 s default on a loaded host). PartnerSuiteTest's entry-code case sealed the code with a fixed key ([7u8; 32])
+while the servers ran on another DATA_KEY, so neither server could open it: PartnerWorld now seals with CONTRACT_DATA_KEY.
+Runs (Rust: debug build of ab44b22a, D:/build/java-p9a; Java: this tree, -PrustBackend=G:/Uzipsa/backend, server at
+-Xmx208m SerialGC), one database on :5434 seeded by Rust startup + `api demo load`, DEV_MODE=1, shared JWT_SECRET,
+DATA_KEY, PUBLIC_BASE_URL, UPLOAD_DIR, HOST_JOBS_DIR: domain 230 and api 694 (1 skipped) unit and DB tests green;
+RouteTableTest green on master's spec. Contract suite against Rust alone: 630 tests (223 skipped: parity cases need a
+reference), 0 failed; against Java alone (Rust stopped, so Java's own jobs ran the job cases): 630, 0 failed; against
+Java with Rust as reference (Rust restarted on the same database): 941 tests, 11 skipped (app links without ANDROID_CERT/APPLE_TEAM, the ingest budget, the soak, the admin-token case), 0 failed, ParityTest, AuthParityTest, ConsoleParityTest, OpsConsoleParityTest, MoneyParityTest and the other diffing suites without differences.
+ExportSoakTest (CONTRACT_SOAK=1: 200k payments, two concurrent 799-day ledger exports) green against the streaming Java at -Xmx208m, no OutOfMemoryError in the server log.

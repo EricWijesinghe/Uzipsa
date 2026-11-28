@@ -22,8 +22,17 @@ public final class Target {
             .version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
 
     private final String base;
+    private final Duration timeout;
 
-    private Target(String base) { this.base = base.replaceAll("/+$", ""); }
+    private Target(String base) { this(base, TIMEOUT); }
+
+    private Target(String base, Duration timeout) {
+        this.base = base.replaceAll("/+$", "");
+        this.timeout = timeout;
+    }
+
+    /** The same server with another per-request timeout (a call that waits on an outside host, e.g. a failing DNS lookup). */
+    public Target withTimeout(Duration t) { return new Target(base, t); }
 
     /** The server under test. Fails loudly when CONTRACT_BASE_URL is missing. */
     public static Target underTest() {
@@ -157,7 +166,7 @@ public final class Target {
 
     /** {@link #send(String, String, String, String...)} with the body as raw bytes (not necessarily UTF-8). */
     public Response sendBytes(String method, String path, byte[] body, String... headers) {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).timeout(TIMEOUT)
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).timeout(timeout)
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
         for (int i = 0; i + 1 < headers.length; i += 2) b.header(headers[i], headers[i + 1]);
         try {
