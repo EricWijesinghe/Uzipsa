@@ -1,0 +1,192 @@
+{
+ "_doc": "Hand-written corrections to the generated corpus (see README.md). ops.<METHOD path>: body, query, uri, rawBody, headers, identity, wrong, skipHappy, cases[], normalise[] (regexes whose groups become <n>), last/lastOrder (run after everything else because they end an identity or the data), skip (with the reason). explained.<METHOD path #case>: why Rust and Java differ there on purpose.",
+ "normalise": [],
+ "ops": {
+  "POST /v1/admin/me/sign-out-all": {
+   "last": true,
+   "lastOrder": 90
+  },
+  "POST /v1/admin/owner/transfer": {
+   "last": true,
+   "lastOrder": 95
+  },
+  "POST /v1/admin/me/password": {
+   "last": true,
+   "lastOrder": 85
+  },
+  "POST /v1/admin/staff/{id}/active": {
+   "last": true,
+   "lastOrder": 10
+  },
+  "POST /v1/admin/pros/{id}/status": {
+   "last": true,
+   "lastOrder": 20
+  },
+  "POST /v1/admin/privacy/customers/{id}/delete": {
+   "last": true,
+   "lastOrder": 30
+  },
+  "DELETE /v1/me": {
+   "last": true,
+   "lastOrder": 40
+  },
+  "DELETE /v1/partner/me": {
+   "last": true,
+   "lastOrder": 41
+  },
+  "POST /v1/auth/logout-all": {
+   "last": true,
+   "lastOrder": 50
+  },
+  "POST /v1/admin/demo/clear": {
+   "last": true,
+   "lastOrder": 70
+  },
+  "POST /v1/admin/demo/load": {
+   "last": true,
+   "lastOrder": 71
+  },
+  "POST /v1/auth/otp": {
+   "normalise": [
+    "\"dev_code\":\"(\\d{6})\""
+   ],
+   "_why": "the dev-mode OTP is drawn at random by each server (the shape is still compared)"
+  },
+  "GET /v1/me/referral": {
+   "normalise": [
+    "\"code\":\"([A-Z0-9]+)\""
+   ],
+   "_why": "the referral code is drawn at random on first read"
+  },
+  "POST /v1/realtime/ticket": {
+   "normalise": [
+    "\"ticket\":\"([0-9a-f]+)\""
+   ],
+   "_why": "a random one-time socket ticket"
+  },
+  "POST /v1/admin/keys/bundle": {
+   "normalise": [
+    "\"bundle\":\"([^\"]+)\"",
+    "\"passphrase\":\"([A-Z0-9-]+)\""
+   ],
+   "_why": "MKK1 sealed under a random passphrase, salt and nonce"
+  },
+  "GET /v1/admin/ops/status": {
+   "normalise": [
+    "\"(?:pool_idle|pool_open|sessions|free_bytes|total_bytes|latency_ms|size_bytes|uptime_secs|uptime_seconds|rss_bytes|heap_bytes)\":(\\d+)"
+   ],
+   "_why": "process and host readings (pool, disk, uptime) of two different processes"
+  },
+  "GET /metrics": {
+   "normalise": [
+    "(?m)^[a-z_]+(?:\\{[^}\n]*\\})? ([-0-9.e+]+|NaN)$"
+   ],
+   "_why": "per-process counters and gauges; names and labels are still compared"
+  },
+  "POST /v1/quote/estimate": {
+   "body": {
+    "cleaning_type": "standard",
+    "luggage": "empty",
+    "building": "apartment",
+    "layout": "two_rooms",
+    "duplex": false,
+    "bathrooms": 2,
+    "balconies": 1,
+    "elevator": false,
+    "floor_3_or_higher": true,
+    "service_code": "move_in"
+   }
+  },
+  "GET /internal/tls-ask": {
+   "query": {
+    "domain": "old.example.com"
+   }
+  },
+  "POST /v1/me/addresses": {
+   "body": {
+    "kind": "home",
+    "label": "집",
+    "road_address": "서울특별시 강남구 테헤란로 1",
+    "detail": "101호",
+    "district_code": "11680",
+    "size_pyeong": 25
+   }
+  },
+  "PUT /v1/me/addresses/{id}": {
+   "body": {
+    "kind": "home",
+    "label": "집",
+    "road_address": "서울특별시 강남구 테헤란로 1",
+    "detail": "101호",
+    "district_code": "11680",
+    "size_pyeong": 25
+   }
+  },
+  "PUT /v1/me/consents": {
+   "body": {
+    "consents": [
+     {
+      "kind": "marketing",
+      "granted": true,
+      "version": "2026-11-17"
+     }
+    ]
+   }
+  },
+  "POST /v1/admin/coupons": {
+   "body": {
+    "name": "Replay",
+    "amount": 5000,
+    "all_customers": true
+   }
+  },
+  "POST /v1/client-errors": {
+   "body": {
+    "app": "web",
+    "version": "1.0.0",
+    "message": "replay error"
+   }
+  },
+  "POST /v1/events": {
+   "body": {
+    "events": [
+     {
+      "name": "app_open",
+      "screen": "home",
+      "platform": "web"
+     }
+    ]
+   }
+  },
+  "POST /v1/admin/renewals": {
+   "body": {
+    "kind": "domain",
+    "name": "replay.example.com",
+    "due_on": "{{date:+30}}"
+   }
+  },
+  "PUT /v1/admin/renewals/{id}": {
+   "body": {
+    "kind": "domain",
+    "name": "replay.example.com",
+    "due_on": "{{date:+30}}"
+   }
+  },
+  "POST /v1/admin/staff": {
+   "body": {
+    "email": "new@replay.local",
+    "name": "Replay New",
+    "role": "consultant",
+    "password": "Replay-Staff-Passw0rd!"
+   }
+  },
+  "PUT /v1/admin/ops/alerts": {
+   "body": {
+    "quiet_start": 22,
+    "quiet_end": 7,
+    "rules": {}
+   }
+  }
+ },
+ "explained": {}
+}

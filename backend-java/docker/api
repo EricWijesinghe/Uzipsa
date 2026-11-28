@@ -1,0 +1,26 @@
+#!/bin/sh
+# /usr/local/bin/api in the Java image: the same name, subcommands and exit codes as the Rust binary.
+# --ready / --health probe 127.0.0.1:<port of BIND_ADDR> with bash /dev/tcp, so the 15 s healthcheck never starts a JVM.
+# Everything else execs the JVM, so it receives SIGTERM from the container runtime directly.
+set -eu
+
+case "${1:-}" in
+  --ready | --health)
+    path="/${1#--}"
+    port="${BIND_ADDR:-8080}"
+    port="${port##*:}"
+    # shellcheck disable=SC2016 # expanded by the inner bash
+    if timeout 3 bash -c '
+        exec 3<>"/dev/tcp/127.0.0.1/$1" || exit 1
+        printf "GET %s HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n" "$2" >&3
+        IFS= read -r status <&3 || exit 1
+        case "$status" in "HTTP/1."?" 2"*) exit 0 ;; *) exit 1 ;; esac
+      ' _ "$port" "$path" 2>/dev/null; then
+      exit 0
+    fi
+    exit 1
+    ;;
+esac
+
+# Read-only root FS: temp files and Tomcat's work dir live under TMPDIR (tmpfs /tmp, or /backups for backup runs).
+exec /opt/java/bin/java ${JVM_OPTS:-} -Djava.io.tmpdir="${TMPDIR:-/tmp}" -jar /opt/api/api.jar "$@"

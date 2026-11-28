@@ -1,0 +1,221 @@
+# Contract suite skip list (generated from the JUnit results of the runs recorded in SYNCED_FROM)
+#
+# One server under test (CONTRACT_BASE_URL only, same environment for Rust and for Java): the cases below skip on both,
+# identically (215 cases: the parity suites need CONTRACT_REFERENCE_URL, plus the soak, replay and stop/drain cases).
+# With Rust as reference (CONTRACT_REFERENCE_URL set) only the cases marked [par] still skip.
+
+      AuthParityTest.errorAnswersMatch()
+      AuthParityTest.keysAnswersMatch()
+      AuthParityTest.successShapesMatch()
+      BookingParityTest.readsOfTheSameRowsMatch()
+      BookingParityTest.refusalsMatch()
+      ChatParityTest.readsAndErrorAnswersMatch()
+      ChatParityTest.writeAnswersMatch()
+[par] ConsoleMiscContractTest.analyticsIngestRefusesRequestsPastItsPerIpBudget()
+      ConsoleParityTest.adminDeskMatches()
+      ConsoleParityTest.errorsMatch()
+      ConsoleParityTest.readsMatch()
+      ConsoleParityTest.repeatableWritesMatch()
+      CrossServerAuthTest.[1] underTestIssues = true
+      CrossServerAuthTest.[2] underTestIssues = false
+      CrossServerRealtimeTest.eventsSentOnTheReferenceReachSocketsOnTheServerUnderTest()
+      CrossServerRealtimeTest.eventsSentOnTheServerUnderTestReachSocketsOnTheReference()
+      CrossServerRealtimeTest.largeEventsTravelThroughStoredPayloadsBothWays()
+[par] ExportSoakTest.twoConcurrentLongExportsAnswerWithEveryRow()
+      OpsConsoleParityTest.consoleRoutesAnswerAlike()
+      OpsConsoleParityTest.opsStatusAnswersAlike()
+      ParityTest.[100] c = POST /v1/quote/estimate
+      ParityTest.[101] c = POST /v1/quote/estimate
+      ParityTest.[102] c = POST /v1/quote/estimate
+      ParityTest.[103] c = POST /v1/quote/estimate
+      ParityTest.[104] c = POST /v1/quote/estimate
+      ParityTest.[105] c = POST /v1/quote/estimate
+      ParityTest.[106] c = POST /v1/quote/estimate
+      ParityTest.[107] c = POST /v1/quote/estimate
+      ParityTest.[108] c = POST /v1/quote/estimate
+      ParityTest.[109] c = POST /v1/quote/estimate
+      ParityTest.[10] c = GET /v1/slots
+      ParityTest.[10] c = OPTIONS /v1/config
+      ParityTest.[110] c = POST /v1/quote/estimate
+      ParityTest.[111] c = POST /v1/quote/estimate
+      ParityTest.[112] c = POST /v1/quote/estimate
+      ParityTest.[113] c = POST /v1/quote/estimate
+      ParityTest.[114] c = POST /v1/quote/estimate
+      ParityTest.[115] c = POST /v1/quote/estimate
+      ParityTest.[116] c = POST /v1/quote/estimate
+      ParityTest.[117] c = POST /v1/quote/estimate
+      ParityTest.[118] c = POST /v1/quote/estimate
+      ParityTest.[119] c = POST /v1/quote/estimate
+      ParityTest.[11] c = GET /v1/slots?date=x
+      ParityTest.[11] c = OPTIONS /no/such/path
+      ParityTest.[120] c = POST /v1/quote/estimate
+      ParityTest.[121] c = POST /v1/quote/estimate
+      ParityTest.[122] c = POST /v1/quote/estimate
+      ParityTest.[123] c = POST /v1/quote/estimate
+      ParityTest.[124] c = POST /v1/quote/estimate
+      ParityTest.[125] c = POST /v1/quote/estimate
+      ParityTest.[126] c = POST /v1/quote/estimate
+      ParityTest.[127] c = POST /v1/quote/estimate
+      ParityTest.[128] c = POST /v1/quote/estimate
+      ParityTest.[129] c = POST /v1/quote/estimate
+      ParityTest.[12] c = GET /nope
+      ParityTest.[12] c = GET /v1/slots?date=2026-1-5
+      ParityTest.[130] c = POST /v1/quote/estimate
+      ParityTest.[131] c = POST /v1/quote/estimate
+      ParityTest.[132] c = POST /v1/quote/estimate
+      ParityTest.[133] c = POST /v1/quote/estimate
+      ParityTest.[134] c = POST /v1/quote/estimate
+      ParityTest.[135] c = POST /v1/quote/estimate
+      ParityTest.[136] c = POST /v1/quote/estimate
+      ParityTest.[137] c = POST /v1/quote/estimate
+      ParityTest.[138] c = POST /v1/quote/estimate
+      ParityTest.[139] c = POST /v1/quote/estimate
+      ParityTest.[13] c = GET /v1/slots?date=2026-12-01&amp;quote=1
+      ParityTest.[13] c = HEAD /nope
+      ParityTest.[140] c = POST /v1/quote/estimate
+      ParityTest.[141] c = POST /v1/quote/estimate
+      ParityTest.[142] c = POST /v1/quote/estimate
+      ParityTest.[143] c = POST /v1/quote/estimate
+      ParityTest.[144] c = POST /v1/quote/estimate
+      ParityTest.[145] c = POST /v1/quote/estimate
+      ParityTest.[146] c = POST /v1/quote/estimate
+      ParityTest.[147] c = POST /v1/quote/estimate
+      ParityTest.[148] c = POST /v1/quote/estimate
+      ParityTest.[149] c = GET /v1/brand
+      ParityTest.[14] c = GET /v1
+      ParityTest.[14] c = GET /v1/slots?date=2026-12-01&amp;date=2026-12-01
+      ParityTest.[150] c = HEAD /v1/brand
+      ParityTest.[151] c = GET /v1/content?kind=notice
+      ParityTest.[152] c = GET /v1/brand
+      ParityTest.[153] c = GET /v1/brand
+      ParityTest.[154] c = OPTIONS /v1/brand
+      ParityTest.[155] c = POST /v1/quote/estimate
+      ParityTest.[156] c = POST /v1/quote/estimate
+      ParityTest.[15] c = GET /no/such/path
+      ParityTest.[15] c = GET /v1/content?kind=notice
+      ParityTest.[16] c = GET /health?x=1
+      ParityTest.[16] c = GET /v1/content?kind=banner
+      ParityTest.[17] c = GET /v1/content?kind=faq
+      ParityTest.[17] c = TRACE /health
+      ParityTest.[18] c = GET /v1%2Fconfig
+      ParityTest.[18] c = GET /v1/content?kind=legal
+      ParityTest.[19] c = GET /health;jsessionid=1
+      ParityTest.[19] c = GET /v1/content
+      ParityTest.[1] c = GET /health
+      ParityTest.[1] c = GET /v1/setup
+      ParityTest.[20] c = GET /v1/config;x=1
+      ParityTest.[20] c = GET /v1/feed
+      ParityTest.[21] c = GET /v1/%63onfig
+      ParityTest.[21] c = GET /v1/feed?district=11680&amp;draft=move_in
+      ParityTest.[22] c = GET /v1/feed?district=bad!&amp;draft=%20studio%20
+      ParityTest.[22] c = POST /v1/%63onfig
+      ParityTest.[23] c = GET /v1/public/proof
+      ParityTest.[23] c = TRACE /v1/%63onfig
+      ParityTest.[24] c = GET /v1/public/offers
+      ParityTest.[24] c = OPTIONS /v1/%63onfig
+      ParityTest.[25] c = GET /%68ealth
+      ParityTest.[25] c = GET /v1/public/reviews
+      ParityTest.[26] c = GET /v1/public/reviews?limit=2
+      ParityTest.[26] c = POST /%68ealth
+      ParityTest.[27] c = GET /v1/%63hat/threads
+      ParityTest.[27] c = GET /v1/public/reviews?limit=0
+      ParityTest.[28] c = GET /v1/public/reviews?limit=x
+      ParityTest.[28] c = POST /v1/booking%73
+      ParityTest.[29] c = GET /health
+      ParityTest.[29] c = GET /v1/public/reviews?cursor=bad
+      ParityTest.[2] c = GET /v1/brand
+      ParityTest.[2] c = HEAD /health
+      ParityTest.[30] c = GET /v1/public/seller-info
+      ParityTest.[31] c = GET /v1/policy/cancellation
+      ParityTest.[32] c = GET /v1/policy/subscription
+      ParityTest.[33] c = GET /v1/features
+      ParityTest.[34] c = GET /v1/service-groups
+      ParityTest.[35] c = GET /v1/payments/methods
+      ParityTest.[36] c = GET /v1/payments/methods?gateways=tosspayments
+      ParityTest.[37] c = GET /v1/payments/methods?gateways=portone,%20tosspayments
+      ParityTest.[38] c = GET /v1/receipt-options
+      ParityTest.[39] c = GET /c/move_in/11680
+      ParityTest.[3] c = GET /ready
+      ParityTest.[3] c = GET /v1/brand/manifest/site
+      ParityTest.[40] c = GET /c/move_in/11680/og.svg
+      ParityTest.[41] c = GET /c/nope/11680
+      ParityTest.[42] c = GET /c/move_in/99999
+      ParityTest.[43] c = GET /c/aircon/11110
+      ParityTest.[44] c = GET /sitemap.xml
+      ParityTest.[45] c = GET /robots.txt
+      ParityTest.[46] c = GET /notices.xml
+      ParityTest.[47] c = GET /googlegTok_1.html
+      ParityTest.[48] c = GET /navernTok-2.html
+      ParityTest.[49] c = GET /googlex.html
+      ParityTest.[4] c = GET /v1/brand/manifest/customer
+      ParityTest.[4] c = GET /v1/config
+      ParityTest.[50] c = GET /x.txt
+      ParityTest.[51] c = GET /.well-known/assetlinks.json
+      ParityTest.[52] c = GET /.well-known/apple-app-site-association
+      ParityTest.[53] c = GET /internal/tls-ask?domain=old.example.com
+      ParityTest.[54] c = GET /internal/tls-ask?domain=WWW.old.example.com.
+      ParityTest.[55] c = GET /internal/tls-ask?domain=shop.example.com
+      ParityTest.[56] c = GET /internal/tls-ask?domain=www.next.example.com
+      ParityTest.[57] c = GET /internal/tls-ask
+      ParityTest.[58] c = GET /v1/openapi.json
+      ParityTest.[59] c = GET /v1/public/seller-info?field=legal_name
+      ParityTest.[5] c = GET /v1/brand/manifest/console
+      ParityTest.[5] c = GET /v1/definitely-not-a-route
+      ParityTest.[60] c = GET /v1/public/seller-info?field=ceo
+      ParityTest.[61] c = GET /v1/public/seller-info?field=registration_no
+      ParityTest.[62] c = GET /v1/public/seller-info?field=mail_order_no
+      ParityTest.[63] c = GET /v1/public/seller-info?field=address
+      ParityTest.[64] c = GET /v1/public/seller-info?field=privacy_officer
+      ParityTest.[65] c = GET /v1/public/seller-info?field=hosting_provider
+      ParityTest.[66] c = GET /v1/public/seller-info?field=support_phone
+      ParityTest.[67] c = GET /v1/public/seller-info?field=support_email
+      ParityTest.[68] c = GET /v1/public/seller-info?field=bizcheck
+      ParityTest.[69] c = GET /v1/public/seller-info?field=name
+      ParityTest.[6] c = GET /health/
+      ParityTest.[6] c = GET /v1/brand/manifest/partner
+      ParityTest.[70] c = GET /v1/public/seller-info?field=name_en
+      ParityTest.[71] c = GET /v1/public/seller-info?field=short_name
+      ParityTest.[72] c = GET /v1/public/seller-info?field=base_url
+      ParityTest.[73] c = GET /v1/public/seller-info?field=primary_color
+      ParityTest.[74] c = GET /v1/public/seller-info?field=logo_img
+      ParityTest.[75] c = GET /v1/public/seller-info?field=favicon
+      ParityTest.[76] c = GET /v1/public/seller-info?field=apple_icon
+      ParityTest.[77] c = GET /v1/public/seller-info?field=og_image
+      ParityTest.[78] c = GET /v1/public/seller-info?field=ld_json
+      ParityTest.[79] c = GET /v1/public/seller-info?field=cancel_policy
+      ParityTest.[7] c = GET /v1/services
+      ParityTest.[7] c = POST /health
+      ParityTest.[80] c = GET /v1/public/seller-info?field=upload_orphan_days
+      ParityTest.[81] c = GET /v1/public/seller-info?field=uses_portone
+      ParityTest.[82] c = GET /v1/public/seller-info?field=uses_toss
+      ParityTest.[83] c = GET /v1/public/seller-info?field=uses_solapi
+      ParityTest.[84] c = GET /v1/public/seller-info?field=uses_fcm
+      ParityTest.[85] c = GET /v1/public/seller-info?field=uses_backup
+      ParityTest.[86] c = GET /v1/public/seller-info?field=uses_juso
+      ParityTest.[87] c = GET /v1/public/seller-info?field=legal_terms
+      ParityTest.[88] c = GET /v1/public/seller-info?field=legal_privacy
+      ParityTest.[89] c = GET /v1/public/seller-info?field=legal_location
+      ParityTest.[8] c = DELETE /v1/config
+      ParityTest.[8] c = GET /v1/slots?date=2026-12-01
+      ParityTest.[90] c = GET /v1/public/seller-info?field=tagline
+      ParityTest.[91] c = GET /v1/public/seller-info?field=tagline_en
+      ParityTest.[92] c = GET /v1/public/seller-info?field=privacy_email
+      ParityTest.[93] c = GET /v1/public/seller-info?field=verify_meta
+      ParityTest.[94] c = GET /v1/public/seller-info?field=password
+      ParityTest.[95] c = HEAD /v1/brand
+      ParityTest.[96] c = GET /v1/openapi.json
+      ParityTest.[97] c = POST /v1/quote/estimate
+      ParityTest.[98] c = POST /v1/quote/estimate
+      ParityTest.[99] c = POST /v1/quote/estimate
+      ParityTest.[9] c = GET /v1/slots?date=2026-12-01&amp;quote=true
+      ParityTest.[9] c = PUT /ready
+[par] ParityTest.reviewCursorsPageAlike()
+      PartnerParityTest.partnerMemberGrowthAndTipRoutesMatchTheReference()
+      PayoutParityTest.readsAndExportsAnswerByteForByteAlike()
+      PayoutParityTest.refusalsAnswerAlike()
+[par] ReplayTest.everyOperationAnswersAsRustDoes()
+[par] StopDrainTest.sigtermDrainsAsRustDoes()
+      SubscriptionParityTest.adminAndPartnerSubscriptionRoutesMatch()
+      SubscriptionParityTest.cardPointsAndRenewalRoutesMatch()
+      SubscriptionParityTest.createMatchesOnSuccessAndEveryRefusal()
+      SubscriptionParityTest.customerSubscriptionRoutesMatch()

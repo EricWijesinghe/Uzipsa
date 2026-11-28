@@ -1,0 +1,222 @@
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+
+import { useFill } from './fill';
+import { Txt } from './text';
+import { light, MIN_TOUCH, radii, space } from './tokens';
+
+/** The one filled button of a screen: bright fill, bold label in a colour that reads on it. */
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled = false,
+  busy = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}) {
+  const off = disabled || busy;
+  const { fill, label: fillLabel } = useFill();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.primary,
+        { backgroundColor: fill },
+        off ? s.primaryOff : null,
+        pressed ? s.pressed : null,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={fillLabel} />
+      ) : (
+        <Txt variant="titleSmall" weight="700" color={off ? light.inkMuted : fillLabel}>
+          {label}
+        </Txt>
+      )}
+    </Pressable>
+  );
+}
+
+/** Quiet text button (cancel, resend, links). */
+export function TextButton({
+  label,
+  onPress,
+  disabled = false,
+  color = light.brand,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  color?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={s.textButton}
+    >
+      <Txt variant="label" color={disabled ? light.inkMuted : color}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+/** Row of a list: optional icon, bold first line, muted second line, chevron when it opens something. */
+export function ListRow({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  onPress,
+  selected = false,
+}: {
+  title: string;
+  subtitle?: string;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  onPress?: () => void;
+  selected?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={onPress ? { selected } : undefined}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [s.row, selected || pressed ? s.rowOn : null]}
+    >
+      {leading}
+      <View style={s.rowText}>
+        <Txt variant="body">{title}</Txt>
+        {subtitle ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {subtitle}
+          </Txt>
+        ) : null}
+      </View>
+      {trailing ?? (onPress ? <Chevron /> : null)}
+    </Pressable>
+  );
+}
+
+export const Chevron = () => (
+  <Txt variant="title" color={light.inkMuted} accessible={false}>
+    ›
+  </Txt>
+);
+
+/** Filled input on the light grey surface. */
+export function Field(props: TextInputProps) {
+  return (
+    <TextInput
+      placeholderTextColor={light.inkMuted}
+      maxFontSizeMultiplier={2}
+      {...props}
+      style={[s.field, props.style]}
+    />
+  );
+}
+
+/** Checkbox row with a trailing 필수 / 선택 tag. Screen readers hear the tag with the label, and the note as a hint. */
+export function CheckRow({
+  label,
+  note,
+  tag,
+  checked,
+  onChange,
+}: {
+  label: string;
+  note?: string;
+  tag?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const { fill, label: fillLabel } = useFill();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={tag ? `${label}, ${tag}` : label}
+      accessibilityHint={note}
+      onPress={() => onChange(!checked)}
+      style={s.check}
+    >
+      <View style={[s.box, checked ? { backgroundColor: fill, borderColor: fill } : null]}>
+        {checked ? (
+          <Txt variant="label" color={fillLabel}>
+            ✓
+          </Txt>
+        ) : null}
+      </View>
+      <View style={s.rowText}>
+        <Txt variant="body">{label}</Txt>
+        {note ? (
+          <Txt variant="small" color={light.inkSoft}>
+            {note}
+          </Txt>
+        ) : null}
+      </View>
+      {tag ? (
+        <Txt variant="small" color={light.inkMuted}>
+          {tag}
+        </Txt>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export const Hairline = () => <View style={s.hairline} />;
+
+const s = StyleSheet.create({
+  primary: {
+    minHeight: 52,
+    borderRadius: radii.input,
+    backgroundColor: light.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xl,
+  },
+  primaryOff: { backgroundColor: light.surfaceHigh },
+  pressed: { opacity: 0.85 },
+  textButton: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: space.sm },
+  row: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+  },
+  rowOn: { backgroundColor: light.surfaceHigh },
+  rowText: { flex: 1, gap: 2 },
+  field: {
+    minHeight: 56,
+    borderRadius: radii.input,
+    backgroundColor: light.surfaceHigh,
+    paddingHorizontal: space.lg,
+    fontSize: 16,
+    color: light.ink,
+  },
+  check: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH, paddingVertical: space.sm },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: light.inkSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: light.line },
+});

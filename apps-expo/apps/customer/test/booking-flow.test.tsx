@@ -1,0 +1,237 @@
+import { describe, expect, it } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Text } from 'react-native';
+
+import AddressPick from '../app/book/address';
+import Done from '../app/book/done';
+import Prep from '../app/book/prep';
+import Schedule from '../app/book/schedule';
+import MoveChooser from '../app/move';
+import QuoteFlow from '../app/quote/[code]';
+import RequestStatus from '../app/request/[id]';
+import ServiceScreen from '../app/service/[code]';
+import SignIn from '../app/sign-in';
+import { firstWishDay } from '../src/flow';
+import { booking, callsTo, json, setup, type Server } from './harness';
+
+const SERVICES = [
+  { code: 'kitchen', pricing: { type: 'fixed', price: 45000, minutes: 120 } },
+  { code: 'studio', pricing: { type: 'fixed', price: 59000, minutes: 180 }, needs_preparation: true, max_pyeong: 10 },
+  { code: 'move_in', pricing: { type: 'quote' } },
+];
+const ADDRESS = {
+  id: 'a1',
+  kind: 'home',
+  label: '우리집',
+  road_address: '서울 마포구 월드컵북로 400',
+  detail: '101호',
+  district_code: '11440',
+  size_pyeong: 8,
+};
+const BIG = { ...ADDRESS, id: 'a2', label: '사무실', size_pyeong: 30 };
+
+const ROUTES = {
+  index: () => <Text>HOME</Text>,
+  'service/[code]': ServiceScreen,
+  'book/address': AddressPick,
+  'book/schedule': Schedule,
+  'book/prep': Prep,
+  'book/done': Done,
+  'request/[id]': RequestStatus,
+  move: MoveChooser,
+  'quote/[code]': QuoteFlow,
+  'sign-in': SignIn,
+};
+
+function server(
+  opts: { addresses?: unknown[]; consult?: { status: number; body: unknown }; name?: string | null } = {},
+) {
+  const created = booking({ id: 'b9', visit_date: firstWishDay(), start_hour: 9 });
+  const route: Server = (call) => {
+    switch (`${call.method} ${call.path}`) {
+      case 'GET /v1/services':
+        return { body: SERVICES };
+      case 'GET /v1/me/addresses':
+        return { body: opts.addresses ?? [ADDRESS, BIG] };
+      case 'GET /v1/me':
+        return { body: { name: opts.name === undefined ? '김고객' : opts.name, phone: '01012345678', created_at: '' } };
+      case 'GET /v1/slots':
+        return {
+          body: [
+            { start_hour: 9, available: true },
+            { start_hour: 13, available: false },
+            { start_hour: 14, available: true, seats_left: 1 },
+          ],
+        };
+      case 'POST /v1/quote/estimate':
+        return { body: { total: 350000 } };
+      case 'POST /v1/bookings':
+        return opts.consult ?? { body: created };
+      case 'GET /v1/bookings/b9':
+        return { body: created };
+      default:
+        return undefined;
+    }
+  };
+  return route;
+}
+
+const lastButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
+
+describe('consultation request', () => {
+  it('goes service → address → wished day and hour → ask → done, without payment', async () => {
+    const { calls } = await setup(ROUTES, server(), '/service/kitchen');
+    await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
+
+    expect(await screen.findByText('예약할 주소를 선택해 주세요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
+    await fireEvent.press(screen.getByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+
+    expect(await screen.findByText('희망 날짜/시간을 선택해 주세요.')).toBeTruthy();
+    expect(screen.getByText(/희망 일정이에요/)).toBeTruthy();
+    expect(await screen.findByText('마감')).toBeTruthy();
+    expect(screen.getByText('1자리 남음')).toBeTruthy();
+    expect(lastButton('다음').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByText('오전 9시'));
+    await fireEvent.press(lastButton('다음'));
+
+    expect(await screen.findByText('상담을 신청할까요?')).toBeTruthy();
+    expect(screen.getByText(/결제는 그 다음에 진행돼요/)).toBeTruthy();
+    await fireEvent.press(lastButton('상담 신청'));
+
+    expect(await screen.findByText('상담 요청이 접수됐어요')).toBeTruthy();
+    const post = callsTo(calls, 'POST', '/v1/bookings')[0];
+    expect(post?.body).toEqual({
+      service_code: 'kitchen',
+      unit_index: null,
+      address_id: 'a1',
+      visit_date: firstWishDay(),
+      start_hour: 9,
+      coupon_id: null,
+      consult: true,
+    });
+    expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(callsTo(calls, 'GET', '/v1/slots')[0]?.query).toContain('quote=false');
+    expect(await screen.findByText('서울 마포구 월드컵북로 400 101호')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '예약 보기' }));
+    expect(await screen.findByText('상담팀이 견적을 준비하고 있어요')).toBeTruthy();
+  });
+
+  it('skips the address step for one fitting home, shows the tools, and reports a refused request', async () => {
+    await setup(
+      ROUTES,
+      server({
+        addresses: [ADDRESS],
+        consult: { status: 409, body: { error: { code: 'too_many_open_requests' } } },
+      }),
+      '/service/studio',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
+    await fireEvent.press(await screen.findByText('오전 9시'));
+    await fireEvent.press(lastButton('다음'));
+    expect(await screen.findByText('청소기')).toBeTruthy();
+    expect(await screen.findByText(/김고객님/)).toBeTruthy();
+    await fireEvent.press(lastButton('다음'));
+    await fireEvent.press(lastButton('상담 신청'));
+    expect(await screen.findByText(/진행 중인 요청이 너무 많아요/)).toBeTruthy();
+  });
+
+  it('keeps a home over the size limit out of a studio request', async () => {
+    await setup(ROUTES, server(), '/service/studio');
+    await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
+    expect(await screen.findByText('상담으로 안내해 드릴게요.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('사무실 · 30평'));
+    expect(await screen.findByText('원룸 청소는 10평 이하만 가능해요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
+  });
+
+  it('asks a nameless account for its name before sending', async () => {
+    const { calls } = await setup(ROUTES, server({ addresses: [ADDRESS], name: null }), '/service/kitchen');
+    await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
+    await fireEvent.press(await screen.findByText('오전 9시'));
+    await fireEvent.press(lastButton('다음'));
+    await fireEvent.press(lastButton('상담 신청'));
+    expect(await screen.findByLabelText('이름')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/bookings')).toHaveLength(0);
+  });
+});
+
+describe('quote questions', () => {
+  it('asks the home, the questions with a live estimate, then requests with the answers', async () => {
+    const { calls } = await setup(ROUTES, server({ addresses: [ADDRESS] }), '/move?service=move_in');
+    expect(await screen.findByText('집 크기는 어떻게 되나요?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('아파트'));
+
+    expect(await screen.findByText('어떤 청소가 필요하세요?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
+    await fireEvent.press(screen.getByText('일반 입주'));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+
+    expect(await screen.findByText('집 구조를 알려주세요')).toBeTruthy();
+    expect(screen.queryByText('건물 유형')).toBeNull(); // the home answered it
+    expect(screen.queryByText('1.5룸 (분리형 원룸 / 거실+방 1개)')).toBeNull();
+    await fireEvent.press(screen.getByText('거실+방 2개'));
+    await fireEvent.press(screen.getByRole('button', { name: '없음' }));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+
+    expect(await screen.findByText('공간을 알려주세요')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '없음' }));
+    expect(await screen.findByText('몇 층인가요?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('3층 이상'));
+    await fireEvent.press(screen.getAllByRole('button', { name: '2' })[0]!);
+    expect(await screen.findByText('350,000원')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+
+    expect(await screen.findByText('오전 방문')).toBeTruthy();
+    expect(callsTo(calls, 'GET', '/v1/slots')[0]?.query).toContain('quote=true');
+    await fireEvent.press(screen.getByText('오전 방문'));
+    await fireEvent.press(lastButton('다음'));
+    await fireEvent.press(lastButton('상담 신청'));
+    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/bookings')).toHaveLength(1));
+    const body = json(callsTo(calls, 'POST', '/v1/bookings')[0]!);
+    expect(body).toMatchObject({ service_code: 'move_in', consult: true, address_id: 'a1', coupon_id: null });
+    expect(body.answers).toMatchObject({
+      cleaning_type: 'normal_move_in',
+      building: 'apartment',
+      home_type: 'apartment',
+      layout: 'two_rooms',
+      duplex: false,
+      bathrooms: 2,
+      elevator: false,
+      floor_3_or_higher: true,
+      ac_addons: [],
+    });
+  });
+
+  it('from the home group asks 신축 / 구축 first, and the back arrow steps back', async () => {
+    const groups: Server = (call) =>
+      call.path === '/v1/service-groups'
+        ? {
+            body: {
+              groups: [
+                {
+                  code: 'moving',
+                  title: { ko: '이사·입주' },
+                  chooser: 'move',
+                  icon: 'svc_move',
+                  services: ['move_in'],
+                  config: { home_types: ['apartment'] },
+                },
+              ],
+            },
+          }
+        : server()(call);
+    await setup(ROUTES, groups, '/move?group=moving');
+    expect(await screen.findByText('어떤 집으로 입주하시나요?')).toBeTruthy();
+    expect(screen.queryByText('아파트')).toBeNull();
+    await fireEvent.press(screen.getByText('신축'));
+    await fireEvent.press(await screen.findByText('아파트'));
+    expect(screen.queryByText('빌라·주택')).toBeNull();
+    await fireEvent.press(await screen.findByText('일반 입주'));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+    expect(await screen.findByText('2/3')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
+    expect(await screen.findByText('1/3')).toBeTruthy();
+  });
+});

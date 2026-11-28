@@ -1,0 +1,483 @@
+4ba2813f6af105e088d29e4d2e5e8ed15fa790d1
+Current reference: E:/Uzipsa backend/ at the commit above (master: AI removed, Toss only, V1 consult-first and its
+leftovers, no two-factor auth, pre-V1 marker 9003, single-use owner step-up 9004), clean export; see "Phase 9 re-sync 2" at the end. History of the earlier phases follows.
+Phases 1-3 reference: G:/Uzipsa backend/ at 3629fa9bf19bcc612e8ca59c7ac6e686a132fb90, plus the uncommitted working-tree change to
+backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTION_DAYS, mirrored in Config) and
+routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
+Not yet ported: clean_config dropping a legacy "ai" switch (lands with PUT /v1/admin/config) and the other AI removals,
+which land with the phase that ports each module.
+Domain crate (backend-java/domain, phase 2): backend/crates/domain at 3629fa9b, plus the uncommitted working-tree change to
+domain/src/growth.rs that drops the AI reply grounding check (ungrounded_claim and its tests); the Java domain has no AI code.
+Phase 1 (security primitives): crypto.rs, auth.rs, totp.rs, owner.rs, lockout.rs, ratelimit.rs, idempotency.rs,
+realtime_ticket.rs, entropy.rs, routes/uploads.rs (signing) and the setup-code part of routes/setup.rs, all unchanged in the
+working tree at 3629fa9b; golden vectors in api/src/test/resources/vectors were generated from 3629fa9b.
+vectors/idempotency.json: idempotency_keys rows the Rust api server wrote (debug build of G:/Uzipsa, idempotency.rs and the
+router nests unchanged from 3629fa9b) for POST /v1/admin/host/jobs and POST /v1/bookings; the scopes show axum's nest
+prefix stripping that Replayable.nest mirrors.
+Phase 3 (read-only public surface): ported from G:/Uzipsa backend/ at 3629fa9b plus the uncommitted working tree whose
+`git diff backend` has SHA-256 f0e4679a5e7f4d507e75c9b29a62ba4b76eff6f03bae3dea75d7ff22574391dc (the AI removal; none of the
+phase 3 files below changed in it except openapi.json and routes/config.rs). Files: routes/catalog.rs, routes/feed.rs
+(guest_feed), routes/setup.rs (state) + setup/brand.rs, routes/seller.rs + seller/live.rs, routes/growth.rs (proof, offers,
+public_reviews), routes/bookings.rs (public_cancel_policy), routes/subscriptions.rs (public_policy), routes/service_groups.rs
+(public_groups), routes/payments.rs (enabled), routes/cash_receipts.rs (options), routes/address.rs (features), seo.rs,
+app_links.rs (public), domains.rs (tls_ask), openapi.rs, routes/uploads.rs (sign_json), contract.rs (paging),
+integrations.rs (load/apply/has, read path), settings_registry.rs (upload_orphan_days).
+Parity run: the Rust api built from that tree and this Java build (-PrustBackend=G:/Uzipsa/backend, so the served
+openapi.json is the working-tree spec) on one database seeded by Rust startup + `api demo load` + phase 3 extras; the
+contract suite (ParityTest public surface, 143 cases) showed no diffs. Review fixes, same tree (diff hash unchanged):
+domains.rs::startup read half (former domains join ALLOWED_ORIGINS), serde_json body rules in core/Body.java, sign_json
+holding only JSON; rerun with both servers on RATE_GENERAL_PER_MIN=100000: ParityTest 186 cases (phase 0 + public surface
+with the body-rule and former-domain Host/Origin cases), no diffs.
+Phase 4 (auth, no two-factor): G:/Uzipsa-2fa backend/ at 762b53a4b08ddccf3f0ccfe8dc44fbc0a907d270 (branch no-2fa: AI removal
+7240db1a, then 2FA removal 2330e90f, 71d26ba9, 762b53a4), clean tree. Files: routes/auth.rs, routes/staff_stepup.rs,
+routes/owner.rs, routes/staff_sms.rs, routes/admin_content.rs (list_staff, create_staff, set_staff_active), routes/setup.rs
+(create_admin and the review-code helpers), owner.rs (gate, notify, end_sessions_tx, codes, reset_cli), auth.rs
+(step-up token, extractors), realtime_ticket.rs (issue route), privacy.rs (signup consents, apple_notification except the
+deletions), acquisition.rs::clean, providers/social.rs, providers/apple.rs (client secret, code exchange, notifications),
+providers/sms.rs + providers.rs::send_sms, sms_outbox.rs (retry_once, enqueue), ops.rs (auth_abuse, record), config.rs
+(STAFF_MFA_REQUIRED gone, otp_key/otp_keys), integrations.rs (solapi and Apple key kept as configs), crypto.rs (no
+staff.totp_secret label). The phase 1 TOTP, MFA-token and recovery-code code is removed to match: totp.rs is gone on
+this branch. Vectors in api/src/test/resources/vectors were regenerated from 762b53a4 (parity/vectors-rs built against
+G:/Uzipsa-2fa/backend/crates/api; step-up tokens replace MFA tokens, totp.json dropped, OTP budget keys added to
+net.json); `uzipsa-vectors check` accepts the Java-made access and step-up tokens, Argon2 hashes, ciphertexts and codes.
+Phases 1-3 above stay as ported from 3629fa9b + the AI removal; none of the phase 3 files changed in 2330e90f..762b53a4.
+Contract run: the Rust api built from 762b53a4 and this Java build (-PrustBackend=G:/Uzipsa-2fa/backend) on one scratch
+database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY: the ported auth suites green on both servers; AuthParityTest,
+CrossServerAuthTest and the earlier ParityTest cases show no diffs except GET /v1/payments/methods (dev mode, Toss only).
+Phase 4 review fixes, same Rust commit (G:/Uzipsa-2fa 762b53a4, clean tree): core/Body reads struct bodies as
+serde-derived code does (IgnoredAny for unknown fields, the sequence form in field order, serde_json enums: a variant
+name or a one-key object, null and other scalars a syntax error); RustTime.parseRfc3339 is chrono's parse_from_rfc3339
+(review account expiry; cursors and domain rows keep the FromStr reading); Jwt type-checks every jsonwebtoken Header
+field (and the Jwk common parameters) and refuses a byte order mark; an Apple account-delete revokes sessions and the
+stored Apple token before it fails for redelivery (account-deleted handled too). Vectors regenerated from 762b53a4 (jwt.json header
+cases, new time.json). Parity: Rust 762b53a4 debug build and this Java build on one fresh database, DEV_MODE=1,
+ALLOWED_ORIGINS=PUBLIC_BASE_URL: every contract suite green on both, AuthParityTest (unknown-field, array, enum and
+CORS preflight cases added, `connection` compared) and CrossServerAuthTest without diffs, ParityTest only GET
+/v1/payments/methods (dev mode, as before). Recorded difference: Tomcat's Connection: close on 400/413/500/503
+(03-tests-deploy-contract.md section 5). Not changed, Rust and Java alike (uzipsa-no-2fa.md section 7): owner reset
+leaves auth_lockouts rows, single-device logout leaves the step-up token alive, CORS allow-headers without x-step-up.
+Phase 8 (backup and remaining jobs): G:/Uzipsa-2fa backend/ at 762b53a4b08ddccf3f0ccfe8dc44fbc0a907d270 (branch no-2fa), clean
+tree. Files: backup.rs (MKB1 stream, file key, SigV4, path-style S3 with multipart, IMDSv2 role credentials, listing,
+retention, connection check, backup-upload/fetch/list/seal/open), keys_bundle.rs (MKK1, keys-open), routes/keys.rs
+(/v1/admin/keys/status, bundle, verify), jobs.rs (job leader lock, ALL, stalled, health) + metrics.rs (job_pass, jobs),
+lib.rs (spawn_settings_refresh, startup reload) + lifecycle.rs (next_tick, join_jobs), retention.rs (purge,
+purge_pro_uploads), safety.rs::purge_codes, client_errors.rs::prune, ops.rs (write_outcome, backup_status,
+offsite_unset_since, prune) + realtime.rs::prune_stored, privacy.rs (pseudonymise_closed_bookings,
+finish_pending_partner_deletions), routes/partner.rs::delete_pro, providers/social.rs (links, unlink, kakao_unlink,
+naver_delete) + providers/apple.rs::revoke, integrations.rs (S3Config, backup section parsed into it), main.rs (keys-open
+and backup-* dispatch). Vectors backup.json and keys.json generated from 762b53a4 (parity/vectors-rs gen); the other
+vector files are unchanged from phase 4. `uzipsa-vectors check` accepts Java-sealed MKB1 files and MKK1 bundles.
+Background jobs in Java: settings_refresh and retention. Not in this phase (they need modules of other phases):
+reconciler, payout_sync, points, subscription_engine, renewals (money, phase 7); noshow, waitlist, quality, quote_close,
+notify_outbox, realtime listener (phase 5); ops_alerts, marketing (phase 6). Jobs.ALL lists all twelve as Rust does.
+Phase 8 runs (Rust: debug build of 762b53a4, made after that commit from the clean tree; Java: this tree):
+- Unit tests (api + domain) green, including the ports of the backup.rs, keys_bundle.rs and jobs.rs tests, Rust-sealed MKB1
+  files and MKK1 bundles opened in Java, Rust's verdicts on damaged backups and crafted bundle plaintexts, SigV4 for every
+  request shape, the instance-role tests over a fake IMDS + S3 and a keyed fake S3 (upload, retention, fetch, list, check).
+  DB tests (TEST_DATABASE_URL): the jobs.rs leader-lock test and retention ported from tests/privacy.rs,
+  tests/retention_uploads.rs, tests/safety.rs and tests/account_deletion.rs (fixtures in SQL; booking routes come later).
+- `uzipsa-vectors check` on ExportForRustTest output: 55 ok, 0 failed (MKB1 and MKK1 included).
+- scripts/ci/backup-drill.sh (unchanged, from G:/Uzipsa-2fa) on a Rust-seeded demo database: green with the Java api,
+  the Rust api, Rust seal + Java open, and Java seal + Rust open (84 tables, 7103 rows each). A 50 MiB random file and an
+  exact 3 x 64 KiB file seal to the same size and open on the other side; a trailing byte is refused by both.
+- `api keys-open`: Rust- and Java-made bundles print byte-identical lines on both binaries; usage, missing env and wrong
+  passphrase give the same exit codes and messages. backup-upload/list/fetch without an offsite target: same output, exit
+  codes and stored backup_status (offsite_unset_since kept across the two binaries).
+- Contract suite on one fresh database (DEV_MODE=1): every suite green against Java with Rust as reference (new
+  KeysBundleContractTest, keys routes in AuthGuardsTest, keysAnswersMatch in AuthParityTest including each server's
+  bundle verified on the other) and green against Rust alone; ParityTest differs only on GET /v1/payments/methods (dev
+  mode, Toss only, as before).
+- Docker image (docker/Dockerfile, context staged from G:/Uzipsa-2fa backend/ migrations, password list and openapi.json
+  plus this backend-java) builds; the Dockerfile now ships openapi.json. Memory soak in the image, mem_limit 512m,
+  read-only root, 64 MiB /tmp tmpfs, JVM flags of 00-plan.md 9.1 without the CDS archive: 2 h, 1000 keep-alive
+  connections each sending one mixed request every 20 s (50 req/s; WebSockets are not ported yet), a 20 MiB backup
+  seal + open inside the same cgroup every 30 min (CLI JVM -Xmx128m): no OOM kill, JVM RSS 228-326 MiB (steady 326 MiB),
+  cgroup peak 474 MiB during the backup round trips (page cache and tmpfs included), GC p99 48 ms, 3 full GCs over
+  100 ms (max 287 ms; code-cache and allocation-failure full GCs of SerialGC). docker stop: 1 s, exit 143 (SIGTERM).
+Phase 8 review fixes, same Rust commit (G:/Uzipsa-2fa 762b53a4, clean tree): multipart S3 parts are hashed in 64 KiB reads
+and streamed from the file (no part-sized buffer; the image caps direct memory at 32 MiB and the heap at 208 MiB), and
+any throwable during the parts still sends the abort; a header value the HTTP client refuses (a pasted key with a
+non-Latin-1 or control character) is `unreachable` as reqwest reports it, and backup-upload records any other failure
+as backup_failed so ops_health and backup_status are always written; MKK1 plaintexts must be UTF-8 without a byte order
+mark (serde_json::from_slice), no byte-level encoding detection. Deliberate differences from Rust (recorded in
+03-tests-deploy-contract.md section 5): backup-fetch decrypts into <out>.part and keeps a file already at <out> when it
+fails (Rust deletes it); S3 requests have a 30 s connect timeout and 2 min plus the body at 128 KiB/s to the response
+head (Rust has none). keys.json regenerated from 762b53a4 with crafted_bytes (the first plaintext with a BOM, as
+UTF-16/32 and with malformed UTF-8: only plain UTF-8 opens in Rust); the other vector files are unchanged.
+Runs (Rust: the same debug build of 762b53a4; Java: this tree): unit + DB tests green (api 221, domain 230), including a
+forked JVM with the Dockerfile JVM_OPTS uploading a 128 MiB + 12 345 byte file in three parts to a fake S3 (each part's
+size and sha256 checked), the abort on a failed part, non-ASCII keys, timeouts and fetch keeping the local file;
+`uzipsa-vectors check`: 55 ok, 0 failed. Contract suite on one fresh database (DEV_MODE=1): green against Java with Rust
+as reference and against Rust alone (new KeysBundleContractTest case: BOM and UTF-16/32 bundles are keys_not_opened on
+both); ParityTest differs only on GET /v1/payments/methods (dev mode, Toss only, as before). backup-upload/list/fetch
+without an offsite target: same output, exit codes and backup_status on both binaries; backup-fetch with an unreachable
+target: same message and exit 1, the existing local file kept by Java and removed by Rust.
+Phase 5, slice j5a (me/privacy, addresses, bookings without payment, consult-first V1, waitlist, cases, booking jobs): G:/Uzipsa
+backend/ at 103329404834525de2da2248461c69489ec30410 (master), clean tree; none of these files differ in the G:/Uzipsa-2fa
+no-2FA tree. Files: routes/me.rs (all but payment-methods), privacy.rs (consents, export, delete_account, revoke_billing_key
+dev/retired paths, handle_apple_event deletions), routes/address.rs + address.rs, routes/bookings.rs (all but deposit and
+balance) + routes/booking_core.rs, routes/consult.rs (create, request_slot, request_hours, apply_coupon, finish_visit,
+expire_payment_requests, close_stale_requests, auto_complete_visits, pass, spawn), routes/admin.rs (send_quote,
+resend_quote only), routes/waitlist.rs, routes/cases.rs, noshow.rs, routes/partner_jobs.rs::close_stale_quotes, jobs.rs (13
+jobs with booking_lifecycle), routes/config.rs::booking_rules, settings_registry.rs (the booking-flow keys), config.rs
+(CONSULT_FIRST). Money steps of these routes run the dev gateway only (BookingMoney: Toss billing charge, refunds) until
+the money slice replaces them. Jobs in Java: noshow, waitlist, quote_close, booking_lifecycle (beside settings_refresh,
+retention). Ported tests: tests/consult_flow.rs (non-money cases; paid states written as the deposit route writes them),
+tests/cancel_policy.rs, tests/counts_booking.rs (not the subscription case), tests/address.rs, tests/privacy.rs (consents,
+export, deletion of finished/open bookings), tests/waitlist_tips.rs (waitlist), tests/safety.rs (cases workflow),
+tests/jobs.rs (parallel no-show scans) as contract suites (ConsultFlowTest, BookingRulesTest, MeTest, WaitlistCasesTest,
+BookingParityTest) and DB tests (BookingJobsDbTest, AppleEventTest). Runs (Rust: debug build of 10332940; Java: this tree,
+-PrustBackend=G:/Uzipsa/backend) on one database, DEV_MODE=1: the j5a suites green on Rust alone and on Java with Rust as
+reference (BookingParityTest: 21 reads byte-equal, 63 refusal cases equal); api and domain unit + DB tests green.
+Phase 5, slice j5b (chat, uploads/files, realtime hub, WebSocket, LISTEN/NOTIFY, notification and SMS outbox, i18n):
+G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master), clean tree; against the phase 4 base (G:/Uzipsa-2fa 762b53a4) only i18n.rs (the V1
+consultation wording) and providers.rs (PortOne gone) differ among the files below. Files: routes/chat.rs, routes/uploads.rs (upload, serve, owned,
+owned_by_team), util.rs::own_upload (+ FORMER_BASES from domains.rs::startup), image_meta.rs, realtime.rs (Hub, Wire,
+publish, listen_loop, relay, ws_handler, pump, LiveSession, Recipient, notify, the notification outbox and its job),
+realtime_heartbeat.rs, sms_outbox.rs (outbox pass, dead letter, owner alert), providers/fcm.rs + providers.rs (push,
+push_collect, send_customer_message, AlimTalk mapping), i18n.rs, privacy.rs (marketing_allowed, overseas_allowed,
+is_marketing), marketing.rs (quiet_hours, ad_suppressed, next_send_time only: the campaign job is phase 6),
+brand.rs::brand_name_for, settings_registry.rs (upload_daily_quota, max_threads_per_day), integrations.rs (the FCM
+service account kept parsed). Jobs in Java now: settings_refresh, retention, notify_outbox and the realtime listener.
+core/Body: the sequence form of a struct body needs every field, an Option one too, except a #[serde(default)] one
+(@Body.Default, now on the auth and staff-SMS records' serde-default fields), as serde-derived visit_seq reads it;
+`["x"]` for chat's OpenThread is 422 on Rust, it was 200 here. The socket subscribes to the hub before the upgrade
+answer (ws_handler takes hub.subscribe() before on_upgrade), so an event sent right after 101 is not lost.
+Runs (Rust: debug build of G:/Uzipsa 10332940; Java: this tree; one scratch database, DEV_MODE=1, shared JWT_SECRET,
+DATA_KEY and UPLOAD_DIR): api unit + DB tests green (ports of the chat.rs, uploads.rs, image_meta.rs, sms_outbox.rs,
+providers/fcm.rs, i18n.rs and realtime_heartbeat.rs tests, tests/text_outbox.rs, tests/platform.rs events across
+nodes and listener resync, tests/jobs.rs failing-insert outbox case; WsAppTest: an event right after 101 arrives,
+drain closes with 1012 "restarting"). Contract suites, each green against Java with Rust as reference and against Rust
+with Java as reference: RealtimeSocketTest (tests/realtime_ticket.rs socket upgrades, removed member, 401 envelope,
+live frames, 1008 "session ended" after the 60 s re-check), UploadsContractTest (tests/uploads.rs, quota),
+ChatContractTest (tests/hardening.rs chat paging, the handler rules), CrossServerRealtimeTest (Rust<->Java NOTIFY
+exchange both ways, inline and through realtime_events past 7000 bytes, no echo copies), ChatParityTest (reads, error
+answers, socket upgrade refusals and write answers diffed; stored rows and stripped files equal). The full contract
+suite against Java alone: green. AuthParityTest against master differs only on two-factor routes (master still has them).
+Phase 5, slice j5c (partner, partner jobs, site, member, member approval, growth review routes, tips, quality): G:/Uzipsa
+backend/ at 10332940 (master; none of the files below differ in G:/Uzipsa-2fa's staged 2FA removal, whose tree built the
+reference binary). Files: routes/partner.rs (all but delete_pro, phase 8), routes/partner_jobs.rs (feed, job, accept,
+quotes, assign, memo, complete, reschedule answer, my_quotes, schedule, close_stale_quotes + the quote_close job),
+routes/site.rs (check-in/out, entry code), routes/member.rs, routes/member_approval.rs, routes/growth.rs (customer and
+admin routes: referral code and claim, offers and welcome pack settings, review moderation, reports, decisions, author
+block), routes/tips.rs, quality.rs (recompute pass + the quality job, offer gate, partner card), uploads.rs (owned,
+owned_by_team), settings_registry.rs (get/get_flag for review_report_threshold, quality_window_days,
+quality_on_time_grace_min, consult_first, training_gate_enabled). Minimum shared pieces of other slices, ported only as
+far as these routes call them: booking_core.rs/bookings.rs (row JSON, completion), chat.rs (partner threads, notices),
+points.rs (cashback/referral rewards), realtime.rs (enqueue only; no hub, inbox store or push), safety.rs, schedule.rs,
+util.rs, i18n.rs.
+Runs (Rust: debug build of the G:/Uzipsa-2fa working tree, staged-diff SHA-256 prefix 049d7347fd54b8fe; Java: this tree,
+-PrustBackend=G:/Uzipsa-2fa/backend), one scratch database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY:
+- PartnerParityTest (330 scripted requests over every route above, every validation branch, then the writes; tables
+  compared after): no differences. PartnerSuiteTest (27 cases ported from tests/quality.rs, partner_count_units.rs,
+  review_reports.rs, waitlist_tips.rs, flows.rs, jobs.rs, safety.rs and scheduling_guards.rs; bookings and reviews seeded
+  in SQL): green against Rust and against Java. The other contract suites: green; ParityTest differs only where the Rust
+  reference moved past the phase 3/4 ports (GET /v1/config body, /v1/receipt-options and seller-info uses_portone now 404
+  on Rust), none in this slice.
+- Job parity: jobs/quality_seed.sql seeded, each server started alone so its start-up quality and quote_close passes ran:
+  partner_quality rows (score, status, lift_pause, inputs) and quote states identical. The one warning notice is an inbox
+  row on Rust and an outbox row on Java (realtime delivery belongs to the realtime slice). QualityJobDbTest pins the Rust
+  rows. Unit + DB tests green (api 227, domain 230).
+Phase 5 integration (j5a, j5b, j5c on port, linear): reference G:/Uzipsa backend/ at
+103329404834525de2da2248461c69489ec30410 (master). Pieces ported twice kept once: realtime/Notify (j5b, the hub, inbox,
+push and outbox; j5a's and j5c's stand-ins removed, Notify.send added for live-only events), ChatRoutes (j5b; ChatCore
+and Chat removed, booking threads and system lines go through it, so partner lines also push to staff as on Rust),
+I18n (j5b), BookingRow (j5a; j5c's Bookings.BookingRow removed, its column readers kept in Bookings), BookingCore (j5a
+pricing + j5c completion), Util (j5a; upload checks delegate to Uploads.ownUpload/owned/ownedByTeam, which trim every
+leading /files/ as Rust does), Safety (union), ProSchedule (+ schedule_clash; routes/Schedule removed), PointsLedger
+(j5a; points/Points removed), growth.rs reward_in_own_tx and reward_on_paid_completion in GrowthRoutes (Rewards removed),
+quote_close once (PartnerJobsRoutes.closeStaleQuotes, run by BookingJobs), SettingsRegistry.flag = getFlag (consult_first
+from Config), Domains.formerBases only. @Body.Default added on the j5a/j5c records' #[serde(default)] fields. Also:
+GET /v1/me/feed (routes/feed.rs::my_feed, missed in phase 3), GET /v1/receipt-options and seller-info field uses_portone
+removed (404 as on Rust master). Quality warning is now an inbox row as on Rust (QualityJobDbTest pins it).
+Runs (Rust: debug build of 10332940; Java: this tree, -PrustBackend=G:/Uzipsa/backend; one scratch database, DEV_MODE=1):
+api + domain unit and DB tests green; full contract suite against Java with Rust as reference green except AuthParityTest
+and CrossServerAuthTest (master still has two-factor auth; this edition has none); the edited partner, cases, booking-rules
+and me suites also green against Rust alone. Route check (Rust router vs Java mappings): no Java route Rust lacks except
+POST /v1/auth/staff/step-up (no-2FA design); the Rust routes still missing belong to phases 6 and 7.
+Phase 6, slice j6a (console, non-money): G:/Uzipsa-2fa backend/ working tree on 103329404834525de2da2248461c69489ec30410 (master,
+Uzipsa edition: AI and PortOne removed, V1 consult-first) with the 2FA removal staged (`git diff --cached backend` SHA-256
+fa94b6b8a93781eee105985057068626835f868183e92a9b6aa56ab9bfcde391), no unstaged backend changes. Files: routes/admin_content.rs
+(all but the payouts routes, which land with payouts), routes/pro_verification.rs, routes/setup.rs (overview, business,
+review, sections: put/clear/test/lock/unlock) + setup/operator.rs (payout switch, store-build ack) + setup/brand.rs,
+routes/settings.rs, settings_registry.rs (every key incl. the V1 business keys consult_first, payment_request_hours,
+visit_hour_start/end, auto_complete_visits, max_open_quote_requests; group_view, save_group, ensure_can_write),
+integrations.rs (write path: sealed integration_settings, merge, validate, lock state), routes/notify_templates.rs +
+i18n.rs (events, default texts, owner templates), routes/privacy_requests.rs + privacy.rs (export_doc, delete_account),
+routes/audit.rs, routes/config.rs (PUT /v1/admin/config, clean_config, booking block of GET /v1/config). Minimal shared
+pieces used by these routes: realtime.rs::notify (outbox half only), quality.rs::read, finance.rs::csv_response,
+checkout_recon.rs::RECON_MAX_AGE_HOURS, payout_sync.rs::toss_transfers_open, providers/toss_payments.rs check probe,
+providers/toss_jwe.rs::key_bytes. PortOne leftovers of phase 3 removed as in ba6b9927 (GET /v1/receipt-options and the
+seller-info field uses_portone now 404 / unknown). Not ported here: routes/admin.rs (dashboard, booking desk, inbox; it
+needs bookings, chat, consult, growth, finance and ops of slices j5a, j5b, j5c, j6b, j7c).
+Runs: Rust api debug build of that tree; this Java build (-PrustBackend=G:/Uzipsa-2fa/backend); one scratch database,
+DEV_MODE=1. Unit + DB tests green (api 270, 1 skipped; domain). Contract suite: green against Java with Rust as
+reference (374 cases, new ConsoleParityTest: reads, errors and repeatable writes of every route above, no diffs; ParityTest
+now without differences) and green against Rust alone. Ported Rust integration tests: AdminContentTest, AuditTest,
+IntegrationsStructuredTest, NotifyTemplatesTest, PrivacyRequestsTest, SettingsRegistryTest, SetupConsoleTest, SetupLockTest.
+Phase 6, slice j6b (console: ops, host jobs, domains, app links, marketing, analytics, acquisition, client errors, demo,
+member approval, service groups admin): G:/Uzipsa-2fa backend/ at 10332940 (master: V1 consult-first, Toss only) plus the
+staged 2FA removal whose `git diff --cached -- backend` has SHA-256
+fa94b6b8a93781eee105985057068626835f868183e92a9b6aa56ab9bfcde391 (unchanged from start to end of this work). Files: ops.rs
+(status page, count_5xx, flow figures; no PortOne, no test channel, no cash receipts), ops_alerts.rs (rules, prefs, the
+job), routes/ops.rs, host_jobs.rs + routes/host_jobs.rs (job file contract, status/out files, key copy), domains.rs
+(startup write half, list, retire, checklist; no PortOne webhook item), app_links.rs (admin get/put/verify),
+marketing.rs (campaigns, preview, test, the job: campaigns, nudges, day-before reminders, advertising notices),
+analytics.rs, acquisition.rs (table), client_errors.rs (ingest, list), routes/demo_admin.rs + demo/ (load, clear, the
+`api demo` CLI) + seed.rs, routes/member_approval.rs, routes/service_groups.rs (admin list and edit), i18n.rs (V1 labels),
+sms_outbox.rs (AlimTalk enqueue), settings_registry.rs (only the ops and marketing keys these jobs read). Keys (MKK1),
+owner routes and staff SMS are unchanged since 762b53a4 in that tree and stay as ported in phases 4 and 8.
+Runs (Rust: debug build of that tree; Java: this tree; one database, DEV_MODE=1, shared JWT_SECRET/DATA_KEY):
+- api + domain unit and DB tests green, including the ports of the ops.rs, ops_alerts.rs, host_jobs.rs, domains.rs,
+  app_links.rs, marketing.rs, client_errors.rs, analytics.rs unit tests, tests/ops_alerts.rs, tests/marketing_db.rs (job
+  passes), tests/demo.rs and tests/member_approval_migration.rs.
+- Contract suite: new OpsContractTest (tests/ops.rs), HostJobsContractTest (tests/host_jobs.rs, job files compared byte for
+  byte), DomainsContractTest (tests/domains.rs over HTTP), AppLinksContractTest (tests/app_links.rs), MarketingContractTest
+  (the HTTP cases of tests/marketing_db.rs), ServiceGroupsAdminContractTest (tests/service_groups.rs console cases),
+  ConsoleMiscContractTest (demo cases of tests/catalog_gaps.rs, tests/public_limits.rs, member approval): green against
+  Rust and against Java. OpsConsoleParityTest (313 cases over every j6b route, guards and refusals, plus the status page)
+  shows no diffs on a fresh database, on a Rust `demo load` database and on a Java `demo load` database. The earlier
+  suites stay green on Java; ParityTest and ConfigContractTest now differ on GET /v1/config (V1 `booking`),
+  /v1/receipt-options and seller-info `uses_portone`, which are Rust changes after 762b53a4 owned by other slices.
+- `api demo load` / `demo clear`: each binary clears the other's load, and both print the same bytes.
+Phase 6 integration (j6a, j6b on port after phase 5, linear): reference G:/Uzipsa-2fa backend/ working tree on
+103329404834525de2da2248461c69489ec30410 (master + the staged 2FA removal, staged-diff SHA-256 prefix 049d7347fd54b8fe,
+no source newer than the reference binary). Pieces ported twice kept once: SettingsRegistry (j6a's whole registry; the
+phase 5 flag/number callers now use getFlag/getInt, j6b's partial key map dropped), realtime/Notify (phase 5's; the
+console pro.status notice and the marketing advertising notices go through notify/notifyAt as Rust's notify and
+notify_at do, j6a's and j6b's outbox-only stand-ins removed), I18n (phase 5's; NotifyTemplateRoutes reads event() as
+Optional), Privacy (phase 5's; privacy requests export through it), Uploads/Domains.formerBases (phase 5's; the setup,
+brand, content and verification upload checks call Util.ownUpload), MemberApprovalRoutes (j5c; j6b's MemberApproval
+removed), quality.rs::read (routes/Quality.read; the console partner-quality route calls it), Body.value (j6a; Body.any
+kept beside it), Marketing (j6b's campaign job + phase 5's adSuppressed). Scheduler runs the booking, outbox, listener,
+quality, ops_alerts and marketing loops. SetupCards reads the parsed FCM account as Optional.
+New: api RouteTableTest, generated from the packaged openapi.json: every Rust method+path is mounted, plus the routes Rust
+keeps out of the spec (SEO, verification files, member check-in/out), minus a listed set not ported yet (routes/admin.rs
+dashboard, bookings and threads; /metrics; the phase 7 money routes); it skips on a pre-Uzipsa spec. ParityTest asks GET
+/v1/config again after 31 s when the answers differ (both servers cache it 30 s, so a write another suite made through one
+server is stale on the other).
+Runs (Rust: debug build of that tree; Java: this tree, -PrustBackend=G:/Uzipsa-2fa/backend; one scratch database,
+DEV_MODE=1, shared JWT_SECRET/DATA_KEY/UPLOAD_DIR/HOST_JOBS_DIR): api 414 (1 skipped) + 1 route-table and domain 230 unit
+and DB tests green; contract suite against Java with Rust as reference: 828 tests green, including ConsoleParityTest,
+OpsConsoleParityTest, ParityTest, AuthParityTest and every j6a/j6b ported suite; contract suite against Rust alone: green.
+Phase 7 slice j7a (money: checkouts, payments, refunds, Toss Payments webhooks, idempotent money POSTs): G:/Uzipsa backend/
+at 10332940 (master: AI removed, Toss only, V1 consult-first), clean tree. Files: routes/checkouts.rs, routes/checkout_policy.rs,
+routes/checkout_recon.rs, reconciler.rs, routes/payments.rs (enabled, admin list/update, ensure_enabled), routes/webhooks.rs
+(tosspayments and the toss payout hint; no PortOne route), util.rs (refund_durably, retry_refund, refund queue),
+providers/tosspayments.rs, providers/toss_webhook.rs, providers.rs (payment, refund, refund_checked, charge_billing, dev
+fake), routes/bookings.rs (pay_deposit, pay_balance) and the payment parts of routes/booking_core.rs, routes/consult.rs
+(pay_due / payment request amount), idempotency.rs applied to POST /v1/checkouts, /v1/checkouts/{id}/confirm,
+/v1/bookings/{id}/deposit and /v1/bookings/{id}/balance. Minimal shared pieces other slices own, ported only as far as the
+money paths call them: points (spend/refund on a checkout), realtime notify (outbox rows), chat system lines, cases,
+growth rewards, quality gate, schedule, tax invoice cancel, settings_registry flags consult_first/training_gate_enabled.
+Runs (Rust: debug build of G:/Uzipsa 10332940; Java: this tree): api tests of this slice green on TEST_DATABASE_URL
+(CheckoutPolicyTest, TossPaymentsTest, ReconcilerTest, CheckoutsDevAppTest, CheckoutsTossAppTest,
+WebhooksRefundsTossAppTest: ports of tests/checkout_recon.rs, payment_integrity.rs, toss_payments.rs, webhooks.rs,
+payments.rs, payments_e2e.rs, idempotency_scope.rs, the money parts of consult_flow.rs, gateways.rs and cancel_refund.rs,
+against a fake Toss API). Contract: MoneyParityTest (10 scenarios) on one database with both servers in DEV_MODE, no diffs.
+Phase 7 slice j7b (subscriptions, saved cards, points, renewals): G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master, Uzipsa
+edition: no AI, Toss only, no PortOne), clean tree. Files: routes/subscriptions.rs (customer, partner, admin, policy,
+metrics), routes/subscription_engine.rs (plan, charge, retry, pause, missed, open-charge settlement, refund of a charge
+whose booking failed, retired-gateway rows) + booking_core.rs (the engine's booking shape only), points.rs (policy,
+ledger, quote/spend/reverse_spend, on_completed cashback, expire_lapsed, the hourly points job, admin adjust with
+reg.points_adjust_max), routes/renewals.rs + renewals.rs (job, thresholds, keys test), routes/me.rs (billing_setup,
+list/register/delete payment methods), billing_keys.rs::seal_stored + privacy.rs::revoke_billing_key,
+providers.rs (ProviderError, SavedCard, dispatch) + providers/toss_payments.rs (billing issue, charge, delete, order lookup, cancel), the util.rs refund queue the engine uses
+(no dev failure injection), realtime.rs notify (inbox rows and outbox, no hub). Integrations TossPayments now keeps the billing MID key pair.
+Runs (Rust: api built from G:/Uzipsa-2fa at 10332940 with the staged 2FA removal, none of whose files are in this slice):
+api + domain unit and DB tests green (api 291 incl. the ports of tests/subscriptions.rs engine cases, tests/points.rs,
+tests/renewals.rs, tests/me_billing.rs and the saved-card cases of tests/toss_payments.rs against a Toss stand-in).
+Contract suite on one fresh database (DEV_MODE=1): SubscriptionsContractTest, MoneyRoutesContractTest green on Java and on
+Rust alone; MoneyParityTest (Java vs Rust response by response) green. ParityTest differs on GET /v1/config,
+/v1/receipt-options and seller-info uses_portone: phase 3 surface vs the newer Rust edition, not in this slice.
+Phase 7 slice j7c (payouts, Toss payouts, finance, payroll, tax invoices): G:/Uzipsa backend/ at
+103329404834525de2da2248461c69489ec30410 (master; AI removed, Toss only, V1 consult-first), with the staff gates of the
+G:/Uzipsa-2fa working tree at the same commit plus its staged no-2FA change (`git diff --cached backend` SHA-256
+fa94b6b8a93781eee105985057068626835f868183e92a9b6aa56ab9bfcde391): routes/payouts.rs, finance.rs, finance_payroll.rs and
+tax_invoices.rs differ from master only in require_recent_stepup (X-Step-Up) and the owner gate of confirm_not_sent
+(owner::require_owner + owner::notify, no TOTP). Files: payout.rs, payout_sync.rs (sync_pass, kick, alert counts,
+toss_transfers_open), routes/payouts.rs, admin_content.rs (list_settlements, hold_settlement and the settlements route
+table), providers/payout.rs, providers/toss_jwe.rs, providers/toss_webhook.rs, routes/webhooks.rs (POST /v1/webhooks/toss
+only; /v1/webhooks/tosspayments is slice j7a), routes/finance.rs, routes/finance_payroll.rs, routes/tax_invoices.rs
+(on_settled and cancel_for_refunded_payment for the checkout and refund modules), integrations.rs (payout section keys).
+The Uzipsa server has no cash-receipt routes (cash_receipts.rs is gone there): GET /v1/receipt-options and the cash-receipt
+routes are 404 as in Rust. Vectors: money.json generated by parity/vectors-rs gen against G:/Uzipsa-2fa backend/crates/api
+(providers/payout.rs, toss_jwe.rs and toss_webhook.rs are identical to master): Rust-sealed JWE bodies with fixed iat and
+nonce, its verdicts on damaged JWEs and keys, webhook signature verdicts, payout response parsing, bank codes, fingerprints.
+Runs (Rust: debug build of the G:/Uzipsa-2fa tree above; Java: this tree):
+- api unit + DB tests green (TEST_DATABASE_URL on a scratch database): ports of the payout.rs, payout_sync.rs,
+  providers/payout.rs, toss_jwe.rs, toss_webhook.rs and finance.rs unit tests; PayoutFlowDbTest ports the payout_flow.rs
+  cases that drive the sync pass or a production-mode server against a Toss fake, tests/webhooks.rs (Toss payout hook),
+  tests/setup.rs (open transfer blocks clearing the Toss card) and the settle/refund hooks of tests/tax_invoices.rs.
+- `uzipsa-vectors check` on ExportForRustTest output: 58 ok, 0 failed (Java-sealed Toss JWE bodies open in Rust).
+- Contract suite on one fresh database (DEV_MODE=1, both servers on one PUBLIC_BASE_URL): PayoutsContractTest
+  (tests/payouts.rs and the dev-mode payout_flow.rs cases), FinanceContractTest (tests/finance.rs), TaxInvoicesContractTest
+  (tests/tax_invoices.rs) and MoneyParityTest (reads, CSV exports and refusals byte for byte, cash-receipt and PortOne
+  routes 404, dev-mode Toss payout hook) green against Java with Rust as reference and against Rust alone; the two
+  dashboard cases of tests/finance.rs skip until GET /v1/admin/dashboard is ported (slice j6a). Whole suite: 332 cases,
+  only two ParityTest diffs, both outside this slice and from Rust commits newer than phase 3: GET /v1/config (the V1
+  `booking` block, slice j5a) and seller-info?field=uses_portone (404 on this Rust tree).
+Phase 7 integration (j7a, j7b, j7c on port, linear): reference G:/Uzipsa backend/ at
+103329404834525de2da2248461c69489ec30410 (master); staff gates as in the G:/Uzipsa-2fa no-2FA working tree. Pieces ported
+twice kept once: TossPayments (j7a's client, plus j7b's billing key issue and delete; Integrations.TossPayments keeps j7b's
+billing key pair as Rust's Option<(client, secret)>), Providers (j7a; j7b's Payments folded into it: issue/delete billing
+key, retired_gateway, Gateway::parse, SavedCard.billing_provider; j7c's second withTossApi/tossBase/observe removed),
+ProviderError and TossWebhook (j7a; j7c's toApi callers use api), Refunds (j7a, with dev refund failures; j7b's RefundQueue
+removed, flag_retired_gateway moved into Refunds), PointsRoutes (j7b, all of points.rs; j7a's points.Points and phase 5's
+PointsLedger removed), GrowthRoutes.rewardOnPaidCompletion (j7a's GrowthRewards removed), Quality.checkOfferGate and
+ProSchedule (j7a's QualityGate and Schedule removed; SubscriptionEngine's clash uses ProSchedule), ChatRoutes.postSystem
+(j7a's ChatSystem removed), realtime Notify (j7a's and j7b's static outbox stand-ins removed; payment, subscription and
+payout notices go through the hub, inbox and push), BookingRow and BookingCore (phase 5's, with j7a's payment-request
+steps; j7b's subscription booking shape uses phase 5's BookingBody, prepare, insert_paid and Util.lockAndCountSlot),
+TaxInvoiceRoutes (j7c; j7a's TaxInvoices and phase 5's BookingMoney.cancelForRefundedPayment removed, one Actor type),
+PayoutRoutes.detachBooking (j7c; phase 5's PayoutDetach removed), PayoutSync.tossTransfersOpen/alertCounts/unconfirmedCount
+(j7c; the setup cards and ops_alerts call them), GET /v1/admin/settlements and POST .../hold (j6a's AdminContentRoutes,
+where Rust has them; j7c's copies removed), POST /v1/webhooks/toss (j7c's PayoutWebhookRoutes; j7a's copy and its
+PayoutKick removed), Integrations.payoutSecurityKey (removed; the key comes from the snapshot as in Rust). Phase 5's
+BookingMoney now does Rust's charge, confirm_charge, refund_locked (Toss refund_checked, PortOne flagged for staff) and
+refund_or_alert through Providers and Refunds instead of the dev-only stand-ins; BookingPayRoutes, Consult and TipsRoutes
+charge through it, and Privacy revokes saved cards through BillingKeys. The reconciler runs from the Scheduler. Duplicate
+test helpers renamed: j7b's TossPaymentsTest -> TossBillingTest, MoneyParityTest -> SubscriptionParityTest; j7c's
+MoneyApp -> PayoutApp, MoneySuite -> PayoutSuite, MoneyParityTest -> PayoutParityTest. Inbox notices are counted in
+notifications, as the Rust tests count them.
+Runs (Java: this tree, -PrustBackend=G:/Uzipsa/backend; Rust: debug build of the G:/Uzipsa-2fa tree at 10332940 with its
+staged no-2FA change): build + api, domain unit and DB tests green (670 tests, 2 skipped; TEST_DATABASE_URL on :5434),
+RouteTableTest (generated from the packaged spec) green. Contract on one fresh database, DEV_MODE=1, Java under test with
+Rust as reference: MoneyParityTest 10/10, SubscriptionParityTest 4/4, PayoutParityTest 4/4, MoneyRoutesContractTest 11/11,
+SubscriptionsContractTest 13/13, PayoutsContractTest 9/9, TaxInvoicesContractTest 6/6, FinanceContractTest 8 + 2 skipped
+(GET /v1/admin/dashboard not ported).
+Review fixes (port, after a9f03eb4): reference G:/Uzipsa backend/ at 103329404834525de2da2248461c69489ec30410 (master);
+staff gates and the no-2FA spec from the G:/Uzipsa-2fa working tree at the same commit. routes/admin.rs ported as
+AdminRoutes (dashboard, bookings list with stage filter and keyset cursor, detail with the PII audit row and estimate
+breakdown, status change, staff cancel as a replayable route under /v1/admin, pro quotes, chat inbox; send-quote and
+resend-quote moved in; the admin thread message and read routes mount ChatRoutes' handlers) and metrics.rs as Metrics
+(GET /metrics behind METRICS_TOKEN or a loopback peer, request counts and latency by route template). RouteTableTest has
+no not-ported list left and fails, not skips, on a spec with two-factor routes. An Idempotency-Key answer that is not
+stored keeps its status and JSON content type with an empty body. A stored 4xx replays the enveloped body: parity
+exception, README. A JSON null for a non-Option bool or integer body field is 422 (send-quote "override", coupons
+"all_customers"). Ops status reports the Rust workspace version (data/pkg-version.txt from -PrustBackend's Cargo.toml).
+Finance and tax-invoice CSV exports read through a cursor (fetch size 500) and write UTF-8 bytes row by row. A tip whose
+charge went through but whose record failed is refunded (inherited from Rust routes/tips.rs, which still has the gap).
+domain Growth.owedAmount subtracts the discount from a quoted price too, as domain/growth.rs does since the V1 rules.
+Content types keep a space before every parameter (text/plain; version=0.0.4; charset=utf-8). Contract fixtures:
+MoneyParityTest's service has valid pricing and leaves the catalogue afterwards; PayoutSuite's studio row has valid
+pricing; parity suites wait until both servers' 30 s config caches agree on x-brand-version.
+Runs (Java: this tree, -PrustBackend=G:/Uzipsa-2fa/backend; Rust: debug build of the G:/Uzipsa-2fa tree, DEV_MODE=1,
+both on one database seeded by the Rust `api demo load`, Java at -Xmx208m as in the image): domain 230 green; api 685,
+1 skipped, green after the tip test fix (TEST_DATABASE_URL on :5434). RouteTableTest green on the no-2FA spec and failing
+on G:/Uzipsa/backend's spec. Full contract suite, Java under test with Rust as reference: 904 tests, 11 skipped, 2 failed:
+PartnerSuiteTest.entryCodeIsRevealedOnlyToTheAssignedPartnerOnTheVisitDay fails on Rust alone too, and
+ConsultFlowTest.paymentRequestSetsPriceSlotAndDeadlineAndTakesTheSeat fails only inside the whole run (green on its own
+against Java and against Rust). AdminDeskTest 7/7 against Rust alone and against Java. ExportSoakTest (CONTRACT_SOAK=1:
+200k payments, two concurrent 799-day ledger exports) green against Java at -Xmx208m, no OutOfMemoryError.
+Phase 9a (leftovers of the phase 5-7 review): reference G:/Uzipsa backend/ at ab44b22aa100f75d871812e889c2ef5f3c2cfa08
+(master), clean tree. Rust changes since the earlier references, all ported: 7b3cf861 (the two-factor removal as merged:
+none of its auth, owner, step-up, setup, keys or host-job files differ from the staged no-2FA tree the phase 4/6/7 ports
+used, except PortOne and fill_color changes already in 10332940), a7426939 (routes/consult.rs::request_slot checks the
+date of every payment request, so a quote with no slot is refused once its kept visit has started; auto_complete_visits
+completes only a visit paid in full: balance_paid or paid_amount + discount >= final_price), 18cf391c (retention.rs:
+chat messages older than 180 days in threads that had AI usage older than 180 days are purged; Report.legacyAiMessages).
+9721b1d6 (privacy policy text), 8fe5c692 / c63c8dba (release pipeline: GHCR under uzipsa, editions, EDITION keys in the
+compose file, update-path check) and ab44b22a (ARB generator) touch no server code: the Rust api reads no EDITION key,
+so neither does Java. GET /v1/receipt-options and seller-info?field=uses_portone are 404 on both servers (checked).
+Also: a 'booking' checkout with consult-first off is ported (booking_intent: prepare, quote_not_payable, slot lock,
+price, expected_total, amount_required, the frozen draft; settlement: draft -> Prepared, book() re-checks date, slot,
+capacity and price under the slot lock, insert_paid, a 'full' payment, after_booking_created); CSV exports stream rows
+to the response (CsvOut.download: no whole-document buffer; a failure before the first buffer went out is the usual
+error answer, after that the response is cut short; the export transaction commits even when the client goes away, as
+Rust's commits before it sends); an Idempotency-Key replay of an axum rejection stores axum's text where Java knows it
+(415, empty body, a body that is no JSON value, trailing characters: checked byte for byte against the Rust server),
+other 422/400 rejection texts remain the README parity exception. Tips: Rust routes/tips.rs still charges the card before
+the booking_tips INSERT with no refund when that INSERT or the commit fails (charge kept, no record); Java refunds it
+(TipsRefundAppTest). Unchanged and confirmed: send-quote "override": null is 422, the ops status page reports the api
+crate version (OpsConsoleParityTest now compares it), MoneyParityTest leaves a decodable, inactive or deleted j7a_clean.
+Ported Rust tests (admin routes and the rest): tests/quote_chat.rs (QuoteChatTest, 19 cases; the settle-from-a-stale-read
+case in CheckoutsDevAppTest), tests/cancel_refund.rs staff cancels (CancelRefundTossAppTest: refund names the staff
+member, customer and staff cancelling at once refund once, deactivated or demoted staff cannot move money, a PortOne
+payment goes to staff), tests/booking_breakdown.rs and tests/quote_desk_estimate.rs, tests/ops_alerts.rs
+dashboard_and_status_page_show_the_flow_figures (AdminDeskTest), tests/safety.rs check-in/out visible to staff
+(PartnerSuiteTest), tests/payout_flow.rs refund_waits_for_a_send_in_flight_and_refuses_without_moving_money
+(PayoutFlowDbTest), tests/consult_flow.rs (paying while staff re-send, payment refused past the deadline, a deposit-only
+visit not completed, the freed seat offered to its slot's waiter with consult-first off, the waitlist closed with two
+waiters), the booking-checkout cases of tests/points.rs, tests/payment_integrity.rs, tests/config.rs (maintenance) and
+the consult-first refusal (BookingCheckoutTest), tests/retention_legacy_ai.rs (RetentionDbTest).
+Flaky tests: ConsultFlowTest.paymentRequestSetsPriceSlotAndDeadlineAndTakesTheSeat read GET /v1/config, which each
+server caches 30 s (a suite that switched consult-first off a moment ago still showed), and compared the deadline with a
+JVM clock that trails the database by a Windows timer tick: it now polls the config and allows one second.
+IntegrationsStructuredTest's backup test waits up to 90 s for that one call (the lookup of backup.invalid can outlast the
+suite's 10 s default on a loaded host). PartnerSuiteTest's entry-code case sealed the code with a fixed key ([7u8; 32])
+while the servers ran on another DATA_KEY, so neither server could open it: PartnerWorld now seals with CONTRACT_DATA_KEY.
+Runs (Rust: debug build of ab44b22a, D:/build/java-p9a; Java: this tree, -PrustBackend=G:/Uzipsa/backend, server at
+-Xmx208m SerialGC), one database on :5434 seeded by Rust startup + `api demo load`, DEV_MODE=1, shared JWT_SECRET,
+DATA_KEY, PUBLIC_BASE_URL, UPLOAD_DIR, HOST_JOBS_DIR: domain 230 and api 694 (1 skipped) unit and DB tests green;
+RouteTableTest green on master's spec. Contract suite against Rust alone: 630 tests (223 skipped: parity cases need a
+reference), 0 failed; against Java alone (Rust stopped, so Java's own jobs ran the job cases): 630, 0 failed; against
+Java with Rust as reference (Rust restarted on the same database): 941 tests, 11 skipped (app links without ANDROID_CERT/APPLE_TEAM, the ingest budget, the soak, the admin-token case), 0 failed, ParityTest, AuthParityTest, ConsoleParityTest, OpsConsoleParityTest, MoneyParityTest and the other diffing suites without differences.
+ExportSoakTest (CONTRACT_SOAK=1: 200k payments, two concurrent 799-day ledger exports) green against the streaming Java at -Xmx208m, no OutOfMemoryError in the server log.
+Phase 9 merge (java-p9a and java-p9b on port, linear: java-p9b's commit sits directly on java-p9a's, so no rebase was
+needed). Reference: E:/Uzipsa master ab44b22a (unchanged since 9a; its uncommitted migration renumber 0503/0504 ->
+9001/9002 was not taken). Fixes: the domain build reads its goldens from -PrustBackend as the api build does; the Java
+image copies backend/Cargo.toml (pkgVersion reads it; the image build failed without it). Runs: domain 230 and api 699
+(1 skipped: ExportForRustTest) green, RouteTableTest ran (3 tests, 316 pairs) green; differential replay (Rust release
+build of ab44b22a vs this jar built with -PrustBackend at a clean ab44b22a export): 316 operations, 1475 requests,
+0 explained, 0 unexplained differences; StopDrainTest (docker images of both built from that export) green.
+Phase 9 re-sync: reference E:/Uzipsa master 7c293c8d (clean export at E:/build/resync-replay/src/backend). Rust changes
+since ab44b22a, all ported: d39f31bd (migrations 0503/0504 renamed 9001/9002 so Dahae's 0503-0511 never collide; the jar
+packages the Rust migration files as they are, so Java takes the new numbers; the migration-set rule is unchanged:
+sqlx set_ignore_missing(true), applied versions without a local file are left alone, a changed checksum of a shipped one
+is fatal, SqlxMigrator as before; the routes/consult.rs comment names 9002), 4dabead8 (migration 9003 bookings.pre_v1;
+routes/consult.rs: a pre-V1 payment request is cancelled by its own deadline only, not by its visit start, a pre-V1
+request with a past visit gets no fresh deadline, close_stale_requests skips pre-V1 rows; Consult.CANCEL_DUE; the Rust
+test a_pre_v1_request_with_a_past_visit_is_not_cancelled_by_the_pass ported as ConsultFlowTest, through the minute job),
+e2c8a27c (owner.rs::notify: an owner with no phone on file gets an audit row owner.notice_skipped {kind}, actor system;
+Owner.notify; an_owner_without_a_phone_has_the_skipped_text_audited ported as OwnerAccountTest, through an owner
+transfer), 7c293c8d (demo payment methods name their gateway 'tosspayments'; DemoPeople). 9a37d651, 539e7cd1, 2358df5c,
+bf0d36f9, ac8da61b, 8a99a485 touch no server code (install script, CI, docs). 7b3cf861 (2FA removal incl. wipe migration
+9000), a7426939 and 18cf391c (V1 leftovers, retention purge) were ported in 9a. Runs: domain 230 and api 699 (1 skipped:
+ExportForRustTest) green with -PrustBackend at the export; ConsultFlowTest (19) and OwnerAccountTest (23) green on the
+Java jar and on the Rust reference; differential replay, one seeded template, Rust release build of 7c293c8d (linux
+image built from the export's Dockerfile, run behind a loopback TCP relay so it sees loopback peers as a native binary
+does; MSVC was not installed on the host at the time) vs this jar: 316 operations, 1475 requests, 0 explained, 0
+unexplained differences.
+Phase 9 re-sync 2: reference E:/Uzipsa master 4ba2813f (clean exports: 9084db90 at E:/build/p9c/src, 4ba2813f at
+E:/build/p9c/src2; their backend/ trees differ only in the 1.6.5 -> 2.0.0 version of Cargo.toml, Cargo.lock and
+openapi.json). Rust changes since 7c293c8d, all ported: 96425955 (auth.rs: step-up tokens carry a jti (UUIDv7), required
+on decode; routes/staff_stepup.rs::require_owner_stepup burns it in stepup_burned (migration 9004, packaged as shipped:
+expired rows pruned, INSERT .. ON CONFLICT DO NOTHING, one row or 403 stepup_required) and is used by the owner gate and
+the owner claim, exports/payouts/finance keep the reusable require_recent_stepup; owner.rs::require_owner_sms: make admin,
+reactivate admin, transfer, owner reset with code and payout not-sent answer 409 owner_phone_required until the owner has
+a sign-in or alert phone; Auth.issueStepup/verifyStepup, StepUp.requireOwnerStepup, Owner.requireOwnerSms at the same
+five call sites), 56fd66fc (retention.rs::purge_legacy_ai: only staff messages with no staff id and body.ai = true older
+than 180 days are deleted, never human messages; a failure is logged and counted 0 and the rest of the purge runs;
+Retention.purgeLegacyAi). Vectors: jwt.json regenerated from 9084db90 with parity/vectors-rs (step-up cases now carry a
+jti; new cases jti missing, invalid, number, null, simple form); `uzipsa-vectors check` on ExportForRustTest output:
+58 ok, 0 failed (Rust master decodes the Java-made step-up tokens). The other commits (6ea8c2b6 .. 4ba2813f) touch no
+server code (apps, installer, docs, release 2.0.0 version bump).
+Ported Rust tests: owner_account.rs (single use, burned on a refused action, reusable on the export, the five owner-power
+refusals, reset refused without a phone and the code kept), setup_lock.rs, keys_bundle.rs, domains.rs, setup.rs (already
+fresh per call), payout_flow.rs (PayoutFlowDbTest: phone on the owner, a spent step-up, owner_phone_required),
+retention_legacy_ai.rs (RetentionDbTest, plus a forced failure of the legacy step that leaves the later steps running).
+Parity runners (AuthParityTest, ConsoleParityTest, OpsConsoleParityTest) give each server its own step-up token per case
+(Common.freshStepups): both servers share one database, so the reference would otherwise spend the token first.
+Fixes from the review of 9b: POST /v1/uploads read the whole body into memory twice before its size check, and 13
+parallel 12 MiB uploads ran the 208 MiB image heap out of memory (500s on any thread). The first multipart field now
+streams to a part file in UPLOAD_DIR (KMP delimiter scan, at most MAX_IMAGE_BYTES written, nothing after the field
+read, multer's outcomes kept: a cut-off body is invalid_upload, a longer field file_too_large), then at most three
+uploads at once read it back in 64 KiB pieces, strip and store it (one large NIO read or write took a direct buffer the
+size of the image and cached it per thread, past the 32 MiB direct-memory cap); no slot within 15 s is 429
+rate_limited. The image adds -XX:+ExitOnOutOfMemoryError. Test JVMs run at 768 MiB; backend-java/.gitignore ignores
+.gradle/. Handover docs: docs/runbook.md, docs/module-map.md and docs/test-map.md (parity/maps.py), docs/contract-skips.txt.
+Not done here, both servers must change together (uzipsa-no-2fa.md section 7) and the Rust tree is read-only for this
+port: B7 (sign-out does not end a reusable step-up token), B6 (owner reset by server code leaves auth_lockouts rows).
+Runs (Rust: release image uzipsa-api-rust:p9c / p9c2 built from the exports' Dockerfile, run behind the loopback TCP
+relay as before, MSVC still not installed; Java: this tree): domain 230 and api 705 (1 skipped: ExportForRustTest)
+green with -PrustBackend at 4ba2813f; contract suite at 9084db90, each mode on a fresh database seeded by `api demo
+load`, DEV_MODE=1, app-link env set: Rust alone 641 tests, 217 skipped, 0 failed; Java alone 641, 217 skipped, 0
+failed, the same skipped cases (docs/contract-skips.txt); Java with Rust as reference 952 tests, 5 skipped (ingest
+budget, export soak, the review-cursor parity case, replay and stop/drain, which run on their own), 0 failed.
+Differential replay at 4ba2813f (parity/replay/report.md): 316 operations, 1475 requests, 0 explained, 0 unexplained
+differences. StopDrainTest (images of both at 4ba2813f): Rust exit 0 in 4.3 s, Java exit 0 in 4.7 s, sockets closed
+with 1012, held request 200, new requests refused, job held. Backup drill (scripts/ci/backup-drill.sh, demo database,
+85 tables / 7106 rows): Java, Rust, Java-seal/Rust-open and Rust-seal/Java-open all restore identically. Upload burst
+in the production limits (512 MB, 2 CPUs, read-only root, uploads on a volume): 16 and 40 parallel 12 MiB bodies all
+400 file_too_large, 40 parallel 7 MB PNGs all 200, no OutOfMemoryError (the 9b image soak7: 11 of 16 got 500).

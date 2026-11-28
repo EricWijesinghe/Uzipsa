@@ -1,0 +1,405 @@
+// Version 1 components from DODA's design guide (5-6): flat, hairlines over shadows, one primary button per screen.
+// Copy comes in through props: this package does not know the language.
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { PrimaryButton, TextButton } from './controls';
+import { Txt } from './text';
+import { light, MIN_TOUCH, radii, space, statusHues } from './tokens';
+
+/** White with a thin border, pill shape. */
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.secondary, pressed ? s.pressed : null]}
+    >
+      <Txt variant="label" color={disabled ? light.inkMuted : light.ink}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export type StatusTone = keyof typeof statusHues;
+
+/** Status colours appear on status pills only. */
+export function StatusPill({ tone, label }: { tone: StatusTone; label: string }) {
+  const hue = statusHues[tone];
+  return (
+    <View style={[s.pill, { backgroundColor: hue.tint }]}>
+      <Txt variant="label" color={hue.text}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** One horizontally scrolling row; the selected chip gets the light tint. */
+export function FilterChips<K extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { key: K; label: string }[];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.key)}
+            style={[s.chip, on ? s.chipOn : null]}
+          >
+            <Txt variant="label" color={on ? light.brand : light.inkSoft}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Label on the left, value on the right (amounts, booking facts). */
+export function InfoRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={s.info}>
+      <Txt variant="small" color={light.inkMuted}>
+        {label}
+      </Txt>
+      <Txt variant={strong ? 'titleSmall' : 'body'} weight={strong ? '700' : undefined}>
+        {value}
+      </Txt>
+    </View>
+  );
+}
+
+/** Payment request card: 1.5 px brand border, amount largest, visit line bold, small notes, one button. */
+export function PayCard({
+  title,
+  amount,
+  visit,
+  notes = [],
+  action,
+  closedLabel,
+}: {
+  title: string;
+  amount: string;
+  visit: string;
+  notes?: string[];
+  /** Absent when the card cannot be paid (older, paid, closed). */
+  action?: { label: string; onPress: () => void; busy?: boolean };
+  closedLabel?: string;
+}) {
+  return (
+    <View style={s.payCard}>
+      <Txt variant="label" color={light.brand}>
+        {title}
+      </Txt>
+      <Txt variant="headline">{amount}</Txt>
+      <Txt variant="body" weight="700">
+        {visit}
+      </Txt>
+      {notes.map((n) => (
+        <Txt key={n} variant="small" color={light.inkMuted}>
+          {n}
+        </Txt>
+      ))}
+      {action ? <PrimaryButton label={action.label} onPress={action.onPress} busy={action.busy} /> : null}
+      {!action && closedLabel ? (
+        <Txt variant="label" color={light.inkMuted}>
+          {closedLabel}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+/** Sheet from the bottom, top radius 28. */
+export function BottomSheet({
+  visible,
+  title,
+  onClose,
+  closeLabel,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  closeLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={s.scrim} accessibilityLabel={closeLabel} onPress={onClose} />
+      <View style={s.sheet} accessibilityViewIsModal>
+        <View style={s.sheetHead}>
+          <Txt variant="title">{title}</Txt>
+          <TextButton label={closeLabel} onPress={onClose} color={light.inkSoft} />
+        </View>
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+/** Title, one or two lines, a text cancel button and a primary button. */
+export function ConfirmDialog({
+  visible,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+  busy = false,
+  confirmDisabled = false,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  body?: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  busy?: boolean;
+  /** Keeps the confirm button off while the dialog's own fields are invalid. */
+  confirmDisabled?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={s.dialogScrim}>
+        <View style={s.dialog} accessibilityViewIsModal accessibilityRole="alert">
+          <Txt variant="title">{title}</Txt>
+          {body ? (
+            <Txt variant="body" color={light.inkSoft}>
+              {body}
+            </Txt>
+          ) : null}
+          {children}
+          <View style={s.dialogActions}>
+            <TextButton label={cancelLabel} onPress={onCancel} color={light.inkSoft} disabled={busy} />
+            <View style={s.grow}>
+              <PrimaryButton label={confirmLabel} onPress={onConfirm} busy={busy} disabled={confirmDisabled} />
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Console page header: title and a one-line hint, optional actions on the right. */
+export function PageHeader({ title, hint, right }: { title: string; hint?: string; right?: ReactNode }) {
+  return (
+    <View style={s.pageHeader}>
+      <View style={s.grow}>
+        <Txt variant="headline" accessibilityRole="header">
+          {title}
+        </Txt>
+        {hint ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** Error card with a retry button (lists, screens). */
+export function ErrorRetry({
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  message: string;
+  retryLabel: string;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={s.center} accessibilityLiveRegion="polite">
+      <Txt variant="body" color={light.inkSoft} style={s.centerText}>
+        {message}
+      </Txt>
+      <SecondaryButton label={retryLabel} onPress={onRetry} />
+    </View>
+  );
+}
+
+export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
+  return (
+    <View style={s.center}>
+      <Txt variant="body" color={light.inkMuted} style={s.centerText}>
+        {message}
+      </Txt>
+      {action}
+    </View>
+  );
+}
+
+/** Console table row: flex cells, hairline below, optional press. */
+export function DataRow({
+  cells,
+  onPress,
+  selected = false,
+}: {
+  cells: readonly { text: string; flex?: number; muted?: boolean }[];
+  onPress?: () => void;
+  selected?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={onPress ? { selected } : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [s.dataRow, selected || pressed ? s.dataRowOn : null]}
+    >
+      {cells.map((c, i) => (
+        <View key={i} style={{ flex: c.flex ?? 1 }}>
+          <Txt variant="small" color={c.muted ? light.inkMuted : light.ink} numberOfLines={1}>
+            {c.text}
+          </Txt>
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
+// ---- toast ----
+
+export const TOAST_MS = 3000;
+const ToastContext = createContext<(message: string) => void>(() => undefined);
+
+/** Short message at the bottom after an action; one at a time, gone after three seconds. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [message, setMessage] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = useCallback((m: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    setMessage(m);
+    timer.current = setTimeout(() => setMessage(null), TOAST_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      {message ? (
+        <View style={s.toast} accessibilityLiveRegion="polite" accessibilityRole="alert" pointerEvents="none">
+          <Txt variant="body" color={light.surface}>
+            {message}
+          </Txt>
+        </View>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastContext);
+
+const s = StyleSheet.create({
+  secondary: {
+    minHeight: MIN_TOUCH,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: light.line,
+    backgroundColor: light.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xl,
+  },
+  pressed: { opacity: 0.85 },
+  pill: { alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm + 2, paddingVertical: 3 },
+  chips: { gap: space.sm, paddingHorizontal: space.gutter, paddingVertical: space.sm },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: light.line,
+    paddingHorizontal: space.md + 2,
+    backgroundColor: light.surface,
+  },
+  chipOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
+  info: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, minHeight: 32 },
+  payCard: {
+    borderWidth: 1.5,
+    borderColor: light.brand,
+    borderRadius: radii.tile,
+    backgroundColor: light.surface,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  scrim: { flex: 1, backgroundColor: 'rgba(23,35,44,0.4)' },
+  sheet: {
+    backgroundColor: light.surface,
+    borderTopLeftRadius: radii.sheet,
+    borderTopRightRadius: radii.sheet,
+    paddingHorizontal: space.gutter,
+    paddingBottom: space.xxl,
+    maxHeight: '85%',
+  },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 },
+  dialogScrim: { flex: 1, backgroundColor: 'rgba(23,35,44,0.4)', justifyContent: 'center', padding: space.xxl },
+  dialog: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 520,
+    backgroundColor: light.surface,
+    borderRadius: radii.card,
+    padding: space.xxl,
+    gap: space.md,
+  },
+  dialogActions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
+  grow: { flex: 1 },
+  pageHeader: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg },
+  center: { alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xxl },
+  centerText: { textAlign: 'center' },
+  dataRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: space.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: light.line,
+  },
+  dataRowOn: { backgroundColor: light.primaryTint },
+  toast: {
+    position: 'absolute',
+    left: space.gutter,
+    right: space.gutter,
+    bottom: space.huge,
+    borderRadius: radii.input,
+    backgroundColor: light.ink,
+    padding: space.lg,
+  },
+});

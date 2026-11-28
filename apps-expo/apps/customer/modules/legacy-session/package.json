@@ -1,0 +1,7 @@
+{
+  "name": "legacy-session",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reads the sign-in the previous app version stored, once, so an update keeps the user signed in.",
+  "main": "src/index.ts"
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "apps/*/app",
+    "apps/*/src",
+    "apps/*/test",
+    "apps/*/app.config.ts",
+    "packages/*/src",
+    "packages/*/test",
+    "types"
+  ]
+}
