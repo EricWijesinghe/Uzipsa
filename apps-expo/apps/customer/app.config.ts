@@ -187,12 +187,20 @@ export function buildConfig(env: Env): ExpoConfig {
       lang: 'ko', // Korean UI: screen readers pick a Korean voice
       bundler: 'metro',
     },
+    // Per platform: flat keys would also become Android string resources, and Android release lint refuses
+    // translations of keys the default strings.xml lacks (CFBundleDisplayName).
     locales: {
-      ko: { CFBundleDisplayName: '우집사', NSPhotoLibraryUsageDescription: PHOTOS_KO },
+      ko: {
+        ios: { CFBundleDisplayName: '우집사', NSPhotoLibraryUsageDescription: PHOTOS_KO },
+        android: { app_name: '우집사' },
+      },
       en: {
-        CFBundleDisplayName: 'Uzipsa',
-        NSPhotoLibraryUsageDescription:
-          'Photo library access lets you add photos to your consultation chat and reviews.',
+        ios: {
+          CFBundleDisplayName: 'Uzipsa',
+          NSPhotoLibraryUsageDescription:
+            'Photo library access lets you add photos to your consultation chat and reviews.',
+        },
+        android: { app_name: 'Uzipsa' },
       },
     },
     plugins: [
