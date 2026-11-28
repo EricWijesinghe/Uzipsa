@@ -10,6 +10,8 @@ on:
       - deploy/install-page/**
       - docs/store/**
       - deploy/publish-delivery.sh
+      - deploy/api-impl
+      - scripts/ci/api-impl.sh
       - .github/workflows/**
   workflow_dispatch:
 
