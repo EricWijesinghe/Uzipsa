@@ -8,7 +8,7 @@
 # Two image sources:
 #   registry (default)       images pushed to a local registry on :5000 (.github/workflows/e2e.yml)
 #   E2E_IMAGES_TAR=<f.tar>   `docker save` of api + web (+ postgres:17), installed offline (scripts/e2e/wsl-e2e.sh)
-# E2E_CROSS=1 (registry only): $REG/malkkeum-api:2.0.0 is a Rust image labelled 2.0.0 and :e2e is the Java image; steps
+# E2E_CROSS=1 (registry only): $REG/malkkeum-api:2.0.0 is the Rust server of the v2.0.0 tree and :e2e the Java image; steps
 # 8b and 9a move between them on the same database, roll back, and check rule D7 against a Dahae-labelled copy.
 # Other knobs: E2E_LOG_DIR (default: a temp dir), E2E_DOMAIN (default dahae.test), E2E_NEW_DOMAIN (the domain-move
 # target, default dahae2.test; written to /etc/hosts for the run and removed at the end).
@@ -174,7 +174,7 @@ no_dev_code() { ! post /v1/auth/otp '{"phone":"01012345678"}' | grep -q dev_code
 dev_api_up() { curl -fs --max-time 5 http://127.0.0.1:18080/health; }
 health_version_is() { get /health | grep -q "\"version\":\"$1\""; }
 token_accepted() { [ "$(curl_d -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $1" "https://$DOMAIN/v1/admin/setup")" = 200 ]; }
-v1_bookings() { dbq "SELECT count(*) FROM bookings WHERE pay_due_at IS NOT NULL OR status = 0"; } # install.sh V1_BOOKINGS_SQL
+v1_bookings() { dbq "SELECT count(*) FROM bookings WHERE NOT coalesce((to_jsonb(bookings) ->> 'pre_v1')::boolean, true)"; } # install.sh V1_BOOKINGS_SQL
 switch_api() { # switch_api 태그 버전 : dahae update 태그, then the API answers with that image version
   dahae update "$1" 2>&1 | tee "$LOG/update-$1.txt"
   [ "${PIPESTATUS[0]}" = 0 ] && wait_until 120 api_healthy && health_version_is "$2"
