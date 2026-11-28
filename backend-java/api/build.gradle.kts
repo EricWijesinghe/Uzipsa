@@ -11,6 +11,13 @@ val breachedPasswords = rustBackend.resolve("crates/api/src/data/breached_passwo
 val openapiSpec = rustBackend.resolve("crates/api/openapi.json")
 val cargoToml = rustBackend.resolve("Cargo.toml")
 
+// The embedded Tomcat comes from the Spring Boot BOM; every org.apache.tomcat.embed module is lifted to the pinned version.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.apache.tomcat.embed") useVersion(libs.versions.tomcat.get())
+    }
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(platform(libs.spring.boot.bom))

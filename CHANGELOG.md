@@ -27,6 +27,9 @@ a server on 2.0.0 receives 3.0.0 as an ordinary update.
 - `deploy/api-impl` (one line, `java` or `rust`) picks the server the release builds into the API image; the Rust server stays buildable from `backend/`. Release images are built for linux/amd64 and linux/arm64 and signed exactly as before.
 - The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
 
+### Security
+- The Java server's embedded Tomcat is 11.0.29 (the Spring Boot 4.1.3 default 11.0.27 has two critical and several high advisories).
+
 ### Upgrade notes
 - How a server gets 3.0.0: the normal update (automatic, or "지금 업데이트" in Console › 서버). It backs up first, verifies the signed image and waits for health; if the Java server does not answer, the 2.0.0 server comes back by itself (exit 3).
 - Rolling back to 2.0.0 is allowed: "이전 버전으로 되돌리기" or `dahae update v2.0.0`. The database schema is the same, so nothing is converted either way. Rule D7 is unchanged: no rollback to Dahae (below 2.0.0) once Version 1 bookings exist.
