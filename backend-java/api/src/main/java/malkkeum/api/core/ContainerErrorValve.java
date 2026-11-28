@@ -33,6 +33,9 @@ public final class ContainerErrorValve extends ErrorReportValve {
             super.invoke(request, response);
         } finally {
             if (response.getStatus() >= 400 && !bodyRead(request)) {
+                // The connection closes after this answer: say so while headers can still be sent, as hyper does, so a
+                // client never sends its next request on it.
+                if (!response.isCommitted()) response.setHeader("Connection", "close");
                 request.getCoyoteRequest().action(ActionCode.DISABLE_SWALLOW_INPUT, null);
             }
         }
@@ -73,6 +76,7 @@ public final class ContainerErrorValve extends ErrorReportValve {
             if (response.getHeader(RequestId.HEADER) == null) {
                 response.setHeader(RequestId.HEADER, RequestId.accept(request.getHeader(RequestId.HEADER)));
             }
+            if (!bodyRead(request)) response.setHeader("Connection", "close"); // before finishResponse sends the headers
             response.setContentType("application/json");
             response.setContentLength(body.length());
             Writer w = response.getReporter();
