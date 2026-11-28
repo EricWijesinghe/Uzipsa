@@ -1,0 +1,21 @@
+[package]
+name = "uzipsa-vectors"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Golden vectors for the Java port, computed by the unmodified Rust `api` crate (snapshot of the synced commit).
+[dependencies]
+api = { path = "../../../backend/crates/api" }
+aes-gcm = "=0.10.3"
+argon2 = { version = "=0.5.3", features = ["std"] }
+base64 = "=0.22.1"
+hex = "=0.4.3"
+hmac = "=0.13.0"
+sha2 = "=0.11.1"
+serde_json = "=1.0.154"
+reqwest = { version = "0.12", default-features = false }
+uuid = { version = "1", features = ["v7", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[workspace]

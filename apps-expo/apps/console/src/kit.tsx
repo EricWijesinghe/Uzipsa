@@ -1,0 +1,249 @@
+// Small building blocks every console screen shares: queries under the `admin` key (realtime refetches them),
+// actions that ask for the password when the server wants it and report with a toast, labelled form fields, cards.
+
+import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+  useWindowDimensions,
+  type TextInputProps,
+} from 'react-native';
+
+import { queryKeys, useApi, type Api, type Page } from '@uzipsa/api';
+import { useT, type MessageKey } from '@uzipsa/i18n';
+import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+
+import { useStepUp } from './stepup';
+
+/** Below this width the sidebar is a drawer and list -> detail opens in place of the list. */
+export const WIDE = 900;
+export const useWide = () => useWindowDimensions().width >= WIDE;
+
+/** Every console query lives under `['admin', …]`: one realtime event refetches them all, as the Flutter console did. */
+export const adminKey = (...parts: unknown[]) => [...queryKeys.admin, ...parts];
+
+export function useAdmin<T>(parts: unknown[], load: (api: Api) => Promise<T>, enabled = true) {
+  const api = useApi();
+  return useQuery({ queryKey: adminKey(...parts), queryFn: () => load(api), enabled });
+}
+
+/** A cursor-paged list (`X-Next-Cursor`). Rows of every loaded page, in order. */
+export function useAdminPages<T>(parts: unknown[], load: (api: Api, cursor: string | null) => Promise<Page<T>>) {
+  const api = useApi();
+  const q = useInfiniteQuery({
+    queryKey: adminKey(...parts),
+    queryFn: ({ pageParam }) => load(api, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
+  });
+  return { ...q, rows: q.data?.pages.flatMap((p) => p.items) ?? [] };
+}
+
+/** Spinner while loading, error with retry, then the content. */
+export function Loaded<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+  const { t, error } = useT();
+  if (query.isPending) {
+    return (
+      <View style={s.center}>
+        <ActivityIndicator color={light.brand} accessibilityLabel={t('loading')} />
+      </View>
+    );
+  }
+  if (query.isError) {
+    return <ErrorRetry message={error(query.error)} retryLabel={t('retry')} onRetry={() => void query.refetch()} />;
+  }
+  return <>{children(query.data)}</>;
+}
+
+/** "더 보기" under a paged list while there is a next page. */
+export function MoreButton({
+  pages,
+}: {
+  pages: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+}) {
+  const { t } = useT();
+  if (!pages.hasNextPage) return null;
+  return (
+    <View style={s.more}>
+      <SecondaryButton
+        label={t('loadMore')}
+        onPress={() => void pages.fetchNextPage()}
+        disabled={pages.isFetchingNextPage}
+      />
+    </View>
+  );
+}
+
+export interface RunOptions {
+  /** Toast after success. */
+  done?: MessageKey;
+  /** Own message for some failures; null falls back to the error copy, '' shows nothing (the screen handles it). */
+  failure?: (e: unknown) => string | null;
+}
+
+/**
+ * Runs a console action: through the password step-up (the server decides which calls need it), then refetches the
+ * admin queries and shows `done`; a failure shows its message. Resolves to the result, or undefined after a failure.
+ */
+export function useRun() {
+  const stepUp = useStepUp();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { t, error } = useT();
+  const [busy, setBusy] = useState(false);
+  const run = async <T,>(action: () => Promise<T>, opts: RunOptions = {}): Promise<T | undefined> => {
+    setBusy(true);
+    try {
+      const out = await stepUp(action);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin });
+      if (opts.done) toast(t(opts.done));
+      return out;
+    } catch (e) {
+      const message = opts.failure?.(e) ?? error(e);
+      if (message) toast(message);
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { run, busy };
+}
+
+/** Field with its label above; the label is also what screen readers hear. */
+export function LabeledField({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+  return (
+    <View style={s.field}>
+      <Txt variant="label" color={light.inkSoft}>
+        {label}
+      </Txt>
+      <Field accessibilityLabel={label} {...props} />
+      {hint ? (
+        <Txt variant="small" color={light.inkMuted}>
+          {hint}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+export function ToggleRow({
+  label,
+  hint,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={s.toggle}>
+      <View style={s.grow}>
+        <Txt>{label}</Txt>
+        {hint ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        trackColor={{ true: light.fill, false: light.line }}
+      />
+    </View>
+  );
+}
+
+/** White card with a hairline border and an optional title. */
+export function Card({ title, children, right }: { title?: string; children: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={s.card}>
+      {title || right ? (
+        <View style={s.cardHead}>
+          {title ? (
+            <Txt variant="titleSmall" weight="700" accessibilityRole="header" style={s.grow}>
+              {title}
+            </Txt>
+          ) : null}
+          {right}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** Scrolling page body, centred, at most `max` wide. */
+export function Screen({ children, max = 920 }: { children: ReactNode; max?: number }) {
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <View style={[s.pageInner, { maxWidth: max }]}>{children}</View>
+    </ScrollView>
+  );
+}
+
+/** Long dialog content scrolls inside the dialog instead of running off the screen. */
+export function DialogScroll({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView style={s.dialogScroll} contentContainerStyle={s.dialogBody}>
+      {children}
+    </ScrollView>
+  );
+}
+
+export const Muted = ({ children }: { children: string }) => (
+  <Txt variant="small" color={light.inkMuted}>
+    {children}
+  </Txt>
+);
+
+/** Whole number typed in a field; null when empty or not a number. */
+export function toInt(text: string): number | null {
+  const v = text.trim().replace(/,/g, '');
+  return /^-?\d+$/.test(v) ? Number(v) : null;
+}
+
+/** Plain `{ko, en}` text map or a bare string -> the text for `lang` (Korean first). */
+export function localized(v: unknown, lang: string): string {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object') {
+    const m = v as Record<string, unknown>;
+    const pick = m[lang] ?? m.ko ?? Object.values(m)[0];
+    return typeof pick === 'string' ? pick : '';
+  }
+  return '';
+}
+
+export const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+export const s = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
+  more: { alignItems: 'center', padding: space.lg },
+  field: { gap: space.xs },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
+  grow: { flex: 1 },
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radii.tile,
+    borderWidth: 1,
+    borderColor: light.line,
+    backgroundColor: light.surface,
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  page: { padding: space.xl, alignItems: 'center' },
+  pageInner: { width: '100%', gap: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  dialogScroll: { maxHeight: 520 },
+  dialogBody: { gap: space.sm },
+});

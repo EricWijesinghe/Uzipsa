@@ -1,0 +1,2 @@
+# Gradle project cache (BACKEND_JAVA_BUILD_DIR moves build output; this one stays in the tree).
+.gradle/

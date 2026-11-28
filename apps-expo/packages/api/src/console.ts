@@ -1,0 +1,227 @@
+// Console calls for Version 1 (expo-port 02 §6): P0 front screens and the P1 operating screens.
+// Calls marked "step-up" may answer 403 `stepup_required`: wrap them in `withStepUp` (auth.ts). Owner calls need
+// admin + is_owner first (403 `forbidden`, no prompt), then the same step-up.
+// Not here on purpose (02 §1.2 P2, 00-plan §11): partners, settlements, finance, subscriptions, renewals, growth,
+// campaigns, analytics, host jobs, domains, app links.
+
+import { sendQuoteBody, type PaymentRequestInput, type Service, type ServiceGroup } from '@uzipsa/domain';
+
+import { staffLogin } from './auth';
+import type { Api } from './client';
+import { call, download, page, type Query } from './http';
+import {
+  bookingSchema,
+  type AdminBookingDetail,
+  type Booking,
+  type ChatMessage,
+  type ChatThread,
+  type ContentItem,
+  type Dashboard,
+  type Json,
+  parseMoney,
+} from './v1';
+
+const id = encodeURIComponent;
+
+// ---- boot and sign-in helpers ----
+export const getSetupState = (api: Api) => call<{ needs_admin: boolean; dev_mode?: boolean }>(api, 'GET', '/v1/setup');
+
+/** First run: creates the owner with the setup code the install printed, then signs in. */
+export async function createFirstAdmin(
+  api: Api,
+  input: { code: string; name: string; email: string; password: string },
+) {
+  await call(api, 'POST', '/v1/setup/admin', { body: input });
+  await staffLogin(api, input.email, input.password);
+}
+
+/** A new or reset staff member sets a password with the code from SMS (or copied by an admin). */
+export const redeemStaffCode = (api: Api, input: { phone: string; code: string; password: string }) =>
+  call(api, 'POST', '/v1/auth/staff/code/redeem', { body: input });
+
+/** Owner password reset with the one-hour code the server prints (서버 코드로 비밀번호 재설정). */
+export const ownerReset = (api: Api, input: { email: string; code: string; new_password: string }) =>
+  call(api, 'POST', '/v1/auth/staff/owner-reset', { body: input });
+
+export const getDashboard = (api: Api) => call<Dashboard>(api, 'GET', '/v1/admin/dashboard');
+
+// ---- 상담함 ----
+export const adminThreads = (api: Api, cursor?: string | null) =>
+  page<ChatThread>(api, '/v1/admin/threads', { audience: 'customer', cursor });
+export const adminMessages = (api: Api, threadId: string, before?: string, limit = 50) =>
+  call<ChatMessage[]>(api, 'GET', `/v1/admin/threads/${id(threadId)}/messages`, { query: { limit, before } });
+export const adminMarkRead = (api: Api, threadId: string) =>
+  call(api, 'POST', `/v1/admin/threads/${id(threadId)}/read`);
+export const adminSendText = (api: Api, threadId: string, text: string) =>
+  call<ChatMessage>(api, 'POST', `/v1/admin/threads/${id(threadId)}/messages`, { body: { kind: 'text', text } });
+
+// ---- 예약 일정 and the payment request ----
+export interface AdminBookingQuery extends Query {
+  status?: 0 | 3 | -1 | null;
+  service?: string | null;
+  from?: string | null;
+  to?: string | null;
+  q?: string | null;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export const adminBookings = (api: Api, query: AdminBookingQuery = {}) =>
+  page<Booking>(api, '/v1/admin/bookings', query, bookingSchema);
+
+export async function adminBooking(api: Api, bookingId: string): Promise<AdminBookingDetail> {
+  const d = await call<AdminBookingDetail>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}`);
+  return { ...d, booking: parseMoney(bookingSchema, d?.booking) };
+}
+export const adminBookingQuotes = (api: Api, bookingId: string) =>
+  call<Json[]>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/quotes`);
+
+/**
+ * 결제 요청: price, visit day and hour (within the owner's visit hours), note. 409 `quote_override_required` when the
+ * price is far from the estimate: an admin confirms and sends again with `override`; a consultant cannot. A full slot
+ * is refused.
+ */
+export const sendPaymentRequest = (api: Api, bookingId: string, input: PaymentRequestInput, override = false) =>
+  call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/send-quote`, { body: sendQuoteBody(input, override) });
+export const resendPaymentRequest = (api: Api, bookingId: string) =>
+  call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/resend-quote`);
+/** 완료 처리 (paid, no partner). */
+export const completeBooking = (api: Api, bookingId: string) =>
+  call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/status`, { body: { status: 3 } });
+/** 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). */
+export const adminCancelBooking = (api: Api, bookingId: string, refundAmount: number | null) =>
+  call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/cancel`, {
+    body: { refund_amount: refundAmount },
+    idempotent: true,
+  });
+
+// ---- 서비스 가격 ----
+export const adminServices = (api: Api) => call<Service[]>(api, 'GET', '/v1/admin/services');
+export const createService = (api: Api, body: Json) => call(api, 'POST', '/v1/admin/services', { body });
+export const updateService = (api: Api, code: string, body: Json) =>
+  call(api, 'PUT', `/v1/admin/services/${id(code)}`, { body });
+export const adminServiceGroups = (api: Api) => call<ServiceGroup[]>(api, 'GET', '/v1/admin/service-groups');
+export const updateServiceGroup = (api: Api, code: string, body: Json) =>
+  call(api, 'PUT', `/v1/admin/service-groups/${id(code)}`, { body });
+/** `[[hour, capacity | null], …]`; an empty list means unlimited. */
+export const getSlotCapacity = (api: Api) => call<[number, number | null][]>(api, 'GET', '/v1/admin/slot-capacity');
+export const putSlotCapacity = (api: Api, caps: [number, number | null][]) =>
+  call(api, 'PUT', '/v1/admin/slot-capacity', { body: caps });
+export const getCancelPolicy = (api: Api) => call<Json>(api, 'GET', '/v1/policy/cancellation');
+export const putCancelPolicy = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/cancel-policy', { body });
+
+/** 고급 설정 groups: quote formula (hide `deposit_bps`: V1 pays in full), peak pricing, quality thresholds. */
+export type PricingRule = 'quote-formula' | 'peak-pricing' | 'quality-thresholds';
+export const getPricingRule = (api: Api, rule: PricingRule) => call<Json>(api, 'GET', `/v1/admin/${rule}`);
+export const putPricingRule = (api: Api, rule: PricingRule, body: Json) =>
+  call(api, 'PUT', `/v1/admin/${rule}`, { body });
+
+// ---- 배너, 콘텐츠, 쿠폰 ----
+export const adminContent = (api: Api) => call<ContentItem[]>(api, 'GET', '/v1/admin/content');
+export const createContent = (api: Api, body: Json) => call<ContentItem>(api, 'POST', '/v1/admin/content', { body });
+export const updateContent = (api: Api, contentId: string, body: Json) =>
+  call<ContentItem>(api, 'PUT', `/v1/admin/content/${id(contentId)}`, { body });
+export const deleteContent = (api: Api, contentId: string) => call(api, 'DELETE', `/v1/admin/content/${id(contentId)}`);
+/** 쿠폰 발급: to the listed phones, or to everyone with `all_customers`. */
+export const issueCoupons = (
+  api: Api,
+  body: { name: string; amount: number; service_code: string | null; phones: string[]; all_customers: boolean },
+) => call<{ issued: number }>(api, 'POST', '/v1/admin/coupons', { body });
+
+// ---- 고객, 직원, 내 계정 ----
+export const adminCustomers = (api: Api, q?: string, cursor?: string | null) =>
+  page<Json>(api, '/v1/admin/customers', { q, cursor });
+export const staffList = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/staff');
+/** `channel: 'copy'` answers the one-time code to show once. Only admins may give the admin role. */
+export const inviteStaff = (
+  api: Api,
+  body: { name: string; email: string; phone: string; role: 'consultant' | 'admin'; channel: 'sms' | 'copy' },
+) => call<Json>(api, 'POST', '/v1/admin/staff/invite', { body });
+/** Owner gate (step-up) for owner or admin targets. */
+export const resetStaffPassword = (api: Api, staffId: string, body: { channel: 'sms' | 'copy'; phone?: string }) =>
+  call<Json>(api, 'POST', `/v1/admin/staff/${id(staffId)}/password-reset`, { body });
+export const setStaffActive = (api: Api, staffId: string, active: boolean) =>
+  call(api, 'POST', `/v1/admin/staff/${id(staffId)}/active`, { body: { active } });
+
+export const myAccount = (api: Api) => call<Json>(api, 'GET', '/v1/admin/me/account');
+/** Needs only the current password (it is itself a password re-entry). */
+export const changePassword = (api: Api, currentPassword: string, newPassword: string) =>
+  call(api, 'POST', '/v1/admin/me/password', {
+    body: { current_password: currentPassword, new_password: newPassword },
+  });
+/** Owner gate. */
+export const setAlertPhone = (api: Api, phone: string) =>
+  call(api, 'PUT', '/v1/admin/me/alert-phone', { body: { phone } });
+/** Owner gate. */
+export const signOutEverywhere = (api: Api) => call(api, 'POST', '/v1/admin/me/sign-out-all');
+/** Owner gate. */
+export const claimOwner = (api: Api) => call(api, 'POST', '/v1/admin/owner/claim');
+/** Owner gate: hands the owner role to another active admin. */
+export const transferOwner = (api: Api, staffId: string) =>
+  call(api, 'POST', '/v1/admin/owner/transfer', { body: { to: staffId } });
+
+// ---- 설정 ----
+export const adminSetup = (api: Api) => call<Json>(api, 'GET', '/v1/admin/setup');
+export const saveBusiness = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/setup/business', { body });
+/** Integration cards (V1 payments: `tosspayments` only). Owner gate for the payment card unless unlocked. */
+export const saveIntegration = (api: Api, code: string, fields: Json) =>
+  call(api, 'PUT', `/v1/admin/setup/${id(code)}`, { body: fields });
+export const testIntegration = (api: Api, code: string) =>
+  call<{ ok: boolean; code?: string; last_test?: string }>(api, 'POST', `/v1/admin/setup/${id(code)}/test`);
+/** Owner gate: opens a short edit window (`unlock_expires_at`). */
+export const unlockIntegration = (api: Api, code: string) =>
+  call<Json>(api, 'POST', `/v1/admin/setup/${id(code)}/unlock`);
+export const lockIntegration = (api: Api, code: string) => call(api, 'POST', `/v1/admin/setup/${id(code)}/lock`);
+export const disconnectIntegration = (api: Api, code: string) => call(api, 'DELETE', `/v1/admin/setup/${id(code)}`);
+export const adminPaymentMethods = (api: Api) => call<Json>(api, 'GET', '/v1/admin/payment-methods');
+export const putPaymentMethods = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/payment-methods', { body });
+/** Owner gate: store review account. */
+export const putReviewAccount = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/setup/review', { body });
+export const deleteReviewAccount = (api: Api) => call(api, 'DELETE', '/v1/admin/setup/review');
+
+// ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
+export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
+/** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */
+export const getSettings = (api: Api, group: SettingsGroup) => call<Json>(api, 'GET', `/v1/admin/settings/${group}`);
+/** Body `{values: {key: value | null}}`; null puts a key back to its default. */
+export const putSettings = (api: Api, group: SettingsGroup, body: Json) =>
+  call(api, 'PUT', `/v1/admin/settings/${group}`, { body });
+
+/** `{items: [{kind, label, variables, ko: {default, custom|null}, en: {…}}]}`. */
+export const notifyTemplates = (api: Api) => call<{ items: Json[] }>(api, 'GET', '/v1/admin/notify-templates');
+export const putNotifyTemplate = (api: Api, kind: string, lang: string, text: { title: string; body: string }) =>
+  call(api, 'PUT', `/v1/admin/notify-templates/${id(kind)}/${id(lang)}`, { body: text });
+export const previewNotifyTemplate = (api: Api, body: { kind: string; locale: string; title: string; body: string }) =>
+  call<Json>(api, 'POST', '/v1/admin/notify-templates/preview', { body });
+export const resetNotifyTemplate = (api: Api, kind: string, lang: string) =>
+  call(api, 'DELETE', `/v1/admin/notify-templates/${id(kind)}/${id(lang)}`);
+
+export const opsStatus = (api: Api) => call<Json>(api, 'GET', '/v1/admin/ops/status');
+export const getOpsAlerts = (api: Api) => call<Json>(api, 'GET', '/v1/admin/ops/alerts');
+export const putOpsAlerts = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/ops/alerts', { body });
+export const getAdminConfig = (api: Api) => call<Json>(api, 'GET', '/v1/admin/config');
+/** `{flags, maintenance: {on, message}}`. */
+export const putAdminConfig = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/config', { body });
+export const clientErrors = (api: Api, limit = 50) =>
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/client-errors', { query: { limit } });
+
+export const auditLog = (
+  api: Api,
+  query: { actor_role?: string; action?: string; from?: string; to?: string; cursor?: string | null } = {},
+) => page<Json>(api, '/v1/admin/audit', query);
+
+export const privacyRequests = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/privacy/requests');
+/** Customers with this phone: `[{id, name, phone, bookings}]`. */
+export const privacyCustomer = (api: Api, phone: string) =>
+  call<Json[]>(api, 'GET', '/v1/admin/privacy/customers', { query: { phone } });
+/** Step-up. CSV bytes. */
+export const privacyExport = (api: Api, customerId: string) =>
+  download(api, 'GET', `/v1/admin/privacy/customers/${id(customerId)}/export`, { query: { format: 'csv' } });
+/** Step-up; idempotent. `phone` is the customer's number typed again: the server refuses a mismatch. */
+export const privacyDelete = (api: Api, customerId: string, phone: string) =>
+  call(api, 'POST', `/v1/admin/privacy/customers/${id(customerId)}/delete`, { body: { phone }, idempotent: true });
+
+/** Review moderation (customers write reviews in V1): hide or show. */
+export const adminReviews = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/reviews');
+export const setReviewHidden = (api: Api, bookingId: string, hidden: boolean) =>
+  call(api, 'PUT', `/v1/admin/reviews/${id(bookingId)}`, { body: { hidden } });

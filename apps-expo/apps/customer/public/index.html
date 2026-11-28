@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <!--
+      Brand values are filled in per request by the web server (Caddy templates on /app/index.html only), the same
+      lines as the 1.6.x customer shell. Attributes use single quotes: the API escapes quotes. The build fails if the
+      export drops them (scripts/check-web-shell.mjs).
+    -->
+    <meta name="description" content='{{httpInclude "/v1/public/seller-info?field=name"}} - 우리들의 집사' />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content='{{httpInclude "/v1/public/seller-info?field=short_name"}}' />
+    <link rel="apple-touch-icon" href='{{httpInclude "/v1/public/seller-info?field=apple_icon"}}' />
+    <link rel="icon" href='{{httpInclude "/v1/public/seller-info?field=favicon"}}' />
+    <title>{{httpInclude "/v1/public/seller-info?field=name"}}</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>JavaScript를 켜야 쓸 수 있어요.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
