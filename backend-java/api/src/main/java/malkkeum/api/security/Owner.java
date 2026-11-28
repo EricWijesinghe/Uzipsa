@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.Ops;
 import malkkeum.api.core.RustStr;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Sms;
@@ -82,6 +84,12 @@ public class Owner {
         List<String> unique = new ArrayList<>(new LinkedHashSet<>(to));
         if (unique.isEmpty()) {
             LOG.warn("owner has no phone on file; owner text skipped");
+            // No text goes out, so leave a row the console can show: the owner otherwise never learns of the change.
+            try {
+                Ops.audit(db, "system", null, "owner.notice_skipped", owner.toString(), Json.obj("kind", kind));
+            } catch (RuntimeException e) {
+                LOG.warn("owner text skip not audited: {}", e.toString());
+            }
             return;
         }
         String text = what + ". 본인이 하지 않았다면 바로 확인하세요.";
