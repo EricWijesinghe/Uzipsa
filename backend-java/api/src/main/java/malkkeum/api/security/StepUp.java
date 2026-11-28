@@ -10,8 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Step-up for sensitive staff actions: the signed-in staff member enters the password again and gets a short-lived
- * token, sent back as {@code X-Step-Up}. It belongs to that caller, dies when the sessions end (epoch), and is never
- * renewed. rust: routes/staff_stepup.rs::require_recent_stepup (the route is in routes/StaffStepUpRoutes).
+ * token, sent back as {@code X-Step-Up}. It belongs to that caller, dies when the sessions end or one device signs out
+ * (both move the epoch), and is never renewed. rust: routes/staff_stepup.rs::require_recent_stepup (the route is in routes/StaffStepUpRoutes).
  */
 public final class StepUp {
     public static final String STEP_UP_HEADER = "x-step-up";
