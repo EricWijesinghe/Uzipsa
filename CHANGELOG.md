@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Changed
+- The console at `/admin/` is the Expo web console (`apps-expo/apps/console`), built into the web image from the lockfile on a digest-pinned Node image. Owners and staff who are signed in stay signed in: it reads and writes the same browser storage as the Flutter console.
+- `/admin/` has its own Content-Security-Policy: scripts and API calls from the server's own address only, no payment gateway, no frames.
+
+### Added
+- The former Flutter console stays reachable at `/admin-legacy/` (same sign-in) for screens the Expo console does not have yet.
+
 ## [3.0.0] - 2026-11-29
 
 3.0.0 runs the same Uzipsa server on Java 21 instead of Rust. The API, the database, the image name

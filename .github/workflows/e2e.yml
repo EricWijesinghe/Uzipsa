@@ -19,6 +19,7 @@ on:
       - backend/Cargo.lock
       - backend/rust-toolchain.toml
       - backend-java/**
+      - apps-expo/**
       - .dockerignore
       - scripts/e2e/**
       - scripts/ci/api-impl.sh

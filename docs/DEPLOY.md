@@ -6,9 +6,18 @@ store accounts (guide 11).
 
 | Piece | Built by | Client receives |
 |---|---|---|
-| API image, web image (website + console at `/admin/`) | `release.yml` → GHCR | `docker pull` via install.sh |
+| API image, web image (website, customer web at `/app/`, Expo console at `/admin/`, former Flutter console at `/admin-legacy/`) | `release.yml` → GHCR | `docker pull` via install.sh |
 | install.sh + `SHA256SUMS` + `guide/` + `store/` | `release.yml` → `DIST_REPO` (branches `main` = stable, `beta`; annotated tag `v<VER>` on the release's channel commit) | one `curl … \| sudo bash` line |
 | Customer / partner apps | GitHub Actions `store-apps` in the public repository ([guide 11](guide/11-앱-직접-빌드.md)) | TestFlight / Play internal test, then stores |
+
+**Console (이전 콘솔).** From the release after 3.0.0 the web image serves the Expo console (`apps-expo/apps/console`,
+built in `deploy/web.Dockerfile` with `npm ci` and `npm run build:console`) at `/admin/`, under its own strict CSP.
+The Flutter console is still in the image at `/admin-legacy/`: open it there for a screen the Expo console does not
+have yet. Both keep the sign-in in the same browser storage (flutter_secure_storage web format), so a signed-in owner
+stays signed in across the switch, in either console, and after a rollback to an image with the Flutter console at
+`/admin/`. To remove the fallback later, drop the Flutter console build and the `/srv/console-legacy` copy from
+`deploy/web.Dockerfile` and the `/admin-legacy` route and CSP paths from `deploy/Caddyfile` together
+(`scripts/ci/check-native.py` and `deploy/e2e-install.sh` check them).
 
 ## 0. Release gate
 

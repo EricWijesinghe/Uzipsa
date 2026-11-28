@@ -581,6 +581,7 @@ def check_web():
     for value in csp:
         check(GOOGLE_HOSTS.search(value) is None, "deploy/Caddyfile: CSP must not allow Google hosts (web builds are self-contained)")
     check_site_csp(caddy)
+    check_console_web(caddy)
     check_seller_include(caddy)
     check_former_domains(caddy)
     compose =(REPO / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
@@ -630,11 +631,44 @@ def check_former_domains(caddy):
     check("import alias-tls-{$TLS_MODE}" in body and "import site" in body, "deploy/Caddyfile: former-domain site must use on-demand TLS and the shared site")
     m = re.search(r"@old_pages not path ([^\n]+)", body)
     kept = m.group(1).split() if m else []
-    for want in ["/v1/*", "/health", "/.well-known/*", "/pay/*", "/auth/*", "/app/*", "/admin/*", "/ops-progress/*"]:
+    for want in ["/v1/*", "/health", "/.well-known/*", "/pay/*", "/auth/*", "/app/*", "/admin/*", "/admin-legacy/*", "/ops-progress/*"]:
         check(want in kept, f"deploy/Caddyfile: a former domain must keep serving {want} (no redirect)")
-    for app in ["console", "app"]:
+    for app in ["console", "console_legacy", "app"]:
         check(f"@{app}_shell path / /index.html" in caddy and f"templates @{app}_shell" in caddy,
               f"deploy/Caddyfile: the {app} shell is templated on index.html only")
+
+
+def check_console_web(caddy):
+    """/admin serves the Expo console built in deploy/web.Dockerfile (npm ci from the lockfile, digest-pinned Node) under
+    its own strict CSP: the staff refresh token sits in this origin's localStorage (apps-expo README, 보안). The three
+    CSP matchers cover every path exactly once, and the Flutter console stays reachable at /admin-legacy/."""
+    docker = (REPO / "deploy" / "web.Dockerfile").read_text(encoding="utf-8")
+    check(re.search(r"^FROM --platform=\$BUILDPLATFORM node:[0-9.]+-[a-z]+-slim@sha256:[0-9a-f]{64} AS expo$", docker, re.M) is not None,
+          "deploy/web.Dockerfile: the Expo stage needs a Node image pinned by digest")
+    check("npm ci " in docker and "npm run build:console" in docker and "check-web-base.mjs console" in docker,
+          "deploy/web.Dockerfile: the Expo console is built with npm ci, build:console and the /admin base check")
+    check("COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/" in docker
+          and "COPY --from=flutter /src/app/apps/console/build/web/ /srv/console-legacy/" in docker
+          and "--base-href /admin-legacy/" in docker,
+          "deploy/web.Dockerfile: Expo console in /srv/console, Flutter console in /srv/console-legacy at /admin-legacy/")
+    check(re.search(r"handle_path /admin/\* \{\s+root \* /srv/console\n", caddy) is not None
+          and re.search(r"handle_path /admin-legacy/\* \{\s+root \* /srv/console-legacy\n", caddy) is not None,
+          "deploy/Caddyfile: /admin/* must serve /srv/console and /admin-legacy/* /srv/console-legacy")
+    m = {k: re.search(rf"^\s*@{k} (not path|path) (.+)$", caddy, re.M) for k in ["console_csp", "app_csp", "site_csp"]}
+    check(all(m.values()), "deploy/Caddyfile: @console_csp, @app_csp and @site_csp matchers needed")
+    if not all(m.values()):
+        return
+    console, app, site = (set(m[k].group(2).split()) for k in ["console_csp", "app_csp", "site_csp"])
+    check(m["site_csp"].group(1) == "not path" and site == console | app and not console & app,
+          "deploy/Caddyfile: @site_csp must be `not path` of exactly the @console_csp and @app_csp paths, which must not overlap")
+    check(console == {"/admin", "/admin/*"}, "deploy/Caddyfile: @console_csp covers /admin and /admin/* only")
+    check({"/admin-legacy", "/admin-legacy/*", "/app/*", "/pay/*"} <= app, "deploy/Caddyfile: the Flutter apps and payment pages keep the app CSP")
+    p = re.search(r'header @console_csp Content-Security-Policy "([^"]*)"', caddy)
+    check(p is not None, "deploy/Caddyfile: console CSP (@console_csp) missing")
+    policy = dict(d.strip().split(" ", 1) for d in (p.group(1) if p else "").split(";") if " " in d.strip())
+    for d, want in [("script-src", "'self'"), ("connect-src", "'self'"), ("frame-src", "'none'"), ("frame-ancestors", "'none'"),
+                    ("object-src", "'none'"), ("form-action", "'self'")]:
+        check(policy.get(d) == want, f"deploy/Caddyfile: console CSP needs {d} {want}")
 
 
 def check_site_csp(caddy):

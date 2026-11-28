@@ -92,10 +92,20 @@ maintenance_page_when_api_down() {
   wait_until 180 api_healthy || return 1
   return $shown
 }
-console_served() { [ "$(code /admin/)" = 200 ] && get /admin/ | grep -q 'base href="/admin/"'; }
+console_served() { # Expo console: its bundle under /admin/_expo/, the shell templated (no httpInclude left)
+  local page; [ "$(code /admin/)" = 200 ] && page="$(get /admin/)" \
+    && echo "$page" | grep -q 'src="/admin/_expo/static/js/web/entry-' && ! echo "$page" | grep -q 'httpInclude' \
+    && [ "$(code "$(echo "$page" | grep -o '/admin/_expo/static/js/web/entry-[^"]*' | head -n1)")" = 200 ]
+}
+console_legacy_served() { [ "$(code /admin-legacy/)" = 200 ] && get /admin-legacy/ | grep -q 'base href="/admin-legacy/"'; }
 csp_of() { curl_d -D - -o /dev/null "https://$DOMAIN$1" | grep -i '^content-security-policy:'; }
-csp_tight() { # apps: connect-src only to picked files (blob:) and the payment gateway (Toss Payments), no unsafe-eval, nothing may frame us
+console_csp_strict() { # console: its scripts and calls on this origin only (the staff token is in its localStorage)
   local csp; csp="$(csp_of /admin/)"
+  echo "$csp" | grep -q "script-src 'self';" && echo "$csp" | grep -q "connect-src 'self';" \
+    && echo "$csp" | grep -q "frame-ancestors 'none'" && ! echo "$csp" | grep -qi "tosspayments\|unsafe-eval"
+}
+csp_tight() { # apps: connect-src only to picked files (blob:) and the payment gateway (Toss Payments), no unsafe-eval, nothing may frame us
+  local csp; csp="$(csp_of /app/)"
   echo "$csp" | grep -q "connect-src 'self' blob: https://\*\.tosspayments\.com;" \
     && echo "$csp" | grep -q "frame-ancestors 'none'" \
     && ! echo "$csp" | grep -qi "'unsafe-eval'" # 'wasm-unsafe-eval' (Flutter --wasm) is fine
@@ -210,6 +220,8 @@ expect "website served" website_served
 expect "40 home page views in a row all answer 200" pages_survive_a_burst
 expect "the approved domain is served for the apps" approved_domain_served
 expect "console served at /admin/" console_served
+expect "former console served at /admin-legacy/" console_legacy_served
+expect "console CSP keeps scripts and calls on the origin" console_csp_strict
 expect "app CSP limits connect-src to the payment gateways and forbids eval" csp_tight
 expect "website CSP allows inline scripts by hash only" site_csp_strict
 expect "setup wizard waits for the owner" needs_owner

@@ -142,11 +142,12 @@ Source: [`deploy/Caddyfile`](../deploy/Caddyfile).
 | `/c/*`, `/sitemap.xml`, `/robots.txt`, `/notices.xml`, search-console verification files | API (server-rendered SEO pages, [`seo.rs`](../backend/crates/api/src/seo.rs)) |
 | `/ops-progress/<32 hex>` | Static file from `/srv/ops-progress`, `no-store` |
 | `/webfonts/*` | Static, immutable cache (fallback fonts for Flutter) |
-| `/admin/*` | Owner console (`/srv/console`), `no-cache` |
+| `/admin/*` | Owner console, Expo web (`/srv/console`, built from `apps-expo/apps/console`), `no-cache` |
+| `/admin-legacy/*` | Former Flutter console (`/srv/console-legacy`), kept as a fallback; same sign-in as `/admin/` |
 | `/app/*` | Customer web app (`/srv/app`), `no-cache` |
 | everything else | Website (`/srv/website`), with the seller details template included from `/v1/public/seller-info` |
 
-Other edge rules: two Content-Security-Policies (one for apps and API pages, a strict one for the website), HSTS, `X-Frame-Options: DENY`, `Permissions-Policy` with camera, microphone and USB disabled. A static maintenance page is served with status 503 when the API is down. There is no edge rate limit on `/v1/auth/*`; the app-level limits apply (see [§7](#7-known-limits-and-open-items)).
+Other edge rules: three Content-Security-Policies (a strict one for the console at `/admin/`: scripts and calls on the origin only, because the staff refresh token is in that origin's localStorage; one for the Flutter apps, payment and API pages; a strict one for the website), HSTS, `X-Frame-Options: DENY`, `Permissions-Policy` with camera, microphone and USB disabled. A static maintenance page is served with status 503 when the API is down. There is no edge rate limit on `/v1/auth/*`; the app-level limits apply (see [§7](#7-known-limits-and-open-items)).
 
 ### 3.5 Startup sequence
 
