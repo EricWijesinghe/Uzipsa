@@ -135,7 +135,11 @@ owner_reset() { # owner_reset 코드 : the console's forgotten-password form, wi
 }
 owner_reset_refused() { ! owner_reset "$1"; }
 owner_reset_needs_phone() { post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q owner_phone_required; }
-set_owner_phone() { curl_d -H 'Content-Type: application/json' -H "Authorization: Bearer $(owner_token)" -X PUT "https://$DOMAIN/v1/me/alert-phone" -d '{"phone":"01012345678"}' | grep -q '"ok":true'; }
+set_owner_phone() { # the owner's own password step-up (x-step-up, single use), then the alert phone
+  local token stepup
+  token=$(owner_token); stepup=$(curl_d -H 'Content-Type: application/json' -H "Authorization: Bearer $token" -X POST "https://$DOMAIN/v1/auth/staff/step-up" -d "{\"password\":\"$OWNER_PASSWORD\"}" | json stepup_token) || return 1
+  curl_d -H 'Content-Type: application/json' -H "Authorization: Bearer $token" -H "x-step-up: $stepup" -X PUT "https://$DOMAIN/v1/admin/me/alert-phone" -d '{"phone":"01012345678"}' | grep -q '"ok":true'
+}
 wizard_has_sections() { local o; o=$(get_auth /v1/admin/setup "$TOKEN"); for s in tosspayments solapi backup business; do echo "$o" | grep -q "\"$s\"" || return 1; done; }
 heartbeat_on_in_wizard() { get_auth /v1/admin/setup "$(owner_token)" | grep -q '"heartbeat_configured":true'; }
 upload_marker() { dc exec -T api cat /data/uploads/e2e-marker.txt 2>/dev/null | grep -q e2e-upload; }
