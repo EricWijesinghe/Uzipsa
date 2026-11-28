@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -72,7 +72,7 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={s.screen}>
-      <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.screen} behavior="padding">
         {step.kind !== 'profile' ? (
           <View style={s.sheetHead}>
             <Txt variant="title">{t(REASON_TITLE[reason ?? 'generic'] ?? 'guestSheetTitle')}</Txt>

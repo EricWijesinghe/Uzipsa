@@ -59,7 +59,7 @@ function server(opts: { search?: boolean } = {}) {
       case 'GET /v1/me/coupons':
         return {
           body: [
-            { id: 'c1', name: 'coupon_welcome_any', amount: 5000, expires_at: '2099-01-01T00:00:00Z' },
+            { id: 'c1', name: 'welcome_any', amount: 5000, expires_at: '2099-01-01T00:00:00Z' },
             {
               id: 'c2',
               name: '여름 쿠폰',

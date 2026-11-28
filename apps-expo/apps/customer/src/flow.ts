@@ -96,7 +96,12 @@ export function threadTime(at: string, t: T, clock: (at: string) => string, now:
 
 const METHOD_KEYS: Record<string, MessageKey> = {
   card: 'apMethodCard',
+  kakaopay: 'apMethodKakao',
+  naverpay: 'apMethodNaver',
   tosspay: 'apMethodToss',
+  payco: 'apMethodPayco',
+  samsungpay: 'apMethodSamsung',
+  applepay: 'apMethodApple',
   transfer: 'apMethodTransfer',
   virtual_account: 'apMethodVirtual',
   phone: 'apMethodPhone',

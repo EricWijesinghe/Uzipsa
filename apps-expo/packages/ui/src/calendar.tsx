@@ -60,7 +60,7 @@ export function MonthCalendar({
             key={i}
             variant="small"
             color={i === 0 ? light.sunday : i === 6 ? light.saturday : light.inkMuted}
-            style={s.cellText}
+            style={s.weekday}
           >
             {n}
           </Txt>
@@ -112,5 +112,7 @@ const s = StyleSheet.create({
   week: { flexDirection: 'row' },
   cell: { flex: 1, minHeight: MIN_TOUCH + 8, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip },
   cellText: { textAlign: 'center' },
+  // Each name takes its column's width, so 일 … 토 sit over their days (without flex they bunched up on the left).
+  weekday: { flex: 1, textAlign: 'center' },
   selected: { borderWidth: 1.5, borderColor: light.brand },
 });

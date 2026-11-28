@@ -45,8 +45,15 @@ type Step =
   | { kind: 'confirm'; booking: Priced; quoteId: string }
   | { kind: 'method'; booking: Priced; quoteId: string; methods: string[] };
 
-/** Coupon names are message keys for the built-in coupons, free text for the console's. */
-export const couponName = (name: string) => (i18next.exists(name) ? i18next.t(name as MessageKey) : name);
+/** The server names its built-in coupons `welcome_any` / `welcome_studio`; the console's coupons are free text. */
+const BUILT_IN_COUPONS: Record<string, MessageKey> = {
+  welcome_any: 'coupon_welcome_any',
+  welcome_studio: 'coupon_welcome_studio',
+};
+export const couponName = (name: string) => {
+  const key = BUILT_IN_COUPONS[name];
+  return key ? i18next.t(key) : name;
+};
 
 /** Amounts as sent when no coupon is involved: the full price is due. */
 function priced(b: Booking): Priced | null {
@@ -164,6 +171,8 @@ export function usePay(): {
       }
       const methods = (await paymentMethods(api))
         .filter((m) => m.flow === 'checkout' && m.gateway === 'tosspayments')
+        // Apple Pay opens only on Apple devices.
+        .filter((m) => m.code !== 'applepay' || Platform.OS === 'ios')
         .map((m) => m.code);
       const only = methods.length === 1 ? methods[0] : undefined;
       if (methods.length === 0) throw Object.assign(new Error('disabled'), { code: 'payment_method_disabled' });

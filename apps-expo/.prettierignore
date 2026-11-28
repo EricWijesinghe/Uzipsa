@@ -8,3 +8,4 @@ packages/api/src/gen
 packages/i18n/arb
 packages/i18n/src/locales
 packages/ui/src/icons.ts
+apps/customer/modules/*/android/build

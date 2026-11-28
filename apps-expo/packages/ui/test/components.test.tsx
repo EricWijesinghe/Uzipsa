@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import {
   BottomSheet,
@@ -191,6 +191,8 @@ describe('MonthCalendar', () => {
       />,
     );
     expect(screen.getByText('2026년 11월')).toBeTruthy();
+    // Each weekday name fills its column like the day cells under it.
+    expect(StyleSheet.flatten(screen.getByText('수').props.style)).toMatchObject({ flex: 1 });
     const day = screen.getByRole('button', { name: '2026-11-27, 2건' });
     expect(day.props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(day);

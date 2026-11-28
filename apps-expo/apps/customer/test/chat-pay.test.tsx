@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Text } from 'react-native';
+import { Linking, Platform, Text } from 'react-native';
 
 import ChatTab from '../app/(tabs)/chat';
 import BookingDetail from '../app/booking/[id]';
@@ -129,7 +129,7 @@ function server(
       case 'GET /v1/me/coupons':
         return {
           body: opts.coupons ?? [
-            { id: 'c1', name: 'coupon_welcome_any', amount: 5000, expires_at: '2099-01-01T00:00:00Z' },
+            { id: 'c1', name: 'welcome_any', amount: 5000, expires_at: '2099-01-01T00:00:00Z' },
             { id: 'c2', name: '여름 쿠폰', amount: 3000, expires_at: '2000-01-01T00:00:00Z' },
           ],
         };
@@ -246,6 +246,16 @@ describe('chat room and payment', () => {
     });
     expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
+  });
+
+  it('offers Apple Pay only on iOS: on Android the one method left goes straight to Toss', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { calls } = await setup(ROUTES, server({ coupons: [], methods: ['card', 'applepay'] }), '/chat/t1');
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    expect(await screen.findByText('결제 금액 확인')).toBeTruthy();
+    await fireEvent.press(lastButton('결제하기'));
+    await waitFor(() => expect(mockWeb.props).not.toBeNull());
+    expect(json(callsTo(calls, 'POST', '/v1/checkouts')[0]!).method).toBe('card');
   });
 
   it('a DEV_MODE server (empty client key) is paid by its dev gateway without the Toss page', async () => {
