@@ -135,8 +135,8 @@ export const checkoutIntentSchema = z
     method: z.string(),
     gateway: z.literal('tosspayments'),
     store_id: z.string().nullish(),
-    channel_key: z.string().min(1),
-    cash_receipts: z.boolean(),
+    // Empty from a DEV_MODE server: its dev gateway has no payment page and settles the checkout id itself.
+    channel_key: z.string(),
   })
   .refine((c) => c.amount === c.total - c.points, 'amount is not total - points');
 export type CheckoutIntent = z.infer<typeof checkoutIntentSchema>;

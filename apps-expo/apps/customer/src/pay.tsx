@@ -122,6 +122,17 @@ export function usePay(): {
         expected_quote_message_id: quoteId,
       });
       setStep(null);
+      if (!intent.channel_key) {
+        // Dev gateway (DEV_MODE server, no Toss key): no payment page; the server pays the checkout id on confirm.
+        await savePending({
+          checkout: intent.id,
+          payment: intent.id,
+          booking: b.id,
+          subject: api.session.snapshot().subject ?? '',
+        });
+        router.push({ pathname: '/pay/confirm', params: { checkout: intent.id, payment: intent.id, booking: b.id } });
+        return;
+      }
       if (Platform.OS === 'web') {
         // The tab leaves the app; pay-return and the next start only confirm the checkout saved here.
         await savePending({

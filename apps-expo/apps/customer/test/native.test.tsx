@@ -8,7 +8,7 @@ import { ApiProvider, memoryKeyStore, type KeyStore } from '@uzipsa/api';
 import { fakeApi } from '@uzipsa/api/src/testing';
 
 import { redirectSystemPath } from '../app/+native-intent';
-import { buildConfig, storeBuildNumber, updatesConfig } from '../app.config';
+import { allowsCleartext, buildConfig, storeBuildNumber, updatesConfig } from '../app.config';
 import firebaseJson from '../firebase.json';
 import type { LegacySessionNative } from '../modules/legacy-session/src';
 import { migrateLegacySession, MIGRATED_FLAG } from '../src/legacy';
@@ -301,6 +301,13 @@ describe('app config (update path)', () => {
     const base = (buildConfig({}).experiments as { baseUrl?: string } | undefined)?.baseUrl;
     expect(base).toBe(WEB_BASE);
     expect(WEB_PAY_RETURN).toBe(`${base}/pay-return`);
+  });
+
+  it('plain http only for a non-store build pointed at an http server', () => {
+    expect(allowsCleartext({ EXPO_PUBLIC_API_BASE: 'http://10.0.2.2:8080' })).toBe(true);
+    expect(allowsCleartext({ EXPO_PUBLIC_API_BASE: 'https://uzipsa.co.kr' })).toBe(false);
+    expect(allowsCleartext({})).toBe(false);
+    expect(allowsCleartext({ ...store, EXPO_PUBLIC_API_BASE: 'http://api.test' })).toBe(false);
   });
 
   it('B2: FCM default channel is the 1.6.x id', () => {

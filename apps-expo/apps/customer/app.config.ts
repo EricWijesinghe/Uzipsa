@@ -86,6 +86,13 @@ export function updatesConfig(env: Env): ExpoConfig['updates'] {
  */
 const firebaseFile = (env: Env, name: string, fallback: string) => env[name]?.trim() || fallback;
 
+/**
+ * Plain http only for a non-store build whose server is plain http (a local server, emulator 10.0.2.2): Android release
+ * builds refuse cleartext otherwise. Store builds are https-only.
+ */
+export const allowsCleartext = (env: Env) =>
+  !isStoreBuild(env) && /^http:\/\//.test(env.EXPO_PUBLIC_API_BASE?.trim() ?? '');
+
 // Per-install values (API domain, Firebase files, update certificate) come from the environment, never from code.
 export function buildConfig(env: Env): ExpoConfig {
   const build = storeBuildNumber(env);
@@ -143,7 +150,10 @@ export function buildConfig(env: Env): ExpoConfig {
       '@react-native-firebase/app',
       '@react-native-firebase/messaging',
       // React Native Firebase 27 builds only as dynamic frameworks on iOS.
-      ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+      [
+        'expo-build-properties',
+        { ios: { useFrameworks: 'dynamic' }, android: { usesCleartextTraffic: allowsCleartext(env) } },
+      ],
     ],
     experiments: {
       typedRoutes: false,

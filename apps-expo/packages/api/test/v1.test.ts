@@ -48,7 +48,6 @@ const intent: CheckoutIntent = {
   gateway: 'tosspayments',
   store_id: null,
   channel_key: 'test_ck_x',
-  cash_receipts: false,
 };
 
 describe('idempotency keys', () => {

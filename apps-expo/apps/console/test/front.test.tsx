@@ -286,6 +286,9 @@ describe('예약 일정', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('cAllServices') }));
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCalTitle') }));
+    // Today + 3 can fall in next month (the calendar opens on this month).
+    if (soon.slice(0, 7) !== seoulDate().slice(0, 7))
+      await fireEvent.press(screen.getByRole('button', { name: `${t('calNextMonth')} ›` }));
     const day = await screen.findByLabelText(new RegExp(`, 1건$`));
     await fireEvent.press(day);
     await waitFor(() =>
