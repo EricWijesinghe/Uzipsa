@@ -2,11 +2,16 @@ package malkkeum.api.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -19,43 +24,51 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The route table, generated from the Rust spec (the openapi.json packaged from -PrustBackend): every method + path the
- * Rust server mounts is mounted here, and nothing else. Path parameter names are ignored. ROUTES_OUTSIDE_SPEC are the
- * routes Rust mounts but keeps out of the spec, so a route dropped by mistake and an extra one both fail this test.
+ * The route table, generated from the Rust server itself: {@link RustRoutes} walks {@code routes::router} in the
+ * -PrustBackend source tree (nests, merges, router functions) and this test requires Java to mount exactly those method +
+ * path pairs. HEAD rides on GET on both sides (axum's {@code get()}, Spring's GET mappings); no handler here maps HEAD
+ * or any method on its own, so the HEAD set is equal whenever the GET set is. The replay harness checks HEAD and the
+ * served spec over HTTP against a running Rust server as well.
  */
 class RouteTableTest {
-    /** SEO and verification files (seo.rs) and the member check-in routes (routes/site.rs), mounted in Rust, not in the spec. */
-    private static final Set<String> ROUTES_OUTSIDE_SPEC = Set.of(
-            "GET /c/{}/{}", "GET /c/{}/{}/og.svg", "GET /notices.xml", "GET /robots.txt", "GET /sitemap.xml", "GET /{}",
-            "POST /v1/member/jobs/{}/check-in", "POST /v1/member/jobs/{}/check-out");
-
-    private static String key(String method, String path) { return method + " " + path.replaceAll("\\{[^}]*}", "{}"); }
+    private static final Path RUST_SRC = Path.of(System.getProperty("rust.backend", "../backend"), "crates/api/src");
+    private static final Set<String> HTTP = Set.of("get", "put", "post", "delete", "patch");
 
     private static Set<String> specRoutes() throws IOException {
+        Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
+        Set<String> out = new TreeSet<>();
+        paths.forEach((p, ops) -> ((Map<?, ?>) ops).keySet().stream().map(String::valueOf).filter(HTTP::contains)
+                .forEach(m -> out.add(RustRoutes.key(m.toUpperCase(java.util.Locale.ROOT), (String) p))));
+        return out;
+    }
+
+    private static String specText() throws IOException {
         try (InputStream in = RouteTableTest.class.getResourceAsStream("/data/openapi.json")) {
-            Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8))).get("paths");
-            Set<String> out = new TreeSet<>();
-            paths.forEach((p, ops) -> ((Map<?, ?>) ops).keySet().stream().map(String::valueOf)
-                    .filter(m -> Set.of("get", "put", "post", "delete", "patch").contains(m))
-                    .forEach(m -> out.add(key(m.toUpperCase(java.util.Locale.ROOT), (String) p))));
-            return out;
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
-    private static Set<String> javaRoutes() throws ClassNotFoundException {
+    private static List<Class<?>> controllers() throws ClassNotFoundException {
         var scan = new ClassPathScanningCandidateComponentProvider(false);
         scan.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+        List<Class<?>> out = new ArrayList<>();
+        for (BeanDefinition d : scan.findCandidateComponents("malkkeum.api")) out.add(Class.forName(d.getBeanClassName()));
+        return out;
+    }
+
+    private static Set<String> javaRoutes() throws ClassNotFoundException {
         Set<String> out = new TreeSet<>();
-        for (BeanDefinition d : scan.findCandidateComponents("malkkeum.api")) {
-            for (Method m : Class.forName(d.getBeanClassName()).getDeclaredMethods()) {
-                if (m.getAnnotation(GetMapping.class) instanceof GetMapping a) for (String p : a.value()) out.add(key("GET", p));
-                if (m.getAnnotation(PostMapping.class) instanceof PostMapping a) for (String p : a.value()) out.add(key("POST", p));
-                if (m.getAnnotation(PutMapping.class) instanceof PutMapping a) for (String p : a.value()) out.add(key("PUT", p));
-                if (m.getAnnotation(DeleteMapping.class) instanceof DeleteMapping a) for (String p : a.value()) out.add(key("DELETE", p));
-                if (m.getAnnotation(PatchMapping.class) instanceof PatchMapping a) for (String p : a.value()) out.add(key("PATCH", p));
+        for (Class<?> c : controllers()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getAnnotation(GetMapping.class) instanceof GetMapping a) for (String p : a.value()) out.add(RustRoutes.key("GET", p));
+                if (m.getAnnotation(PostMapping.class) instanceof PostMapping a) for (String p : a.value()) out.add(RustRoutes.key("POST", p));
+                if (m.getAnnotation(PutMapping.class) instanceof PutMapping a) for (String p : a.value()) out.add(RustRoutes.key("PUT", p));
+                if (m.getAnnotation(DeleteMapping.class) instanceof DeleteMapping a) for (String p : a.value()) out.add(RustRoutes.key("DELETE", p));
+                if (m.getAnnotation(PatchMapping.class) instanceof PatchMapping a) for (String p : a.value()) out.add(RustRoutes.key("PATCH", p));
             }
         }
         return out;
@@ -63,18 +76,70 @@ class RouteTableTest {
 
     @Test
     void mountsExactlyTheRustRoutes() throws Exception {
+        // The only skip: no Rust source tree at all (the build always passes one; see api/build.gradle.kts).
+        assumeTrue(Files.isRegularFile(RUST_SRC.resolve("routes/mod.rs")), "no Rust reference source at " + RUST_SRC.toAbsolutePath());
+        Set<String> rust = RustRoutes.read(RUST_SRC);
+        assertFalse(rust.contains("POST /v1/auth/staff/mfa/verify"),
+                "the reference is not the Uzipsa (no-2FA) edition; build with -PrustBackend=<no-2FA Uzipsa backend tree>");
         Set<String> spec = specRoutes();
-        // The pre-Uzipsa spec (two-factor, PortOne, AI) is not this edition's reference: fail, so a wrong reference never reports green.
-        assertFalse(spec.contains("POST /v1/auth/staff/mfa/verify"),
-                "openapi.json is not the Uzipsa (no-2FA) edition's spec; build with -PrustBackend=<no-2FA Uzipsa backend tree>");
-        Set<String> expected = new TreeSet<>(spec);
-        expected.addAll(ROUTES_OUTSIDE_SPEC);
+        Set<String> undocumented = new TreeSet<>(spec);
+        undocumented.removeAll(rust);
+        assertEquals(Set.of(), undocumented, "spec operations the Rust router does not mount (reader or spec out of date)");
+        Set<String> outside = new TreeSet<>(rust);
+        outside.removeAll(spec);
+        System.out.println("route table: " + rust.size() + " Rust routes (" + spec.size() + " in the spec; outside it: " + outside + ")");
+
         Set<String> java = javaRoutes();
-        Set<String> missing = new TreeSet<>(expected);
+        Set<String> missing = new TreeSet<>(rust);
         missing.removeAll(java);
         Set<String> extra = new TreeSet<>(java);
-        extra.removeAll(expected);
+        extra.removeAll(rust);
         assertEquals(Set.of(), missing, "Rust routes not mounted here");
         assertEquals(Set.of(), extra, "routes mounted here that Rust does not mount");
+    }
+
+    /** HEAD comes only from GET mappings: no @RequestMapping (any method, or an explicit HEAD/OPTIONS) anywhere. */
+    @Test
+    void headOnlyRidesOnGet() throws Exception {
+        for (Class<?> c : controllers()) {
+            assertFalse(c.isAnnotationPresent(RequestMapping.class), c + " has a class-level @RequestMapping (prefix not read by the route table)");
+            for (Method m : c.getDeclaredMethods()) {
+                assertFalse(m.isAnnotationPresent(RequestMapping.class), c.getSimpleName() + "." + m.getName() + " uses @RequestMapping");
+            }
+        }
+    }
+
+    /** The reader itself: nests, merges, router fns across modules, lets, multi-line routes, comments and test modules. */
+    @Test
+    void readerFollowsAxumComposition(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        Files.createDirectories(dir.resolve("routes"));
+        Files.writeString(dir.resolve("routes/mod.rs"), """
+                mod a;
+                pub fn router(state: AppState) -> Router {
+                    let cors = CorsLayer::new().allow_methods([Method::GET]);
+                    let api = Router::new()
+                        .merge(a::routes().layer(DefaultBodyLimit::max(1)))
+                        .nest("/admin", a::admin_routes().merge(crate::b::routes()))
+                        // .route("/commented", get(x))
+                        .route("/ws", get(ws));
+                    Router::new().route("/health", get(live)).nest("/v1", api).layer(cors).with_state(state)
+                }
+                """);
+        Files.writeString(dir.resolve("routes/a.rs"), """
+                pub fn routes() -> Router<AppState> {
+                    Router::new()
+                        .route(
+                            "/items/{id}",
+                            get(super::x::get_item).put(put_item).delete(crate::idempotency::replayable(delete(del))),
+                        )
+                        .route("/s/{a}/{b}", crate::idempotency::replayable(post(act)))
+                }
+                pub(crate) fn admin_routes() -> Router<AppState> { Router::new().route("/x", patch(p)) }
+                #[cfg(test)]
+                mod tests { fn routes() -> Router<AppState> { Router::new().route("/test-only", get(t)) } }
+                """);
+        Files.writeString(dir.resolve("b.rs"), "pub fn routes() -> Router<AppState> { Router::new().route(\"/brace/{x}\", post(b)) }\n");
+        assertEquals(new TreeSet<>(List.of("GET /health", "GET /v1/ws", "GET /v1/items/{}", "PUT /v1/items/{}", "DELETE /v1/items/{}",
+                "POST /v1/s/{}/{}", "PATCH /v1/admin/x", "POST /v1/admin/brace/{}")), RustRoutes.read(dir));
     }
 }

@@ -46,6 +46,9 @@ public final class Target {
         return url == null || url.isBlank() ? Optional.empty() : Optional.of(new Target(url));
     }
 
+    /** A server at a URL known only at run time (the stop/drain test's containers). */
+    public static Target at(String url) { return new Target(url); }
+
     public String base() { return base; }
 
     private static final long CONFIG_CACHE_WAIT_NANOS = 35_000_000_000L;

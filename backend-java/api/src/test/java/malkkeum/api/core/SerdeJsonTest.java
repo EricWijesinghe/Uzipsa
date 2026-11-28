@@ -24,6 +24,20 @@ class SerdeJsonTest {
         assertEquals("null", SerdeJson.ryu(Double.NaN));
     }
 
+    /**
+     * serde_json without float_roundtrip reads 16+ digit decimals as (u64 significand as f64) / 10^n, which can land one
+     * ulp off the nearest double. Rust's sign_json re-reads every JSON response that way: the first value is what the
+     * Rust server answered for a partner quality component of 28.5 / 29 (seen in the differential replay).
+     */
+    @Test
+    void floatsAreReadAsSerdeJsonReadsThem() {
+        assertEquals("0.9827586206896552", roundTrip("0.9827586206896551"));
+        assertEquals("[0.1,0.5,2.5e-8,0.0,-0.0]", roundTrip("[0.1, 0.50, 25e-9, 0e999999999999, -0.0]"));
+        assertThrows(IllegalArgumentException.class, () -> SerdeJson.parse("1e400"));
+        assertEquals(0.0, SerdeJson.serdeFloat("1e-400"));
+        assertEquals(1.2345678901234568e18, SerdeJson.serdeFloat("12345678901234567890123.5e-4"));
+    }
+
     @Test
     void integersKeepTheirRange() {
         assertEquals("[-9223372036854775808,18446744073709551615,1.8446744073709552e+19]",

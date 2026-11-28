@@ -232,6 +232,34 @@ public final class Main {
         app.addListeners(new FirstProperties(props));
         app.addInitializers(ctx -> ctx.getBeanFactory().registerSingleton("config", cfg));
         app.run(); // never the CLI args: `--server.port=…` style arguments would override properties (Rust ignores them)
+        exitZeroOnSignal();
+    }
+
+    /**
+     * SIGTERM and Ctrl+C run the graceful close (Spring's shutdown hook: sockets 1012, in-flight requests, jobs) and then
+     * exit 0, as lib.rs::serve does; the JVM's own handlers would exit 143 / 130 after the same hooks. sun.misc.Signal is
+     * reached by reflection because javac's internal-API warning cannot be suppressed under -Werror.
+     */
+    static void exitZeroOnSignal() {
+        try {
+            Class<?> signal = Class.forName("sun.misc.Signal");
+            Class<?> handlerType = Class.forName("sun.misc.SignalHandler");
+            Object handler = java.lang.reflect.Proxy.newProxyInstance(handlerType.getClassLoader(), new Class<?>[] {handlerType}, (proxy, m, a) ->
+                    switch (m.getName()) {
+                        case "handle" -> {
+                            System.exit(0); // runs the shutdown hooks on this thread, then exits with 0
+                            yield null;
+                        }
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == a[0];
+                        default -> "exit-zero-on-signal";
+                    });
+            for (String name : java.util.List.of("TERM", "INT")) {
+                signal.getMethod("handle", signal, handlerType).invoke(null, signal.getConstructor(String.class).newInstance(name), handler);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LoggerFactory.getLogger(Main.class).warn("signal handler not installed (SIGTERM exits 143) error={}", oneLine(e));
+        }
     }
 
     /** The error and its causes on one line, without a stack trace. */

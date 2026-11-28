@@ -37,6 +37,14 @@ Uzipsa edition: no AI features, Toss only. Toss is the only gateway (dev mode an
 `portone`), a saved PortOne section is never applied, `uses_portone` reads "not used" and PortOne cash receipts are off;
 these differ from the Rust server only where PortOne is configured. `SYNCED_FROM` names the Rust commit this tree matches.
 
+Phase 9 (hardening harness): `RouteTableTest` reads the Rust router source itself (`RustRoutes` follows `routes::router`
+through nest, merge, router functions and `let` bindings) and requires exactly those method + path pairs here, with HEAD
+only riding on GET; `ServedSpecTest` checks the served spec is the Rust file with only the title replaced, written as
+serde_json writes it. `parity/replay/` is the differential replay of every Rust operation against both servers (see its
+README; the last report is `parity/replay/report.md`). `contract`'s `StopDrainTest` runs `docker stop` against a Rust and
+a Java image with an open WebSocket, a held request and a held job pass. SIGTERM and Ctrl+C now exit 0 after the graceful
+close (the JVM default was 143), and the job loops stop after the port closed and requests drained, as in Rust.
+
 ## Parity exceptions (on purpose)
 
 - **Replay of a stored 4xx** (`Idempotency-Key`): Rust stores the response before `error_envelope` runs, so an axum
@@ -46,7 +54,7 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
   a value Java stores the envelope the first answer had (`{"error":{"code":"invalid_body"}}`). Status and the
   `idempotent-replayed: true` header always match. Pinned by `ReplayableAppTest`; the fix belongs in Rust (store the
   enveloped body).
-- `/metrics` counts and latencies are per process; a 405 is labelled `unmatched` on Java (axum labels it with the route).
+- `/metrics` counts and latencies are per process (the replay compares names and labels, not values).
 
 ## Layout
 
@@ -60,7 +68,8 @@ these differ from the Rust server only where PortOne is configured. `SYNCED_FROM
 | `api/.../backup/` | backup.rs: `Mkb1` (stream format), `S3` (SigV4, IMDSv2, objects, listing, retention), `BackupCli` (the `backup-*` commands) |
 | `api/.../keys/`, `routes/KeysRoutes` | keys_bundle.rs and routes/keys.rs (MKK1, `keys-open`) |
 | `api/.../jobs/` | jobs.rs (`Jobs`, `JobMetrics`), the timer loops (`Scheduler`), retention.rs (`Retention`); partner deletion in `privacy/` |
-| `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers |
+| `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers; `ReplayTest` (differential replay) and `StopDrainTest` |
+| `parity/replay/` | Replay corpus generator (from the Rust source), overrides, the launcher and the last report |
 | `docker/` | `Dockerfile` (context = repo root), `api` sh wrapper installed as `/usr/local/bin/api` |
 
 ## Build and test (this machine: toolchain and output on G:)
@@ -77,6 +86,15 @@ TEST_DATABASE_URL=postgres://postgres:...@localhost:5433/<scratch db> ./gradlew 
 ```
 
 Without `BACKEND_JAVA_BUILD_DIR`, output goes to `build/` as usual.
+
+## Differential replay and stop/drain
+
+```sh
+# both servers on clones of one seeded template, every Rust operation, report in parity/replay/report.md
+RUST_BIN=<Rust api binary> JAVA_JAR=<api.jar> RUST_BACKEND=<Rust backend dir> PG=postgres://postgres@127.0.0.1:5434   PSQL=psql JAVA=java GRADLE=./gradlew bash parity/replay/run.sh
+# docker stop against both images (each gets its own network and Postgres)
+STOP_IMAGES=rust=<rust image>,java=<java image> CONTRACT_JWT_SECRET=<32+ bytes> ./gradlew :contract:test --tests '*StopDrainTest'
+```
 
 ## Contract suite against either server
 

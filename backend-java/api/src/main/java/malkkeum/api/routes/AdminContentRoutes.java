@@ -196,7 +196,7 @@ public class AdminContentRoutes {
     @PutMapping("/v1/admin/slot-capacity")
     public ResponseEntity<byte[]> putCapacity(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
-        List<long[]> rows = capacityRows(Body.value(req));
+        List<long[]> rows = capacityRows(Body.sequence(req));
         List<Object> audited = new ArrayList<>();
         for (long[] r : rows) {
             Integer cap = r.length > 1 ? (int) r[1] : null;
