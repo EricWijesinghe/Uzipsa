@@ -8,9 +8,10 @@ measurements they refer to.
 
 ## Re-run 2026-11-29: clean 2 h soak, 1 vCPU, and the switch to G1
 
-Image: this tree at a87b4edf (`port` 034a631b plus the startup fix), built against the `backend/` of Uzipsa master
-4ba2813f. The Rust image of 4ba2813f seeded the template. The load is the same as below: 200 customers, 1,000 sockets,
-50 req/s, a CSV export every minute and a backup round trip every 30 minutes in its own container. Each run had its own
+Image: `port` 034a631b plus the startup fix of a87b4edf, built against the `backend/` of Uzipsa master 4ba2813f. It
+does not have fc0e2821, 0441c0c6 and a3ea180b (request-thread waits, slow-client limits, step-up epochs), which landed
+on `port` during the runs. The Rust image of 4ba2813f seeded the template. The load is the same as below: 200
+customers, 1,000 sockets, 50 req/s, a CSV export every minute and a backup round trip every 30 minutes in its own container. Each run had its own
 network and Postgres. The 2 h and 1 h runs overlapped (at most three at once), and an installer e2e and other jobs ran
 on the same Docker Desktop VM (24 CPUs, 12 GB).
 
