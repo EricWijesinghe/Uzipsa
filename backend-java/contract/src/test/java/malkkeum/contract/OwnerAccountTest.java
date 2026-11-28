@@ -50,6 +50,11 @@ class OwnerAccountTest extends AuthSuite {
         return b.str("stepup_token");
     }
 
+    /** Gives an owner a sign-in phone; owner-power changes are refused without an SMS route (owner_phone_required). */
+    private static void withPhone(UUID id) {
+        Common.exec("UPDATE staff SET phone = $2 WHERE id = $1", id, String.format("010%08d", Math.floorMod(id.getLeastSignificantBits(), 100_000_000L)));
+    }
+
     private static boolean isOwner(UUID id) { return Boolean.TRUE.equals(one("SELECT is_owner FROM staff WHERE id = $1", id)); }
 
     private Common.Res phone(String token, String step, String phone) { return callOwner(app, PHONE_CALL[0], PHONE_CALL[1], token, step, Map.of("phone", phone)); }
@@ -81,7 +86,31 @@ class OwnerAccountTest extends AuthSuite {
         assertEquals("403 stepup_required", b.status() + " " + b.code(), "the access token's audience is the API, not step-up: " + b);
         String code = fresh(owner);
         assertEquals(200, phone(owner.token(), code, "010-1234-5678").status());
-        assertEquals(200, phone(owner.token(), code, "010-1234-5678").status(), "one password entry covers a run of owner actions");
+        // The token is spent by the first owner action: a second one needs a fresh password entry.
+        b = phone(owner.token(), code, "010-1234-5678");
+        assertEquals("403 stepup_required", b.status() + " " + b.code(), "single use: " + b);
+        assertEquals(200, phone(owner.token(), fresh(owner), "010-1234-5678").status());
+    }
+
+    @Test
+    void ownerStepUpIsBurnedEvenWhenTheActionIsRefused() {
+        Staff owner = enrolled("owner-burn@test.local", true);
+        String code = fresh(owner);
+        // A bad phone number is refused by the handler, but the token is already spent.
+        assertEquals(400, phone(owner.token(), code, "12").status());
+        Common.Res b = phone(owner.token(), code, "010-1234-5678");
+        assertEquals("403 stepup_required", b.status() + " " + b.code(), b.toString());
+    }
+
+    @Test
+    void nonOwnerSensitiveRoutesKeepAReusableStepUp() {
+        Staff admin = enrolled("reuse-admin@test.local", false);
+        String code = fresh(admin);
+        String export = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
+        for (int i = 0; i < 2; i++) {
+            Common.Res b = callOwner(app, "GET", export, admin.token(), code, null);
+            assertNotEquals("stepup_required", b.code(), "the export is not owner-only: " + b);
+        }
     }
 
     @Test
@@ -131,6 +160,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void transferNeedsTheOwnerStepUpAndAnActiveAdmin() {
         Staff owner = enrolled("from@test.local", true);
+        withPhone(owner.id());
         Staff target = enrolled("to@test.local", false);
         UUID consultant = insertStaff("consultant-target@test.local", "consultant", false);
         String code = fresh(owner);
@@ -140,7 +170,8 @@ class OwnerAccountTest extends AuthSuite {
         b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", consultant.toString()));
         assertEquals("400 owner_target_invalid", b.status() + " " + b.code(), b.toString());
         assertTrue(isOwner(owner.id()), "nothing changed");
-        // An old console still sends the new owner's code: it is ignored.
+        // An old console still sends the new owner's code: it is ignored. The refused target spent the last step-up.
+        code = fresh(owner);
         b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", target.id().toString(), "code", "000000"));
         assertEquals(200, b.status(), b.toString());
         assertFalse(isOwner(owner.id()));
@@ -153,11 +184,11 @@ class OwnerAccountTest extends AuthSuite {
         Staff owner = enrolled("phone@test.local", true);
         String code = fresh(owner);
         assertEquals(400, phone(owner.token(), code, "123").status());
-        Common.Res b = phone(owner.token(), code, "010-1234-5678");
+        Common.Res b = phone(owner.token(), fresh(owner), "010-1234-5678");
         assertEquals(200, b.status(), b.toString());
         assertEquals("010-****-5678", b.str("alert_phone_masked"));
         // Second change: the number being replaced gets the SMS (dev mode only logs it, so this passes).
-        assertEquals(200, phone(owner.token(), code, "010-9999-0000").status());
+        assertEquals(200, phone(owner.token(), fresh(owner), "010-9999-0000").status());
         Common.Res account = call(app, "GET", "/v1/admin/me/account", owner.token(), null);
         assertEquals(200, account.status());
         assertEquals("010-****-0000", account.str("alert_phone_masked"));
@@ -219,6 +250,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void resetCodeSetsANewPasswordOnceAndEndsSessions() {
         Staff owner = enrolled("lost@test.local", true);
+        withPhone(owner.id());
         String code = issueResetCode(owner.id());
         Common.exec("UPDATE staff SET locked_until = now() + interval '15 minutes', failed_logins = 3 WHERE id = $1", owner.id());
         Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("lost@test.local", code, "short"));
@@ -238,6 +270,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void wrongExpiredOrForeignResetCodesAllFailTheSameWay() {
         Staff owner = enrolled("late@test.local", true);
+        withPhone(owner.id());
         Staff plain = enrolled("notowner@test.local", false);
         String code = issueResetCode(owner.id());
         Common.exec("UPDATE owner_reset_codes SET expires_at = now() - interval '1 second' WHERE staff_id = $1", owner.id());
@@ -254,6 +287,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void repeatedWrongResetCodesLockOut() {
         Staff owner = enrolled("guess@test.local", true);
+        withPhone(owner.id());
         String code = issueResetCode(owner.id());
         int last = 200;
         for (int i = 0; i < 12 && last != 429; i++) {
@@ -291,6 +325,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void makingAnAdminNeedsTheOwnerStepUp() {
         Staff owner = enrolled("make-owner@test.local", true);
+        withPhone(owner.id());
         Staff plain = enrolled("make-plain@test.local", false);
         Map<String, Object> newAdmin = Map.of("email", "new-admin@test.local", "name", "New Admin", "role", "admin", "password", "Dahae-new-admin-2026");
         assertEquals(403, call(app, "POST", "/v1/admin/staff", plain.token(), newAdmin).status());
@@ -356,6 +391,7 @@ class OwnerAccountTest extends AuthSuite {
     @Test
     void reactivatingAnAdminNeedsTheOwnerStepUp() {
         Staff owner = enrolled("revive-owner@test.local", true);
+        withPhone(owner.id());
         Staff plain = enrolled("revive-plain@test.local", false);
         UUID removed = insertStaff("revive-removed@test.local", "admin", false);
         UUID consultant = insertStaff("revive-consultant@test.local", "consultant", false);
@@ -382,17 +418,67 @@ class OwnerAccountTest extends AuthSuite {
                 "the same number on file twice is texted once");
     }
 
-    /** rust: an_owner_without_a_phone_has_the_skipped_text_audited, through an owner action that texts the owner. */
+    /**
+     * rust: an_owner_without_a_phone_has_the_skipped_text_audited, through an owner action that texts the owner and is
+     * not refused without a phone (the password change; owner-power changes answer owner_phone_required).
+     */
     @Test
     void anOwnerWithoutAPhoneHasTheSkippedTextAudited() {
         Staff owner = enrolled("nophone-owner@test.local", true);
-        Staff target = enrolled("nophone-target@test.local", false);
         Common.exec("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = $1", owner.id());
         String texts = "SELECT count(*) FROM notification_outbox WHERE kind = 'owner.notice'";
         long before = Common.count(texts);
-        assertEquals(200, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString())).status());
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/me/password", owner.token(), null,
+                Map.of("current_password", PASSWORD, "new_password", NEW_PASSWORD)).status());
         assertEquals(1L, Common.count("SELECT count(*) FROM audit_log WHERE action = 'owner.notice_skipped' AND target = $1 AND actor_role = 'system' AND data->>'kind' = 'owner.notice'",
                 owner.id().toString()), "one audit row for the skipped text");
         assertEquals(0L, Common.count(texts) - before, "no text was queued");
+    }
+
+    @Test
+    void ownerPowerChangesNeedAnSmsRouteOnFile() {
+        Staff owner = enrolled("no-phone-owner@test.local", true);
+        Map<String, Object> newAdmin = Map.of("email", "gated-admin@test.local", "name", "Gated", "role", "admin", "password", "Dahae-gated-admin-2026");
+        String code = fresh(owner);
+        Common.Res b = callOwner(app, "POST", "/v1/admin/staff", owner.token(), code, newAdmin);
+        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "no phone: " + b);
+        b = callOwner(app, "POST", "/v1/admin/staff", owner.token(), code, newAdmin);
+        assertEquals(403, b.status(), "the refused action spent the step-up too: " + b);
+        // A sign-in phone is an SMS route too (an alert phone is the other one).
+        withPhone(owner.id());
+        b = callOwner(app, "POST", "/v1/admin/staff", owner.token(), fresh(owner), newAdmin);
+        assertEquals(200, b.status(), b.toString());
+    }
+
+    /** The other owner-power changes give the same refusal (Rust's tests cover make-admin and the reset). */
+    @Test
+    void everyOwnerPowerChangeWaitsForAnOwnerPhone() {
+        Staff owner = enrolled("gate-all-owner@test.local", true);
+        Staff target = enrolled("gate-all-target@test.local", false);
+        UUID removed = insertStaff("gate-all-removed@test.local", "admin", false);
+        Common.exec("UPDATE staff SET active = FALSE WHERE id = $1", removed);
+        Common.Res b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString()));
+        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "transfer: " + b);
+        b = callOwner(app, "POST", "/v1/admin/staff/" + removed + "/active", owner.token(), fresh(owner), Map.of("active", true));
+        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "reactivate: " + b);
+        b = callOwner(app, "POST", "/v1/admin/settlements/payouts/" + UUID.randomUUID() + "/not-sent", owner.token(), fresh(owner), null);
+        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "payout not sent: " + b);
+        assertTrue(isOwner(owner.id()), "nothing changed");
+        assertEquals(Boolean.FALSE, one("SELECT active FROM staff WHERE id = $1", removed), "still off");
+        // An alert phone alone is enough.
+        Common.exec("UPDATE staff SET alert_phone = '01012340000' WHERE id = $1", owner.id());
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/staff/" + removed + "/active", owner.token(), fresh(owner), Map.of("active", true)).status());
+    }
+
+    @Test
+    void ownerResetIsRefusedUntilTheOwnerHasAPhone() {
+        Staff owner = enrolled("reset-no-phone@test.local", true);
+        String code = issueResetCode(owner.id());
+        Map<String, Object> body = reset("reset-no-phone@test.local", code, NEW_PASSWORD);
+        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
+        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), b.toString());
+        withPhone(owner.id());
+        b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
+        assertEquals(200, b.status(), "the code was not spent by the refusal: " + b);
     }
 }

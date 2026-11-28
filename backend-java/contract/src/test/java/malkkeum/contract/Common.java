@@ -212,7 +212,25 @@ final class Common {
     static String issueStepup(UUID id, int epoch) {
         long now = Instant.now().getEpochSecond();
         return sign(secret(), "{\"sub\":\"" + id + "\",\"exp\":" + (now + 5 * 60) + ",\"iat\":" + now
-                + ",\"iss\":\"malkkeum-api\",\"aud\":\"malkkeum-stepup\",\"ep\":" + epoch + "}");
+                + ",\"iss\":\"malkkeum-api\",\"aud\":\"malkkeum-stepup\",\"ep\":" + epoch + ",\"jti\":\"" + UUID.randomUUID() + "\"}");
+    }
+
+    /**
+     * The headers with each valid step-up token (signed with the shared secret) replaced by a new one for the same staff
+     * member and epoch. Owner routes spend a step-up on first use, and both servers of a parity run share one database,
+     * so a parity case gives each server its own token. Invalid or foreign values pass unchanged.
+     */
+    static String[] freshStepups(String... headers) {
+        String[] out = headers.clone();
+        for (int i = 0; i + 1 < out.length; i += 2) {
+            if (!out[i].equalsIgnoreCase("x-step-up") || out[i + 1] == null) continue;
+            JsonNode c = payload(out[i + 1]);
+            if (c.path("aud").asString("").equals("malkkeum-stepup") && out[i + 1].equals(sign(secret(), new String(
+                    Base64.getUrlDecoder().decode(out[i + 1].split("\\.")[1]), StandardCharsets.UTF_8)))) {
+                out[i + 1] = issueStepup(UUID.fromString(c.get("sub").asString()), c.path("ep").asInt(0));
+            }
+        }
+        return out;
     }
 
     static JsonNode payload(String token) {

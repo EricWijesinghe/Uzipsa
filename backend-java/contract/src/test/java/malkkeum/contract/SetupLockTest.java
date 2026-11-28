@@ -110,7 +110,9 @@ class SetupLockTest extends ConsoleSuite {
         String step = stepupFor(token);
         assertEquals(200, unlock(token, step).status());
         assertEquals(200, owner("POST", "/v1/admin/setup/tosspayments/lock", token, null, null).status());
-        assertEquals(200, unlock(token, step).status(), "one step-up covers a run of owner actions");
+        // The step-up is single use: the window opened by the first unlock needs no second password, but the second unlock does.
+        assertEquals("403 stepup_required", code(unlock(token, step)));
+        assertEquals(200, unlock(token, stepupFor(token)).status(), "a fresh step-up unlocks again");
     }
 
     @Test

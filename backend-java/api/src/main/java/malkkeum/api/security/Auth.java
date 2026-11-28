@@ -75,14 +75,17 @@ public final class Auth {
 
     public static String issueStepup(byte[] secret, UUID staff, int epoch) { return issueStepupAt(secret, staff, epoch, Instant.now().getEpochSecond()); }
 
-    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now) {
+    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now) { return issueStepupAt(secret, staff, epoch, now, malkkeum.api.core.RequestId.uuidV7()); }
+
+    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now, UUID jti) {
         String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + STEPUP_TTL_MIN * SECS_PER_MIN) + ",\"iat\":" + now
-                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + STEPUP_AUD + "\",\"ep\":" + epoch + "}";
+                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + STEPUP_AUD + "\",\"ep\":" + epoch
+                + ",\"jti\":\"" + jti + "\"}";
         return Jwt.sign(secret, keyId(secret), claims);
     }
 
-    /** A step-up token's staff id and the session epoch it was issued at. */
-    public record StepUp(UUID staff, int epoch) {}
+    /** A step-up token's staff id, the session epoch it was issued at, and its id (owner-only routes burn it). */
+    public record StepUp(UUID staff, int epoch, UUID jti) {}
 
     /** Staff id and session epoch from a step-up token, checked against the same key set as access tokens. Any failure is 401. */
     public static StepUp verifyStepup(List<byte[]> keys, String token) { return verifyStepupAt(keys, token, Instant.now().getEpochSecond()); }
@@ -94,7 +97,10 @@ public final class Auth {
         JsonNode ep = c.get("ep");
         if (ep == null || !ep.isIntegralNumber() || !ep.canConvertToInt()) throw ApiError.unauthorized();
         UUID sub = parseUuid(c.get("sub").stringValue()).orElseThrow(ApiError::unauthorized);
-        return new StepUp(sub, ep.intValue());
+        // jti is a required Uuid in serde's StepUpClaims: a token without one does not decode.
+        JsonNode jti = c.get("jti");
+        if (jti == null || !jti.isString()) throw ApiError.unauthorized();
+        return new StepUp(sub, ep.intValue(), parseUuid(jti.stringValue()).orElseThrow(ApiError::unauthorized));
     }
 
     /** Verifies against the key named by the token's kid. Any failure is 401. */

@@ -110,7 +110,7 @@ public class OwnerRoutes {
     public ResponseEntity<byte[]> claim(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         if (Auth.liveStaffRole(db, a.id()) != Auth.Role.STAFF_ADMIN) throw ApiError.forbidden();
-        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        StepUp.requireOwnerStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         tx.executeWithoutResult(s -> {
             // An owner row left inactive still holds the single-owner slot; release it so the claim can go through.
             db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner AND NOT active").update();
@@ -134,6 +134,7 @@ public class OwnerRoutes {
         UUID to = body(req, TransferInput.class).id();
         if (to.equals(a.id())) throw ApiError.badRequest("owner_transfer_self");
         owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        Owner.requireOwnerSms(db, a.id());
         boolean targetOk = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND role = 'admin' AND active AND NOT is_owner)", to)
                 .query(Boolean.class).single();
         if (!targetOk) throw ApiError.badRequest("owner_target_invalid");
@@ -232,6 +233,7 @@ public class OwnerRoutes {
         lockout.check(keys);
         Optional<UUID> ownerId = Sql.on(db, "SELECT id FROM staff WHERE lower(email) = lower($1) AND active AND is_owner", RustStr.trim(in.email()))
                 .query(UUID.class).list().stream().findFirst();
+        ownerId.ifPresent(id -> Owner.requireOwnerSms(db, id));
         boolean done = ownerId.isPresent() && resetPassword(ownerId.get(), in.code(), in.newPassword());
         if (!done) {
             lockout.failure(keys);

@@ -615,7 +615,7 @@ fn jwt_vectors() -> Value {
         bad_bits.push(alphabet.as_bytes()[idx ^ 1] as char);
     }
     let segs: Vec<&str> = valid.split('.').collect();
-    let step_claims = format!(r#"{{"sub":"{sub}","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-stepup","ep":4}}"#);
+    let step_claims = format!(r#"{{"sub":"{sub}","exp":{FAR},"iat":1700000000,"iss":"malkkeum-api","aud":"malkkeum-stepup","ep":4,"jti":"0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d"}}"#);
     let q = claims(r#""x":"???""#); // its base64url form carries '_'
     let q_token = raw_token(&h, &q, NEW);
     let q_std = {
@@ -769,6 +769,11 @@ fn jwt_vectors() -> Value {
         ("stepup header jwk string", vec![NEW], raw_token(&hk(r##""jwk":"x""##), &step_claims, NEW)),
         ("stepup header x5c string", vec![NEW], raw_token(&hk(r##""x5c":"x""##), &step_claims, NEW)),
         ("stepup payload with byte order mark", vec![NEW], raw_token(&h, &format!("\u{feff}{step_claims}"), NEW)),
+        ("stepup jti missing", vec![NEW], raw_token(&h, &sc(",\"jti\":\"0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d\"", ""), NEW)),
+        ("stepup jti invalid", vec![NEW], raw_token(&h, &sc("0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d", "nope"), NEW)),
+        ("stepup jti number", vec![NEW], raw_token(&h, &sc("\"0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d\"", "7"), NEW)),
+        ("stepup jti null", vec![NEW], raw_token(&h, &sc("\"0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d\"", "null"), NEW)),
+        ("stepup jti simple form", vec![NEW], raw_token(&h, &sc("0190c1d2-3e4f-7a6b-8c9d-0e1f2a3b4c5d", "0190c1d23e4f7a6b8c9d0e1f2a3b4c5d"), NEW)),
         ("stepup tampered", vec![NEW], {
             let mut t = raw_token(&h, &step_claims, NEW);
             let last = t.pop().expect("char");
@@ -782,7 +787,7 @@ fn jwt_vectors() -> Value {
         .iter()
         .map(|(name, keys, token)| {
             let keys_hex: Vec<String> = keys.iter().map(|k| hex::encode(k)).collect();
-            let result = auth::verify_stepup(keys, token).ok().map(|(u, ep)| json!({"sub": u.to_string(), "ep": ep}));
+            let result = auth::verify_stepup(keys, token).ok().map(|(u, ep, jti)| json!({"sub": u.to_string(), "ep": ep, "jti": jti.to_string()}));
             json!({"name": name, "keys": keys_hex, "token": token, "result": result})
         })
         .collect();
@@ -1316,7 +1321,8 @@ fn check(file: &str) -> i32 {
         let keys = keys_of(e);
         let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
         let token = e["token"].as_str().expect("t");
-        let r = auth::verify_stepup(&refs, token).ok().map(|(u, ep)| json!({"sub": u.to_string(), "ep": ep}));
+        // A Java-made token must carry a jti Rust decodes (required since 96425955); the id itself is random.
+        let r = auth::verify_stepup(&refs, token).ok().map(|(u, ep, _jti)| json!({"sub": u.to_string(), "ep": ep}));
         expect(r == Some(json!({"sub": e["sub"], "ep": e["ep"]})), format!("jwt stepup {e}"));
         expect(auth::verify_access(&refs, token).is_err(), format!("jwt stepup refused as access {e}"));
     }

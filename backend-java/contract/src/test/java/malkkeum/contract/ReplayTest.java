@@ -127,7 +127,8 @@ class ReplayTest {
             if (token == null) throw new IllegalStateException("no identity " + c.token());
             h.addAll(List.of("authorization", "Bearer " + token));
             String stepup = ids.stepups.get(c.token());
-            if (stepup != null) h.addAll(List.of("x-step-up", stepup));
+            // Owner routes spend a step-up on first use: every request gets its own, as a console re-asks per action.
+            if (stepup != null) h.addAll(List.of(Common.freshStepups("x-step-up", stepup)));
         }
         if (c.contentType() != null && c.body() != null) h.addAll(List.of("content-type", c.contentType()));
         c.headers().forEach((k, v) -> h.addAll(List.of(k, v)));

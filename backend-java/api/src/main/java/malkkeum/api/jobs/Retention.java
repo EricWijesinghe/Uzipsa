@@ -40,7 +40,7 @@ public class Retention {
     /** rust: safety.rs::CODE_RETENTION_HOURS. */
     static final int CODE_RETENTION_HOURS = 24;
     private static final long U32_MAX = 0xFFFF_FFFFL;
-    /** AI chat was removed; messages in threads that once had AI usage keep the 180-day limit the feature used. rust: retention.rs::LEGACY_AI_RETENTION_DAYS. */
+    /** AI chat was removed; the replies it wrote (staff sender with no staff id and body.ai) keep the 180-day limit it used. rust: retention.rs::LEGACY_AI_RETENTION_DAYS. */
     static final int LEGACY_AI_RETENTION_DAYS = 180;
 
     /** Rows (and files) each rule removed or rewrote in one pass. */
@@ -86,10 +86,14 @@ public class Retention {
         long refresh = db.sql("DELETE FROM refresh_tokens WHERE expires_at < now() OR revoked_at < now() - interval '1 day'").update();
         Ops.prune(db);
         Sql.on(db, "DELETE FROM client_errors WHERE at < now() - make_interval(days => $1)", CLIENT_ERROR_RETENTION_DAYS).update();
-        long legacyAi = Sql.on(db, """
-                DELETE FROM chat_messages WHERE created_at < now() - make_interval(days => $1)
-                           AND thread_id IN (SELECT thread_id FROM ai_usage WHERE thread_id IS NOT NULL AND created_at < now() - make_interval(days => $1))""",
-                LEGACY_AI_RETENTION_DAYS).update();
+        // A failure here is logged and the rest of the purge still runs; the next hourly pass retries it.
+        long legacyAi;
+        try {
+            legacyAi = purgeLegacyAi(db);
+        } catch (RuntimeException e) {
+            LOG.warn("legacy AI message purge failed error={}", e.toString());
+            legacyAi = 0;
+        }
         long codes = Sql.on(db, """
                 UPDATE bookings SET access_code_enc = NULL
                          WHERE access_code_enc IS NOT NULL AND COALESCE(completed_at, cancelled_at) < now() - make_interval(hours => $1)""",
@@ -104,6 +108,16 @@ public class Retention {
         // A deleted customer's booking that was still open at deletion loses its personal fields once it is completed or cancelled.
         long closed = pseudonymiseClosedBookings(db, null);
         return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed, legacyAi);
+    }
+
+    /**
+     * Only the replies the AI wrote: a staff message with no staff id and {@code body.ai}. Human staff, customer and
+     * partner messages in the same thread never match. rust: retention.rs::purge_legacy_ai.
+     */
+    static long purgeLegacyAi(JdbcClient db) {
+        return Sql.on(db, """
+                DELETE FROM chat_messages WHERE sender = 'staff' AND sender_id IS NULL AND body ->> 'ai' = 'true'
+                           AND created_at < now() - make_interval(days => $1)""", LEGACY_AI_RETENTION_DAYS).update();
     }
 
     /**
