@@ -4,7 +4,7 @@
 name: console
 description: console app
 publish_to: none
-version: 1.6.5+165
+version: 2.0.0+200
 resolution: workspace
 environment:
   sdk: ^3.9.0

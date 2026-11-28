@@ -8,7 +8,20 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-29
+
+2.0.0 is the first release of the Uzipsa (우리집사) stream: Version 1 consultation-first bookings, Toss Payments only,
+no AI chat and no second factor. It is published to its own delivery repository (`EricWijesinghe/Uzipsa-install`),
+signed by this repository's release workflow and pulled from `ghcr.io/ericwijesinghe/uzipsa/malkkeum-*`. No Dahae
+server receives it by itself: a server moves to it once, through the "업데이트 판 (Edition)" card that Dahae 1.6.6
+shows only on uzipsa.co.kr, the demo and scratch.uzipsa.co.kr. A fresh install with this repository's installer
+follows the Uzipsa stream from the start. The version is above every Dahae 1.6.x, so the channel and downgrade checks
+accept it on a server that ran Dahae.
+
 ### Added
+- Edition table (`deploy/editions`, baked into the delivered installer and covered by the signed `SHA256SUMS`): the `uzipsa` row is the default and is offered only on its listed domains; the `dahae` row is kept so a Dahae 1.6.6 server reads the same table, and is never offered. An installer run without `EDITION` keeps its image and signer defaults and writes nothing.
+- Rollback rule D7: "Roll back to the previous version", a `dahae update` to an older tag and the automatic revert after a failed update all refuse (exit 7) to go back to a Dahae image (below 2.0.0) once a booking with a payment deadline or in consultation exists, because Dahae cannot read the Version 1 states. The count is read from the database; if it cannot be read, the rollback is refused too. Rollback inside the Uzipsa stream is not limited.
+- CI runs the update-path check (Dahae 1.6.5 -> Dahae 1.6.6 -> Uzipsa) on every push.
 - Uzipsa edition, Version 1 booking rules (server). Every service starts as a consultation request (상담 신청): nothing is charged and no seat is held, and only move cleans still need their answers. Staff send a payment request (결제 요청) in the chat with the final price, visit date and start hour; it can be sent again with a new price or date, and only the newest card can be paid. The customer may put one coupon on it (`POST /v1/bookings/{id}/coupon`) and pays the whole rest at once, by saved card or Toss checkout; a coupon covering the price confirms with no charge. The payment is recorded as a `full` payment and there is no balance after the visit. Paying up front (`kind: booking` checkouts) answers `consultation_required`, and the customer no longer moves the visit in the app (`reschedule_closed`).
 - A minute job (`booking_lifecycle`) cancels unpaid payment requests at their deadline through the normal cancel path (coupon back, chat line `pay_request_expired`, notifications), closes unpriced requests the day after their wished date (`request_expired`) and completes paid visits without a partner the day after the visit. Staff can also complete such a visit from 결제 완료 directly.
 - Uzipsa edition, Version 1 screens. Customer app: every service ends in a 상담 신청 confirmation instead of a checkout; prices read as 예상 금액 until the consultation; the date step asks for the 희망 date and time; the chat payment card shows the visit slot staff set and the real payment deadline, takes one coupon (largest first, or none), confirms the amount and charges the price less the coupon in full (no method step when the coupon covers it); a cancelled or expired request's card is closed; bookings read 상담 중 / 결제 요청 / 결제 완료 / 서비스 완료 / 취소 with 희망 before an unpriced date; the calendar marks paid visits only; reschedule and subscriptions are hidden; the before/after photo promise and the team step are gone from the timeline. All of it follows `booking.consult_first` from `/v1/config`.
@@ -22,11 +35,21 @@ from the release branches; no tags existed for them.
 - Points cashback and referral rewards treat a coupon chosen at payment as settled (the amount owed is the price less the coupon).
 - A payment request's deadline never runs past the visit start, and a request whose visit has started cannot be paid: the saved-card payment is refused, a Toss payment landing then is refunded, and the minute job cancels the request. A price sent without a deadline (by an older release during a rollback) gets one on the next pass. Only visits paid through a payment request complete by themselves the day after; older bookings stay with staff. Any start hour within the visit hours is valid; its seats are its `slot_capacity` row, and an hour without one has no limit. While `consult_first` is on, the waitlist is closed (`consultation_required`) and freed seats are not offered.
 - Staff sign-in has no second factor any more: admins and consultants sign in with the email and password. Accounts that had an authenticator set up sign in the same way; nothing to do.
-- Sensitive and owner-only actions ask for the password again instead of an authenticator code. One entry covers that device for five minutes, wrong passwords count toward the sign-in lock, and the token ends with sign-out everywhere. Changing the owner password needs only the current password.
+- Sensitive and owner-only actions ask for the password again instead of an authenticator code. A password entered for an owner-only action works once (migration 9004 records each spent step-up); for other sensitive actions one entry covers that device for five minutes. Wrong passwords count toward the sign-in lock, and the token ends with sign-out everywhere. Changing the owner password needs only the current password.
 - The server approval code is gone: domain moves, rollbacks and pinned updates run on the owner check alone, and each still texts the owner's alert phone. A job an older server held for approval is cancelled when the server updates.
-- `dahae owner-reset` now makes a one-hour, one-time code to reset a forgotten owner password. Enter it on the console sign-in screen under "비밀번호를 잊으셨나요? 서버 코드로 재설정" with a new password; every session ends.
-- Every payment method in the catalogue goes through Toss Payments while its card is on (사용); with it off, customers see no payment method. Saved cards are Toss 자동결제 cards only. Rows an older release left on PortOne are never charged or looked up at Toss: such a saved card is declined (the customer adds it again), its refunds stay queued for staff, and deleting it erases it here (delete it in the PortOne console). Migration 0503 makes Toss the default gateway of new rows.
+- `dahae owner-reset` now makes a one-hour, one-time code to reset a forgotten owner password. Enter it on the console sign-in screen under "비밀번호를 잊으셨나요? 서버 코드로 재설정" with a new password; every session ends. The reset is refused, and the code kept, until the owner has a sign-in or alert phone.
+- Every payment method in the catalogue goes through Toss Payments while its card is on (사용); with it off, customers see no payment method. Saved cards are Toss 자동결제 cards only. Rows an older release left on PortOne are never charged or looked up at Toss: such a saved card is declined (the customer adds it again), its refunds stay queued for staff, and deleting it erases it here (delete it in the PortOne console). Migration 9001 makes Toss the default gateway of new rows.
 - Sign-up: the overseas-transfer consent now covers only app push (Google FCM) and is optional. A customer who leaves it off signs up normally and gets alerts in the app inbox instead of push; it can be turned on later in Consent settings.
+- Owner-power changes (make or reactivate an admin, owner transfer, owner reset, marking a payout as not sent) are refused with `owner_phone_required` until the owner has a sign-in or alert phone, so the owner text always has somewhere to go.
+- Bookings that exist before the upgrade are marked `pre_v1` (migration 9003). They keep their own deadline: the Version 1 rules do not cancel or close them, and a priced request whose visit has already started loses the new 48-hour window instead of being cancelled.
+- Old AI chat data: the replies the AI wrote, and their usage rows, are purged after 180 days; human messages in the same thread stay.
+- Product name 우리집사 in the web manifests, the installed console app (우리집사 관리자 on Android, iOS and Windows) and the placeholder brand. The chat quote fallback no longer assumes a fixed 10% rate.
+- The self-update path replaces the AWS deploy workflow (`deploy-aws.yml` is deleted): a release reaches a server only through its own update, never pushed from GitHub.
+
+### Fixed
+- The home page carries the saved Google Search Console and Naver Search Advisor verification tags, and the Naver verification file is served as plain text.
+- Sample data no longer uses the old brand in a team name.
+- A pre-release tag (`v2.0.0-beta.1`) without its own changelog section takes its release notes from the release it leads to (`[2.0.0]`), and the release guard checks the notes before anything is built.
 
 ### Removed
 - Uzipsa edition: the AI chat is gone. No automatic replies, no AI card in Setup, no AI switch or usage line in the console, no AI label in the apps, and `/v1/config` no longer carries an `ai` flag (an older console that still sends it is answered normally). Chat between customers, partners and staff works as before. The business-hours card, which only the AI used, is gone too.
@@ -39,9 +62,27 @@ from the release branches; no tags existed for them.
 - Owner-power changes text the owner on the sign-in phone and the alert phone: keys bundle download and check (now also audited), owner transfer, new or reactivated admins, first save of a money card, the payout switch, the review fixed-code login, app links, and owner password change or reset.
 - The forgotten-password reset checks the server code before hashing the new password, off the async workers, so a wrong code answers as fast as an unknown email.
 
-### Before going live
+### Upgrade notes
+- How a server gets 2.0.0: Dahae 1.6.6 first (stable channel), then the owner picks Uzipsa in Console › 서버 › 업데이트 판. The switch backs up, checks that the Uzipsa channel serves a signed version newer than anything the server ran, pulls and verifies the images against this repository's signer, and waits for health; if the new version does not answer, the old values come back (exit 3). `.env`, `DATA_KEY`, the database, uploads, backups, domains, certificates and the store app ids stay as they are.
 - Update the console and the server together: an older console cannot pass the new password check and is refused safely until it is updated. Sign-in keeps working.
+- Staff sign in with email and password only. Admins who had an authenticator keep their password; nothing to enrol.
+- Roll back to Dahae 1.6.6 only before the first Version 1 booking (rule D7 above). An open consultation (status 상담) already counts, so close or clear open consultations before the switch if the rollback option should stay open. After a rollback to 1.6.6 an admin enrols an authenticator again at the next sign-in (9000 cleared the old one), and the server approval code is asked again for 1.6.6 jobs.
+- Every migration in this release is in the 9000-9999 band and additive; Dahae's 0503-0511 are never renumbered or edited. Dahae 1.6.x ignores the 9000 rows (missing migrations are ignored), so a rollback before D7 keeps starting. Drilled on scratch databases: Dahae 1.6.5 -> 1.6.6 -> Uzipsa -> 1.6.6 -> Uzipsa, every `/ready` 200 and both smoke tests passing on each side.
 
+| Migration | What it does | Why Dahae 1.6.x keeps working |
+|---|---|---|
+| 9000 | clears the staff second-factor columns and recovery codes (data only, no column dropped) | 1.6.x sends an admin with no TOTP to enrol again instead of asking for a code |
+| 9001 | `tosspayments` as the default gateway of new checkouts and saved cards | every release since 0500 names the gateway on insert |
+| 9002 | nullable `bookings.pay_due_at`; requests already priced get a 48-hour window | 1.6.x never reads it |
+| 9003 | `bookings.pre_v1` (true on existing rows, false on new ones); a pre-V1 request whose visit started loses its window | 1.6.x never reads it |
+| 9004 | table `stepup_burned` (spent owner step-ups) | 1.6.x never reads or writes it |
+
+### 한국어 요약
+- 우리집사(Uzipsa) 판의 첫 정식 버전이에요. 모든 서비스가 상담 신청으로 시작하고, 직원이 채팅으로 결제 요청(금액, 방문 날짜·시간)을 보내면 고객이 쿠폰 하나를 고르고 한 번에 전액 결제해요.
+- 결제는 토스페이먼츠만 써요. AI 채팅과 2단계 인증(인증 앱, 복구 코드, 서버 승인 코드)은 없어요. 직원은 이메일과 비밀번호로 로그인하고, 사장님 전용 작업은 할 때마다 비밀번호를 다시 넣어요. 사장님 휴대폰으로 알림 문자가 가요.
+- 다해 서버는 이 버전을 저절로 받지 않아요. 다해 1.6.6 의 콘솔 › 서버 › "업데이트 판" 카드에서 Uzipsa 를 고를 때 한 번만 바뀌어요. 설정, 키, 데이터, 사진, 백업, 도메인, 인증서, 앱 ID 는 그대로예요.
+- 되돌리기: 첫 V1 예약(상담 중인 예약 포함)이 생기기 전까지만 다해 1.6.6 으로 돌아갈 수 있어요. 그 뒤에는 서버가 되돌리기를 거절해요 (종료 코드 7). 우리집사 안에서의 되돌리기는 그대로 돼요.
+- 데이터베이스 변경(9000-9004)은 모두 추가만 해요. 기존 예약은 `pre_v1` 로 표시돼서 새 규칙(자동 취소·마감)을 받지 않아요.
 
 ## [1.6.5] - 2026-11-24
 

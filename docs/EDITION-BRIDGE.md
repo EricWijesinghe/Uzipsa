@@ -1,6 +1,6 @@
 # Edition bridge: how a Dahae server becomes Uzipsa
 
-Status: planned. Dahae 1.6.6 (the bridge release) is a release candidate in the Dahae repository. uzipsa.co.kr still runs Dahae 1.6.5. This page describes the path and the rules that the Uzipsa code enforces today.
+Status: Uzipsa 2.0.0 is the first release on the Uzipsa stream (2026-11-29). uzipsa.co.kr switches once it runs Dahae 1.6.6 (the bridge release) on the stable channel. This page describes the path and the rules that the Uzipsa code enforces.
 
 ## 요약 (한국어)
 

@@ -70,12 +70,12 @@ flowchart LR
 
 ```bash
 # 안정 채널 (기본) — 손님을 받는 서버는 이것
-curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae-install/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/main/install.sh | sudo bash
 # 베타 채널 — 먼저 써 보는 버전
-curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae-install/beta/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/install.sh | sudo bash
 ```
 
-설치 파일은 배포 저장소 `EricWijesinghe/Dahae-install` 에 올라가요. 배포 과정은 [.github/workflows/release.yml](../.github/workflows/release.yml) 이 맡아요.
+설치 파일은 배포 저장소 `EricWijesinghe/Uzipsa-install` 에 올라가요. 배포 과정은 [.github/workflows/release.yml](../.github/workflows/release.yml) 이 맡아요.
 질문은 두 개뿐이에요: 도메인(예: `myshop.co.kr`), 인증서 안내를 받을 이메일(없으면 Enter).
 
 ### 설치가 하는 일
@@ -165,7 +165,7 @@ sudo dahae update vX.Y.Z     # 특정 태그 (엔지니어 지시가 있을 때)
 (관리 도구는 그대로예요). 이전 이미지는 `.env` 의 `PREV_API_IMAGE`, `PREV_WEB_IMAGE` 에 기록해 둬요 (`cmd_update`).
 
 **관리 도구도 같은 버전으로 (`tools_prepare`, `fetch_installer`, `tools_apply`):** 업데이트는 배포 저장소(`.env` 의 `DELIVERY_RAW`, 예:
-`https://raw.githubusercontent.com/EricWijesinghe/Dahae-install`)에서 그 버전의 `install.sh`, `SHA256SUMS`, `SHA256SUMS.bundle` 을 받아요
+`https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install`)에서 그 버전의 `install.sh`, `SHA256SUMS`, `SHA256SUMS.bundle` 을 받아요
 (태그는 그 태그, `stable` 은 `main`, `beta` 는 `beta`). `SHA256SUMS` 의 cosign 서명은 이미지와 같은 규칙(`signer_re`, 서명 주체: 릴리스 저장소의
 `release.yml`, 태그 `v`)으로 확인하고, `install.sh` 의 지문이 그 안의 줄과 같아야 써요. 받기·서명·지문 중 하나라도 실패하면 **백업 전에** 멈추고
 아무것도 바꾸지 않아요 (대신 쓰는 길은 없어요). 새 이미지가 정상이면 그 `install.sh` 를 `host/install.sh` 에 두고 (전 것은 `host/install.prev.sh`)
