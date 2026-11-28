@@ -36,3 +36,19 @@ regexes = [
   '''"email": "consult-new@test\.local", "name": "Consult", "role": "consultant", "password": "Dahae-consult-2026"''',
   '''Some\(json!\(\{"confm_key": "devU01TX0FVVEgy"\}\)\)''',
 ]
+
+[[allowlists]]
+description = "backend-java test sources and fixtures (fake values, published vectors)"
+paths = [
+  '''^backend-java/(api|contract)/src/test/''',
+]
+
+[[allowlists]]
+description = "backend-java parity and soak scripts and the Expo legacy-session test key (fixed sample values)"
+regexTarget = "line"
+regexes = [
+  '''DATA_KEY[:=] ?00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff''',
+  '''JWT_SECRET=soak-jwt-secret-0123456789abcdef0123456789abcdef''',
+  '''WRAPPED_KEY = "AESVGhpcyBpcyB0aGUga2V5IGZvciBhIHNlY3VyZSBzdG9yYWdlIEFFUyBLZXkK"''',
+  '''"test_sk_window0001", "billing_client_key"''',
+]
