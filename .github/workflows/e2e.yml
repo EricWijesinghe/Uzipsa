@@ -3,6 +3,8 @@ name: install-e2e
 # Builds both server images, scans them, then runs the real deploy/install.sh as root on a throwaway
 # GitHub-hosted VM and uses the stack the way an owner would (deploy/e2e-install.sh: install, backup and
 # restore, re-run upgrade, broken-release rollback, update, uninstall).
+# The API image is the server deploy/api-impl names (what release.yml publishes). With java, a Rust image labelled
+# 2.0.0 (the live release) is built too, and the run moves Java <-> Rust 2.0.0 on the same database and rolls back.
 # Runs on pull requests that touch the server build or the installer, on every push to master, and from
 # release.yml (workflow_call): no image or installer is published unless this passes on the tag.
 # GitHub-hosted only: it installs to /opt/malkkeum as root.
@@ -16,8 +18,10 @@ on:
       - backend/.dockerignore
       - backend/Cargo.lock
       - backend/rust-toolchain.toml
+      - backend-java/**
       - .dockerignore
       - scripts/e2e/**
+      - scripts/ci/api-impl.sh
       - scripts/smoke.py
       - .github/workflows/e2e.yml
   push:
@@ -35,7 +39,7 @@ concurrency:
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -46,17 +50,34 @@ jobs:
           driver-opts: |
             network=host
             image=moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe
+      - name: API server (deploy/api-impl)
+        id: impl
+        run: bash scripts/ci/api-impl.sh >> "$GITHUB_OUTPUT"
       - name: API image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: backend
+          context: ${{ steps.impl.outputs.context }}
+          file: ${{ steps.impl.outputs.file }}
           push: true
           build-args: |
             APP_VERSION=e2e
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:e2e
-          cache-from: type=gha,scope=malkkeum-api
-          cache-to: type=gha,mode=max,scope=malkkeum-api
+          cache-from: type=gha,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
+          cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
+      # Stands in for the live v2.0.0 Rust image (same label) in the cross-server update and rollback.
+      - name: Rust API image labelled 2.0.0
+        if: steps.impl.outputs.impl == 'java'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          push: true
+          build-args: |
+            APP_VERSION=2.0.0
+            SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+          tags: localhost:5000/malkkeum-api:2.0.0
+          cache-from: type=gha,scope=malkkeum-api-rust
+          cache-to: type=gha,mode=max,scope=malkkeum-api-rust
       - name: Web image (website + console)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -80,6 +101,7 @@ jobs:
         uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
         with: { image: "localhost:5000/malkkeum-web:e2e", fail-build: true, severity-cutoff: high, only-fixed: true, output-format: table }
       - name: Install, use, update, roll back
+        env: { E2E_CROSS: "${{ steps.impl.outputs.impl == 'java' && '1' || '' }}" }
         run: bash deploy/e2e-install.sh
       - name: Update log on failure
         if: failure()

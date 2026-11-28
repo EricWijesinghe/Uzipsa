@@ -8,6 +8,8 @@
 # Two image sources:
 #   registry (default)       images pushed to a local registry on :5000 (.github/workflows/e2e.yml)
 #   E2E_IMAGES_TAR=<f.tar>   `docker save` of api + web (+ postgres:17), installed offline (scripts/e2e/wsl-e2e.sh)
+# E2E_CROSS=1 (registry only): $REG/malkkeum-api:2.0.0 is a Rust image labelled 2.0.0 and :e2e is the Java image; steps
+# 8b and 9a move between them on the same database, roll back, and check rule D7 against a Dahae-labelled copy.
 # Other knobs: E2E_LOG_DIR (default: a temp dir), E2E_DOMAIN (default dahae.test), E2E_NEW_DOMAIN (the domain-move
 # target, default dahae2.test; written to /etc/hosts for the run and removed at the end).
 # Needs Docker (or lets install.sh install it), root or sudo, python3 and curl. Leaves nothing behind: the last
@@ -159,6 +161,13 @@ bad_domain_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae domain local
 drop_hosts_line() { $SUDO sed -i '/ # dahae-e2e$/d' /etc/hosts; }
 no_dev_code() { ! post /v1/auth/otp '{"phone":"01012345678"}' | grep -q dev_code; }
 dev_api_up() { curl -fs --max-time 5 http://127.0.0.1:18080/health; }
+health_version_is() { get /health | grep -q "\"version\":\"$1\""; }
+token_accepted() { [ "$(curl_d -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $1" "https://$DOMAIN/v1/admin/setup")" = 200 ]; }
+v1_bookings() { dbq "SELECT count(*) FROM bookings WHERE pay_due_at IS NOT NULL OR status = 0"; } # install.sh V1_BOOKINGS_SQL
+switch_api() { # switch_api 태그 버전 : dahae update 태그, then the API answers with that image version
+  dahae update "$1" 2>&1 | tee "$LOG/update-$1.txt"
+  [ "${PIPESTATUS[0]}" = 0 ] && wait_until 120 api_healthy && health_version_is "$2"
+}
 nothing_left() {
   [ -z "$($SUDO docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")" ] \
     && [ -z "$($SUDO docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT")" ] \
@@ -317,6 +326,25 @@ expect "assetlinks.json lists the signing cert" sh -c "curl -sk --resolve '$DOMA
 expect "apple-app-site-association names the team" sh -c "curl -sk --resolve '$DOMAIN:443:127.0.0.1' https://$DOMAIN/.well-known/apple-app-site-association | grep -q '$TEAM_ID'"
 expect "bad fingerprint refused" sh -c "! $SUDO /usr/local/bin/dahae applinks --android-sha256 nope"
 
+if [ "${E2E_CROSS:-}" = 1 ]; then
+  step "8b. Java <-> Rust 2.0.0 on the same database: update both ways, roll back"
+  docker tag "$REG/malkkeum-web:$TAG" "$REG/malkkeum-web:2.0.0"; publish "$REG/malkkeum-web:2.0.0"
+  JAVA_TOKEN=$(owner_token)
+  expect "update from the Java image to Rust 2.0.0" switch_api 2.0.0 2.0.0
+  expect "Rust accepts the console session Java signed" token_accepted "$JAVA_TOKEN"
+  expect "data kept on Rust" setting_count_is e2e_before 1
+  RUST_TOKEN=$(owner_token)
+  expect "update from Rust 2.0.0 to the Java image" switch_api "$TAG" "$TAG"
+  expect "Java accepts the console session Rust signed" token_accepted "$RUST_TOKEN"
+  expect "data kept on Java" setting_count_is e2e_before 1
+  dahae rollback 2>&1 | tee "$LOG/rollback-rust.txt"
+  [ "${PIPESTATUS[0]}" = 0 ] || fail "rollback Java -> Rust 2.0.0 failed"
+  expect "rollback says done" grep -q '이전 버전으로 되돌렸어요' "$LOG/rollback-rust.txt"
+  expect "rolled back to Rust 2.0.0" wait_until 120 health_version_is 2.0.0
+  expect "the owner signs in on Rust after the rollback" test -n "$(owner_token)"
+  expect "back to the Java image for the rest of the run" switch_api "$TAG" "$TAG"
+fi
+
 step "9. scripts/smoke.py against the installed stack (temporary dev override)"
 $SUDO cp scripts/e2e/override.dev.yml /opt/malkkeum/docker-compose.override.yml
 $SUDO install -m 755 scripts/e2e/psql-shim.sh /usr/local/bin/dahae-e2e-psql
@@ -329,6 +357,24 @@ dc up -d >/dev/null 2>&1
 expect "back to production config" wait_until 180 api_env_is DEV_MODE 0
 expect "API healthy in production mode" wait_until 180 api_healthy
 expect "no dev login codes in production mode" no_dev_code
+
+if [ "${E2E_CROSS:-}" = 1 ]; then
+  step "9a. rule D7: no rollback to a Dahae image once Version 1 bookings exist (Rust 2.0.0 above was allowed)"
+  mkdir -p "$LOG/cross"
+  docker pull -q "$REG/malkkeum-api:2.0.0" >/dev/null
+  printf 'FROM %s/malkkeum-api:2.0.0\nLABEL org.opencontainers.image.version=1.6.6\n' "$REG" \
+    | docker build -q -f - -t "$REG/malkkeum-api:1.6.6" "$LOG/cross" >/dev/null
+  docker tag "$REG/malkkeum-web:$TAG" "$REG/malkkeum-web:1.6.6"
+  publish "$REG/malkkeum-api:1.6.6"; publish "$REG/malkkeum-web:1.6.6"
+  expect "smoke.py left a Version 1 booking" test "$(v1_bookings)" -gt 0
+  set +e
+  dahae update 1.6.6 > "$LOG/update-dahae.txt" 2>&1
+  rc=$?
+  set -e
+  expect "update to a Dahae-labelled image exits 7 (D7)" test "$rc" -eq 7
+  expect "D7 names the V1 bookings" grep -q 'V1 예약이' "$LOG/update-dahae.txt"
+  expect "still on the Java image" health_version_is "$TAG"
+fi
 
 step "9b. domain move: the new domain serves, the old one keeps answering (apps) and sends pages over"
 OLD_DOMAIN=$DOMAIN
