@@ -60,7 +60,6 @@ const INTENT = {
   method: 'card',
   gateway: 'tosspayments',
   channel_key: 'test_ck_x',
-  cash_receipts: false,
 };
 
 const ROUTES = {
@@ -80,6 +79,7 @@ function server(
     page?: unknown[];
     coupons?: unknown[];
     methods?: string[];
+    intent?: Record<string, unknown>;
     confirm?: () => { status?: number; body: unknown };
   } = {},
 ) {
@@ -149,7 +149,7 @@ function server(
           })),
         };
       case 'POST /v1/checkouts':
-        return { body: INTENT };
+        return { body: opts.intent ?? INTENT };
       case 'POST /v1/checkouts/ck1/confirm':
         return opts.confirm?.() ?? { body: { status: 'paid', booking_id: 'b1' } };
       default:
@@ -246,6 +246,20 @@ describe('chat room and payment', () => {
     });
     expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
+  });
+
+  it('a DEV_MODE server (empty client key) is paid by its dev gateway without the Toss page', async () => {
+    const { calls } = await setup(
+      ROUTES,
+      server({ coupons: [], methods: ['card'], intent: { ...INTENT, amount: 50000, total: 50000, channel_key: '' } }),
+      '/chat/t1',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    expect(await screen.findByText('결제 금액 확인')).toBeTruthy();
+    await fireEvent.press(lastButton('결제하기'));
+    expect(await screen.findByText('결제가 완료됐어요')).toBeTruthy();
+    expect(mockWeb.props).toBeNull();
+    expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')[0]?.body).toEqual({ payment_id: 'ck1' });
   });
 
   it('a coupon covering the whole price is confirmed by the server without the Toss page', async () => {
