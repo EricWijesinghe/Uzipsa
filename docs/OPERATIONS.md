@@ -121,7 +121,7 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae-install/beta/i
 | `dahae load 파일.tar` | 미리 받아 둔 이미지 묶음 불러오기 (인터넷 없이 업데이트) | 서명 확인을 건너뛰어요 (설치 파일이 알려 줘요) |
 | `dahae heartbeat <https 주소>\|off` | 외부 가동 확인 주소 저장, 테스트 핑 | https 만 받아요 |
 | `dahae domain <새 도메인> [--yes]` | 서비스 주소 바꾸기: 먼저 새 주소로 `/health` 확인 (인증서 발급, 5분까지) → `.env` 백업 → `DOMAIN` 변경 → api·web 다시 시작 → 한 번 더 확인 | 먼저 확인할 때 실패하면 아무것도 바꾸지 않아요. 바꾼 뒤 실패하면 `.env` 를 되돌리고 종료 코드 3. 예전 주소는 계속 응답해요 |
-| `dahae owner-reset` | 서버 승인 코드 지우기 | 확인 문구 `초기화` |
+| `dahae owner-reset` | 사장님 재설정 코드 만들기 | 확인 문구 `초기화` |
 | `dahae applinks --android-sha256 …  --apple-team-id …` | 네이버 로그인 앱 링크 설정 | 개발자가 값을 알려 줘요 |
 | `dahae demo load [--force]` / `dahae demo clear` | 체험용 데이터 넣기 / 지우기 (실제 고객 데이터는 지우지 않아요) | `demo clear` 는 확인 문구 `yes` |
 | `dahae logs [api\|web\|db]` | 최근 200줄을 보고 계속 따라가요 (기본 api) | Ctrl+C 로 나가요 |
@@ -182,13 +182,12 @@ v1.6.0 이하로 설치한 서버는 이 기능이 없으니 설치 줄을 한 �
 ### 서버 작업 요청 (API)
 사장님 인증을 거친 요청은 `POST /v1/admin/host/jobs` 로 들어가 작업 파일이 되고, 작업 실행기가 root 로 실행해요.
 허용된 종류는 다음뿐이에요: `backup-now`, `update`, `update-skip`, `channel stable|beta`, `restart api|web|db|all`, `schedule`,
-`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `host-approval-enroll`, `rollback`, `keys-backup`
+`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `rollback`, `keys-backup`
 (근거: [backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs), [deploy/agent.sh](../deploy/agent.sh) `job_args_ok`).
 상태 확인(`status-refresh`)과 DNS 확인(`domain-check`)을 빼면 모든 종류에 사장님의 재인증(비밀번호)이 필요해요 (`needs_owner`).
-`host-approval-enroll` 의 계정 번호는 서버가 요청한 사장님 번호로 채워요. 결과(DNS 확인 JSON, 인증 앱 주소)는
-`GET /v1/admin/host/jobs/{id}/output` 으로 10분 동안 읽을 수 있어요 (인증 앱 주소는 요청한 사장님만).
+결과(DNS 확인 JSON)는 `GET /v1/admin/host/jobs/{id}/output` 으로 10분 동안 읽을 수 있어요.
 
-`rollback` (서버 승인 코드도 필요) 과 `keys-backup <비밀번호 16진수>` 도 있어요. `keys-backup` 의 비밀번호는 작업 파일에만 들어가고
+`rollback` 과 `keys-backup <비밀번호 16진수>` 도 있어요. `keys-backup` 의 비밀번호는 작업 파일에만 들어가고
 `host_jobs`·감사 기록·응답에는 남지 않아요 (`secret_arg`). 다시 보내기 기록(`idempotency_keys.request_hash`, 24시간)에는 요청 본문의
 `DATA_KEY` 로 잠근 HMAC 만 남아서, DB 나 그 덤프를 가져가도 비밀번호를 맞혀 볼 수 없어요 (`body_hash`). 작업 실행기가 `DAHAE_KEYS_PASSPHRASE` 로
 `dahae keys-backup` 을 돌려 만든 파일(`DATA_KEY`·`JWT_SECRET` 두 줄만: API 컨테이너가 이미 가진 값이라, API 가 뚫려도 이 사본으로 더 얻는 것이 없어요)을
@@ -197,20 +196,15 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
 `POST /v1/admin/host/jobs/{id}/kept` (요청한 사장님만, `downloaded` → `kept` 한 번)가 `keys-confirm` 작업을 넣어 `KEY_ESCROW_AT` 을 기록해요
 (클라이언트는 이 종류를 직접 넣을 수 없어요). 콘솔 **시스템 상태 > 서버 업데이트 > 복구** 카드가 두 작업을 버튼으로 보여 줘요.
 
-버전을 올리거나 되돌리는 작업(`update-tag`, `rollback`)과 도메인 바꾸기(`domain-set`)는 서버 승인 코드가 있어야 실행돼요.
-콘솔은 코드를 `POST /v1/admin/host/jobs/{id}/approve` 로 보내고, 작업 실행기가 확인해요. 승인은 10분 안에 해야 하고,
-한 시간 안에 10번 틀리면 승인이 잠겨요 (`APPROVAL_TTL_SEC`, `APPROVAL_FAIL_MAX`, root 작업 실행 스크립트 (`deploy/` 폴더)).
-`update-tag` 는 설치 기록보다 낮은 버전을 거부해요 (`tag_newer`). 승인 칸에 두지 못한 작업은 이유(승인 코드 없음,
-잠김, 다른 작업이 기다리는 중)를 상태의 `step` 에 남기고 거부돼요.
-이 보호는 서버 승인 코드를 만든 뒤부터예요. 만들기 전에는 `host-approval-enroll` 을 받은 첫 요청이 코드를 만들어요. 그래서
-API 가 탈취되면 스스로 코드를 만들고 도메인 바꾸기를 승인할 수 있어요. 설치 직후 콘솔 설정에서 서버 승인 코드를 먼저 만드세요.
+버전을 올리거나 되돌리는 작업(`update-tag`, `rollback`)과 도메인 바꾸기(`domain-set`)는 사장님 비밀번호 재인증(`X-Step-Up`)이 있어야 실행돼요. 서버 승인 코드는 이 판에 없어요.
+작업은 `POST /v1/admin/host/jobs` 로 들어가고, 실행기는 `X-Step-Up` 을 확인한 뒤 바로 실행해요. 승인 코드 단계는 없어요.
 
 **v1.6.0 이하로 설치한 서버는 한 번 설치 줄을 다시 실행해야 해요.** 그 버전의 `dahae update` 는 작업 실행기와 `dahae` 명령을 바꾸지
 않아요 (그 뒤 버전부터는 바꿔요, [수동 업데이트](#수동-업데이트)). 새 종류(`rollback`·`keys-backup` 의 콘솔 버튼 등)를 모르는 예전 실행기에서는
 작업이 이유 없이 `rejected` 로 끝나요 (콘솔은 "서버의 관리 도구가 예전 버전이라 이 작업을 몰라요" 라고 보여 줘요). 설치 줄(웹 SSH 또는 AWS SSM Run Command)을 한 번 다시 실행하면 데이터는 그대로 두고 새 실행기와 명령이 들어가요.
 
 ### 도메인 바꾸기 · Domain move
-콘솔 설정 > 도메인에서 해요 (DNS 확인 → 사장님 코드 → 서버 승인 코드). 터미널에서는 `sudo dahae domain 새도메인`.
+콘솔 설정 > 도메인에서 해요 (DNS 확인 → 사장님 비밀번호 재인증). 터미널에서는 `sudo dahae domain 새도메인`.
 - 예전 도메인은 그대로 응답해요: API, 결제 페이지, 앱 링크, 로그인 콜백, 앱 화면. 웹사이트·검색용 페이지만 새 주소로 301 (검색 엔진 주소 이전용이에요. 브라우저에 남지 않게 해서 되돌려도 헤매지 않아요).
   설치된 앱이 POST·웹소켓·결제 완료 확인을 예전 주소로 계속 하기 때문이에요 (redirect 를 따라가지 않아요).
 - 예전 도메인의 인증서는 처음 접속할 때 Caddy 가 받아요. API 가 예전 도메인 목록에 있는 이름만 허락해요
@@ -229,9 +223,9 @@ API 가 탈취되면 스스로 코드를 만들고 도메인 바꾸기를 승인
 
 - `sudo dahae rollback`: 마지막 업데이트 직전 이미지로 돌아가요. 되돌리기 전에 백업을 먼저 해요 (`cmd_rollback`).
 - **콘솔에서:** **시스템 상태 > 서버 업데이트 > 복구 > 이전 버전으로 되돌리기** (사장님 코드 → 작업 실행기가 쓴 요약 "이전 버전으로 되돌려요: v1.6.1" 확인 →
-  서버 승인 코드). 요약의 버전은 작업 실행기가 `PREV_API_IMAGE` 이미지의 버전 표시에서 읽어요 (`prev_version`). 작업 실행기가 `dahae rollback` 을 실행하고,
+  사장님 비밀번호 재인증). 요약의 버전은 작업 실행기가 `PREV_API_IMAGE` 이미지의 버전 표시에서 읽어요 (`prev_version`). 작업 실행기가 `dahae rollback` 을 실행하고,
   끝나지 못하면 이유를 콘솔에 보여 줘요 (`fail_reason`): 정산 확인 4, 이전 버전 없음 6, 관리 도구만 못 되돌림 5, 그 밖은 `dahae logs` 안내.
-  승인 창을 닫으면 아무것도 되돌리지 않고, 기다리던 작업은 10분 뒤 취소돼요. 기다림이 끝나도 진행 중이면 "아직 진행 중" 으로 보여요.
+  기다리던 작업이 아직 진행 중이면 "아직 진행 중" 으로 보여요.
 - **관리 도구도 되돌려요 (`tools_rollback`):** 이미지를 되돌리고 응답을 확인한 뒤 `host/install.prev.sh` 와 `host/agent.prev.sh` (지난 업데이트가 남긴,
   서명 확인된 전 버전 설치 프로그램과 작업 실행기)가 있으면 `host/install.sh`·`host/agent.keep.sh` 와 바꾸고 관리 도구 모드로 실행해요. 작업 실행기는 다시
   내려받지 않아요 (`MALKKEUM_AGENT_FILE`, 그 설치 프로그램의 `AGENT_SHA256` 으로 다시 확인). 기록이 없으면 관리 도구는 그대로 두고 알려요.
@@ -470,7 +464,7 @@ Secrets live in `/opt/malkkeum/.env` (mode 600). Integration keys are entered in
 ## 3. dahae commands
 The full list is in `USAGE` and `main()` of [deploy/install.sh](../deploy/install.sh). Key commands: `status`, `update [tag]`, `rollback`,
 `channel stable|beta`, `version`, `backup`, `restore FILE [--yes]`, `restore-offsite [NAME] [--yes]`, `load FILE.tar`, `heartbeat URL|off`,
-`host-approval enroll|status`, `owner-reset`, `applinks`, `demo load|clear`, `logs [api|web|db]`, `setup-code [--renew]`,
+`owner-reset`, `applinks`, `demo load|clear`, `logs [api|web|db]`, `setup-code [--renew]`,
 `update-schedule mon@04:00|off`, `keys-backup`, `keys-confirm`, `keys-restore FILE [--yes]`, `alert update|backup|ssh`, `uninstall [--yes]`, `uninstall --purge --confirm DOMAIN`.
 Destructive commands ask you to type a word (`yes`, `초기화`, or the domain for purge); `--yes` skips that only where the code allows it.
 Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
@@ -480,8 +474,8 @@ Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
 - Automatic update: Monday 04:00 Korea time by default. It skips when a skip marker exists or a job is waiting, and on the stable channel it waits 24 hours after first seeing a new image (`stable_seasoned`, `cmd_auto_update`).
 - Images are accepted only with a valid cosign keyless signature from the release workflow of the signer repository (`verify_image`). Images loaded from a tar (`dahae load`) skip this check.
 - Host tools follow the version: `dahae update [tag]` first downloads that release's `install.sh`, `SHA256SUMS` and `SHA256SUMS.bundle` from the delivery repo (`DELIVERY_RAW`; the tag, or `main` for stable, `beta` for beta), verifies the SHA256SUMS cosign bundle with the same identity rule as the images and the install.sh hash against it, and stops before the backup on any mismatch (no fallback). Once the new images answer, it keeps that installer as `host/install.sh` (the previous one as `host/install.prev.sh`) and runs it with `MALKKEUM_HOST_UPDATE=tools`: CLI, agent, systemd units, cron and compose are rewritten; `.env`, data, packages, firewall and SSH settings are untouched. Dev installs without `DELIVERY_RAW`, tar images and unsigned test registries keep their tools. Servers installed with v1.6.0 or older re-run the install line once.
-- Owner-authenticated server jobs (`POST /v1/admin/host/jobs`; the console System status screen sends them): `backup-now`, `update`, `update-skip`, `channel`, `restart api|web|db|all`, `schedule`, `heartbeat`, `domain-check`, `domain-set`, `host-approval-enroll`, `rollback`, `keys-backup` (passphrase hex, kept out of `host_jobs` and the audit log; the replay record keeps only a DATA_KEY HMAC of the body; the sealed copy is read once by the requesting owner, and `POST …/{id}/kept` records it as kept off the server). Every kind except status refresh needs the owner's TOTP code ([backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs)).
-- Version-raising and rollback jobs in the server job runner (root job script in the `deploy/` folder) need the server approval code, valid for 10 minutes; 10 wrong codes in an hour lock approvals.
+- Owner-authenticated server jobs (`POST /v1/admin/host/jobs`; the console System status screen sends them): `backup-now`, `update`, `update-skip`, `channel`, `restart api|web|db|all`, `schedule`, `heartbeat`, `domain-check`, `domain-set`, `rollback`, `keys-backup` (passphrase hex, kept out of `host_jobs` and the audit log; the replay record keeps only a DATA_KEY HMAC of the body; the sealed copy is read once by the requesting owner, and `POST …/{id}/kept` records it as kept off the server). Every kind except status refresh and DNS check needs the owner's password step-up (`X-Step-Up`) ([backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs)).
+- Version-raising and rollback jobs in the server job runner (root job script in the `deploy/` folder) need the owner's password step-up on the request; there is no second code.
 - Schema changes are additive (expand, then contract later), because a rollback runs the previous release on the migrated schema ([docs/DEPLOY.md](DEPLOY.md) §2).
 
 ## 5. Rollback

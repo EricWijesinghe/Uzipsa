@@ -115,6 +115,7 @@ Home-cleaning software that cleaning companies run on their own server
 4. 업데이트는 기본으로 매주 월요일 04:00(한국 시간)에 자동으로 해요. 수동 업데이트, 채널, 되돌리기는 [운영 문서](docs/OPERATIONS.md)의 §2 설치, §4 업데이트와 채널, §5 되돌리기에 있어요.
 
 자세한 설치 순서: [1. 서버 설치](docs/guide/01-서버-설치.md) · 배포 절차: [docs/DEPLOY.md](docs/DEPLOY.md)
+Dahae 서버를 우리집사(Uzipsa) 판으로 바꾸는 순서: [docs/EDITION-BRIDGE.md](docs/EDITION-BRIDGE.md)
 
 ## 안내서와 사용설명서
 
@@ -280,6 +281,7 @@ In progress (not in this branch): a Java 21 server port and Expo apps are being 
 4. Updates run automatically by default every Monday at 04:00 (Korea time). Manual updates, channels and rollback are in [OPERATIONS.md](docs/OPERATIONS.md) sections 2, 4 and 5 (Korean).
 
 Install steps in detail: [1. Server setup](docs/guide/01-서버-설치.md). Release procedure: [DEPLOY.md](docs/DEPLOY.md).
+ Moving a Dahae server to the Uzipsa edition (Korean): [EDITION-BRIDGE.md](docs/EDITION-BRIDGE.md).
 
 ## Guides and manual
 

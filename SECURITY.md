@@ -4,12 +4,12 @@
 
 Please report security issues **privately** through GitHub:
 **Security → Report a vulnerability** on this repository
-([direct link](https://github.com/EricWijesinghe/Dahae/security/advisories/new);
+([direct link](https://github.com/EricWijesinghe/Uzipsa/security/advisories/new);
 [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)).
 Do not open a public issue, pull request or discussion for a suspected vulnerability.
 
 If GitHub reporting is not possible for you, email the copyright holder at
-**EricWijesinghe@hotmail.com**. Use the subject line "Dahae security report" and send the details
+**EricWijesinghe@hotmail.com**. Use the subject line "Uzipsa security report" and send the details
 in the same form as below. Do not send customer data by email; describe the issue and we will agree
 a safe way to share the details.
 
@@ -28,7 +28,7 @@ issues within 14 days. We credit reporters in the advisory unless you ask us not
 ## Supported versions
 
 Only the latest release on the `stable` channel and the current `beta` receive security fixes.
-Installed servers pick up fixes through the weekly automatic update or `sudo dahae update`.
+Installed servers pick up fixes through the weekly automatic update or the console's server update.
 
 ## Scope
 

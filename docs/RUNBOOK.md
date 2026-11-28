@@ -347,7 +347,7 @@ Open the console **시스템 상태** (system status) and note red items. On the
 
 <a id="6-payouts-failing"></a>
 ## 6. Payouts failing
-**Model:** states are requested → sent → paid, or failed. Paid is final. Methods: manual (owner transfers and confirms) or Toss. Buttons: confirm, send, sync, retry, fail (reason); each needs a recent TOTP step-up ([backend/crates/api/src/routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs)).
+**Model:** states are requested → sent → paid, or failed. Paid is final. Methods: manual (owner transfers and confirms) or Toss. Buttons: confirm, send, sync, retry, fail (reason); each needs a recent password step-up (`X-Step-Up`) ([backend/crates/api/src/routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs)).
 **Rule:** if an item is `발송됨` (sent), do not press retry. Press sync first. Retry only when you are sure no transfer was made.
 **Call the developer** when the Toss status and the console differ, or retry keeps failing.
 
@@ -376,7 +376,7 @@ Open the console **시스템 상태** (system status) and note red items. On the
 
 <a id="10-suspected-key-leak"></a>
 ## 10. Suspected key leak
-**Do now, in order:** (1) console 내 계정 → 모든 기기에서 로그아웃; reset staff passwords from the 직원 screen. (2) Issue new keys at each provider (payments, SMS, push, social sign-in, Toss security key, offsite S3), enter them in **설정**, run 연결 확인, revoke the old ones there. (3) If the approval code leaked: `sudo dahae owner-reset`, then `sudo dahae host-approval enroll <owner account id>`. (4) `sudo dahae keys-backup` again and confirm escrow. (5) Review the audit log in the console.
+**Do now, in order:** (1) console 내 계정 → 모든 기기에서 로그아웃; reset staff passwords from the 직원 screen. (2) Issue new keys at each provider (payments, SMS, push, social sign-in, Toss security key, offsite S3), enter them in **설정**, run 연결 확인, revoke the old ones there. (3) If the owner password leaked: `sudo dahae owner-reset`, then sign in and set a new password. (4) `sudo dahae keys-backup` again and confirm escrow. (5) Review the audit log in the console.
 **Do not:** edit `.env` by hand; change `DATA_KEY` (stored secrets and backups become unreadable).
 **Call the developer, always,** for `JWT_SECRET`, `DATA_KEY` and database password changes. Send the scope and time.
 
