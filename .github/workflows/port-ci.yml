@@ -1,0 +1,281 @@
+name: port-ci
+
+# Java server (backend-java/) and Expo apps (apps-expo/) of the port branch. The Rust reference tree for the Java
+# build, the parity runs and the Docker images is Uzipsa master, checked out next to this one as master-src.
+# GitHub-hosted runners only; no secrets are used: every key below is a fixed CI-only value.
+on:
+  push:
+    branches: [port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: port-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: localdev, POSTGRES_DB: uzipsa_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      RUST_TREE: ${{ github.workspace }}/master-src/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: master, path: master-src, persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      # git stores gradlew without the executable bit.
+      - run: chmod +x backend-java/gradlew
+      - name: Build, unit and API tests
+        working-directory: backend-java
+        run: ./gradlew -PrustBackend="$RUST_TREE" build
+      - name: Database tests (scratch database, wiped)
+        working-directory: backend-java
+        env: { TEST_DATABASE_URL: "postgres://postgres:localdev@localhost:5432/uzipsa_test" }
+        run: ./gradlew -PrustBackend="$RUST_TREE" :api:cleanTest :api:test
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-test-reports
+          path: |
+            backend-java/**/build/reports/tests/
+            backend-java/**/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Rust reference (master-src/backend) and the Java jar share one scratch database for the contract suite
+  # (ParityTest diffs them), then the differential replay builds its own databases and runs headless.
+  parity:
+    needs: java
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: localdev }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      RUST_TREE: ${{ github.workspace }}/master-src/backend
+      RUST_BIN: ${{ github.workspace }}/master-src/backend/target/release/api
+      JAVA_JAR: ${{ github.workspace }}/backend-java/api/build/libs/api.jar
+      PG: postgres://postgres:localdev@127.0.0.1:5432
+      # Same values for both servers (ParityTest needs them equal); fixed CI-only keys.
+      PUBLIC_BASE_URL: http://127.0.0.1:18080
+      ALLOWED_ORIGINS: https://app.example.com
+      JWT_SECRET: ci-only-parity-jwt-secret-0123456789abcdef0123456789
+      DATA_KEY: 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+      ANDROID_CERT_SHA256: "AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB"
+      APPLE_TEAM_ID: ABCDE12345
+      DEV_MODE: "1"
+      RUST_LOG: warn
+      DB_MAX_CONNECTIONS: "10"
+      RATE_LIMIT_AUTH_PER_MIN: "100000"
+      RATE_LIMIT_GENERAL_PER_MIN: "100000"
+      RATE_LIMIT_UPLOAD_PER_MIN: "100000"
+      UPLOAD_DAILY_QUOTA: "100000"
+      SETUP_CODE: CISETUPCODE1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: master, path: master-src, persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Rust toolchain from backend/rust-toolchain.toml
+        working-directory: master-src/backend
+        run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: master-src/backend }
+      - name: Build the Rust reference server
+        working-directory: master-src/backend
+        run: cargo build --locked --release -p api
+      - name: Build the Java jar against the same Rust tree
+        working-directory: backend-java
+        run: chmod +x gradlew && ./gradlew -PrustBackend="$RUST_TREE" :api:bootJar
+      - name: PostgreSQL client
+        run: command -v psql >/dev/null || sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Seed the scratch database and start both servers
+        env: { PGPASSWORD: localdev }
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qc 'CREATE DATABASE contract'
+          SETUP_CODE_AT=$(date +%s)
+          export DATABASE_URL="$PG/contract" SETUP_CODE_AT
+          # The Rust binary migrates and seeds the demo data (the replay template does the same).
+          "$RUST_BIN" demo load
+          mkdir -p "$RUNNER_TEMP/rs/up" "$RUNNER_TEMP/rs/jobs" "$RUNNER_TEMP/java/up" "$RUNNER_TEMP/java/jobs"
+          BIND_ADDR=127.0.0.1:18081 UPLOAD_DIR="$RUNNER_TEMP/rs/up" HOST_JOBS_DIR="$RUNNER_TEMP/rs/jobs"             nohup "$RUST_BIN" > "$RUNNER_TEMP/rust.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/rust.pid"
+          BIND_ADDR=127.0.0.1:18080 UPLOAD_DIR="$RUNNER_TEMP/java/up" HOST_JOBS_DIR="$RUNNER_TEMP/java/jobs"             nohup java -jar "$JAVA_JAR" > "$RUNNER_TEMP/java.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/java.pid"
+          for port in 18081 18080; do
+            ready=0
+            for _ in $(seq 1 120); do curl -sf "http://127.0.0.1:$port/ready" >/dev/null && { ready=1; break; }; sleep 1; done
+            [ "$ready" = 1 ] || { echo "server on :$port never became ready" >&2; tail -n 50 "$RUNNER_TEMP"/*.log >&2; exit 1; }
+          done
+      - name: Contract suite, Java against Rust as reference (incl. ParityTest)
+        working-directory: backend-java
+        env:
+          CONTRACT_BASE_URL: http://127.0.0.1:18080
+          CONTRACT_REFERENCE_URL: http://127.0.0.1:18081
+          CONTRACT_ALLOWED_ORIGIN: https://app.example.com
+          CONTRACT_DATABASE_URL: postgres://postgres:localdev@127.0.0.1:5432/contract
+          CONTRACT_JWT_SECRET: ${{ env.JWT_SECRET }}
+          CONTRACT_DATA_KEY: ${{ env.DATA_KEY }}
+          CONTRACT_ANDROID_CERT: ${{ env.ANDROID_CERT_SHA256 }}
+          CONTRACT_APPLE_TEAM: ${{ env.APPLE_TEAM_ID }}
+        run: ./gradlew -PrustBackend="$RUST_TREE" :contract:test
+      - name: Stop the contract servers
+        if: always()
+        run: |
+          for name in rust java; do kill "$(cat "$RUNNER_TEMP/$name.pid")" 2>/dev/null || true; done
+      - name: Differential replay, headless (own databases, report to the runner temp dir)
+        working-directory: backend-java
+        env:
+          RUST_BACKEND: ${{ env.RUST_TREE }}
+          PSQL: psql
+          JAVA: java
+          GRADLE: ./gradlew
+          GRADLE_ARGS: -PrustBackend=${{ env.RUST_TREE }}
+          WORK: ${{ runner.temp }}/replay
+        run: bash parity/replay/run.sh "$RUNNER_TEMP/replay-report.md"
+      - name: Upload the replay report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replay-report
+          path: |
+            ${{ runner.temp }}/replay-report.md
+            ${{ runner.temp }}/replay/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload contract logs and reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-contract-logs
+          path: |
+            ${{ runner.temp }}/*.log
+            backend-java/contract/build/reports/tests/
+            backend-java/contract/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Docker images for the stop/drain test (Rust and Java)
+        run: |
+          set -euo pipefail
+          docker build -t uzipsa-rust:ci --build-arg APP_VERSION=ci "$RUST_TREE"
+          ctx="$RUNNER_TEMP/java-ctx"; rm -rf "$ctx"; mkdir -p "$ctx"
+          cp -r "$RUST_TREE" "$ctx/backend"
+          cp -r "$GITHUB_WORKSPACE/backend-java" "$ctx/backend-java"
+          docker build -f "$ctx/backend-java/docker/Dockerfile" --build-arg APP_VERSION=ci -t uzipsa-java:ci "$ctx"
+      - name: Stop and drain (docker stop against both images)
+        working-directory: backend-java
+        env:
+          STOP_IMAGES: rust=uzipsa-rust:ci,java=uzipsa-java:ci
+          CONTRACT_JWT_SECRET: ${{ env.JWT_SECRET }}
+          CONTRACT_DATA_KEY: ${{ env.DATA_KEY }}
+        run: ./gradlew -PrustBackend="$RUST_TREE" :contract:test --tests '*StopDrainTest'
+
+  # Expo customer and console apps: type, lint, unit tests, the banned-API scan, and the web bundles' base paths.
+  expo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: apps-expo }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run check:banned
+      # check:web reads the exported web bundles, so both builds run first.
+      - run: npm run build:customer && npm run build:console
+      - run: npm run check:web
+
+  # Native Android build of the customer app for testing only (debug keystore, not a store build).
+  android-apk:
+    needs: expo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+        working-directory: apps-expo
+      - name: Generate the Android project
+        working-directory: apps-expo/apps/customer
+        run: npx expo prebuild -p android --no-install
+      - name: Assemble the release APK
+        working-directory: apps-expo/apps/customer/android
+        run: chmod +x gradlew && ./gradlew assembleRelease
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: customer-android-release-apk
+          path: apps-expo/apps/customer/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # Proves the native iOS code (incl. the legacy-session module) compiles for the simulator; no signing, no upload.
+  ios-prebuild:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+        working-directory: apps-expo
+      - name: Generate the iOS project and install pods
+        working-directory: apps-expo/apps/customer
+        run: npx expo prebuild -p ios --no-install && (cd ios && pod install)
+      - name: Build for the iOS simulator
+        working-directory: apps-expo/apps/customer/ios
+        run: |
+          set -euo pipefail
+          ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(basename "$ws" .xcworkspace)
+          xcodebuild -workspace "$ws" -scheme "$scheme" -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
