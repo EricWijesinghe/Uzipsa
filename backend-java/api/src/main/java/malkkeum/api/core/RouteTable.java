@@ -25,15 +25,7 @@ public final class RouteTable {
 
     /** `GET,HEAD,PUT`-style value for the route matching this raw (undecoded) path, or null when no route matches. */
     public String allow(String path) {
-        PathContainer p = PathContainer.parsePath(path);
-        // Like the router: the most specific matching pattern wins (a literal beats `/{file}`), then its methods.
-        PathPattern best = null;
-        for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
-            if (info.getPathPatternsCondition() == null) continue;
-            for (PathPattern pattern : info.getPathPatternsCondition().getPatterns()) {
-                if (pattern.matches(p) && rawLiterals(pattern, path) && (best == null || PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best) < 0)) best = pattern;
-            }
-        }
+        PathPattern best = route(path);
         if (best == null) return null;
         Set<RequestMethod> methods = EnumSet.noneOf(RequestMethod.class);
         for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
@@ -45,6 +37,19 @@ public final class RouteTable {
         if (methods.contains(RequestMethod.GET)) j.add("GET").add("HEAD");
         for (RequestMethod m : ORDER) if (methods.contains(m)) j.add(m.name());
         return j.toString();
+    }
+
+    /** The route axum's router matches for this raw path (the most specific pattern: a literal beats `/{file}`), or null. */
+    public PathPattern route(String path) {
+        PathContainer p = PathContainer.parsePath(path);
+        PathPattern best = null;
+        for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+            if (info.getPathPatternsCondition() == null) continue;
+            for (PathPattern pattern : info.getPathPatternsCondition().getPatterns()) {
+                if (pattern.matches(p) && rawLiterals(pattern, path) && (best == null || PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best) < 0)) best = pattern;
+            }
+        }
+        return best;
     }
 
     /**

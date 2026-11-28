@@ -16,7 +16,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * axum writes `text/html; charset=utf-8` (a space before the parameter); Tomcat always rebuilds a content type as
  * `type;charset=x`. The valve hands the filter Tomcat's own response, and the filter's wrapper rewrites every content
  * type that carries a charset into axum's spelling, stored verbatim (the charset itself is applied by the writers,
- * which all encode UTF-8 explicitly).
+ * which all encode UTF-8 explicitly). The same wrapper drops Spring MVC's reflected-file-download hint
+ * ({@code Content-Disposition: inline;filename=f.txt}, added when the last path segment has an extension such as
+ * {@code /v1/admin/domains/old.example.com}); axum never sends it, and every handler here sets its own
+ * Content-Disposition where one belongs.
  */
 public final class CharsetSpacing extends OncePerRequestFilter {
     static final String ATTR = CharsetSpacing.class.getName() + ".coyote";
@@ -46,11 +49,13 @@ public final class CharsetSpacing extends OncePerRequestFilter {
             }
 
             @Override public void setHeader(String name, String value) {
+                if (rfdHint(name, value)) return;
                 super.setHeader(name, value);
                 if (name.equalsIgnoreCase("content-type")) respell(coyote);
             }
 
             @Override public void addHeader(String name, String value) {
+                if (rfdHint(name, value)) return;
                 super.addHeader(name, value);
                 if (name.equalsIgnoreCase("content-type")) respell(coyote);
             }
@@ -60,6 +65,10 @@ public final class CharsetSpacing extends OncePerRequestFilter {
                 respell(coyote);
             }
         });
+    }
+
+    static boolean rfdHint(String name, String value) {
+        return "content-disposition".equalsIgnoreCase(name) && "inline;filename=f.txt".equals(value);
     }
 
     static void respell(org.apache.coyote.Response coyote) {

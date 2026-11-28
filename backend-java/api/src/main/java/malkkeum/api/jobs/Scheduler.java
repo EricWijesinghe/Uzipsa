@@ -35,7 +35,12 @@ public class Scheduler implements SmartLifecycle {
     private final Jobs jobs;
     private final Retention retention;
     private final BookingJobs booking;
-    private final malkkeum.api.realtime.Hub hub;
+    /**
+     * Looked up, not injected: a lifecycle bean that depends on another is stopped before it (Spring stops dependents
+     * first), which ran the 10 s job join ahead of the hub's 1012 drain and the web server's graceful shutdown.
+     */
+    private final org.springframework.beans.factory.ObjectProvider<malkkeum.api.realtime.Hub> hubs;
+    private volatile malkkeum.api.realtime.Hub hub;
     private final malkkeum.api.realtime.Notify notify;
     private final org.springframework.jdbc.core.simple.JdbcClient db;
     private final malkkeum.api.core.Config cfg;
@@ -51,7 +56,7 @@ public class Scheduler implements SmartLifecycle {
     private volatile boolean running;
 
     public Scheduler(Providers providers, Jobs jobs, Retention retention, BookingJobs booking,
-            malkkeum.api.realtime.Hub hub, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
+            org.springframework.beans.factory.ObjectProvider<malkkeum.api.realtime.Hub> hubs, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
             malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing,
             SubscriptionEngine subscriptionEngine, Renewals renewals, org.springframework.transaction.support.TransactionTemplate tx,
             PayoutSync payoutSync, Reconciler reconciler) {
@@ -60,7 +65,7 @@ public class Scheduler implements SmartLifecycle {
         this.jobs = jobs;
         this.retention = retention;
         this.booking = booking;
-        this.hub = hub;
+        this.hubs = hubs;
         this.notify = notify;
         this.db = db;
         this.cfg = cfg;
@@ -89,19 +94,31 @@ public class Scheduler implements SmartLifecycle {
         threads.add(t);
     }
 
-    /** Waits for the tick at {@code at} (nanoTime). False once draining started, so the job returns instead of starting a pass. */
+    /**
+     * Waits for the tick at {@code at} (nanoTime). False once draining started (the hub's drain, which comes first on
+     * SIGTERM, or this scheduler's stop), so the job returns instead of starting a pass. rust: lifecycle.rs::next_tick
+     * on the hub's drain signal.
+     */
     private boolean nextTick(long at) {
-        long wait = at - System.nanoTime();
-        try {
-            return wait <= 0 ? stop.getCount() > 0 : !stop.await(wait, TimeUnit.NANOSECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
+        while (stop.getCount() > 0 && !hub.isDraining()) {
+            long wait = at - System.nanoTime();
+            if (wait <= 0) return true;
+            try {
+                if (stop.await(Math.min(wait, DRAIN_POLL_NANOS), TimeUnit.NANOSECONDS)) return false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
         }
+        return false;
     }
+
+    /** How often a waiting loop looks at the hub's drain flag. */
+    private static final long DRAIN_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(200);
 
     @Override
     public void start() {
+        hub = hubs.getObject();
         // The keys are loaded before serving (rust: routes::setup::reload in serve); a failure stops the start-up.
         providers.refresh();
         loop("settings_refresh", SETTINGS_REFRESH_SECS, true, () -> {
@@ -176,4 +193,13 @@ public class Scheduler implements SmartLifecycle {
 
     @Override
     public boolean isRunning() { return running; }
+
+    /**
+     * Below the web server's lifecycles (graceful shutdown at DEFAULT_PHASE - 1024, start/stop at - 2048): the loops start
+     * before the port opens and stop after it closed and the in-flight requests finished, the order of lib.rs::serve
+     * (hub drain, listener closed, requests drained, then jobs joined). In the default phase the 10 s job join ran
+     * first and the port kept accepting new requests during it.
+     */
+    @Override
+    public int getPhase() { return SmartLifecycle.DEFAULT_PHASE - 4096; }
 }

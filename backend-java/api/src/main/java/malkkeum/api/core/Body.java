@@ -135,10 +135,12 @@ public final class Body {
      * rules, trailing text 400. The caller binds it with {@link #bind}.
      */
     // shortcut: parsed before binding, so a syntax error after a wrong-typed element is 400 where serde reports 422 first.
+    // A top-level non-array follows serde's deserialize_seq (sequenceStart): every caller binds a sequence.
     public static JsonNode any(HttpServletRequest req) {
         if (!jsonContentType(req.getHeader("content-type"))) throw notJson();
         Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
         if (r.peek() < 0) throw Reader.syntax();
+        sequenceStart(r);
         JsonNode n = r.value(1, null);
         if (r.trailing()) throw Reader.syntax();
         return n;
@@ -641,6 +643,30 @@ public final class Body {
      * axum's {@code Json<serde_json::Value>}: any JSON value as plain Java (Map, List, String, Long, Double, Boolean, null).
      * Nothing about the shape can fail, so every error is 400 (syntax, depth, trailing text).
      */
+    /** {@link #value} for a {@code Json<Vec<…>>} body: serde's deserialize_seq rules for a top-level non-array first. */
+    public static Object sequence(HttpServletRequest req) {
+        if (!jsonContentType(req.getHeader("content-type"))) throw status(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);
+        if (r.peek() < 0) throw Reader.syntax(); // EOF while parsing a value
+        sequenceStart(r);
+        JsonNode n = r.value(1, null);
+        if (r.trailing()) throw status(HttpStatus.BAD_REQUEST);
+        return SerdeJson.parse(n.toString());
+    }
+
+    /**
+     * serde_json's deserialize_seq on a value that is not an array: an object is "invalid type" at once (422, the rest
+     * unread); a string, number or literal is read first (a malformed one is the 400 syntax error), then 422; anything
+     * else is "expected value" (400). An array returns for the normal read.
+     */
+    private static void sequenceStart(Reader r) {
+        int c = r.peek();
+        if (c == '[') return;
+        if (c == '{') throw status(HttpStatus.UNPROCESSABLE_CONTENT);
+        r.value(1, null);
+        throw status(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
     public static Object value(HttpServletRequest req) {
         if (!jsonContentType(req.getHeader("content-type"))) throw notJson();
         Reader r = new Reader(read(req, JSON_BODY_LIMIT), true);

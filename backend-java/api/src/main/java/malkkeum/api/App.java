@@ -132,7 +132,9 @@ public class App {
 
     /** /metrics request counts and latency by route template (rust: metrics::track, inside the error envelope). */
     @Bean
-    FilterRegistrationBean<malkkeum.api.ops.Metrics.Track> metricsTrackFilter() { return filter(new malkkeum.api.ops.Metrics.Track(), ORDER_METRICS); }
+    FilterRegistrationBean<malkkeum.api.ops.Metrics.Track> metricsTrackFilter(ObjectProvider<RouteTable> routes) {
+        return filter(new malkkeum.api.ops.Metrics.Track(routes::getObject), ORDER_METRICS);
+    }
 
     /** The status page's hourly 5xx count (rust: ops::count_5xx, inside the error envelope). */
     @Bean

@@ -97,6 +97,10 @@ public class Metrics {
 
     /** Records every request by route template and status (rust: metrics::track, inside the error envelope). */
     public static final class Track extends OncePerRequestFilter {
+        private final java.util.function.Supplier<malkkeum.api.core.RouteTable> routes;
+
+        public Track(java.util.function.Supplier<malkkeum.api.core.RouteTable> routes) { this.routes = routes; }
+
         @Override
         protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
             long started = System.nanoTime();
@@ -105,8 +109,9 @@ public class Metrics {
                 chain.doFilter(req, res);
                 status = res.getStatus();
             } finally {
-                // shortcut: a 405 has no matched pattern in Spring and is labelled unmatched (axum labels it with the route).
                 Object pattern = req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+                // A 405 matched no handler in Spring, but axum's router matched the path: label it with that route.
+                if (pattern == null && status == HttpServletResponse.SC_METHOD_NOT_ALLOWED) pattern = routes.get().route(req.getRequestURI());
                 record(methodLabel(req.getMethod()), pattern == null ? UNMATCHED : pattern.toString(), status, (System.nanoTime() - started) / NANOS_PER_SEC);
             }
         }

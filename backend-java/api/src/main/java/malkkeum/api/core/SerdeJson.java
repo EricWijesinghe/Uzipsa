@@ -3,10 +3,14 @@ package malkkeum.api.core;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -22,27 +26,141 @@ public final class SerdeJson {
 
     private SerdeJson() {}
 
-    /** Parses JSON text; numbers become Long, BigInteger (u64 range) or Double, as serde_json::Value does. */
+    /**
+     * Parses JSON text; numbers become Long, BigInteger (u64 range) or Double, as serde_json::Value does. Floats are read
+     * the way serde_json reads them without its float_roundtrip feature ({@link #serdeFloat}), which is not always the
+     * nearest double: Rust's sign_json re-reads every JSON response this way, so a value can move by one ulp.
+     */
     public static Object parse(String text) {
-        try {
-            return normalise(MAPPER.readValue(text, Object.class));
+        try (JsonParser p = MAPPER.createParser(text)) {
+            JsonToken t = p.nextToken();
+            if (t == null) throw new IllegalArgumentException("end of input while parsing a value");
+            Object v = read(p, t);
+            if (p.nextToken() != null) throw new IllegalArgumentException("trailing characters");
+            return v;
         } catch (JacksonException ex) {
             throw new IllegalArgumentException(ex.getOriginalMessage(), ex);
         }
     }
 
-    private static Object normalise(Object v) {
-        if (v instanceof Map<?, ?> m) {
-            Map<String, Object> out = new TreeMap<>();
-            m.forEach((k, x) -> out.put((String) k, normalise(x)));
-            return out;
+    private static Object read(JsonParser p, JsonToken t) {
+        switch (t) {
+            case START_OBJECT -> {
+                Map<String, Object> out = new TreeMap<>();
+                for (JsonToken k = p.nextToken(); k != JsonToken.END_OBJECT; k = p.nextToken()) {
+                    String name = p.currentName();
+                    out.put(name, read(p, p.nextToken())); // a repeated key keeps the last value, as serde_json's Value does
+                }
+                return out;
+            }
+            case START_ARRAY -> {
+                List<Object> out = new ArrayList<>();
+                for (JsonToken e = p.nextToken(); e != JsonToken.END_ARRAY; e = p.nextToken()) out.add(read(p, e));
+                return Collections.unmodifiableList(out);
+            }
+            case VALUE_STRING -> { return p.getString(); }
+            case VALUE_NUMBER_INT -> {
+                if (p.getNumberType() != JsonParser.NumberType.BIG_INTEGER) return p.getLongValue();
+                BigInteger b = p.getBigIntegerValue();
+                return b.signum() >= 0 && b.compareTo(U64_MAX) <= 0 ? b : serdeFloat(p.getString());
+            }
+            case VALUE_NUMBER_FLOAT -> { return serdeFloat(p.getString()); }
+            case VALUE_TRUE -> { return Boolean.TRUE; }
+            case VALUE_FALSE -> { return Boolean.FALSE; }
+            case VALUE_NULL -> { return null; }
+            default -> throw new IllegalArgumentException("unexpected token " + t);
         }
-        if (v instanceof List<?> l) return l.stream().map(SerdeJson::normalise).toList();
-        if (v instanceof Integer i) return i.longValue();
-        if (v instanceof BigInteger b) return b.signum() >= 0 && b.compareTo(U64_MAX) <= 0 ? b : b.doubleValue();
-        if (v instanceof BigDecimal d) return d.doubleValue();
-        if (v instanceof Float f) return f.doubleValue();
-        return v;
+    }
+
+    /** serde_json's f64 POW10 table: 1e0 ..= 1e308, each the nearest double. */
+    private static final double[] POW10 = java.util.stream.IntStream.rangeClosed(0, 308).mapToDouble(i -> Double.parseDouble("1e" + i)).toArray();
+    private static final long U64_MAX_DIV_10 = Long.divideUnsigned(-1L, 10);
+    private static final long U64_MAX_MOD_10 = Long.remainderUnsigned(-1L, 10);
+
+    /**
+     * serde_json 1.0.154 de.rs without float_roundtrip: digits accumulate in a u64 while they fit (integer digits past
+     * that raise the exponent, fraction digits past that are dropped), then {@code significand as f64} is multiplied or
+     * divided by one POW10 entry (f64_from_parts). An exponent past i32 is 0 for a zero significand or a negative
+     * exponent; anything that would be infinite is an error (serde: number out of range), as is malformed text.
+     */
+    static double serdeFloat(String s) {
+        int i = 0;
+        int n = s.length();
+        boolean negative = i < n && s.charAt(i) == '-';
+        if (negative) i++;
+        long sig = 0;
+        int exp = 0;
+        if (i >= n || !digit(s.charAt(i))) throw new IllegalArgumentException("invalid number");
+        if (s.charAt(i) == '0') {
+            i++;
+        } else {
+            for (; i < n && digit(s.charAt(i)); i++) {
+                int d = s.charAt(i) - '0';
+                if (overflows(sig, d)) { // parse_long_integer: every further integer digit raises the exponent
+                    for (; i < n && digit(s.charAt(i)); i++) exp++;
+                    break;
+                }
+                sig = sig * 10 + d;
+            }
+        }
+        if (i < n && s.charAt(i) == '.') {
+            i++;
+            int start = i;
+            for (; i < n && digit(s.charAt(i)); i++) {
+                int d = s.charAt(i) - '0';
+                if (overflows(sig, d)) { // parse_decimal_overflow: the rest of the fraction is ignored
+                    while (i < n && digit(s.charAt(i))) i++;
+                    break;
+                }
+                sig = sig * 10 + d;
+                exp--;
+            }
+            if (i == start) throw new IllegalArgumentException("invalid number");
+        }
+        if (i < n && (s.charAt(i) == 'e' || s.charAt(i) == 'E')) {
+            i++;
+            boolean positiveExp = true;
+            if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) positiveExp = s.charAt(i++) == '+';
+            if (i >= n || !digit(s.charAt(i))) throw new IllegalArgumentException("invalid number");
+            int e = 0;
+            for (; i < n && digit(s.charAt(i)); i++) {
+                int d = s.charAt(i) - '0';
+                if (e > Integer.MAX_VALUE / 10 || (e == Integer.MAX_VALUE / 10 && d > Integer.MAX_VALUE % 10)) { // parse_exponent_overflow
+                    if (sig != 0 && positiveExp) throw new IllegalArgumentException("number out of range");
+                    return negative ? -0.0 : 0.0;
+                }
+                e = e * 10 + d;
+            }
+            long sum = positiveExp ? (long) exp + e : (long) exp - e; // saturating i32 add / sub
+            exp = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, sum));
+        }
+        if (i != n) throw new IllegalArgumentException("invalid number");
+        double f = sig >= 0 ? (double) sig : ((double) ((sig >>> 1) | (sig & 1))) * 2.0; // u64 as f64, nearest even
+        while (true) {
+            int a = Math.abs(exp); // i32::wrapping_abs: MIN_VALUE stays negative and is no table index
+            if (a >= 0 && a < POW10.length) {
+                if (exp >= 0) {
+                    f *= POW10[a];
+                    if (Double.isInfinite(f)) throw new IllegalArgumentException("number out of range");
+                } else {
+                    f /= POW10[a];
+                }
+                break;
+            }
+            if (f == 0.0) break;
+            if (exp >= 0) throw new IllegalArgumentException("number out of range");
+            f /= 1e308;
+            exp += 308;
+        }
+        return negative ? -f : f;
+    }
+
+    private static boolean digit(char c) { return c >= '0' && c <= '9'; }
+
+    /** serde's overflow!(sig * 10 + d, u64::MAX). */
+    private static boolean overflows(long sig, int d) {
+        int c = Long.compareUnsigned(sig, U64_MAX_DIV_10);
+        return c > 0 || (c == 0 && d > U64_MAX_MOD_10);
     }
 
     public static String write(Object v) {

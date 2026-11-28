@@ -111,4 +111,36 @@ class BodyTest {
             assertEquals(422, input(base + v + "}"), v);
         }
     }
+
+    private static int sequence(String body) {
+        MockHttpServletRequest req = new MockHttpServletRequest("PUT", "/x");
+        req.addHeader("content-type", "application/json");
+        req.setContent(body.getBytes(StandardCharsets.UTF_8));
+        try {
+            Body.sequence(req);
+            return 200;
+        } catch (ResponseStatusException e) {
+            return e.getStatusCode().value();
+        }
+    }
+
+    /**
+     * A Json<Vec<..>> body (PUT /v1/admin/slot-capacity, the welcome pack) follows serde's deserialize_seq: an object is
+     * invalid type at once (422, even when it is cut short), a scalar is read first and then refused, anything else is a
+     * syntax error. Rust answered 422 for the body `{` where the generic read said 400 (differential replay).
+     */
+    @Test
+    void aSequenceBodyRefusesOtherTypesAsSerdeDoes() {
+        assertEquals(422, sequence("{"));
+        assertEquals(422, sequence("{\"a\":1}"));
+        assertEquals(422, sequence("\"x\""));
+        assertEquals(422, sequence("12"));
+        assertEquals(422, sequence("null"));
+        assertEquals(400, sequence("\"x"));
+        assertEquals(400, sequence("nul"));
+        assertEquals(400, sequence("x"));
+        assertEquals(400, sequence(""));
+        assertEquals(400, sequence("["));
+        assertEquals(200, sequence("[[9, 3]]"));
+    }
 }

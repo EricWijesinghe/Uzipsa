@@ -73,6 +73,9 @@ tasks.test {
     systemProperty("migrations.source", migrationsDir.absolutePath)
     systemProperty("openapi.source", openapiSpec.absolutePath)
     systemProperty("cargo.toml", cargoToml.absolutePath)
+    // The route table test reads the Rust router source itself.
+    systemProperty("rust.backend", rustBackend.absolutePath)
+    inputs.dir(rustBackend.resolve("crates/api/src")).withPropertyName("rustApiSrc").optional()
     environment("TEST_DATABASE_URL", System.getenv("TEST_DATABASE_URL") ?: "")
 }
 
