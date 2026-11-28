@@ -47,6 +47,7 @@ const SERVICES = [
 ];
 
 function server(opts: { isNew?: boolean; name?: string | null; groups?: 'down' | 'error' } = {}) {
+  let named = false; // the server issues the welcome pack when the first name is saved
   return (call: FakeCall) => {
     switch (`${call.method} ${call.path}`) {
       case 'GET /v1/services':
@@ -64,7 +65,12 @@ function server(opts: { isNew?: boolean; name?: string | null; groups?: 'down' |
       case 'GET /v1/me':
         return { body: { name: opts.name ?? null } };
       case 'PATCH /v1/me':
+        named = true;
         return { body: {} };
+      case 'GET /v1/me/coupons':
+        return {
+          body: named ? [{ id: 'w1', name: 'welcome_any', amount: 15_000, expires_at: '2099-01-01T00:00:00Z' }] : [],
+        };
       default:
         return undefined;
     }
@@ -156,6 +162,8 @@ describe('sign-in for a new account', () => {
     await fireEvent.press(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.path === '/v1/me')).toBe(true));
     expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ name: '김우집' });
+    // The welcome pack issued with the name shows at once, not 0장 until the next start.
+    expect(await screen.findByText('1장')).toBeTruthy();
   });
 
   it('더보기 does not ask a member who has a name, and signs out', async () => {

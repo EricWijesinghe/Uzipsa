@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Text } from 'react-native';
@@ -169,14 +170,30 @@ describe('native services', () => {
     fcm.token = 'fcm-1';
   });
 
-  /** The root layout's place for the services, over a fake server; `signedIn` stores a session first. */
-  async function mount(signedIn: boolean) {
-    const { api, calls } = fakeApi(() => ({ body: {} }));
+  /**
+   * The root layout's place for the services, over a fake server; `signedIn` stores a session first, `overseas` is the
+   * member's optional overseas transfer consent (FCM).
+   */
+  async function mount(signedIn: boolean, overseas = true) {
+    const { api, calls } = fakeApi((c) =>
+      c.path === '/v1/me/consents'
+        ? {
+            body: {
+              items: [{ kind: 'overseas_transfer', granted: overseas }],
+              version: 'v',
+              reconsent_required: false,
+            },
+          }
+        : { body: {} },
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     if (signedIn) await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'customer', subject: 's' });
     const Layout = () => (
       <ApiProvider api={api}>
-        <Stack screenOptions={{ headerShown: false }} />
-        <NativeServices />
+        <QueryClientProvider client={queryClient}>
+          <Stack screenOptions={{ headerShown: false }} />
+          <NativeServices />
+        </QueryClientProvider>
       </ApiProvider>
     );
     const view = await renderRouter(
@@ -196,6 +213,19 @@ describe('native services', () => {
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/me/push-token')).toHaveLength(1));
     await act(async () => fcm.refresh?.('fcm-2'));
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/me/push-token')[1]?.body).toMatchObject({ token: 'fcm-2' }));
+  });
+
+  it('without the overseas transfer consent: no permission prompt and no token (the server would send none)', async () => {
+    const asked = jest.spyOn(
+      jest.requireMock<{ requestPermission: () => Promise<number> }>('@react-native-firebase/messaging'),
+      'requestPermission',
+    );
+    const { calls } = await mount(true, false);
+    await waitFor(() => expect(callsTo(calls, 'GET', '/v1/me/consents')).toHaveLength(1));
+    await act(async () => undefined);
+    expect(asked).not.toHaveBeenCalled();
+    expect(callsTo(calls, 'POST', '/v1/me/push-token')).toHaveLength(0);
+    asked.mockRestore();
   });
 
   it('signed out: no token is sent', async () => {

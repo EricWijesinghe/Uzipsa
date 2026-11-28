@@ -266,7 +266,7 @@ describe('account', () => {
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(callsTo(calls, 'PUT', '/v1/me/consents')).toHaveLength(1));
     expect(callsTo(calls, 'PUT', '/v1/me/consents')[0]?.body).toEqual({
-      items: [
+      consents: [
         { kind: 'terms', granted: true, version: '2026-11-17' },
         { kind: 'privacy', granted: true, version: '2026-11-17' },
         { kind: 'overseas_transfer', granted: false, version: '2026-11-17' },

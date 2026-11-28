@@ -40,6 +40,7 @@ export default function Account() {
     run(async () => {
       await updateMe(api, { name: (name ?? '').trim() });
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.coupons }); // the first name brings the welcome pack
       setName(null);
     });
   const remove = () =>
