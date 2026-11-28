@@ -314,6 +314,11 @@ describe('app config (update path)', () => {
     expect(allowsCleartext({ ...store, EXPO_PUBLIC_API_BASE: 'http://api.test' })).toBe(false);
   });
 
+  it('app name translations are per platform (flat keys break the Android release lint)', () => {
+    for (const locale of Object.values(buildConfig({}).locales ?? {}))
+      expect(Object.keys(locale as object).sort()).toEqual(['android', 'ios']);
+  });
+
   it('B2: FCM default channel is the 1.6.x id', () => {
     expect(firebaseJson['react-native'].messaging_android_notification_channel_id).toBe('malkkeum_default');
   });
