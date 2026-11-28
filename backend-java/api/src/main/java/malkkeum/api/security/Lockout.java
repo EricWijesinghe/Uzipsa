@@ -3,6 +3,7 @@ package malkkeum.api.security;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import java.util.function.Predicate;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.RustStr;
@@ -66,11 +67,26 @@ public final class Lockout {
     public void delay(List<Key> keys) {
         Optional<Duration> d = remaining(keys, k -> !k.refuse());
         if (d.isEmpty()) return;
+        hold(d.get().compareTo(MAX_DELAY) < 0 ? d.get() : MAX_DELAY);
+    }
+
+    /** Requests sleeping in {@link #delay} at once. Each holds a request thread (tokio's sleep holds none). */
+    static final int MAX_DELAYED = 16;
+    private static final Semaphore DELAYED = new Semaphore(MAX_DELAYED);
+
+    /**
+     * Sleeps {@code d} on this request thread. Past MAX_DELAYED sleepers the request is refused (429) at once: login
+     * attempts on a locked staff email must not pin the whole Tomcat pool, and refusing is stricter than the delay.
+     */
+    static void hold(Duration d) {
+        if (!DELAYED.tryAcquire()) throw ApiError.rateLimited();
         try {
-            Thread.sleep(d.get().compareTo(MAX_DELAY) < 0 ? d.get() : MAX_DELAY);
+            Thread.sleep(d);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw ApiError.internal("interrupted during lockout delay", e);
+        } finally {
+            DELAYED.release();
         }
     }
 

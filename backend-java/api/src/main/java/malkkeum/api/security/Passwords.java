@@ -47,6 +47,9 @@ public final class Passwords {
     private static final Map<String, Integer> TYPES = Map.of(
             "argon2d", Argon2Parameters.ARGON2_d, "argon2i", Argon2Parameters.ARGON2_i, "argon2id", Argon2Parameters.ARGON2_id);
     private static final Semaphore LIMIT = new Semaphore(CONCURRENCY);
+    /** Password checks running or waiting for {@link #LIMIT} at once; each holds one of the 100 request threads. */
+    static final int MAX_PENDING = 16;
+    private static final Semaphore PENDING = new Semaphore(MAX_PENDING);
     private static volatile Set<String> breached;
 
     private Passwords() {}
@@ -60,32 +63,32 @@ public final class Passwords {
     }
 
     /** Argon2 is slow and memory-hungry: at most four run at once so a login burst cannot stall other requests. */
-    public static boolean verifyPasswordBlocking(String password, String hash) {
-        try {
-            LIMIT.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw ApiError.internal("interrupted waiting for a password check", e);
-        }
-        try {
-            return verifyPassword(password, hash);
-        } finally {
-            LIMIT.release();
-        }
-    }
+    public static boolean verifyPasswordBlocking(String password, String hash) { return capped(() -> verifyPassword(password, hash)); }
 
     /** hashPassword under the same cap as verifyPasswordBlocking. */
-    public static String hashPasswordBlocking(String password) {
+    public static String hashPasswordBlocking(String password) { return capped(() -> hashPassword(password)); }
+
+    /**
+     * Runs {@code work} under the Argon2 cap. A waiting caller holds a request thread (a tokio task waits for free in
+     * Rust), so past {@link #MAX_PENDING} running or queued checks a sign-in flood is refused (429) instead of filling
+     * the Tomcat pool and stalling every route.
+     */
+    static <T> T capped(java.util.function.Supplier<T> work) {
+        if (!PENDING.tryAcquire()) throw ApiError.rateLimited();
         try {
-            LIMIT.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw ApiError.internal("interrupted waiting for a password hash", e);
-        }
-        try {
-            return hashPassword(password);
+            try {
+                LIMIT.acquire();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw ApiError.internal("interrupted waiting for a password check", e);
+            }
+            try {
+                return work.get();
+            } finally {
+                LIMIT.release();
+            }
         } finally {
-            LIMIT.release();
+            PENDING.release();
         }
     }
 
