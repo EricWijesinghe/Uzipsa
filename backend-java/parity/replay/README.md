@@ -43,6 +43,8 @@ None shows up in the replay (the `explained` list is empty). These differ by des
 | A saved PortOne integration section | applied | never applied, `uses_portone` reads not used | Uzipsa has no PortOne; differs only on an install that has PortOne keys |
 | `Connection: close` on 400, 408, 411, 413, 414, 500, 501, 503 | connection kept | Tomcat closes it | Not configurable in Tomcat; Caddy sits in front, clients keep their own connection (`Target.knownConnectionClose`) |
 | Request heads between 64 KiB and ~0.5 MB | accepted | 400 envelope | Tomcat allocates the head buffer per processor; the 512 MB budget gets 64 KiB |
+| A live socket reaching the 15 min token lifetime | empty close frame (clients read 1005) | close frame with 1000 | Tomcat cannot send an empty close frame and writes 1005 into the frame, which clients fail as a protocol error; both clients just reconnect (`docs/soak-and-performance.md`) |
+| More than 100 requests in progress at once | each runs at once | the rest wait as queued connections | A request in progress holds ~130 KiB of the 208 MiB heap; unbounded, a database outage under load exhausted the heap (`docs/soak-and-performance.md`) |
 
 Values the replay normalises because both servers draw them at random or read them from their own process (not
 differences): referral codes, socket tickets, MKK1 bundles and passphrases, `/metrics` values, the pool, disk and

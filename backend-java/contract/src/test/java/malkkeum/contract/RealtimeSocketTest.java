@@ -124,6 +124,21 @@ class RealtimeSocketTest extends ChatSuite {
         }
     }
 
+    @Test
+    void longInboundMessagesAreIgnoredAndTheSocketStaysOpen() {
+        String[] c = Common.login(app, "010-7000-0041", "customer");
+        Ws mine = Ws.openAs(app, c[0]);
+        try {
+            // Far past the server's inbound message buffer (application.properties): read in parts and dropped.
+            mine.sendJunk(100_000);
+            String thread = call(app, "POST", "/v1/chat/threads", c[0], Map.of("topic", "긴 메시지")).str("id");
+            assertEquals(200, call(app, "POST", "/v1/chat/threads/" + thread + "/messages", c[0], Map.of("kind", "text", "text", "after")).status());
+            assertNotNull(mine.next("chat.message"), "the socket still hears its owner's events");
+        } finally {
+            mine.close();
+        }
+    }
+
     private static java.util.Set<String> keys(JsonNode n) {
         java.util.Set<String> out = new java.util.HashSet<>();
         n.propertyNames().forEach(out::add);

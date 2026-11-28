@@ -29,8 +29,13 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Dahae-install org.opencontainers.image.version=$APP_VERSION
 USER app
 # 00-plan.md §9.1 starting budget for the unchanged 512 MB mem_limit; -XX:-UsePerfData because the root FS is read-only.
+# ParallelGC, not §9.1's SerialGC: same RSS in the soak, but its full GCs stay under 100 ms (SerialGC's took 100-150 ms
+# at ~100 MiB live with 1,000 sockets); on one CPU it runs one GC thread, like SerialGC.
+# -Xms = -Xmx: the heap is fully used within minutes anyway, and growing it caused promotion-failure full GCs at startup.
+# SweeperThreshold 50 (JDK default 15, % of the code cache): compiled code is unloaded only in a full GC, and with the
+# default every 7 MiB of new JIT code forced one. docs/soak-and-performance.md.
 ENV BIND_ADDR=0.0.0.0:8080 UPLOAD_DIR=/data/uploads MALLOC_ARENA_MAX=2 \
-    JVM_OPTS="-XX:+UseSerialGC -Xms128m -Xmx208m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:-UsePerfData -Duser.timezone=UTC"
+    JVM_OPTS="-XX:+UseParallelGC -Xms208m -Xmx208m -XX:SweeperThreshold=50 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:-UsePerfData -Duser.timezone=UTC"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --retries=10 --start-period=20s CMD ["api", "--ready"]
 CMD ["api"]

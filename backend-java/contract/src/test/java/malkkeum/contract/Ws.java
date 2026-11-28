@@ -127,6 +127,12 @@ final class Ws implements WebSocket.Listener {
     /** The close frame the server sent within {@code wait}. */
     Closed closed(Duration wait) { return closed.orTimeout(wait.toMillis(), TimeUnit.MILLISECONDS).join(); }
 
+    /** Sends one text and one binary message of {@code size} bytes each (the server ignores what clients send). */
+    void sendJunk(int size) {
+        socket.sendText("x".repeat(size), true).orTimeout(WAIT.toSeconds(), TimeUnit.SECONDS).join();
+        socket.sendBinary(java.nio.ByteBuffer.allocate(size), true).orTimeout(WAIT.toSeconds(), TimeUnit.SECONDS).join();
+    }
+
     void close() {
         if (!socket.isOutputClosed()) socket.sendClose(WebSocket.NORMAL_CLOSURE, "");
         socket.abort();
