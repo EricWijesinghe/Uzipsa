@@ -1,11 +1,12 @@
-name: port-ci
+name: java-expo
 
-# Java server (backend-java/) and Expo apps (apps-expo/) of the port branch. The Rust reference tree for the Java
-# build, the parity runs and the Docker images is Uzipsa master, checked out next to this one as master-src.
+# Java server (backend-java/) and Expo apps (apps-expo/). The Rust reference tree for the Java build and the parity
+# runs is backend/ of this repo: on master it is used in place; on other refs master is checked out as master-src.
 # GitHub-hosted runners only; no secrets are used: every key below is a fixed CI-only value.
 on:
   push:
-    branches: [port]
+    branches: [master, port]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -31,11 +32,12 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     env:
-      RUST_TREE: ${{ github.workspace }}/master-src/backend
+      RUST_TREE: "${{ github.workspace }}/${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref != 'refs/heads/master'
         with: { ref: master, path: master-src, persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21", cache: gradle }
@@ -59,7 +61,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Rust reference (master-src/backend) and the Java jar share one scratch database for the contract suite
+  # Rust reference (backend/ or master-src/backend) and the Java jar share one scratch database for the contract suite
   # (ParityTest diffs them), then the differential replay builds its own databases and runs headless.
   parity:
     needs: java
@@ -73,8 +75,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     env:
-      RUST_TREE: ${{ github.workspace }}/master-src/backend
-      RUST_BIN: ${{ github.workspace }}/master-src/backend/target/release/api
+      RUST_TREE: "${{ github.workspace }}/${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}"
+      RUST_BIN: "${{ github.workspace }}/${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}/target/release/api"
       JAVA_JAR: ${{ github.workspace }}/backend-java/api/build/libs/api.jar
       PG: postgres://postgres:localdev@127.0.0.1:5432
       # Same values for both servers (ParityTest needs them equal); fixed CI-only keys.
@@ -96,16 +98,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref != 'refs/heads/master'
         with: { ref: master, path: master-src, persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Rust toolchain from backend/rust-toolchain.toml
-        working-directory: master-src/backend
+        working-directory: "${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}"
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { workspaces: master-src/backend }
+        with: { workspaces: "${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}" }
       - name: Build the Rust reference server
-        working-directory: master-src/backend
+        working-directory: "${{ github.ref == 'refs/heads/master' && 'backend' || 'master-src/backend' }}"
         run: cargo build --locked --release -p api
       - name: Build the Java jar against the same Rust tree
         working-directory: backend-java
