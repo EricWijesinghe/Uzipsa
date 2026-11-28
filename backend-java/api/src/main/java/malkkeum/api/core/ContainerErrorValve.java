@@ -32,12 +32,32 @@ public final class ContainerErrorValve extends ErrorReportValve {
         try {
             super.invoke(request, response);
         } finally {
-            if (response.getStatus() >= 400) {
-                AtomicBoolean read = new AtomicBoolean(true);
-                request.getCoyoteRequest().action(ActionCode.REQUEST_BODY_FULLY_READ, read);
-                if (!read.get()) request.getCoyoteRequest().action(ActionCode.DISABLE_SWALLOW_INPUT, null);
+            if (response.getStatus() >= 400 && !bodyRead(request)) {
+                request.getCoyoteRequest().action(ActionCode.DISABLE_SWALLOW_INPUT, null);
             }
         }
+    }
+
+    /**
+     * True when the request body is read to its end. A short body that has already arrived (a 405 to POST /health with
+     * {@code {}}) is read here without waiting, so the connection stays usable as on Rust: closing it after such an answer
+     * made a pooled client's next request on it fail with no bytes. Only a body still on its way is left unread.
+     */
+    private static boolean bodyRead(Request request) {
+        AtomicBoolean read = new AtomicBoolean(true);
+        request.getCoyoteRequest().action(ActionCode.REQUEST_BODY_FULLY_READ, read);
+        if (read.get()) return true;
+        long remaining = request.getContentLengthLong() - request.getCoyoteRequest().getBytesRead();
+        if (remaining <= 0) return false; // chunked or unknown length: not drained
+        try {
+            var in = request.getInputStream();
+            if (in.available() < remaining) return false;
+            in.skipNBytes(remaining);
+        } catch (IOException | IllegalStateException e) {
+            return false; // the app took the reader, or the client went away
+        }
+        request.getCoyoteRequest().action(ActionCode.REQUEST_BODY_FULLY_READ, read);
+        return read.get();
     }
 
     @Override
