@@ -1,8 +1,8 @@
 # Installer end-to-end test with the Java image (DoD 12.5)
 
 00-plan.md §12 item 5: `deploy/e2e-install.sh` passes with the Java image. Run 2026-11-29 with the Java API image of
-this tree (`port` a87b4edf, with the startup fix in it) and the `deploy/`, `scripts/` and web image of Uzipsa master
-4ba2813f.
+`port` 034a631b plus the startup fix of a87b4edf, and the `deploy/`, `scripts/` and web image of Uzipsa master 4ba2813f.
+The image does not have fc0e2821, 0441c0c6 and a3ea180b, which landed on `port` while this job ran.
 
 ## Result
 
