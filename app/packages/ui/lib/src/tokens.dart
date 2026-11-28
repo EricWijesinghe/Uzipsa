@@ -79,7 +79,7 @@ class BrandConfig {
   final String? logoUrl;
 
   static const placeholder = BrandConfig(
-    name: '다해',
+    name: '우리집사',
     primary: Color(0xFF187A8F),
     primaryDeep: Color(0xFF12606F),
     fresh: Color(0xFF1E9EBA),

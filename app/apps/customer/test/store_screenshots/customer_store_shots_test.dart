@@ -228,7 +228,7 @@ FakeApi _richApi() {
         id: 'm2',
         sender: 'staff',
         kind: 'text',
-        body: {'text': '안녕하세요, 말끔 매니저 김도윤입니다. 내일 오전 10시에 방문 예정이에요.'},
+        body: {'text': '안녕하세요, 우리집사 매니저 김도윤입니다. 내일 오전 10시에 방문 예정이에요.'},
       ),
       chatMessageJson(
         id: 'm3',

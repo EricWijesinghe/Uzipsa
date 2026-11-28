@@ -172,7 +172,7 @@ List<Json> payMethods() => [
 
 /// A business profile filled in the way an owner would.
 Json sampleBusiness({String color = '#1E6FD9'}) => {
-  'name': '말끔 청소',
+  'name': '우리집사 청소',
   'support_phone': '1588-0000',
   'support_email': 'help@example.co.kr',
   'support_hours': '평일 09:00~18:00',

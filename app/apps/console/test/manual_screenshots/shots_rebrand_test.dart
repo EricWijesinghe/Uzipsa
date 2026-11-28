@@ -37,7 +37,7 @@ const _dialogView = ShotDevice('dialog', 1600, 1300, 2);
 Json _named() => {
   ...sampleBusiness(),
   'name_en': 'Malkkeum Cleaning',
-  'short_name': '말끔',
+  'short_name': '우리집사',
   'tagline': '집안일, 말끔하게 해드려요',
   'tagline_en': 'Home cleaning, done right',
 };
@@ -205,9 +205,9 @@ final _shots = <ManualShot>[
     act: (tester, t) async {
       final files = await tester.runAsync(
         () async => deriveBrandAssets(
-          logo: await decodeLogo(await letterMark('말끔 청소', _color)),
+          logo: await decodeLogo(await letterMark('우리집사 청소', _color)),
           color: _color,
-          name: '말끔 청소',
+          name: '우리집사 청소',
           tagline: '집안일, 말끔하게 해드려요',
         ),
       );
