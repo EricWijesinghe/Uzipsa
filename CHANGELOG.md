@@ -8,6 +8,23 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-11-29
+
+3.0.0 runs the same Uzipsa server on Java 21 instead of Rust. The API, the database, the image name
+(`ghcr.io/ericwijesinghe/uzipsa/malkkeum-api`), the signer, the installer and every `dahae` command stay the same, so
+a server on 2.0.0 receives 3.0.0 as an ordinary update.
+
+### Added
+- The Java 21 server (`backend-java/`) replaces the Rust server in the API image. The parity suite sends the same 316 operations to both servers and finds 0 differences. It reads and writes the same database with the same migrations, keeps console and app sessions signed in across the switch, and keeps the same `api` subcommands, health checks, backups and host jobs.
+- The API image keeps the 512 MB memory cap of the 2.0.0 stack (2-hour soak with 1,000 connections: no restart, at most 432 MiB in use).
+- `deploy/api-impl` (one line, `java` or `rust`) picks the server the release builds into the API image; the Rust server stays buildable from `backend/`. Release images are built for linux/amd64 and linux/arm64 and signed exactly as before.
+- The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
+
+### Upgrade notes
+- How a server gets 3.0.0: the normal update (automatic, or "지금 업데이트" in Console › 서버). It backs up first, verifies the signed image and waits for health; if the Java server does not answer, the 2.0.0 server comes back by itself (exit 3).
+- Rolling back to 2.0.0 is allowed: "이전 버전으로 되돌리기" or `dahae update v2.0.0`. The database schema is the same, so nothing is converted either way. Rule D7 is unchanged: no rollback to Dahae (below 2.0.0) once Version 1 bookings exist.
+- No new migrations in this release.
+
 ## [2.0.0] - 2026-11-29
 
 2.0.0 is the first release of the Uzipsa (우리집사) stream: Version 1 consultation-first bookings, Toss Payments only,
