@@ -37,7 +37,7 @@ export const updateMe = (api: Api, patch: { name: string } | { email: string } |
 export const deleteMe = (api: Api) => call(api, 'DELETE', '/v1/me');
 export const getConsents = (api: Api) => call<Consents>(api, 'GET', '/v1/me/consents');
 export const putConsents = (api: Api, items: { kind: string; granted: boolean; version: string }[]) =>
-  call<Consents>(api, 'PUT', '/v1/me/consents', { body: { items } });
+  call<Consents>(api, 'PUT', '/v1/me/consents', { body: { consents: items } }); // the server's ConsentUpdate field
 export const exportMe = (api: Api) => call<Json>(api, 'GET', '/v1/me/export');
 export const getFeatures = (api: Api) => call<Json>(api, 'GET', '/v1/features');
 

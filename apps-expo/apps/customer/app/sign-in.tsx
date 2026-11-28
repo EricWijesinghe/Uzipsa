@@ -295,6 +295,7 @@ function ProfileStep({ onSaved }: { onSaved: () => void }) {
     try {
       await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: lang } }));
       void queryClient.invalidateQueries({ queryKey: ['me'] });
+      void queryClient.invalidateQueries({ queryKey: ['coupons'] }); // the server issues the welcome pack with the first name
       onSaved();
     } catch (e) {
       setFailure(error(e));

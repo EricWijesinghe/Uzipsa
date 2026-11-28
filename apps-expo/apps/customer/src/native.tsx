@@ -1,9 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useApi, useSession } from '@uzipsa/api';
+import { getConsents, useApi, useSession } from '@uzipsa/api';
 import { light, MIN_TOUCH, radii, space, Txt } from '@uzipsa/ui';
 
 import { fetchUpdate } from './ota';
@@ -13,7 +14,7 @@ export const BANNER_MS = 4000;
 
 /**
  * Phone services under the root layout: push (taps open their screen, a push while the app is open shows a banner,
- * the token follows sign-in) and the OTA check on return to the foreground.
+ * the token follows sign-in and the overseas transfer consent) and the OTA check on return to the foreground.
  */
 export function NativeServices() {
   const api = useApi();
@@ -39,7 +40,12 @@ export function NativeServices() {
     };
   }, []);
 
-  useEffect(() => (signedIn ? registerPush(api) : undefined), [api, signedIn]);
+  // FCM carries pushes abroad and the server sends none without the optional overseas transfer consent, so the OS
+  // permission is asked only once the member agreed (at signup or later in 동의 관리, which refreshes this query).
+  const consents = useQuery({ queryKey: ['consents'], enabled: signedIn, queryFn: () => getConsents(api) });
+  const pushAllowed =
+    signedIn && (consents.data?.items.some((i) => i.kind === 'overseas_transfer' && i.granted) ?? false);
+  useEffect(() => (pushAllowed ? registerPush(api) : undefined), [api, pushAllowed]);
 
   return banner ? <PushBanner message={banner} onDone={() => setBanner(null)} /> : null;
 }

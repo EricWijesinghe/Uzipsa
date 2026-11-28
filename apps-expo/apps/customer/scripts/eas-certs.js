@@ -1,7 +1,9 @@
-// EAS cloud build hook (eas-build-post-install, before prebuild): certs/ is not in git, so the install's public OTA
-// certificate arrives as the EAS file variable UPDATES_CERT_FILE and is copied to the relative path UPDATES_CERT that
-// app.config.ts hands to expo-updates. Without the file variable it does nothing; a store build then stops in
-// app.config.ts or in the expo-updates plugin with a clear message.
+// EAS cloud build hook (eas-build-pre-install: runs before npm install and before prebuild, where the expo-updates
+// plugin reads the certificate; post-install would run only after prebuild): certs/ is not in git, so the install's
+// public OTA certificate arrives as the EAS file variable UPDATES_CERT_FILE and is copied to the relative path
+// UPDATES_CERT that app.config.ts hands to expo-updates. Needs only node built-ins (node_modules is not there yet).
+// Without the file variable it does nothing; a store build then stops in app.config.ts or in the expo-updates plugin
+// with a clear message.
 const fs = require('node:fs');
 const path = require('node:path');
 
