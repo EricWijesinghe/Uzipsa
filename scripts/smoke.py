@@ -106,7 +106,8 @@ def main():
     # A fresh date per run so repeated runs never fill the same slots.
     # Weekday, not a fixed-date public holiday: quote estimates carry a peak surcharge on those (domain::peak).
     # shortcut: lunar holidays (Seollal, Chuseok) are not skipped; a run landing on one fails the estimate check.
-    visit = date.today() + timedelta(days=random.randint(5, 55))
+    # At most 50 + 2 (weekend) + 5 (quote_limit) = 57 days ahead, inside the 60-day window (domain::schedule::MAX_DAYS_AHEAD).
+    visit = date.today() + timedelta(days=random.randint(5, 50))
     while visit.weekday() >= 5 or (visit.month, visit.day) in {(1, 1), (3, 1), (5, 5), (6, 6), (8, 15), (10, 3), (10, 9), (12, 25)}:
         visit += timedelta(days=1)
     visit = visit.isoformat()
