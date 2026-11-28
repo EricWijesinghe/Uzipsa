@@ -27,6 +27,10 @@ a server on 2.0.0 receives 3.0.0 as an ordinary update.
 - `deploy/api-impl` (one line, `java` or `rust`) picks the server the release builds into the API image; the Rust server stays buildable from `backend/`. Release images are built for linux/amd64 and linux/arm64 and signed exactly as before.
 - The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
 
+### Fixed
+- `dahae heartbeat` waits until the restarted API answers again, as `dahae applinks` does.
+- `dahae domain` writes the pending-domain note readable for the API, so the new domain gets its certificate and the move goes through.
+
 ### Security
 - The Java server's embedded Tomcat is 11.0.29 (the Spring Boot 4.1.3 default 11.0.27 has two critical and several high advisories).
 
