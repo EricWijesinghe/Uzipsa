@@ -1336,3 +1336,46 @@ async fn a_no_show_job_goes_back_to_staff_while_consult_first_is_on(pool: PgPool
         .expect("row");
     assert_eq!(pro, Some(first), "the job stays with staff to move by hand");
 }
+
+/// Migrated from Dahae (`pre_v1`, visit already past): a priced request keeps its 48 hour deadline and an unpriced one is
+/// not closed. Neither is cancelled by the pass; once its own deadline passes the priced one is expired as before.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_pre_v1_request_with_a_past_visit_is_not_cancelled_by_the_pass(pool: PgPool) {
+    let e = env(pool).await;
+    let c = customer(&e.app, &e.pool, "010-7100-0040").await;
+    let priced = request_id(&e, &c, weekday_in(5)).await;
+    send_ok(&e, priced, 45_000, weekday_in(7), 9).await;
+    let unpriced = request_id(&e, &c, weekday_in(5)).await;
+    for id in [priced, unpriced] {
+        exec(
+            &e.pool,
+            "UPDATE bookings SET pre_v1 = TRUE, visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 1, start_hour = 9 WHERE id = $1",
+            id,
+        )
+        .await;
+    }
+    exec(&e.pool, "UPDATE bookings SET pay_due_at = now() + interval '48 hours' WHERE id = $1", priced).await;
+
+    assert_eq!(
+        consult::expire_payment_requests(&e.state).await.expect("expire"),
+        0,
+        "the deadline has not passed"
+    );
+    assert_eq!(
+        consult::close_stale_requests(&e.state).await.expect("close"),
+        0,
+        "pre-V1 requests are not closed"
+    );
+    assert_eq!(consult::pass(&e.state).await.expect("pass"), 0);
+    assert_eq!(booking(&e, &c, priced).await["status"], 0);
+    assert_eq!(booking(&e, &c, unpriced).await["status"], 0);
+
+    exec(&e.pool, "UPDATE bookings SET pay_due_at = now() - interval '1 minute' WHERE id = $1", priced).await;
+    assert_eq!(
+        consult::expire_payment_requests(&e.state).await.expect("expire"),
+        1,
+        "its own deadline still cancels it"
+    );
+    assert_eq!(booking(&e, &c, priced).await["status"], -1);
+    assert_eq!(booking(&e, &c, unpriced).await["status"], 0);
+}

@@ -24,7 +24,7 @@ use crate::{
     safety::take_entry,
     settings_registry,
     state::AppState,
-    util::{KST_TODAY, PAY_REQUEST_LAPSED, VISIT_START, best_effort, today_kst},
+    util::{KST_TODAY, VISIT_START, best_effort, today_kst},
 };
 use axum::{
     Json,
@@ -329,19 +329,26 @@ async fn cancel_each(s: &AppState, ids: Vec<Uuid>, why: &SystemCancel) -> usize 
     done
 }
 
-/// Unpaid payment requests past `pay_due_at` or their visit start: cancelled, coupon given back, seat freed.
+/// Lapsed for cancel: the deadline has passed, or (V1 rows only) the visit has started. A pre-V1 row whose visit has
+/// started is left to its deadline, which 9003 clears when that visit is already past.
+fn cancel_due() -> String {
+    format!("(COALESCE(pay_due_at <= now(), FALSE) OR (NOT pre_v1 AND {VISIT_START} <= now()))")
+}
+
+/// Unpaid payment requests past `pay_due_at` (or, on V1 rows, their visit start): cancelled, coupon given back, seat freed.
+/// Pre-V1 rows (`pre_v1`, migration 9003) are cancelled by their deadline only.
 pub async fn expire_payment_requests(s: &AppState) -> ApiResult<usize> {
     let hours = request_hours(s).await?;
-    // A price sent without a deadline (by an older release during a rollback) gets one now, as migration 9002 did,
-    // instead of staying payable and holding its seat forever.
+    // A V1 price sent without a deadline (by an older release during a rollback) gets one now, instead of staying
+    // payable and holding its seat forever. A pre-V1 request whose visit is past keeps no deadline (9003).
     sqlx::query(&format!(
         "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), {VISIT_START})
-          WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL"
+          WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL AND (NOT pre_v1 OR {VISIT_START} > now())"
     ))
     .bind(i32::try_from(hours).map_err(|_| ApiError::Internal("payment_request_hours out of range".into()))?)
     .execute(&s.db)
     .await?;
-    let lapsed = format!("final_price IS NOT NULL AND {PAY_REQUEST_LAPSED}");
+    let lapsed = format!("final_price IS NOT NULL AND {}", cancel_due());
     let ids: Vec<Uuid> = sqlx::query_scalar(&format!("SELECT id FROM bookings WHERE status = 0 AND {lapsed} ORDER BY pay_due_at LIMIT $1"))
         .bind(BATCH)
         .fetch_all(&s.db)
@@ -354,10 +361,10 @@ pub async fn expire_payment_requests(s: &AppState) -> ApiResult<usize> {
     Ok(cancel_each(s, ids, &why).await)
 }
 
-/// Requests staff never priced, once their wished date has passed (from the next KST day): closed.
+/// V1 requests staff never priced, once their wished date has passed (from the next KST day): closed.
 pub async fn close_stale_requests(s: &AppState) -> ApiResult<usize> {
     let ids: Vec<Uuid> = sqlx::query_scalar(&format!(
-        "SELECT id FROM bookings WHERE status = 0 AND final_price IS NULL AND visit_date < {KST_TODAY} ORDER BY visit_date LIMIT $1"
+        "SELECT id FROM bookings WHERE status = 0 AND final_price IS NULL AND NOT pre_v1 AND visit_date < {KST_TODAY} ORDER BY visit_date LIMIT $1"
     ))
     .bind(BATCH)
     .fetch_all(&s.db)
@@ -365,7 +372,7 @@ pub async fn close_stale_requests(s: &AppState) -> ApiResult<usize> {
     let why = SystemCancel {
         code: "request_expired",
         params: json!({}),
-        still: format!("final_price IS NULL AND visit_date < {KST_TODAY}"),
+        still: format!("final_price IS NULL AND NOT pre_v1 AND visit_date < {KST_TODAY}"),
     };
     Ok(cancel_each(s, ids, &why).await)
 }
