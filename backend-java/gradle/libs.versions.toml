@@ -3,6 +3,8 @@
 spring-boot = "4.1.3"
 postgresql = "42.7.15"
 bouncycastle = "1.87"
+# Above the Spring Boot BOM (11.0.27): 11.0.29 fixes CVE-2026-116561 and CVE-2026-118028 (critical) and the high ones the image scan reports.
+tomcat = "11.0.29"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
