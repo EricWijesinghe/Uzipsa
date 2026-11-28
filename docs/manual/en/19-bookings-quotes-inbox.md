@@ -1,6 +1,6 @@
 # 19. Dashboard, bookings, quotes, inbox
 
-**In this chapter:** what to check in the console every morning. How to find a booking, change its status, and cancel and refund it. How to send a move-in cleaning quote, answer chats in the inbox, and manage subscriptions.
+**In this chapter:** what to check in the console every morning. How to find a booking, change its status, and cancel and refund it. How to send a payment request for a consultation, answer chats in the inbox, and manage subscriptions.
 
 > **Before you start**
 > - A console account (admin or consultant)
@@ -17,7 +17,7 @@
 | Card | Meaning |
 |---|---|
 | **Today's jobs** | Bookings with a visit today (not counting cancelled ones) |
-| **Open quotes** | Quote requests **In consultation**. Requests that got a quote but whose deposit is not paid yet are counted too |
+| **Open quotes** | Requests **In consultation**, and requests with a payment request that is not paid yet |
 | **Unassigned** | Confirmed bookings with no team yet |
 | **Unread chats** | Conversations with messages staff have not read yet |
 | **30-day revenue** | Money received in the last 30 days, minus refunds |
@@ -41,7 +41,7 @@
 
 1. On **[Dashboard]**, check **Today's jobs**, **Open quotes**, **Unassigned** and **Unread chats**.
 2. If **Unassigned** is not 0, open those bookings in **[Bookings]**. Call a partner or agree a new time with the customer ([19.2](#192-find-and-handle-a-booking)).
-3. If **Open quotes** is not 0, send quotes in **[Quote desk]** ([19.3](#193-quote-desk-move-in-cleaning)).
+3. If **Open quotes** is not 0, open those requests in **[Quote desk]** and send payment requests from their chats in **[Inbox]** ([19.3](#193-quote-desk-and-payment-requests)).
 4. If **Unread chats** is not 0, reply in **[Inbox]** ([19.4](#194-inbox)). The customer's app is notified at once.
 
 > **Tip**
@@ -65,7 +65,8 @@ You should now see: the booking number, service name, visit date and a status ta
 
 | Status | Meaning |
 |---|---|
-| **In consultation** | A quoted service still being discussed. No deposit yet |
+| **In consultation** | A consultation request. Nothing is charged, and no price is set yet |
+| **Payment requested** | Staff have sent the price and visit date. The customer has not paid yet. The request expires at its payment deadline (19.3) |
 | **Confirmed** | Paid and confirmed. No team yet |
 | **Team assigned** | A partner (team) is set |
 | **Completed** | The job is done |
@@ -116,7 +117,7 @@ You should now see: the status goes back to **Confirmed**, and the team (or part
 > **[Mark confirmed]** removes the assignment. Use it only when the team must change.
 
 > **Tip**
-> A quote booking **In consultation** moves on only when the customer pays the deposit. Staff cannot change its status for them.
+> A booking **In consultation** or **Payment requested** moves on only when the customer pays. Staff cannot change its status for them.
 
 ### Cancel and refund
 
@@ -142,38 +143,37 @@ You should now see: **Done**, and the status is **Cancelled**. In the **Payments
 > - The partner's settlement for this booking goes **On hold** ([chapter 21](21-payments-settlement-finance.md)). If that settlement is already being sent, **This booking's payout is already with the bank, so it can't be cancelled.** appears and nothing is cancelled.
 > - Cancels and refunds are recorded in the [Activity log](23-rules-notify-privacy.md).
 
-## 19.3 Quote desk (move-in cleaning)
+## 19.3 Quote desk and payment requests
 
-Quoted services such as move-in cleaning go like this:
+Every service starts as a **consultation request** (the default, set under **[Operating rules]**, "Every service starts as a consultation"). Nothing is charged at that point:
 
-1. The customer answers questions in the app and asks for a quote. The app shows an **Estimate**.
-2. Partners send their quotes from the partner app.
-3. You (or a consultant) set the final price in **[Quote desk]** and send it.
-4. The customer pays the deposit, a share of the final price (10% in a new installation, [18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
-5. If you picked a partner quote when sending, that partner is assigned automatically when the deposit arrives. If you did not, the booking stays **Confirmed**.
-6. After the job, the customer pays the balance.
+1. The customer sends a booking request. The booking is **In consultation**. The customer app shows an estimate, and the final price is set in chat.
+2. The **[Quote desk]** lists the requests in consultation. Open one to see the customer's answers, the estimate and any partner quotes. Partner quotes come from the partner app.
+3. Set the price and visit date in the request's chat in **[Inbox]**, and send them as a **payment request**.
+4. The customer pays the agreed price in one payment. A coupon can still be chosen at payment.
+5. Once the customer pays, the booking is **Confirmed**. If you picked a partner quote, that partner is attached at this point.
+6. After the job, the booking is marked **Completed** (chapter 19.2 and the partner app).
 
-### Send a quote
+> **Note** With consultation-first off (**[Operating rules]**), move-in and move-out cleaning works as before: the customer pays a deposit of 10% of the quote first, and the balance after the job ([18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
 
-1. In the left menu, click **[Quote desk]**. The red number next to it is the number of waiting requests.
-2. Click an **In consultation** request in the list.
-3. Scroll down to the **Quote desk** card with the yellow border.
-4. Check the **Visit** date and the service on the first line.
-5. Under **Customer answers**, check what the customer chose (cleaning type, how full the home is and so on).
-6. Under **Calculated estimate**, see the estimate from the formula.
-7. Under **Partner quotes**, see the partners' quotes. Each line shows team name, partner name, rating (★), note and amount. If none yet, you see **No partner quotes yet**.
-8. Click the quote of the partner you want. Its amount fills **Final price to customer**.
-9. Change **Final price to customer** if needed (won, digits only).
-10. In **Note to customer**, type a message (up to 300 characters, optional).
-11. Click **[Send quote to customer]**.
+### Send a payment request
 
-![Quote desk with a request open](../img/en/console-quote-desk.png)
+1. In the left menu, click **[Quote desk]**. The red number next to it is the number of requests waiting. It lists the requests in consultation, with the customer's answers and the estimate.
+2. Click a request. Check the **Visit** date, the service, the **Customer answers** and the **Calculated estimate**. If partners have sent quotes, you see them here too.
+3. Open the request's chat in **[Inbox]** (the **[Inbox]** button, or the conversation in the list).
+4. Agree the price and visit date with the customer in the chat. Then set the **Final price** (won, digits only, 10,000 to 50,000,000 won, rounded to the nearest 100 won) and the **Visit date** and **Visit time**. The visit time must fall inside the visit hours set under **[Operating rules]**.
+5. In **Note to customer**, type a message (optional, up to 300 characters).
+6. Click **[Send payment request]**.
 
-You should now see: **Quote sent**. A **Quote sent** tag appears next to the card title, with a line **Quote sent · (amount) · (time)**. The quote card arrives in the customer's app chat.
+You should now see: **Payment request sent**. The payment request card arrives in the customer's chat and shows the amount and the deadline: "Pay by (time), or the request is cancelled."
 
-> **Tip**
-> - The final price must be from 10,000 to 50,000,000 won. It is rounded to the nearest 100 won.
-> - You can send a price without picking a partner quote.
+> **Tip** A request can be sent only for a visit that has not started.
+
+### Payment deadline
+
+- The deadline is set by **Hours to pay a payment request** under **[Operating rules]**. The default is **48 hours**, and the owner can set 1 to 720 hours. It never runs past the start of the visit.
+- Once the deadline passes, or the visit has started, the customer can no longer pay. The server then cancels the unpaid request, gives back any coupon, frees the time slot, and the customer sees: "The payment deadline passed, so the request was cancelled."
+- To send a request again, change the price or date and send it again (**[Change and send again]**).
 
 ### When the price is far from the estimate
 
@@ -182,15 +182,15 @@ If the final price is under 30% or over 300% of the estimate, it is probably a t
 - **Consultant** account: **This price is far from the estimate: an admin needs to approve it** appears and nothing is sent. Ask an admin.
 - **Admin** account: the **Send a quote far from the estimate** window opens. Read `Quote (amount) · estimate (amount) · (ratio)×. Send anyway?` and, if it is right, click **[Send a quote far from the estimate]**.
 
-### Resend or revise a quote
+### Resend or revise a request
 
-1. Open a request with the **Quote sent** tag.
-2. Next to the **Quote sent** line, click:
-   - **[Resend]**: sends the same quote again. You see **Quote sent again**.
-   - **[Revise]**: change the amount or note and send again. Repeat steps 8–11 of "Send a quote".
+1. Open a request with the **Quote sent** or **Payment requested** tag.
+2. Next to the sent line, click:
+   - **[Resend]**: sends the same payment request again. You see **Quote sent again**.
+   - **[Revise]**: change the amount, date or note and send again. Repeat steps 4–7 of "Send a payment request".
 
 > **Warning**
-> When the customer pays the deposit, the booking becomes **Confirmed** and the **Quote desk** card disappears from the details. The quote price can no longer be changed.
+> When the customer pays, the booking becomes **Confirmed**. The price can no longer be changed from the request. Cancel and refund (19.2) if it must change.
 
 ## 19.4 Inbox
 
@@ -254,6 +254,6 @@ You should now see: **Saved**, and the row shows the new frequency and time.
 | **[Mark completed]** is missing | The booking was assigned through the partner app. The partner must finish it in the app |
 | **Only a paid booking can be changed.** | A booking cannot change status before the customer pays |
 | **The booking changed. Refresh and check the details.** | Someone changed the booking first. Refresh and look again |
-| **Enter a valid amount.** | Quote price must be 10,000–50,000,000 won. A refund amount must be 0 or more |
-| A consultant cannot send a quote | The price is far from the estimate. An admin must send it |
+| **Enter a valid amount.** | The price must be 10,000–50,000,000 won. A refund amount must be 0 or more |
+| A consultant cannot send a payment request | The price is far from the estimate. An admin must send it |
 | **Something went wrong. Please try again.** | Refresh and try again. If it keeps happening, check [chapter 26, System status](26-system-status-updates.md) |

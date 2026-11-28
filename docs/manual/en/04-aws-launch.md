@@ -2,7 +2,7 @@
 
 ## In this chapter
 
-**[Developer]** Sign in to AWS with the deployer account from chapter 3 (`dahae-deployer`), paste one command into CloudShell, and the Dahae server is created. When the command finishes, the install carries on by itself inside the server.
+**[Developer]** Sign in to AWS with the deployer account from chapter 3 (`dahae-deployer`), paste one command into CloudShell, and the Uzipsa server is created. When the command finishes, the install carries on by itself inside the server.
 
 The developer usually does this, because the deployer account's MFA is on the developer's phone. The owner reads this chapter to know what happens. The steps are the same whoever does them.
 

@@ -39,7 +39,7 @@ Every item on the page has a small dot in front of it. Read the colour and the w
 The top card shows three things on one line.
 
 - **Server status**: the overall colour and word (**OK** / **Check** / **Action needed**).
-- **Version**: the Dahae version installed on the server now (for example `Version 1.6.0`).
+- **Version**: the release installed on the server now (for example `Version 1.6.0`).
 - **Uptime**: the time since the server program last restarted (for example `Uptime 52 h 10 min`).
 
 > **Tip** An update restarts the program, so **Uptime** drops back to almost zero. If the **Version** number changed and **Uptime** is short after an update, the update went in.
@@ -282,7 +282,7 @@ Below **[Update now]** on the **Server update** card are the **Server settings**
 Every button works the same way.
 
 1. Click the button.
-2. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5). After one confirmation it does not ask again for 5 minutes.
+2. If the password window opens, type the owner password and click **[Confirm and continue]** (6.5). Each server job asks for the password again.
 3. **Requested. See it under Recent server jobs** appears.
 4. The job appears under **Recent server jobs** below (for example `Back up now · Waiting`). The owner's phone also gets the text **서버 작업이 요청됐어요: (job name). 본인이 요청하지 않았다면 바로 확인하세요.** ("A server job was requested: (job name). If it was not you, check at once.")
 

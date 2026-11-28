@@ -67,7 +67,7 @@ Usually the developer reads the code from the server during a call. To read it y
 
 The owner's phone number is the **only way alerts reach you by text**. Without it, these actions are **blocked**:
 
-- Adding an admin account, and switching an inactive admin back on
+- Adding an admin account, and turning an admin account back on
 - Handing the owner role to another admin
 - Resetting the owner password
 - Marking a payout as **not sent**
@@ -82,7 +82,7 @@ The owner's phone number is the **only way alerts reach you by text**. Without i
 
 ## 6.5 Confirm with your password (owner actions)
 
-When you start an owner-only action (including the four in 6.4), the console asks you to **enter your password again**.
+When you start an owner-only action (including the ones in 6.4), the console asks you to **enter your password again**.
 
 1. Press the action button. The **Enter your password again** box appears.
 2. Type the owner password and press **[OK]**.
@@ -97,7 +97,7 @@ After an owner action, your phone gets an **SMS alert**. If you did not expect a
 ## 6.6 Sign in afterwards
 
 1. Open `https://example.co.kr/admin/`.
-2. The **Malkkeum operations console** sign-in screen appears.
+2. The console sign-in screen appears.
 3. Type the owner's email in **Email**.
 4. Type the password in **Password**.
 5. Press **[Sign in]**.
@@ -131,19 +131,19 @@ The console runs in a browser and asks for no server address in the browser or i
 Make the copy in the console, signed in as the owner.
 
 1. In the left menu, press **[System status]**, scroll down to the **Server update** card.
-2. Under **Recovery** → **Download a copy of the secret keys**, type a **lock password (12 characters or more)** in **Lock password**, and the same again in **Lock password again**.
+2. Under **Recovery** → **Download the secret key copy**, type a **passphrase (12 characters or more)** in **Passphrase**, and the same again in **Passphrase again**.
 3. Press **[Make and download]**, type your **owner password** when asked, and press **[Continue]**.
 4. The browser downloads a file named like `dahae-keys-date-time.env.enc`. Keep it on a USB stick or in your password manager.
-5. Write the lock password down **separately from the file** (for example in your password manager).
-6. In the **Stored outside the server** dialog, press **[I stored it outside the server]**.
+5. Write the passphrase down **separately from the file** (for example in your password manager).
+6. When the dialog **Kept off the server** asks whether you moved the file off the server, confirm it only if you did.
 
-**Success looks like:** the card shows **Recorded as stored outside the server.** Every step and related text is in chapter 26 (Recovery: download the secret-key copy) and section 27.4.
+**Success looks like:** the screen shows **Recorded as kept off the server.** Every step and related text is in chapter 26 (Recovery: download the secret-key copy) and section 27.4.
 
-> **Caution** Do not paste the key file or the lock password into a chat message or an email body.
+> **Caution** Do not paste the key file or the passphrase into a chat message or an email body.
 
 ## 6.9 Install the console like an app
 
-The console opens in the browser with no program to install, and you can **install it like an app**. The installed app appears as "Malkkeum admin".
+The console opens in the browser with no program to install, and you can **install it like an app**. The installed app appears under the company name with the word "admin".
 
 > **Note** The browser button names below are not yet confirmed on every device (**to verify**). They may differ slightly by browser version.
 
@@ -154,7 +154,7 @@ The console opens in the browser with no program to install, and you can **insta
 3. Press **Install**.
 4. If there is no icon, open the browser menu (⋯ or ⋮) > **Apps** (or **Install app**) > **Install this site as an app**.
 
-**Success looks like:** a **Malkkeum admin** icon appears in the Start menu and on the taskbar.
+**Success looks like:** a console icon with the company name appears in the Start menu and on the taskbar.
 
 ### Android phone (Chrome)
 

@@ -18,7 +18,7 @@ The console has two layouts, depending on the width of the screen.
 ![The console on a computer: menu on the left, content on the right](../img/en/console-menu-desktop.png)
 
 1. Open the console address (for example `https://example.co.kr/admin/`) and sign in as in chapter 6.
-2. Look at the left side. At the top is the title **다해 Operations console** and the theme button. The first part of the title follows the service name on **Business profile** (chapter 28). Its picture shows the current mode: auto (A), sun or moon.
+2. Look at the left side. At the top is the title **[service name] Operations console** and the theme button. The first part of the title follows the service name on **Business profile** (chapter 28). Its picture shows the current mode: auto (A), sun or moon.
 3. Below it is the **[Search or jump]** box. It shows `Ctrl K` on the right.
 4. Below that, the menu items run down the side. The item you are on is highlighted.
 5. At the bottom of the menu are **[Open-source licenses]**, **[Sign out]** and the copyright line.
@@ -127,7 +127,7 @@ Examples: viewing a partner's bank account, showing a partner's full identifier,
 3. Click **[Confirm and continue]**.
 
 **You should now see:** the window closes and the action goes ahead.
-After one confirmation, this device does not ask again for 5 minutes. More in 6.5.
+A confirmation lasts 5 minutes. An owner action uses it up, so each owner action needs the password again. More in 6.5.
 
 ---
 
@@ -140,7 +140,7 @@ After one confirmation, this device does not ask again for 5 minutes. More in 6.
 
 **You should now see:** the cards **Alert phone**, **[Change password]**, **[Sign out everywhere]** and **[Hand over the owner role]**, one under the other.
 
-The actions on this page ask for the password once more (the **Confirm your password** window in 8.4). After one confirmation they do not ask again for 5 minutes.
+The actions on this page ask for the password once more (the **Confirm your password** window in 8.4). Owner actions need a new entry each time (6.5).
 
 ### Alert phone
 

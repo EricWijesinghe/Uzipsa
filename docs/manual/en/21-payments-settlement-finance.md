@@ -4,23 +4,25 @@
 
 > **Before you start**
 > - An **admin** account (settlement buttons and the **[Finance]** menu are shown to admins only)
-> - Your phone's authenticator app (6-digit code) — needed for payouts, showing accounts and downloads
+> - Your sign-in password — sensitive actions (payouts, showing accounts, downloads) ask for it again
+> - The owner's alert phone number set (chapter 6, section 6.4) — needed to mark a payout as not sent
 > - Payments set up ([chapter 12](12-setup-toss-payments.md))
 > - Partner payouts set up ([chapter 13](13-setup-payout.md)) — manual transfer or Toss payouts
 > - For manual transfer: your company's banking app
 > - To download CSV files: the console opened in a web browser on a PC
 
 > **Tip**
-> Sensitive actions open **Confirm with your authenticator**. Type the code in **6-digit code from your authenticator app** and click **[Confirm and continue]**. Once confirmed, it stays unlocked for 5 minutes ([chapter 8](08-console-tour.md)).
+> Sensitive actions open **Confirm your password**. Type your password and click **[Confirm and continue]** ([chapter 8](08-console-tour.md)). A confirmation lasts 5 minutes, and an owner action needs a new entry each time (chapter 6, section 6.5).
 
 ## 21.1 How customer payments flow
 
 | Service type | When the customer pays | Name in the booking's **Payments** card |
 |---|---|---|
 | Fixed-price service | The full amount when booking | **Total** |
-| Quoted service (move-in cleaning) | A deposit after the quote, the balance after the job | **Deposit**, **Balance** |
+| Consultation service, consultation-first on (the default, for example move-in cleaning) | The full agreed price after the consultation, by a payment request with a payment deadline ([chapter 19.3](19-bookings-quotes-inbox.md#193-quote-desk-and-payment-requests)) | **Total** |
+| Quoted service with consultation-first off | A deposit after the quote, the balance after the job | **Deposit**, **Balance** |
 
-The deposit rate is shown under the **[Quote formula]** tab. A new installation uses 10% ([18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
+The deposit rate is shown under the **[Quote formula]** tab. A new installation uses 10%, and it applies only when consultation-first is off ([18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
 
 ### The customer app checkout
 
@@ -95,7 +97,7 @@ You should now see: **Done**, and the status is **On hold**. To release it, clic
 
 1. At the top of **[Settlements]**, click **[Run payouts]**.
 2. The **Pay up to date** calendar opens. Pick **today or an earlier date**. Every **Scheduled** settlement due by that date is included.
-3. If **Confirm with your authenticator** opens, type the code and click **[Confirm and continue]**.
+3. If the **Confirm your password** window opens, type your password and click **[Confirm and continue]**.
 
 You should now see: **Created (number) payout requests**, and the screen switches to **[Payouts]**. One payout per partner is created as **Requested**.
 
@@ -119,7 +121,7 @@ You should now see: **Created (number) payout requests**, and the screen switche
 ### Method A: manual transfer (the default)
 
 1. In **[Payouts]**, click **[Show account]** on a **Requested** card.
-2. If asked for the authenticator code, type it and click **[Confirm and continue]**.
+2. If asked, type your password and click **[Confirm and continue]**.
 3. The **Transfer details** window shows the holder, bank, account number and the amount. Below it: **Viewing account details is logged**.
 4. Open your company banking app and send that amount to that account.
 5. Back in the console, click **[Close]**.
@@ -156,7 +158,7 @@ You should now see: **Seller status: (status)**. If the partner changed their ac
 **Send a payout**
 
 1. On a **Requested** card, click **[Send via Toss]**.
-2. If asked for the authenticator code, type it and click **[Confirm and continue]**.
+2. If asked, type your password and click **[Confirm and continue]**.
 3. The card changes to **Sent**.
 4. A little later, click **[Check status]**. When Toss reports it finished, it becomes **Paid**.
 5. If it becomes **Failed**, check the reason, fix it, and click **[Retry]**.
@@ -175,7 +177,7 @@ If a send got no answer from Toss, nobody knows whether the money left. The card
    - Shown as requested, in progress or completed: the money left or is leaving. Do not click anything; click **[Check with Toss]** again later.
 5. Click **[Confirm it was not sent]**. The **Was this payout really not sent?** window opens.
 6. Tick **I checked the Toss dashboard myself**.
-7. Click **[Mark as not sent]**.
+7. Click **[Mark as not sent]**. The owner's alert phone must be set (chapter 6, section 6.4), or the server refuses it with **Add the owner's phone first**.
 
 You should now see: **Marked as failed. You can retry it now.** Send it again with **[Retry]**. The bookings in this payout cannot be cancelled until Toss reports how the new send ended.
 
@@ -241,7 +243,7 @@ You should now see: the new type applies from the next payout created. Existing 
    - **[Payments ledger CSV]**: every payment and refund
    - **[Settlements CSV]**: every partner settlement
    - **[Monthly summary CSV (accountant)]**: a monthly summary for your accountant
-4. If asked for the authenticator code, type it and click **[Confirm and continue]**.
+4. If asked, type your password and click **[Confirm and continue]**.
 
 ![Accounting exports card](../img/en/console-finance-exports.png)
 
@@ -261,7 +263,7 @@ This is the **Tax** section at the bottom of **[Finance]**.
 
 1. In **Year**, type the year (this year by default).
 2. Click the quarter you need, **[Q1 VAT CSV]** to **[Q4 VAT CSV]**.
-3. If asked, type the authenticator code.
+3. If asked, type your password and click **[Confirm and continue]**.
 
 You should now see: a file such as `dahae-vat-2026-Q1.csv` downloads. It uses the chosen quarter, not the period at the top.
 
@@ -315,7 +317,7 @@ Details and alert settings are in [chapter 26](26-system-status-updates.md).
 | **[Settlements]** does not load or has no buttons, or there is no **[Finance]** menu | This is a consultant account. Sign in as an admin |
 | **[Run payouts]** says **Created 0 payout requests** | No **Scheduled** settlement is due yet, or the partner's account is not verified (see the warning above). Try again with today as **Pay up to date** |
 | **[Run payouts]** ends with **Something went wrong. Please try again.** | You may have picked a future date. Pick today or a past date |
-| **This action needs a fresh authenticator code. Confirm it, then try again.** | Type the authenticator code again. After 5 minutes it asks again |
+| **Enter your password again to continue.** | Type your password in the **Confirm your password** window and try again. After 5 minutes it asks again |
 | **The payout status changed. Refresh and check again.** | Someone handled it first. Refresh |
 | **This payout may already be with the bank, so it can't be changed right now. Check its status.** | Check the status first with **[Check with Toss]** |
 | **This payout method isn't available right now.** | Check the Partner payouts card in [chapter 13](13-setup-payout.md) |

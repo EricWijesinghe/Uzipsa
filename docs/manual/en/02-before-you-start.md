@@ -15,11 +15,11 @@ Before installing, collect the **accounts, documents and apps** you need, and ap
 
 1. On the owner's phone, open the **App Store** (iPhone) or **Play Store** (Android).
 2. Choose the **owner's mobile number**. Owner SMS alerts go there, and owner actions need a phone on file (chapter 6, section 6.4).
-3. Choose a **password manager app**. Keep the account password and the key-copy lock password in it. This edition has no authenticator-app codes and no recovery codes.
+3. Choose a **password manager app**. Keep the account password and the key-copy passphrase in it. This edition has no authenticator-app codes and no recovery codes.
 
 **You should now see:** a password manager on your phone and the owner's mobile number written down.
 
-> **Warning** Never put passwords or the key-copy lock password in **KakaoTalk, text messages, email bodies or documents.** Keep them in the password manager, and if you must pass one on, use another channel such as a phone call.
+> **Warning** Never put passwords or the key-copy passphrase in **KakaoTalk, text messages, email bodies or documents.** Keep them in the password manager, and if you must pass one on, use another channel such as a phone call.
 
 ## 2.2 Accounts checklist
 

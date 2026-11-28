@@ -1,4 +1,4 @@
-# 다해 기능 카탈로그 · Dahae feature catalogue
+# 우리집사 기능 카탈로그 · Uzipsa feature catalogue
 
 > 이 문서는 저장소 코드에 실제로 있는 기능만 적어요. 코드에 없는 기능은 여기에 넣지 않아요. 만들지 않은 것은 "의도적으로 뺀 것"에 적었어요.
 > This catalogue lists only what the code in this repository does. Features not in the code are left out; see "Left out on purpose".
@@ -10,7 +10,7 @@
 
 ## 한눈에 보기
 
-다해는 한국 홈클리닝 업체가 **자기 서버에 직접 설치해서** 쓰는 예약·결제·정산 플랫폼이에요. 터미널에서 설치 명령을 한 번 실행하고 두 가지 질문(도메인, 이메일)에 답하면 서버가 올라가요. 나머지는 사장님 콘솔의 설정 마법사에서 연동 키를 넣어요.
+우리집사는 한국 홈클리닝 업체가 **자기 서버에 직접 설치해서** 쓰는 예약·결제·정산 플랫폼이에요. 터미널에서 설치 명령을 한 번 실행하고 두 가지 질문(도메인, 이메일)에 답하면 서버가 올라가요. 나머지는 사장님 콘솔의 설정 마법사에서 연동 키를 넣어요.
 
 설치 전 준비물:
 
@@ -73,7 +73,7 @@ flowchart LR
 | 일회성 결제 (체크아웃) | 결제 의도를 만들고, 토스페이먼츠 결제창에서 결제하면 서버가 저장한 금액으로 승인한 뒤 예약을 만들어요. 체크아웃은 30분 뒤 만료돼요. | 고객 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) |
 | 결제 확인 원칙 | 결제 금액과 상태가 맞을 때만 예약을 만들어요. 맞지 않으면 결제를 환불해요. | 시스템 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) (`settle`, `give_back`) |
 | 가상계좌 입금 | 가상계좌를 발급받고 입금 대기 상태를 보여 줘요. | 고객 | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `app/apps/customer/lib/screens/virtual_account.dart` |
-| 카드 등록 (정기 결제용) | 빌링키를 등록해 다음 결제에 쓰고, 삭제할 수 있어요. | 고객 | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/billing.html`](../website/pay/billing.html) |
+| 카드 등록 (정기 결제용) | 빌링키를 등록해 다음 결제에 쓰고, 삭제할 수 있어요. | 고객 | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/toss-billing.html`](../website/pay/toss-billing.html) |
 | 예약금 (견적형) | 견적형 서비스는 예약금(기본 10%)을 내야 예약이 확정돼요. | 고객 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`deposit`), [`domain/src/quote.rs`](../backend/crates/domain/src/quote.rs) (`deposit_bps` 기본 1000) |
 | 잔금 | 나머지 금액을 따로 결제해요. | 고객 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`balance`) |
 | 환불 | 결제한 토스페이먼츠 MID에 환불을 요청해요(잔액 확인). 실패하면 알림을 남기고 재시도해요. | 사장님, 직원, 시스템 | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) |
@@ -354,7 +354,7 @@ flowchart LR
 
 1. **세무 내보내기.** 세법 규칙은 `ACCOUNTANT` 표시가 있고 회계사 확인이 필요해요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
 2. **세금계산서·지급명세서 양식.** 홈택스 업로드 양식은 확인되지 않았다고 코드에 적혀 있어요 ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). 지급명세서·간이지급명세서 양식도 미검증이에요 ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) 177행, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) 25행). 주민등록번호는 아직 받지 않아요 (`tax.rs` 178행).
-3. **현금영수증.** 샌드박스 검증 전이라 기본은 꺼져 있어요 ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
+3. **현금영수증.** 이 판은 현금영수증을 직접 발행하지 않아요. 토스페이먼츠가 자기 결제창에서 발행하고 결제와 함께 취소돼요 ([`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs)). 규칙은 [`domain/src/cash_receipt.rs`](../backend/crates/domain/src/cash_receipt.rs)에 있고, 샌드박스 검증 전이에요.
 4. **토스 지급대행은 미검증.** 샌드박스에서 지급 한 건을 끝까지 검증하지 않았어요. 요청 본문의 금액 필드, 멱등성 헤더 이름, 암호화 본문 형식은 문서에 없어서 미검증이에요 ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) 상단 `shortcut` 주석). 웹훅은 보안 키로 서명을 확인한 뒤 지급 상태 동기화만 다시 실행해요 ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). 서명 규격과 키 바이트는 실 웹훅으로 확인하기 전까지 미검증이에요 ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) 3행). 보안 키가 없고 개발 모드(`DEV_MODE`)이면 서명 없이 받아요 (`routes/webhooks.rs` 51행).
 5. **외부 백업 저장소의 국외 가능성.** 개인정보처리방침은 백업 저장소가 국외일 수 있다고 적어요. 실제 위치는 운영자가 정해요.
 6. **알림톡 채널.** 코드 주석은 Solapi 공지를 근거로 친구톡이 2025-12-31에 끝났다고 해요. 운영 전 확인하세요. 그래서 광고는 푸시와 문자만 써요 ([`marketing.rs`](../backend/crates/api/src/marketing.rs) 상단 주석).
@@ -428,7 +428,7 @@ The diagram in the Korean part above applies to both languages.
 | One-off checkout | Checkout intent, the Toss Payments window, and a server-side confirm with the stored amount before the booking is created. Checkouts expire after 30 minutes. | Customer | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) |
 | Settlement rule | A booking is created only when amount and status match; otherwise the payment is refunded. | System | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs) (`settle`, `give_back`) |
 | Virtual account | Virtual account issued and waiting-for-deposit state shown. | Customer | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `app/apps/customer/lib/screens/virtual_account.dart` |
-| Saved card for recurring payment | Billing key registered, used for later charges, deletable. | Customer | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/billing.html`](../website/pay/billing.html) |
+| Saved card for recurring payment | Billing key registered, used for later charges, deletable. | Customer | [`routes/me.rs`](../backend/crates/api/src/routes/me.rs) (`/me/payment-methods`), [`website/pay/toss-billing.html`](../website/pay/toss-billing.html) |
 | Deposit (quote-based services) | Quote-based bookings are confirmed by a deposit, 10% by default. | Customer | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`deposit`), [`domain/src/quote.rs`](../backend/crates/domain/src/quote.rs) (`deposit_bps` default 1000) |
 | Balance | The remaining amount is paid separately. | Customer | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`balance`) |
 | Refunds | Refunds go to the Toss Payments MID that took the payment, guarded by the balance; failures raise an alert and are retried. | Owner, staff, system | [`routes/bookings.rs`](../backend/crates/api/src/routes/bookings.rs) (`refund_all`), [`util.rs`](../backend/crates/api/src/util.rs) |
@@ -709,7 +709,7 @@ Items where code and documents disagree, or where behaviour is not yet verified.
 
 1. **Tax rules need an accountant.** Rules marked `ACCOUNTANT` are not verified against statute text ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs), [`docs/finance-tax.md`](finance-tax.md)).
 2. **Tax-invoice and withholding-statement layouts are unverified.** The 홈택스 upload layout for tax invoices is unverified ([`routes/tax_invoices.rs`](../backend/crates/api/src/routes/tax_invoices.rs)). The withholding statement layouts (지급명세서, 간이지급명세서) are unverified too ([`domain/src/tax.rs`](../backend/crates/domain/src/tax.rs) line 177, [`routes/finance_payroll.rs`](../backend/crates/api/src/routes/finance_payroll.rs) line 25). The payee's resident registration number is not collected yet (`tax.rs` line 178).
-3. **Cash receipts are off by default** until sandbox verification ([`routes/cash_receipts.rs`](../backend/crates/api/src/routes/cash_receipts.rs)).
+3. **Cash receipts are not issued by this app.** Toss issues them in its own payment window and cancels them with the payment ([`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs)). The rules are in [`domain/src/cash_receipt.rs`](../backend/crates/domain/src/cash_receipt.rs); sandbox verification is still pending.
 4. **Toss payouts are unverified.** Not tested end to end in a sandbox. The request amount fields, the idempotency header name and the encrypted body format are not documented, so they are unverified ([`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs), `shortcut` note at the top). Webhooks are checked against the security key and then only trigger a payout status sync ([`routes/webhooks.rs`](../backend/crates/api/src/routes/webhooks.rs)). The signature scheme and key bytes stay unverified until one live webhook is checked ([`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) line 3). With no security key in development mode (`DEV_MODE`), unsigned webhooks are accepted (`routes/webhooks.rs` line 51).
 5. **Backup storage location** may be outside Korea; the privacy policy says so and the operator chooses it.
 6. **Advertising channel.** The code comment says, citing a Solapi notice, that AlimTalk friend-talk ended on 2025-12-31, so campaigns use push and SMS only. Confirm before go-live ([`marketing.rs`](../backend/crates/api/src/marketing.rs) header).

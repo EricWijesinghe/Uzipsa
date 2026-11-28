@@ -1,14 +1,14 @@
 # 00. Cover and how to use this book
 
-**Dahae (다해) Manual Book · English edition**
+**Uzipsa (우리집사) Manual Book · English edition**
 
-This book shows how to install, set up and run Dahae, the booking, payment and partner payout platform for home-cleaning companies, from the first step to daily work.
+This book shows how to install, set up and run Uzipsa, the booking, payment and partner payout platform for home-cleaning companies, from the first step to daily work. Uzipsa is built on the Dahae platform.
 
 | Item | Details |
 |---|---|
 | Edition | 2nd edition |
 | Version covered | Dahae v1.6.1 (released 2026-11-23), including the one-command AWS install (chapter 4), rebranding in the console (name, logo, colours, the Store app build card) and the domain move (chapter 28), and the server settings, uptime heartbeat, Toss payouts switch and app IDs now in the console (chapters 13, 15, 17 and 26) |
-| Who it is for | The owner and admins of the company that uses Dahae. No technical knowledge needed |
+| Who it is for | The owner and admins of the company that uses Uzipsa. No technical knowledge needed |
 | Developer material | Collected in chapter 33 (developer appendix) |
 | Copyright | © 2026 Eric Wijesinghe. All rights reserved |
 
@@ -46,7 +46,7 @@ How to read this book, what its marks mean, and the overall order of work.
 
 - Console and app pictures are real program screens with sample data. Names, amounts and bookings are examples.
 - Secret values such as passwords, setup codes and reset codes are blacked out or blurred.
-- Colours and the company name are the default Dahae design. When you set your own name and colours, the screens change to match (chapter 28).
+- Colours and the company name are the default design. When you set your own name and colours, the screens change to match (chapter 28).
 - In the English pictures, the buttons and menus are in English, but some sample names and texts stay in Korean.
 - **We do not draw other companies' websites** such as AWS, Cloudflare or payment companies. Those steps are described in text. Other companies rename their screens often, so if a name is slightly different, pick the closest one.
 
@@ -56,7 +56,7 @@ When you start, read in this order.
 
 | Step | Part | What you do | Who |
 |---|---|---|---|
-| 1 | Part 1 Getting started (ch. 1–2) | Learn what Dahae is; collect the accounts and documents you need | Owner |
+| 1 | Part 1 Getting started (ch. 1–2) | Learn what Uzipsa is; collect the accounts and documents you need | Owner |
 | 2 | Part 2 Server install (ch. 3–7) | Create the server, connect the domain, create the owner account | Owner + developer |
 | 3 | Part 3 Admin console (ch. 8–17) | Learn the console; connect payments, messages, sign-in and other services one by one | Owner |
 | 4 | Part 4 Running the business (ch. 18–23) | Set services and prices; handle bookings, partners and payouts every day | Owner, admins, consultants |

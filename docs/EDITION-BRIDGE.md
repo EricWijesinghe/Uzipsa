@@ -43,7 +43,7 @@ Rollback inside the Uzipsa stream (for example v3.1 to v3.0, or v2.x to an earli
 
 ## 5. Migrations that the bridge depends on
 
-- `9000` clears the staff second-factor columns and recovery codes. It drops nothing. Dahae 1.6.5 starts on the migrated database because it ignores unknown rows. A Dahae admin with cleared columns must enrol an authenticator app again on 1.6.5.
+- `9000` clears the staff second-factor columns and recovery codes that Dahae 1.6.x wrote. It drops nothing. Dahae 1.6.5 starts on the migrated database because it ignores unknown rows. A Dahae admin with cleared columns must enrol an authenticator app again on 1.6.5. Uzipsa has no second factor: staff sign in with email and password, and sensitive actions ask for the password again.
 - `9001`, `9002` are the Uzipsa migrations renumbered from the Uzipsa 0503 and 0504 files to avoid a collision with Dahae's 0503 to 0511. Their contents are unchanged.
 - `9003` marks the state before the first V1 booking.
 

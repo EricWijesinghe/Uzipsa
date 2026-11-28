@@ -8,7 +8,7 @@ Related: [root SECURITY.md](../SECURITY.md) (how to report a vulnerability), [pr
 
 ## 한국어 요약
 
-이 문서는 다해 서버가 무엇을 보호하고 어떤 장치로 보호하는지를 **코드 기준으로** 설명합니다. 각 주장에는 실제 파일 링크가 있습니다. 코드와 안내문이 다른 부분은 숨기지 않고 [알려진 한계](#known-gaps-and-open-items)에 적었습니다.
+이 문서는 우리집사 서버가 무엇을 보호하고 어떤 장치로 보호하는지를 **코드 기준으로** 설명합니다. 각 주장에는 실제 파일 링크가 있습니다. 코드와 안내문이 다른 부분은 숨기지 않고 [알려진 한계](#known-gaps-and-open-items)에 적었습니다.
 
 - **로그인**: 고객과 파트너는 휴대폰 인증번호(6자리, 3분 유효, 한 번만 사용 가능)나 소셜 로그인(카카오·네이버·구글·애플)으로 들어옵니다. 직원과 사장님은 이메일과 비밀번호로 로그인합니다. 2단계 인증(인증 앱, 복구 코드)은 없습니다.
 - **권한**: 역할(고객, 파트너, 팀원, 직원, 관리자)과 소유자 확인을 서버가 매 요청마다 합니다. 사장님 전용 작업과 돈이나 개인정보를 다루는 작업은 최근 5분 안의 비밀번호 재인증(step-up)을 요구합니다.
@@ -137,8 +137,9 @@ Deleted customers, removed team members and staff without a factor cannot refres
 
 The owner is the one staff admin whose row has `is_owner` set. The flag is read live from the database on every owner request, never from the token ([owner.rs](../backend/crates/api/src/owner.rs) module comment, `is_owner`).
 
-- Owner-only requests need the owner flag and a valid step-up token in `X-Step-Up`. The token is checked on every request and is not spent; it ends with the sessions ([owner.rs `require_owner`](../backend/crates/api/src/owner.rs)).
+- Owner-only requests need the owner flag and a valid step-up token in `X-Step-Up`. Each owner route spends the token: its id is recorded in `stepup_burned` (migration [9004](../backend/migrations/9004_stepup_burn.sql)), so a second owner action needs a fresh password entry (403 `stepup_required`). An unused token ends with the sessions ([owner.rs `require_owner`](../backend/crates/api/src/owner.rs), [routes/staff_stepup.rs `require_owner_stepup`](../backend/crates/api/src/routes/staff_stepup.rs)).
 - Owner routes: claim (only while no owner exists), transfer to another active admin, password change (which ends all sessions), sign-out-everywhere, integration unlocks, key-bundle creation, and demo clear ([routes/owner.rs](../backend/crates/api/src/routes/owner.rs), [routes/keys.rs](../backend/crates/api/src/routes/keys.rs), [routes/demo_admin.rs](../backend/crates/api/src/routes/demo_admin.rs)).
+- **Owner text route**: owner transfer, creating a staff account, switching an admin account back on, the owner's one-time password reset, and marking a payout as not sent need a text route to the owner (sign-in phone or alert phone). Without one they are refused with 409 `owner_phone_required`. When they succeed the owner gets an SMS notice (best effort) ([owner.rs `require_owner_sms`, `notify`](../backend/crates/api/src/owner.rs), [routes/owner.rs](../backend/crates/api/src/routes/owner.rs), [routes/admin_content.rs](../backend/crates/api/src/routes/admin_content.rs), [routes/payouts.rs](../backend/crates/api/src/routes/payouts.rs)).
 - **Lost password**: the owner gets a one-time reset code from the server with `api owner-reset`. The code, the owner's email and a new password go to `POST /v1/auth/staff/owner-reset`. Codes last 60 minutes, only the hash is stored, and a new code voids older unused ones ([owner.rs `issue_reset_code`, `reset_cli`](../backend/crates/api/src/owner.rs), [routes/owner.rs `reset_with_code`](../backend/crates/api/src/routes/owner.rs)). Using it sets the password, clears the lockout and ends every session.
 - **Alerts**: lockouts and refresh reuse feed the `auth_suspicious` alert ([ops.rs `auth_abuse`](../backend/crates/api/src/ops.rs)); the owner's alert phone is masked when shown ([owner.rs `mask_phone`](../backend/crates/api/src/owner.rs)).
 
@@ -175,7 +176,7 @@ Every `:id` route that serves a booking, chat thread or partner job is expected 
 
 Checkout payments have their own binding rule: one provider payment backs exactly one checkout. A payment id that is another checkout's id, or any id other than the checkout's own (the Toss orderId), is refused with 400 `payment_not_for_checkout` before anything is read, changed or refunded. A payment already recorded for a booking, or held by another checkout, is never refunded from a second checkout; a `payment_dispute` case is opened instead ([routes/checkout_policy.rs](../backend/crates/api/src/routes/checkout_policy.rs) `bind`, [routes/checkouts.rs](../backend/crates/api/src/routes/checkouts.rs) `bound_payment`, `refund_own`; [tests/payments_e2e.rs](../backend/crates/api/tests/payments_e2e.rs)).
 
-Role-separation tests include: a consultant cannot read the audit log, look up or export customers, or search customers ([tests/authz.rs](../backend/crates/api/tests/authz.rs), [tests/audit.rs](../backend/crates/api/tests/audit.rs) `audit_is_owner_only`, [tests/auth_mfa.rs](../backend/crates/api/tests/staff_stepup.rs)). Note: the audit test is named "owner only", but the handler requires the `Admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs) `list`).
+Role-separation tests include: a consultant cannot read the audit log, look up or export customers, or search customers ([tests/authz.rs](../backend/crates/api/tests/authz.rs), [tests/audit.rs](../backend/crates/api/tests/audit.rs) `audit_is_owner_only`, [tests/staff_stepup.rs](../backend/crates/api/tests/staff_stepup.rs)). Note: the audit test is named "owner only", but the handler requires the `Admin` role, not the owner flag ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs) `list`).
 
 ### 4. Secrets handling
 
@@ -214,7 +215,7 @@ The setup wizard stores each card (Toss Payments, Solapi, push, Kakao, Naver, Go
 | Purpose label | Column | Written by |
 |---|---|---|
 | `payout_accounts.account_enc` | Partner bank account for payouts | [routes/partner.rs](../backend/crates/api/src/routes/partner.rs) |
-| `cash_receipts.identity_enc` | Identity for cash receipts | [routes/cash_receipts.rs](../backend/crates/api/src/routes/cash_receipts.rs) |
+| `cash_receipts.identity_enc` | Identity for cash receipts | [crypto.rs](../backend/crates/api/src/crypto.rs) `RECEIPT_IDENTITY` |
 | `bookings.access_code_enc` | Entry code for the visit | [routes/bookings.rs](../backend/crates/api/src/routes/bookings.rs), [safety.rs](../backend/crates/api/src/safety.rs) |
 | `social_tokens.refresh_token_enc` | Provider refresh token (for revocation) | [routes/auth.rs](../backend/crates/api/src/routes/auth.rs) |
 | `integration_settings.secret` | Console-saved keys | [integrations.rs](../backend/crates/api/src/integrations.rs) |
@@ -236,7 +237,7 @@ Two behaviours to know:
 | Secret digest | HMAC-SHA256 truncated to 128 bits, label `malkkeum/secret-digest/v1` | Connection-test match for a saved key ([crypto.rs `secret_digest`](../backend/crates/api/src/crypto.rs)) |
 | URL signing key | HMAC-SHA256 over `DATA_KEY` | Signed upload links ([routes/uploads.rs](../backend/crates/api/src/routes/uploads.rs) `sign`) |
 
-Plain SHA-256 is used for values that are already random (refresh tokens, recovery codes, reset codes). Passwords use Argon2id. OTP codes use the peppered construction in section 2.1.
+Plain SHA-256 is used for values that are already random (refresh tokens, reset codes, the owner's one-time reset codes). Passwords use Argon2id. OTP codes use the peppered construction in section 2.1.
 
 #### 5.3 Transport and at-rest backups
 
@@ -251,7 +252,7 @@ Plain SHA-256 is used for values that are already random (refresh tokens, recove
 - Writer: `audit()` inserts `actor_role`, `actor_id`, `action`, `target` and JSON `data` ([routes/mod.rs](../backend/crates/api/src/routes/mod.rs) `audit`). Money actions write their row in the same transaction as the money record, so a failed audit write rolls the record back (for example `payout.reveal`, `finance.export`; see [docs/privacy-retention.md](privacy-retention.md)). Refunds are the exception: the gateway call happens first (Known gap 9).
 - Append-only: migration [0320](../backend/migrations/0320_audit_append_only.sql) puts `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers on `audit_log` and `user_consents`. The same guard pattern protects the points ledger ([0090](../backend/migrations/0090_points_ledger.sql)).
 - Exception: demo clear switches these triggers off inside its own transaction and turns them back on before commit ([demo/mod.rs](../backend/crates/api/src/demo/mod.rs) `set_append_only_guards`).
-- Staff reads of customer contact details are recorded as `customer.pii_view` (booking detail) and `customer.pii_list` (customer search) ([routes/admin.rs](../backend/crates/api/src/routes/admin.rs), [routes/admin_content.rs](../backend/crates/api/src/routes/admin_content.rs)). Other actions include `setup.unlock`, `setup.integration_cleared`, `owner.claimed`, `owner.transferred`, `owner.password_changed`, `staff.mfa_failed`, `customer.export`, `customer.delete` and `auth.refresh_reuse`.
+- Staff reads of customer contact details are recorded as `customer.pii_view` (booking detail) and `customer.pii_list` (customer search) ([routes/admin.rs](../backend/crates/api/src/routes/admin.rs), [routes/admin_content.rs](../backend/crates/api/src/routes/admin_content.rs)). Other actions include `setup.unlock`, `setup.integration_cleared`, `owner.claimed`, `owner.transferred`, `owner.password_changed`, `customer.export`, `customer.delete` and `auth.refresh_reuse`.
 - Viewing: `GET /v1/admin/audit` is newest-first, cursor-paged, filterable by actor, action prefix, target and Seoul calendar day, and returns recorded `data` as plain text, truncated to `MAX_DATA_CHARS` characters, so the console cannot interpret it ([routes/audit.rs](../backend/crates/api/src/routes/audit.rs)).
 
 #### 6.2 Consent records

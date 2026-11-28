@@ -5,7 +5,7 @@ Current state of the platform and the work still open. Release history is in
 
 ## Product
 
-Korean home-cleaning platform **다해 (Dahae)**: three Flutter apps and one Rust backend, all from this repo.
+Korean home-cleaning platform **우리집사 (Uzipsa)**, the Korean edition of Dahae: three Flutter apps and one Rust backend, all from this repo.
 
 | Surface | Tech | Targets |
 |---|---|---|
@@ -25,13 +25,13 @@ Languages: Korean (default) and English. Twelve more are archived in `archive/i1
 - Every integration key is entered in the console setup wizard and stored encrypted (AES-GCM with
   `DATA_KEY`); environment variables remain only as a developer override.
 - Internal identifiers keep the original `malkkeum` name (app ids, image names, env vars, metrics);
-  only user-visible text says 다해 / Dahae. See [REBRAND-CHECKLIST.md](REBRAND-CHECKLIST.md).
+  only user-visible text says 우리집사 / Uzipsa. See [REBRAND-CHECKLIST.md](REBRAND-CHECKLIST.md).
 
 ## Open items
 
 - [ ] Release signing keys, store accounts and the first store upload (owner decisions, see
       [DEPLOY.md §3](DEPLOY.md#3-store-apps-per-client)).
-- [ ] Real provider keys (PortOne/Toss, Solapi, FCM/APNs, Kakao/Naver/Apple/Google sign-in) on the
+- [ ] Real provider keys (Toss Payments, Solapi, FCM/APNs, Kakao/Naver/Apple/Google sign-in) on the
       production server.
 - [ ] First install on a production VPS with offsite backups configured.
 - [ ] Golden-test baselines generated in CI and enforced.

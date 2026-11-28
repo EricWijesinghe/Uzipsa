@@ -42,51 +42,58 @@ Before signing in, people can still see services and prices (**See prices withou
 
 ![Customer app home](../img/en/customer-home.png)
 
-1. Top left: your logo and name. Top right: the **All** / **(service name) PICK** switch (**다해 PICK** in the sample data; it follows the service name when you change it, chapter 28).
+1. Top left: your logo and name. Top right: the **All** / **(service name) PICK** switch (the sample data shows the service name followed by **PICK**; it follows the service name when you change it, chapter 28).
 2. Below it are four large menus (on a new install: Move-in / move-out cleaning, Living-space cleaning, Appliance and furniture cleaning, Pest control and disinfection). Their names, order and pictures come from the service groups in the console **[Catalog & prices]** (chapter 18).
 3. If the customer has a booking, an upcoming booking card shows.
 4. Below that come recommended services, the banner and **(service name) News**. Banners and news are made in **[Coupons & content]** → **Content** (chapter 22).
 
-### Booking a fixed-price service
+### Booking a service (consultation-first)
+
+With consultation-first on (the default, chapter 19), every service starts as a consultation request. Nothing is charged when the customer asks.
 
 ![Service screen](../img/en/customer-service.png)
 
 1. On Home, tap a large menu and pick a service.
-2. On the service screen, read the price, **Duration**, **Included** and **Please check**. For services counted by unit (air conditioners, sofas and so on), set the number with + and −.
+2. On the service screen, read the estimated price, **Duration**, **Included** and **Please check**. For services counted by unit (air conditioners, sofas and so on), set the number with + and −.
 3. Tap **[Book now]**.
 4. On **Choose the address to book.**, pick an address or add one with **[Add address]**, then tap **[Next]**.
 
 ![Picking a date and time](../img/en/customer-booking-flow.png)
 
-5. On **Choose a date and time.**, pick the **Visit date** and **Visit time**. Full slots say **Full**; nearly full slots say **N left**.
-6. Tap **[Done]**.
+5. On **Choose a date and time.**, pick the preferred **Visit date** and **Visit time**. Full slots say **Full**; nearly full slots say **N left**.
+6. Tap **[Done]**, then **[Request]** on **Request a consultation?**.
+
+**You should now see:** **Request received**, and a chat room for this request on the **Chat** tab. The booking shows as **Requested** (**Request in consultation · date set after the consultation**).
+
+7. Staff agree the final price and visit date in the chat, then send a payment request (chapter 19.3).
+8. The customer taps **[Pay now]** on the payment request card, checks the **Amount to pay** (a coupon can be picked here) and taps **[Pay (amount)]**. The payment request shows the deadline: "Pay by (time), or the request is cancelled."
+9. Finish the payment on the payment company's screen.
 
 ![Checkout](../img/en/customer-checkout.png)
 
-7. On **Choose discounts and payment.**, pick a **Coupon** and **Points**, and choose the **Payment method**.
-8. Check the **Amount to pay** and tap **[Pay (amount)]**.
-9. Finish the payment on the payment company's screen.
+**You should now see:** **Your booking is confirmed** and the **Please have these ready** notice. **[View booking]** opens the booking.
 
-**You should now see:** **You're booked!** (or **Your booking is confirmed**) and the **Please have these ready** notice. **[View booking]** opens the booking.
+> **Note** If the deadline passes or the visit has started, the request is cancelled and the customer can no longer pay. The customer sees "The payment deadline passed, so the request was cancelled."
 
-> **Note** With bank transfer (virtual account), **Your deposit account is ready** shows the **Bank**, **Account number**, **Account holder**, **Amount** and the deadline. Once the deposit arrives in time, it is checked automatically and the booking is confirmed.
+> **Note** With bank transfer (virtual account), **Your deposit account is ready** shows the **Bank**, **Account number**, **Account holder**, **Amount** and the deadline. Once the money arrives in time, it is checked automatically and the booking is confirmed.
 
 ### Requesting a quote (move-in / move-out cleaning and similar)
 
 ![Quote request screen](../img/en/customer-quote-flow.png)
 
 1. A quote service asks a series of questions: **Which kind of clean?**, **Tell us about the home** (**Building type**, **Layout**, **Duplex**), **A bit more about the space** (**Bathrooms**, **Balconies / utility rooms**, **Elevator**), **How full is the home?**, date and time, and address.
-2. The last screen shows the **Estimated price** and the **Deposit (paid on confirmation)**. **Nothing to pay yet**.
+2. The last screen shows the **Estimated price** and the note that the final price is set after the consultation. **Nothing to pay yet**.
 3. Tap **[Send booking request]**.
 
 **You should now see:** **Request received**, and a chat room for this request on the **Chat** tab.
 
 What happens next:
 
-1. Staff set the final price in the console **[Quote desk]** and send it (chapter 19).
-2. The customer's chat room gets **Your final quote is here**.
-3. The customer taps **[Pay deposit]** in the booking, and the booking is confirmed.
-4. After the cleaning, the customer pays the rest with **[Pay balance]**.
+1. Staff set the final price and visit date in the chat and send a payment request (chapter 19.3).
+2. The customer's chat room gets the payment request card, **Your final quote is here**.
+3. The customer taps **[Pay now]** in the booking or the chat, and the booking is confirmed.
+
+> **Note** With consultation-first off, a quote service takes a deposit first (**Pay the deposit (10%)**), and the balance is paid after the cleaning with **[Pay balance]**.
 
 ### My bookings and the booking screen
 
@@ -211,8 +218,8 @@ Run one full round yourself before you open. Do this **only with payments connec
 
 1. **Partner sign-up**: sign up in the partner app with the partner number (24.2).
 2. **Approve the partner**: in the console **[Partners]**, click **[Approve]** on that partner, fill the **Verification checklist** and click **[Approve as active]** (chapter 20).
-3. **Customer booking**: sign up in the customer app with the customer number and book one fixed-price service. Pay with the payment company's **test card**.
-4. **Check the console**: the new booking shows on **[Dashboard]** and **[Bookings]** (chapter 19).
+3. **Customer booking**: sign up in the customer app with the customer number, request a consultation for one service, and pay the payment request sent in the chat with the payment company's **test card**.
+4. **Check the console**: the request shows in **[Quote desk]** and **[Inbox]**. After the payment it shows on **[Dashboard]** and **[Bookings]** (chapter 19).
 5. **Partner accepts**: in the partner app **Jobs**, open the booking and tap **[Accept job]**.
 6. **Act out the visit**: in the partner app, **[Check in]** → **[Complete job]** → add photos → tick the checklist → **[Mark complete]**.
 7. **Customer check**: the customer's booking shows **Before** / **After** photos and lets them leave a review. If a balance is due, try **[Pay balance]** too.

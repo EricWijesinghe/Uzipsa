@@ -24,7 +24,7 @@
 - [ ] You created the **owner account** yourself with the setup code. The developer did not create it for you (chapter 6).
 - [ ] The owner password has 12 characters or more and is kept in the password manager (chapters 6, 32).
 - [ ] You know how to run `sudo dahae owner-reset` on the server if you forget it (chapter 6, 6.6).
-- [ ] The **secret key copy** (made in the console, chapter 27, 27.4) and its lock password are kept off the server, apart from each other.
+- [ ] The **secret key copy** (made in the console, chapter 27, 27.4) and its passphrase are kept off the server, apart from each other.
 - [ ] The console is installed like an app on your PC and phone (chapter 6).
 
 ### Setup cards (console **[Setup]**)
@@ -32,7 +32,7 @@
 - [ ] **Business profile**: service name, main colour, logo, business details, support number (chapter 10).
 - [ ] **Payment methods**: only contracted methods are on (chapter 10).
 - [ ] **Payments (Toss Payments)**: keys saved, **Connected** on **[Check API key]** (chapter 12).
-- [ ] The webhook address is entered on the screen of each gateway you use (chapters 11, 12).
+- [ ] The webhook address is entered on the screen of each gateway you use (chapter 12).
 - [ ] **Payment methods**: each switched-on row shows the gateway you expect (**Gateway: …**) (chapter 10, 10.9).
 - [ ] **Partner payouts**: manual transfer or Toss payouts chosen (chapter 13).
 - [ ] **SMS & KakaoTalk (Solapi)**: **Connected**, sender number approved, AlimTalk templates approved (chapter 14).
@@ -45,13 +45,13 @@
 
 ### Test payments (test keys, no money moves)
 
-- [ ] One payment with each payment method. If you use both gateways, do this round on each (chapters 11, 12).
+- [ ] One payment with each payment method (chapter 12).
 - [ ] One full refund and one partial refund (chapters 12, 21).
 - [ ] Closing the payment window brings the app back to a cancelled payment (chapter 12).
 - [ ] On Android and iPhone, going to a card or easy-pay app and back to our app works (chapter 12).
 - [ ] The webhook log on the gateway's screen shows our server received the notifications (chapter 12).
 - [ ] Every test payment is refunded.
-- [ ] Switched to live keys and checked **Connected** again (chapters 11, 12).
+- [ ] Switched to live keys and checked **Connected** again (chapter 12).
 
 ### Ready to operate
 
@@ -76,7 +76,7 @@
 - [ ] **[Dashboard]**: look at today's jobs, quotes waiting, unassigned and unread chats (chapter 19).
 - [ ] If anything is unassigned, open it in **[Bookings]** and contact a partner or change the schedule (chapter 19).
 - [ ] Answer unread chats in **[Inbox]** (chapter 19).
-- [ ] If **[Quote desk]** has new requests, send quotes (chapter 19).
+- [ ] If **[Quote desk]** has new requests, agree the price in their chat and send a payment request (chapter 19).
 - [ ] If an alert text came to your phone, open **[System status]** (chapter 26).
 
 ## 31.3 Weekly (10 minutes)
@@ -106,7 +106,7 @@
 - [ ] Check the payment method for hosting (server cost).
 - [ ] Renew the Apple developer account.
 - [ ] Check the offsite backup storage billing and access keys.
-- [ ] **Secret key copy check**: check that both the copy file and the lock password are there (chapter 27).
+- [ ] **Secret key copy check**: check that both the copy file and the passphrase are there (chapter 27).
 - [ ] Do a real restore practice on a test server with your developer (chapter 27).
 - [ ] Confirm the VAT filing deadlines with your tax adviser. Keep the **VAT filing deadline approaching** alert on (chapter 26).
 

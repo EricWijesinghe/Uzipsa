@@ -1,4 +1,4 @@
-# Dahae API index
+# Uzipsa API index
 
 > Index of [`backend/crates/api/openapi.json`](../../backend/crates/api/openapi.json). The spec is maintained by hand
 > and is the source of truth. Edit it and this page together. The Rust routes must match it:

@@ -113,18 +113,18 @@ You make the copy yourself in the console, with the owner account. The copy hold
 
 1. Click **[System status]** in the left menu.
 2. Scroll down to the **Server update** card and find **Recovery** → **Download the secret key copy**.
-3. Type a passphrase of 12 characters or more in **Passphrase (12 characters or more)** and the same in **Passphrase again**. This is the copy's **lock password**.
+3. Type a passphrase of 12 characters or more in **Passphrase (12 characters or more)** and the same in **Passphrase again**. This is the copy's **passphrase**.
 4. Click **[Make and download]**, type the owner password in the password window and click **[Confirm and continue]**.
 5. The browser downloads a file named like `dahae-keys-date-time.env.enc`.
 6. Store the file in a **password manager** or on a **USB stick**, somewhere other than the server, and delete it from the Downloads folder. Never paste it into KakaoTalk or an email body.
-7. Write the lock password down in a **different place** from the file (for example the file on USB, the password in the password manager).
+7. Write the passphrase down in a **different place** from the file (for example the file on USB, the password in the password manager).
 8. In the **Kept off the server** window, click **[Kept off the server]**.
 
 **You should now see:** **Recorded as kept off the server.** under the card and `Key copy recorded · Done` under **Recent server jobs**. Every step and message is in chapter 26 (Recovery: download the secret key copy).
 
 > **Note** Each copy downloads once. If you did not click **[Kept off the server]**, nothing is recorded: make a new copy and confirm it at the end. The developer can also make a copy on the server with `sudo dahae keys-backup`; then `sudo dahae status` shows `✔ 비밀 키 사본 있음` (key copy exists) and `✔ 비밀 키 사본을 서버 밖에 보관했다고 확인했어요` (stored off the server, confirmed).
 
-> **Warning** If you lose **both** the copy file and the lock password, offsite backups cannot be opened. If someone else gets both, they can learn the server's secret key. Keep the two apart and safe.
+> **Warning** If you lose **both** the copy file and the passphrase, offsite backups cannot be opened. If someone else gets both, they can learn the server's secret key. Keep the two apart and safe.
 
 > **Tip** In the console's **[Renewal calendar]**, click **[Add a renewal]**, choose **Type** **Other**, name it `Secret key copy check` and set a date one year ahead, so you do not forget to check it (chapter 23).
 
@@ -175,9 +175,9 @@ A **real restore practice** is done on a **separate test server**, not the live 
 
 These steps are for when the server broke or you move to another company's server. The developer does it; it usually takes about an hour. You only need to know the order.
 
-1. Create a new server and install Dahae (Part 2, chapter 4 or 7). On AWS, the developer adds `--backup-bucket <BackupBucket name>` to the command (chapter 4, 4.3), so the new server reads and keeps using the old server's backup bucket.
+1. Create a new server and install Uzipsa (Part 2, chapter 4 or 7). On AWS, the developer adds `--backup-bucket <BackupBucket name>` to the command (chapter 4, 4.3), so the new server reads and keeps using the old server's backup bucket.
 2. (If the old server still works) make a last backup and a secret key copy on the old server.
-3. Put the **secret key copy** on the new server. This needs the lock password. Give the developer the file and password you kept (by phone or another way that is not chat).
+3. Put the **secret key copy** on the new server. This needs the passphrase. Give the developer the file and password you kept (by phone or another way that is not chat).
 4. In the new server's console, fill the **Offsite backup (S3-compatible)** card again with the same values as before and save (chapter 17). On AWS with `--backup-bucket`, skip this step: the card shows **AWS S3 (automatic)**.
 5. The developer puts the data back from the offsite backup.
 6. Sign in with the **old owner account** (email and password). An account you created fresh on the new server disappears during the restore.
@@ -206,7 +206,7 @@ The domain (site address) is now changed on the console's **[Setup]** → **Doma
 > - **The Automatic backup card is red** → Tell your developer: "The automatic backup has stopped, please check." The server disk may be full, so look at the **Server disk** card too.
 > - **Offsite backup says Not set up** → Fill the **Offsite backup (S3-compatible)** card as in chapter 17.
 > - **The offsite backup row is red** → In **[Setup]**, click **[Check connection]** on the offsite backup card (the owner does not need to unlock it). If it says the key is wrong, unlock the card, enter a new key made in the store and click **[Save]**.
-> - **I forgot the key copy's lock password** → That copy cannot be used. While the server still works, make a new copy straight away (27.4).
+> - **I forgot the key copy's passphrase** → That copy cannot be used. While the server still works, make a new copy straight away (27.4).
 > - **[Check connection] on the offsite backup card shows The server role could not reach the AWS bucket. …** → The server cannot reach its AWS bucket. Send a screenshot to your developer: they check that the server was made with the AWS template and that the AWS admin ran `launch.sh --admin` once more.
 > - **The AWS alarm e-mails never arrive** → Look for **AWS Notification - Subscription Confirmation** in the spam folder and click **Confirm subscription** (27.3). If the mail is gone, ask your developer to send it again from AWS.
 > - **After the restore, recent bookings are missing** → That is expected. Bookings after the backup moment are lost. Contact those customers and take the bookings again.

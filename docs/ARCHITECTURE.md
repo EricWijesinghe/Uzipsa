@@ -1,11 +1,11 @@
 # Architecture / 아키텍처
 
-> Engineering reference for Dahae (다해), a self-hosted home-cleaning platform. Every claim cites the code it describes.
+> Engineering reference for Uzipsa (우리집사), the Korean edition of the Dahae self-hosted home-cleaning platform. Every claim cites the code it describes.
 > Status is stated per feature. Items marked **planned** or **unverified** are not production-proven.
 
 ## 요약 (Korean summary)
 
-다해는 청소 업체 한 곳이 자기 서버 한 대에 설치해 운영하는 예약·결제·파트너 배정 시스템입니다.
+우리집사는 청소 업체 한 곳이 자기 서버 한 대에 설치해 운영하는 예약·결제·파트너 배정 시스템입니다.
 
 - **구성**: 고객 앱(모바일·웹 PWA), 파트너(청소 기사) 앱, 사장님 콘솔(관리자 웹·Android), Rust API, PostgreSQL 17, Caddy 웹 서버 한 개로 이루어진 Docker Compose 스택입니다. 설치와 업데이트는 `dahae` 명령(설치 스크립트)으로 합니다.
 - **돈의 흐름**: 결제는 토스페이먼츠(직접 연동) 하나가 처리합니다. 사장님이 켠 결제수단이 모두 토스페이먼츠로 갑니다. 결제와 저장 카드는 시작한 결제사에 고정되어 확인·환불·대사가 그 결제사로 갑니다. 서버는 결제 결과를 항상 결제사에 직접 다시 확인하고, 앱이나 웹훅 본문은 금액 근거로 쓰지 않습니다. 기사 정산은 주 1회(수요일) 지급 날짜로 계산하며, 지급대행(Toss)은 아직 샌드박스 검증 전입니다.
@@ -22,7 +22,7 @@
 |---|---|---|
 | Payments via Toss Payments (direct; the only gateway, set up in the console; checkout, confirm, webhook, daily diff) | Built. Live use needs the owner's Toss contracts and keys; checks that need real test keys are in [payments-setup §6](guide/payments-setup.md) | [`routes/checkouts.rs`](../backend/crates/api/src/routes/checkouts.rs), `providers/toss_payments.rs`, [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | Partner payouts, manual transfer | Built, default mode | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) |
-| Partner payouts via Toss 지급대행 | Built. **Sandbox verification not done** (see [§7](#7-known-limits-and-open-items)) | [`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification) |
+| Partner payouts via Toss 지급대행 | Built. **Sandbox verification not done** (see [§7](#7-known-limits-and-open-items)) | [§7](#7-known-limits-and-open-items) |
 | Encrypted integration keys with lock and unlock | Built | [`routes/setup.rs`](../backend/crates/api/src/routes/setup.rs), [`integrations.rs`](../backend/crates/api/src/integrations.rs) |
 | Offsite backup to S3-compatible storage | Built, optional | [`backup.rs`](../backend/crates/api/src/backup.rs) |
 | PITR (pgBackRest WAL archive) | Optional, off by default | [`deploy/wal`](../deploy/wal), [`CHANGELOG.md`](../CHANGELOG.md) (Unreleased) |
@@ -295,11 +295,11 @@ sequenceDiagram
 - **Training gate.** Off by default; `training_gate_enabled` turns it on (CHANGELOG, Unreleased).
 - **Completion.** `complete_job` refuses a job dated after today (`job_not_started`), writes the report, the settlement, the points and the customer notice in one transaction ([`booking_core.rs`](../backend/crates/api/src/routes/booking_core.rs)).
 - **Quote jobs.** Settlement state is `waiting_balance` until the customer's balance is paid; the payout date is then empty. A job paid in full up front (consult-first) settles as `pending` at once.
-- **Consult-first (Uzipsa V1).** With `consult_first` on, `POST /v1/bookings` makes a consultation (status 0, no charge, no seat) for every service. Staff's `send-quote` is the payment request: price, visit slot (start hour within `visit_hour_start..=visit_hour_end`), `pay_due_at = now + payment_request_hours`, amount due = the whole price; it takes the slot lock and a seat (`util::HOLDS_SEAT`), and releases any coupon on an earlier send. `POST /v1/bookings/{id}/coupon` sets the amount due to price less coupon. Paying it (saved card or Toss checkout, `take_deposit`) confirms the booking, sets `balance_paid` and records kind `full`; past `pay_due_at` it is refused (`payment_request_expired`, a late Toss payment is refunded). The `booking_lifecycle` job ([`consult.rs`](../backend/crates/api/src/routes/consult.rs)) cancels expired requests through `apply_cancel_as`, closes unpriced requests after their wished date and completes paid visits without a partner the day after (`auto_complete_visits`).
+- **Consult-first (Uzipsa V1).** With `consult_first` on, `POST /v1/bookings` makes a consultation (status 0, no charge, no seat) for every service. Staff's `send-quote` is the payment request: price, visit slot (start hour within `visit_hour_start..=visit_hour_end`), `pay_due_at = now + payment_request_hours` (owner setting, default 48, 1 to 720), amount due = the whole price; it takes the slot lock and a seat (`util::HOLDS_SEAT`), and releases any coupon on an earlier send. `POST /v1/bookings/{id}/coupon` sets the amount due to price less coupon. Paying it (saved card or Toss checkout, `take_deposit`) confirms the booking, sets `balance_paid` and records kind `full`; past `pay_due_at`, or once the visit has started, it is refused (`payment_request_expired`, a late Toss payment is refunded). The `booking_lifecycle` job ([`consult.rs`](../backend/crates/api/src/routes/consult.rs)) cancels expired requests through `apply_cancel_as`, closes unpriced requests after their wished date and completes paid visits without a partner the day after (`auto_complete_visits`).
 - **Fee and date.** Gross minus `pros.fee_bps` (default 2,000 bps = 20%, [`partner.rs`](../backend/crates/domain/src/partner.rs) `DEFAULT_FEE_BPS`). Payout date is the next Wednesday strictly after completion (`payout_date`).
 - **Run.** `run_payouts` takes a transaction-scoped advisory lock, groups due settlements per pro, and refuses future dates. It requires a recent owner step-up ([`payouts.rs`](../backend/crates/api/src/routes/payouts.rs)). Only pros with a verified payout account are included.
 - **Transitions.** `requested or sent -> paid` (manual confirm), `requested -> sent -> paid` (Toss), `requested or sent -> failed`, `failed -> requested`; `paid` is terminal ([`payout.rs`](../backend/crates/api/src/payout.rs), pure `next`).
-- **Toss mode.** Requires `TOSS_PAYOUTS_ENABLED=1`, a saved and tested key, and a registered seller per pro ([`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification)). The webhook only triggers a poll ([`routes/webhooks.rs`, `toss`](../backend/crates/api/src/routes/webhooks.rs)).
+- **Toss mode.** Requires `TOSS_PAYOUTS_ENABLED=1`, a saved and tested key, and a registered seller per pro ([§7](#7-known-limits-and-open-items)). The webhook only triggers a poll ([`routes/webhooks.rs`, `toss`](../backend/crates/api/src/routes/webhooks.rs)).
 - **Money is never sent by the sync job.** `payout_sync` only reads transfer status ([`payout_sync.rs`](../backend/crates/api/src/payout_sync.rs)).
 
 ### 4.4 Integration key paste, lock and unlock
@@ -396,9 +396,9 @@ sequenceDiagram
   participant CLI as dahae update
   participant REG as GHCR and sigstore
   participant STACK as Compose stack
-  OWN->>API: queue update job (owner code, double click ignored)
+  OWN->>API: queue update job (owner password step-up, double click ignored)
   API->>JOB: write job file to inbox
-  JOB->>JOB: validate file strictly, check approval for update-tag
+  JOB->>JOB: validate file strictly (no approval code)
   JOB->>CLI: run fixed command
   CLI->>CLI: db roles, then full backup (must succeed)
   CLI->>REG: cosign verify api and web images (keyless, release workflow identity)
@@ -418,9 +418,9 @@ sequenceDiagram
 - **Stable channel holds.** On the stable channel, a new digest must be seen for 24 hours before the scheduled update applies it (`stable_seasoned`, [`install.sh`](../deploy/install.sh)).
 - **Schedule.** Default auto-update on Mondays at 04:00 KST, after the backup; configurable with `dahae update-schedule` (`write_schedules`, `cmd_update_schedule`).
 - **Rollback.** `dahae rollback` backs up first, then starts `PREV_API_IMAGE` and `PREV_WEB_IMAGE`. Database migrations are not reversed; the previous image runs against the newer, additive schema ([`install.sh`](../deploy/install.sh), `cmd_rollback`; [`lib.rs`, `migrate`](../backend/crates/api/src/lib.rs)).
-- **Approval.** Jobs that change the version (`update-tag`, rollback) or the domain (`domain-set`) need an owner approval code on the server; the job runner checks it ([`deploy/agent.sh`](../deploy/agent.sh) header comment). The console sends the code with `POST /v1/admin/host/jobs/{id}/approve`, which writes `inbox/<id>.approve`. The runner moves that file into the root-only `work/` folder before it reads it, and the read is capped at 5 seconds, so a FIFO or a swapped file cannot stall the runner while it holds the lock (`approve_one`, `copy_small`).
+- **Owner step-up, no approval code.** Owner-only jobs (every kind except `status-refresh` and `domain-check`, including the version-raising `update` and `rollback` and the domain change `domain-set`) are accepted only when the API request carries the owner's password step-up (`X-Step-Up`) ([`host_jobs.rs`](../backend/crates/api/src/host_jobs.rs) `needs_owner`). There is no second server code. A job left waiting for approval by an older runner is cancelled by the current runner (`drop_old_slot`, [`deploy/agent.sh`](../deploy/agent.sh)).
 - **Former domains.** After `dahae domain`, the API records the old host as an alias ([`domains.rs`](../backend/crates/api/src/domains.rs), settings row `domains`), adds it to CORS, and answers Caddy's on-demand TLS question (`/internal/tls-ask`). Caddy's `https://` catch-all site serves aliases like the main domain and redirects only website pages; nothing about aliases is in compose or `.env`.
-- **Job file format.** The API writes one file per job (`id`, `kind`, `arg`, optional `token`). The runner accepts only known keys, rejects duplicates and stale ids (older than 15 min), and never interprets file content as shell ([`deploy/agent.sh`](../deploy/agent.sh), [`host_jobs.rs`](../backend/crates/api/src/host_jobs.rs)). Kinds the API writes: `status-refresh`, `backup-now`, `update`, `update-skip`, `channel`, `restart`, `schedule`, `heartbeat`, `domain-check`, `domain-set`, `host-approval-enroll`; the runner also handles `update-tag`, `rollback`, `logs` and `offsite-list` ([`deploy/agent.sh`](../deploy/agent.sh)).
+- **Job file format.** The API writes one file per job (`id`, `kind`, `arg`, optional `token`). The runner accepts only known keys, rejects duplicates and stale ids (older than 15 min), and never interprets file content as shell ([`deploy/agent.sh`](../deploy/agent.sh), [`host_jobs.rs`](../backend/crates/api/src/host_jobs.rs)). Kinds the API writes: `status-refresh`, `backup-now`, `update`, `update-skip`, `channel`, `restart`, `schedule`, `heartbeat`, `domain-check`, `domain-set`, `rollback`, `keys-backup` (and the internal `keys-confirm`); the runner also handles `update-tag`, `logs` and `offsite-list` ([`deploy/agent.sh`](../deploy/agent.sh)). The API does not write `update-tag`.
 - **Release gate.** A tag publishes nothing unless CI and the install end-to-end test pass on the same commit; the release workflow pins actions to commit SHAs ([`release.yml`](../.github/workflows/release.yml) header).
 
 ---
@@ -577,8 +577,8 @@ Each item is stated as the code and documents state it, with the owner-facing ac
 
 | # | Item | Where | Status |
 |---|---|---|---|
-| 1 | Toss payouts are not verified against a sandbox: JWE body acceptance, amount sub-fields, idempotency header, seller response fields | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (shortcut), [`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification) | Open. Mode stays `manual` until verified |
-| 2 | Toss webhook signature: the code verifies HMAC-SHA256 with the security key, but the code's own comment asks for one live test webhook. [`DEPLOY.md` §7](DEPLOY.md#7-toss-payouts-지급대행-sandbox-verification) step 6 requires a valid signature, and its line 334 says no signature scheme is documented. Confirm in a live test | [`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) | Open. Confirm once in a sandbox before live payouts |
+| 1 | Toss payouts are not verified against a sandbox: JWE body acceptance, amount sub-fields, idempotency header, seller response fields | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (shortcut), [§7](#7-known-limits-and-open-items) | Open. Mode stays `manual` until verified |
+| 2 | Toss webhook signature: the code verifies HMAC-SHA256 with the security key, but the code's own comment asks for one live test webhook. [`DEPLOY.md`](DEPLOY.md) step 6 requires a valid signature, and its line 334 says no signature scheme is documented. Confirm in a live test | [`providers/toss_webhook.rs`](../backend/crates/api/src/providers/toss_webhook.rs) | Open. Confirm once in a sandbox before live payouts |
 | 3 | Rate limits are per process; the general bucket multiplies with replicas | [`ratelimit.rs`](../backend/crates/api/src/ratelimit.rs) (shortcut) | Fine for one replica |
 | 4 | No edge rate limit on `/v1/auth/*` (the stock Caddy image has no rate-limit module) | [`deploy/Caddyfile`](../deploy/Caddyfile) (shortcut) | App-level buckets apply; an edge module is a later option |
 | 5 | Card billing: decline codes beyond the spec's error types need one live test charge | [`toss_payments.rs`](../backend/crates/api/src/providers/toss_payments.rs) | Open until a live test charge |

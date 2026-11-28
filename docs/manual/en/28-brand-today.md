@@ -26,7 +26,7 @@ Name, logo and colour all live on one card: **[Setup]** → **Business profile**
 
 > **Note** Every time an app asks the server something, it also checks whether the brand changed. It checks again when the app comes back to the screen. So after saving, close and reopen the app once, or move to another screen, and the new name and colour appear.
 
-> **Note** Dahae sends customers no emails. Notifications go by SMS, AlimTalk and app push, so there is no email text to change.
+> **Note** Uzipsa sends customers no emails. Notifications go by SMS, AlimTalk and app push, so there is no email text to change.
 
 ---
 
@@ -105,7 +105,7 @@ Without a logo, the built-in Dahae logo shows. That logo belongs to the Dahae co
 
 > **Warning** A very light colour shows, in red: **White text on this colour is hard to read, so the apps will not use it. Choose a darker colour.** The colour is saved, but the apps ignore it and use the default colour. Choose a darker one.
 
-> **Tip** The Dahae default colour on a new install is `#187A8F`.
+> **Tip** The default colour on a new install is `#187A8F`.
 
 ---
 
@@ -371,7 +371,7 @@ The console cannot change these names. Change them in each company's admin pages
 
 | What | Why |
 |---|---|
-| The software credit on every page, **다해 소프트웨어 © 2026 Eric Wijesinghe** | A licence condition, so it stays (chapter 0) |
+| The software credit on every page, **Dahae software © 2026 Eric Wijesinghe** (the Dahae software Uzipsa is built on) | A licence condition, so it stays (chapter 0) |
 | The install ID of the console installed as an app | Changing it would split already installed consoles in two. The visible name follows: **(name) 관리자**, short name **(short name) 관리** |
 | Service area (Seoul), booking start time, holidays, currency (won), languages (Korean and English), time zone (Korea) | These need program changes. Ask the developer |
 

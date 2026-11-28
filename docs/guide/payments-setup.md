@@ -2,7 +2,7 @@
 
 > 이 문서는 결제 키를 받은 뒤 채워 넣는 **빈칸 템플릿**이에요. 실제 값은 여기에 적지 마세요.
 > 모든 값은 콘솔 [설정] 화면에 붙여넣어 저장해요. 서버 코드·앱·웹 파일·로그에는 넣지 않아요.
-> 우집사(Uzipsa)는 **토스페이먼츠 하나로만** 결제를 받아요. 다른 결제사(PortOne 등)는 없어요.
+> 우리집사(Uzipsa)는 **토스페이먼츠 하나로만** 결제를 받아요. 다른 결제사(PortOne 등)는 없어요.
 
 ## 0. 키 종류와 공개 범위
 
@@ -50,17 +50,17 @@
 
 스위치 이름은 **사용: 토스페이먼츠로 결제 받기** 예요. 건드리지 않고 처음 저장하면 라이브 키는 켜진 채, 테스트 키는 꺼진 채 저장되고, 그 값은 키를 바꿔도 그대로예요. 켜져 있으면 켜진 결제수단을 모두 토스페이먼츠로 받고, 자동결제 키가 있으면 새 카드도 토스페이먼츠에 저장해요. 끄면 새 결제와 새 카드 저장이 멈추고 고객에게 결제수단이 보이지 않아요. 진행 중인 결제, 환불, 대사, 웹훅, 저장된 카드와 정기결제는 계속 처리해요.
 
-1. **테스트 키로 저장**: 테스트 키(`test_`)를 넣고 저장해요. 처음 저장은 소유자 인증 코드가 필요하고, 저장하면 카드가 잠겨요.
+1. **테스트 키로 저장**: 테스트 키(`test_`)를 넣고 저장해요. 처음 저장할 때는 사장님 비밀번호를 한 번 더 입력해야 하고, 저장하면 카드가 잠겨요.
 2. **[API 키 확인]**: 결제창 MID 키, 그다음 자동결제 MID 키를 확인해요. 자동결제 키만 틀리면 "자동결제(빌링) 키가 올바르지 않아요"가 떠요. 이 확인은 시크릿 키만 봐요. 다른 MID 의 클라이언트 키를 넣었다면 첫 테스트 결제에서야 드러나요.
 3. **웹훅 등록**: 카드 옆 복사 버튼의 주소 `<PUBLIC_BASE_URL>/v1/webhooks/tosspayments` 를 개발자센터 **웹훅** 메뉴에서 **결제창 MID** 에 등록하고, `PAYMENT_STATUS_CHANGED` 와 `DEPOSIT_CALLBACK` 이벤트를 골라요. 자동결제 MID 에는 등록하지 않아도 돼요. 지급대행 주소 `/v1/webhooks/toss` 와 헷갈리지 마세요.
 4. **결제 수단 고르기**: 설정 > **결제 수단**에서 토스페이먼츠와 계약·승인된 수단만 켜 두세요 (처음에는 10개 수단이 모두 켜져 있어요). 승인 안 된 수단을 고른 고객은 토스페이먼츠 오류를 봐요. 줄마다 "결제사: 토스페이먼츠"가 보여요.
-5. **켜고 시험하기**: 잠금 해제(소유자 코드) → **사용** 켜기 → 저장. "결제 연결" 제목 아래 "결제를 받는 곳: 토스페이먼츠 (테스트 키: 실제 돈이 오가지 않아요)"가 보여요. 아래 6절을 결제수단마다 해 보고, 테스트 결제는 모두 환불해요.
+5. **켜고 시험하기**: 잠금 해제(비밀번호 확인) → **사용** 켜기 → 저장. "결제 연결" 제목 아래 "결제를 받는 곳: 토스페이먼츠 (테스트 키: 실제 돈이 오가지 않아요)"가 보여요. 아래 6절을 결제수단마다 해 보고, 테스트 결제는 모두 환불해요.
 6. **라이브 키로 바꾸기**: 잠금 해제 → 키를 모두 라이브 키(`live_`)로 바꿔 **사용**이 켜진 채 저장 → [API 키 확인]. "테스트 키" 표시가 사라졌는지 봐요. 테스트 키로 받은 예약은 결제 완료로 보여도 실제 돈이 들어오지 않아요.
 7. **멈추기**: 잠금 해제 → **사용** 끄기 → 저장. 바꿀 때마다 감사 기록에 남아요.
 
 **지급대행 (토스)** 카드: 시크릿 키(`test_sk_` 또는 `live_sk_`)와 보안 키(64자리)를 붙여넣고 **저장** → [연결 확인] → 성공 후 지급 방식을 `toss` 로 바꿔요. 웹훅 주소는 `<PUBLIC_BASE_URL>/v1/webhooks/toss` (`payout.changed`, `seller.changed`)예요.
 
-**잠금**: 저장하면 카드가 잠겨요. 비밀 값은 `••••` 로만 보이고, 클라이언트 키와 지급 방식처럼 식별용 값만 그대로 보여요. 값을 바꾸려면 **잠금 해제**(소유자, 6자리 코드)를 눌러요. 5분 뒤 자동으로 잠기고, **잠그기**로 바로 잠글 수 있어요. 잠금, 해제, 저장, 실패한 해제 시도는 값 없이 감사 기록에 남아요.
+**잠금**: 저장하면 카드가 잠겨요. 비밀 값은 `••••` 로만 보이고, 클라이언트 키와 지급 방식처럼 식별용 값만 그대로 보여요. 값을 바꾸려면 **잠금 해제**(소유자, 비밀번호 확인)를 눌러요. 5분 뒤 자동으로 잠기고, **잠그기**로 바로 잠글 수 있어요. 잠금, 해제, 저장, 실패한 해제 시도는 값 없이 감사 기록에 남아요.
 
 ## 5. 웹훅 점검
 
@@ -103,11 +103,11 @@ This is a **fill-in template**. Enter the real values only in the console (Setti
 
 Contracts first: the Toss Payments online-payment contract (payment-window MID); each easy pay approved separately; an auto-billing (빌링) contract with its own MID only for saved cards and recurring visits (without it cards pay in the window each time and customers without a saved card cannot start a subscription); virtual-account and cash-receipt settings in the Toss merchant admin. Customers request cash receipts in the Toss window (bank transfer, virtual account); Toss issues and cancels them.
 
-Console order (Settings › Payments, the **Toss Payments** card). The switch is **Active: take payments with Toss Payments**. Saved for the first time without touching it, live keys are stored on and test keys off. On, every switched-on payment method is paid through Toss Payments, and new cards are saved with Toss Payments when it has the billing pair. Off stops new payments and card saves (customers see no payment method); payments in progress, refunds, reconciliation, webhooks, saved cards and subscriptions keep running. (1) Save the test keys (owner code on the first save; the card locks); (2) Check API key: the window keys, then the billing keys (`billing_invalid_key` when only the billing pair fails); it checks the secret keys only; (3) register `<PUBLIC_BASE_URL>/v1/webhooks/tosspayments` on the payment-window MID with `PAYMENT_STATUS_CHANGED` and `DEPOSIT_CALLBACK`; (4) under Setup > **Payment methods**, leave on only the methods Toss Payments contracted and approved (all 10 are on at first); each row shows "Gateway: Toss Payments"; (5) unlock, switch **Active** on, Save: the heading shows "Payments go to: Toss Payments (test keys: no real money moves)"; run the test list below per method and refund every test payment; (6) unlock, replace the keys with live keys (`live_`), Save with Active on, Check API key again; (7) to pause, unlock, switch Active off, Save. Every change is in the audit log.
+Console order (Settings › Payments, the **Toss Payments** card). The switch is **Active: take payments with Toss Payments**. Saved for the first time without touching it, live keys are stored on and test keys off. On, every switched-on payment method is paid through Toss Payments, and new cards are saved with Toss Payments when it has the billing pair. Off stops new payments and card saves (customers see no payment method); payments in progress, refunds, reconciliation, webhooks, saved cards and subscriptions keep running. (1) Save the test keys (the owner enters the password again on the first save; the card locks); (2) Check API key: the window keys, then the billing keys (`billing_invalid_key` when only the billing pair fails); it checks the secret keys only; (3) register `<PUBLIC_BASE_URL>/v1/webhooks/tosspayments` on the payment-window MID with `PAYMENT_STATUS_CHANGED` and `DEPOSIT_CALLBACK`; (4) under Setup > **Payment methods**, leave on only the methods Toss Payments contracted and approved (all 10 are on at first); each row shows "Gateway: Toss Payments"; (5) unlock, switch **Active** on, Save: the heading shows "Payments go to: Toss Payments (test keys: no real money moves)"; run the test list below per method and refund every test payment; (6) unlock, replace the keys with live keys (`live_`), Save with Active on, Check API key again; (7) to pause, unlock, switch Active off, Save. Every change is in the audit log.
 
 Toss payout card: secret key and security key, Save, Check connection, then mode `toss`; webhook `<PUBLIC_BASE_URL>/v1/webhooks/toss` (`payout.changed`, `seller.changed`), signed with `tosspayments-webhook-signature`; an invalid signature gets 401.
 
-Each card locks after it is saved. Secrets show only a mask; identifiers such as the client key and the payout mode show in full. To replace a value, press Unlock (owner only, 6-digit code), paste and Save. An unlock ends after 5 minutes, or sooner with Lock now. The owner can run a check on a locked card. Lock, unlock, save and failed unlock attempts are audited without the values.
+Each card locks after it is saved. Secrets show only a mask; identifiers such as the client key and the payout mode show in full. To replace a value, press Unlock (owner only, password check), paste and Save. An unlock ends after 5 minutes, or sooner with Lock now. The owner can run a check on a locked card. Lock, unlock, save and failed unlock attempts are audited without the values.
 
 Webhooks never move money by themselves: the server re-reads the payment from Toss before acting.
 

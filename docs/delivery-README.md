@@ -1,4 +1,4 @@
-# 다해 설치 안내
+# 우리집사 설치 안내
 
 이 저장소에는 **설치 프로그램과 안내서만** 있어요. 코드를 고치거나 빌드할 일은 없어요.
 
@@ -10,7 +10,7 @@
 | 3 | [앱 출시](guide/03-앱-출시.md) | 설치 담당 → 개발자 | 계정 승인 기간은 스토어 기준 |
 | 4 | [사장님 가이드](guide/04-사장님-가이드.md) | 사장님 | 매일 5분 |
 
-**1단계 설치 파일:** [dahae-install-page.html](dahae-install-page.html) 을 내려받아 브라우저로 열면 서버 만들기 화면에 붙여넣을 내용을 만들어요. (Download the file and open it in a browser; GitHub shows it as code.)
+**1단계 설치 파일:** 개발자에게 받은 `dahae-install-page.html` 을 내려받아 브라우저로 열면 서버 만들기 화면에 붙여넣을 내용을 만들어요. (Download the file and open it in a browser; GitHub shows it as code.)
 
 ## 설치 명령
 서버 SSH 화면에 붙여넣기 (주소의 `v…` 버전 태그는 바뀌지 않아요):

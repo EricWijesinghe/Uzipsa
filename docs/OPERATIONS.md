@@ -1,4 +1,4 @@
-# 다해 운영 가이드 · Dahae operations guide
+# 우리집사 운영 가이드 · Uzipsa operations guide
 
 > 대상 / Audience: 사장님(서버 운영자) · 엔지니어와 리뷰어 / owners who run the server, engineers and reviewers.
 > 장애가 났을 때는 먼저 [RUNBOOK.md](RUNBOOK.md) 를 보세요. 이 문서는 평소 운영 방법과 구조를 설명해요.
@@ -196,7 +196,7 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
 `POST /v1/admin/host/jobs/{id}/kept` (요청한 사장님만, `downloaded` → `kept` 한 번)가 `keys-confirm` 작업을 넣어 `KEY_ESCROW_AT` 을 기록해요
 (클라이언트는 이 종류를 직접 넣을 수 없어요). 콘솔 **시스템 상태 > 서버 업데이트 > 복구** 카드가 두 작업을 버튼으로 보여 줘요.
 
-버전을 올리거나 되돌리는 작업(`update-tag`, `rollback`)과 도메인 바꾸기(`domain-set`)는 사장님 비밀번호 재인증(`X-Step-Up`)이 있어야 실행돼요. 서버 승인 코드는 이 판에 없어요.
+버전을 올리거나 되돌리는 작업(`update`, `rollback`)과 도메인 바꾸기(`domain-set`)는 사장님 비밀번호 재인증(`X-Step-Up`)이 있어야 실행돼요. 서버 승인 코드는 이 판에 없어요.
 작업은 `POST /v1/admin/host/jobs` 로 들어가고, 실행기는 `X-Step-Up` 을 확인한 뒤 바로 실행해요. 승인 코드 단계는 없어요.
 
 **v1.6.0 이하로 설치한 서버는 한 번 설치 줄을 다시 실행해야 해요.** 그 버전의 `dahae update` 는 작업 실행기와 `dahae` 명령을 바꾸지
@@ -222,7 +222,7 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
 ## 5. 되돌리기 · Rollback
 
 - `sudo dahae rollback`: 마지막 업데이트 직전 이미지로 돌아가요. 되돌리기 전에 백업을 먼저 해요 (`cmd_rollback`).
-- **콘솔에서:** **시스템 상태 > 서버 업데이트 > 복구 > 이전 버전으로 되돌리기** (사장님 코드 → 작업 실행기가 쓴 요약 "이전 버전으로 되돌려요: v1.6.1" 확인 →
+- **콘솔에서:** **시스템 상태 > 서버 업데이트 > 복구 > 이전 버전으로 되돌리기** (작업 실행기가 쓴 요약 "이전 버전으로 되돌려요: v1.6.1" 확인 →
   사장님 비밀번호 재인증). 요약의 버전은 작업 실행기가 `PREV_API_IMAGE` 이미지의 버전 표시에서 읽어요 (`prev_version`). 작업 실행기가 `dahae rollback` 을 실행하고,
   끝나지 못하면 이유를 콘솔에 보여 줘요 (`fail_reason`): 정산 확인 4, 이전 버전 없음 6, 관리 도구만 못 되돌림 5, 그 밖은 `dahae logs` 안내.
   기다리던 작업이 아직 진행 중이면 "아직 진행 중" 으로 보여요.
@@ -243,8 +243,8 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
   토스가 응답하지 않은 송금(요청·송금 상태)이나 주인이 '안 보냄'으로 확인한 실패 정산이 남아 있으면, 1.4 가 그 작업의 예약 취소를 받아 환불하거나
   새 키로 다시 보내서 같은 정산이 두 번 나갈 수 있어요. 그래서 `dahae rollback` 은 이런 정산이 한 건이라도 있거나 확인하지 못하면 멈추고 건수를 알려 줘요.
   콘솔 [정산]에서 상태 확인으로 토스 결과가 정리된 뒤 다시 하세요.
-- **주의: 토스페이먼츠 결제를 쓰는 동안 토스 이전 버전으로 되돌리지 마세요.** 마이그레이션 0500~0502 는 그대로 두어도 괜찮지만, 이전 버전은
-  토스페이먼츠 결제를 PortOne 에서 찾다가 만료 처리하고, 토스 환불을 하지 못해요. 먼저 콘솔에서 **사용: 토스페이먼츠로 결제 받기** 를 끄고 (새 토스 결제만 멈춰요),
+- **주의: 토스페이먼츠 결제를 쓰는 동안 토스 이전 버전으로 되돌리지 마세요.** 마이그레이션 0500~0502 는 그대로 두어도 괜찮지만, 9001 이전 버전은
+  결제 수단을 PortOne 에서 찾아서, 토스 결제를 만료 처리하고 토스 환불을 하지 못해요. 이 판은 옛 PortOne 행을 조회·환불·청구하지 않고 그대로 둬요. 먼저 콘솔에서 **사용: 토스페이먼츠로 결제 받기** 를 끄고 (새 토스 결제만 멈춰요),
   진행 중이거나 입금을 기다리는 토스 결제, 대기 중인 토스 환불이 하나도 없을 때까지 기다린 뒤 되돌리세요.
 
 ---
@@ -298,7 +298,7 @@ tail -n 50 /opt/malkkeum/backups/backup.log   # 백업 기록
   (DB 비밀번호 같은 다른 값은 넣지 않아요).
   끝나면 "서버 밖에 보관했어요" 를 직접 입력해야 기록돼요 (`--yes` 로는 확인되지 않아요, `key_escrow_confirm`).
   `dahae status` 는 이 확인이 없으면 경고해요.
-- **콘솔에서 (터미널 없이):** **시스템 상태 > 서버 업데이트 > 복구 > 비밀 키 사본 내려받기**. 잠금 비밀번호(12자 이상)를 두 번 넣고 사장님 코드를 넣으면
+- **콘솔에서 (터미널 없이):** **시스템 상태 > 서버 업데이트 > 복구 > 비밀 키 사본 내려받기**. 잠금 비밀번호(12자 이상)를 두 번 넣고 사장님 비밀번호로 다시 확인하면
   `dahae-keys-<날짜>.env.enc` 가 내려받아져요 (한 번만). 저장한 뒤 **서버 밖에 보관했어요** 를 눌러야 보관 확인이 기록돼요 (취소하면 기록하지 않아요).
   파일은 `dahae keys-restore` 로 그대로 열려요.
 
@@ -479,9 +479,9 @@ Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
 - Schema changes are additive (expand, then contract later), because a rollback runs the previous release on the migrated schema ([docs/DEPLOY.md](DEPLOY.md) §2).
 
 ## 5. Rollback
-`sudo dahae rollback` restores the images recorded before the last update (`PREV_API_IMAGE`, `PREV_WEB_IMAGE`) after taking a backup. It never removes data. When the last update left `host/install.prev.sh` (and `host/agent.prev.sh`), the host tools go back to that version too (`tools_rollback`, no new download); that record moves only when the images really change. The console has the same rollback (System status > Server update > Recovery: owner code, then the server approval code for the agent's own summary, which names the target version); exit 4 = payout check, 5 = tools not rolled back, 6 = no previous version, and the console shows why. After a rollback, `host/rollback-hold` keeps the weekly auto-update from re-applying the version rolled back from until the channel moves on; a manual update clears it. Migration 0326 makes saved-card key sealing one-way: after it runs, a rollback breaks saved-card charges. Roll forward, or restore the pre-update backup ([docs/DEPLOY.md](DEPLOY.md) §2).
+`sudo dahae rollback` restores the images recorded before the last update (`PREV_API_IMAGE`, `PREV_WEB_IMAGE`) after taking a backup. It never removes data. When the last update left `host/install.prev.sh` (and `host/agent.prev.sh`), the host tools go back to that version too (`tools_rollback`, no new download); that record moves only when the images really change. The console has the same rollback (System status > Server update > Recovery: the owner's password step-up, after checking the agent's own summary, which names the target version); exit 4 = payout check, 5 = tools not rolled back, 6 = no previous version, and the console shows why. After a rollback, `host/rollback-hold` keeps the weekly auto-update from re-applying the version rolled back from until the channel moves on; a manual update clears it. Migration 0326 makes saved-card key sealing one-way: after it runs, a rollback breaks saved-card charges. Roll forward, or restore the pre-update backup ([docs/DEPLOY.md](DEPLOY.md) §2).
 
-**Rollback to Dahae 1.6.5 after the 2FA removal.** Migration `9000_clear_staff_2fa.sql` clears the staff TOTP columns and the recovery codes. It drops nothing, and 1.6.5 runs with `set_ignore_missing(true)`, so it starts on the migrated database. On 1.6.5 `STAFF_MFA_REQUIRED` defaults to on, so an admin with cleared TOTP gets `mfa_enrol_required` and a challenge token after the password. The enrolment path then works: `POST /v1/auth/staff/mfa/enrol` gives a new secret, `/enrol/confirm` with a code from a new authenticator turns TOTP on and returns session tokens with ten new recovery codes. This is a sign-in path, not a lock-out. Proof: `backend/crates/api/tests/wipe_rollback.rs` in the 1.6.5 tree (run on the Dahae 1.6.5 tree, F:/EC tag v1.6.5, against the migrated schema with 9000 applied): PASS on 2026-11-28. Copy kept at D:/scrub/handover/uzipsa-wipe-rollback-proof.rs. Rollback is limited to before the first Version 1 booking (decision D7). Before a rollback, tell the owner that the admin will need an authenticator app again.
+**Rollback to a release from before the 2FA removal (Dahae 1.6.5 and older).** The current release has no second factor: staff sign in with the password, and sensitive actions need a fresh password step-up. Migration `9000_clear_staff_2fa.sql` cleared the old staff TOTP columns and recovery codes; nothing in the current release reads them. A release from before the removal still expects an authenticator app. On 1.6.5 `STAFF_MFA_REQUIRED` defaults to on, so an admin whose TOTP was cleared gets `mfa_enrol_required` and a challenge token after the password. The enrolment path then works: `POST /v1/auth/staff/mfa/enrol` gives a new secret, and `/enrol/confirm` with a code from a new authenticator turns TOTP on and returns session tokens with ten new recovery codes. This is a sign-in path, not a lock-out. Before rolling back to such a release, tell the owner that the admin will need an authenticator app again.
 
 Do not roll 1.5 back to 1.4 while a Toss payout waits on Toss. Migrations 0472 (`toss_ref`) and 0473 (`owner_not_sent_at`, `toss_memo`) add payout states 1.4 does not know: with a payout `failed` with `owner_not_sent_at` set, or `requested`/`sent` with a `failure_reason` (a send with no answer), 1.4 lets a cancel refund the job and may re-send under a new key, so the same payout can go out twice. `dahae rollback` refuses while any such payout exists, or when it cannot run the check, and prints the count (`payouts_settled_for_rollback` in [deploy/install.sh](../deploy/install.sh)). Settle them with the status check in the console's 정산 page first.
 
@@ -489,7 +489,7 @@ Do not roll 1.5 back to 1.4 while a Toss payout waits on Toss. Migrations 0472 (
 - Local: daily at 03:30 Korea time and before every update, rollback and restore. Files are sealed with AES-256-GCM (`MKB1` format, key derived from `DATA_KEY`) and kept by modification time: database dumps 14 days, photo archives: after a backup whose photo archive reached offsite storage, those older than 3 days are removed, otherwise 14 days (`BACKUP_KEEP_DAYS`, `PHOTO_KEEP_DAYS_OFFSITE` in [deploy/install.sh](../deploy/install.sh) `cmd_backup`, [backend/crates/api/src/backup.rs](../backend/crates/api/src/backup.rs)). If sealing fails, the plaintext stays and the command fails; update, rollback and restore refuse to run.
 - Offsite (optional): console **설정 > 외부 백업** (S3-compatible). Default retention 30 days, maximum 3650 ([backend/crates/api/src/integrations.rs](../backend/crates/api/src/integrations.rs)). An offsite failure is logged and does not hide the local backup.
 - AWS automatic offsite: the AWS template's private bucket (block public access, versioning, SSE-S3, 35-day expiry plus 35 days for old versions, retained on stack delete). The instance role may only create (PutObject only with `If-None-Match: *`), get and list (no delete, no overwrite), so lifecycle does the retention and the connection check lists instead of writing a test object. `BACKUP_S3_BUCKET`/`BACKUP_S3_REGION` reach the api from the template's UserData through `.env` and compose; with no keys saved on the console card the API signs with IMDSv2 role credentials (session token signed, refreshed 5 minutes before expiry; hop limit 2 for the container). The card shows "AWS S3 (automatic)"; error code `no_instance_role` when the role is missing.
-- Keys: `dahae keys-backup` writes a passphrase-locked copy of DATA_KEY and JWT_SECRET only (at least 12 characters, PBKDF2 with 600,000 iterations). The owner must type the escrow confirmation in a terminal; `--yes` does not record it. From the console (Recovery > download the secret key copy): passphrase twice and the owner code; the passphrase travels hex-encoded in the job file only (never in the database or audit log), the sealed file comes back once to the requesting owner, and only the owner's "Kept off the server" after the file was saved (`POST …/kept`) queues `keys-confirm`, which records `KEY_ESCROW_AT`.
+- Keys: `dahae keys-backup` writes a passphrase-locked copy of DATA_KEY and JWT_SECRET only (at least 12 characters, PBKDF2 with 600,000 iterations). The owner must type the escrow confirmation in a terminal; `--yes` does not record it. From the console (Recovery > download the secret key copy): passphrase twice and the owner's password step-up; the passphrase travels hex-encoded in the job file only (never in the database or audit log), the sealed file comes back once to the requesting owner, and only the owner's "Kept off the server" after the file was saved (`POST …/kept`) queues `keys-confirm`, which records `KEY_ESCROW_AT`.
 - Restore: `dahae restore backups/db-….sql.gz.enc` takes a pre-restore backup, stops the API, applies the SQL in one transaction as the app role, swaps the photo archive, and restarts the API. `restore-offsite` downloads and decrypts a named offsite backup first. Lost `DATA_KEY` means offsite backups cannot be opened.
 - Objectives (without WAL archiving): recovery point up to 24 hours; recovery time about 1 hour on a fresh server ([docs/DEPLOY.md](DEPLOY.md) §2). WAL archiving (engineer setup, [deploy/wal/](../deploy/wal/)) targets about 5 minutes.
 

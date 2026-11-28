@@ -12,7 +12,7 @@ Basis: official docs and OpenAPI spec (2026-11). `[verified]` = read in the orig
 
 ## 1. 토스페이먼츠 결제 (직접 연동, 유일한 결제사)
 
-우집사(Uzipsa)는 토스페이먼츠 하나로만 결제를 받아요. 콘솔 **결제 (토스페이먼츠)** 카드의 **사용: 토스페이먼츠로 결제 받기** 스위치가 켜져 있으면 켜진 결제수단이 모두 토스페이먼츠로 가고, 자동결제 키가 있으면 새 카드도 토스페이먼츠에 저장돼요. 끄면 새 결제와 새 카드 저장이 멈춰요. 이미 시작한 결제, 환불, 저장된 카드는 계속 처리돼요 ([설정 가이드 4절](payments-setup.md)). 예전 버전이 PortOne 에 남긴 행은 조회·환불·청구하지 않아요.
+우리집사(Uzipsa)는 토스페이먼츠 하나로만 결제를 받아요. 콘솔 **결제 (토스페이먼츠)** 카드의 **사용: 토스페이먼츠로 결제 받기** 스위치가 켜져 있으면 켜진 결제수단이 모두 토스페이먼츠로 가고, 자동결제 키가 있으면 새 카드도 토스페이먼츠에 저장돼요. 끄면 새 결제와 새 카드 저장이 멈춰요. 이미 시작한 결제, 환불, 저장된 카드는 계속 처리돼요 ([설정 가이드 4절](payments-setup.md)). 예전 버전이 PortOne 에 남긴 행은 조회·환불·청구하지 않아요.
 The Uzipsa edition takes payments through Toss Payments only. With the Toss Payments card's switch "Active: take payments with Toss Payments" on, every switched-on method goes to Toss Payments, and new cards are saved there when it has the billing pair. Off stops new payments and card saves; existing payments, refunds and saved cards keep running. Rows an older release left on PortOne are never looked up, refunded or charged.
 
 ### 키와 인증 · Keys and authentication
@@ -22,9 +22,9 @@ The Uzipsa edition takes payments through Toss Payments only. With the Toss Paym
 - 테스트 키와 라이브 키는 섞을 수 없어요. 섞으면 `INVALID_API_KEY` / `UNAUTHORIZED_KEY` `[확인]`
 - 보안 키(64자리 16진수)는 웹훅 서명 HMAC에 써요 `[확인]`
 
-### 결제 흐름 · Payment flow (Dahae)
+### 결제 흐름 · Payment flow (우리집사)
 - 결제창: V2 SDK `TossPayments(clientKey).payment({customerKey: ANONYMOUS}).requestPayment({...})`. 간편결제는 `method: "CARD"` + `card.flowMode: "DIRECT"` + `card.easyPay`로 바로 열어요. 앱의 결제수단 선택 화면이 그대로 유지돼요 `[확인]`
-- 승인: 성공 주소로 `paymentKey, orderId, amount`가 와요. 10분 안에 `POST /v1/payments/confirm {paymentKey, orderId, amount}`로 승인해야 돈이 움직여요 `[확인]`. Dahae는 `/pay/toss-success.html`이 `POST /v1/checkouts/{id}/toss-confirm`을 부르고, 서버가 저장된 금액으로 승인해요.
+- 승인: 성공 주소로 `paymentKey, orderId, amount`가 와요. 10분 안에 `POST /v1/payments/confirm {paymentKey, orderId, amount}`로 승인해야 돈이 움직여요 `[확인]`. 우리집사는 `/pay/toss-success.html`이 `POST /v1/checkouts/{id}/toss-confirm`을 부르고, 서버가 저장된 금액으로 승인해요.
 - `orderId`는 항상 우리 id(결제 id, `{kind}-{uuid}`, `subvisit-{visit}-{n}`)예요. 6–64자, `[A-Za-z0-9_=-]` `[확인]`. `paymentKey`는 저장하지 않고 `GET /v1/payments/orders/{orderId}`로 다시 찾아요.
 
 ### 연산 · Operations

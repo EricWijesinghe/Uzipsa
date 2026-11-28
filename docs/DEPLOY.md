@@ -86,7 +86,7 @@ owner and extension lines of older dumps are dropped on the way in.
 
 The owner never edits a file on the server. Everything after the install line is either the console
 wizard or a `dahae` command (`guide/07-운영-명령어.md`); `/opt/malkkeum/.env` is only copied somewhere
-safe. Brand: the user-visible name is 다해 / Dahae and the CLI is `dahae` (`malkkeum` stays as a
+safe. Brand: the user-visible name here is 우리집사 / Uzipsa (the Korean edition of the Dahae platform); the CLI is `dahae` (`malkkeum` stays as a
 symlink). Internal ids keep the old name: `/opt/malkkeum`, image names, the
 `Dahae-install` repo, `MALKKEUM_*` installer variables (`DAHAE_*` is accepted too).
 
@@ -148,8 +148,8 @@ process holds port 80 or 443.
   pre-update backup. Run one server instance during this update: stop the old container before the new
   one starts, so no old process writes a plaintext key after the seal. The old `payment_methods_billing_key_live`
   index is dropped in the contract migration of the next release.
-- **Toss Payments only (migration 9001) changes column defaults only.** Rolling back to Dahae restores PortOne as an option; rows stay on Toss.
-- **Toss Payments (migrations 0500-0502) is safe for the schema only.** A release from before Toss looks Toss
+- **History: Toss Payments only (migration 9001) changes column defaults only.** A rollback to a release from before 9001 offers PortOne again as an option; the rows stay on Toss, and this release never looks up, charges or refunds PortOne rows.
+- **History: Toss Payments (migrations 0500-0502) is safe for the schema only.** A release from before Toss looks Toss
   checkouts up at PortOne, marks them expired, and cannot refund Toss payments. Before rolling back, switch off the
   Toss card's "Active: take payments with Toss Payments" (it stops only new Toss payments) and wait until no Toss checkout is pending or awaiting deposit and no Toss refund is queued.
 - **Backups, RPO and RTO.** Every server takes a `pg_dump` daily at 03:30 KST and before every
@@ -200,7 +200,7 @@ process holds port 80 or 443.
 
 ### AWS server and GitHub deploys (per client)
 
-The release also uploads `dahae-aws.yaml` (CloudFormation, pinned to the same `install.sh`) as a release asset, signed like the install page. The developer launches it in the client's AWS console, signed in as the deployer IAM user, or runs [`deploy/aws/launch.sh`](../deploy/aws/launch.sh) in CloudShell, which pins the latest release's `install.sh` into the same template; [`.github/workflows/deploy-aws.yml`](../.github/workflows/deploy-aws.yml) then runs `dahae update <tag>` (or `dahae rollback`) on that server through SSM, after approval when the `doda-aws` GitHub environment has reviewers. The client-facing steps are in [guide 10](guide/10-AWS-배포.md); the IAM policy is [deploy/aws/deployer-iam-policy.json](../deploy/aws/deployer-iam-policy.json).
+The release also uploads `dahae-aws.yaml` (CloudFormation, pinned to the same `install.sh`) as a release asset, signed like the install page. The developer launches it in the client's AWS console, signed in as the deployer IAM user, or runs [`deploy/aws/launch.sh`](../deploy/aws/launch.sh) in CloudShell, which pins the latest release's `install.sh` into the same template; the deploy-aws workflow (not in this repository's `.github/workflows`) then runs `dahae update <tag>` (or `dahae rollback`) on that server through SSM. The client-facing steps are in [guide 10](guide/10-AWS-배포.md); the IAM policy is [deploy/aws/deployer-iam-policy.json](../deploy/aws/deployer-iam-policy.json).
 
 ## 3. Store apps (per client)
 

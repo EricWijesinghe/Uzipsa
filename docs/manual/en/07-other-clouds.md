@@ -2,7 +2,7 @@
 
 ## In this chapter
 
-A short guide to installing Dahae with another server provider (Naver Cloud, Lightsail, Google, Azure, Vultr and others) instead of the AWS one-command launch (chapter 4). The easiest way is to paste the text made on the **install page** into the provider's create-server screen. You type no commands in a black screen.
+A short guide to installing Uzipsa with another server provider (Naver Cloud, Lightsail, Google, Azure, Vultr and others) instead of the AWS one-command launch (chapter 4). The easiest way is to paste the text made on the **install page** into the provider's create-server screen. You type no commands in a black screen.
 
 > **Note** If you installed on AWS, skip this chapter and go to chapter 8.
 
@@ -125,7 +125,7 @@ When the install is finished, a screen like this appears.
 In English: (1) open this address in a browser; (2) type the setup code (설치 코드) and create the owner account; (3) connect payments, SMS and sign-in one by one under the [Setup] menu.
 
 - If it says `앱은 정상이에요. HTTPS 인증서는 아직이에요.` (the app is fine; no HTTPS certificate yet), the domain connection has not spread yet. A few minutes later, check `sudo dahae status` for "HTTPS 정상" (HTTPS is working).
-- The notice at the bottom about making a key copy and keeping it off the server is done in 6.7.
+- The notice at the bottom about making a key copy and keeping it off the server is done in 6.8.
 
 ## 7.5 What the server does by itself afterwards
 

@@ -198,6 +198,7 @@ In the staff list, the person shows **Invitation pending (no password yet)**.
 
 > **Warning**
 > - An admin account controls the whole console, so only the **owner** can invite an admin, after the password check.
+> - Inviting an admin, switching an admin account back on, and creating a staff account need the owner's alert phone set (chapter 6, section 6.4). Without it the server refuses with **Add the owner's phone first**.
 > - The code works once, for 24 hours.
 > - This version's console sign-in screen has no place found where the staff member enters the code and sets a password (**to be confirmed**; ask your developer).
 
@@ -213,7 +214,7 @@ In the staff list, the person shows **Invitation pending (no password yet)**.
 |---|---|---|
 | **[Resend invite code]** | An invited person did not set a password within 24 hours | Sends a new code |
 | **[Reset password]** | A staff member forgot their password | Sends a reset code |
-| **[Deactivate]** | A staff member left | They can no longer sign in |
+| **[Deactivate]** | A staff member left | They can no longer sign in. No owner phone is needed |
 | **[Activate]** | You want a deactivated person back | Switches the account on again |
 
 **Resend invite code / Reset password, step by step**
@@ -228,7 +229,7 @@ You should now see: the text message note, or for an invite handed over, the **S
 > **Warning** A password reset code is never shown on screen: a code the admin saw would become that staff member's password. For a staff member with no phone on file, **A password reset goes only by text to the staff member's own phone, so a number must be on file.** appears.
 
 > **Tip**
-> If the owner forgot the password, set a new one with a server code as in chapter 6, 6.6. The owner's row has no **[Deactivate]** button; the owner changes only by handing the role over.
+> If the owner forgot the password, set a new one with a one-time reset code, as in chapter 6, 6.6. The owner's row has no **[Deactivate]** button; the owner changes only by handing the role over.
 
 > **Tip**
 > Staff also sign in with their email and password. It works as in [chapter 6](06-owner-account.md).
@@ -245,7 +246,7 @@ Your account is the **owner**. There is only one owner. Handing it to another ad
 | **[Approve as active]** cannot be clicked | The partner is already active or a save is running. Check all four items are ticked |
 | An approved partner says they get no jobs | Check whether the quality score shows **Paused**. Ask them to close and reopen the partner app |
 | A team member cannot see jobs | Click **[Approve]** for them in the list at the top of **[Partners]** |
-| **[Show full number (needs verification)]** says **That code does not match. Check that your phone's clock is right, then try again.** | Set your phone's clock to automatic and try with a new code |
+| **The current password is wrong** when viewing the full number | Type your password again as in step 2 of "Identifier" |
 | **Too many attempts. Wait a few minutes and try again.** | Wait a few minutes and try again |
 | The staff text does not arrive | For an invite, use **Hand over (copy)**. A password reset goes by text only: check text messaging in [chapter 14](14-setup-solapi.md) |
 | A points adjustment fails with **Something went wrong. Please try again.** | The per-adjustment limit (100,000 in a new installation) was exceeded. Use a smaller number |

@@ -8,19 +8,19 @@ Sources: `docs/guide/*`, `docs/finance-tax.md`, `docs/privacy-retention.md`, `do
 ## 한국어
 
 **1. 운영 비용이 얼마나 드나요?**
-고정비는 서버 월 1.5~3만 원, 도메인 연 1~2만 원 정도예요. 쓰는 만큼 나가는 비용은 결제 수수료(PortOne·PG사 계약에 따라 달라요), 문자 요금(Solapi), 외부 백업(월 몇 천 원 수준)이에요. 스토어 등록비는 구글 1회 $25, 애플 연 $99, Microsoft Store 등록비가 따로 있어요.
+고정비는 서버 월 1.5~3만 원, 도메인 연 1~2만 원 정도예요. 쓰는 만큼 나가는 비용은 결제 수수료(토스페이먼츠 계약에 따라 달라요), 문자 요금(Solapi), 외부 백업(월 몇 천 원 수준)이에요. 스토어 등록비는 구글 1회 $25, 애플 연 $99, Microsoft Store 등록비가 따로 있어요.
 
 **2. 고객 정보는 어디에 저장되나요? 개인정보보호법(PIPA)은요?**
 사장님 명의 서버(서울 리전 권장)의 데이터베이스에 저장돼요. 약관·개인정보·국외이전 동의는 기록으로 남고, 마케팅 수신 동의는 고객이 언제든 철회할 수 있어요. 고객은 앱에서 계정을 삭제할 수 있고(최신 버전은 내 정보 내려받기도 지원), 결제·예약 기록은 전자상거래법에 따라 5년 보관해요. 직원이 고객 연락처를 볼 때마다 기록이 남아요. 출시 전에 개인정보처리방침은 변호사 검토를 권해요.
 
 **3. 카드번호를 저장하나요?**
-아니요. 카드번호는 PortOne(결제사)이 보관하고, 저희 서버에는 결제용 토큰(빌링키)과 "카드 1234" 같은 표시 이름만 있어요. 파트너 계좌번호는 암호화해서 저장하고 화면에는 뒤 4자리만 보여요.
+아니요. 카드번호는 토스페이먼츠(결제사)가 보관하고, 저희 서버에는 결제용 토큰(빌링키)과 "카드 1234" 같은 표시 이름만 있어요. 파트너 계좌번호는 암호화해서 저장하고 화면에는 뒤 4자리만 보여요.
 
 **4. 결제는 어떻게 되나요? 진짜 돈이 들어오나요?**
-PortOne V2를 통해 카드, 카카오페이, 네이버페이, 토스페이, 페이코, 삼성페이, 애플페이, 계좌이체, 가상계좌, 휴대폰 결제를 받아요. 결제사 알림은 서명을 검사하고, 결제는 됐는데 처리가 실패한 건은 자동 대조로 복구해요. 오늘 시연은 데모 서버라 실제 돈은 움직이지 않았어요. 실제 PortOne 계정으로 테스트하는 단계가 출시 전에 남아 있어요.
+토스페이먼츠 결제창을 통해 카드, 카카오페이, 네이버페이, 토스페이, 페이코, 삼성페이, 애플페이, 계좌이체, 가상계좌, 휴대폰 결제를 받아요. 결제사 알림은 서명을 검사하고, 결제는 됐는데 처리가 실패한 건은 자동 대조로 복구해요. 오늘 시연은 데모 서버라 실제 돈은 움직이지 않았어요. 실제 토스페이먼츠 계정으로 테스트하는 단계가 출시 전에 남아 있어요.
 
 **5. 결제 수수료는 얼마예요?**
-PortOne과 PG사 계약 조건에 따라 달라서 지금 숫자를 말씀드리기 어려워요. 계약할 때 확인하시면 돼요. 플랫폼이 파트너에게서 받는 수수료율은 사장님이 파트너별로 정해요 (예시 데이터는 20%).
+토스페이먼츠 계약 조건에 따라 달라서 지금 숫자를 말씀드리기 어려워요. 계약할 때 확인하시면 돼요. 플랫폼이 파트너에게서 받는 수수료율은 사장님이 파트너별로 정해요 (예시 데이터는 20%).
 
 **6. 청소 파트너는 어떻게 검증하나요?**
 파트너는 휴대폰 인증으로 가입하고, 사장님이 콘솔에서 승인해야 일감을 받을 수 있어요. 문제가 있으면 즉시 중지할 수 있고, 평점과 후기, 작업 전후 사진과 체크리스트로 품질을 봐요. 신원 조회나 보험 확인 같은 외부 검증은 시스템이 대신하지 않아요. 승인 전에 사장님이 직접 확인하는 절차를 정해 두시는 걸 권해요.
@@ -29,7 +29,7 @@ PortOne과 PG사 계약 조건에 따라 달라서 지금 숫자를 말씀드리
 최신 버전에는 파손·분실·불만·노쇼·안전·결제 분쟁을 기록하고 처리 기한을 관리하는 사건 관리 화면이 있어요 (오늘 시연 키트에는 없는 버전이에요). 환불은 콘솔에서 예약 취소·환불로 처리해요. 보상 기준과 보험은 사장님이 정하셔야 해요.
 
 **8. 오픈하려면 뭐가 필요한가요?**
-① 사업자등록증과 통신판매업 신고증 ② PortOne 가입과 PG사 심사(3~10일) ③ 문자 발신번호 등록(Solapi, 1~2일) ④ 서버와 도메인 ⑤ 앱 스토어 계정(구글 Play·애플·Microsoft, 사업자 명의). 선택으로 카카오 비즈니스 채널(알림톡), 카카오·네이버·구글·애플 로그인 개발자 계정이 있어요. 콘솔 [설정]에서 순서대로 넣고 [연결 확인]으로 확인해요.
+① 사업자등록증과 통신판매업 신고증 ② 토스페이먼츠 가입과 심사(3~10일) ③ 문자 발신번호 등록(Solapi, 1~2일) ④ 서버와 도메인 ⑤ 앱 스토어 계정(구글 Play·애플·Microsoft, 사업자 명의). 선택으로 카카오 비즈니스 채널(알림톡), 카카오·네이버·구글·애플 로그인 개발자 계정이 있어요. 콘솔 [설정]에서 순서대로 넣고 [연결 확인]으로 확인해요.
 
 **9. 카카오톡 알림도 되나요?**
 문자 서비스(Solapi)에 카카오 채널과 승인된 알림톡 템플릿을 연결하면 보낼 수 있게 설정 칸이 있어요. 카카오 비즈니스 채널 개설과 템플릿 승인이 먼저 필요해요. 앱 푸시 알림은 Firebase 설정 후 동작해요.
@@ -57,19 +57,19 @@ PortOne과 PG사 계약 조건에 따라 달라서 지금 숫자를 말씀드리
 ## English
 
 **1. What does it cost to run?**
-Fixed: a server at about ₩15–30k/month and a domain at about ₩10–20k/year. Usage-based: payment fees (depend on the PortOne/PG contract), SMS (Solapi), offsite backup (a few thousand won/month). Store fees: Google $25 once, Apple $99/year, plus the Microsoft Store registration fee.
+Fixed: a server at about ₩15–30k/month and a domain at about ₩10–20k/year. Usage-based: payment fees (depend on the Toss Payments contract), SMS (Solapi), offsite backup (a few thousand won/month). Store fees: Google $25 once, Apple $99/year, plus the Microsoft Store registration fee.
 
 **2. Where is customer data stored? What about PIPA?**
 In the database on the owner's own server (Seoul region recommended). Consent to terms, privacy and overseas transfer is recorded; marketing consent can be withdrawn at any time. Customers can delete their account in the app (the newest build also lets them export their data); booking and payment records are kept 5 years under the E-Commerce Act. Every staff view of customer contact details is logged. We recommend a lawyer reviews the privacy policy before launch.
 
 **3. Do you store card numbers?**
-No. PortOne holds the card; our server stores only a billing token and a label like "card 1234". Partner bank account numbers are encrypted and shown as the last 4 digits.
+No. Toss Payments holds the card; our server stores only a billing token and a label like "card 1234". Partner bank account numbers are encrypted and shown as the last 4 digits.
 
 **4. How do payments work? Is it real money?**
-Through PortOne V2: card, KakaoPay, NaverPay, TossPay, PAYCO, Samsung Pay, Apple Pay, bank transfer, virtual account, mobile billing. Gateway webhooks are signature-checked, and paid-but-unprocessed payments are recovered by automatic reconciliation. Today's demo server moved no real money. A test run with a real PortOne account is still to be done before launch.
+Through the Toss Payments window: card, KakaoPay, NaverPay, TossPay, PAYCO, Samsung Pay, Apple Pay, bank transfer, virtual account, mobile billing. Gateway webhooks are signature-checked, and paid-but-unprocessed payments are recovered by automatic reconciliation. Today's demo server moved no real money. A test run with a real Toss Payments account is still to be done before launch.
 
 **5. What are the payment fees?**
-They depend on the PortOne and PG contract, so we can't quote a number today. The platform's fee from partners is set per partner by the owner (20% in the sample data).
+They depend on the Toss Payments contract, so we can't quote a number today. The platform's fee from partners is set per partner by the owner (20% in the sample data).
 
 **6. How are cleaners vetted?**
 Partners sign up with phone verification and receive no jobs until the owner approves them in the console. They can be suspended instantly; quality is tracked through ratings, reviews, before/after photos and a checklist. The system does not do background or insurance checks — the owner should define that step before approving.
@@ -78,7 +78,7 @@ Partners sign up with phone verification and receive no jobs until the owner app
 The newest build has a case screen for damage, loss, complaints, no-shows, safety and payment disputes with response deadlines (not in today's demo kit). Refunds are handled in the console via cancel/refund. Compensation rules and insurance are the owner's decision.
 
 **8. What is needed to launch?**
-(1) Business registration and mail-order sales report, (2) PortOne sign-up and PG review (3–10 days), (3) SMS sender-number registration (Solapi, 1–2 days), (4) a server and domain, (5) store accounts (Google Play, Apple, Microsoft) in the business's name. Optional: a Kakao business channel (AlimTalk) and Kakao/Naver/Google/Apple developer accounts for social login. Enter them in console [설정] and press Check connection.
+(1) Business registration and mail-order sales report, (2) Toss Payments sign-up and review (3–10 days), (3) SMS sender-number registration (Solapi, 1–2 days), (4) a server and domain, (5) store accounts (Google Play, Apple, Microsoft) in the business's name. Optional: a Kakao business channel (AlimTalk) and Kakao/Naver/Google/Apple developer accounts for social login. Enter them in console [설정] and press Check connection.
 
 **9. Can it send KakaoTalk messages?**
 Yes, once a Kakao channel and approved AlimTalk templates are connected through Solapi (fields exist in setup). The Kakao business channel and template approval come first. Push notifications work after Firebase setup.

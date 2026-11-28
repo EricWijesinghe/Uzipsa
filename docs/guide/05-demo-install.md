@@ -1,6 +1,6 @@
 # 5. 체험용 설치 (이미지 파일로, GitHub 없이)
 
-GitHub 에서 이미지를 내려받지 않고, 미리 만들어 둔 **이미지 파일(.tar) 하나**로 다해 서버를 설치해요.
+GitHub 에서 이미지를 내려받지 않고, 미리 만들어 둔 **이미지 파일(.tar) 하나**로 우리집사 서버를 설치해요.
 친구 집이나 발표 장소처럼 인터넷이 불안한 곳에서 시연할 때 써요. 설치가 끝나면 서비스는 인터넷 없이도 돌아요.
 
 > English summary: build the two images on your own PC, `docker save` them into one `.tar`,
@@ -86,7 +86,7 @@ sudo dahae update demo2                            # 백업 → demo2 로 바꾸
 sudo dahae demo clear     # 샘플 데이터 지우기
 ```
 
-서버를 통째로 버리려면 VM 을 지우면 끝이에요. VM 은 두고 다해만 지우려면 `sudo dahae uninstall --purge` 를 써요 (도메인을 입력해 확인해요. 데이터와 백업까지 지우고 Docker 는 남겨요).
+서버를 통째로 버리려면 VM 을 지우면 끝이에요. VM 은 두고 우리집사만 지우려면 `sudo dahae uninstall --purge` 를 써요 (도메인을 입력해 확인해요. 데이터와 백업까지 지우고 Docker 는 남겨요).
 
 ## 실제 시험 기록 (발췌)
 

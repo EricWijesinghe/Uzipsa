@@ -27,7 +27,7 @@ Words in bold are names that appear on the console screen exactly as written.
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
 | **Setup code** | **설치 코드** | A 12-character code (`XXXX-XXXX-XXXX`) used once to create the owner account. Valid for 7 days | 6 |
-| Step-up (**Confirm your password**) | 비밀번호 확인 (**비밀번호를 한 번 더 확인할게요**) | For important actions such as payouts, personal data, payment cards or server jobs, the password is entered once more. It lasts 5 minutes on that device | 6, 8, 21 |
+| Step-up (**Confirm your password**) | 비밀번호 확인 (**비밀번호를 한 번 더 확인할게요**) | For important actions such as payouts, personal data, payment cards or server jobs, the password is entered once more. A confirmation lasts 5 minutes, and an owner action needs a new entry each time | 6, 8, 21 |
 | Reset code (server code) | 재설정 코드 (서버 코드) | A one-hour, one-time code from `sudo dahae owner-reset` on the server, used when the owner forgot the password | 6, 29 |
 | Password manager | 비밀번호 관리 앱 | An app that keeps passwords and keys encrypted | 32 |
 | **Sign out everywhere** | **모든 기기에서 로그아웃** | Signs out every PC and phone signed in with your account at once | 8, 29 |
@@ -37,18 +37,18 @@ Words in bold are names that appear on the console screen exactly as written.
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
 | Setup card | 설정 카드 | A box on the **[Setup]** page that connects one company service | 9 |
-| **Locked** / **Unlock (password check)** | **잠김** / **잠금 해제 (비밀번호 확인)** | Saved cards lock. Only the owner can unlock them, for 5 minutes | 9 |
+| **Locked** / **Unlock (password check)** | **잠김** / **잠금 해제 (비밀번호 확인)** | Saved cards lock. Only the owner can unlock them, and the unlock lasts 5 minutes | 9 |
 | **Check connection** | **연결 확인** | Tests whether the saved key really connects to the company's service. On the payment cards it is **Check API key** | 9 |
-| **Test** / **Live** | **테스트** / **실거래** | A test key is for trials and moves no money; a live key moves real money | 11, 12 |
+| **Test** / **Live** | **테스트** / **실거래** | A test key is for trials and moves no money; a live key moves real money | 12 |
 | Key | 키 | A long secret string that lets a company's service recognise our server | 9 |
 
 ## 30.4 Payments and money
 
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
-| Payment gateway | PG (결제대행사) | A company that takes card and easy-pay payments for you. Uzipsa uses Toss Payments | 12 |
-| Webhook | 웹훅 | An automatic message from the gateway to our server saying "this was paid" | 11, 12, 29 |
-| Webhook secret / Security key | 웹훅 시크릿 / 보안 키 | A secret value that proves the message really came from the gateway | 11, 12, 13 |
+| Payment gateway | PG (결제대행사) | A company that takes card and easy-pay payments for you. Uzipsa uses Toss Payments only | 12 |
+| Webhook | 웹훅 | An automatic message from the gateway to our server saying "this was paid" | 12, 29 |
+| Webhook secret / Security key | 웹훅 시크릿 / 보안 키 | A secret value that proves the message really came from the gateway | 12, 13 |
 | Payment reconciliation | 결제 대사 | Comparing the gateway's records with ours | 21, 26 |
 | **Settlements** | **정산** | Working out the money owed to partners | 21 |
 | Payout | 지급 | Sending the settled money to the partner's bank account | 13, 21 |
@@ -72,7 +72,7 @@ Words in bold are names that appear on the console screen exactly as written.
 
 | Term | Korean | Meaning | Chapter |
 |---|---|---|---|
-| Server | 서버 | A computer on the internet that holds the Dahae program and data | 3–7 |
+| Server | 서버 | A computer on the internet that holds the Uzipsa program and data | 3–7 |
 | Domain | 도메인 | The site address (for example `example.co.kr`). It can be changed in the console | 5, 28 |
 | **Old addresses** | **예전 주소** | Former domains that keep answering after a domain move. Installed apps keep using them until you retire them | 28 |
 | **Short name** | **짧은 이름** | The service name in 12 characters or fewer, used for the SMS prefix, payment names and the app name on the phone's home screen | 28 |
@@ -83,7 +83,7 @@ Words in bold are names that appear on the console screen exactly as written.
 | HTTPS / Certificate | HTTPS / 인증서 | The padlock in the address bar. The server gets and renews it by itself | 5 |
 | CloudShell | CloudShell | A black command window inside the AWS web console | 3, 4 |
 | IAM | IAM | The part of AWS that manages people and permissions | 3 |
-| MFA | MFA | Two-step sign-in for AWS | 3 |
+| MFA | MFA | AWS's own two-step sign-in, set on the deployer account (chapter 3). The Uzipsa console has no second sign-in step: it uses the password | 3 |
 | CloudFormation stack | CloudFormation 스택 | A bundle that creates the server and what it needs on AWS in one go. Shows `CREATE_COMPLETE` when done | 4 |
 | Session Manager | Session Manager | Opens a server command window from the AWS web console without SSH | 5, 29 |
 | `dahae` command | `dahae` 명령 | The management command the developer uses on the server (for example `sudo dahae status`) | 33 |

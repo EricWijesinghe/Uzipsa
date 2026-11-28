@@ -1,4 +1,4 @@
-# 다해 피치 (10장) / Dahae pitch (10 slides)
+# 우리집사 피치 (10장) / Uzipsa pitch (10 slides)
 
 Korean first, English second. 각 슬라이드: 화면에 넣을 내용 + 발표자 노트.
 Rule for the speaker: say only what exists. Items marked **(준비 중 / planned)** are not built yet.
@@ -14,7 +14,7 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 - 한 번 온 고객이 다시 오게 만드는 장치가 없음 (쿠폰·후기·재예약)
 
 **발표자 노트**
-"사장님들 하루 시간 대부분이 상담 전화와 일정 맞추기, 정산 엑셀에 들어갑니다. 그리고 한 번 청소한 고객에게 다시 연락할 방법이 마땅치 않습니다. 다해는 이 세 가지를 하나의 시스템으로 묶습니다."
+"사장님들 하루 시간 대부분이 상담 전화와 일정 맞추기, 정산 엑셀에 들어갑니다. 그리고 한 번 청소한 고객에게 다시 연락할 방법이 마땅치 않습니다. 우리집사는 이 세 가지를 하나의 시스템으로 묶습니다."
 
 ### 2. 해결: 앱 3개 + 서버 1개
 **화면**
@@ -73,8 +73,8 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 **화면**
 - 재무: 매출, 환불, 순매출, 플랫폼 수수료, 파트너 지급, 결제수단별, 부가세 추정
 - 세무사용 CSV: 결제 원장, 월별 요약, 정산 내역 (엑셀에서 한글 깨짐 없음)
-- 최신 버전: 현금영수증(PortOne), 세금계산서 요청 큐 + 홈택스용 CSV, 파트너 사업소득 3.3% 원천징수, 분기 부가세 요약, 지급명세서 CSV
-- 출시 전: PortOne 테스트와 세무사 확인 (체크리스트 12개 항목 준비됨)
+- 최신 버전: 현금영수증(토스페이먼츠), 세금계산서 요청 큐 + 홈택스용 CSV, 파트너 사업소득 3.3% 원천징수, 분기 부가세 요약, 지급명세서 CSV
+- 출시 전: 토스페이먼츠 테스트와 세무사 확인 (체크리스트 12개 항목 준비됨)
 
 **발표자 노트**
 "세무 기능은 만들어져 있지만 실제 결제사와 세무사 확인 전에는 켜지 않습니다. 홈택스 양식 열 순서, 원천징수 기준 금액, 플랫폼이 판매자인지 중개자인지 같은 질문을 정리해 두었으니 세무사님과 한 번 미팅하면 됩니다."
@@ -82,14 +82,14 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 ### 8. 출시 계획
 **화면**
 - 1단계: 사업자등록·통신판매업 신고 → 서버(월 1.5~3만 원)와 도메인 → 한 줄 설치
-- 2단계: PortOne 가입과 PG 심사(3~10일), 문자(Solapi) 발신번호 등록, 카카오 비즈니스 채널(알림톡, 선택)
+- 2단계: 토스페이먼츠 가입과 심사(3~10일), 문자(Solapi) 발신번호 등록, 카카오 비즈니스 채널(알림톡, 선택)
 - 3단계: Google Play(조직 계정 $25, 내부 테스트) · App Store($99/년, D-U-N-S, TestFlight) · Microsoft Store(Partner Center, 앱 3개)
 - 스토어 설명문 5개 언어, 스크린샷, 개인정보 답변 준비 완료
 
 **발표자 노트**
 "앱 빌드와 업로드는 개발자가 합니다. 사장님은 사업자 명의로 계정을 만들고 개발자를 초대하시면 됩니다. 심사는 보통 애플 1~3일, 구글 1~7일입니다. 현재 남은 기술 작업은 실제 결제 키로 테스트하는 것과, 깃허브 자동 빌드가 대기 중인 문제(결제 한도 확인)를 푸는 것입니다."
 
-### 9. 왜 지금, 왜 다해
+### 9. 왜 지금, 왜 우리집사
 **화면**
 - 이미 동작하는 전체 흐름: 예약 → 결제 → 배정 → 완료 → 후기 → 정산 → 세무 자료
 - 사장님 소유 서버와 데이터, 업체 이름·로고 교체 가능
@@ -100,7 +100,7 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 
 ### 10. 요청
 **화면**
-- 파일럿 업체 1곳: 실제 사업자 정보와 PortOne 계약으로 4주 운영
+- 파일럿 업체 1곳: 실제 사업자 정보와 토스페이먼츠 계약으로 4주 운영
 - 결정할 것: 서비스 가격, 파트너 수수료율, 쿠폰·포인트 규칙, 브랜드 이름·로고
 - 연락처: (발표자 정보 기입)
 
@@ -118,7 +118,7 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 - Nothing brings a one-time customer back (coupons, reviews, rebooking)
 
 **Speaker notes**
-"Owners spend their day on calls, scheduling and payout spreadsheets, and have no easy way to reach a past customer again. Dahae puts all three into one system."
+"Owners spend their day on calls, scheduling and payout spreadsheets, and have no easy way to reach a past customer again. Uzipsa puts all three into one system."
 
 ### 2. Solution: three apps, one server
 **Slide**
@@ -177,8 +177,8 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 **Slide**
 - Finance: gross, refunds, net revenue, platform fee, partner payouts, payment-method mix, VAT estimate
 - Accountant CSVs: payments ledger, monthly summary, settlements (Excel-safe Korean)
-- Newest build: cash receipts (PortOne), tax-invoice queue + Hometax CSV, 3.3% partner withholding, quarterly VAT summary, withholding statement CSV
-- Before launch: PortOne sandbox run and accountant sign-off (12-item checklist ready)
+- Newest build: cash receipts (Toss Payments), tax-invoice queue + Hometax CSV, 3.3% partner withholding, quarterly VAT summary, withholding statement CSV
+- Before launch: Toss Payments test run and accountant sign-off (12-item checklist ready)
 
 **Speaker notes**
 "The tax features are built but stay off until tested with the real gateway and confirmed by an accountant. Open questions — Hometax column order, the withholding base, whether the platform is seller or intermediary — are written up for one meeting."
@@ -186,14 +186,14 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 ### 8. Launch plan
 **Slide**
 - Step 1: business registration and mail-order sales report → server (₩15–30k/month) and domain → one-line install
-- Step 2: PortOne sign-up and PG review (3–10 days), Solapi sender-number registration, Kakao business channel (AlimTalk, optional)
+- Step 2: Toss Payments sign-up and review (3–10 days), Solapi sender-number registration, Kakao business channel (AlimTalk, optional)
 - Step 3: Google Play (organisation account, $25, internal testing) · App Store ($99/year, D-U-N-S, TestFlight) · Microsoft Store (Partner Center, 3 apps)
 - Store text in Korean and English, screenshots and privacy answers are ready
 
 **Speaker notes**
 "The developer builds and uploads the apps; the owner creates the accounts in the business's name and invites the developer. Review usually takes 1–3 days at Apple and 1–7 at Google. Remaining technical work: a test run with real payment keys, and unblocking the queued GitHub builds (billing limit)."
 
-### 9. Why now, why Dahae
+### 9. Why now, why Uzipsa
 **Slide**
 - The whole loop works today: book → pay → assign → complete → review → payout → tax exports
 - Owner-owned server and data; brand name and logo are swappable
@@ -204,7 +204,7 @@ Rule for the speaker: say only what exists. Items marked **(준비 중 / planned
 
 ### 10. The ask
 **Slide**
-- One pilot business: 4 weeks live with real business details and a PortOne contract
+- One pilot business: 4 weeks live with real business details and a Toss Payments contract
 - Decisions: service prices, partner fee rate, coupon/points rules, brand name and logo
 - Contact: (fill in presenter details)
 

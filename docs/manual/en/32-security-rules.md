@@ -11,7 +11,7 @@
 
 ## 32.1 Never put secrets in chat
 
-Secrets are passwords, payment and SMS keys, webhook secrets, setup codes, the owner password reset code, the secret key copy and its lock password.
+Secrets are passwords, payment and SMS keys, webhook secrets, setup codes, the owner password reset code, the secret key copy and its passphrase.
 
 1. Do not write secrets in **KakaoTalk, text messages, email bodies or documents**.
 2. Keep secrets in a **password manager**.
@@ -32,7 +32,7 @@ Secrets are passwords, payment and SMS keys, webhook secrets, setup codes, the o
 5. If a phone or PC is lost, use **[My account]** → **[Sign out everywhere]** and **[Change password]** from another device (chapter 8).
 6. If you forget the password, get a one-hour, one-time code with `sudo dahae owner-reset` on the server and set a new password on the sign-in screen (chapter 6, 6.6). Only someone who can open the server can make that code.
 
-> **Warning** If anyone asks for your password or a reset code by phone or message, never give it. The Dahae developer has no reason to ask for your owner password either.
+> **Warning** If anyone asks for your password or a reset code by phone or message, never give it. Your developer has no reason to ask for your owner password either.
 
 ---
 
@@ -85,7 +85,7 @@ Do the checklist in chapter 31, 31.7, on the same day.
 2. **Do not change** the server's `DATA_KEY`. Saved keys and offsite backups would become impossible to open. If it must change, the developer does it.
 3. Only you and your developer hold server access (AWS account, server company account).
 4. Do not turn off the weekly automatic update. Security fixes arrive through updates. Only the latest stable and beta versions get security fixes.
-5. Keep the secret key copy and its lock password in different places (chapter 27).
+5. Keep the secret key copy and its passphrase in different places (chapter 27).
 
 ---
 

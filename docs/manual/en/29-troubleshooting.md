@@ -201,8 +201,6 @@ Some cards, such as the social sign-in cards, cannot be tested from the server. 
 
 | Text on screen | How to fix |
 |---|---|
-| **The V2 API secret does not look right. Paste the whole value with no spaces.** | Paste the whole value again with no spaces |
-| **The webhook secret must start with whsec_.** | Copy it again, starting from `whsec_` |
 | **The secret key starts with test_sk_ or live_sk_.** | Copy the Toss secret key again |
 | **The client key starts with test_ck_ or live_ck_.** | Copy the Toss client key again |
 | **The security key is 64 characters, each 0-9 or a-f. Copy it from the Toss developer center as is.** | Copy the security key again from the Toss developer center, as it is |

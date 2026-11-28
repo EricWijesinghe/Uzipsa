@@ -1,16 +1,16 @@
-# 01. What Dahae is
+# 01. What Uzipsa is
 
 ## In this chapter
 
-What kind of program Dahae is, which parts it is made of, and who can see what. You do not click anything yet. Just read.
+What kind of program Uzipsa is, which parts it is made of, and who can see what. You do not click anything yet. Just read.
 
 ## Before you start
 
 - Nothing. This chapter is reading only.
 
-## 1.1 Dahae in one line
+## 1.1 Uzipsa in one line
 
-Dahae is a home-cleaning platform that handles **bookings, payments, partner payouts and backups** in one place. The owner of a cleaning company **installs it on the company's own server**. Customer data is stored on the server the owner chooses.
+Uzipsa is a home-cleaning platform that handles **bookings, payments, partner payouts and backups** in one place. The owner of a cleaning company **installs it on the company's own server**. Customer data is stored on the server the owner chooses.
 
 | Who | What they get |
 |---|---|
@@ -18,9 +18,9 @@ Dahae is a home-cleaning platform that handles **bookings, payments, partner pay
 | **Partners (cleaners)** | See assigned jobs, check in on site, review settlements. Team members can be invited by phone number |
 | **Owner** | Handle quotes and bookings in a web console, assign partners, check payments and payouts. Backups and weekly updates run on the server |
 
-## 1.2 The parts of Dahae
+## 1.2 The parts of Uzipsa
 
-Dahae has five parts. All of them use **one domain** (for example `example.co.kr`).
+Uzipsa has five parts. All of them use **one domain** (for example `example.co.kr`).
 
 | Part | Who uses it | Where to open it |
 |---|---|---|
@@ -45,7 +45,7 @@ Everything runs on one server. You do not rent a separate database.
 | Database (PostgreSQL 17) | Stores every record. Reachable only from inside the server |
 | Backup | Makes a backup on the server every day at 03:30 (kept 14 days). Can also send copies to outside storage (chapter 17) |
 
-### Outside services Dahae connects to
+### Outside services Uzipsa connects to
 
 You connect these services under **[Setup]** in the console (Part 3).
 
@@ -106,8 +106,9 @@ In the same order as the console's side menu. Each menu is explained in chapter 
 ### Bookings
 - A fixed price per service, prices calculated from the catalogue
 - Services chosen by count (air conditioners, sofas and so on) are priced per option count with a multi-item discount
-- Move-in and move-out cleaning starts with a quote, and a deposit (10% of the quote) is taken first
+- Move-in and move-out cleaning starts with a questionnaire and a quote from staff. With consultation-first off, a deposit (10% of the quote) is taken first
 - Rescheduling and cancellation (refunds follow the cancellation policy)
+- Consultation-first (the default): a booking request is a consultation request and nothing is charged. Staff reply with a quote and a payment request, which the customer pays in full before its payment deadline (chapter 19)
 - Waitlist, subscriptions with renewals, peak pricing, tips
 
 ### Payments and payouts

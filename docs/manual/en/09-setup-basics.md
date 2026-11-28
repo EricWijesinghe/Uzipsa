@@ -5,7 +5,7 @@ Chapters 10 to 17 explain what goes into each card. The steps in this chapter wo
 
 > **Before you start**
 > - Signed in to the console with the owner account (chapter 6)
-> - The phone with your authenticator app
+> - Your sign-in password (the console asks for it again before owner actions, chapter 6.5)
 > - A notepad to hold keys for a moment while you copy them (delete them afterwards)
 
 > **Warning** Never send keys (password-like values) by KakaoTalk, SMS or email. The safest way is to copy each key on the provider's site and paste it straight into the console.
@@ -43,7 +43,7 @@ From top to bottom, the Setup page shows:
 | 5 | **Uptime heartbeat** | 17 |
 | 6 | **App links** | 15 |
 | 7 | **Domain** | 28 |
-| — | **Payments** (heading) | 11–12 |
+| — | **Payments** (heading) | 12 |
 | 9 | **Payments (Toss Payments)** | 12 |
 | 10 | **SMS & KakaoTalk (Solapi)** | 14 |
 | 11 | **App push (Firebase)** | 16 |
@@ -94,7 +94,7 @@ Cards 1 to 7 and 19 look a little different and are explained in their own chapt
    - The grey line under a box tells you where to copy the value from.
    - The eye button on a secret box (**[Show]** / **[Hide]**) shows or hides what you typed.
    - A wrong format shows red text under the box straight away. Fix it before saving.
-6. Buttons at the bottom: **[Save]**, **[Check connection]** (on payment cards **[Check API key]**), **[Unlock (owner code)]**, **[Lock now]**, **[Disconnect]**. Only the buttons that make sense right now are shown.
+6. Buttons at the bottom: **[Save]**, **[Check connection]** (on payment cards **[Check API key]**), **[Unlock (password check)]**, **[Lock now]**, **[Disconnect]**. Only the buttons that make sense right now are shown.
 
 ---
 
@@ -108,15 +108,10 @@ Cards 1 to 7 and 19 look a little different and are explained in their own chapt
 6. Click the eye button to check there are no spaces before or after, then click it again to hide the value.
 7. Check there is no red text under any box.
 8. When all required boxes are filled, click **[Save]**.
-9. **Payments (Toss Payments)**, and **Partner payouts** set to Toss ask for the **Owner authenticator code** on the first save.
-   Type the 6 digits from your authenticator app into **6-digit code** and click **[Confirm]**.
-
-![The Owner authenticator code window](../img/en/console-setup-owner-code.png)
+9. **Payments (Toss Payments)**, and **Partner payouts** set to Toss can be saved only by the owner. Before the first save the console asks you to **Confirm your password** (chapter 6.5).
 
 **You should now see:** **Saved** at the bottom of the screen, and the labels **Saved** and **Locked** on the card header.
 The boxes empty, and under each one you see something like **Saved (type only to replace) · ••••**. Secret values are never shown again.
-
-> **Tip** The Owner authenticator code window says "To change Toss payouts, enter…", but every card uses the same window. Just type the code from your app.
 
 > **Warning** Only the owner can make the first save of a money card (payments, payouts). Another admin gets **Only the owner can unlock**.
 > Any admin can make the first save of the other cards. After that, every card is locked and only the owner can unlock it.
@@ -128,16 +123,16 @@ The boxes empty, and under each one you see something like **Saved (type only to
 A saved card locks at once. This stops anyone from changing payment keys by mistake or on purpose.
 On a locked card the boxes and switches are greyed out and **[Save]** cannot be clicked.
 
-![A locked card: the Locked label and the Unlock (owner code) button](../img/en/console-setup-card-locked.png)
+![A locked card: the Locked label and the Unlock (password check) button](../img/en/console-setup-card-locked.png)
 
 **Unlock and change a value (owner only)**
 
 1. Open the card you want to change.
-2. Click **[Unlock (owner code)]** at the bottom.
-3. In **Owner authenticator code**, type the 6 digits and click **[Confirm]**.
+2. Click **[Unlock (password check)]** at the bottom.
+3. In **Confirm your password**, type your password and click **[Confirm and continue]**.
 4. The **Locked** label goes away and a label such as **Locks in 5 min** appears.
 5. Paste new values only into the boxes you want to change. Empty boxes keep their saved values.
-6. Click **[Save]**. (The card is unlocked, so no code is asked again.)
+6. Click **[Save]**. (The card is unlocked, so no password is asked again.)
 
 **You should now see:** **Saved**, and the card goes straight back to **Locked**.
 
@@ -188,9 +183,9 @@ Deletes every value saved on a card. You rarely need it.
 
 **You should now see:** the card header changes to **Not connected**.
 
-> **Warning** A disconnected card stays **Locked** and empty. To enter values again it must be unlocked. But the console shows **[Unlock (owner code)]** only on cards with values saved in the console, so a disconnected card has no such button and cannot be filled in again from the console. If this happens, ask your developer. Only disconnect when you really must.
+> **Warning** A disconnected card stays **Locked** and empty. To enter values again it must be unlocked. But the console shows **[Unlock (password check)]** only on cards with values saved in the console, so a disconnected card has no such button and cannot be filled in again from the console. If this happens, ask your developer. Only disconnect when you really must.
 
-> **Warning** Never disconnect a payment card (Toss Payments). Refunds for payments taken through it, and charges on cards saved with it, would fail. See chapters 11 and 12.
+> **Warning** Never disconnect a payment card (Toss Payments). Refunds for payments taken through it, and charges on cards saved with it, would fail. See chapter 12.
 
 ---
 
@@ -219,11 +214,9 @@ Apply early for anything slow, such as the payment provider's review, and fill i
 | **[Save]** is grey and cannot be clicked | The card is locked | Unlock it as in 9.5 (owner only) |
 | **This card is locked. The owner must unlock it to change it** | You tried to save a locked card | Unlock it as in 9.5 |
 | **Only the owner can unlock** | You are an admin but not the owner | Sign in with the owner account |
-| **That code is not right. Enter the code your app shows now** | The code changed, or the phone clock is wrong | Set the phone's date and time to automatic and type a fresh code |
-| **Too many wrong codes. Try again in a few minutes** | Several wrong codes | Wait a few minutes, then try again |
-| **That code was already used. Wait about 30 seconds for the next code** | The same code was used twice | Wait for a new code in the app |
-| **Finish two-step sign-in and saving recovery codes first** | Two-step sign-in or the recovery-code check is not finished | Finish chapter 6 and 8.5 |
+| **The current password is wrong** | The password was mistyped | Type the password you sign in with again |
+| **Too many wrong passwords. Try again in about 15 minutes.** | Several wrong passwords locked the account | Wait about 15 minutes, then try again |
 | **Fill in every required field.** | A box without **(Optional)** is empty | Fill it in |
 | **Please check the highlighted value** | A value has the wrong format | Copy it again as the line under the box says |
-| A disconnected card has no **[Unlock (owner code)]** button | The known problem in 9.7 | Ask your developer |
-| You did not save within 5 minutes | The unlock ended | Click **[Unlock (owner code)]** again |
+| A disconnected card has no **[Unlock (password check)]** button | The known problem in 9.7 | Ask your developer |
+| You did not save within 5 minutes | The unlock ended | Click **[Unlock (password check)]** again |

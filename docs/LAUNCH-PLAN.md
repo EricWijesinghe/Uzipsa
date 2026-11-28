@@ -1,12 +1,12 @@
 # 출시 계획 (안드로이드 · iOS · 서버) / Launch plan (Android · iOS · server)
 
-대상: 다해 운영사(DODA)와 개발자(Eric). Audience: DODA (operator of the Dahae service) and the developer (Eric).
+대상: 우리집사 운영사(DODA)와 개발자(Eric). Audience: DODA (operator of the Uzipsa service) and the developer (Eric).
 세부 절차는 [03 앱 출시](guide/03-앱-출시.md), [10 AWS 배포](guide/10-AWS-배포.md), [11 스토어 앱 빌드](guide/11-앱-직접-빌드.md), [store/ios-release.md](store/ios-release.md), [DEPLOY.md](DEPLOY.md) §1·§3·§4 에 있어요.
 
 앱 ID (새 이름): 고객 `kr.co.dahae.customer`, 파트너 `kr.co.dahae.partner`, 콘솔 `kr.co.dahae.console`.
 App IDs: customer `kr.co.dahae.customer`, partner `kr.co.dahae.partner`, console `kr.co.dahae.console`.
 
-**원칙.** 개발자(Eric)가 다해 전체를 자기 GitHub 저장소 [EricWijesinghe/Dahae](https://github.com/EricWijesinghe/Dahae) 에서 빌드하고 배포하고 유지보수해요. DODA 는 사업 계정 (Apple 조직, Play 조직, AWS, PortOne, Solapi, 카카오, Firebase 등) 을 소유하고 개발자에게 관리자 권한을 줘요. 개발자가 한국에서 사업자 계정을 소유할 수 없어서 (D-2 비자) 이 구조예요. DODA 는 기술 작업을 하지 않아요. DODA 에 추가 서비스 비용은 없어요. (도메인만 예외: 개발자의 Cloudflare 계정에 등록해요.)
+**원칙.** 개발자(Eric)가 우리집사 전체를 자기 GitHub 저장소 [EricWijesinghe/Dahae](https://github.com/EricWijesinghe/Dahae) 에서 빌드하고 배포하고 유지보수해요. DODA 는 사업 계정 (Apple 조직, Play 조직, AWS, 토스페이먼츠, Solapi, 카카오, Firebase 등) 을 소유하고 개발자에게 관리자 권한을 줘요. 개발자가 한국에서 사업자 계정을 소유할 수 없어서 (D-2 비자) 이 구조예요. DODA 는 기술 작업을 하지 않아요. DODA 에 추가 서비스 비용은 없어요. (도메인만 예외: 개발자의 Cloudflare 계정에 등록해요.)
 
 Principle. The developer (Eric) builds, deploys and maintains everything from his GitHub repository. DODA owns every business account and grants the developer admin access, because the developer cannot own business accounts (D-2 visa). DODA does no technical work. No extra paid service for DODA. (One exception: the domain is registered in the developer's Cloudflare account.)
 
@@ -51,7 +51,7 @@ Principle. The developer (Eric) builds, deploys and maintains everything from hi
 1. Apple Developer Program 조직 가입, D-U-N-S 번호, 연 99 USD 결제.
 2. 계약 (Agreements) 동의.
 3. App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API → **액세스 요청** (계정 소유자만, 한 번). 이게 없으면 개발자가 API 키를 만들 수 없어요.
-4. 세금·정산 정보는 앱이 유료가 아니므로 기본적으로 필요 없어요. 결제는 PortOne 웹 결제이고 인앱 결제(IAP)가 아니에요.
+4. 세금·정산 정보는 앱이 유료가 아니므로 기본적으로 필요 없어요. 결제는 토스페이먼츠 웹 결제이고 인앱 결제(IAP)가 아니에요.
 5. 개발자에게 Admin 권한 부여.
 
 **심사**
@@ -68,7 +68,7 @@ DODA 의 서비스가 모두 AWS 에 있으니 **DODA 의 AWS 서울 리전(ap-n
    - 매일 디스크 스냅샷 (7일 보관), AWS 하드웨어 고장 시 자동 복구, 실수로 지우지 못하게 종료 보호
    - Route 53 을 쓰면 도메인 A 레코드까지 자동. 다른 등록업체면 출력된 IP 로 A 레코드 두 개 (`@`, `www`)
    - 관리형 DB(RDS)는 쓰지 않아요. DB 는 서버 안 컨테이너예요.
-3. **설정 마법사 (DODA 관리자).** 사장님 계정을 만들고 콘솔 [설정]에서 결제(PortOne), 문자(Solapi), 푸시(Firebase), 간편 로그인 키를 직접 넣어요 ([guide 02](guide/02-설정-마법사.md)). 사장님이 [직원]에서 개발자에게 관리자 계정을 만들어 주면 문자·푸시·로그인 카드는 개발자가 처음 저장할 수 있어요. PortOne·토스 카드, 잠금 해제, 저장 뒤 연결 확인은 사장님 계정만 돼요. 키는 저장소나 채팅에 올리지 않아요.
+3. **설정 마법사 (DODA 관리자).** 사장님 계정을 만들고 콘솔 [설정]에서 결제(토스페이먼츠), 문자(Solapi), 푸시(Firebase), 간편 로그인 키를 직접 넣어요 ([guide 02](guide/02-설정-마법사.md)). 사장님은 직원 계정 만들기나 소유자 전용 작업 전에 로그인 전화번호나 알림 전화번호를 하나 등록해야 해요 (없으면 서버가 그 작업을 거절해요). 사장님이 [직원]에서 개발자에게 관리자 계정을 만들어 주면 문자·푸시·로그인 카드는 개발자가 처음 저장할 수 있어요. 토스페이먼츠 카드와 토스 지급대행 카드는 처음 저장할 때 사장님 계정만 할 수 있어요 (비밀번호 다시 확인). 잠금 해제와 저장 뒤 연결 확인도 사장님 계정만 돼요. 키는 저장소나 채팅에 올리지 않아요.
 4. **CD (GitHub Actions, 개발자 저장소).** 새 버전 태그가 릴리스되면 개발자 저장소의 `deploy-aws.yml` 이 AWS Systems Manager 로 서버에 `dahae update <버전>` 을 보내고, `https://<도메인>/health` 로 확인해요 ([guide 10](guide/10-AWS-배포.md) C).
    - GitHub 환경 `doda-aws` 에 승인자(required reviewers)를 넣으면 승인 후에만 배포돼요. DODA 가 승인하고 싶으면 DODA 담당자를 승인자로 넣어요 (그 사람은 개발자 저장소 접근 권한이 있어야 해요). 넣지 않으면 개발자가 Actions 에서 바로 실행해요.
    - AWS 접속은 GitHub OIDC 역할로 해요. GitHub 에 AWS 키나 비밀번호를 저장하지 않아요. 역할은 이 서버에 명령을 보내는 일만 할 수 있어요.
@@ -86,7 +86,7 @@ DODA 의 서비스가 모두 AWS 에 있으니 **DODA 의 AWS 서울 리전(ap-n
 
 | 날 · Day | 누가 · Who | 할 일 · Task |
 |---|---|---|
-| Day 0 | DODA | 라이선스 계약 서명, 도메인 정하기, AWS 배포용 IAM 사용자 만들기, Play 조직 계정 가입, Apple 조직 가입, App Store Connect API 액세스 요청, 개발자를 Apple 과 Play 관리자로 초대, Firebase·카카오·PortOne·Solapi 계정 가입 |
+| Day 0 | DODA | 라이선스 계약 서명, 도메인 정하기, AWS 배포용 IAM 사용자 만들기, Play 조직 계정 가입, Apple 조직 가입, App Store Connect API 액세스 요청, 개발자를 Apple 과 Play 관리자로 초대, Firebase·카카오·토스페이먼츠·Solapi 계정 가입 |
 | Day 0 | 개발자 | 서면 라이선스 계약 확인, 개발자 저장소 `store` 환경과 `doda-aws` 환경 만들기 |
 | Day 0–1 | 개발자 · DODA 사장님 | CloudFormation 으로 서버 만들기 (개발자, §4), 사장님 계정과 설정 마법사 (사장님, 개발자가 통화로 안내) |
 | Day 1 | 개발자 | App ID, App Store Connect 앱, API 키, APNs 키, GitHub 시크릿 입력, 첫 `store-apps` 실행, 첫 AAB 의 Play 수동 업로드, 첫 TestFlight 빌드 (Apple 처리 10–30분) ([guide 11](guide/11-앱-직접-빌드.md)) |
@@ -97,7 +97,7 @@ DODA 의 서비스가 모두 AWS 에 있으니 **DODA 의 AWS 서울 리전(ap-n
 
 ## 6. DODA 가 제공하는 것 / What DODA provides
 
-DODA 는 빌드, 서명, 배포 같은 기술 작업을 하지 않아요. 아래 계정, 계약, 권한만 제공해요. 계정은 DODA 명의로 만들고, 개발자에게 관리자 권한을 줘요. 사장님이 [직원]에서 개발자에게 관리자 계정을 만들어 주면 문자·푸시·로그인 카드는 개발자가 처음 저장할 수 있어요. PortOne·토스 카드, 잠금 해제, 저장 뒤 연결 확인은 사장님 계정만 돼요.
+DODA 는 빌드, 서명, 배포 같은 기술 작업을 하지 않아요. 아래 계정, 계약, 권한만 제공해요. 계정은 DODA 명의로 만들고, 개발자에게 관리자 권한을 줘요. 사장님이 [직원]에서 개발자에게 관리자 계정을 만들어 주면 문자·푸시·로그인 카드는 개발자가 처음 저장할 수 있어요. 토스페이먼츠·토스 지급대행 카드는 처음 저장할 때 사장님 계정만 할 수 있고, 잠금 해제와 저장 뒤 연결 확인도 사장님 계정만 돼요.
 
 | 항목 | DODA 가 하는 일 | 이유 |
 |---|---|---|
@@ -105,11 +105,11 @@ DODA 는 빌드, 서명, 배포 같은 기술 작업을 하지 않아요. 아래
 | Google Play Console (조직) | 조직 가입, 개발자 Google 계정을 관리자로 초대 | 같은 이유 |
 | AWS 계정 | 계정 개설 (결제 수단 등록), 배포용 IAM 사용자 1명 (정책만, MFA) | 서버 비용과 데이터가 DODA 명의에 있어요 |
 | 도메인 | 고객 주소로 쓸 도메인 정하기 | 고객이 들어갈 주소예요. 등록은 개발자의 Cloudflare 계정으로 해요 |
-| 결제 (PortOne, PG, 토스 지급대행) 계약 | 계약. PortOne·토스 카드는 **사장님(소유자) 계정만** 처음 저장·잠금 해제할 수 있어요 (사장님 비밀번호 확인). 개발자는 통화로 안내해요 | 정산 명의는 DODA 예요 |
+| 결제 (토스페이먼츠, 토스 지급대행) 계약 | 계약. 토스페이먼츠·토스 지급대행 카드는 **사장님(소유자) 계정만** 처음 저장하거나 잠금 해제할 수 있어요 (사장님 비밀번호 확인). 개발자는 통화로 안내해요 | 정산 명의는 DODA 예요 |
 | 문자 (Solapi) 발신번호와 계정 | 계정과 발신번호 등록, 키 입력 | 발신번호는 사업자 명의가 필요해요 |
 | 카카오 비즈니스 채널 (알림톡), 카카오·네이버·구글 개발자 앱 | 등록, 키 발급 권한 | 사업자 명의 등록이 필요한 곳이 있어요 |
 | Firebase | 프로젝트 소유, 개발자에게 접근 권한 | 푸시 키 |
-| 사장님 계정 | 콘솔 설정 마법사에서 사장님 계정 만들기 (비밀번호 12자 이상) | 서버 운영 계정 |
+| 사장님 계정 | 콘솔 설정 마법사에서 사장님 계정 만들기 (비밀번호 12자 이상), 로그인 전화번호 등록 | 서버 운영 계정. 비밀번호를 잊으면 서버에서 `api owner-reset` 으로 60분짜리 일회용 코드를 받아요 |
 | 심사용 데모 계정 | 심사 제출 직전 콘솔에서 켜기 | 번호와 코드는 DODA 가 정해요 |
 | 라이선스 계약 | 서면 라이선스 계약 서명 ([양식](legal/COMMERCIAL-LICENSE-AGREEMENT.md)) | 서명 전에는 개발자가 빌드·배포하지 않아요 (§7) |
 
@@ -127,9 +127,9 @@ DODA 는 빌드, 서명, 배포 같은 기술 작업을 하지 않아요. 아래
 
 ## English
 
-Audience: DODA (operator of the Dahae service) and the developer (Eric). Step-by-step details: [guide 03](guide/03-앱-출시.md), [guide 10](guide/10-AWS-배포.md), [guide 11](guide/11-앱-직접-빌드.md), [store/ios-release.md](store/ios-release.md), [DEPLOY.md](DEPLOY.md) §1, §3, §4.
+Audience: DODA (operator of the Uzipsa service) and the developer (Eric). Step-by-step details: [guide 03](guide/03-앱-출시.md), [guide 10](guide/10-AWS-배포.md), [guide 11](guide/11-앱-직접-빌드.md), [store/ios-release.md](store/ios-release.md), [DEPLOY.md](DEPLOY.md) §1, §3, §4.
 
-**Principle.** The developer builds, deploys and maintains everything for DODA from his GitHub repository [EricWijesinghe/Dahae](https://github.com/EricWijesinghe/Dahae). DODA owns every business account (Apple organization, Play organization, AWS, PortOne, Solapi, Kakao, Firebase) and gives the developer admin access, because the developer cannot own business accounts (D-2 visa). DODA does no technical work. DODA pays no extra service.
+**Principle.** The developer builds, deploys and maintains everything for DODA from his GitHub repository [EricWijesinghe/Dahae](https://github.com/EricWijesinghe/Dahae). DODA owns every business account (Apple organization, Play organization, AWS, Toss Payments, Solapi, Kakao, Firebase) and gives the developer admin access, because the developer cannot own business accounts (D-2 visa). DODA does no technical work. DODA pays no extra service.
 
 ### 1. Answers at a glance
 
@@ -152,7 +152,7 @@ Audience: DODA (operator of the Dahae service) and the developer (Eric). Step-by
 ### 3. iOS (App Store · TestFlight)
 
 - **Accounts.** DODA enrolls as an organization (D-U-N-S, 99 USD per year) and invites the developer's Apple ID as **Admin**. The developer creates App IDs `kr.co.dahae.customer` and `kr.co.dahae.partner` (Push, Sign in with Apple, Associated Domains), the two App Store Connect apps, the APNs key and the App Store Connect API key, role **Admin** (cloud signing needs it) (guide 11, step 6). The API key goes into the `store` environment secrets. The Apple Team ID goes into the server console under App links.
-- **DODA must do** (account holder only where noted): enroll as an organization, accept the agreements (Account Holder only), request App Store Connect API access (Users and Access → Integrations → App Store Connect API, Account Holder only, once; without it the developer cannot create the API key), and grant admin access. Tax and banking are not needed for free apps. Payments use PortOne web checkout, not in-app purchase.
+- **DODA must do** (account holder only where noted): enroll as an organization, accept the agreements (Account Holder only), request App Store Connect API access (Users and Access → Integrations → App Store Connect API, Account Holder only, once; without it the developer cannot create the API key), and grant admin access. Tax and banking are not needed for free apps. Payments use Toss Payments web checkout, not in-app purchase.
 - **Submission.** A person presses "Submit for Review" (not automated). The developer submits with admin access; DODA staff may do the same. Review notes: [store/review-notes.md](store/review-notes.md).
 
 ### 4. Backend server: deployment plan
@@ -166,7 +166,7 @@ All of DODA's services run on AWS, so the server goes to **DODA's AWS Seoul regi
    - Daily disk snapshots kept 7 days, auto-recovery on AWS hardware failure, termination protection
    - The domain A record when Route 53 is used; otherwise two A records (`@`, `www`) at the registrar to the output IP
    - No RDS: PostgreSQL runs in a container on the server.
-3. **Setup wizard (DODA admin).** The owner creates the owner account and enters PortOne, Solapi, Firebase and sign-in keys in the console ([guide 02](guide/02-설정-마법사.md)). Once the owner creates an admin account for the developer under Staff, the developer can make the first save of the SMS, push and sign-in cards. The PortOne and Toss cards, unlocking, and the connection check after saving work only from the owner account. Keys are never committed or sent in chat.
+3. **Setup wizard (DODA admin).** The owner creates the owner account and enters Toss Payments, Solapi, Firebase and sign-in keys in the console ([guide 02](guide/02-설정-마법사.md)). Before creating staff accounts or doing other owner-only actions, the owner registers a sign-in phone or an alert phone; without one the server refuses these actions. Once the owner creates an admin account for the developer under Staff, the developer can make the first save of the SMS, push and sign-in cards. The Toss Payments and Toss payout cards can be saved for the first time, and unlocked, only from the owner account (password check), and the connection check after saving works only from the owner account. Keys are never committed or sent in chat.
 4. **CD with GitHub Actions (developer repository).** On each release, `deploy-aws.yml` sends `dahae update <version>` through AWS Systems Manager, then checks `https://<domain>/health` ([guide 10](guide/10-AWS-배포.md) C).
    - Add required reviewers to the environment `doda-aws` if DODA wants to approve deploys (the reviewer then needs access to the developer's repository). Without reviewers the developer runs it directly.
    - AWS access uses a GitHub OIDC role: no AWS keys or passwords are stored in GitHub; the role can only send commands to this server.
@@ -183,7 +183,7 @@ All of DODA's services run on AWS, so the server goes to **DODA's AWS Seoul regi
 
 | Day | Who | Task |
 |---|---|---|
-| Day 0 | DODA | Sign the license agreement, pick domain, create the AWS deployer IAM user, register Play and Apple organizations, request App Store Connect API access, invite the developer as admin, sign up for Firebase, Kakao, PortOne, Solapi |
+| Day 0 | DODA | Sign the license agreement, pick domain, create the AWS deployer IAM user, register Play and Apple organizations, request App Store Connect API access, invite the developer as admin, sign up for Firebase, Kakao, Toss Payments, Solapi |
 | Day 0 | Developer | Confirm the signed license, create the `store` and `doda-aws` environments |
 | Day 0–1 | Developer · DODA owner | CloudFormation server (developer, section 4); owner account and setup wizard (owner, guided by the developer on a call) |
 | Day 1 | Developer | App IDs, App Store Connect apps, API key, APNs key, GitHub secrets, first `store-apps` run, first AAB manual Play upload, first TestFlight build (Apple processing 10–30 min) ([guide 11](guide/11-앱-직접-빌드.md)) |
@@ -194,7 +194,7 @@ All of DODA's services run on AWS, so the server goes to **DODA's AWS Seoul regi
 
 ### 6. What DODA provides
 
-DODA does no build, signing or deployment work. It creates the accounts and contracts below in its own name and grants the developer admin access. Once the owner creates an admin account for the developer under Staff, the developer can make the first save of the SMS, push and sign-in cards. The PortOne and Toss cards, unlocking, and the connection check after saving work only from the owner account.
+DODA does no build, signing or deployment work. It creates the accounts and contracts below in its own name and grants the developer admin access. Once the owner creates an admin account for the developer under Staff, the developer can make the first save of the SMS, push and sign-in cards. The Toss Payments and Toss payout cards can be saved for the first time, and unlocked, only from the owner account, and so can the connection check after saving.
 
 | Item | What DODA does | Why |
 |---|---|---|
@@ -202,11 +202,11 @@ DODA does no build, signing or deployment work. It creates the accounts and cont
 | Google Play Console (organization) | Register, invite the developer's Google account as administrator | Same reason |
 | AWS account | Open it with a payment method; create one deployer IAM user (policy only, MFA) | Server cost and data stay in DODA's name |
 | Domain | Choose the customer-facing domain. Registration is through the developer's Cloudflare account | It is the customer address |
-| Payments (PortOne, PG, Toss payout) contracts | Sign the contracts. Only the **owner account** can make the first save of, or unlock, the PortOne and Toss cards (owner password check); the developer guides on a call | Settlement is in DODA's name |
+| Payments (Toss Payments, Toss payout) contracts | Sign the contracts. Only the **owner account** can make the first save of, or unlock, the Toss Payments and Toss payout cards (owner password check); the developer guides on a call | Settlement is in DODA's name |
 | Solapi SMS account and sender number | Register the account and sender number; enter keys | Sender numbers need a business registration |
 | Kakao business channel, Kakao, Naver and Google developer apps | Register; issue keys | Some need business registration |
 | Firebase | Own the project; grant the developer access | Push keys |
-| Owner account | Create the owner account in the setup wizard | Server operator account |
+| Owner account | Create the owner account in the setup wizard; register a sign-in or alert phone. A forgotten password is reset with a one-time code from `api owner-reset` (run on the server, valid 60 minutes) | Server operator account |
 | Review demo account | Turn it on in the console just before submission | DODA chooses the number and code |
 | License agreement | Sign the written license agreement ([form](legal/COMMERCIAL-LICENSE-AGREEMENT.md)) | The developer does not build or deploy before it is signed (section 7) |
 

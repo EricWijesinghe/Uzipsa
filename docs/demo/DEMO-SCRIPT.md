@@ -15,7 +15,7 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 **시연 중 누르지 말 것**
 | 화면 | 이유 |
 |---|---|
-| 결제 단계에서 카카오페이·네이버페이·토스페이 등 **새 결제수단으로 결제** | 키트 앱은 서버 주소가 `172.25.243.168` 로 빌드돼서 데모 결제창 대신 실제 PortOne 결제 페이지를 열려고 해요. 그 페이지는 데모 서버에 없어요. **저장된 "데모 카드 1234"로만 결제하세요.** 결제수단 목록을 펼쳐서 보여 주는 것까지는 괜찮아요. |
+| 결제 단계에서 카카오페이·네이버페이·토스페이 등 **새 결제수단으로 결제** | 키트 앱은 서버 주소가 `172.25.243.168` 로 빌드돼서 데모 결제창 대신 실제 토스페이먼츠 결제 페이지를 열려고 해요. 그 페이지는 데모 서버에 없어요. **저장된 "데모 카드 1234"로만 결제하세요.** 결제수단 목록을 펼쳐서 보여 주는 것까지는 괜찮아요. |
 | 더보기 → 청소 포인트 | 화면만 있고 적립 기능은 아직 없어요 (0 P 로 표시) |
 | 본인인증(PASS), 카카오·네이버 로그인 | 실제 계약 키가 필요해요. 키트에는 버튼이 나오지 않아요 |
 
@@ -61,7 +61,7 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 | **말하기** | "가격이 처음부터 정해져 있어서 고객이 전화로 물어볼 필요가 없습니다. 남은 자리 수가 보여서 고객이 미루지 않고 바로 예약하게 됩니다." |
 | **보여 줄 것** | 단계 표시 (몇 단계 중 몇 번째), 시간대마다 "N자리 남음", 주소 단계는 저장된 주소가 하나면 자동으로 건너뜀. |
 | **결제 화면** | 쿠폰이 자동으로 적용된 할인 금액, 합계, "부가세 포함", "○○까지 무료 취소". 결제수단 목록을 펼쳐 카드·카카오페이·네이버페이·토스페이·페이코·삼성페이·계좌이체·가상계좌가 있다는 것을 **보여만 주고**, **"데모 카드 1234"** 를 고른 뒤 **[○○원 결제하기]**. |
-| **말하기** | "실제 서비스에서는 PortOne을 통해 한국 고객이 쓰는 결제수단을 모두 받습니다. 한 번 등록한 카드는 다음부터 한 번 누르면 결제됩니다. 오늘은 데모라 실제 돈은 나가지 않습니다." |
+| **말하기** | "실제 서비스에서는 토스페이먼츠로 한국 고객이 쓰는 결제수단을 받습니다. 한 번 등록한 카드는 다음부터 한 번 누르면 결제됩니다. 오늘은 데모라 실제 돈은 나가지 않습니다." |
 | **보여 줄 것** | "예약이 완료됐어요" 화면 → [예약 보기] → 진행 단계(예약 확정 → 청소팀 배정 → 청소 완료) |
 | **문제가 생기면** | 결제 실패 문구가 나오면 뒤로 가서 "데모 카드 1234"가 선택됐는지 확인하고 한 번 더. 그래도 안 되면 하단 [예약] 탭에서 기존 예약을 열어 진행 단계 화면을 보여 주고 다음 단계로 넘어가세요. 시간대가 모두 마감이면 다른 날짜를 고르세요. |
 
@@ -125,8 +125,8 @@ Korean first, English second. 한국어가 먼저, 영어는 아래에 있어요
 | | |
 |---|---|
 | **클릭** | 콘솔 **[설정]** (서비스 시작 준비, 완료 개수) → **[시스템 상태]** (초록·노랑·빨강) |
-| **말하기** | "실제 오픈 때는 이 설정 화면에서 사업자 정보, PortOne 결제, 문자, 간편 로그인 키를 차례로 넣고 [연결 확인]으로 확인합니다. 서버 상태와 백업은 이 화면에서 색으로 보이고, 문제가 생기면 사장님 휴대폰으로 문자가 갑니다. 업데이트는 명령 한 줄이고, 실패하면 자동으로 이전 버전으로 돌아갑니다." |
-| **마무리 한 마디** | "고객은 1분 만에 예약하고, 사장님은 한 화면에서 예약·파트너·정산·세무 자료를 관리합니다. 다음 단계는 PortOne 계약과 스토어 등록입니다." |
+| **말하기** | "실제 오픈 때는 이 설정 화면에서 사업자 정보, 토스페이먼츠 결제, 문자, 간편 로그인 키를 차례로 넣고 [연결 확인]으로 확인합니다. 서버 상태와 백업은 이 화면에서 색으로 보이고, 문제가 생기면 사장님 휴대폰으로 문자가 갑니다. 업데이트는 명령 한 줄이고, 실패하면 자동으로 이전 버전으로 돌아갑니다." |
+| **마무리 한 마디** | "고객은 1분 만에 예약하고, 사장님은 한 화면에서 예약·파트너·정산·세무 자료를 관리합니다. 다음 단계는 토스페이먼츠 계약과 스토어 등록입니다." |
 | **문제가 생기면** | [시스템 상태]에 데모라 노랑/빨강(백업 없음 등)이 보일 수 있어요. "데모 PC라 백업을 꺼 두었습니다"라고 설명하세요. |
 
 ### (선택) 파트너 앱 — 시간이 남을 때 1분
@@ -157,7 +157,7 @@ staff password step-up) are **not in the kit**. This script only uses screens th
 **Do not tap during the demo**
 | Screen | Why |
 |---|---|
-| Paying with a **new** method (KakaoPay, NaverPay, TossPay, ...) at checkout | The kit apps were built against `172.25.243.168`, so instead of the demo payment sheet they try to open the real PortOne page, which the demo server does not host. **Pay only with the saved "데모 카드 1234".** Opening the method list to show it is fine. |
+| Paying with a **new** method (KakaoPay, NaverPay, TossPay, ...) at checkout | The kit apps were built against `172.25.243.168`, so instead of the demo payment sheet they try to open the real Toss Payments page, which the demo server does not host. **Pay only with the saved "데모 카드 1234".** Opening the method list to show it is fine. |
 | More → 청소 포인트 (Points) | Screen only, no earning logic yet (shows 0 P) |
 | PASS identity check, Kakao/Naver sign-in | Need real contract keys; the kit does not show these buttons |
 
@@ -182,14 +182,14 @@ staff password step-up) are **not in the kit**. This script only uses screens th
 |---|---|---|---|---|---|
 | 0:00–0:40 | Opening | Console [대시보드] | "One platform: customer app, cleaner app and the owner's console, all connected. In ten minutes you'll see a booking go from tap to payout." | Today's jobs, open quotes, unassigned, unread chats, bookings by service, average rating. Say the numbers are sample data. | Blank page: F5. Login screen: sign in again. |
 | 0:40–1:40 | Customer sign-in + home | 말끔 → [휴대폰 번호로 시작하기] → `01000000001` → [인증번호 받기] → [확인] | "Sign-up is just a phone number. A returning customer immediately sees their next visit and usable coupons; with no upcoming visit we show 'book again' to bring them back." | Greeting, upcoming booking, 8 services, coupon banner, invite-a-friend card, "free cancellation up to 2 days before", VAT-inclusive prices. | "Error": check the Malkkeum Server window; if closed, rerun `Malkkeum Demo.cmd`. No code: tap send again. |
-| 1:40–3:40 | Booking + payment | [에어컨 청소] → type → [다음] → date + arrival time → [다음] → prep notes → [결제하러 가기] → open method list (show only) → pick **데모 카드 1234** → [○○원 결제하기] | "Fixed prices mean no phone calls; seats-left nudges customers to book now. In production PortOne accepts every Korean payment method, and a saved card pays in one tap. No real money moves today." | Step counter, "N left" per slot, address step skipped, coupon applied, VAT included, free-cancel date, "예약이 완료됐어요", timeline. | Payment error: check the saved card is selected, retry. Else open an existing booking from the [예약] tab. Slots full: pick another day. |
+| 1:40–3:40 | Booking + payment | [에어컨 청소] → type → [다음] → date + arrival time → [다음] → prep notes → [결제하러 가기] → open method list (show only) → pick **데모 카드 1234** → [○○원 결제하기] | "Fixed prices mean no phone calls; seats-left nudges customers to book now. In production Toss Payments takes the payment methods Korean customers use, and a saved card pays in one tap. No real money moves today." | Step counter, "N left" per slot, address step skipped, coupon applied, VAT included, free-cancel date, "예약이 완료됐어요", timeline. | Payment error: check the saved card is selected, retry. Else open an existing booking from the [예약] tab. Slots full: pick another day. |
 | 3:40–4:50 | Owner assigns (live) | Console [예약] → new booking (or Ctrl+K + number) → team name `말끔케어 강남팀` → [팀 배정] | "The booking lands in the console the moment the customer pays. One click to assign, and the customer's app updates instantly." | Customer timeline switches to "청소팀 배정 / 말끔케어 강남팀이(가) 방문해요" without refresh; payment rows in the console. | Pull down to refresh the app; reopen [예약]. |
 | 4:50–5:40 | Complete + review | Console [완료 처리] → app "청소는 어떠셨나요?" → 5 stars → text → [후기 남기기] | "Right after the job we ask for a review. In real jobs the partner uploads before/after photos and a checklist. Reviews bring new customers; 'book again' brings the old ones back." | Completed step, review saved, "같은 조건으로 다시 예약" button. | Pull to refresh; if still missing, skip. |
 | 5:40–6:30 | Quote desk | Console [견적 데스크] → one request | "For big jobs like move-in cleaning, several teams quote. The owner picks, sends a final price, and the 10% deposit auto-assigns the team." | Customer answers, auto estimate, partner quotes with notes, [견적 보내기] (no need to press). | Empty: describe it and move on. |
 | 6:30–7:30 | Partner quality + payouts | [파트너] → one partner → [정산] → [지급 내역] | "New partners get no jobs until the owner approves them, and can be suspended instantly. Each partner has a fee rate, so platform revenue is computed per job; payouts run weekly from one list." | Approve/suspend, fee rate (20% in sample data), gross/fee/net, masked bank account with logged reveal. | Do not press [정산 지급 실행]. |
-| 7:30–8:20 | Finance | [재무] → [월] → trend → [회계 자료 내려받기] | "Revenue, refunds, platform fee, partner payouts, payment-method mix and a VAT estimate on one screen. Send the monthly CSV straight to your accountant." | Net revenue, platform fee, VAT estimate, by service/partner, 3 CSVs. Be honest: cash receipts, tax invoices and 3.3% withholding are in the newest build and switch on after PortOne sandbox tests and accountant sign-off. | Download blocked: allow downloads, or just show numbers. |
+| 7:30–8:20 | Finance | [재무] → [월] → trend → [회계 자료 내려받기] | "Revenue, refunds, platform fee, partner payouts, payment-method mix and a VAT estimate on one screen. Send the monthly CSV straight to your accountant." | Net revenue, platform fee, VAT estimate, by service/partner, 3 CSVs. Be honest: cash receipts, tax invoices and 3.3% withholding are in the newest build and switch on after Toss Payments test payments and accountant sign-off. | Download blocked: allow downloads, or just show numbers. |
 | 8:20–9:15 | Marketing | [쿠폰 · 콘텐츠] → coupon issue form → [성장] tab | "In slow months send everyone a coupon at once; first-booking offers and referral rewards bring new customers. The review you just saw is moderated here." Optional: app [더보기] → [언어] → English and back: "English too, for foreign residents." | Issue-to-all form, first-booking offer, referral reward, review moderation. | Don't press issue (it really issues to all sample customers). |
-| 9:15–10:00 | Launch readiness + close | [설정] → [시스템 상태] | "At launch you paste business info, PortOne, SMS and social-login keys here and press Check connection. Health and backups show as colours, problems text your phone, and updates roll back automatically if they fail." Close: "Customers book in a minute; the owner runs bookings, partners, payouts and tax exports from one screen. Next step: PortOne contract and store listings." | Setup progress, green/yellow/red checks. | Yellow/red on the demo PC (no backups): "backups are off on this demo PC". |
+| 9:15–10:00 | Launch readiness + close | [설정] → [시스템 상태] | "At launch you paste business info, Toss Payments, SMS and social-login keys here and press Check connection. Health and backups show as colours, problems text your phone, and updates roll back automatically if they fail." Close: "Customers book in a minute; the owner runs bookings, partners, payouts and tax exports from one screen. Next step: Toss Payments contract and store listings." | Setup progress, green/yellow/red checks. | Yellow/red on the demo PC (no backups): "backups are off on this demo PC". |
 
 **Optional partner app (1 min):** emulator app drawer → **말끔 파트너** → `01000010001` → [일감]. "Partners only get jobs in their areas and hours; customer details stay masked until they accept, and the payout and fee show first." [수입] shows weekly/monthly earnings and the next payout date.
 

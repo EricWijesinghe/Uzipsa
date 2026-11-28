@@ -53,7 +53,7 @@ If you did not add `--hosted-zone-id`, add the records yourself as in 5.2 or 5.3
 
 **You should now see:** the A records in the Records list, with **DNS only** (grey cloud) in the Proxy status column.
 
-> **Warning** With the **orange cloud (Proxied)** on, the server cannot get its HTTPS certificate. The Dahae server gets its own certificate and takes customer connections directly. Always keep it on **grey cloud (DNS only)**.
+> **Warning** With the **orange cloud (Proxied)** on, the server cannot get its HTTPS certificate. The Uzipsa server gets its own certificate and takes customer connections directly. Always keep it on **grey cloud (DNS only)**.
 
 ## 5.3 If you use another registrar (Gabia, Whois, Cafe24 and others)
 
@@ -131,7 +131,7 @@ Lines marked `!` are things still to do. Right after install, these lines showin
 |---|---|---|
 | 외부 가동 확인이 없어요 | No outside uptime check | Chapter 17 (heartbeat) |
 | 최근 외부 백업이 없어요 / 최근 사진 파일 외부 백업이 없어요 | No recent offsite backup / no recent photo offsite backup | Chapter 17 (offsite backup) |
-| 비밀 키 사본이 없어요 / 서버 밖에 보관했다는 확인이 없어요 | No key copy / no confirmation that it is kept off the server | 6.7 (key copy) |
+| 비밀 키 사본이 없어요 / 서버 밖에 보관했다는 확인이 없어요 | No key copy / no confirmation that it is kept off the server | 6.8 (key copy) |
 
 8. When done, click **Terminate** at the top right to close the window.
 

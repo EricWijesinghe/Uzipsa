@@ -21,7 +21,7 @@ This takes about 20–30 minutes. The last step (MFA) is done **on a call with t
 | Name | Kind | What it does |
 |---|---|---|
 | `dahae-boundary` | Policy (permissions boundary) | Keeps the roles the server uses inside this limit. **Attach it to nobody** |
-| `dahae-deployer-policy` | Policy | Sets what the deployer account may do (create a Dahae server) |
+| `dahae-deployer-policy` | Policy | Sets what the deployer account may do (create the Uzipsa server) |
 | `dahae-deployer` | User (deployer account) | The account the developer signs in with |
 
 > **Warning** Type the policy names **exactly, character for character**. If `dahae-boundary` has any other name, creating the server in chapter 4 fails.
@@ -127,13 +127,13 @@ Get the policy text (JSON) from the developer, or copy it from the files `deploy
 
 **You should now see:** `dahae-deployer` in the user list. Clicking the user shows only `dahae-deployer-policy` and `AWSCloudShellFullAccess` on the **Permissions** tab.
 
-> **Warning** **Do not create** access keys. Dahae works with temporary permissions, without keys.
+> **Warning** **Do not create** access keys. Uzipsa works with temporary permissions, without keys.
 
 ## 3.6 Register AWS sign-in MFA (two-step sign-in) on a call with the developer
 
 The deployer policy does not let the user register MFA alone, so the owner registers it. The authenticator app goes on the **developer's phone**.
 
-> **Note** This MFA protects the **AWS account sign-in** and is an AWS setting. It is separate from the Malkkeum console. The console has no authenticator app or recovery codes: the owner signs in with email and password, and confirms owner actions by entering the password again (chapter 6).
+> **Note** This MFA protects the **AWS account sign-in** and is an AWS setting. It is separate from the Uzipsa console. The console has no authenticator app or recovery codes: the owner signs in with email and password, and confirms owner actions by entering the password again (chapter 6).
 
 1. **Call the developer.** Stay on the call.
 2. In the IAM **Users** list, click `dahae-deployer`.

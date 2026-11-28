@@ -122,7 +122,7 @@ sudo dahae restore-offsite db-20261110-033000.sql.gz.enc
    scp keys-date.env.enc user@new-server-ip:~/
    sudo mv ~/keys-date.env.enc /opt/malkkeum/backups/
    ```
-4. `sudo dahae keys-restore backups/keys-date.env.enc` → lock password → `yes`.
+4. `sudo dahae keys-restore backups/keys-date.env.enc` → passphrase → `yes`.
 5. In the new server's console, fill the **Offsite backup (S3-compatible)** card again and save.
 6. `sudo dahae restore-offsite` → `sudo dahae restore-offsite db-date.sql.gz.enc` → `yes`.
 7. Sign in with the old owner account. Point the A record to the new IP. Check HTTPS with `sudo dahae status`.
@@ -272,7 +272,7 @@ Not yet verified: automatic certificate and profile creation, returning from car
 - **Toss Payments only.** Toss Payments is the only gateway. It is configured when its card is saved and valid, and while `active` is on it serves every switched-on catalogue method (`Integrations::gateway_for`); off, methods are hidden.
   - New saved cards: Toss Payments with its billing key pair, else card saving is off (`POST /v1/me/payment-methods` answers 503 `provider_not_configured`). Only card is ever saved.
   - `GET /v1/payments/methods` and `GET`/`PUT /v1/admin/payment-methods` return `gateway` per method. `GET /v1/admin/setup` returns `payment_gateways: [{code, mode}]`; the old `payment_gateway` and `payment_gateway_mode` stay for older consoles. Apps send `?gateways=tosspayments`; an app without it (from before Toss) is offered no method.
-  - Rows an older Dahae release left on PortOne (`gateway = 'portone'`) are never looked up, refunded or charged. Such a saved card is declined, and deleting it erases it here only. Cancelling a booking with a `payments.provider = 'portone'` payment goes ahead without a gateway call: the payment is left as is and a `payment_dispute` case plus `payment_stuck` (`retired_gateway`) are recorded. A subscription charge id sent to PortOne (`payment_provider` NULL) gets the same case and alert, is cleared, and is charged afresh on Toss Payments. Migration 0503 makes Toss Payments the default gateway of new rows.
+  - Rows an older release left on PortOne (`gateway = 'portone'`) are never looked up, refunded or charged here. A saved PortOne card is declined, and deleting it erases it here only. Cancelling a booking paid through PortOne goes ahead without a gateway call: the payment is left as is, and a `payment_dispute` case and `payment_stuck` (`retired_gateway`) alert are recorded. Refund those payments in the PortOne console. Migration 0503 makes Toss Payments the default gateway of new rows.
 - Not yet verified: a measured Toss webhook signature, the Toss payout creation response wrapper (`payments-reference.md` section 4).
 
 ---

@@ -1,4 +1,4 @@
-# 다해 매뉴얼북 · Dahae Manual Book — Outline
+# 우리집사 매뉴얼북 · Uzipsa Manual Book — Outline
 
 Two books from one tree: `docs/manual/ko/*.md` (한국어, 해요체) and `docs/manual/en/*.md` (plain English).
 Same chapter numbers and file names in both. Readers: the licensee's owner/admin (non-technical) first;
@@ -15,12 +15,14 @@ developer-only material lives in chapter 33.
 3. **Never invent.** No feature, price, fee, period, menu name or legal fact the code or docs do not show.
    If unsure, write **확인 필요** / **to be confirmed** and move on. Costs: only "업체 요금표 / see the provider's
    price list" unless a doc gives a figure.
-4. **Screenshots** are placeholders: `![<caption>](../shots/<id>-ko.png)` (EN: `-en.png`). Use only ids from
+4. **Screenshots** are referenced as `![<caption>](../img/ko/<name>.png)` (EN book: `../img/en/<name>.png`). Use only
+   names that exist under `docs/manual/img/` (`img/PLACEHOLDERS.md` lists the ones not yet captured) and the ids in
    `screenshots.json`; add a new id there if a section truly needs one (keep ids unique, prefix by app).
-5. **Secrets.** Never show a real key. Use `test_ck_…`, `whsec_…`, `example.co.kr`, `owner@example.co.kr`.
+5. **Secrets.** Never show a real key. Use `test_ck_…`, `test_sk_…`, `example.co.kr`, `owner@example.co.kr`.
 6. Each chapter file starts with `# NN. Title`, then a 2–3 line "이 장에서 할 일 / In this chapter", then
    "준비물 / You need" (if any), then sections, then "자주 막히는 곳 / Common problems".
-7. No AI mention anywhere. Product name in text: 다해 / Dahae (see chapter 28 for how names show today).
+7. No AI mention anywhere. Product name in text: 우리집사 / Uzipsa. "Dahae" appears only where it names the underlying
+   platform (release numbers, the `dahae` command, repository and bundle ids, IAM policy names).
 
 ## Known discrepancies to settle while writing (check code, write the code's answer)
 
@@ -28,9 +30,9 @@ developer-only material lives in chapter 33.
 |---|---|---|
 | Setup code lifetime | guide 00 + ARB `cSetupCodeExpired` + backend say **7 days**; guide 10 B-6 says "2 hours after first shown", `--renew` | `backend/crates/api/src/routes/setup.rs` (`SETUP_CODE_TTL_SECS` = 7 days), `deploy/install.sh` (`setup-code`, `--renew`) |
 | Setup card order | guide 00 ⑤ lists business → payments → SMS → push → login | Real order: `setup.dart` (Business, Payment methods, Review demo account, Uptime heartbeat, App links) then server order `Section::ALL` in `backend/crates/api/src/integrations.rs` (Toss Payments, Solapi, Push, Kakao, Naver, Google, Apple, Offsite backup, Partner payouts, Address search) |
-| Keys backup from the console | guide 00 says not yet in the console, ask developer (`dahae keys-backup`) | grep console for keys-backup; if absent keep "ask your developer" |
+| Keys backup from the console | Resolved: the console has **[Recovery]** → **[Download the secret key copy]** (chapters 26, 27.4); the developer can still run `dahae keys-backup` | `server_recovery.dart` |
 | Photo offsite backup | `cIntBackupPhotos` appears in System status | is there a separate card? `routes/setup.rs`, `ops.dart` |
-| Console host jobs | `deploy/agent.sh` accepts backup-now, rollback, channel, heartbeat…; console shows only **[지금 업데이트]** | `host_update.dart`, backend host job routes; document only what the console shows, rest goes to ch. 33 |
+| Console host jobs | Resolved: the console sends update, server settings (channel, schedule, backup now, skip, restart), heartbeat, domain check and change, rollback and key copy jobs (chapters 17, 26, 28); the rest stay in ch. 33 | `host_update.dart`, `server_recovery.dart`, `host_controls.dart` |
 
 ---
 
@@ -42,7 +44,7 @@ developer-only material lives in chapter 33.
 - Roadmap diagram: install (Part 2) → console setup (Part 3) → run the business (Part 4) → apps (Part 5).
 - Sources: `README.md`, `CHANGELOG.md`, `docs/guide/README.md`.
 
-### 01. 다해는 무엇인가요 · What Dahae is — `01-what-is-dahae`
+### 01. 우리집사는 무엇인가요 · What Uzipsa is — `01-what-is-dahae`
 - 1.1 한 줄 소개, who it is for (`README.md` 누구를 위한 프로그램인가요 / Who it is for).
 - 1.2 Components: server (API + DB + web), admin console (`/admin/`), customer app, partner app, website;
   how they connect (`docs/ARCHITECTURE.md`, `README.md` 구조, `docs/guide/08` 2-1).
@@ -54,7 +56,7 @@ developer-only material lives in chapter 33.
 ### 02. 시작 전에 준비할 것 · Before you start — `02-before-you-start`
 - 2.1 Accounts checklist (who owns each): AWS (or other cloud), domain/Cloudflare, Toss Payments,
   Solapi + Kakao channel, Firebase/Google, Kakao/Naver/Google/Apple developer, Google Play, Apple Developer,
-  Cloudflare R2 or NCP Object Storage, uptime service (healthchecks.io), authenticator app, password manager.
+  Cloudflare R2 or NCP Object Storage, uptime service (healthchecks.io), password manager.
   Sources: `docs/guide/00` 준비물, `docs/guide/10` 준비물과 역할 나누기, `docs/LAUNCH-PLAN.md` 6–7.
 - 2.2 Documents: 사업자등록증, 통신판매업 신고증, 발신번호 서류, logo file (`docs/guide/02` 권장 순서).
 - 2.3 Costs: only as docs state (provider price lists; R2/NCP "월 몇 천 원 수준" from guide 02 §6).
@@ -67,7 +69,7 @@ developer-only material lives in chapter 33.
 ### 03. AWS 담당 계정 만들기 · AWS: the deployer account — `03-aws-account`
 - 3.1 Sign in to the AWS console, switch region to 서울 ap-northeast-2.
 - 3.2 Fast path: open CloudShell (`>_`), paste
-  `curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae/master/deploy/aws/launch.sh | bash -s -- --admin`;
+  `R=https://raw.githubusercontent.com/EricWijesinghe`, `curl -fsSLO $R/Dahae/master/deploy/aws/launch.sh`, `bash launch.sh --admin`;
   expected output lines ("created policy …", "Next: IAM > Users …") from `deploy/aws/launch.sh` L55–62.
 - 3.3 Manual path: `dahae-boundary` policy (exact name, attach to nobody), `dahae-deployer-policy`
   (`deploy/aws/dahae-boundary-policy.json`, `deploy/aws/deployer-iam-policy.json`).
@@ -99,18 +101,18 @@ developer-only material lives in chapter 33.
 - Sources: `docs/guide/10` B-3–B-5, `docs/guide/08` 4-1–4-4, `docs/guide/00` ②.
 - Screenshots: `cloudflare-dns-a-record`, `browser-health-ok`, `aws-ssm-connect`, `aws-ssm-status`.
 
-### 06. 사장님 계정과 2단계 인증 · Owner account and two-step sign-in — `06-owner-account`
+### 06. 사장님 계정과 비밀번호 확인 · Owner account and password confirmation — `06-owner-account`
 - 6.1 Get the setup code: `sudo dahae setup-code` (and `--renew`), format `XXXX-XXXX-XXXX`; lifetime (see discrepancy table).
 - 6.2 First-run screen: `cFirstRunTitle`, fields `cFirstRunCode`, `cName`, `cEmail`, `cPassword` (`cPasswordRule`),
   button `cFirstRunCreate`; errors `cWrongSetupCode`, `cSetupCodeExpired`, `cWeakPassword`.
-- 6.3 Why the OWNER (not the developer) creates it: the owner code lives on the owner's phone (`docs/guide/10` B-6).
+- 6.3 Why the OWNER (not the developer) creates it: only the owner should know the owner password (`docs/guide/10` B-6).
 - 6.4 Sign in (`login.dart`: `cTitle`, `cEmail`, `cPassword`, `cLogin`, `cServerChange`).
-- 6.5 2FA enrolment (`staff_mfa.dart`: `cMfaEnrolTitle`, `cMfaEnrolBody`, QR/`cMfaSecret`/`cMfaLink`, `cMfaCode`,
-  `cMfaConfirm`), recovery codes (`cMfaCodesTitle`, `cMfaCopy`, `cMfaDownload`, `cMfaContinue`); later sign-ins
-  (`cMfaUseRecovery`), errors `cMfaInvalid`, `cMfaLocked`, `cMfaExpired`.
-- 6.6 Keys backup copy (`sudo dahae keys-backup`, keep off-server) — `docs/guide/00` ③ box, `docs/guide/08` 6-5.
-- 6.7 Install the console like an app (PC Edge/Chrome, Android Chrome, iPhone Safari) — `docs/guide/04`, `docs/store/console-pwa.md`.
-- Screenshots: `console-first-run`, `console-login`, `console-mfa-enrol`, `console-mfa-recovery-codes`, `console-mfa-signin`, `console-pwa-install`.
+- 6.5 No second sign-in step: the console has no authenticator app and no recovery codes. Owner phone for alerts
+  (`oaAlertPhone`, blocked actions in 6.4) and password confirmation (`cStepUpTitle`, `cStepUpBody`, `err_stepup_required`).
+- 6.6 Owner password reset with a one-hour server code (`sudo dahae owner-reset`, `cOwnerResetLink`, `cOwnerResetSubmit`).
+- 6.7 Keys backup copy (**[Recovery]** in the console, `srKeysTitle`; keep off-server) — `docs/guide/00` ③ box, `docs/guide/08` 6-5.
+- 6.8 Install the console like an app (PC Edge/Chrome, Android Chrome, iPhone Safari) — `docs/guide/04`, `docs/store/console-pwa.md`.
+- Screenshots: `console-first-run`, `console-login`, `console-pwa-install`.
 
 ### 07. 다른 클라우드에 설치하기 (간단히) · Other clouds, in brief — `07-other-clouds`
 - 7.1 Server spec (Ubuntu 24.04 LTS, 2 vCPU/4 GB recommended, 1 GB minimum, 50 GB, Seoul), ports 22/80/443.
@@ -133,7 +135,7 @@ developer-only material lives in chapter 33.
   `cCustomers` 고객, `cStaff` 직원 (admin), `oaTitle` 내 계정 (admin), `cSetup` 설정 (admin), `rulesTab` 운영 규칙 (admin),
   `ntNavLabel` 알림 문구 (admin), `cOps` 시스템 상태, `cAudit` 활동 기록 (admin), `prqTitle` 탈퇴·개인정보 요청,
   `rnwTitle` 갱신 일정 (admin).
-- 8.3 Language switch, sign out, step-up code prompt for sensitive actions (`stepup.dart`, `cOwnerCodeTitle`).
+- 8.3 Language switch, sign out, password confirmation prompt for sensitive actions (`stepup.dart`, `cStepUpTitle`).
 - 8.4 My account (`owner_account.dart`): owner badge, `oaClaim`, `oaTransfer`, `oaPassword`, `oaRecoveryCodes`,
   `oaAlertPhone`, `oaSignOutAll`, `oaSessions`.
 - Screenshots: `console-menu-desktop`, `console-menu-phone`, `console-palette`, `console-my-account`, `console-stepup-prompt`.
@@ -143,15 +145,15 @@ developer-only material lives in chapter 33.
 - 9.2 Anatomy of a card: **[따라 하기]** `cSetupGuide`, **[사이트 열기]** `cSetupOpenSite`, `cSetupOptional`,
   dev-help marker (`devHelp` in `setup_guides.dart`), fields, `cSetupShow/cSetupHide`, `cSetupKeepValue`, `cSetupFromEnv`,
   **[저장]** `cSetupSave`, `cSetupSaved`, **[지우기]** `cSetupClear`.
-- 9.3 Lock and owner code: saved cards lock (`cSetupLocked`, `cSetupLockedBadge`); **[잠금 해제 (소유자 코드)]**
-  `cSetupUnlock`, 5-minute window (`cSetupUnlockLeft`, `UNLOCK_TTL_SECS` in `backend/crates/api/src/routes/setup.rs`),
-  one save then relock, **[잠그기]** `cSetupLockNow`, `cSetupOwnerOnly`; first save of money cards needs the owner
-  code (`setup.rs` L702); errors `cOwnerCodeWrong`, `cOwnerCodeLocked`.
+- 9.3 Lock and unlock: saved cards lock (`cSetupLocked`, `cSetupLockedBadge`); **[잠금 해제 (비밀번호 확인)]** `cSetupUnlock`,
+  5-minute window (`cSetupUnlockLeft`, `UNLOCK_TTL_SECS` in `backend/crates/api/src/routes/setup.rs`), one save then relock,
+  **[잠그기]** `cSetupLockNow`, `cSetupOwnerOnly`; first save of money cards needs the owner and a password confirmation
+  (`setup.rs`, `require_owner`).
 - 9.4 Connection check: **[연결 확인]** `cSetupTest` / **[API 키 확인]** `cSetupTestApiKey`; results
   (`setupMessage` in `setup_guides.dart`: `cSetupConnected`, `cSetupCheckInApp`, `cSetupInvalidKey`, `cSetupUnreachable`,
   `cSetupNotConnected`, `err_invalid_*`); test vs live badge `cSetupModeTest`/`cSetupModeLive`.
 - 9.5 Recommended order and what can wait (`docs/guide/02` 권장 순서).
-- Screenshots: `console-setup-overview`, `console-setup-card-guide-open`, `console-setup-card-locked`, `console-setup-owner-code`, `console-setup-test-ok`, `console-setup-test-invalid`.
+- Screenshots: `console-setup-overview`, `console-setup-card-guide-open`, `console-setup-test-ok`, `console-setup-test-invalid`.
 
 ### 10. 사업장 정보와 결제 수단 · Business profile and payment methods — `10-setup-business`
 - 10.1 Business card (`setup_business.dart`): `cSetupBusinessName`, `cSetupColor` (+ `cSetupColorContrast`), `cSetupLogo`,
@@ -165,14 +167,14 @@ developer-only material lives in chapter 33.
 - Sources: `docs/guide/02` §1, `setup_formats.dart` (input formats).
 - Screenshots: `console-setup-business`, `console-setup-business-color-warning`, `console-setup-store-links`, `console-setup-app-versions`, `console-setup-pay-methods`.
 
-(Chapter 11 was the PortOne card; the Uzipsa edition has no PortOne, so the chapter is gone.)
+(There is no chapter 11 in this edition. The payments card is in chapter 12; PortOne is not connected.)
 
 ### 12. 결제 (토스페이먼츠) · Payments (Toss Payments) — `12-setup-toss-payments`
 - 12.1 Contracts needed (payment window; auto-billing for saved cards/subscriptions) — `payments-setup.md` 2.
 - 12.2 Keys from developers.tosspayments.com: API individual integration keys `test_ck_`/`test_sk_` (not widget `gck/gsk`),
   optional billing MID keys and 64-char security key; fields `TOSS_PAYMENTS_FIELDS`.
 - 12.3 Webhook `cSetupTossWebhook` (`…/v1/webhooks/tosspayments`), events `PAYMENT_STATUS_CHANGED`, `DEPOSIT_CALLBACK`.
-- 12.4 Save test keys (owner code) → **[API 키 확인]** (checks secret key only).
+- 12.4 Save test keys (owner password check) → **[API 키 확인]** (checks secret key only).
 - 12.5 Toss Payments is the only gateway: every switched-on method goes to Toss while **사용** (`active`; untouched: on with
   live keys, off with test keys) is on; rows an older release left on PortOne are never looked up, refunded or charged —
   `payments-setup.md` §4, §7.
@@ -184,7 +186,7 @@ developer-only material lives in chapter 33.
 ### 13. 파트너 지급 · Partner payouts — `13-setup-payout`
 - 13.1 Default: manual transfer (no card needed); flow in Settlements (link to ch. 21).
 - 13.2 Toss payouts: contract first; card `cIntPayout`, fields `PAYOUT_FIELDS` (mode `toss`, secret key, security key);
-  owner code `cOwnerCodeBody`; test secret key first; developer must check the payout API before live keys
+  owner password check (`cStepUpBody`); test secret key first; developer must check the payout API before live keys
   (`backend/crates/api/src/providers/payout.rs` header) — mark 확인 필요 as guide 02 §7 does.
 - Sources: `guides['payout']`, `docs/guide/02` §7, `payments-reference.md`.
 - Screenshots: `console-setup-payout`.
@@ -218,7 +220,7 @@ developer-only material lives in chapter 33.
   (endpoint, region `auto`/`kr-standard`, bucket, keys, retention default 30); check uploads/deletes a small file;
   encryption tied to `DATA_KEY` (keep keys backup).
 - 17.2 Uptime heartbeat card `oHeartbeat` (`HeartbeatCard` in `host_controls.dart`): `cRbHeartbeatOff`/`oHeartbeatOn`,
-  URL field `cRbHeartbeatUrl` (owner code, `heartbeat` job); healthchecks.io.
+  URL field `cRbHeartbeatUrl` (owner password check, `heartbeat` job); healthchecks.io.
 - 17.3 Store review demo account card (`setup_review.dart`): `cReviewTitle`, `cReviewHint`, `cReviewEnable`,
   `cReviewPhone`, `cReviewCode`, `cReviewActiveUntil`, auto switch-off; link to ch. 25.
 - Screenshots: `console-setup-backup`, `console-setup-heartbeat`, `console-setup-review-account`, `external-r2-token`.
@@ -238,7 +240,9 @@ developer-only material lives in chapter 33.
 - 19.1 Dashboard numbers (`dashboard.dart`) and the "매일 아침 5분" routine (`docs/guide/04`).
 - 19.2 Bookings (`bookings.dart`): search/filter, detail `detailTitle`, `cAssign`/`cTeamName`, `cConfirm`, `cChangeStatus`,
   `cMarkDone`, `cCancelRefund` (`cRefundAmount`), statuses.
-- 19.3 Quote desk: `cEstimateCalc`, `cFinalPrice`, `cQuoteNote`, `cSendQuote`, override approval (`cQuoteOverride`,
+- 19.3 Quote desk and payment requests (consultation-first is on by default, `ruleConsultFirst`): price and visit date sent
+  from the chat as a payment request (`cPayInChatHint`, `cSendQuote` = "Send payment request", `cPayRequestSent`), payment
+  deadline (`rulePaymentRequestHours`, default 48 h, 1–720; `sys_pay_request_expired`), `cEstimateCalc`, `cFinalPrice`, `cQuoteNote`, override approval (`cQuoteOverride`,
   `cQuoteNeedsAdmin`), partner quotes `cProQuotes`, resend/revise (`docs/guide/04` 견적).
 - 19.4 Inbox (`inbox.dart`, `inbox_booking_card.dart`): customer/partner tabs, reply `cReplyHint`, `cOpenBooking`.
 - 19.5 Subscriptions (`subscriptions.dart`): cadence, `cgSubEdit`, pause/resume.
@@ -251,7 +255,7 @@ developer-only material lives in chapter 33.
 - 20.3 Quality score and auto pause (`cQuality*`, ch. 18 thresholds, rules ch. 23).
 - 20.4 Customers (`CustomersScreen`): search, points ledger (`points_ledger.dart`, `pointsAdjust*`, cap `rulePointsAdjustMax`).
 - 20.5 Staff (`StaffScreen`, `staff_invite.dart`, `staff_code_dialogs.dart`, `staff_reset.dart`): invite by SMS or copy,
-  roles admin/consultant, `cStaffInvitePending`, resend, reset password, activate/deactivate; staff 2FA (ch. 6).
+  roles admin/consultant, `cStaffInvitePending`, resend, reset password, activate/deactivate; staff sign in with email and password (ch. 6).
 - 20.6 Owner hand-over (`oaTransfer`, `oaClaim`) — link to ch. 8.
 - Sources: `docs/guide/04` 파트너 관리, 직원.
 - Screenshots: `console-partners-list`, `console-partner-profile-checklist`, `console-customers`, `console-points-ledger`, `console-staff-list`, `console-staff-invite`, `partner-signup`.
@@ -332,6 +336,7 @@ developer-only material lives in chapter 33.
 - 26.4 Server update (`host_update.dart`): `hjTitle`, `hjBody`, **[지금 업데이트]** `hjUpdateNow`, job states `hjState*`,
   auto rollback; weekly auto update schedule (guide 00 끝!).
 - 26.5 AWS: new versions come through the developer's approved GitHub deploy (`docs/guide/10` C, summary).
+- 26.5 Server settings and Recovery (`host_update.dart`, `server_recovery.dart`): channel, schedule, back up now, rollback to the previous version, secret key copy (`srKeys*`).
 - Screenshots: `console-ops-overview`, `console-ops-integrations`, `console-ops-alerts`, `console-ops-flags`, `console-ops-update`, `console-ops-update-running`.
 
 ### 27. 백업과 복원 · Backups and restore — `27-backup-restore`
@@ -348,20 +353,19 @@ developer-only material lives in chapter 33.
 ### 28. 브랜드 바꾸기: 이름, 로고, 색, 도메인 · Rebranding: name, logo, colours and domain — `28-brand-today`
 (2nd edition; file name kept so links stay valid. Source: `app/apps/console/lib/screens/setup_business.dart`,
 `brand_assets.dart`, `brand_preview.dart`, `setup_store_build.dart`, `setup_domain.dart`, `setup_domain_checklist.dart`,
-`host_controls.dart` (approval enrolment), labels `cRb*` in `app/tool/strings_rebrand_console.py`.)
+`host_controls.dart` (heartbeat), labels `cRb*` in `app/tool/strings_rebrand_console.py`.)
 - 28.1 What changes when (`cRbAppliedList`).
 - 28.2 Names: service name, `cRbNameEn`, `cRbShortName` (12), `cRbTagline`, `cRbTaglineEn` (60).
 - 28.3 Logo once; 7 slots made by the console; letter logo `cRbLetterMark`, `cRbNoLogoWarn`.
 - 28.4 Colour (partner app: accent only). 28.5 Company details + `cRbPrivacyEmail`.
 - 28.6 Save: preview `cRbPreviewTitle`, upload progress, `cRbAppliedTitle`; website and legal pages fill in live.
 - 28.7 Store app build card (`cRbStore*`, owner ack).
-- 28.8 Domain move: approval code enrolment (`cRbEnroll*`), DNS, check (`cRbDomainDns*`), change with owner code +
-  approval code, rollback and refusals, the `cRbCheck_*` checklist with values from `domains.rs::checklist_items`,
-  retire (`cRbRetire*`), `cRbServerMoved` banner.
+- 28.8 Domain move: DNS records, check (`cRbDomainDns*`), change with the owner password check, rollback and refusals,
+  the `cRbCheck_*` checklist with values from `domains.rs::checklist_items`, retire (`cRbRetire*`), `cRbServerMoved` banner.
 - 28.9 Outside consoles and legal checks (`docs/REBRAND-CHECKLIST.md`). 28.10 What does not change.
 - Screenshots: `console-setup-business-names`, `console-setup-business-letter-logo`, `console-brand-preview`,
-  `console-brand-applied`, `console-setup-store-build`, `console-ops-approval-enrol`, `console-setup-domain-dns-ok`,
-  `console-setup-domain-dns-bad`, `console-domain-approval-code`, `console-setup-domain-done`,
+  `console-brand-applied`, `console-setup-store-build`, `console-setup-domain-dns-ok`,
+  `console-setup-domain-dns-bad`, `console-setup-domain-done`,
   `console-setup-domain-checklist`, `console-domain-retire-dialog`, `console-server-moved-banner`,
   `console-setup-business-color-warning`.
 
@@ -369,7 +373,7 @@ developer-only material lives in chapter 33.
 
 ### 29. 자주 묻는 질문과 해결 · FAQ and fixes — `29-troubleshooting`
 - Symptom table, owner-first wording, each with "누가 / who" and "어디서 / where":
-  site not opening, "안전하지 않음", setup code lost/expired, locked out of 2FA (recovery codes), card locked,
+  site not opening, "안전하지 않음", setup code lost/expired, owner locked out (password reset with a server code), card locked,
   key rejected, webhook signature failures, payment needs review, payouts failing, SMS failing, push failing,
   social login failing, disk low, backup stale, after-update problems (rollback), suspected key leak.
 - Sources: `docs/RUNBOOK.md` (all 11), `docs/guide/README.md` 급할 때, `docs/guide/00` 문제가 생기면, `docs/guide/08` 10,
@@ -380,7 +384,7 @@ developer-only material lives in chapter 33.
 ## Part 9. 부록 · Appendices
 
 ### 30. 용어 풀이 (한영) · Glossary (KO/EN) — `30-glossary`
-- Two-column KO/EN list: 콘솔, 소유자, 관리자, 상담원, 파트너, 설치 코드, 소유자 코드, 2단계 인증, 복구 코드, 웹훅, 채널 키,
+- Two-column KO/EN list: 콘솔, 소유자, 관리자, 상담원, 파트너, 설치 코드, 비밀번호 확인, 서버 재설정 코드, 비밀 키 사본, 웹훅, 채널 키,
   PG, 지급대행, 정산, 원천징수, 현금영수증, 세금계산서, 알림톡, 발신번호, A 레코드, DNS, HTTPS, CloudShell, IAM, MFA,
   CloudFormation 스택, 외부 백업, 하트비트, 점검 모드, 테스트 키/라이브 키, … — each term as the ARB/docs spell it.
 
@@ -390,8 +394,8 @@ developer-only material lives in chapter 33.
   `rnwKindKeysTest`, test refunds cleared), yearly renewals.
 
 ### 32. 보안 수칙 · Security rules — `32-security-rules`
-- Never paste secrets in chat/email; password manager; no AWS access keys; owner code on the owner's phone; recovery
-  codes on paper; who may unlock cards; step-up prompts; staff off-boarding; data requests.
+- Never paste secrets in chat/email; password manager; no AWS access keys; owner password only in the password manager;
+  owner alert phone for SMS; who may unlock cards; password confirmation prompts; staff off-boarding; data requests.
 - Sources: `docs/SECURITY-AND-PRIVACY.md`, `SECURITY.md`, `docs/guide/10` 보안 원칙, `docs/RUNBOOK.md` 10.
 
 ### 33. 개발자 부록 · Developer appendix — `33-developer-appendix`

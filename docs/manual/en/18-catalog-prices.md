@@ -35,7 +35,7 @@ Each card is one service. It shows the name and a price summary (the price and t
    - **Fixed-price service:** type the amount in won in **Service**, digits only (no commas, for example `45000`). Type the time in minutes in **Minutes** (for example `120` for 2 hours).
    - **Price-per-type service:** one row per type (in a new installation: Bathroom cleaning with `1`, `2`, `3`, `4`). Fill **Service** and **Minutes** on each row.
    - **Counted service** (air conditioner, sofa, mattress and similar): a different window opens. See [18.9](#189-counted-services).
-   - **Quoted service:** there are no price fields. The price is set during the consultation in the [Quote desk](19-bookings-quotes-inbox.md).
+   - **Quoted service:** there are no price fields. The price is set in the consultation chat and sent as a payment request ([19.3](19-bookings-quotes-inbox.md#193-quote-desk-and-payment-requests)).
 5. Click **[Save]**. To stop, click **[Cancel]**.
 
 You should now see: **Saved** briefly at the bottom, and the card shows the new price summary.
@@ -61,7 +61,7 @@ You should now see: the card shows **Archived**. To sell it again, turn the swit
 4. In **Name shown to customers**, type the name customers will see (for example `Large window cleaning`).
 5. Pick a price type.
    - **Fixed price**: customers book at a set amount. The **Service** and **Minutes** fields appear. Fill both.
-   - **Quoted per visit**: customers ask for a quote and your team sends the price.
+   - **Quoted per visit**: customers request a consultation and your team sends the price as a payment request (chapter 19.3).
 6. Click **[Save]**.
 
 ![New service window](../img/en/console-catalog-new-service.png)
@@ -147,7 +147,7 @@ For quoted services such as move-in cleaning, the app first shows an **Estimate*
 | **No elevator & floor 3+** | Added when there is no elevator and the home is on floor 3 or higher |
 | **AC add-on discount (bps, 1000 = 10%)** | Discount when air conditioner cleaning is added. `1000` means 10% |
 
-3. A small line under the fields shows the **Surcharge**, **How full is the home?**, VAT and **Deposit** rates. You cannot change these here. A new installation uses VAT 10% and deposit 10%.
+3. A small line under the fields shows the **Surcharge**, **How full is the home?**, VAT and **Deposit** rates. You cannot change these here. A new installation uses VAT 10% and deposit 10%. The deposit is used only when consultation-first is off (chapter 19.3).
 4. Click **[Save]**.
 
 ![Quote formula tab](../img/en/console-catalog-formula.png)
@@ -158,7 +158,7 @@ You should now see: **Saved**. New quote requests use the new amounts.
 > The values in a new installation (for example 180,000 won for a studio) are test examples. Change them to your prices before you open. A studio base of 0 cannot be saved.
 
 > **Tip**
-> The estimate is a guide for your staff. The final price the customer sees is set in the [19.3 Quote desk](19-bookings-quotes-inbox.md#193-quote-desk-move-in-cleaning).
+> The estimate is a guide for your staff. The final price the customer sees is set in the consultation chat and sent as a payment request ([19.3](19-bookings-quotes-inbox.md#193-quote-desk-and-payment-requests)).
 
 ## 18.7 Weekend, holiday and evening surcharges (Peak surcharges)
 

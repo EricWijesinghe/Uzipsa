@@ -1,8 +1,8 @@
-# 10. AWS 에 다해 서버 올리고 자동 배포하기
+# 10. AWS 에 우리집사 서버 올리기
 
 [English](#english) · 한국어
 
-이 안내서는 다해 서버를 **DODA 의 AWS 계정**에 올리고, 개발자의 GitHub 저장소(`EricWijesinghe/Dahae`)에서 새 버전이 배포되도록 연결하는 전 과정입니다. AWS 계정과 비용은 DODA 명의이고, 배포와 유지보수는 개발자가 해요. DODA 가 원하면 배포 승인자를 한 명 넣을 수 있어요 (C 단계). DODA 가 할 일(A 단계)은 **화면의 버튼을 누르는 순서대로** 따라 하면 되고, 명령은 입력하지 않아요. 명령은 개발자가 B-1 (템플릿 만들기) 과 서버 안 (`dahae setup-code`) 에서만 씁니다.
+이 안내서는 우리집사 서버를 **DODA 의 AWS 계정**에 올리고, 서버가 개발자의 GitHub 릴리스(`EricWijesinghe/Dahae`)에서 새 버전을 직접 받도록 준비하는 전 과정입니다. AWS 계정과 비용은 DODA 명의이고, 배포와 유지보수는 개발자가 해요. DODA 가 할 일(A 단계)은 **화면의 버튼을 누르는 순서대로** 따라 하면 되고, 명령은 입력하지 않아요. 명령은 개발자가 B-1 (템플릿 만들기) 과 서버 안 (`dahae setup-code`) 에서만 씁니다.
 
 > 이 안내서가 가리키는 파일: [deploy/aws/dahae.cfn.yaml](../../deploy/aws/dahae.cfn.yaml) (서버 한 대를 만드는 AWS 템플릿), [deploy/aws/deployer-iam-policy.json](../../deploy/aws/deployer-iam-policy.json) (담당 계정의 권한), [deploy/aws/dahae-boundary-policy.json](../../deploy/aws/dahae-boundary-policy.json) (서버 역할의 권한 한도). (업데이트는 서버가 직접 받아요. 배포 워크플로는 없어요, C 를 봐요). 채워진 템플릿 `dahae-aws.yaml` 은 B-1 에서 만들어요.
 
@@ -22,16 +22,16 @@
 | 준비물 | 누가 | 메모 |
 |---|---|---|
 | AWS 계정 (결제 수단 등록 완료) | DODA | 회사 이름으로 만드세요 |
-| IAM 사용자 1명 (담당 계정) | DODA 가 만들어 개발자에게 줘요 (개발자가 이 계정으로 B 단계를 해요. 새 버전 배포는 GitHub 로 해요) | 아래 A 단계 |
+| IAM 사용자 1명 (담당 계정) | DODA 가 만들어 개발자에게 줘요 (개발자가 이 계정으로 B 단계를 해요. 새 버전은 서버가 직접 받아요) | 아래 A 단계 |
 | 권한 한도 정책 `dahae-boundary` | DODA 가 한 번 만들어요 (누구에게도 붙이지 않아요) | 아래 A 단계 6번 |
 | 도메인 (예: `app.example.co.kr`) | 개발자 (Cloudflare 계정으로 구매) | 고객이 들어갈 주소. DODA 와 정해요 |
 | 도메인 DNS (A 레코드) | 개발자 (Cloudflare) | A 레코드 한 줄. 앞부분 없는 도메인(예: `example.co.kr`)이면 `@` 와 `www` 두 줄. Cloudflare 는 회색 구름 (DNS only) |
-| GitHub 저장소 `EricWijesinghe/Dahae` | 개발자 | 개발자가 관리해요. DODA 가 배포 승인자를 원하면 그 사람도 이 저장소 접근 권한이 있어야 해요 |
+| GitHub 저장소 `EricWijesinghe/Dahae` | 개발자 | 개발자가 관리해요. 서버는 이 저장소의 릴리스(버전 태그)를 받아요 |
 | 비밀번호 관리 앱 | 사장님 | 사장님 계정 비밀번호(12자 이상)를 보관해요 |
 | 인증 앱 | 개발자 | 담당 계정(IAM 사용자)의 MFA. A 단계 10번에서 통화하며 설정해요 |
 | 비밀번호 관리 앱 | DODA | 계정 정보는 채팅에 쓰지 마세요 |
 
-**보안 원칙:** 비밀번호와 MFA 설정 키는 채팅, 메일 본문, 문서에 적지 않습니다. 비밀번호 관리 앱에 저장하고, 필요하면 전화 등 다른 경로로 전달하세요. AWS 액세스 키(장기 키)는 만들지 않습니다. GitHub 배포는 키 없이 임시 권한으로 돌아갑니다.
+**보안 원칙:** 비밀번호와 MFA 설정 키는 채팅, 메일 본문, 문서에 적지 않습니다. 비밀번호 관리 앱에 저장하고, 필요하면 전화 등 다른 경로로 전달하세요. AWS 액세스 키(장기 키)는 만들지 않습니다.
 
 ---
 
@@ -165,13 +165,13 @@ sudo dahae status
 sudo dahae setup-code
 ```
 
-12자리 코드가 `XXXX-XXXX-XXXX` 형식으로 나옵니다. 이 코드는 **처음 보인 뒤 2시간 동안만** 씁니다. 지났으면 `sudo dahae setup-code --renew` 로 새로 받으세요.
+12자리 코드가 `XXXX-XXXX-XXXX` 형식으로 나옵니다. 이 코드는 **처음 보인 뒤 7일 동안만** 씁니다. 지났으면 `sudo dahae setup-code --renew` 로 새로 받으세요.
 
 아래 1–4번은 **DODA 사장님이** 해요. 통화 중에 개발자가 코드를 알려 주면 사장님이 바로 진행해요 (비밀번호는 DODA 만 알아요). 개발자가 이 계정을 만들면 결제 카드와 서버를 지키는 사장님 비밀번호를 개발자가 알게 돼요.
 
 1. 브라우저에서 `https://<도메인>/admin` 을 엽니다.
 2. 설치 코드를 입력하고 **사장님 계정**(이메일, 비밀번호)을 만듭니다.
-3. 비밀번호(12자 이상)는 비밀번호 관리 앱에 보관해요. 잊으면 서버에서 `sudo dahae owner-reset` 으로 재설정 코드를 받아요.
+3. 비밀번호(12자 이상)는 비밀번호 관리 앱에 보관해요. 잊으면 서버에서 `sudo dahae owner-reset` 으로 재설정 코드를 받아요 (1시간 동안 한 번 쓸 수 있어요).
 4. 설정 화면에서 회사 정보, 결제, 문자 연결을 순서대로 진행합니다 ([02번 안내서](02-설정-마법사.md)).
 
 ---
@@ -193,14 +193,14 @@ GitHub 배포 워크플로(`deploy-aws`)는 삭제됐어요. 개발자 저장소
 
 ## English
 
-This guide sets up one Dahae server on AWS (Seoul) and connects the developer's GitHub Actions (github.com/EricWijesinghe/Dahae), so that the server installs each stable release itself with `dahae update` (weekly auto-update, or by hand). A non-specialist can finish the server part from the AWS console.
+This guide sets up one Uzipsa server (built on Dahae) on AWS (Seoul) and points it at the developer's GitHub releases (github.com/EricWijesinghe/Dahae), so that the server installs each stable release itself with `dahae update` (weekly auto-update, or by hand). A non-specialist can finish the server part from the AWS console.
 
 0. **Fastest path (AWS CloudShell, the `>_` icon in the console, region Seoul):** DODA's admin runs `curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae/master/deploy/aws/launch.sh | bash -s -- --admin` once (creates both policies), then creates the user below with `dahae-deployer-policy` and `AWSCloudShellFullAccess` attached. The developer, signed in as that user, runs `curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Dahae/master/deploy/aws/launch.sh | bash -s -- --domain example.co.kr --email owner@example.co.kr`: it checks the latest release's install.sh against the release SHA256SUMS, pins it into the template, finds the default VPC's public subnet, creates stack `dahae-main` and prints the outputs (options: `--domain auto` for a temporary `<ip>.sslip.io` address until the real domain is moved in from the console, `--hosted-zone-id`, `--instance-type`, `--dry-run`). It never touches an existing stack; new versions go through C. Steps 1–2 below are the manual equivalent.
 1. **Deployer account (DODA, for the developer):** first create the customer-managed policy `dahae-boundary` (exact name) from `deploy/aws/dahae-boundary-policy.json` and attach it to nobody; it is the permissions boundary of the template's roles. Then create an IAM user with console access for the developer and attach `deploy/aws/deployer-iam-policy.json` (as a second customer-managed policy) and the AWS managed policy `AWSCloudShellFullAccess`. Assign its MFA on a call: the developer scans the QR code with the developer's own phone and reads back the two codes. Create no access keys. Send the sign-in URL and user name through a separate channel from the password.
 2. **Template (developer):** the simplest path is `launch.sh` (step 0). To upload a template by hand, download `dahae-aws.yaml` from the latest release (Releases → Latest → Assets); the release builds it from `master`'s template with that release's install.sh URL and SHA-256 filled in. Optional fallback, building it locally: on a `master` checkout, download `install.sh`, `SHA256SUMS` and `SHA256SUMS.bundle` of v1.6.1 (`gh release download v1.6.1 -R EricWijesinghe/Dahae -p install.sh -p SHA256SUMS -p SHA256SUMS.bundle -D rel-v1.6.1`), check them (`scripts/release/verify-blob.sh rel-v1.6.1/SHA256SUMS EricWijesinghe/Dahae` when cosign is installed, then `sha256sum -c --ignore-missing SHA256SUMS`), and, with `dist=https://raw.githubusercontent.com/EricWijesinghe/Dahae-install` (the public delivery repo), run `bash scripts/release/build-aws-template.sh rel-v1.6.1/install.sh "$dist/v1.6.1/install.sh" out`. It writes `out/dahae-aws.yaml` and prints the install.sh SHA-256, which must match the `install.sh` line in `SHA256SUMS`.
 3. **Launch (developer, signed in as the deployer user):** in CloudFormation (region ap-northeast-2), create a stack from that `dahae-aws.yaml`. Keep `GitHubRepo` (`EricWijesinghe/Dahae`) and `GitHubRepoIds` (`EricWijesinghe@48539716/Dahae@1452913067`) at their defaults. The stack name must start with `dahae-`. Fill Domain, Email, and optionally HostedZoneId (Route 53). Leave SshCidr empty. Acknowledge IAM and create. Wait for CREATE_COMPLETE, then about 20 minutes for the installer.
 4. **DNS (developer, Cloudflare):** add an A record for the domain pointing to the `PublicIp` output, DNS only (grey cloud). For a bare domain such as `example.co.kr`, add two: `@` and `www`. With Route 53 (HostedZoneId) the stack writes the `Domain` record only.
-5. **Setup code without SSH:** EC2 > Instances > Connect > Session Manager > Connect, then `sudo dahae setup-code` (valid 2 hours; `--renew` for a new code). DODA's owner, on a call with the developer, opens `https://<domain>/admin`, enters the code, and creates the owner account with a password only DODA knows (the owner password guards the payment cards and the server, so the developer never creates this account).
+5. **Setup code without SSH:** EC2 > Instances > Connect > Session Manager > Connect, then `sudo dahae setup-code` (valid 7 days; `--renew` for a new code). DODA's owner, on a call with the developer, opens `https://<domain>/admin`, enters the code, and creates the owner account with a password only DODA knows (the owner password guards the payment cards and the server, so the developer never creates this account).
 6. **Updates:** there is no GitHub deploy workflow. The server pulls signed releases itself: the weekly auto-update, or `sudo dahae update vX.Y.Z` (section C above).
 7. **Note:** the server's weekly auto-update is on by default. To make the GitHub deploy the only path, run `sudo dahae update-schedule off`.
 8. **Backups:** the template makes a private S3 bucket (block public access, versioning, SSE-S3, lifecycle: 35 days, then 35 more for old versions; kept when the stack is deleted) and the server's role may only create new objects (every PUT must carry `If-None-Match: *`), get and list: it can never delete or overwrite a copy. Backups stop for good about 70 days after uploads stop, so check `dahae status`. Stacks made before this release have no bucket (launch.sh never updates a stack): connect the console backup card with keys for another S3-compatible store. A replacement stack takes the old stack's `BackupBucket` output as `ExistingBackupBucket` (`launch.sh --backup-bucket NAME`), then `dahae keys-restore` and `dahae restore-offsite`. S3 storage is roughly (DB + all photos) x about 70 days of copies. Offsite backups and photo backups go there with no keys to type (console backup card: "AWS S3 (automatic)"); keys saved on that card for another S3-compatible store win. Keep the keys backup outside the server: console System status > Server update > Recovery > download the secret key copy (owner password check, one download; recorded as kept only after the owner presses "Kept off the server"), or `sudo dahae keys-backup`. The copy holds only DATA_KEY and JWT_SECRET. EBS snapshots run daily at 03:00 Seoul time, keep 7.
@@ -210,4 +210,4 @@ This guide sets up one Dahae server on AWS (Seoul) and connects the developer's 
 9. **Costs:** use the AWS pricing calculator (https://calculator.aws/) with Seoul pricing. This guide lists no prices.
 10. **Deleting:** back up first, turn off termination protection, then delete the stack. The disk and the Elastic IP stay until you delete them yourself. The GitHub OIDC provider is account-wide and stays. With no Dahae server left, DODA's admin deletes the deployer user and both policies.
 
-[한국어로 돌아가기](#10-aws-에-다해-서버-올리고-자동-배포하기)
+[한국어로 돌아가기](#10-aws-에-우리집사-서버-올리기)
