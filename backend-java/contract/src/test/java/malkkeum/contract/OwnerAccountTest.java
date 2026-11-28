@@ -381,4 +381,18 @@ class OwnerAccountTest extends AuthSuite {
         assertEquals(List.of(List.of("01011112222", "owner.notice", "sms", "소유자 권한을 다른 관리자에게 넘겼어요. 본인이 하지 않았다면 바로 확인하세요.")), texts,
                 "the same number on file twice is texted once");
     }
+
+    /** rust: an_owner_without_a_phone_has_the_skipped_text_audited, through an owner action that texts the owner. */
+    @Test
+    void anOwnerWithoutAPhoneHasTheSkippedTextAudited() {
+        Staff owner = enrolled("nophone-owner@test.local", true);
+        Staff target = enrolled("nophone-target@test.local", false);
+        Common.exec("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = $1", owner.id());
+        String texts = "SELECT count(*) FROM notification_outbox WHERE kind = 'owner.notice'";
+        long before = Common.count(texts);
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString())).status());
+        assertEquals(1L, Common.count("SELECT count(*) FROM audit_log WHERE action = 'owner.notice_skipped' AND target = $1 AND actor_role = 'system' AND data->>'kind' = 'owner.notice'",
+                owner.id().toString()), "one audit row for the skipped text");
+        assertEquals(0L, Common.count(texts) - before, "no text was queued");
+    }
 }

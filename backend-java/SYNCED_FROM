@@ -1,6 +1,6 @@
-ab44b22aa100f75d871812e889c2ef5f3c2cfa08
-Current reference: G:/Uzipsa backend/ at the commit above (master: AI removed, Toss only, V1 consult-first and its
-leftovers, no two-factor auth), clean tree; see "Phase 9a" at the end. History of the earlier phases follows.
+7c293c8de1817c3165641cd658ceb74af09da802
+Current reference: E:/Uzipsa backend/ at the commit above (master: AI removed, Toss only, V1 consult-first and its
+leftovers, no two-factor auth, pre-V1 marker 9003), clean tree; see "Phase 9 re-sync" at the end. History of the earlier phases follows.
 Phases 1-3 reference: G:/Uzipsa backend/ at 3629fa9bf19bcc612e8ca59c7ac6e686a132fb90, plus the uncommitted working-tree change to
 backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTION_DAYS, mirrored in Config) and
 routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
@@ -421,3 +421,21 @@ image copies backend/Cargo.toml (pkgVersion reads it; the image build failed wit
 (1 skipped: ExportForRustTest) green, RouteTableTest ran (3 tests, 316 pairs) green; differential replay (Rust release
 build of ab44b22a vs this jar built with -PrustBackend at a clean ab44b22a export): 316 operations, 1475 requests,
 0 explained, 0 unexplained differences; StopDrainTest (docker images of both built from that export) green.
+Phase 9 re-sync: reference E:/Uzipsa master 7c293c8d (clean export at E:/build/resync-replay/src/backend). Rust changes
+since ab44b22a, all ported: d39f31bd (migrations 0503/0504 renamed 9001/9002 so Dahae's 0503-0511 never collide; the jar
+packages the Rust migration files as they are, so Java takes the new numbers; the migration-set rule is unchanged:
+sqlx set_ignore_missing(true), applied versions without a local file are left alone, a changed checksum of a shipped one
+is fatal, SqlxMigrator as before; the routes/consult.rs comment names 9002), 4dabead8 (migration 9003 bookings.pre_v1;
+routes/consult.rs: a pre-V1 payment request is cancelled by its own deadline only, not by its visit start, a pre-V1
+request with a past visit gets no fresh deadline, close_stale_requests skips pre-V1 rows; Consult.CANCEL_DUE; the Rust
+test a_pre_v1_request_with_a_past_visit_is_not_cancelled_by_the_pass ported as ConsultFlowTest, through the minute job),
+e2c8a27c (owner.rs::notify: an owner with no phone on file gets an audit row owner.notice_skipped {kind}, actor system;
+Owner.notify; an_owner_without_a_phone_has_the_skipped_text_audited ported as OwnerAccountTest, through an owner
+transfer), 7c293c8d (demo payment methods name their gateway 'tosspayments'; DemoPeople). 9a37d651, 539e7cd1, 2358df5c,
+bf0d36f9, ac8da61b, 8a99a485 touch no server code (install script, CI, docs). 7b3cf861 (2FA removal incl. wipe migration
+9000), a7426939 and 18cf391c (V1 leftovers, retention purge) were ported in 9a. Runs: domain 230 and api 699 (1 skipped:
+ExportForRustTest) green with -PrustBackend at the export; ConsultFlowTest (19) and OwnerAccountTest (23) green on the
+Java jar and on the Rust reference; differential replay, one seeded template, Rust release build of 7c293c8d (linux
+image built from the export's Dockerfile, run behind a loopback TCP relay so it sees loopback peers as a native binary
+does; MSVC was not installed on the host at the time) vs this jar: 316 operations, 1475 requests, 0 explained, 0
+unexplained differences.

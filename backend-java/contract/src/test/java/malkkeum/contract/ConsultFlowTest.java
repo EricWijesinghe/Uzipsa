@@ -525,6 +525,30 @@ class ConsultFlowTest {
         assertEquals(1L, Common.count("SELECT count(*) FROM notifications WHERE owner_id = $1 AND kind = 'booking.completed'", c.user()));
     }
 
+    /**
+     * rust: a_pre_v1_request_with_a_past_visit_is_not_cancelled_by_the_pass, through the server's own minute job: a
+     * pre_v1 priced request whose visit is past keeps its own deadline, an unpriced one is not closed; once the deadline
+     * passes the priced one is expired as before.
+     */
+    @Test
+    void aPreV1RequestWithAPastVisitIsNotCancelledByThePass() throws InterruptedException {
+        Bk.setting("max_open_quote_requests", "50");
+        Bk.Customer c = Bk.customer(app, "010-7100-0040");
+        UUID priced = requestId(app, c, weekdayIn(5));
+        sendOk(app, desk, priced, 45_000, weekdayIn(7), 9);
+        UUID unpriced = requestId(app, c, weekdayIn(5));
+        for (UUID id : List.of(priced, unpriced)) {
+            Common.exec("UPDATE bookings SET pre_v1 = TRUE, visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 1, start_hour = 9 WHERE id = $1", id);
+        }
+        Common.exec("UPDATE bookings SET pay_due_at = now() + interval '48 hours' WHERE id = $1", priced);
+        awaitPass(expiredSentinel(c));
+        assertEquals(0, status(priced), "the deadline has not passed");
+        assertEquals(0, status(unpriced), "pre-V1 requests are not closed");
+        Common.exec("UPDATE bookings SET pay_due_at = now() - interval '1 minute' WHERE id = $1", priced);
+        awaitPass(priced);
+        assertEquals(0, status(unpriced));
+    }
+
     /** rust: a_deposit_only_visit_is_not_completed_by_itself, through the server's own minute job. */
     @Test
     void aDepositOnlyVisitIsNotCompletedByItself() throws InterruptedException {

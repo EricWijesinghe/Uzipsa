@@ -265,25 +265,35 @@ public class Consult {
         return done;
     }
 
-    /** Unpaid payment requests past pay_due_at or their visit start: cancelled, coupon given back, seat freed. */
+    /**
+     * Lapsed for cancel: the deadline has passed, or (V1 rows only) the visit has started. A pre-V1 row whose visit has
+     * started is left to its deadline, which 9003 clears when that visit is already past.
+     */
+    private static final String CANCEL_DUE = "(COALESCE(pay_due_at <= now(), FALSE) OR (NOT pre_v1 AND " + Util.VISIT_START + " <= now()))";
+
+    /**
+     * Unpaid payment requests past pay_due_at (or, on V1 rows, their visit start): cancelled, coupon given back, seat
+     * freed. Pre-V1 rows (pre_v1, migration 9003) are cancelled by their deadline only.
+     */
     public int expirePaymentRequests() {
         long hours = requestHours();
         if (hours > Integer.MAX_VALUE) throw ApiError.internal("payment_request_hours out of range", null);
-        // A price sent without a deadline (by an older release during a rollback) gets one now, as migration 0504 did.
-        Sql.on(db, "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), " + Util.VISIT_START + """
-                )
-                          WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL""", (int) hours).update();
-        String lapsed = "final_price IS NOT NULL AND " + Util.PAY_REQUEST_LAPSED;
+        // A V1 price sent without a deadline (by an older release during a rollback) gets one now, instead of staying
+        // payable and holding its seat forever. A pre-V1 request whose visit is past keeps no deadline (9003).
+        Sql.on(db, "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), " + Util.VISIT_START + ")"
+                + " WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL AND (NOT pre_v1 OR " + Util.VISIT_START + " > now())",
+                (int) hours).update();
+        String lapsed = "final_price IS NOT NULL AND " + CANCEL_DUE;
         List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND " + lapsed + " ORDER BY pay_due_at LIMIT $1", (long) BATCH)
                 .query(UUID.class).list();
         return cancelEach(ids, new Bookings.SystemCancel("pay_request_expired", Json.obj("hours", hours), lapsed));
     }
 
-    /** Requests staff never priced, once their wished date has passed (from the next KST day): closed. */
+    /** V1 requests staff never priced, once their wished date has passed (from the next KST day): closed. */
     public int closeStaleRequests() {
-        List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND final_price IS NULL AND visit_date < " + Util.KST_TODAY
+        List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND final_price IS NULL AND NOT pre_v1 AND visit_date < " + Util.KST_TODAY
                 + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
-        return cancelEach(ids, new Bookings.SystemCancel("request_expired", new TreeMap<>(), "final_price IS NULL AND visit_date < " + Util.KST_TODAY));
+        return cancelEach(ids, new Bookings.SystemCancel("request_expired", new TreeMap<>(), "final_price IS NULL AND NOT pre_v1 AND visit_date < " + Util.KST_TODAY));
     }
 
     /**

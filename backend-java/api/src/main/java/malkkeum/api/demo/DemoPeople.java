@@ -139,13 +139,13 @@ final class DemoPeople {
     private static void card(Demo.Ctx c, UUID user, Instant created) {
         UUID id = c.id();
         Crypto.SealedBillingKey k = Crypto.sealBillingKey(c.dataKey, "demo_bk_" + c.hex(12));
-        Sql.on(c.tx, "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at) VALUES ($1,$2,'card',$3,$4,'데모 카드 1234',$5)",
+        Sql.on(c.tx, "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at, gateway) VALUES ($1,$2,'card',$3,$4,'데모 카드 1234',$5,'tosspayments')",
                 id, user, k.sealed(), k.digest(), ts(created)).update();
         c.reg("payment_methods", id);
         if (c.chance(0.4)) {
             UUID extra = c.id();
             Crypto.SealedBillingKey k2 = Crypto.sealBillingKey(c.dataKey, "demo_bk_" + c.hex(12));
-            Sql.on(c.tx, "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at) VALUES ($1,$2,'kakaopay',$3,$4,'데모 카카오페이',$5)",
+            Sql.on(c.tx, "INSERT INTO payment_methods (id, user_id, provider, billing_key, billing_key_digest, display_name, created_at, gateway) VALUES ($1,$2,'kakaopay',$3,$4,'데모 카카오페이',$5,'tosspayments')",
                     extra, user, k2.sealed(), k2.digest(), ts(created)).update();
             c.reg("payment_methods", extra);
         }
