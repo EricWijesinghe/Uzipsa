@@ -4,6 +4,7 @@
 # Owner account (내 계정) and owner-gate copy for the console. Columns: ko (source), en.
 S = {
   "err_owner_exists": ["이미 소유자가 있어요", "An owner is already set"],
+  "err_owner_phone_required": ["소유자 휴대폰 번호를 먼저 등록해 주세요. 소유자 권한 작업은 이 번호로 문자를 보내요.", "Add the owner's phone first. Owner changes are texted to it."],
   "err_owner_transfer_self": ["자기 자신에게는 소유자를 넘길 수 없어요", "You cannot hand the owner role to yourself"],
   "err_owner_target_invalid": ["넘겨받을 사람은 사용 중인 관리자여야 해요", "The new owner must be an active admin"],
   "err_wrong_password": ["현재 비밀번호가 맞지 않아요", "The current password is wrong"],
@@ -17,7 +18,7 @@ S = {
   "oaClaim": ["내가 소유자 되기", "Make me the owner"],
   "oaClaimDone": ["이제 소유자예요", "You are now the owner"],
   "oaAlertPhone": ["알림 받을 휴대폰", "Alert phone"],
-  "oaAlertPhoneNone": ["아직 없어요. 등록하면 중요한 알림을 문자로 받아요.", "Not set. Add one to get important alerts by SMS."],
+  "oaAlertPhoneNone": ["아직 없어요. 번호가 없으면 관리자 추가, 소유자 넘기기, 비밀번호 재설정, 미발송 처리가 막혀요. 등록하면 중요한 알림을 문자로 받아요.", "Not set. Without a phone, adding admins, owner transfer, owner password reset and marking payouts not sent are blocked. Add one to get important alerts by SMS."],
   "oaChangePhone": ["번호 바꾸기", "Change number"],
   "oaPhoneHint": ["010으로 시작하는 휴대폰 번호", "Mobile number starting with 010"],
   "oaPhoneNote": ["바꾸면 지금 번호로 변경 안내 문자가 가요.", "The current number gets an SMS about the change."],
