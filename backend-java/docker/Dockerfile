@@ -2,7 +2,8 @@
 #   docker build -f backend-java/docker/Dockerfile --build-arg APP_VERSION=1.2.3 -t malkkeum-api-java:dev .
 # Same runtime contract as backend/Dockerfile: Debian trixie-slim, uid 10001 `app`, /usr/local/bin/api, /data/uploads,
 # sh/tar/du present (install.sh overrides the entrypoint with them), same healthcheck, port and env defaults.
-FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:4dea56dcfa1a89832caf1ffe082c49b3878388df3ce97b7f0a49f9c4372b718c AS build
+# The 21-jdk-noble index, not 21.0.13.1_2-jdk-noble: that hotfix tag has no linux/arm64 image (arm64 gets 21.0.13_9).
+FROM eclipse-temurin:21-jdk-noble@sha256:dc333cdac241f073941f043792f2a2f9b790bfe7cd98ef2843c08880986708de AS build
 WORKDIR /src
 COPY backend/migrations backend/migrations
 COPY backend/crates/api/src/data/breached_passwords.txt backend/crates/api/src/data/breached_passwords.txt
