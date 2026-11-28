@@ -179,6 +179,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Docker images for the stop/drain test (Rust and Java)
+        if: always()
         run: |
           set -euo pipefail
           docker build -t uzipsa-rust:ci --build-arg APP_VERSION=ci "$RUST_TREE"
@@ -187,6 +188,7 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/backend-java" "$ctx/backend-java"
           docker build -f "$ctx/backend-java/docker/Dockerfile" --build-arg APP_VERSION=ci -t uzipsa-java:ci "$ctx"
       - name: Stop and drain (docker stop against both images)
+        if: always()
         working-directory: backend-java
         env:
           STOP_IMAGES: rust=uzipsa-rust:ci,java=uzipsa-java:ci
