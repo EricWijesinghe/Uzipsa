@@ -106,9 +106,11 @@ class KeysBundleContractTest extends AuthSuite {
         status = call(app, "GET", "/v1/admin/keys/status", admin, null);
         assertTrue(status.body().get("verified_at").isString(), status.toString());
         assertEquals(ok.str("verified_at"), status.str("verified_at"));
-        assertEquals(200, callOwner(app, "POST", "/v1/admin/keys/verify", admin, code, upload).status(), "one step-up covers a run of owner actions");
+        // Owner actions are single use: the same step-up cannot run a second one.
+        assertEquals(403, callOwner(app, "POST", "/v1/admin/keys/verify", admin, code, upload).status(), "a spent step-up is refused");
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/keys/verify", admin, Common.stepupFor(admin), upload).status(), "a fresh step-up runs the next owner action");
         // loosely typed passphrase, whitespace around the base64
-        assertEquals(200, callOwner(app, "POST", "/v1/admin/keys/verify", admin, code,
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/keys/verify", admin, Common.stepupFor(admin),
                 Map.of("bundle", " \n" + bundle + "\t", "passphrase", passphrase.toLowerCase().replace("-", " "))).status());
     }
 

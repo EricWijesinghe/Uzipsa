@@ -56,8 +56,8 @@ class AuthParityTest extends AuthSuite {
     }
 
     private String diff(Case c, boolean normaliseRandom) {
-        Target.Response b = ref.sendBytes(c.method(), c.path(), c.bytes(), c.headers());
-        Target.Response a = app.sendBytes(c.method(), c.path(), c.bytes(), c.headers());
+        Target.Response b = ref.sendBytes(c.method(), c.path(), c.bytes(), Common.freshStepups(c.headers()));
+        Target.Response a = app.sendBytes(c.method(), c.path(), c.bytes(), Common.freshStepups(c.headers()));
         if (a.status() != b.status()) return c + ": status " + a.status() + " vs reference " + b.status() + " (" + a.text() + " | " + b.text() + ")";
         Map<String, List<String>> ha = headers(a);
         Map<String, List<String>> hb = headers(b);
@@ -356,16 +356,16 @@ class AuthParityTest extends AuthSuite {
                 as(owner, "POST", "/v1/admin/keys/verify", big, "x-step-up", step)));
         same(errors, false);
         // A bundle each, then each server's bundle verified on the other: the same live keys, so both match.
-        Target.Response mb = ref.send("POST", "/v1/admin/keys/bundle", null, "authorization", "Bearer " + owner, "x-step-up", step);
-        Target.Response ma = app.send("POST", "/v1/admin/keys/bundle", null, "authorization", "Bearer " + owner, "x-step-up", step);
+        Target.Response mb = ref.send("POST", "/v1/admin/keys/bundle", null, Common.freshStepups("authorization", "Bearer " + owner, "x-step-up", step));
+        Target.Response ma = app.send("POST", "/v1/admin/keys/bundle", null, Common.freshStepups("authorization", "Bearer " + owner, "x-step-up", step));
         assertEquals(normalised(mb, true), normalised(ma, true));
         assertEquals(mb.header("cache-control"), ma.header("cache-control"));
         JsonNode jb = Common.JSON.readTree(mb.body());
         JsonNode ja = Common.JSON.readTree(ma.body());
         String crossA = "{\"bundle\":\"" + jb.get("bundle").asString() + "\",\"passphrase\":\"" + jb.get("passphrase").asString() + "\"}";
         String crossB = "{\"bundle\":\"" + ja.get("bundle").asString() + "\",\"passphrase\":\"" + ja.get("passphrase").asString() + "\"}";
-        Target.Response va = app.send("POST", "/v1/admin/keys/verify", crossA, "authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON);
-        Target.Response vb = ref.send("POST", "/v1/admin/keys/verify", crossB, "authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON);
+        Target.Response va = app.send("POST", "/v1/admin/keys/verify", crossA, Common.freshStepups("authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON));
+        Target.Response vb = ref.send("POST", "/v1/admin/keys/verify", crossB, Common.freshStepups("authorization", "Bearer " + owner, "x-step-up", step, "content-type", JSON));
         assertEquals(200, va.status(), "a Rust-made bundle verifies on Java: " + va.text());
         assertEquals(200, vb.status(), "a Java-made bundle verifies on Rust: " + vb.text());
         assertEquals(normalised(vb, true), normalised(va, true));

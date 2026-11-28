@@ -52,7 +52,9 @@ class DomainsContractTest extends OpsConsoleSuite {
         assertEquals(403, retire(owner, "old.co.kr", "000000"), "an old-style code");
         String code = stepupOf(owner);
         assertEquals(404, retire(owner, "new.co.kr", code), "current is not an alias");
-        assertEquals(200, retire(owner, "OLD.co.kr", code), "the step-up still works after the refusal");
+        // The refused alias spent the owner step-up (single use), so the retire needs a fresh one.
+        assertEquals(403, retire(owner, "OLD.co.kr", code), "a spent step-up is refused, even after a refused action");
+        assertEquals(200, retire(owner, "OLD.co.kr", stepupOf(owner)));
         JsonNode d = Common.JSON.readTree((String) Common.one("SELECT value::text FROM settings WHERE key = 'domains'"));
         assertEquals(0, d.path("aliases").size());
         assertEquals("old.co.kr", d.path("retired").path(0).path("host").asString(null));

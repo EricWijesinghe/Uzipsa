@@ -144,7 +144,8 @@ class PayoutFlowDbTest {
     /** An owner-admin token and its step-up token. */
     static String[] owner() {
         String token = admin();
-        db.sql("UPDATE staff SET is_owner = true WHERE id = ?").params(PayoutApp.staffId(token)).update();
+        // Owner-power changes need an SMS route on file (owner_phone_required).
+        db.sql("UPDATE staff SET is_owner = true, phone = '01066660001' WHERE id = ?").params(PayoutApp.staffId(token)).update();
         return new String[] {token, PayoutApp.stepup(PayoutApp.staffId(token))};
     }
 
@@ -317,6 +318,9 @@ class PayoutFlowDbTest {
         String adminToken = admin();
         r = notSent(prod, id, adminToken, PayoutApp.stepup(PayoutApp.staffId(adminToken)));
         assertEquals(403, r.status(), "an admin who is not the owner: " + r);
+        db.sql("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = ?").params(PayoutApp.staffId(o[0])).update();
+        r = notSent(prod, id, o[0], o[1]);
+        assertEquals("409 owner_phone_required", r.status() + " " + r.code(), "no SMS route to the owner: " + r);
         assertEquals("requested", payoutRow(id).state());
     }
 
@@ -357,7 +361,9 @@ class PayoutFlowDbTest {
         assertEquals("status 502 Bad Gateway", Json.at(detail, "send_error"), audit[1].toString());
         assertEquals(80_000L, Json.at(detail, "amount"));
         assertEquals("2026-03-12", Json.at(detail, "payout_date"));
-        assertEquals(409, notSent(prod, id, o[0], o[1]).status(), "only once");
+        // The first not-sent spent the step-up, so the second needs a fresh one to reach the only-once rule.
+        assertEquals(403, notSent(prod, id, o[0], o[1]).status(), "a spent step-up");
+        assertEquals(409, notSent(prod, id, o[0], PayoutApp.stepup(PayoutApp.staffId(o[0]))).status(), "only once");
         // Toss may still hold the send under the kept key, so the batch keeps its amount until Toss settles it.
         assertThrows(ApiError.class, () -> tx.executeWithoutResult(s -> PayoutRoutes.detachBooking(db, booking)));
         c = cancel(prod, booking, o[0]);

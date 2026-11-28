@@ -559,6 +559,7 @@ public class PayoutRoutes {
         UUID id = AuthRoutes.pathUuid(idText);
         Auth.liveAdmin(db, a.id());
         owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        Owner.requireOwnerSms(db, a.id());
         State checked = tx.execute(s -> {
             Row row = lock(id);
             if (!row.provider().equals("toss")) throw ApiError.conflict("payout_provider");

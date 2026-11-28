@@ -70,13 +70,15 @@ class CrossServerAuthTest extends AuthSuite {
         Common.Res other2 = callOwner(other, "POST", "/v1/auth/staff/step-up", access, null, Map.of("password", "staff-password-123"));
         assertEquals(200, callOwner(issuer, "PUT", "/v1/admin/me/alert-phone", access, other2.str("stepup_token"), Map.of("phone", "010-1234-5678")).status());
         assertEquals(401, callOwner(other, "GET", "/v1/admin/me/account", step.str("stepup_token"), null, null).status(), "never a session on either");
-        // Sign-out everywhere on one ends the session, the refresh token and the step-up on the other.
-        assertEquals(200, callOwner(other, "POST", "/v1/admin/me/sign-out-all", access, other2.str("stepup_token"), null).status());
+        // Owner step-ups are single use: the alert-phone change spent other2. Sign-out everywhere on one ends the session,
+        // the refresh token and the step-up on the other.
+        Common.Res other3 = callOwner(other, "POST", "/v1/auth/staff/step-up", access, null, Map.of("password", "staff-password-123"));
+        assertEquals(200, callOwner(other, "POST", "/v1/admin/me/sign-out-all", access, other3.str("stepup_token"), null).status());
         assertEquals(401, call(issuer, "GET", "/v1/admin/me/account", access, null).status());
         assertEquals(401, call(issuer, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", login.str("refresh_token"))).status());
         String fresh = Common.issueAccess(id, "staff_admin", 1);
         Common.Res b = callOwner(issuer, "POST", "/v1/admin/me/sign-out-all", fresh, step.str("stepup_token"), null);
         assertEquals("403 stepup_required", b.status() + " " + b.code(), b.toString());
-        assertEquals(List.of(2L), List.of(Common.count("SELECT count(*) FROM audit_log WHERE action = 'staff.stepup' AND actor_id = $1", id)));
+        assertEquals(List.of(3L), List.of(Common.count("SELECT count(*) FROM audit_log WHERE action = 'staff.stepup' AND actor_id = $1", id)));
     }
 }

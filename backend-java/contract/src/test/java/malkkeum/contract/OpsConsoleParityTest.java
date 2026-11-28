@@ -158,8 +158,11 @@ class OpsConsoleParityTest {
         if (o.get("db") instanceof ObjectNode db) {
             db.remove("pool_idle");
             db.remove("pool_open");
+            db.remove("latency_ms"); // a measured round trip: 0 or 1 ms on either server
         }
-        for (JsonNode c : o.withArray("checks")) if ("disk".equals(c.path("key").asString(null))) ((ObjectNode) c).remove("value");
+        for (JsonNode c : o.withArray("checks")) {
+            if (List.of("disk", "db").contains(c.path("key").asString(null))) ((ObjectNode) c).remove("value"); // db: the same latency
+        }
         return o;
     }
 
@@ -182,7 +185,7 @@ class OpsConsoleParityTest {
         if (c.token() != null) h.addAll(List.of("authorization", "Bearer " + c.token()));
         if (c.stepup() != null) h.addAll(List.of("x-step-up", c.stepup()));
         if (c.body() != null) h.addAll(List.of("content-type", "application/json"));
-        return t.send(c.method(), c.path(), c.body(), h.toArray(String[]::new));
+        return t.send(c.method(), c.path(), c.body(), Common.freshStepups(h.toArray(String[]::new)));
     }
 
     private static String normalised(Target.Response r) {

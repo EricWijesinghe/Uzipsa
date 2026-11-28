@@ -56,7 +56,17 @@ public class Owner {
     /** Owner gate: admin role and live owner flag (403) first, then the caller's step-up token (403 stepup_required). */
     public void requireOwner(Auth.Caller caller, String stepUpHeader) {
         if (caller.role() != Auth.Role.STAFF_ADMIN || !isOwner(caller.id())) throw ApiError.forbidden();
-        StepUp.requireRecentStepup(db, cfg, caller, stepUpHeader);
+        StepUp.requireOwnerStepup(db, cfg, caller, stepUpHeader);
+    }
+
+    /**
+     * Owner-power changes (make an admin, transfer, owner reset, payout not sent) need an out-of-band text route to
+     * the owner: the sign-in or alert phone. Without one they wait (409 owner_phone_required). rust: owner.rs::require_owner_sms.
+     */
+    public static void requireOwnerSms(JdbcClient db, UUID owner) {
+        boolean hasRoute = Sql.on(db, "SELECT COALESCE(NULLIF(phone, ''), NULLIF(alert_phone, '')) IS NOT NULL FROM staff WHERE id = $1 AND active", owner)
+                .query(Boolean.class).optional().orElse(false);
+        if (!hasRoute) throw ApiError.conflict("owner_phone_required");
     }
 
     /** Counts a failed owner action (a wrong current password) against the owner lockout. */

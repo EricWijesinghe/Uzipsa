@@ -42,8 +42,9 @@ class AuthTest {
             long iat = p.get("iat").longValue();
             if (Vectors.str(v, "kind").equals("stepup")) {
                 int ep = v.get("ep").intValue();
-                assertEquals(token, Auth.issueStepupAt(secret, sub, ep, iat));
-                assertEquals(new Auth.StepUp(sub, ep), Auth.verifyStepupAt(List.of(secret), token, iat));
+                UUID jti = UUID.fromString(p.get("jti").stringValue());
+                assertEquals(token, Auth.issueStepupAt(secret, sub, ep, iat, jti));
+                assertEquals(new Auth.StepUp(sub, ep, jti), Auth.verifyStepupAt(List.of(secret), token, iat));
                 assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(secret), token, iat), "a step-up token is not an access token");
             } else {
                 Auth.Role role = Auth.Role.parse(Vectors.str(v, "role")).orElseThrow();
@@ -88,7 +89,8 @@ class AuthTest {
                 assertEquals(401, e.status());
                 got = null;
             }
-            Auth.StepUp expected = want.isNull() ? null : new Auth.StepUp(UUID.fromString(Vectors.str(want, "sub")), want.get("ep").intValue());
+            Auth.StepUp expected = want.isNull() ? null : new Auth.StepUp(UUID.fromString(Vectors.str(want, "sub")), want.get("ep").intValue(),
+                    UUID.fromString(Vectors.str(want, "jti")));
             assertEquals(expected, got, Vectors.str(v, "name"));
         }
     }
@@ -103,13 +105,16 @@ class AuthTest {
         long exp = NOW + Auth.ACCESS_TTL_MIN * 60;
         assertEquals(Auth.Role.PRO, Auth.decodeClaims(List.of(NEW), t, exp + Auth.CLOCK_SKEW_SECS).caller().role(), "expired within clock skew");
         assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(NEW), t, exp + Auth.CLOCK_SKEW_SECS + 1), "expired beyond skew");
-        String step = Auth.issueStepupAt(NEW, id, 3, NOW);
+        UUID jti = UUID.randomUUID();
+        String step = Auth.issueStepupAt(NEW, id, 3, NOW, jti);
         assertThrows(ApiError.class, () -> Auth.decodeClaims(List.of(NEW), step, NOW), "a step-up token is not an access token");
         assertThrows(ApiError.class, () -> Auth.verifyStepupAt(List.of(NEW), t, NOW), "an access token is not a step-up token");
         long stepExp = NOW + Auth.STEPUP_TTL_MIN * 60;
-        assertEquals(new Auth.StepUp(id, 3), Auth.verifyStepupAt(List.of(NEW), step, stepExp + Auth.CLOCK_SKEW_SECS), "within skew");
+        assertEquals(new Auth.StepUp(id, 3, jti), Auth.verifyStepupAt(List.of(NEW), step, stepExp + Auth.CLOCK_SKEW_SECS), "within skew");
         assertThrows(ApiError.class, () -> Auth.verifyStepupAt(List.of(NEW), step, stepExp + Auth.CLOCK_SKEW_SECS + 1), "five minutes, never renewed");
-        assertEquals(new Auth.StepUp(id, 3), Auth.verifyStepupAt(List.of(NEW, OLD), Auth.issueStepupAt(OLD, id, 3, NOW), NOW), "previous key during rotation");
+        assertEquals(new Auth.StepUp(id, 3, jti), Auth.verifyStepupAt(List.of(NEW, OLD), Auth.issueStepupAt(OLD, id, 3, NOW, jti), NOW), "previous key during rotation");
+        assertNotEquals(Auth.verifyStepup(List.of(NEW), Auth.issueStepup(NEW, id, 3)).jti(), Auth.verifyStepup(List.of(NEW), Auth.issueStepup(NEW, id, 3)).jti(),
+                "every step-up token has its own id");
         assertTrue(Auth.verifyAccess(List.of(NEW), Auth.issueAccess(NEW, id, Auth.Role.MEMBER)).role() == Auth.Role.MEMBER);
     }
 

@@ -206,40 +206,63 @@ class RetentionDbTest {
         return Sql.on(db, "INSERT INTO chat_threads (audience, user_id, topic) VALUES ('customer', $1, 'support') RETURNING id", user).query(UUID.class).single();
     }
 
-    private void message(UUID thread, int daysOld) {
-        Sql.on(db, "INSERT INTO chat_messages (thread_id, sender, kind, body, created_at) VALUES ($1, 'customer', 'text', '{}'::jsonb, now() - make_interval(days => $2))",
-                thread, daysOld).update();
+    /** One chat message {@code daysOld} days ago; {@code senderId} is set for humans, null for AI replies. */
+    private void message(UUID thread, String sender, UUID senderId, String body, int daysOld) {
+        Sql.on(db, "INSERT INTO chat_messages (thread_id, sender, sender_id, kind, body, created_at) VALUES ($1, $2, $3, 'text', $4::jsonb, now() - make_interval(days => $5))",
+                thread, sender, senderId, body, daysOld).update();
     }
 
-    private void aiCall(UUID thread, int daysOld) {
-        Sql.on(db, "INSERT INTO ai_usage (thread_id, model, outcome, created_at) VALUES ($1, 'legacy', 'answered', now() - make_interval(days => $2))", thread, daysOld)
-                .update();
-    }
+    private void aiReply(UUID thread, int daysOld) { message(thread, "staff", null, "{\"text\":\"legacy\",\"ai\":true}", daysOld); }
 
     private long messages(UUID thread) { return Sql.on(db, "SELECT count(*) FROM chat_messages WHERE thread_id = $1", thread).query(Long.class).single(); }
 
     @Test
-    void legacyAiThreadsLoseTheirOldMessagesAndOnlyThose() throws Exception {
+    void oldAiRepliesArePurgedAndHumanMessagesInTheSameThreadStay() throws Exception {
         UUID c = user("01071000070");
-        UUID aiThread = thread(c);
-        UUID plainThread = thread(c);
-        // The AI thread: an old message (purged), a recent one (kept), and AI usage older than 180 days.
-        message(aiThread, 200);
-        message(aiThread, 10);
-        aiCall(aiThread, 200);
-        // A thread with no AI usage keeps its old message.
-        message(plainThread, 200);
+        UUID t = thread(c);
+        aiReply(t, 200);
+        aiReply(t, 10);
+        message(t, "customer", c, "{\"text\":\"hi\"}", 200);
+        message(t, "staff", malkkeum.api.core.RequestId.uuidV7(), "{\"text\":\"human\"}", 200);
+        // An old staff message with the ai flag but a staff id is human-written: kept.
+        message(t, "staff", malkkeum.api.core.RequestId.uuidV7(), "{\"text\":\"x\",\"ai\":true}", 200);
         assertEquals(1, purge().legacyAiMessages());
-        assertEquals(1, messages(aiThread), "only the recent message stays");
-        assertEquals(1, messages(plainThread), "no AI usage, no purge");
+        assertEquals(4, messages(t), "only the old AI reply goes");
     }
 
     @Test
-    void recentAiUsageKeepsOldMessages() throws Exception {
-        UUID aiThread = thread(user("01071000071"));
-        message(aiThread, 200);
-        aiCall(aiThread, 10);
+    void oldCustomerMessagesInAThreadWithoutAiStay() throws Exception {
+        UUID c = user("01071000071");
+        UUID t = thread(c);
+        message(t, "customer", c, "{\"text\":\"hi\"}", 200);
         assertEquals(0, purge().legacyAiMessages());
-        assertEquals(1, messages(aiThread), "the usage is not old enough yet");
+        assertEquals(1, messages(t));
+    }
+
+    @Test
+    void recentAiRepliesAreKept() throws Exception {
+        UUID t = thread(user("01071000072"));
+        aiReply(t, 10);
+        assertEquals(0, purge().legacyAiMessages());
+        assertEquals(1, messages(t), "not old enough yet");
+    }
+
+    @Test
+    void aFailedLegacyAiPurgeIsCountedAsZeroAndTheRestOfThePurgeRuns() throws Exception {
+        UUID t = thread(user("01071000073"));
+        aiReply(t, 200);
+        UUID anon = malkkeum.api.core.RequestId.uuidV7();
+        Sql.on(db, "INSERT INTO analytics_events (anon_id, name, created_at) VALUES ($1, 'app_open', now() - interval '10 years')", anon).update();
+        db.sql("CREATE FUNCTION test_no_chat_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$").update();
+        db.sql("CREATE TRIGGER test_no_chat_delete BEFORE DELETE ON chat_messages FOR EACH ROW EXECUTE FUNCTION test_no_chat_delete()").update();
+        try {
+            Retention.Report r = purge();
+            assertEquals(0, r.legacyAiMessages());
+            assertEquals(1, messages(t), "the failed step deleted nothing");
+            assertEquals(0L, Sql.on(db, "SELECT count(*) FROM analytics_events WHERE anon_id = $1", anon).query(Long.class).single(), "later steps still ran");
+        } finally {
+            db.sql("DROP TRIGGER test_no_chat_delete ON chat_messages").update();
+            db.sql("DROP FUNCTION test_no_chat_delete()").update();
+        }
     }
 }

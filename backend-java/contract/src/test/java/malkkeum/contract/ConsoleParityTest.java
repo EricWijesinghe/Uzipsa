@@ -45,8 +45,8 @@ class ConsoleParityTest extends ConsoleSuite {
     }
 
     private String diff(Case c) {
-        Target.Response b = ref.send(c.method(), c.path(), c.body(), c.headers());
-        Target.Response a = app.send(c.method(), c.path(), c.body(), c.headers());
+        Target.Response b = ref.send(c.method(), c.path(), c.body(), Common.freshStepups(c.headers()));
+        Target.Response a = app.send(c.method(), c.path(), c.body(), Common.freshStepups(c.headers()));
         if (a.status() != b.status()) return c + ": status " + a.status() + " vs reference " + b.status() + " (" + a.text() + " | " + b.text() + ")";
         Map<String, List<String>> ha = headers(a);
         Map<String, List<String>> hb = headers(b);
@@ -277,8 +277,8 @@ class ConsoleParityTest extends ConsoleSuite {
         UUID forApp = deskBooking(c, tag + "-A", status, team);
         Case cr = as(admin, "POST", "/v1/admin/bookings/" + forRef + action, body);
         Case ca = as(admin, "POST", "/v1/admin/bookings/" + forApp + action, body);
-        Target.Response b = ref.send(cr.method(), cr.path(), cr.body(), cr.headers());
-        Target.Response a = app.send(ca.method(), ca.path(), ca.body(), ca.headers());
+        Target.Response b = ref.send(cr.method(), cr.path(), cr.body(), Common.freshStepups(cr.headers()));
+        Target.Response a = app.send(ca.method(), ca.path(), ca.body(), Common.freshStepups(ca.headers()));
         String nb = TS.matcher(normalised(b).replace(forRef.toString(), "<id>").replace(tag + "-R", "<number>")).replaceAll("<ts>");
         String na = TS.matcher(normalised(a).replace(forApp.toString(), "<id>").replace(tag + "-A", "<number>")).replaceAll("<ts>");
         assertEquals(b.status(), a.status(), action + " " + body + ": " + na + " | " + nb);

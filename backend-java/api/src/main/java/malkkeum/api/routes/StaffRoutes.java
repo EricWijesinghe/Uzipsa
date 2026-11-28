@@ -93,7 +93,10 @@ public class StaffRoutes {
             throw ApiError.badRequest("invalid_staff");
         }
         // An admin account carries the whole console, so only the owner, with a password step-up, can make one.
-        if (n.role().equals("admin")) owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        if (n.role().equals("admin")) {
+            owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+            Owner.requireOwnerSms(db, a.id());
+        }
         UUID id;
         try {
             id = Sql.on(db, "INSERT INTO staff (email, name, role, password_hash) VALUES ($1,$2,$3,$4) RETURNING id",
@@ -120,7 +123,10 @@ public class StaffRoutes {
         if (row.isPresent() && row.get().owner() && !x.active()) throw ApiError.badRequest("owner_cannot_deactivate");
         // Switching an admin back on is making an admin: the owner, as for a new one.
         boolean revivesAdmin = x.active() && row.isPresent() && row.get().role().equals("admin");
-        if (revivesAdmin) owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        if (revivesAdmin) {
+            owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+            Owner.requireOwnerSms(db, a.id());
+        }
         tx.executeWithoutResult(s -> {
             // An invite that has not been redeemed has no password yet, so it cannot be switched on by hand.
             int changed = Sql.on(db, "UPDATE staff SET active = $2 WHERE id = $1 AND (NOT $2 OR password_hash <> '')", id, x.active()).update();

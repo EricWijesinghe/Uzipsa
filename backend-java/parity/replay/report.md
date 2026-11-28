@@ -1,6 +1,6 @@
 # Differential replay report
 
-Run 2026-11-28T07:41:45.021972300Z. Rust (reference) vs Java, each on its own clone of one seeded template database.
+Run 2026-11-28T12:32:32.249292800Z. Rust (reference) vs Java, each on its own clone of one seeded template database.
 
 | | count |
 |---|---|
@@ -156,7 +156,7 @@ Cell format: `case status` (one number when both servers agree, `rust/java` when
 | `POST /v1/admin/settlements/partners/{pro_id}/tax-type` | admin | anon 401, wrong-role 403, bad-json 400, missing 400, method-GET 405, happy 400 tax_type | clean |
 | `GET /v1/admin/settlements/payouts` | admin | anon 401, wrong-role 403, happy 200, head 200, method-POST 405 | clean |
 | `GET /v1/admin/settlements/payouts/{id}/account` | admin | anon 401, wrong-role 403, missing 404, happy 404 not_found, head 404, method-POST 405 | clean |
-| `POST /v1/admin/settlements/payouts/{id}/not-sent` | owner | anon 401, wrong-role 403, missing 404, method-GET 405, happy 404 not_found | clean |
+| `POST /v1/admin/settlements/payouts/{id}/not-sent` | owner | anon 401, wrong-role 403, missing 409, method-GET 405, happy 404 not_found | clean |
 | `POST /v1/admin/settlements/payouts/{id}/{action}` | admin | anon 401, wrong-role 403, bad-json 400, missing 404, method-GET 405, happy 404 not_found | clean |
 | `POST /v1/admin/settlements/run-payouts` | admin | anon 401, wrong-role 403, bad-json 400, method-GET 405, happy 400 future_date | clean |
 | `POST /v1/admin/settlements/toss-sellers/{pro_id}` | admin | anon 401, wrong-role 403, bad-json 400, missing 409, method-GET 405, happy 409 payout_provider | clean |

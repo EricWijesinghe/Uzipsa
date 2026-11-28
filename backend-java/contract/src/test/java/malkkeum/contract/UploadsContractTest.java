@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -32,16 +33,24 @@ class UploadsContractTest extends ChatSuite {
 
     record Uploaded(int status, JsonNode body) {}
 
-    /** POST /v1/uploads with one multipart field. */
-    static Uploaded upload(Target t, String token, byte[] data, String filename, String type) {
-        String boundary = "XBOUNDARY";
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\nContent-Type: " + type + "\r\n\r\n")
+    private static final String BOUNDARY = "XBOUNDARY";
+
+    /** A multipart/form-data body with one file field. */
+    static byte[] multipart(byte[] data, String filename, String type) {
+        ByteArrayOutputStream body = new ByteArrayOutputStream(data.length + 256);
+        body.writeBytes(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\nContent-Type: " + type + "\r\n\r\n")
                 .getBytes(StandardCharsets.UTF_8));
         body.writeBytes(data);
-        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        Target.Response r = t.sendBytes("POST", "/v1/uploads", body.toByteArray(), "authorization", "Bearer " + token,
-                "content-type", "multipart/form-data; boundary=" + boundary);
+        body.writeBytes(("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return body.toByteArray();
+    }
+
+    /** POST /v1/uploads with one multipart field. */
+    static Uploaded upload(Target t, String token, byte[] data, String filename, String type) { return send(t, token, multipart(data, filename, type)); }
+
+    /** POST /v1/uploads with a ready multipart body. */
+    static Uploaded send(Target t, String token, byte[] body) {
+        Target.Response r = t.sendBytes("POST", "/v1/uploads", body, "authorization", "Bearer " + token, "content-type", "multipart/form-data; boundary=" + BOUNDARY);
         JsonNode parsed;
         try {
             parsed = Common.JSON.readTree(r.body());
@@ -245,6 +254,36 @@ class UploadsContractTest extends ChatSuite {
             return HexFormat.of().formatHex(m.doFinal((name + "\n" + exp).getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.GeneralSecurityException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * A burst of 16 uploads with a body just under the 12 MiB request cap: each is refused 400 file_too_large and none
+     * gets a 5xx. The Java server once read every body whole and ran out of heap (500) under this burst.
+     */
+    @Test
+    void aBurstOfOversizedUploadsIsRefusedWithoutAServerError() throws Exception {
+        String[] c = Common.login(app, "010-5000-0699", "customer");
+        // One body for every request: 16 copies would crowd the test JVM's own heap.
+        byte[] big = multipart(new byte[12 * 1024 * 1024 - 512], "big.jpg", "image/jpeg");
+        int burst = 16;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(burst);
+        try {
+            java.util.List<java.util.concurrent.Future<Uploaded>> sent = new java.util.ArrayList<>();
+            for (int i = 0; i < burst; i++) sent.add(pool.submit(() -> send(app, c[0], big)));
+            for (java.util.concurrent.Future<Uploaded> f : sent) {
+                Uploaded u = f.get(120, java.util.concurrent.TimeUnit.SECONDS);
+                assertEquals("400 file_too_large", u.status() + " " + u.body().path("error").path("code").asString(""), u.body().toString());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(200, upload(app, c[0], PNG, "p.png", "image/png").status(), "the server still takes uploads after the burst");
+        String dir = System.getenv("CONTRACT_UPLOAD_DIR");
+        if (dir != null && !dir.isBlank()) {
+            try (java.util.stream.Stream<Path> files = Files.list(Path.of(dir))) {
+                assertEquals(List.of(), files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".part")).toList(), "no part file left behind");
+            }
         }
     }
 }
