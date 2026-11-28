@@ -1,6 +1,26 @@
-# 우리집사 (Uzipsa)
+<div align="center">
 
-**한국어** · [English](#english)
+<a id="ko"></a>
+
+**한국어** | [English](#english)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/uzipsa-wordmark-white.png">
+  <img src=".github/assets/uzipsa-wordmark.png" alt="우리집사 (Uzipsa)" width="360">
+</picture>
+
+### 청소 업체가 자기 서버에서 운영하는 홈클리닝 플랫폼
+
+Home-cleaning software that cleaning companies run on their own server
+
+<p>
+  <img alt="상담 우선 예약" src="https://img.shields.io/badge/%EC%83%81%EB%8B%B4_%EC%9A%B0%EC%84%A0_%EC%98%88%EC%95%BD-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="Toss Payments" src="https://img.shields.io/badge/Toss_Payments-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="자체 호스팅" src="https://img.shields.io/badge/%EC%9E%90%EC%B2%B4_%ED%98%B8%EC%8A%A4%ED%8C%85-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="서명된 업데이트" src="https://img.shields.io/badge/%EC%84%9C%EB%AA%85%EB%90%9C_%EC%97%85%EB%8D%B0%EC%9D%B4%ED%8A%B8-087189?style=flat-square&labelColor=087189&logoColor=white">
+</p>
+
+</div>
 
 우리집사(Uzipsa)는 DODA의 한국어판 홈클리닝 플랫폼이에요 (사이트: uzipsa.co.kr). 다해(Dahae) 플랫폼을 바탕으로 만들었어요. 청소 업체가 **자기 서버에 직접 설치해서** 상담, 결제, 파트너 배정, 백업을 운영해요.
 
@@ -18,14 +38,57 @@
 
 ## 주요 기능
 
-- **상담 신청과 결제 요청**: 상담 신청 → 직원 결제 요청 → 고객 결제(쿠폰 한 장 사용 가능) → 서비스 완료 → 후기
-- **자동 처리**: 결제 기한이 지난 요청은 자동 취소하고, 희망일이 지난 미정 요청은 자동 마감하고, 방문이 끝난 결제 건은 다음 날 자동 완료해요.
-- **사장님 설정**: 결제 요청 유효 시간(기본 48시간), 열린 요청 최대 개수(기본 3개), 방문 가능 시간대, 자동 완료 여부
-- **결제**: 토스페이먼츠 결제와 웹훅, 저장 카드, 결제 대사
-- **직원과 파트너**: 직원 계정, 비밀번호 확인, 파트너 배정 (상담 우선 모드에서는 파트너 일감 목록이 꺼져요)
-- **운영**: 매일 암호화 백업, 서명된 이미지 업데이트, 실패하면 직전 버전으로 되돌리기, 사장님 문자 알림
+<table>
+<tr>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/consult.png" width="56" alt=""><br>
+  <b>상담 우선 예약</b><br>
+  상담 신청 → 직원 결제 요청 → 고객 결제 (쿠폰 한 장 사용 가능). 결제 기한이 지난 요청은 자동으로 취소돼요.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/toss.png" width="56" alt=""><br>
+  <b>토스페이먼츠</b><br>
+  결제 창, 결제 웹훅, 저장 카드, 결제 대사. 결제사는 토스페이먼츠만 써요.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/chat.png" width="56" alt=""><br>
+  <b>사람끼리 채팅</b><br>
+  고객과 상담팀이 채팅으로 금액과 날짜를 맞춰요. AI 기능은 없어요.
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/partners.png" width="56" alt=""><br>
+  <b>직원과 파트너</b><br>
+  직원 계정, 비밀번호 확인, 파트너 배정. 상담 우선 모드에서는 파트너 일감 목록이 꺼져요.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/console.png" width="56" alt=""><br>
+  <b>사장님 콘솔</b><br>
+  결제 요청 유효 시간(기본 48시간), 열린 요청 최대 개수, 방문 시간대, 자동 완료 설정.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/updates.png" width="56" alt=""><br>
+  <b>서명된 자동 업데이트</b><br>
+  서명된 이미지로 업데이트하고, 실패하면 직전 버전으로 되돌려요. 매일 암호화 백업을 해요.
+</td>
+</tr>
+</table>
 
 전체 목록은 [기능 카탈로그](docs/FEATURES.md)에 있어요.
+
+## 화면
+
+<table>
+<tr>
+<td align="center" valign="top"><img src=".github/assets/screens/quote-request.png" height="420" alt="고객 앱: 상담 신청과 서비스 고르기"><br><sub>상담 신청: 서비스 고르기</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/payment-request.png" height="420" alt="고객 앱: 채팅 속 결제 요청 카드"><br><sub>채팅 속 결제 요청 카드</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/booking.png" height="420" alt="고객 앱: 예약 상세"><br><sub>예약 상세</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/console-inbox.png" height="420" alt="사장님 콘솔: 상담함"><br><sub>사장님 콘솔: 상담함</sub></td>
+</tr>
+</table>
+
+<sub>화면은 샘플 데이터로 찍었어요.</sub>
 
 ## 구성
 
@@ -60,7 +123,8 @@
 - 안내서 목록: [docs/guide/README.md](docs/guide/README.md)
 - 한국어 사용설명서: [docs/manual/ko/00-cover.md](docs/manual/ko/00-cover.md) · English manual: [docs/manual/en/00-cover.md](docs/manual/en/00-cover.md)
 
-## 개발 시작하기
+<details>
+<summary><b>개발 시작하기 (개발자용)</b></summary>
 
 필요한 것: Rust (stable), Flutter (stable), PostgreSQL 17, Python 3.11 이상, Docker (이미지 빌드용)
 
@@ -83,6 +147,8 @@ python -I scripts/ci/check-migrations.py
 
 규칙과 검사 목록: [CONTRIBUTING.md](CONTRIBUTING.md) · 변경 기록: [CHANGELOG.md](CHANGELOG.md)
 
+</details>
+
 ## 보안 신고
 
 보안 문제는 **공개 이슈로 올리지 말고** 비공개로 알려 주세요. 신고 방법은 [SECURITY.md](SECURITY.md)에 있어요. 보안 모델과 알려진 한계는 [docs/SECURITY-AND-PRIVACY.md](docs/SECURITY-AND-PRIVACY.md)에 있어요.
@@ -99,11 +165,27 @@ python -I scripts/ci/check-migrations.py
 
 ---
 
+<div align="center">
+
 <a id="english"></a>
 
-# Uzipsa (우리집사)
+[한국어](#ko) | **English**
 
-[한국어](#우리집사-uzipsa) · **English**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/uzipsa-wordmark-white.png">
+  <img src=".github/assets/uzipsa-wordmark.png" alt="Uzipsa (우리집사)" width="360">
+</picture>
+
+### Home-cleaning software that cleaning companies run on their own server
+
+<p>
+  <img alt="Consult first" src="https://img.shields.io/badge/Consult_first-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="Toss Payments" src="https://img.shields.io/badge/Toss_Payments-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="Self-hosted" src="https://img.shields.io/badge/Self-hosted-087189?style=flat-square&labelColor=087189&logoColor=white">
+  <img alt="Signed updates" src="https://img.shields.io/badge/Signed_updates-087189?style=flat-square&labelColor=087189&logoColor=white">
+</p>
+
+</div>
 
 Uzipsa (우리집사) is DODA's Korean edition of the home-cleaning platform (site: uzipsa.co.kr). It is built on the Dahae platform. A cleaning company **installs it on its own server** and runs consultations, payments, partner assignment and backups from it.
 
@@ -121,14 +203,57 @@ Uzipsa (우리집사) is DODA's Korean edition of the home-cleaning platform (si
 
 ## Features
 
-- **Consultation and payment request**: consultation request → staff payment request → customer pays (one coupon allowed) → service complete → review
-- **Automatic handling**: unpaid requests past their deadline are cancelled, unpriced requests past the wished date are closed, and paid visits are completed the day after the visit.
-- **Owner settings**: payment request window (default 48 hours), maximum open requests (default 3), visit hours, auto-complete on or off
-- **Payments**: Toss Payments checkout and webhook, saved cards, payment reconciliation
-- **Staff and partners**: staff accounts, password step-up, partner assignment (the partner job feed is off while consultation-first is on)
-- **Operations**: daily encrypted backup, signed image updates, rollback to the previous version if an update fails, owner SMS alerts
+<table>
+<tr>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/consult.png" width="56" alt=""><br>
+  <b>Consultation-first booking</b><br>
+  Consultation request → staff payment request → customer pays (one coupon allowed). Unpaid requests past their deadline are cancelled automatically.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/toss.png" width="56" alt=""><br>
+  <b>Toss Payments</b><br>
+  Checkout, payment webhook, saved cards, payment reconciliation. No other gateway.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/chat.png" width="56" alt=""><br>
+  <b>Human chat</b><br>
+  Customers and the consultation team agree the price and date in chat. No AI features.
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/partners.png" width="56" alt=""><br>
+  <b>Staff and partners</b><br>
+  Staff accounts, password step-up, partner assignment. The partner job feed is off while consultation-first is on.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/console.png" width="56" alt=""><br>
+  <b>Owner console</b><br>
+  Payment request window (default 48 hours), maximum open requests, visit hours, auto-complete on or off.
+</td>
+<td align="center" valign="top" width="33%">
+  <img src=".github/assets/icons/updates.png" width="56" alt=""><br>
+  <b>Signed self-updates</b><br>
+  Signed image updates, rollback to the previous version if an update fails, daily encrypted backup.
+</td>
+</tr>
+</table>
 
 Full list: [Feature catalogue](docs/FEATURES.md) (Korean).
+
+## Screens
+
+<table>
+<tr>
+<td align="center" valign="top"><img src=".github/assets/screens/quote-request.png" height="420" alt="Customer app: choosing a service for a consultation request"><br><sub>Consultation request: choose a service</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/payment-request.png" height="420" alt="Customer app: payment request card in the chat"><br><sub>Payment request card in the chat</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/booking.png" height="420" alt="Customer app: booking detail"><br><sub>Booking detail</sub></td>
+<td align="center" valign="top"><img src=".github/assets/screens/console-inbox.png" height="420" alt="Owner console: consultation inbox"><br><sub>Owner console: consultation inbox</sub></td>
+</tr>
+</table>
+
+<sub>Screens use sample data.</sub>
 
 ## Components
 
@@ -163,7 +288,8 @@ Install steps in detail: [1. Server setup](docs/guide/01-서버-설치.md). Rele
 - Guide index: [docs/guide/README.md](docs/guide/README.md) (Korean and English)
 - Manual: [English](docs/manual/en/00-cover.md) · [한국어](docs/manual/ko/00-cover.md)
 
-## Development quick start
+<details>
+<summary><b>Development quick start (for developers)</b></summary>
 
 Requirements: Rust (stable), Flutter (stable), PostgreSQL 17, Python 3.11+, Docker (for image builds)
 
@@ -185,6 +311,8 @@ python -I scripts/ci/check-migrations.py
 ```
 
 Rules and the full check list: [CONTRIBUTING.md](CONTRIBUTING.md). Change history: [CHANGELOG.md](CHANGELOG.md).
+
+</details>
 
 ## Security
 
