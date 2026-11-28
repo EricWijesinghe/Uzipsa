@@ -29,7 +29,7 @@ function token(sub, role, ep = 0) { // cached 5 min of the 15 min lifetime
   tokens.set(k, { v, at: now });
   return v;
 }
-const stepup = (sub) => { const now = Math.floor(Date.now() / 1000); return sign({ sub, exp: now + 300, iat: now, iss: 'malkkeum-api', aud: 'malkkeum-stepup', ep: 0 }); };
+const stepup = (sub) => { const now = Math.floor(Date.now() / 1000); return sign({ sub, exp: now + 300, iat: now, iss: 'malkkeum-api', aud: 'malkkeum-stepup', ep: 0, jti: randomUUID() }); }; // jti: owner step-ups are single-use (stepup_burned)
 
 async function call(method, path, { auth, body, headers = {}, drain = false } = {}) {
   // Production runs behind Caddy with TRUSTED_PROXY=1: one client address per request from a pool (the rate limiter
