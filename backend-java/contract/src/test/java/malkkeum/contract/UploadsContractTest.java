@@ -238,6 +238,10 @@ class UploadsContractTest extends ChatSuite {
             Uploaded third = upload(app, c[0], PNG, "p.png", "image/png");
             assertEquals(429, third.status(), third.body().toString());
             assertEquals("upload_quota", third.body().path("error").path("code").asString(""));
+            // Checked before the body is read: a body that is no multipart form at all gets the same answer.
+            Uploaded unread = send(app, c[0], "not a form".getBytes(StandardCharsets.UTF_8));
+            assertEquals(429, unread.status(), unread.body().toString());
+            assertEquals("upload_quota", unread.body().path("error").path("code").asString(""));
             uploadPng(app, Common.login(app, "010-5000-0607", "customer")[0]);
         } finally {
             Common.exec("DELETE FROM settings WHERE key = 'reg.upload_daily_quota'");

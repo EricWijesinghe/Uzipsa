@@ -106,9 +106,8 @@ class OwnerAccountTest extends AuthSuite {
     void nonOwnerSensitiveRoutesKeepAReusableStepUp() {
         Staff admin = enrolled("reuse-admin@test.local", false);
         String code = fresh(admin);
-        String export = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
         for (int i = 0; i < 2; i++) {
-            Common.Res b = callOwner(app, "GET", export, admin.token(), code, null);
+            Common.Res b = callOwner(app, "GET", EXPORT, admin.token(), code, null);
             assertNotEquals("stepup_required", b.code(), "the export is not owner-only: " + b);
         }
     }
@@ -131,6 +130,39 @@ class OwnerAccountTest extends AuthSuite {
         Common.Res b = phone(token, code, "010-1234-5678");
         assertEquals("403 stepup_required", b.status() + " " + b.code(), "a new session cannot reuse the step-up from before the sign-out: " + b);
         assertEquals(1, Common.count("SELECT count(*) FROM audit_log WHERE action = 'owner.sessions_ended' AND actor_id = $1", owner.id()));
+    }
+
+    static final String EXPORT = "/v1/admin/finance/export/ledger?period=month&anchor=2026-01-15";
+
+    @Test
+    void signingOutOneDeviceEndsItsStepUpTokens() {
+        Staff owner = enrolled("owner-logout@test.local", true);
+        String code = fresh(owner);
+        assertNotEquals("stepup_required", callOwner(app, "GET", EXPORT, owner.token(), code, null).code(), "the reusable step-up works before");
+        assertEquals(200, call(app, "POST", "/v1/auth/logout", null, Map.of("refresh_token", owner.refresh())).status());
+        assertEquals(401, call(app, "GET", "/v1/admin/me/account", owner.token(), null).status(), "the signed-out device's access token ends");
+        String token = passwordStep("owner-logout@test.local", PASSWORD).str("access_token");
+        Common.Res b = callOwner(app, "GET", EXPORT, token, code, null);
+        assertEquals("403 stepup_required", b.status() + " " + b.code(), "the reusable step-up ends with the sign-out: " + b);
+        b = phone(token, code, "010-1234-5678");
+        assertEquals("403 stepup_required", b.status() + " " + b.code(), "so does the owner gate: " + b);
+    }
+
+    @Test
+    void signingOutAnotherDeviceEndsItsStepUpAndKeepsTheOthersSignedIn() {
+        Staff mobile = enrolled("two-devices@test.local", false);
+        String code = fresh(mobile);
+        Common.Res desk = passwordStep("two-devices@test.local", PASSWORD);
+        Common.Res list = call(app, "GET", "/v1/auth/sessions", desk.str("access_token"), null);
+        assertEquals(200, list.status(), list.toString());
+        // Most recently refreshed first: the phone signed in before the desk.
+        String phoneSession = list.body().path("sessions").path(1).path("session_id").asString();
+        assertEquals(200, call(app, "DELETE", "/v1/auth/sessions/" + phoneSession, desk.str("access_token"), null).status());
+        Common.Res renewed = call(app, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", desk.str("refresh_token")));
+        assertEquals(200, renewed.status(), "the desk stays signed in: " + renewed);
+        Common.Res b = callOwner(app, "GET", EXPORT, renewed.str("access_token"), code, null);
+        assertEquals("403 stepup_required", b.status() + " " + b.code(), "the phone's step-up ends with its session: " + b);
+        assertNotEquals(200, call(app, "POST", "/v1/auth/refresh", null, Map.of("refresh_token", mobile.refresh())).status(), "the phone is signed out");
     }
 
     @Test
@@ -265,6 +297,24 @@ class OwnerAccountTest extends AuthSuite {
         b = passwordStep("lost@test.local", NEW_PASSWORD);
         assertEquals(200, b.status(), "the lock is cleared and the new password signs in with no second step: " + b);
         assertEquals(1, Common.count("SELECT count(*) FROM audit_log WHERE action = 'owner.password_reset' AND actor_id = $1", owner.id()), "audited");
+    }
+
+    @Test
+    void resetCodeClearsTheSignInLockout() {
+        Staff owner = enrolled("locked@test.local", true);
+        withPhone(owner.id());
+        assertEquals(401, passwordStep("locked@test.local", "wrong-password-000").status());
+        // Lock the keys that failure wrote (the server's own view of this client's address) for an hour.
+        Common.exec("UPDATE auth_lockouts SET fails = 20, locked_until = now() + interval '1 hour', expires_at = now() + interval '2 hours'");
+        Common.exec("INSERT INTO auth_lockouts (key, fails, locked_until, expires_at) VALUES ('staff:other@test.local', 20, now() + interval '1 hour', now() + interval '2 hours')");
+        long locked = Common.count("SELECT count(*) FROM auth_lockouts WHERE key = 'staff:locked@test.local' OR (key LIKE 'staff-ip:%' AND key LIKE '%|locked@test.local')");
+        assertEquals(2, locked, "the failure wrote the pair and the account key");
+        assertEquals(429, passwordStep("locked@test.local", PASSWORD).status(), "locked out before the reset");
+        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("locked@test.local", issueResetCode(owner.id()), NEW_PASSWORD));
+        assertEquals(200, b.status(), b.toString());
+        b = passwordStep("locked@test.local", NEW_PASSWORD);
+        assertEquals(200, b.status(), "the new password signs in at once: " + b);
+        assertEquals(1, Common.count("SELECT count(*) FROM auth_lockouts WHERE key LIKE 'staff%'"), "only another account's lockout is left");
     }
 
     @Test
