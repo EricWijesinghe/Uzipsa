@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from 
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Switch,
@@ -183,6 +184,24 @@ export function Card({ title, children, right }: { title?: string; children: Rea
   );
 }
 
+/** The previous (Flutter) console, same origin and sign-in: 정산, 재무, 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until
+ * this console has them. */
+export const LEGACY_CONSOLE = '/admin-legacy/';
+export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);
+
+/** One-line note plus a button to the previous console, for screens this console does not have yet. */
+export function LegacyConsoleLink() {
+  const { t } = useT();
+  return (
+    <View style={s.legacy}>
+      <Txt variant="small" color={light.inkMuted}>
+        {t('legacyConsoleHint')}
+      </Txt>
+      <SecondaryButton label={t('legacyConsole')} onPress={openLegacyConsole} />
+    </View>
+  );
+}
+
 /** Scrolling page body, centred, at most `max` wide. */
 export function Screen({ children, max = 920 }: { children: ReactNode; max?: number }) {
   return (
@@ -229,6 +248,7 @@ export const str = (v: unknown) => (v === null || v === undefined ? '' : String(
 export const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   more: { alignItems: 'center', padding: space.lg },
+  legacy: { alignItems: 'center', gap: space.sm, padding: space.lg },
   field: { gap: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   grow: { flex: 1 },

@@ -138,6 +138,8 @@ describe('shell', () => {
     await fireEvent.press(await screen.findByText('견적 데스크'));
     expect(await screen.findByText('견적이 필요한 요청을 확인하고 최종 금액을 보냅니다.')).toBeTruthy();
     expect(screen.getByText('준비 중이에요.')).toBeTruthy();
+    // Folded rows point at the previous console, which still has 정산, 서버 업데이트·되돌리기 and the setup wizard.
+    expect(screen.getByRole('button', { name: '이전 콘솔 열기' })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: '주요 메뉴' }));
     await fireEvent.press(screen.getByRole('button', { name: '메뉴 닫기' }));

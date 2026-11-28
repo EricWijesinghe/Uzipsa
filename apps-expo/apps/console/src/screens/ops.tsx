@@ -1,6 +1,6 @@
 // 시스템 상태: server health (checks, background jobs, outside services), the owner's alert settings, the feature
-// switches with maintenance mode, and the latest app error reports. Host jobs (update, restart, rollback) wait for
-// the Java server's host story and are not part of V1.
+// switches with maintenance mode, and the latest app error reports. Host jobs (update, restart, rollback) are not here
+// yet: the card at the top links to the previous console (/admin-legacy/ › 서버), which has them.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -19,7 +19,19 @@ import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { InfoRow, PrimaryButton, SecondaryButton, StatusPill, Txt, light, space, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import {
+  Card,
+  LabeledField,
+  LegacyConsoleLink,
+  Loaded,
+  Muted,
+  Screen,
+  str,
+  toInt,
+  ToggleRow,
+  useAdmin,
+  useRun,
+} from '../kit';
 
 const LEVELS: Record<string, { tone: 'paid' | 'consult' | 'cancelled'; label: MessageKey }> = {
   green: { tone: 'paid', label: 'oLevelGreen' },
@@ -110,6 +122,9 @@ export default function OpsScreen() {
       <View style={s.end}>
         <SecondaryButton label={t('oRefresh')} onPress={() => void status.refetch()} />
       </View>
+      <Card title={t('legacyServerTitle')}>
+        <LegacyConsoleLink />
+      </Card>
       <Loaded query={status}>{(st) => <Status st={st} />}</Loaded>
       <AlertsSection />
       <ConfigSection />

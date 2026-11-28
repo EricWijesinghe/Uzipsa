@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   name: '우집사 운영 콘솔',
   slug: 'uzipsa-console',
   scheme: 'uzipsa-console',
-  version: '2.0.0',
+  version: '3.0.0',
   userInterfaceStyle: 'light',
   platforms: ['web'],
   web: {
