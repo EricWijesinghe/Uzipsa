@@ -4,7 +4,9 @@
 # One domain for everything, HTTPS certificates issued and renewed automatically:
 #   https://DOMAIN/          website
 #   https://DOMAIN/app/      customer web app (PWA; every /app/* deep link serves index.html)
-#   https://DOMAIN/admin/    operations console (setup wizard on first visit)
+#   https://DOMAIN/admin/    operations console (Expo web; setup wizard on first visit)
+#   https://DOMAIN/admin-legacy/   the former Flutter console, kept as a fallback (same sign-in: both read the same
+#                            browser storage); remove with its web.Dockerfile build once the Expo console covers everything
 #   https://DOMAIN/v1, /health   API (uploads: /v1/files, signed URLs only)
 #   https://DOMAIN/.well-known/assetlinks.json, apple-app-site-association   App Links, served by the API from env
 #   https://www.DOMAIN/*     permanent redirect to https://DOMAIN/* (needs a www DNS record; harmless without one)
@@ -88,11 +90,18 @@
 
 	import edge-headers
 
-	# Two CSPs, chosen by path (the matchers are exact opposites, so exactly one applies).
-	# Apps, payment pages and API-rendered pages get the policy below; the static website gets the strict
-	# one after it.
-	@app_csp path /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin /admin/* /app /app/* /pay /pay/*
-	@site_csp not path /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin /admin/* /app /app/* /pay /pay/*
+	# Three CSPs, chosen by path (the website's list is the other two together, so exactly one applies).
+	# The console gets its own strict policy; the Flutter apps, payment pages and API-rendered pages get the app policy;
+	# the static website gets the strict one after it.
+	@console_csp path /admin /admin/*
+	@app_csp path /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
+	@site_csp not path /admin /admin/* /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
+	# Console (Expo web, /admin): it keeps the staff refresh token in this origin's localStorage, so no inline or
+	#   third-party script and no call off the origin. Its bundle is external files under /admin/_expo/ (Metro loads
+	#   route chunks with script tags, no eval). style-src 'unsafe-inline': react-native-web and the export's reset
+	#   <style> write styles at runtime. img-src https: for uploaded images an offsite store may serve. CSV downloads
+	#   are blob: links, not fetches. No payment gateway, no frames, no WebAssembly.
+	header @console_csp Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	# Every API, websocket and PWA call is same-origin ('self' also covers ws/wss).
 	# script-src: 'unsafe-inline' for the payment pages (website/pay/) and Flutter's
 	#   bootstrap (no hashes: Flutter rewrites its bootstrap per build). js.tosspayments.com = Toss Payments V2 SDK
@@ -143,7 +152,8 @@
 		rewrite * /v1/brand/manifest/customer
 		reverse_proxy api:8080
 	}
-	handle /admin/manifest.json {
+	@console_manifest path /admin/manifest.json /admin-legacy/manifest.json
+	handle @console_manifest {
 		rewrite * /v1/brand/manifest/console
 		reverse_proxy api:8080
 	}
@@ -193,11 +203,8 @@
 		file_server
 	}
 
-	# Flutter web output has no content hashes in its file names (main.dart.js, main.dart.wasm, canvaskit/,
-	# assets/), so a cached copy can be older than the bootstrap that loads it and break the app after a
-	# deploy. Everything revalidates (ETag -> 304 when unchanged); only /webfonts/ above is immutable.
-	# The shell page (index.html) takes the business name and icons from the API with {{httpInclude}}. Only that page
-	# is templated: other Flutter output (assets/NOTICES) can hold "{{" and must be served as it is.
+	# Expo console: file names under _expo/ and assets/ carry content hashes, but the shell revalidates like the rest.
+	# Only the shell page (index.html) is templated, as for the Flutter shells below.
 	redir /admin /admin/
 	handle_path /admin/* {
 		root * /srv/console
@@ -205,6 +212,21 @@
 		header Cache-Control "no-cache"
 		@console_shell path / /index.html
 		templates @console_shell
+		file_server
+	}
+
+	# Flutter web output has no content hashes in its file names (main.dart.js, main.dart.wasm, canvaskit/,
+	# assets/), so a cached copy can be older than the bootstrap that loads it and break the app after a
+	# deploy. Everything revalidates (ETag -> 304 when unchanged); only /webfonts/ above is immutable.
+	# The shell page (index.html) takes the business name and icons from the API with {{httpInclude}}. Only that page
+	# is templated: other Flutter output (assets/NOTICES) can hold "{{" and must be served as it is.
+	redir /admin-legacy /admin-legacy/
+	handle_path /admin-legacy/* {
+		root * /srv/console-legacy
+		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		@console_legacy_shell path / /index.html
+		templates @console_legacy_shell
 		file_server
 	}
 
@@ -291,7 +313,7 @@ www.{$DOMAIN} {
 # not follow redirects for POST, websockets or the payment done page.
 https:// {
 	import alias-tls-{$TLS_MODE}
-	@old_pages not path /v1/* /health /.well-known/* /pay /pay/* /auth/* /app /app/* /admin /admin/* /robots.txt /webfonts/* /ops-progress/*
+	@old_pages not path /v1/* /health /.well-known/* /pay /pay/* /auth/* /app /app/* /admin /admin/* /admin-legacy /admin-legacy/* /robots.txt /webfonts/* /ops-progress/*
 	# 301 for Google's Change of Address and Naver's 사이트 이전; no-store so browsers do not keep it for good, and a
 	# rolled-back or repeated move cannot loop.
 	header @old_pages Cache-Control "no-store"

@@ -1,15 +1,17 @@
 # Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# Web image: Caddy serving the website (/), the customer web app (/app/), the console (/admin/) and proxying the API.
+# Web image: Caddy serving the website (/), the customer web app (/app/), the console (/admin/, Expo) and proxying the API.
+# The Flutter console stays at /admin-legacy/ as a fallback (docs/DEPLOY.md, 이전 콘솔); drop its build here and its
+# Caddy route together once the Expo console covers every screen.
 # Build context: repository root.
-# Flutter web output is the same for every CPU, so this stage always runs natively on the build machine
+# Flutter and Expo web output is the same for every CPU, so those stages always run natively on the build machine
 # (no QEMU for the linux/arm64 image); only the Caddy stage below is per-platform.
 # BuildKit fills BUILDPLATFORM itself; the classic builder (no buildx) needs --build-arg BUILDPLATFORM=linux/amd64.
 # No default here: a default would override BuildKit's automatic value.
 # Base images are pinned by digest (Dependabot bumps them).
 ARG BUILDPLATFORM
-FROM --platform=$BUILDPLATFORM ghcr.io/cirruslabs/flutter:stable@sha256:46691e311715845de03a3ba4753a475476936805b29431b1f00f1816981033f8 AS console
+FROM --platform=$BUILDPLATFORM ghcr.io/cirruslabs/flutter:stable@sha256:46691e311715845de03a3ba4753a475476936805b29431b1f00f1816981033f8 AS flutter
 # The :stable image can lag the Flutter/Dart SDK that app/pubspec.lock needs (Dart >= 3.13), so pin the SDK here.
 # Same version as CI and the store builds (scripts/ci/check-pins.sh).
 ARG FLUTTER_VERSION=3.47.9
@@ -32,7 +34,7 @@ COPY deploy/flutter_bootstrap.js apps/customer/web/flutter_bootstrap.js
 RUN python3 -I tool/gen_arb.py \
  && flutter pub get --enforce-lockfile \
  && (cd packages/core && flutter gen-l10n) \
- && cd apps/console && flutter build web --release --wasm --no-web-resources-cdn --base-href /admin/ \
+ && cd apps/console && flutter build web --release --wasm --no-web-resources-cdn --base-href /admin-legacy/ \
  && cd ../customer && flutter build web --release --wasm --no-web-resources-cdn --base-href /app/
 # The shells take the business name and icons from the API at serve time (Caddy templates + httpInclude). Fail the
 # image if the web build ever drops those includes from index.html; the fix would be to inject them here instead.
@@ -40,6 +42,16 @@ RUN for a in console customer; do \
       if grep -q 'httpInclude' "apps/$a/web/index.html"; then grep -q 'httpInclude' "apps/$a/build/web/index.html" \
         || { echo "the web build dropped the httpInclude lines from apps/$a/build/web/index.html" >&2; exit 1; }; fi; \
     done
+
+# Expo console (apps-expo/apps/console, base path /admin from its app.config.ts). npm ci installs exactly
+# apps-expo/package-lock.json or fails; the build script checks the httpInclude lines, check-web-base the /admin/_expo base.
+FROM --platform=$BUILDPLATFORM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS expo
+ENV CI=1 EXPO_NO_TELEMETRY=1
+WORKDIR /src/apps-expo
+COPY apps-expo/ .
+RUN npm ci --no-audit --no-fund \
+ && npm run build:console \
+ && node scripts/check-web-base.mjs console
 
 FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:345264d8c6b50f44f4a4d507d4e6b6bcae40eef2f210d70f76e717fd8cc31baf AS caddy
 # The stock 2.11.9 binary ships golang.org/x/net and klauspost/compress with fixed HIGH advisories
@@ -68,6 +80,7 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Dahae-install org.opencontainers.image.version=$APP_VERSION
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY website/ /srv/website/
-COPY --from=console /src/app/apps/console/build/web/ /srv/console/
-COPY --from=console /src/app/apps/customer/build/web/ /srv/app/
-COPY --from=console /webfonts/ /srv/webfonts/
+COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/
+COPY --from=flutter /src/app/apps/console/build/web/ /srv/console-legacy/
+COPY --from=flutter /src/app/apps/customer/build/web/ /srv/app/
+COPY --from=flutter /webfonts/ /srv/webfonts/

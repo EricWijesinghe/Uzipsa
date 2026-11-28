@@ -6,10 +6,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Usage: node scripts/check-web-base.mjs [app...]  (no names: both; deploy/web.Dockerfile builds the console only)
+const only = process.argv.slice(2);
 const apps = [
   ['customer', '/app'],
   ['console', '/admin'],
-];
+].filter(([app]) => only.length === 0 || only.includes(app));
 const problems = [];
 for (const [app, base] of apps) {
   const file = join(root, 'apps', app, 'dist', 'index.html');
