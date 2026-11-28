@@ -46,6 +46,12 @@
    "last": true,
    "lastOrder": 71
   },
+  "POST /v1/auth/otp": {
+   "normalise": [
+    "\"dev_code\":\"(\\d{6})\""
+   ],
+   "_why": "the dev-mode OTP is drawn at random by each server (the shape is still compared)"
+  },
   "GET /v1/me/referral": {
    "normalise": [
     "\"code\":\"([A-Z0-9]+)\""
