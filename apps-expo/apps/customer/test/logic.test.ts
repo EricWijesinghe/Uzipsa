@@ -232,6 +232,10 @@ describe('chat list labels', () => {
 
   it('labels Toss methods and keeps unknown codes', () => {
     expect(methodLabel('card', t)).toBe('신용·체크카드');
+    expect(methodLabel('kakaopay', t)).toBe('카카오페이');
+    expect(methodLabel('naverpay', t)).toBe('네이버페이');
+    expect(methodLabel('payco', t)).toBe('페이코');
+    expect(methodLabel('samsungpay', t)).toBe('삼성페이');
     expect(methodLabel('mystery', t)).toBe('mystery');
   });
 });

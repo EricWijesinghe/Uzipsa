@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { v1Stage, STAGE_KEYS, type StageInput } from '@uzipsa/domain';
@@ -29,14 +29,18 @@ export function Screen({
   return (
     <SafeAreaView style={s.screen}>
       <BackHeader title={title} right={right} onBack={onBack} />
-      <ScrollView
-        contentContainerStyle={s.body}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
-      >
-        {children}
-      </ScrollView>
-      {footer ? <View style={s.footer}>{footer}</View> : null}
+      {/* Android draws edge to edge (targetSdk 36), so the window no longer shrinks for the keyboard: padding keeps
+          the focused field and the footer button above it on both platforms. */}
+      <KeyboardAvoidingView style={s.screen} behavior="padding">
+        <ScrollView
+          contentContainerStyle={s.body}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+        {footer ? <View style={s.footer}>{footer}</View> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
