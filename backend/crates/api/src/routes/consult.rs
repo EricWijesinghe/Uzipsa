@@ -332,7 +332,7 @@ async fn cancel_each(s: &AppState, ids: Vec<Uuid>, why: &SystemCancel) -> usize 
 /// Unpaid payment requests past `pay_due_at` or their visit start: cancelled, coupon given back, seat freed.
 pub async fn expire_payment_requests(s: &AppState) -> ApiResult<usize> {
     let hours = request_hours(s).await?;
-    // A price sent without a deadline (by an older release during a rollback) gets one now, as migration 0504 did,
+    // A price sent without a deadline (by an older release during a rollback) gets one now, as migration 9002 did,
     // instead of staying payable and holding its seat forever.
     sqlx::query(&format!(
         "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), {VISIT_START})

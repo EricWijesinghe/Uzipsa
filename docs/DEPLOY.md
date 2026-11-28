@@ -148,7 +148,7 @@ process holds port 80 or 443.
   pre-update backup. Run one server instance during this update: stop the old container before the new
   one starts, so no old process writes a plaintext key after the seal. The old `payment_methods_billing_key_live`
   index is dropped in the contract migration of the next release.
-- **Toss Payments only (migration 0503) changes column defaults only.** Rolling back to Dahae restores PortOne as an option; rows stay on Toss.
+- **Toss Payments only (migration 9001) changes column defaults only.** Rolling back to Dahae restores PortOne as an option; rows stay on Toss.
 - **Toss Payments (migrations 0500-0502) is safe for the schema only.** A release from before Toss looks Toss
   checkouts up at PortOne, marks them expired, and cannot refund Toss payments. Before rolling back, switch off the
   Toss card's "Active: take payments with Toss Payments" (it stops only new Toss payments) and wait until no Toss checkout is pending or awaiting deposit and no Toss refund is queued.
