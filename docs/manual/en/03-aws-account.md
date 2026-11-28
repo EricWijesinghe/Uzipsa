@@ -129,9 +129,11 @@ Get the policy text (JSON) from the developer, or copy it from the files `deploy
 
 > **Warning** **Do not create** access keys. Dahae works with temporary permissions, without keys.
 
-## 3.6 Register MFA (two-step sign-in) on a call with the developer
+## 3.6 Register AWS sign-in MFA (two-step sign-in) on a call with the developer
 
 The deployer policy does not let the user register MFA alone, so the owner registers it. The authenticator app goes on the **developer's phone**.
+
+> **Note** This MFA protects the **AWS account sign-in** and is an AWS setting. It is separate from the Malkkeum console. The console has no authenticator app or recovery codes: the owner signs in with email and password, and confirms owner actions by entering the password again (chapter 6).
 
 1. **Call the developer.** Stay on the call.
 2. In the IAM **Users** list, click `dahae-deployer`.

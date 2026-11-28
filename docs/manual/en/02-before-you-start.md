@@ -8,18 +8,18 @@ Before installing, collect the **accounts, documents and apps** you need, and ap
 
 - Business registration certificate (사업자등록증, photo or PDF)
 - One company email address (using the same address for every sign-up makes things easier)
-- One phone (the owner's phone, for the authenticator app)
+- One phone (the owner's phone, for SMS alerts)
 - A payment method (a card for the cloud bill)
 
-## 2.1 Install two apps on your phone
+## 2.1 Prepare the phone number and a password manager
 
 1. On the owner's phone, open the **App Store** (iPhone) or **Play Store** (Android).
-2. Install an **authenticator app**, for example Google Authenticator or 1Password. It shows the 6-digit code you need to sign in to the console.
-3. Choose a **password manager app**. Keep account passwords, recovery codes and the key-copy password in it.
+2. Choose the **owner's mobile number**. Owner SMS alerts go there, and owner actions need a phone on file (chapter 6, section 6.4).
+3. Choose a **password manager app**. Keep the account password and the key-copy lock password in it. This edition has no authenticator-app codes and no recovery codes.
 
-**You should now see:** the authenticator app icon on your phone's home screen.
+**You should now see:** a password manager on your phone and the owner's mobile number written down.
 
-> **Warning** Never put passwords, setup keys or recovery codes in **KakaoTalk, text messages, email bodies or documents.** Keep them in the password manager, and if you must pass one on, use another channel such as a phone call.
+> **Warning** Never put passwords or the key-copy lock password in **KakaoTalk, text messages, email bodies or documents.** Keep them in the password manager, and if you must pass one on, use another channel such as a phone call.
 
 ## 2.2 Accounts checklist
 
@@ -29,7 +29,7 @@ Create every account **in the company's (business) name**. Give the developer ad
 |---|---|---|---|---|---|
 | ☐ | **AWS account** (payment method added) | Renting the server | Owner | Before install | 3 |
 | ☐ | **Domain** (e.g. `example.co.kr`) | The address customers and staff use | Owner and developer decide together (registration and DNS can be done in a Cloudflare account) | Before install | 5 |
-| ☐ | **Authenticator app** | Console two-step sign-in | Owner's phone | Right after install | 6 |
+| ☐ | **Owner's mobile number** | Owner SMS alerts, owner actions (including password reset) | Owner | Right after the owner account is created | 6 |
 | ☐ | **Toss Payments** + online-payment contract | Customer payments (the only gateway), automatic partner payouts | Owner | Before opening, if you take payments with it | 12, 13 |
 | ☐ | **Solapi** (SMS) + sender number | SMS, AlimTalk | Owner | Before opening (sender number registration takes long) | 14 |
 | ☐ | **KakaoTalk channel** (AlimTalk, optional) | KakaoTalk AlimTalk | Owner | When using AlimTalk | 14 |
@@ -105,4 +105,4 @@ This is the sample timeline from the launch plan. Real times depend on each comp
 | You are not sure whose name to use for an account | Use the company (business) name for all of them. Give the developer admin access only |
 | The payment review is not finished yet | That is fine. Install the server and do the other setup first. Connect the payment card when the review is done |
 | You do not know how to send a password to the developer | Do not send it in chat. Read it out on a call, or use the password manager's sharing feature |
-| You are not sure which authenticator app to use | A widely used app such as Google Authenticator is fine. Find out in advance how to move it to a new phone |
+| What if I change phones? | Change the owner's number in chapter 6, section 6.4. The old number also gets a text about the change |
