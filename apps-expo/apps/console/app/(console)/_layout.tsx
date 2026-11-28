@@ -7,7 +7,7 @@ import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 
-import { useAdmin, WIDE } from '../../src/kit';
+import { openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
 import { groupsFor, type ConsoleSection } from '../../src/nav';
 
 const RAIL = 248;
@@ -113,6 +113,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </ScrollView>
       <Hairline />
+      <Pressable accessibilityRole="link" onPress={openLegacyConsole} style={s.footerRow}>
+        <MaterialIcons name="open-in-new" size={20} color={light.inkSoft} />
+        <Txt color={light.inkSoft}>{t('legacyConsole')}</Txt>
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => void logout(api)} style={s.footerRow}>
         <MaterialIcons name="logout" size={20} color={light.inkSoft} />
         <Txt color={light.inkSoft}>{t('logout')}</Txt>

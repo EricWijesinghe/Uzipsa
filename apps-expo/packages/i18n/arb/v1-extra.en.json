@@ -141,5 +141,8 @@
   "webInsecureTitle": "Please open the https address",
   "webInsecureBody": "Without a secure (https) connection your sign-in can't be stored safely. Change the address to one starting with https:// and open it again.",
   "crashTitle": "Something went wrong on this screen",
-  "uzipsaTagline": "Your home butler"
+  "uzipsaTagline": "Your home butler",
+  "legacyConsole": "Open the previous console",
+  "legacyConsoleHint": "Settlements, finance, subscriptions, renewals, server update and rollback, and the setup wizard are in the previous console (same sign-in).",
+  "legacyServerTitle": "Server update · rollback"
 }

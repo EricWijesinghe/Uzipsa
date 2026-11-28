@@ -4,9 +4,10 @@
 # One domain for everything, HTTPS certificates issued and renewed automatically:
 #   https://DOMAIN/          website
 #   https://DOMAIN/app/      customer web app (PWA; every /app/* deep link serves index.html)
-#   https://DOMAIN/admin/    operations console (Expo web; setup wizard on first visit)
-#   https://DOMAIN/admin-legacy/   the former Flutter console, kept as a fallback (same sign-in: both read the same
-#                            browser storage); remove with its web.Dockerfile build once the Expo console covers everything
+#   https://DOMAIN/admin/    operations console (Expo web; owner sign-up with the setup code on first visit)
+#   https://DOMAIN/admin-legacy/   the former Flutter console, kept for the screens Expo lacks (정산, 서버 업데이트와
+#                            되돌리기, setup wizard; same sign-in: both read the same browser storage); remove with its
+#                            web.Dockerfile build once the Expo console covers everything
 #   https://DOMAIN/v1, /health   API (uploads: /v1/files, signed URLs only)
 #   https://DOMAIN/.well-known/assetlinks.json, apple-app-site-association   App Links, served by the API from env
 #   https://www.DOMAIN/*     permanent redirect to https://DOMAIN/* (needs a www DNS record; harmless without one)
@@ -204,11 +205,16 @@
 	}
 
 	# Expo console: file names under _expo/ and assets/ carry content hashes, but the shell revalidates like the rest.
-	# Only the shell page (index.html) is templated, as for the Flutter shells below.
+	# Only the shell page (index.html) is templated, as for the Flutter shells below. A hashed file that is gone (a tab
+	# left open across an update) is a 404, not the shell with 200, so the bundle loader fails cleanly and reloads.
 	redir /admin /admin/
 	handle_path /admin/* {
 		root * /srv/console
-		try_files {path} /index.html
+		@console_route {
+			not path /_expo/* /assets/* /icons/*
+			file {path} /index.html
+		}
+		rewrite @console_route {file_match.relative}
 		header Cache-Control "no-cache"
 		@console_shell path / /index.html
 		templates @console_shell

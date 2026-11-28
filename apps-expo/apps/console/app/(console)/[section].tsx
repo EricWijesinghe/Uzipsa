@@ -5,6 +5,7 @@ import { useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Txt, light, space } from '@uzipsa/ui';
 
+import { LegacyConsoleLink } from '../../src/kit';
 import { findSection, LANDING } from '../../src/nav';
 import { renderScreen } from '../../src/screens';
 
@@ -31,9 +32,11 @@ export default function SectionPage() {
       {screen ? (
         <View style={s.screen}>{screen}</View>
       ) : (
-        // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정).
+        // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정): the
+        // previous console still has them.
         <View style={s.body}>
           <Txt color={light.inkMuted}>{t('sectionSoon')}</Txt>
+          <LegacyConsoleLink />
         </View>
       )}
     </View>
