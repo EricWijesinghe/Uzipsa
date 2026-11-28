@@ -29,15 +29,18 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Dahae-install org.opencontainers.image.version=$APP_VERSION
 USER app
 # 00-plan.md §9.1 starting budget for the unchanged 512 MB mem_limit; -XX:-UsePerfData because the root FS is read-only.
-# ParallelGC, not §9.1's SerialGC: same RSS in the soak, but its full GCs stay under 100 ms (SerialGC's took 100-150 ms
-# at ~100 MiB live with 1,000 sockets); on one CPU it runs one GC thread, like SerialGC.
+# G1, not §9.1's SerialGC or the ParallelGC used before: same RSS in the soak (max 418-423 MiB), but the old generation
+# is collected concurrently. With 1,000 sockets the live heap is ~100 MiB, so every full GC of the other two took
+# 100-580 ms (ParallelGC: one every 5-7 minutes, on 2 CPUs and on 1). G1: no full GC in 2 h on 2 CPUs or 1 h on 1 vCPU,
+# max pause 47 ms. MaxGCPauseMillis=50 keeps young pauses short; G1ReservePercent=20 (default 10) leaves room for the
+# burst when 1,000 sockets expire together (at 10, one evacuation failure and a 145 ms full GC in 45 minutes).
 # -Xms = -Xmx: the heap is fully used within minutes anyway, and growing it caused promotion-failure full GCs at startup.
-# SweeperThreshold 50 (JDK default 15, % of the code cache): compiled code is unloaded only in a full GC, and with the
-# default every 7 MiB of new JIT code forced one. docs/soak-and-performance.md.
+# SweeperThreshold 50 (JDK default 15, % of the code cache): with the default, every 7 MiB of new JIT code forced a
+# collection to unload compiled code. docs/soak-and-performance.md.
 # ExitOnOutOfMemoryError: an out-of-memory error can hit any thread (a payment, the ledger, a job), so the process exits
 # and the container restarts instead of running on half-broken.
 ENV BIND_ADDR=0.0.0.0:8080 UPLOAD_DIR=/data/uploads MALLOC_ARENA_MAX=2 \
-    JVM_OPTS="-XX:+UseParallelGC -Xms208m -Xmx208m -XX:SweeperThreshold=50 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -Duser.timezone=UTC"
+    JVM_OPTS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1ReservePercent=20 -Xms208m -Xmx208m -XX:SweeperThreshold=50 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -Duser.timezone=UTC"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --retries=10 --start-period=20s CMD ["api", "--ready"]
 CMD ["api"]

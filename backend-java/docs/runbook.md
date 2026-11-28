@@ -23,8 +23,9 @@ docker build -f backend-java/docker/Dockerfile -t uzipsa-api-java:<tag> .   # fr
 ```
 
 The image runs `api` (the sh wrapper in `docker/api`) with the JVM options in the Dockerfile: a 208 MiB heap sized for
-the 512 MB container limit of `deploy/docker-compose.yml`, ParallelGC, and `-XX:+ExitOnOutOfMemoryError` so an
-out-of-memory error restarts the container (`restart: unless-stopped`) instead of leaving it half-broken.
+the 512 MB container limit of `deploy/docker-compose.yml`, G1 (no full GC in the soak; see `soak-and-performance.md`),
+and `-XX:+ExitOnOutOfMemoryError` so an out-of-memory error restarts the container (`restart: unless-stopped`) instead
+of leaving it half-broken.
 
 ## 3. Test
 
