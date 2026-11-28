@@ -29,6 +29,14 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     static final String SELLER_INFO_PATH = "/v1/public/seller-info";
     private static final String SWEEP_SQL = "DELETE FROM rate_limits WHERE window_start < now() - make_interval(secs => CASE WHEN key LIKE $3 THEN $2 ELSE $1 END)";
 
+    /**
+     * Requests one client (an IPv4 address or an IPv6 /64) may have in progress at once. Each holds one of Tomcat's 100
+     * request threads (a tokio task in Rust costs nothing), so without this one client with slow requests could hold
+     * them all. Loopback is exempt (the health probe, local load tests).
+     */
+    static final int MAX_IN_FLIGHT = 24;
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> inFlight = new java.util.concurrent.ConcurrentHashMap<>();
     private final boolean trustedProxy;
     private final RateLimit.Limits limits;
     private final RateLimit.Limiter limiter;
@@ -86,12 +94,36 @@ public final class RateLimitFilter extends OncePerRequestFilter {
             sweepShared(now);
             allowed = sharedAdmit(bucket, ip);
         }
-        if (allowed) {
-            chain.doFilter(req, res);
+        String client = clientKey(ip);
+        if (allowed && enter(client)) {
+            try {
+                chain.doFilter(req, res);
+            } finally {
+                leave(client);
+            }
             return;
         }
         ApiError e = ApiError.rateLimited();
         Http.write(res, e.status(), e.body(RequestId.current()));
+    }
+
+    /** The in-flight key of a client: its IPv4 address or IPv6 /64; null (no cap) for loopback. */
+    static String clientKey(Ip ip) {
+        Ip c = ip.toCanonical();
+        if (c.isLoopback()) return null;
+        return c.isV4() ? c.toString() : RateLimit.networkOf(c);
+    }
+
+    /** Takes an in-flight slot for {@code client}; false when it already has MAX_IN_FLIGHT requests in progress. */
+    boolean enter(String client) {
+        if (client == null) return true;
+        if (inFlight.merge(client, 1, Integer::sum) <= MAX_IN_FLIGHT) return true;
+        leave(client);
+        return false;
+    }
+
+    void leave(String client) {
+        if (client != null) inFlight.computeIfPresent(client, (k, n) -> n <= 1 ? null : n - 1);
     }
 
     private boolean sharedAdmit(RateLimit.Bucket bucket, Ip ip) {
