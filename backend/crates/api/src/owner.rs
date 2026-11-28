@@ -19,6 +19,7 @@ use axum::{
     http::{HeaderMap, request::Parts},
 };
 use data_encoding::BASE32_NOPAD;
+use serde_json::json;
 use sqlx::{PgPool, Postgres, Transaction};
 use std::net::IpAddr;
 use uuid::Uuid;
@@ -86,6 +87,10 @@ pub async fn notify(s: &AppState, owner: Uuid, kind: &str, what: &str) {
     to.dedup();
     if to.is_empty() {
         tracing::warn!("owner has no phone on file; owner text skipped");
+        // No text goes out, so leave a row the console can show: the owner otherwise never learns of the change.
+        if let Err(e) = crate::routes::audit(&s.db, "system", None, "owner.notice_skipped", &owner.to_string(), json!({ "kind": kind })).await {
+            tracing::warn!(error = %e, "owner text skip not audited");
+        }
         return;
     }
     let text = format!("{what}. 본인이 하지 않았다면 바로 확인하세요.");

@@ -654,3 +654,27 @@ async fn reactivating_an_admin_needs_the_owner_step_up(db: PgPool) {
     let (st, b) = call(&app, "POST", &uri, Some(plain.token.as_str()), Some(json!({ "active": false }))).await;
     assert_eq!(st, StatusCode::OK, "removing an admin needs no step-up: {b}");
 }
+
+/// An owner with no sign-in or alert phone gets no text, and the skip is audited (the owner's only trace of the change).
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_owner_without_a_phone_has_the_skipped_text_audited(db: PgPool) {
+    let owner = insert_staff(&db, "nophone-owner@example.test", "admin", true).await;
+    sqlx::query("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = $1")
+        .bind(owner)
+        .execute(&db)
+        .await
+        .expect("clear");
+    let (_app, state) = common::consult_app(db.clone());
+    owner::notify(&state, owner, "owner.notice", "사장님 비밀번호가 바뀌었어요").await;
+    let skipped: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log WHERE action = 'owner.notice_skipped' AND target = $1")
+        .bind(owner.to_string())
+        .fetch_one(&db)
+        .await
+        .expect("count");
+    assert_eq!(skipped, 1, "one audit row for the skipped text");
+    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM notification_outbox WHERE kind = 'owner.notice'")
+        .fetch_one(&db)
+        .await
+        .expect("count");
+    assert_eq!(queued, 0, "no text was queued");
+}
