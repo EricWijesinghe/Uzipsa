@@ -1,5 +1,6 @@
 // Pure business rules, mirrors backend/crates/domain. No Spring, no I/O; Jackson only for the serde-shaped JSON annotations.
-val rustDomain = rootProject.file("../backend/crates/domain")
+// -PrustBackend=<dir> reads the goldens from the reference tree, as the api build does.
+val rustDomain = rootProject.file(((findProperty("rustBackend") as String?) ?: "../backend") + "/crates/domain")
 
 dependencies {
     implementation(platform(libs.spring.boot.bom))
