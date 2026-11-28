@@ -237,6 +237,22 @@ jobs:
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
         working-directory: apps-expo
+      - name: CI-only Firebase placeholder (fake ids; the real file is per owner and not in git)
+        working-directory: apps-expo/apps/customer
+        run: |
+          mkdir -p firebase
+          cat > firebase/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "123456789012", "project_id": "ci-placeholder", "storage_bucket": "ci-placeholder.appspot.com" },
+            "client": [ {
+              "client_info": { "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef0123", "android_client_info": { "package_name": "kr.co.uzipsa.customer" } },
+              "api_key": [ { "current_key": "ci-placeholder-not-a-key" } ],
+              "oauth_client": [],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+            } ],
+            "configuration_version": "1"
+          }
+          JSON
       - name: Generate the Android project
         working-directory: apps-expo/apps/customer
         run: npx expo prebuild -p android --no-install
@@ -268,6 +284,22 @@ jobs:
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
         working-directory: apps-expo
+      - name: CI-only Firebase placeholder (fake ids; the real file is per owner and not in git)
+        working-directory: apps-expo/apps/customer
+        run: |
+          mkdir -p firebase
+          cat > firebase/GoogleService-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>API_KEY</key><string>ci-placeholder-not-a-key</string>
+            <key>GCM_SENDER_ID</key><string>123456789012</string>
+            <key>BUNDLE_ID</key><string>kr.co.uzipsa.customer</string>
+            <key>PROJECT_ID</key><string>ci-placeholder</string>
+            <key>GOOGLE_APP_ID</key><string>1:123456789012:ios:0123456789abcdef0123</string>
+            <key>STORAGE_BUCKET</key><string>ci-placeholder.appspot.com</string>
+          </dict></plist>
+          PLIST
       - name: Generate the iOS project and install pods
         working-directory: apps-expo/apps/customer
         run: npx expo prebuild -p ios --no-install && (cd ios && pod install)
