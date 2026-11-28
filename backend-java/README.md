@@ -70,6 +70,7 @@ close (the JVM default was 143), and the job loops stop after the port closed an
 | `api/.../jobs/` | jobs.rs (`Jobs`, `JobMetrics`), the timer loops (`Scheduler`), retention.rs (`Retention`); partner deletion in `privacy/` |
 | `contract/` | Black-box HTTP suite. Targets any server by URL (`CONTRACT_BASE_URL`); `ParityTest` diffs two servers; `ReplayTest` (differential replay) and `StopDrainTest` |
 | `parity/replay/` | Replay corpus generator (from the Rust source), overrides, the launcher and the last report |
+| `parity/soak/` | Memory soak and Rust vs Java load run of the images under the production container limits (`run.sh`, the Node load generator `load.mjs`, `gc_summary.py`); results in `docs/soak-and-performance.md` |
 | `docker/` | `Dockerfile` (context = repo root), `api` sh wrapper installed as `/usr/local/bin/api` |
 
 ## Build and test (this machine: toolchain and output on G:)
@@ -94,6 +95,8 @@ Without `BACKEND_JAVA_BUILD_DIR`, output goes to `build/` as usual.
 RUST_BIN=<Rust api binary> JAVA_JAR=<api.jar> RUST_BACKEND=<Rust backend dir> PG=postgres://postgres@127.0.0.1:5434   PSQL=psql JAVA=java GRADLE=./gradlew bash parity/replay/run.sh
 # docker stop against both images (each gets its own network and Postgres)
 STOP_IMAGES=rust=<rust image>,java=<java image> CONTRACT_JWT_SECRET=<32+ bytes> ./gradlew :contract:test --tests '*StopDrainTest'
+# soak / load run of one image (Docker, Node 22+): own network and Postgres 17, 512 MB cap, 1,000 sockets + mixed load
+SEED_IMAGE=<rust image> WORK=<out dir> DURATION_S=7200 RATE=50 BACKUP_EVERY_S=1800 bash parity/soak/run.sh java-soak <java image>
 ```
 
 ## Contract suite against either server

@@ -115,7 +115,9 @@ final class Socket extends Endpoint {
                     return;
                 }
                 if (now - expiry >= 0) {
-                    close(s, CloseReason.CloseCodes.NO_STATUS_CODE.getCode(), "");
+                    // Rust sends an empty close frame (clients read 1005). Tomcat cannot send one: given 1005 it writes the
+                    // code into the frame, which RFC 6455 forbids and clients fail as a protocol error (1006). 1000 is valid.
+                    close(s, CloseReason.CloseCodes.NORMAL_CLOSURE.getCode(), "");
                     return;
                 }
                 if (now - nextPing >= 0) {
