@@ -21,7 +21,8 @@
   },
   "submit": {
     "production": {
-      "android": { "track": "internal" }
+      "android": { "track": "internal" },
+      "ios": { "appleTeamId": "283BFNU8GR" }
     }
   }
 }

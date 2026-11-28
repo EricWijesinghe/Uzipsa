@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "eas-build-post-install": "node scripts/eas-certs.js",
     "build": "expo export --platform web --output-dir dist && node ../../scripts/check-web-shell.mjs customer"
   },
   "dependencies": {
