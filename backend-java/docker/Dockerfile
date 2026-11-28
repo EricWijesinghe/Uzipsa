@@ -13,9 +13,13 @@ COPY backend/crates/api/openapi.json backend/crates/api/openapi.json
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY backend-java backend-java
 ARG APP_VERSION=dev
-# Release images build with no cache, so every dependency comes from Maven Central again: retry failed downloads longer.
-RUN cd backend-java && ./gradlew --no-daemon -q -Dorg.gradle.internal.repository.max.retries=6 \
-      -Dorg.gradle.internal.repository.initial.backoff=2000 -PappVersion="$APP_VERSION" :api:bootJar
+# Release images build with no cache, so every dependency comes from Maven Central again, and it answers shared CI
+# addresses with 429 (Too Many Requests); Gradle gives up at once. Up to 5 attempts in this layer: what an attempt
+# downloaded stays in ~/.gradle, so each one fetches only what is still missing.
+RUN cd backend-java && for i in 1 2 3 4 5; do \
+      ./gradlew --no-daemon -q -PappVersion="$APP_VERSION" :api:bootJar && exit 0; \
+      echo "gradle attempt $i failed; retrying in $((i * 30)) s"; sleep $((i * 30)); \
+    done; exit 1
 
 FROM eclipse-temurin:21-jdk-noble@sha256:dc333cdac241f073941f043792f2a2f9b790bfe7cd98ef2843c08880986708de AS jre
 # A trimmed runtime: smaller scan surface than a full JRE. The module list is what Spring MVC, Tomcat, Hikari and pgjdbc load.
