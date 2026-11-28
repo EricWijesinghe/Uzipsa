@@ -18,9 +18,12 @@ import org.slf4j.LoggerFactory;
  * percent-encoding, a malformed request line, oversized headers) get the framework envelope and an
  * {@code x-request-id}, as every Rust response does, instead of an HTML page. Responses the app wrote pass untouched.
  * <p>
- * It also stops Tomcat draining the unread rest of a refused request's body (a 401 before the body, 408, 413, 429):
- * the drain runs on the request thread at the client's pace, so a trickled body would hold the thread long after the
- * answer. The connection closes cleanly after the answer instead (hyper does not drain either).
+ * It also stops Tomcat draining the unread rest of a body that timed out (408) or is too large (413): the drain runs on
+ * the request thread at the client's pace, so a trickled body would hold the thread long after the answer. BodyLimit
+ * sends those answers with {@code Connection: close} and the connection closes after them. Other refusals (401, 405,
+ * 429) keep the connection: Tomcat reads the rest of the body as hyper does, because closing after an answer that went
+ * out without {@code Connection: close} made a client's next request on that connection fail with no bytes (the
+ * per-client in-flight cap in RateLimitFilter bounds what a trickling client can hold).
  */
 public final class ContainerErrorValve extends ErrorReportValve {
     private static final Logger LOG = LoggerFactory.getLogger(ContainerErrorValve.class);
@@ -32,9 +35,8 @@ public final class ContainerErrorValve extends ErrorReportValve {
         try {
             super.invoke(request, response);
         } finally {
-            if (response.getStatus() >= 400 && !bodyRead(request)) {
-                // The connection closes after this answer: say so while headers can still be sent, as hyper does, so a
-                // client never sends its next request on it.
+            int status = response.getStatus();
+            if ((status == 408 || status == 413) && !bodyRead(request)) {
                 if (!response.isCommitted()) response.setHeader("Connection", "close");
                 request.getCoyoteRequest().action(ActionCode.DISABLE_SWALLOW_INPUT, null);
             }
