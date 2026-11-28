@@ -8,21 +8,6 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
-### Changed
-- The console at `/admin/` is the Expo web console (`apps-expo/apps/console`), built into the web image from the lockfile on a digest-pinned Node image. Owners and staff who are signed in stay signed in: it reads and writes the same browser storage as the Flutter console.
-- `/admin/` has its own Content-Security-Policy: scripts and API calls from the server's own address only, no payment gateway, no frames.
-
-### Added
-- The former Flutter console stays reachable at `/admin-legacy/` (same sign-in) for screens the Expo console does not have yet.
-
-### Fixed
-- An owner password reset with the reset code also clears the sign-in lockout, so the new password works at once instead of answering 429 for up to an hour.
-- The Flutter end-to-end tests (`app/apps/*/integration_test`) follow the current apps: the customer app opens guest-first and signs in from 더보기 with the signup consents, the partner phone screen holds the number and the code, and the console's bookings section is 예약 일정.
-
-### Security
-- Signing out one device (sign-out, or removing a session) ends that staff member's step-up tokens at once, the reusable 5-minute one too, on both the Java and the Rust server. The staff member's other devices refresh their sign-in on their next request and ask for the password again before an owner action.
-- `POST /v1/uploads` checks the daily quota before it reads the file and receives at most 8 uploads at once (a 15 s wait, then 429 `rate_limited`).
-
 ## [3.0.0] - 2026-11-29
 
 3.0.0 runs the same Uzipsa server on Java 21 instead of Rust. The API, the database, the image name
@@ -33,18 +18,32 @@ a server on 2.0.0 receives 3.0.0 as an ordinary update.
 - The Java 21 server (`backend-java/`) replaces the Rust server in the API image. The parity suite sends the same 316 operations to both servers and finds 0 differences. It reads and writes the same database with the same migrations, keeps console and app sessions signed in across the switch, and keeps the same `api` subcommands, health checks, backups and host jobs.
 - The API image keeps the 512 MB memory cap of the 2.0.0 stack (G1 collector; 2-hour soak with 1,000 connections: no restart, no full collection, at most 423 MiB in use).
 - `deploy/api-impl` (one line, `java` or `rust`) picks the server the release builds into the API image; the Rust server stays buildable from `backend/`. Release images are built for linux/amd64 and linux/arm64 and signed exactly as before.
-- The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
+- The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 (built from the v2.0.0 release tree) -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
+- The former Flutter console stays reachable at `/admin-legacy/` (same sign-in) for screens the Expo console does not have yet: 정산, 재무, 구독, 갱신, 서버 업데이트와 되돌리기, the setup wizard, the domain and offsite-backup settings. The Expo console links to it from its sidebar, from the 서버 screen and from every 준비 중 page, and the installer's messages name it.
+
+### Changed
+- The console at `/admin/` is the Expo web console (`apps-expo/apps/console`), built into the web image from the lockfile on a digest-pinned Node image. Owners and staff who are signed in stay signed in: it reads and writes the same browser storage as the Flutter console.
+- `/admin/` has its own Content-Security-Policy: scripts and API calls from the server's own address only, no payment gateway, no frames.
+- The Expo customer app and console carry version 3.0.0 (store builds through EAS), so they sort above any 2.0.0 build of the same bundle ID.
+- `release-images-check` (run by hand) builds both release images for linux/amd64 and linux/arm64 exactly as the release does, without pushing. The Java image builds its jar once on the builder's platform; only the trimmed runtime is made per CPU.
 
 ### Fixed
 - `dahae heartbeat` waits until the restarted API answers again, as `dahae applinks` does.
 - `dahae domain` writes the pending-domain note readable for the API, so the new domain gets its certificate and the move goes through.
+- An owner password reset with the reset code also clears the sign-in lockout, so the new password works at once instead of answering 429 for up to an hour.
+- The Flutter end-to-end tests (`app/apps/*/integration_test`) follow the current apps: the customer app opens guest-first and signs in from 더보기 with the signup consents, the partner phone screen holds the number and the code, and the console's bookings section is 예약 일정.
+- When an update to a new server image fails its health check, the installer goes back to the previous image also when that image is Dahae 1.6.x: the Version 1 rollback guard counts only bookings that are not marked `pre_v1`, and treats a database the new image never migrated as having none (it used to stop with exit 7 and leave the broken image running).
+- A release with a lower version than the newest stable tag (for example v2.0.0 finishing after v3.0.0) no longer moves the `:stable` and `:latest` image tags.
 
 ### Security
 - The Java server's embedded Tomcat is 11.0.29 (the Spring Boot 4.1.3 default 11.0.27 has two critical and several high advisories).
+- Signing out one device (sign-out, or removing a session) ends that staff member's step-up tokens at once, the reusable 5-minute one too, on both the Java and the Rust server. The staff member's other devices refresh their sign-in on their next request and ask for the password again before an owner action.
+- `POST /v1/uploads` checks the daily quota before it reads the file and receives at most 8 uploads at once (a 15 s wait, then 429 `rate_limited`).
 
 ### Upgrade notes
-- How a server gets 3.0.0: the normal update (automatic, or "지금 업데이트" in Console › 서버). It backs up first, verifies the signed image and waits for health; if the Java server does not answer, the 2.0.0 server comes back by itself (exit 3).
-- Rolling back to 2.0.0 is allowed: "이전 버전으로 되돌리기" or `dahae update v2.0.0`. The database schema is the same, so nothing is converted either way. Rule D7 is unchanged: no rollback to Dahae (below 2.0.0) once Version 1 bookings exist.
+- `/admin/` is now the Expo web console. Signed-in owners and staff stay signed in. Screens it does not have yet are in the former console at `/admin-legacy/` (same sign-in), linked from the new console's sidebar. A rollback to 2.0.0 brings the Flutter console back to `/admin/`.
+- How a server gets 3.0.0: the normal update (automatic about a day after the release, or at once with `sudo dahae update` or 이전 콘솔 `/admin-legacy/` › 서버 › 지금 업데이트). It backs up first, verifies the signed image and waits for health; if the Java server does not answer, the 2.0.0 server comes back by itself (exit 3).
+- Rolling back to 2.0.0 is allowed: `/admin-legacy/` › 서버 › "이전 버전으로 되돌리기", `sudo dahae rollback` or `sudo dahae update v2.0.0`. The database schema is the same, so nothing is converted either way. Rule D7 is unchanged: no rollback to Dahae (below 2.0.0) once Version 1 bookings exist.
 - No new migrations in this release.
 
 ## [2.0.0] - 2026-11-29

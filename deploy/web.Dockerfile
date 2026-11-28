@@ -77,7 +77,7 @@ RUN apk upgrade --no-cache
 # once the base Alpine branch ships it.
 RUN apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main "libssl3>=3.5.9-r1" "libcrypto3>=3.5.9-r1"
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Dahae-install org.opencontainers.image.version=$APP_VERSION
+LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Uzipsa org.opencontainers.image.version=$APP_VERSION
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY website/ /srv/website/
 COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/

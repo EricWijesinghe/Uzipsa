@@ -27,7 +27,7 @@ name: release
 #   (cd docs/store && zip -qr ../../dahae-store-images-<version>.zip screenshots graphics release-notes)
 #   gh release upload v<version> dahae-store-images-<version>.zip
 #
-# Channels: image tags `<version>` and `beta` on every release; `stable` and `latest` only without a
+# Channels: image tags `<version>` and `beta` on every release; `stable` and `latest` only for the newest tag without a
 # prerelease suffix. Delivery branches: `beta` gets every release, `main` (stable) only stable ones.
 # The same deploy key pushes an annotated tag v<VER> in DIST_REPO on the release's channel commit: the pinned
 # install line raw.githubusercontent.com/<DIST_REPO>/v<VER>/install.sh. No token.
@@ -125,7 +125,9 @@ jobs:
           - { name: malkkeum-web, context: ., file: deploy/web.Dockerfile }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 } # every v* tag, for the newest-stable check below
+      # :stable and :latest move only for the newest stable tag: a lower release that finishes later (v2.0.0 after
+      # v3.0.0) must not put stable-channel servers back on the older server image.
       - name: Tags
         id: meta
         env: { NAME: "${{ matrix.name }}" }
@@ -133,7 +135,12 @@ jobs:
           repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uzipsa"
           ver="${GITHUB_REF_NAME#v}"
           tags="$repo/$NAME:$ver,$repo/$NAME:beta"
-          case "$ver" in *-*) ;; *) tags="$tags,$repo/$NAME:stable,$repo/$NAME:latest" ;; esac
+          newest=$(git tag -l 'v*' --sort=-v:refname | grep -v -- - | head -n1 || true)
+          case "$ver" in
+            *-*) ;;
+            *) if [ "v$ver" = "$newest" ]; then tags="$tags,$repo/$NAME:stable,$repo/$NAME:latest"
+               else echo "::warning title=stable tag kept::v$ver is not the newest stable tag ($newest): :stable and :latest stay where they are"; fi ;;
+          esac
           { echo "tags=$tags"; echo "version=$ver"; } >> "$GITHUB_OUTPUT"
       - name: Build source
         id: src
