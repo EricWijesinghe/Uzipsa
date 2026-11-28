@@ -23,7 +23,7 @@ a server on 2.0.0 receives 3.0.0 as an ordinary update.
 
 ### Added
 - The Java 21 server (`backend-java/`) replaces the Rust server in the API image. The parity suite sends the same 316 operations to both servers and finds 0 differences. It reads and writes the same database with the same migrations, keeps console and app sessions signed in across the switch, and keeps the same `api` subcommands, health checks, backups and host jobs.
-- The API image keeps the 512 MB memory cap of the 2.0.0 stack (2-hour soak with 1,000 connections: no restart, at most 432 MiB in use).
+- The API image keeps the 512 MB memory cap of the 2.0.0 stack (G1 collector; 2-hour soak with 1,000 connections: no restart, no full collection, at most 423 MiB in use).
 - `deploy/api-impl` (one line, `java` or `rust`) picks the server the release builds into the API image; the Rust server stays buildable from `backend/`. Release images are built for linux/amd64 and linux/arm64 and signed exactly as before.
 - The install end-to-end test runs on the Java image and moves Java -> Rust 2.0.0 -> Java on the same database, rolls back to Rust 2.0.0, and checks that rule D7 still refuses a Dahae image once Version 1 bookings exist. A release also waits for the Java tests, the parity suite and the Expo app builds.
 
