@@ -1,6 +1,6 @@
-4ba2813f6af105e088d29e4d2e5e8ed15fa790d1
+f9b58f114c8bf2584b11ff9bceaf4ce031f3dc23
 Current reference: E:/Uzipsa backend/ at the commit above (master: AI removed, Toss only, V1 consult-first and its
-leftovers, no two-factor auth, pre-V1 marker 9003, single-use owner step-up 9004), clean export; see "Phase 9 re-sync 2" at the end. History of the earlier phases follows.
+leftovers, no two-factor auth, pre-V1 marker 9003, single-use owner step-up 9004, release 3.0.0, B6/B7 and the upload intake on both servers); see "Phase 9 re-sync 3" at the end. History of the earlier phases follows.
 Phases 1-3 reference: G:/Uzipsa backend/ at 3629fa9bf19bcc612e8ca59c7ac6e686a132fb90, plus the uncommitted working-tree change to
 backend/crates/api/src/config.rs (drops the AI chat API root and AI_CHAT_RETENTION_DAYS, mirrored in Config) and
 routes/config.rs (no "ai" flag: FLAGS, feature_for, block_code, public_config, mirrored in ConfigRoutes).
@@ -481,3 +481,16 @@ with 1012, held request 200, new requests refused, job held. Backup drill (scrip
 85 tables / 7106 rows): Java, Rust, Java-seal/Rust-open and Rust-seal/Java-open all restore identically. Upload burst
 in the production limits (512 MB, 2 CPUs, read-only root, uploads on a volume): 16 and 40 parallel 12 MiB bodies all
 400 file_too_large, 40 parallel 7 MB PNGs all 200, no OutOfMemoryError (the 9b image soak7: 11 of 16 got 500).
+Phase 9 re-sync 3: reference E:/Uzipsa master f9b58f11 (backend/ unchanged from there to the master commit carrying this
+note). Rust changes since 4ba2813f: 68c44576 (release 3.0.0: workspace version and openapi.json info.version; the Java build
+reads both from the Rust tree, so the ops status version and the served spec follow with no Java change) and f9b58f11
+(routes/auth.rs logout and revoke_session move the staff session epoch through BUMP_STAFF_EPOCH; routes/owner.rs
+reset_password deletes the staff sign-in lockout rows; routes/uploads.rs checks the daily quota before the body and takes
+one of 8 in-flight places, 15 s, then 429 rate_limited; tests auth_lockout.rs, owner_account.rs, uploads.rs). f9b58f11 is
+the Rust side of the Java fixes in a3ea180b (AuthRoutes.BUMP_STAFF_EPOCH, OwnerRoutes reset, UploadRoutes quota and
+SPOOLS, contract tests AuthLockoutTest, OwnerAccountTest, UploadsContractTest), so B6 and B7 above are closed on both
+servers and nothing is left to port. Contract additions: ErrorEnvelopeContractTest.parityHooksAreAnOrdinary404 (plan
+section 10.3: no /__parity/* hooks are built in, POST, GET and DELETE there get the plain 404 not_found envelope), and
+ParityTest.reviewCursorsPageAlike seeds two reviews of its own (other suites empty the reviews table, so the demo
+reviews were gone by then and the case always skipped) and compares the first page and the cursor page; it now runs in
+the java-expo parity job and is no longer a [par] skip in docs/contract-skips.txt.

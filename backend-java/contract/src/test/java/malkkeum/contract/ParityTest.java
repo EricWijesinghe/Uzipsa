@@ -1,11 +1,13 @@
 package malkkeum.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -145,9 +147,26 @@ class ParityTest {
     void reviewCursorsPageAlike() {
         Target ref = Target.reference().orElse(null);
         assumeTrue(ref != null, "CONTRACT_REFERENCE_URL not set");
-        String cursor = ref.get("/v1/public/reviews?limit=1").header("x-next-cursor");
-        assumeTrue(cursor != null, "the seeded database has fewer than two reviews");
-        sameAnswerFromBothServers(new Case("GET", "/v1/public/reviews?limit=1&cursor=" + cursor, null, new String[] {}));
+        assumeTrue(Common.enabled(), "CONTRACT_DATABASE_URL not set");
+        // Other suites empty the reviews table, so two reviews of this test's own make sure there is a second page.
+        UUID user = UUID.randomUUID();
+        Common.exec("INSERT INTO users (id, phone, name) VALUES ($1, $2, '리뷰어')", user, String.format("0108%07d", Math.floorMod(user.hashCode(), 10_000_000)));
+        try {
+            for (int i = 0; i < 2; i++) {
+                UUID booking = UUID.randomUUID();
+                PartnerWorld.booking(booking, "R-" + booking, user, "studio", PartnerWorld.today().minusDays(1), 9, 3, null, null,
+                        50_000L, 50_000L, 50_000, null, null, null);
+                Common.exec("INSERT INTO reviews (booking_id, user_id, rating, body) VALUES ($1, $2, 5, '깨끗해요')", booking, user);
+            }
+            String cursor = ref.get("/v1/public/reviews?limit=1").header("x-next-cursor");
+            assertNotNull(cursor, "two reviews give a second page");
+            sameAnswerFromBothServers(new Case("GET", "/v1/public/reviews?limit=1", null, new String[] {}));
+            sameAnswerFromBothServers(new Case("GET", "/v1/public/reviews?limit=1&cursor=" + cursor, null, new String[] {}));
+        } finally {
+            Common.exec("DELETE FROM reviews WHERE user_id = $1", user);
+            Common.exec("DELETE FROM bookings WHERE user_id = $1", user);
+            Common.exec("DELETE FROM users WHERE id = $1", user);
+        }
     }
 
     @ParameterizedTest

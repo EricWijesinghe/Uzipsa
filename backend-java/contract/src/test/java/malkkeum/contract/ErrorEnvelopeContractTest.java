@@ -27,6 +27,14 @@ class ErrorEnvelopeContractTest {
     }
 
     @Test
+    void parityHooksAreAnOrdinary404() {
+        // Plan section 10.3: a normal build has no /__parity/* hooks, so every method gets the plain not_found fallback.
+        assertEnvelope(t.send("POST", "/__parity/run/jobs", "{}", "content-type", "application/json"), 404, "not_found");
+        assertEnvelope(t.get("/__parity/run/jobs"), 404, "not_found");
+        assertEnvelope(t.send("DELETE", "/__parity/state", null), 404, "not_found");
+    }
+
+    @Test
     void oneSegmentPathsHitTheVerificationRouteAndGetAnApiError() {
         // `/{file}` (seo.rs) answers every one-segment path: ApiError::NotFound carries the request id.
         Target.Response r = t.get("/nope", "x-request-id", "contract-404");

@@ -209,7 +209,7 @@
       ParityTest.[99] c = POST /v1/quote/estimate
       ParityTest.[9] c = GET /v1/slots?date=2026-12-01&amp;quote=true
       ParityTest.[9] c = PUT /ready
-[par] ParityTest.reviewCursorsPageAlike()
+      ParityTest.reviewCursorsPageAlike()
       PartnerParityTest.partnerMemberGrowthAndTipRoutesMatchTheReference()
       PayoutParityTest.readsAndExportsAnswerByteForByteAlike()
       PayoutParityTest.refusalsAnswerAlike()
