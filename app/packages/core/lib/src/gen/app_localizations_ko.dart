@@ -2156,7 +2156,7 @@ class TKo extends T {
   String get quoteArrived => '최종 견적이 도착했어요';
 
   @override
-  String get quoteDepositNow => '지금 예약금 10%';
+  String get quoteDepositNow => '지금 예약금';
 
   @override
   String get quoteBalanceLater => '청소 후 잔금';
@@ -7192,7 +7192,7 @@ class TKo extends T {
 
   @override
   String get cStepUpBody =>
-      '이 작업은 비밀번호를 다시 입력해야 해요. 확인하면 이 기기에서 5분 동안 이어서 쓸 수 있어요.';
+      '이 작업은 비밀번호를 다시 입력해야 해요. 소유자 전용 작업은 매번 새로 입력해야 하고 한 번만 쓸 수 있어요. 그 밖의 작업은 확인 후 5분 동안 이 기기에서 이어서 쓸 수 있어요.';
 
   @override
   String get cStepUpConfirm => '확인하고 계속';

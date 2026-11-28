@@ -2204,7 +2204,7 @@ class TEn extends T {
   String get quoteArrived => 'Your final quote is here';
 
   @override
-  String get quoteDepositNow => 'Deposit now (10%)';
+  String get quoteDepositNow => 'Deposit now';
 
   @override
   String get quoteBalanceLater => 'Balance after the job';
@@ -7413,7 +7413,7 @@ class TEn extends T {
 
   @override
   String get cStepUpBody =>
-      'This action needs your password again. Once confirmed, this device stays unlocked for 5 minutes.';
+      'This action needs your password again. Owner-only actions need a new password every time and work once. Other actions stay unlocked on this device for 5 minutes after you confirm.';
 
   @override
   String get cStepUpConfirm => 'Confirm and continue';

@@ -1,11 +1,11 @@
 {
-    "name": "다해 관리자",
-    "short_name": "다해 관리",
+    "name": "우리집사 관리자",
+    "short_name": "우리집사 관리",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B1217",
     "theme_color": "#187A8F",
-    "description": "다해 운영 콘솔 — 예약, 상담, 정산, 설정",
+    "description": "우리집사 운영 콘솔 — 예약, 상담, 정산, 설정",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

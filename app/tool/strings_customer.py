@@ -267,7 +267,7 @@ S = {
   "quick_hello": ["안녕하세요", "Hello"],
   "quick_duration": ["얼마나 걸리나요?", "How long will it take?"],
   "quoteArrived": ["최종 견적이 도착했어요", "Your final quote is here"],
-  "quoteDepositNow": ["지금 예약금 10%", "Deposit now (10%)"],
+  "quoteDepositNow": ["지금 예약금", "Deposit now"],
   "quoteBalanceLater": ["청소 후 잔금", "Balance after the job"],
   "quotePay": ["결제하고 확정하기", "Pay & confirm"],
   "quotePaid": ["결제 완료", "Paid"],

@@ -4204,7 +4204,7 @@ abstract class T {
   /// No description provided for @quoteDepositNow.
   ///
   /// In ko, this message translates to:
-  /// **'지금 예약금 10%'**
+  /// **'지금 예약금'**
   String get quoteDepositNow;
 
   /// No description provided for @quoteBalanceLater.
@@ -13611,7 +13611,7 @@ abstract class T {
   /// No description provided for @cStepUpBody.
   ///
   /// In ko, this message translates to:
-  /// **'이 작업은 비밀번호를 다시 입력해야 해요. 확인하면 이 기기에서 5분 동안 이어서 쓸 수 있어요.'**
+  /// **'이 작업은 비밀번호를 다시 입력해야 해요. 소유자 전용 작업은 매번 새로 입력해야 하고 한 번만 쓸 수 있어요. 그 밖의 작업은 확인 후 5분 동안 이 기기에서 이어서 쓸 수 있어요.'**
   String get cStepUpBody;
 
   /// No description provided for @cStepUpConfirm.
