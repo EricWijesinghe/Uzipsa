@@ -7,6 +7,8 @@ design
 docs
 archive
 scripts
+# install-e2e checks out the v2.0.0 release tree here for its Rust image
+v2
 **/build
 **/.dart_tool
 **/node_modules

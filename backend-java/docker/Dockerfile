@@ -3,7 +3,9 @@
 # Same runtime contract as backend/Dockerfile: Debian trixie-slim, uid 10001 `app`, /usr/local/bin/api, /data/uploads,
 # sh/tar/du present (install.sh overrides the entrypoint with them), same healthcheck, port and env defaults.
 # The 21-jdk-noble index, not 21.0.13.1_2-jdk-noble: that hotfix tag has no linux/arm64 image (arm64 gets 21.0.13_9).
-FROM eclipse-temurin:21-jdk-noble@sha256:dc333cdac241f073941f043792f2a2f9b790bfe7cd98ef2843c08880986708de AS build
+# The jar is the same on every CPU, so Gradle runs once on the builder's own platform (no QEMU in a multi-arch release
+# build); only jlink runs per target platform, in the jre stage below.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk-noble@sha256:dc333cdac241f073941f043792f2a2f9b790bfe7cd98ef2843c08880986708de AS build
 WORKDIR /src
 COPY backend/migrations backend/migrations
 COPY backend/crates/api/src/data/breached_passwords.txt backend/crates/api/src/data/breached_passwords.txt
@@ -11,7 +13,11 @@ COPY backend/crates/api/openapi.json backend/crates/api/openapi.json
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY backend-java backend-java
 ARG APP_VERSION=dev
-RUN cd backend-java && ./gradlew --no-daemon -q -PappVersion="$APP_VERSION" :api:bootJar
+# Release images build with no cache, so every dependency comes from Maven Central again: retry failed downloads longer.
+RUN cd backend-java && ./gradlew --no-daemon -q -Dorg.gradle.internal.repository.max.retries=6 \
+      -Dorg.gradle.internal.repository.initial.backoff=2000 -PappVersion="$APP_VERSION" :api:bootJar
+
+FROM eclipse-temurin:21-jdk-noble@sha256:dc333cdac241f073941f043792f2a2f9b790bfe7cd98ef2843c08880986708de AS jre
 # A trimmed runtime: smaller scan surface than a full JRE. The module list is what Spring MVC, Tomcat, Hikari and pgjdbc load.
 RUN jlink --add-modules java.base,java.compiler,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.security.jgss,java.sql,java.xml,jdk.crypto.ec,jdk.unsupported,jdk.zipfs \
       --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /jre
@@ -23,11 +29,11 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home --shell /usr/sbin/nologin --uid 10001 app \
  && mkdir -p /data/uploads && chown app /data/uploads
-COPY --from=build /jre /opt/java
+COPY --from=jre /jre /opt/java
 COPY --from=build /src/backend-java/api/build/libs/api.jar /opt/api/api.jar
 COPY --chmod=0755 backend-java/docker/api /usr/local/bin/api
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Dahae-install org.opencontainers.image.version=$APP_VERSION
+LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Uzipsa org.opencontainers.image.version=$APP_VERSION
 USER app
 # 00-plan.md §9.1 starting budget for the unchanged 512 MB mem_limit; -XX:-UsePerfData because the root FS is read-only.
 # G1, not §9.1's SerialGC or the ParallelGC used before: same RSS in the soak (max 418-423 MiB), but the old generation

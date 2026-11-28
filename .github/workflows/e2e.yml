@@ -3,8 +3,9 @@ name: install-e2e
 # Builds both server images, scans them, then runs the real deploy/install.sh as root on a throwaway
 # GitHub-hosted VM and uses the stack the way an owner would (deploy/e2e-install.sh: install, backup and
 # restore, re-run upgrade, broken-release rollback, update, uninstall).
-# The API image is the server deploy/api-impl names (what release.yml publishes). With java, a Rust image labelled
-# 2.0.0 (the live release) is built too, and the run moves Java <-> Rust 2.0.0 on the same database and rolls back.
+# The API image is the server deploy/api-impl names (what release.yml publishes). With java, the Rust image of the
+# v2.0.0 release tree (V2_SHA below, what `dahae rollback` restores) is built too, labelled 2.0.0, and the run moves
+# Java <-> Rust 2.0.0 on the same database and rolls back.
 # Runs on pull requests that touch the server build or the installer, on every push to master, and from
 # release.yml (workflow_call): no image or installer is published unless this passes on the tag.
 # GitHub-hosted only: it installs to /opt/malkkeum as root.
@@ -32,6 +33,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  V2_SHA: 9f3e36c9e1af87ef24fb8b5be08ed463590ef585 # the v2.0.0 tag (deploy day 2026-11-29)
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -66,19 +70,23 @@ jobs:
           tags: localhost:5000/malkkeum-api:e2e
           cache-from: type=gha,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
           cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
-      # Stands in for the live v2.0.0 Rust image (same label) in the cross-server update and rollback.
-      - name: Rust API image labelled 2.0.0
+      # The live v2.0.0 Rust server, built from its own tree, in the cross-server update and rollback.
+      - name: The v2.0.0 release tree (Rust)
+        if: steps.impl.outputs.impl == 'java'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ env.V2_SHA }}", path: v2 }
+      - name: Rust API image 2.0.0
         if: steps.impl.outputs.impl == 'java'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: backend
+          context: v2/backend
           push: true
           build-args: |
             APP_VERSION=2.0.0
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:2.0.0
-          cache-from: type=gha,scope=malkkeum-api-rust
-          cache-to: type=gha,mode=max,scope=malkkeum-api-rust
+          cache-from: type=gha,scope=malkkeum-api-rust-v2
+          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2
       - name: Web image (website + console)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -138,18 +146,22 @@ jobs:
           tags: localhost:5000/malkkeum-api:e2e
           cache-from: type=gha,scope=malkkeum-api-${{ steps.impl.outputs.impl }}-arm64
           cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}-arm64
-      - name: Rust API image labelled 2.0.0
+      - name: The v2.0.0 release tree (Rust)
+        if: steps.impl.outputs.impl == 'java'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ env.V2_SHA }}", path: v2 }
+      - name: Rust API image 2.0.0
         if: steps.impl.outputs.impl == 'java'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: backend
+          context: v2/backend
           push: true
           build-args: |
             APP_VERSION=2.0.0
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:2.0.0
-          cache-from: type=gha,scope=malkkeum-api-rust-arm64
-          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-arm64
+          cache-from: type=gha,scope=malkkeum-api-rust-v2-arm64
+          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2-arm64
       - name: Web image (website + console)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
