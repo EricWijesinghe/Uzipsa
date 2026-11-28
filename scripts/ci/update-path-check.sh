@@ -48,6 +48,8 @@ rm -f "${TMPDIR:-/tmp}/up-shape.$$"
 
 # 4. the rollback guard (D7) is wired before set_images, and its exit code agrees in install.sh and agent.sh
 grep -qF 'v1_rollback_guard "$prev_api"' deploy/install.sh || fail "cmd_rollback does not call v1_rollback_guard"
+grep -qF 'v1_rollback_guard "$NEW_API"' deploy/install.sh || fail "cmd_update does not guard an explicit downgrade (v1_rollback_guard NEW_API)"
+grep -qF 'v1_rollback_guard "$cur_api"' deploy/install.sh || fail "the automatic revert in cmd_update is not guarded"
 RC_I=$(sed -n 's/^RC_V1_ROLLBACK_BLOCKED=\([0-9]*\).*/\1/p' deploy/install.sh)
 RC_A=$(sed -n 's/^RC_V1_ROLLBACK_BLOCKED=\([0-9]*\).*/\1/p' deploy/agent.sh)
 if [ -z "$RC_I" ] || [ "$RC_I" != "$RC_A" ]; then fail "RC_V1_ROLLBACK_BLOCKED differs or is missing (install '$RC_I', agent '$RC_A')"; fi

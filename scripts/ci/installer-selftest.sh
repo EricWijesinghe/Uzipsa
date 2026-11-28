@@ -1076,6 +1076,30 @@ env_set PREV_API_IMAGE prev4; rm -f "$SB/tools.log"
 V1_LABEL=1.6.6 V1_COUNT=3 rbv1; rc=$?
 t  "rollback: Dahae previous with V1 bookings exits 7" eq "$rc" 7
 nt "...with the images unchanged"                    grep -q '^images' "$SB/tools.log"
+# updv1 LABEL COUNT TARGET : cmd_update 을 돌려요 (지금 버전 2.0.0; 올릴 이미지 표식 LABEL, V1 예약 수 COUNT)
+# shellcheck disable=SC2034 # NEW_WEB is read by cmd_update's set_images
+updv1() {
+  ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"
+    env_set VERSION v2.0.0
+    log() { printf '%s
+' "$*" >> "$SB/tools.log"; }
+    update_disk_check() { :; }; tools_prepare() { :; }; db_roles() { :; }; cmd_backup() { log backup; }
+    pull_images() { NEW_API=new-api; NEW_WEB=new-web; }; running_image() { echo "$2"; }; digest_ref() { echo "$1"; }
+    dc() { [ "$1" = exec ] && printf '%s
+' "$V1_COUNT"; return 0; }
+    docker() { if [ "$1" = image ]; then case "$*" in *Id*) echo id ;; *) printf '%s
+' "$V1_LABEL" ;; esac; else echo "manifest-$*"; fi; }
+    set_images() { log "images $1"; }; wait_healthy() { return 0; }; env_set() { :; }; record_version() { :; }
+    prune_keep_tags() { :; }; tools_rotate() { :; }; tools_apply() { :; }
+    cmd_update "$3" ) >/dev/null 2>&1
+}
+rm -f "$SB/tools.log"; V1_LABEL=1.6.5 V1_COUNT=3 updv1 x x v1.6.5; rc=$?
+t  "update to an older Dahae tag with V1 bookings is refused (exit 7)" eq "$rc" 7
+nt "...with the images unchanged"                                   grep -q '^images' "$SB/tools.log"
+rm -f "$SB/tools.log"; V1_LABEL=1.6.5 V1_COUNT=0 updv1 x x v1.6.5
+t  "update to an older Dahae tag with no V1 bookings goes on"       grep -q '^images' "$SB/tools.log"
+rm -f "$SB/tools.log"; V1_LABEL=2.0.1 V1_COUNT=3 updv1 x x v2.0.1
+t  "update to a newer or equal Uzipsa tag is not refused by the guard" grep -q '^images' "$SB/tools.log"
 # shellcheck disable=SC2016 # literal text on purpose
 t  "the CLI is written by rename (a running dahae update keeps its file)" grep -qF 'mv -f "$tmp" "$1"' "$ROOT/deploy/install.sh"
 # shellcheck disable=SC2016 # literal text on purpose

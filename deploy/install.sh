@@ -988,6 +988,8 @@ cmd_update() { # dahae update [태그]: 태그를 주면 그 버전으로 바꿔
   cur_api=$(digest_ref "$(running_image api "$(env_get API_IMAGE)")" "$repo/malkkeum-api")
   cur_web=$(digest_ref "$(running_image web "$(env_get WEB_IMAGE)")" "$repo/malkkeum-web")
   new_api=$(docker image inspect -f '{{.Id}}' "$NEW_API")
+  # 지금보다 낮은 버전을 골라 내리는 경우도 되돌리기와 같은 V1 확인을 해요 (Dahae 는 V1 상태 값을 읽지 못해요)
+  if ver_older "$ver" "$(env_get VERSION)"; then v1_rollback_guard "$NEW_API"; fi
   # 같은 이미지로 다시 맞추는 경우(설치 프로그램 재실행 등)에는 되돌리기 기록을 덮어쓰지 않아요.
   if [ "$new_api" != "$(docker image inspect -f '{{.Id}}' "$cur_api" 2>/dev/null || true)" ]; then
     env_set PREV_API_IMAGE "$cur_api"; env_set PREV_WEB_IMAGE "$cur_web"; rotate=1
@@ -1013,6 +1015,7 @@ cmd_update() { # dahae update [태그]: 태그를 주면 그 버전으로 바꿔
     return 0
   fi
   warn "새 버전이 응답하지 않아요. 이전 버전으로 되돌릴게요."
+  v1_rollback_guard "$cur_api" # V1 예약이 있으면 Dahae 로 되돌리지 않고 새 버전을 그대로 둬요
   set_images "$cur_api" "$cur_web"
   if wait_healthy; then
     rollback_hold "$ver" # 같은 버전을 다음 주에 또 올렸다 되돌리지 않아요: 새 버전이 나오면 다시 올려요
