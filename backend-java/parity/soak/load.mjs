@@ -31,10 +31,12 @@ function token(sub, role, ep = 0) { // cached 5 min of the 15 min lifetime
 }
 const stepup = (sub) => { const now = Math.floor(Date.now() / 1000); return sign({ sub, exp: now + 300, iat: now, iss: 'malkkeum-api', aud: 'malkkeum-stepup', ep: 0, jti: randomUUID() }); }; // jti: owner step-ups are single-use (stepup_burned)
 
+// Production runs behind Caddy with TRUSTED_PROXY=1: one client address per request from a pool (the rate limiter
+// buckets per address and caps each address at 24 requests in progress), the webhooks from a few provider addresses.
+const clientAddr = () => `10.77.${Math.floor(Math.random() * 8)}.${Math.floor(Math.random() * 250) + 1}`;
+
 async function call(method, path, { auth, body, headers = {}, drain = false } = {}) {
-  // Production runs behind Caddy with TRUSTED_PROXY=1: one client address per request from a pool (the rate limiter
-  // buckets per address), the webhooks from a few provider addresses.
-  const h = { 'x-forwarded-for': `10.77.${Math.floor(Math.random() * 8)}.${Math.floor(Math.random() * 250) + 1}`, ...headers };
+  const h = { 'x-forwarded-for': clientAddr(), ...headers };
   if (auth) h.authorization = 'Bearer ' + auth;
   if (body !== undefined) h['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
@@ -153,7 +155,9 @@ async function socket(i) {
   try {
     const t = await call('POST', '/v1/realtime/ticket', { auth: token(c.id, c.role, c.ep) });
     if (!ok(t)) throw new Error('ticket ' + t.status);
-    const s = new WebSocket(base.replace(/^http/, 'ws') + '/v1/ws?ticket=' + t.json.ticket);
+    // The socket comes through Caddy too: without the header all 1,000 upgrades share the Docker gateway's address
+    // and the in-flight cap refuses part of the opening burst (429 before the upgrade, 1006 here).
+    const s = new WebSocket(base.replace(/^http/, 'ws') + '/v1/ws?ticket=' + t.json.ticket, { headers: { 'x-forwarded-for': clientAddr() } });
     let opened = false;
     s.onopen = () => { opened = true; ws.open++; ws.opened++; };
     s.onmessage = () => { ws.events++; };
