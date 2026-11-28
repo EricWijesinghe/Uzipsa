@@ -3,14 +3,65 @@
 What was measured for 00-plan.md §9.3 (memory gate), §12 items 5 and 7 (docker stop, soak), and the performance check
 against the Rust server on the same box. Measured 2026-11-28 on the `port` branch (d7e1828d plus the fixes below)
 against the Rust image of Uzipsa master ab44b22a. The harness is `parity/soak/`. The raw outputs are not in the repository.
+The re-run of 2026-11-29 comes first. It replaced ParallelGC with G1. The sections after it are the 2026-11-28
+measurements they refer to.
 
-## Result
+## Re-run 2026-11-29: clean 2 h soak, 1 vCPU, and the switch to G1
+
+Image: this tree at a87b4edf (`port` 034a631b plus the startup fix), built against the `backend/` of Uzipsa master
+4ba2813f. The Rust image of 4ba2813f seeded the template. The load is the same as below: 200 customers, 1,000 sockets,
+50 req/s, a CSV export every minute and a backup round trip every 30 minutes in its own container. Each run had its own
+network and Postgres. The 2 h and 1 h runs overlapped (at most three at once), and an installer e2e and other jobs ran
+on the same Docker Desktop VM (24 CPUs, 12 GB).
+
+| Run | Requests | p50 / p95 / p99 ms | RSS max (after 15 min) | cgroup peak | OOM | GC p99 / max ms | Full GCs > 100 ms after warm-up | `docker stop` |
+|---|---:|---|---|---:|---:|---|---|---|
+| ParallelGC, 2 CPUs, 2 h | 360,113 | 16.7 / 26.2 / 48.0 | 422 (407–422) | 430 | 0 | 11.1 / 421 | 10, 120–421 ms, every 5–7 min | 1.1 s, exit 0 |
+| ParallelGC, 1 vCPU, 1 h | 180,059 | 14.7 / 24.6 / 31.5 | 424 (421–424) | 417 | 0 | 52.9 / 577 | 7, 107–577 ms | 2.0 s, exit 0 |
+| G1, 2 CPUs, 45 min, `G1ReservePercent` 10 (no backups) | 135,044 | 14.7 / 24.8 / 29.3 | 416 (410–416) | 406 | 0 | 12.2 / 145 | 1, 145 ms: an evacuation failure when the sockets expired together | 1.1 s, exit 0 |
+| **G1, 1 vCPU, 1 h** | 180,059 | 16.8 / 26.0 / 38.0 | 423 (405–423) | 430 | 0 | 25.0 / 103 | **0** (steady max 47 ms; the 103 ms is at 9 s of uptime) | 1.2 s, exit 0 |
+| **G1, 2 CPUs, 2 h (the §9.3 soak)** | 360,119 | 15.7 / 26.3 / 38.9 | 418 (399–418) | 417 | 0 | 10.8 / 47 | **0**, and no full GC at all | 1.7 s, exit 0 |
+
+The G1 runs used `-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1ReservePercent=20`, except where the table says 10. All
+other flags were the image's. **§9.3 passes with both collectors**: no OOM kill, RSS ≤ 450 MiB, and p99 GC pause
+≤ 100 ms. The image now uses G1 (`docker/Dockerfile`), because:
+
+- ParallelGC's full GCs came back. The old generation fills about every 6 minutes, and each full GC of the ~100 MiB live
+  heap took 120–580 ms. The 32-minute run of 2026-11-28 measured 38–81 ms for the same collections. The difference
+  was not isolated: the host was busy, and a stop-the-world collection under a 2-CPU quota is sensitive to that. On
+  1 vCPU it was the same.
+- G1 collects the old generation concurrently. It had no full GC in 2 hours on 2 CPUs and no full GC in 1 hour on
+  1 vCPU. The longest pause after warm-up was 47 ms, with GC at 0.17–0.3 % of the time. RSS was the same or lower:
+  418 / 423 MiB against ParallelGC's 422 / 424 MiB.
+- `G1ReservePercent=20`: at the default of 10, the burst of 1,000 sessions expiring and reconnecting at once caused one
+  evacuation failure and a 145 ms full GC in 45 minutes. At 20 there were none in 3 hours of runs.
+
+What else the runs showed:
+
+- Errors: there were none outside about one minute at 02:39, when the Docker VM stalled. All three runs going at that moment
+  lost the same minute: ParallelGC 2 h 675 errors, G1 1 vCPU 652, G1 2 h 672 (client timeouts of up to 22 s, and on
+  ParallelGC 40 × `500` for `Failed to obtain JDBC Connection`). Each run was back to normal within the next minute.
+  G1 2 h also had one failed request at minute 8.
+- Sockets: 1,000 open at the end of every run. The server closed all of them at each 15-minute token lifetime and they
+  reopened (2 h: 8,000 opens, 13.1–13.6 M events delivered). On 1 vCPU, 36 (ParallelGC) and 53 (G1) of the 1,000
+  sockets closed with 1008 in the first seconds. All 1,000 connect within about 4 s, each session check needs one of the
+  20 pool connections, and on one CPU some waited past the pool timeout. A failed check ends the session, as in Rust.
+  The apps reopened them 5 s later.
+- Exports: 119 in each 2 h run, none failed. p50 51 / 63 ms, p99 120 / 224 ms (ParallelGC / G1). Backups: 3 of 3
+  `backup ok` in each 2 h run and 2 of 2 in each 1 h run.
+- Harness fix (133bc250): owner step-ups have been single-use since the `stepup_burned` migration, and `load.mjs`
+  forged them without a `jti`. So every CSV export got `403`, and a first 1 h ParallelGC run and a first 2 h attempt
+  (stopped at 65 minutes) streamed no exports. They are not in the table. Their memory and GC matched the runs above.
+- An earlier attempt the same night was lost when Docker Desktop stopped responding (memory pressure on the host). It is
+  not counted.
+
+## Result (2026-11-28)
 
 | Gate | Result |
 |---|---|
 | Memory soak, 2 h, 512 MB cap (§9.3: no OOM kill, RSS ≤ 450 MB, p99 GC pause ≤ 100 ms) | **Pass.** 2 h at 50 req/s with 1,000 sockets: no OOM kill, RSS at most 432 MiB (426–432 after warm-up, no upward trend), p99 GC pause 12 ms |
 | `docker stop` / SIGTERM | exit 0 in every run except the heap-exhausted one before fix 2 (13 Java and 9 Rust `docker stop -t 10`, 0.5–2.4 s, the 2 h soak's 0.9 s; StopDrainTest 4.6 s with a held request and a held job). The JVM's default 143 was already replaced in phase 9 (`Main`), so nothing needed fixing here |
-| No full GC over 100 ms under normal load | **Met with ParallelGC**, now the image's collector. A 32-minute run at the soak load, covering two socket-expiry rounds, had no pause over 100 ms (max 85 ms at startup, 81 ms after warm-up), young-GC p50 1.7 ms and the same RSS (max 426 MiB). With §9.1's SerialGC (the 2 h soak), every socket-expiry round forced a full GC of 101–152 ms. |
+| No full GC over 100 ms under normal load | **Met with ParallelGC** in this run; not in the longer runs of 2026-11-29, so the image now uses G1 (first section). A 32-minute run at the soak load, covering two socket-expiry rounds, had no pause over 100 ms (max 85 ms at startup, 81 ms after warm-up), young-GC p50 1.7 ms and the same RSS (max 426 MiB). With §9.1's SerialGC (the 2 h soak), every socket-expiry round forced a full GC of 101–152 ms. |
 | Performance vs Rust | At the same 50 req/s load, Java's p50/p95/p99 are the same as Rust's or lower (table below). With 32 workers back to back on 2 CPUs, Java did 1.9× Rust's throughput at a lower p95/p99. Java uses about 2× the memory (RSS 380 MiB against 180 MiB) |
 
 Four problems turned up under load and are fixed in this commit. The first two would have taken a production server
@@ -43,7 +94,8 @@ down. Two latent bugs that Rust shares are listed after the JVM flags.
    treats every close the same way (it reconnects), so users see no difference. The difference is listed in
    `parity/replay/README.md`.
 
-JVM flags (`docker/Dockerfile`): three changes; the other §9.1 flags are unchanged.
+JVM flags (`docker/Dockerfile`) as of 2026-11-28: three changes; the other §9.1 flags are unchanged. (ParallelGC was replaced
+by G1 on 2026-11-29; see the first section.)
 - `-XX:+UseParallelGC` (was `-XX:+UseSerialGC`). The RSS is the same, but its full GCs stay under 100 ms. On one CPU it
   runs one GC thread, which is what SerialGC does.
 - `-Xms208m` (was 128m). The heap fills within minutes anyway, and growing it caused promotion-failure full GCs during
@@ -208,8 +260,8 @@ was busy throughout: contract suites, replays, image builds and other jobs ran b
   (Ergonomics); 10 of them over 100 ms (100-583 ms, one 1,043 ms) where the 32-minute ParallelGC run had none.
 
 The pause regression is not explained yet: CPU contention from the other jobs (the container has 2 CPUs, the host was
-loaded) is the likely cause, but it has not been ruled out. Still open: a clean 2 h ParallelGC soak and the 1-vCPU run
-on an otherwise idle host.
+loaded) is the likely cause, but it has not been ruled out. The 2 h and 1-vCPU runs of 2026-11-29 (first section) showed
+the same long full GCs with ParallelGC, and the image moved to G1.
 
 ## Reproduce
 
@@ -219,6 +271,8 @@ SEED_IMAGE=<rust image> WORK=<dir> CUSTOMERS=200 WS=1000 DURATION_S=7200 RATE=50
   bash parity/soak/run.sh java-soak <java image>
 SEED_IMAGE=<rust image> WORK=<dir> DURATION_S=600 RATE=50 bash parity/soak/run.sh rust-50rps <rust image>   # then java-50rps <java image>
 SEED_IMAGE=<rust image> WORK=<dir> DURATION_S=300 CONC=32 bash parity/soak/run.sh java-c32 <java image>
+SEED_IMAGE=<rust image> WORK=<dir> CPUS=1 CUSTOMERS=200 WS=1000 DURATION_S=3600 RATE=50 EXPORT_EVERY_S=60 BACKUP_EVERY_S=1800 \
+  bash parity/soak/run.sh java-1cpu <java image>   # one vCPU
 SEED_IMAGE=<rust image> WORK=<dir> DURATION_S=480 RATE=50 PG_PAUSE_AT_S=150 PG_PAUSE_S=60 bash parity/soak/run.sh java-stall <java image>
 ```
 
