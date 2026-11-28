@@ -34,4 +34,5 @@ regexes = [
   '''Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==''',
   '''SECRET=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ # the RFC 6238 test key''',
   '''"email": "consult-new@test\.local", "name": "Consult", "role": "consultant", "password": "Dahae-consult-2026"''',
+  '''Some\(json!\(\{"confm_key": "devU01TX0FVVEgy"\}\)\)''',
 ]

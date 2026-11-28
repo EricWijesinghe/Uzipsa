@@ -113,6 +113,9 @@ def main():
     staff = call("POST", "/v1/auth/staff/login", {"email": ADMIN[0], "password": ADMIN[1]})["access_token"]
     call("POST", "/v1/auth/staff/login", {"email": ADMIN[0], "password": "wrong"}, expect=401)
     step("staff login, wrong password rejected")
+    # The legacy pay-up-front path below runs with consult-first off; the consult-first flow is covered by tests/consult_flow.rs.
+    call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": False}}, staff)
+    step("consult-first off for the pay-up-front checks")
 
     cust = login("customer")
     call("PATCH", "/v1/me", {"name": "김지은", "locale": "ko"}, cust)

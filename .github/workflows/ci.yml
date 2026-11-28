@@ -221,7 +221,7 @@ jobs:
       - name: Migration safety against the base branch or the last release
         env: { BASE: "${{ github.base_ref }}" }
         run: |
-          if [ -n "$BASE" ]; then base="origin/$BASE"; else base=$(git describe --tags --abbrev=0 --match 'v*' HEAD^); fi
+          if [ -n "$BASE" ]; then base="origin/$BASE"; else base=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || echo HEAD^); fi # no release tag yet (new repo): the previous commit
           python3 -I scripts/ci/check-migrations.py --base "$base"
 
   # Static iOS/Android store-build checks (plists, entitlements, pbxproj, gradle) and web/CSP rules; no Mac needed.
