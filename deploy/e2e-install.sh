@@ -134,6 +134,8 @@ owner_reset() { # owner_reset 코드 : the console's forgotten-password form, wi
   post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q '"ok":true'
 }
 owner_reset_refused() { ! owner_reset "$1"; }
+owner_reset_needs_phone() { post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q owner_phone_required; }
+set_owner_phone() { curl_d -H 'Content-Type: application/json' -H "Authorization: Bearer $(owner_token)" -X PUT "https://$DOMAIN/v1/me/alert-phone" -d '{"phone":"01012345678"}' | grep -q '"ok":true'; }
 wizard_has_sections() { local o; o=$(get_auth /v1/admin/setup "$TOKEN"); for s in tosspayments solapi backup business; do echo "$o" | grep -q "\"$s\"" || return 1; done; }
 heartbeat_on_in_wizard() { get_auth /v1/admin/setup "$(owner_token)" | grep -q '"heartbeat_configured":true'; }
 upload_marker() { dc exec -T api cat /data/uploads/e2e-marker.txt 2>/dev/null | grep -q e2e-upload; }
@@ -211,6 +213,8 @@ expect "the password alone signs the owner in" test -n "$TOKEN"
 expect "wizard lists payments, SMS, backup, business" wizard_has_sections
 RESET=$(owner_reset_code)
 expect "dahae owner-reset prints a one-time code" test -n "$RESET"
+expect "without an owner phone the reset is refused and the code is kept" owner_reset_needs_phone "$RESET"
+expect "the owner adds an alert phone" set_owner_phone
 expect "the code resets the owner password" owner_reset "$RESET"
 expect "the code works once" owner_reset_refused "$RESET"
 TOKEN=$(owner_token)
