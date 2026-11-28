@@ -340,7 +340,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       PermissionsBoundary: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/dahae-boundary"
-      MaxSessionDuration: 21600 # the deploy job may wait up to 6 h for `dahae update` (deploy-aws.yml)
+      MaxSessionDuration: 21600 # legacy: the deploy-aws workflow is deleted; nothing assumes this role any more (see docs/guide 10 C)
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -356,7 +356,7 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # The repo uses GitHub's immutable subject (owner@id/repo@id), so a renamed or re-created repo cannot match.
                 token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepoIds}:environment:${GitHubEnvironment}"
-                # Only deploy-aws.yml on master may use this role: a branch cannot edit the workflow and reach the server.
+                # Legacy: deploy-aws.yml was deleted. The condition below matches no workflow, so the role is unused until DODA removes it.
                 token.actions.githubusercontent.com:job_workflow_ref: !Sub "${GitHubRepo}/.github/workflows/deploy-aws.yml@refs/heads/master"
       Policies:
         - PolicyName: deploy-to-this-server
