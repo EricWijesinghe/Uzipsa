@@ -6,7 +6,7 @@ name: java-expo
 # GitHub-hosted runners only; no secrets are used: every key below is a fixed CI-only value.
 on:
   push:
-    branches: [master, port]
+    branches: [master]
   pull_request:
   workflow_call:
   workflow_dispatch:
