@@ -276,10 +276,14 @@ describe('app config (update path)', () => {
     UPDATES_CERT: 'certs/updates.pem',
   };
 
-  it('B1: the build number is build-number.py output, required for store builds, never made up', () => {
+  it('B1: the build number is build-number.py output (or its formula on the EAS build server), never made up', () => {
     expect(storeBuildNumber({ BUILD_NUMBER: '472300' })).toBe(472300);
     expect(storeBuildNumber({})).toBeUndefined();
-    expect(() => storeBuildNumber({ EAS_BUILD_PROFILE: 'production' })).toThrow('build-number.py');
+    // build-number.py: (now - 2026-01-01Z) // 60
+    const at = (iso: string) => storeBuildNumber({ EAS_BUILD_PROFILE: 'production' }, Date.parse(iso));
+    expect(at('2026-01-01T00:01:59Z')).toBe(1);
+    expect(at('2026-11-29T09:00:00Z')).toBe(478_620);
+    expect(storeBuildNumber({ EAS_BUILD_PROFILE: 'production', BUILD_NUMBER: '472300' }, 0)).toBe(472300);
     for (const bad of ['0', '-1', '1.5', 'abc', '2100000001'])
       expect(() => storeBuildNumber({ BUILD_NUMBER: bad })).toThrow();
     const c = buildConfig(store);
