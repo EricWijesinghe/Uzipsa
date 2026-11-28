@@ -268,7 +268,7 @@ Full list: [Feature catalogue](docs/FEATURES.md) (Korean).
 
 Architecture in short: customer, partner and console apps (Flutter) → Rust API → PostgreSQL 17, served behind Caddy. Details with code references: [Architecture](docs/ARCHITECTURE.md) (Korean summary first).
 
-In progress (not in this branch): a Java 21 server port and Expo apps are being built on a separate local branch.
+Also in this repo, not yet in production: a Java 21 server ([backend-java/](backend-java/)) and Expo apps ([apps-expo/](apps-expo/)). The Java server passes the differential parity replay against the Rust server with 0 unexplained differences across 316 operations ([report](backend-java/parity/replay/report.md)). The Expo apps build an Android APK and run an iOS prebuild in CI ([java-expo workflow](.github/workflows/java-expo.yml)). Production cutover is pending; the Rust server and Flutter apps remain the shipped implementation.
 
 ## Install and update a server
 

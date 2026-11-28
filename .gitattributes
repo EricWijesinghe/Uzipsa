@@ -3,3 +3,11 @@
 *.jpg binary
 *.pdf binary
 *.woff2 binary
+
+# Language bar: the Rust server and Flutter apps are the legacy implementations being replaced by backend-java/ and apps-expo/; they stay in the repo until retired.
+backend/** linguist-detectable=false
+app/** linguist-detectable=false
+# Vendored or generated code is not counted in the language bar.
+website/vendor/** linguist-vendored
+design/** linguist-vendored
+apps-expo/packages/api/src/gen/** linguist-generated
