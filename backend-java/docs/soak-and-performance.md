@@ -195,6 +195,22 @@ The 2 h soak ran SerialGC; ParallelGC was measured for 32 minutes (memory the sa
 413 MiB). A longer ParallelGC soak, and a run on one vCPU, where both collectors are single-threaded, are still open.
 `-XX:MetaspaceSize=96m` would remove the startup Metadata GC Threshold collections; it was not measured here.
 
+### Re-sync 2 image (ParallelGC, streamed uploads), 88 minutes, not a clean run
+
+The committed image (uzipsa-api-java built from bf9b074c's tree, the Dockerfile as committed) ran the soak load above
+(200 customers, 1,000 sockets, 50 req/s, exports every 60 s, backups every 30 min) for 88 minutes. The run was cut short
+when its output directory was removed by an unrelated cleanup, so only the end state and the GC log survive. The host
+was busy throughout: contract suites, replays, image builds and other jobs ran beside it.
+
+- Memory: Java process VmHWM 432 MiB, RSS 418 MiB at the end; cgroup memory.peak 420 MiB; no OOM kill, no restart, no
+  OutOfMemoryError in the log. Same as the 2 h SerialGC soak.
+- GC (2,710 pauses after warm-up, ParallelGC): young p50 2.4 ms, p99 over all pauses 58 ms, GC time 0.34 %. 16 full GCs
+  (Ergonomics); 10 of them over 100 ms (100-583 ms, one 1,043 ms) where the 32-minute ParallelGC run had none.
+
+The pause regression is not explained yet: CPU contention from the other jobs (the container has 2 CPUs, the host was
+loaded) is the likely cause, but it has not been ruled out. Still open: a clean 2 h ParallelGC soak and the 1-vCPU run
+on an otherwise idle host.
+
 ## Reproduce
 
 ```sh
