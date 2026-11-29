@@ -137,6 +137,9 @@ describe('schedule', () => {
       { date: '2026-12-02', rows: [paid] },
     ]);
     expect(paidCounts([consult, requested, paid, assigned])).toEqual({ '2026-12-02': 2 });
+    const done = booking({ id: 'e', status: 3, visit_date: '2026-11-03' });
+    const cancelled = booking({ id: 'f', status: -1, visit_date: '2026-11-03' });
+    expect(paidCounts([paid, done, cancelled])).toEqual({ '2026-12-02': 1, '2026-11-03': 1 });
     expect(dayHeader(t, today, today, 'ko')).toMatch(/^오늘 · 11월 26일/);
     expect(dayHeader(t, '2026-11-27', today, 'ko')).toMatch(/^11월 27일/);
     expect(areaOf(booking({ address: { road_address: '서울특별시 강남구 테헤란로 1' } }))).toBe('서울특별시 강남구');
@@ -536,6 +539,7 @@ describe('settings', () => {
     expect(periodQuery('all', now)).toEqual({});
     expect(auditStamp('2026-11-26T05:05:00Z')).toBe('2026.11.26 14:05');
     expect(auditStamp('nope')).toBe('nope');
+    expect(auditStamp('2026-11-26T05:05:00Z', 'en')).toBe('Nov 26, 2026, 2:05 PM');
     expect(actionLabel(t, 'staff.create')).toBe(t('audActStaffCreate'));
     expect(actionLabel(t, 'x.y')).toBe(t('audOtherAction'));
     expect(actorName(t, { actor_name: '김직원' })).toBe('김직원');

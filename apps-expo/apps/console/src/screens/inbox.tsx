@@ -20,13 +20,12 @@ import {
   type ChatThread,
 } from '@uzipsa/api';
 import {
-  dateLabel,
   formatKoreanPhone,
-  hourLabel,
   quotePayable,
   quoteState,
   timeLabel,
   v1Stage,
+  visitLabel,
   STAGE_KEYS,
 } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
@@ -47,7 +46,7 @@ import {
   space,
 } from '@uzipsa/ui';
 
-import { adminKey, Loaded, MoreButton, str, useAdmin, useAdminPages, useRun, useWide } from '../kit';
+import { adminKey, Loaded, MoreButton, str, useAdmin, useAdminPages, useDetailOpen, useRun, useWide } from '../kit';
 import { PaymentRequestDialog } from './payment-request';
 
 /** Longest chat message the server takes. */
@@ -100,6 +99,7 @@ export default function InboxScreen() {
     setLinkDone(true);
   };
 
+  useDetailOpen(!wide && current !== null);
   const list = <ThreadList pages={pages} selectedId={current?.id} onSelect={setSelected} />;
   if (!wide) {
     return current ? <ThreadView thread={current} onBack={back} key={current.id} /> : list;
@@ -256,10 +256,7 @@ function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBook
         <>
           <InfoRow label={t('inboxSummaryCustomer')} value={customerLine(t, d.customer.name, d.customer.phone)} />
           <InfoRow label={t('inboxSummaryService')} value={service(b.service_code)} />
-          <InfoRow
-            label={t('inboxSummaryVisit')}
-            value={`${dateLabel(b.visit_date, lang)} ${hourLabel(b.start_hour, lang)}`}
-          />
+          <InfoRow label={t('inboxSummaryVisit')} value={visitLabel(b.visit_date, b.start_hour, lang)} />
           <InfoRow
             label={t('inboxSummaryAddress')}
             value={`${str(address.road_address)} ${str(address.detail)}`.trim()}
@@ -267,6 +264,7 @@ function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBook
           <InfoRow label={t('inboxSummaryAmount')} value={amount == null ? '-' : won(amount)} />
           {b.status === 0 ? (
             <PrimaryButton
+              compact
               label={t(b.final_price == null ? 'cSendQuote' : 'cPayRequestAgain')}
               onPress={() => setForm(true)}
             />
@@ -316,7 +314,7 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
     );
   }
   if (m.kind === 'quote') {
-    const visit = `${dateLabel(str(b.visit_date), lang)} ${hourLabel(Number(b.start_hour ?? 0), lang)}`;
+    const visit = visitLabel(str(b.visit_date), Number(b.start_hour ?? 0), lang);
     return (
       <View style={[s.cardWrap, mine ? s.right : s.left]}>
         <PayCard

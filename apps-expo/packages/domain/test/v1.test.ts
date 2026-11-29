@@ -12,6 +12,7 @@ import {
   dDay,
   displayStage,
   hourLabel,
+  visitLabel,
   isActive,
   isVisitHour,
   isYmd,
@@ -74,6 +75,8 @@ describe('dates (Korea time)', () => {
     expect(dateLabel('2026-11-27', 'en')).toBe('Fri, Nov 27');
     expect(hourLabel(14, 'ko')).toBe('오후 2시');
     expect(hourLabel(9, 'en')).toBe('9 AM');
+    expect(visitLabel('2026-11-27', 14, 'ko')).toBe('11월 27일 (금) 오후 2시');
+    expect(visitLabel('2026-11-27', 14, 'en')).toBe('Fri, Nov 27, 2 PM');
     expect(timeLabel('2026-11-26T05:05:00Z', 'ko')).toBe('오후 2:05');
   });
 });

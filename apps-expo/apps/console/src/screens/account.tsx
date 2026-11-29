@@ -46,7 +46,7 @@ export const transferTargets = (staff: Json[], me: unknown) =>
 export default function AccountScreen() {
   const account = useAdmin(['me-account'], myAccount);
   return (
-    <Screen max={640}>
+    <Screen>
       <Loaded query={account}>{(a) => <Account a={a} />}</Loaded>
     </Screen>
   );
@@ -106,6 +106,7 @@ function PasswordCard() {
         autoComplete="new-password"
       />
       <PrimaryButton
+        compact
         label={t('oaPassword')}
         onPress={() => void save()}
         disabled={current === '' || next === ''}
@@ -123,6 +124,7 @@ function ClaimCard() {
     <Card title={t('oaClaimTitle')}>
       <Muted>{t('oaClaimBody')}</Muted>
       <PrimaryButton
+        compact
         label={t('oaClaim')}
         onPress={() => void run(() => claimOwner(api), { done: 'oaClaimDone' })}
         busy={busy}

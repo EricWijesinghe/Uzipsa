@@ -14,7 +14,7 @@ import {
   type Json,
 } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { FilterChips, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
 
@@ -25,6 +25,36 @@ export const NOTIFY_ERRORS: Record<string, MessageKey> = {
   text_too_long: 'ntErrLong',
   invalid_text: 'ntErrChars',
 };
+
+/** Card titles by event kind: the server's label is Korean only. Unknown kinds fall back to it. */
+export const NOTIFY_LABELS: Record<string, MessageKey> = {
+  'booking.created': 'ntKindBookingCreated',
+  'booking.quote_requested': 'ntKindBookingQuoteRequested',
+  'booking.deposit_paid': 'ntKindBookingDepositPaid',
+  'booking.cancelled': 'ntKindBookingCancelled',
+  'booking.arrival': 'ntKindBookingArrival',
+  'booking.completed': 'ntKindBookingCompleted',
+  'booking.reschedule_confirmed': 'ntKindBookingRescheduleConfirmed',
+  'payment.receipt': 'ntKindPaymentReceipt',
+  'job.cancelled': 'ntKindJobCancelled',
+  'job.reschedule_requested': 'ntKindJobRescheduleRequested',
+  'quote.selected': 'ntKindQuoteSelected',
+  'quality.warning': 'ntKindQualityWarning',
+  'subscription.paused': 'ntKindSubscriptionPaused',
+  'subscription.payment_failed': 'ntKindSubscriptionPaymentFailed',
+  'subscription.slot_full': 'ntKindSubscriptionSlotFull',
+  'subscription.slot_full_refunded': 'ntKindSubscriptionSlotFullRefunded',
+  'subscription.price_changed': 'ntKindSubscriptionPriceChanged',
+  'subscription.visit_blocked': 'ntKindSubscriptionVisitBlocked',
+  'subscription.visit_missed': 'ntKindSubscriptionVisitMissed',
+  'subscription.visit_moved': 'ntKindSubscriptionVisitMoved',
+  'subscription.visit_unplaced': 'ntKindSubscriptionVisitUnplaced',
+  'subscription.capacity_full': 'ntKindSubscriptionCapacityFull',
+  'waitlist.offer': 'ntKindWaitlistOffer',
+};
+
+/** Placeholder names stay Korean in the text; English readers get what each one means. */
+const VAR_GLOSS: Record<string, MessageKey> = { 예약번호: 'ntVarBookingNo', 업체명: 'ntVarBrand' };
 
 type Lang = 'ko' | 'en';
 interface Text {
@@ -59,7 +89,7 @@ export default function NotifyScreen() {
 }
 
 function EventCard({ item }: { item: Json }) {
-  const { t } = useT();
+  const { t, lang: uiLang } = useT();
   const api = useApi();
   const { run, busy } = useRun();
   const [lang, setLang] = useState<Lang>('ko');
@@ -88,9 +118,12 @@ function EventCard({ item }: { item: Json }) {
     });
     if (r) setPreview(`${str(r.title)}\n${str(r.body)}`);
   };
-  const vars = ((item.variables ?? []) as string[]).map((v) => `{${v}}`).join(', ');
+  const vars = ((item.variables ?? []) as string[])
+    .map((v) => (uiLang === 'en' && VAR_GLOSS[v] ? `{${v}} (${t(VAR_GLOSS[v])})` : `{${v}}`))
+    .join(', ');
+  const label = NOTIFY_LABELS[kind];
   return (
-    <Card title={str(item.label) || kind}>
+    <Card title={label ? t(label) : str(item.label) || kind}>
       <FilterChips
         inset={0}
         options={[
@@ -103,7 +136,7 @@ function EventCard({ item }: { item: Json }) {
           setPreview(null);
         }}
       />
-      {vars ? <Muted>{t('ntVars', { names: vars })}</Muted> : null}
+      {vars ? <Muted>{t(uiLang === 'en' ? 'ntVarsKeep' : 'ntVars', { names: vars })}</Muted> : null}
       <LabeledField label={t('ntTitleField')} value={text.title} onChangeText={(title) => set({ title })} />
       <LabeledField label={t('ntBodyField')} value={text.body} onChangeText={(body) => set({ body })} multiline />
       {preview ? (
@@ -115,7 +148,8 @@ function EventCard({ item }: { item: Json }) {
         </View>
       ) : null}
       <View style={s.buttons}>
-        <SecondaryButton
+        <PrimaryButton
+          compact
           label={t('ntSave')}
           onPress={() =>
             void run(() => putNotifyTemplate(api, kind, lang, { title: text.title, body: text.body }), {

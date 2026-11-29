@@ -82,12 +82,8 @@ export default function Login() {
         ) : null}
         <PrimaryButton label={t('cLogin')} onPress={() => void submit()} disabled={!ready} busy={busy} />
         <View style={s.links}>
-          <TextButton label={t('cStaffCodeLink')} onPress={() => router.push('/password')} color={light.inkSoft} />
-          <TextButton
-            label={t('cOwnerResetLink')}
-            onPress={() => router.push('/password?mode=owner')}
-            color={light.inkSoft}
-          />
+          <TextButton label={t('cStaffCodeLink')} onPress={() => router.push('/password')} />
+          <TextButton label={t('cOwnerResetLink')} onPress={() => router.push('/password?mode=owner')} />
         </View>
       </View>
     </ScrollView>
@@ -98,5 +94,6 @@ const s = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.gutter },
   card: { width: '100%', maxWidth: 400, gap: space.md },
   art: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.lg },
+  // Left, like the logo and title above; the links in the brand link colour (as in the previous console).
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, marginLeft: -space.sm },
 });

@@ -29,18 +29,18 @@ export const phoneMatches = (typed: string, phone: string) =>
   phoneDigits(typed) !== '' && phoneDigits(typed) === phoneDigits(phone);
 
 /** "자료 사본 · 완료 · 김직원 · 2026.11.26 14:05". */
-export const requestLine = (t: T, r: Json) =>
+export const requestLine = (t: T, r: Json, lang: 'ko' | 'en' = 'ko') =>
   [
     t(r.kind === 'delete' ? 'prqKindDelete' : 'prqKindExport'),
     t(r.status === 'failed' ? 'prqStatusFailed' : 'prqStatusDone'),
     str(r.staff_name),
-    auditStamp(str(r.created_at)),
+    auditStamp(str(r.created_at), lang),
   ]
     .filter(Boolean)
     .join(' · ');
 
 export default function PrivacyScreen() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const api = useApi();
   const { run, busy } = useRun();
   const [phone, setPhone] = useState('');
@@ -51,7 +51,7 @@ export default function PrivacyScreen() {
     if (rows) setFound(rows);
   };
   return (
-    <Screen max={720}>
+    <Screen>
       <Muted>{t('prqIntro')}</Muted>
       <Card>
         <LabeledField
@@ -62,6 +62,7 @@ export default function PrivacyScreen() {
           onSubmitEditing={() => void find()}
         />
         <PrimaryButton
+          compact
           label={t('prqFind')}
           onPress={() => void find()}
           disabled={phoneDigits(phone).length < 9}
@@ -80,7 +81,7 @@ export default function PrivacyScreen() {
             ) : (
               <>
                 {rows.map((r, i) => (
-                  <Txt key={str(r.id) || i}>{requestLine(t, r)}</Txt>
+                  <Txt key={str(r.id) || i}>{requestLine(t, r, lang)}</Txt>
                 ))}
               </>
             )

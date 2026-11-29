@@ -19,12 +19,12 @@ import {
 } from '@uzipsa/api';
 import {
   dateLabel,
-  hourLabel,
   payHoursLeft,
   quotePayable,
   quoteState,
   seoulDate,
   v1Stage,
+  visitLabel,
   type QuoteState,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
@@ -236,7 +236,7 @@ function Message({
       <PayCard
         title={t('quoteConfirmedTitle')}
         amount={won(q.final_price)}
-        visit={`${t('quoteVisit')} ${dateLabel(q.visit_date, lang)} ${hourLabel(q.start_hour, lang)}`}
+        visit={`${t('quoteVisit')} ${visitLabel(q.visit_date, q.start_hour, lang)}`}
         notes={[
           t('quotePayFullLine'),
           ...(q.note ? [q.note] : []),
@@ -257,9 +257,7 @@ function Message({
         <Txt variant="label" color={light.brand}>
           {code ? t('chatRequestTitle', { service: service(code) }) : t('requestCard')}
         </Txt>
-        {date && hour !== null ? (
-          <Txt>{`${t('quoteWishedVisit')} ${dateLabel(date, lang)} ${hourLabel(hour, lang)}`}</Txt>
-        ) : null}
+        {date && hour !== null ? <Txt>{`${t('quoteWishedVisit')} ${visitLabel(date, hour, lang)}`}</Txt> : null}
         {estimate !== null ? <Txt>{`${t('estimate')} ${won(estimate)}`}</Txt> : null}
       </View>
     );

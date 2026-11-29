@@ -1,12 +1,12 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { Component, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, ErrorRetry, Txt, light, space } from '@uzipsa/ui';
 
-import { LegacyConsoleLink, useWide } from '../../src/kit';
+import { DetailOpenContext, LegacyConsoleLink, useWide } from '../../src/kit';
 import { findSection, LANDING } from '../../src/nav';
 import { renderScreen } from '../../src/screens';
 
@@ -19,12 +19,13 @@ export default function SectionPage() {
   const { role } = useSession();
   const { t } = useT();
   const wide = useWide();
+  const [detailOpen, setDetailOpen] = useState(false);
   const section = findSection(slug, role);
   if (!section) return <Redirect href={`/${LANDING}`} />;
   const screen = renderScreen(section.slug);
   return (
     <View style={s.page}>
-      {wide || section.hint ? (
+      {wide || (section.hint && !detailOpen) ? (
         <View style={[s.header, wide ? null : s.headerNarrow]}>
           {wide ? (
             <Txt variant="title" accessibilityRole="header">
@@ -32,7 +33,7 @@ export default function SectionPage() {
             </Txt>
           ) : null}
           {section.hint ? (
-            <Txt variant="small" color={light.inkMuted} numberOfLines={wide ? undefined : 2}>
+            <Txt variant="small" color={light.inkMuted} numberOfLines={wide ? undefined : 1}>
               {t(section.hint)}
             </Txt>
           ) : null}
@@ -40,12 +41,14 @@ export default function SectionPage() {
       ) : null}
       {screen ? (
         <SectionBoundary key={section.slug}>
-          <View style={s.screen}>{screen}</View>
+          <DetailOpenContext.Provider value={setDetailOpen}>
+            <View style={s.screen}>{screen}</View>
+          </DetailOpenContext.Provider>
         </SectionBoundary>
       ) : (
         // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정): the
         // previous console still has them.
-        <EmptyState art message={t('sectionSoon')} action={<LegacyConsoleLink />} />
+        <EmptyState art message={t('sectionSoon')} action={<LegacyConsoleLink centered />} />
       )}
     </View>
   );
