@@ -132,6 +132,7 @@ function CustomerRow({ c, onDeleted }: { c: Json; onDeleted: () => void }) {
         title={t('prqDelete')}
         body={t('prqDeleteAsk')}
         confirmLabel={t('prqDelete')}
+        danger
         cancelLabel={t('cancel')}
         busy={busy}
         onCancel={() => setAsking(false)}

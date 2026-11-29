@@ -170,12 +170,14 @@ function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<
         onSubmitEditing={() => set({ q, day: null })}
       />
       <FilterChips
+        inset={0}
         options={[{ key: '', label: t('cAllServices') }, ...codes.map((c) => ({ key: c, label: service(c) }))]}
         value={filters.service ?? ''}
         onChange={(c) => set({ service: c || null })}
       />
       <ToggleRow label={t('cSchedPast')} value={filters.past} onChange={(past) => set({ past })} />
       <FilterChips
+        inset={0}
         options={[
           { key: 'all' as StageFilter, label: t('cAllStatus') },
           ...STAGES.map((st) => ({ key: st as StageFilter, label: t(STAGE_KEYS[st]) })),
@@ -269,7 +271,7 @@ function PaidCalendar({
   picked: string | null;
   onPick: (day: string) => void;
 }) {
-  const { t, lang } = useT();
+  const { t, lang, monthTitle } = useT();
   const [month, setMonth] = useState({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) });
   const counts = useAdmin(['paid-calendar', month.year, month.month], (api) => paidMonth(api, month.year, month.month));
   return (
@@ -282,7 +284,7 @@ function PaidCalendar({
         counts={counts.data ?? {}}
         lang={lang}
         labels={{
-          title: t('calMonth', { year: month.year, month: month.month }),
+          title: monthTitle(month.year, month.month),
           prev: t('calPrevMonth'),
           next: t('calNextMonth'),
           count: (date, n) => t('calCount', { date: dateLabel(date, lang), count: n }),

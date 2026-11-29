@@ -7,8 +7,9 @@ import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 
+import { BrandMark, setConsoleLang } from '../../src/brand';
 import { openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
-import { groupsFor, type ConsoleSection } from '../../src/nav';
+import { findSection, groupsFor, type ConsoleSection } from '../../src/nav';
 
 const RAIL = 248;
 
@@ -18,6 +19,9 @@ export default function ConsoleLayout() {
   const { width } = useWindowDimensions();
   const [drawer, setDrawer] = useState(false);
   const { t } = useT();
+  const { role } = useSession();
+  const { section } = useGlobalSearchParams<{ section?: string }>();
+  const current = findSection(section, role);
   if (!signedIn) return <Redirect href="/login" />;
   const wide = width >= WIDE;
   return (
@@ -34,6 +38,11 @@ export default function ConsoleLayout() {
             >
               <MaterialIcons name="menu" size={24} color={light.ink} />
             </Pressable>
+            {current ? (
+              <Txt variant="titleSmall" weight="700" accessibilityRole="header" numberOfLines={1} style={s.topTitle}>
+                {t(current.label)}
+              </Txt>
+            ) : null}
           </View>
         ) : null}
         <Slot />
@@ -56,7 +65,7 @@ export default function ConsoleLayout() {
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { t, brand } = useT();
+  const { t, brand, lang } = useT();
   const api = useApi();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
@@ -70,11 +79,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <View style={s.rail}>
       <View style={s.brandRow}>
-        <Icon id="brand_confirm_check" size={28} />
-        <Txt variant="titleSmall" weight="700">
-          {t('consoleName', { brand })}
-        </Txt>
+        <BrandMark size={32} />
+        <View style={s.brandText}>
+          {/* The brand is a name: a browser translator must not turn 우집사 into "Butler". */}
+          <Txt variant="titleSmall" weight="700" numberOfLines={1} {...{ translate: 'no' }}>
+            {brand}
+          </Txt>
+          <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
+            {t('cTitle')}
+          </Txt>
+        </View>
       </View>
+      <Hairline />
       <ScrollView contentContainerStyle={s.railBody}>
         {groups.map((g) => {
           const open = !g.collapsible || moreOpen;
@@ -113,6 +129,16 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </ScrollView>
       <Hairline />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('moreLanguage')}
+        onPress={() => setConsoleLang(lang === 'ko' ? 'en' : 'ko')}
+        style={s.footerRow}
+      >
+        <MaterialIcons name="translate" size={20} color={light.inkSoft} />
+        {/* Each language named in itself, so either reader finds the way back. */}
+        <Txt color={light.inkSoft}>{lang === 'ko' ? 'English' : '한국어'}</Txt>
+      </Pressable>
       <Pressable accessibilityRole="link" onPress={openLegacyConsole} style={s.footerRow}>
         <MaterialIcons name="open-in-new" size={20} color={light.inkSoft} />
         <Txt color={light.inkSoft}>{t('legacyConsole')}</Txt>
@@ -137,15 +163,20 @@ function NavRow({
   badge: number;
 }) {
   const { t } = useT();
+  const [hovered, setHovered] = useState(false);
+  // Link asChild hands its child one flattened style object: a style function would be dropped, so hover is state.
+  const style = StyleSheet.flatten([s.navRow, selected ? s.navOn : hovered ? s.navHover : null]);
   return (
     <Link href={`/${section.slug}`} asChild onPress={onNavigate}>
       <Pressable
         accessibilityRole="link"
         accessibilityState={{ selected }}
-        style={({ hovered }) => [s.navRow, selected ? s.navOn : hovered ? s.navHover : null]}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={style}
       >
-        <Icon id={section.icon} size={24} />
-        <Txt weight={selected ? '700' : '400'} style={s.navLabel}>
+        <Icon id={section.icon} size={22} />
+        <Txt weight={selected ? '700' : '400'} color={selected ? light.brand : light.ink} style={s.navLabel}>
           {t(section.label)}
         </Txt>
         {badge > 0 ? (
@@ -170,7 +201,8 @@ const s = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: light.line,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, minHeight: 72 },
+  brandText: { flex: 1, minWidth: 0 },
   railBody: { paddingHorizontal: space.sm, paddingBottom: space.lg },
   group: { marginTop: space.md },
   groupHead: {
@@ -184,14 +216,16 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    minHeight: MIN_TOUCH + 4,
+    minHeight: MIN_TOUCH,
     paddingHorizontal: space.md,
-    borderRadius: radii.input,
+    marginVertical: 1,
+    borderRadius: radii.chip,
   },
   navOn: { backgroundColor: light.primaryTint },
   navHover: { backgroundColor: light.surfaceHigh },
   navLabel: { flex: 1 },
   badge: {
+    alignSelf: 'center',
     minWidth: 22,
     height: 22,
     borderRadius: 11,
@@ -200,7 +234,14 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: light.badge,
   },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, minHeight: MIN_TOUCH },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
+    minHeight: MIN_TOUCH,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -210,6 +251,7 @@ const s = StyleSheet.create({
     borderBottomColor: light.line,
   },
   iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { flex: 1, marginLeft: space.xs },
   scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(23,35,44,0.4)' },
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0 },
 });

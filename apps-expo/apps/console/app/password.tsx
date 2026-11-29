@@ -7,6 +7,7 @@ import { phoneDigits } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
+import { BrandMark } from '../src/brand';
 import { LabeledField } from '../src/kit';
 import { PASSWORD_MIN } from '../src/screens/account';
 
@@ -46,6 +47,7 @@ export default function PasswordWithCode() {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.card}>
+        <BrandMark size={48} />
         <Txt variant="headline" accessibilityRole="header">
           {t(owner ? 'cOwnerResetTitle' : 'cStaffCodeLink')}
         </Txt>

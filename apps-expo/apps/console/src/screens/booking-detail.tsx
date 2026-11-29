@@ -162,6 +162,7 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
         }
         confirmDisabled={ask === 'cancel' && !!refundCheck.error}
         confirmLabel={t(ask === 'complete' ? 'cMarkDone' : 'cCancelRefund')}
+        danger={ask !== 'complete'}
         cancelLabel={t('cancel')}
         busy={busy}
         onCancel={() => setAsk(null)}

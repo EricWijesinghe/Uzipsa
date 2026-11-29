@@ -88,6 +88,7 @@ function CouponIssue() {
           keyboardType="number-pad"
         />
         <FilterChips
+          inset={0}
           options={[
             { key: '', label: t('couponAnyService') },
             ...(services.data ?? []).map((sv) => ({ key: sv.code, label: service(sv.code) })),

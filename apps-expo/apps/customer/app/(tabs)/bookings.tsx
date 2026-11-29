@@ -34,7 +34,7 @@ export default function Bookings() {
  * list with the V1 status names. Picking a day narrows the list to it.
  */
 function MemberBookings() {
-  const { t, lang, service } = useT();
+  const { t, lang, service, monthTitle } = useT();
   const router = useRouter();
   const bookings = useBookings();
   const today = seoulDate();
@@ -55,7 +55,7 @@ function MemberBookings() {
         counts={paidDays(all)}
         lang={lang}
         labels={{
-          title: t('calMonth', { year: month.year, month: month.month }),
+          title: monthTitle(month.year, month.month),
           prev: t('calPrevMonth'),
           next: t('calNextMonth'),
           count: (date, count) => t('calCount', { date, count }),

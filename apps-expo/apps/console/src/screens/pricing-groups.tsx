@@ -123,6 +123,7 @@ export function GroupsTab() {
           <Card>
             {rows.map((g) => (
               <ListRow
+                inset={0}
                 key={g.code}
                 title={g.title?.ko ?? g.code}
                 subtitle={`${t('cgGroupRowInfo', { chooser: t(CHOOSER_LABEL[g.chooser] ?? 'cgChooserList'), count: g.services.length })}${g.active === false ? ` · ${t('cgGroupHidden')}` : ''}`}
@@ -160,6 +161,7 @@ function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => v
   const all = (services.data ?? []).map((sv) => sv.code);
   const memberChips = (value: string | null, onPick: (c: string) => void) => (
     <FilterChips
+      inset={0}
       options={d.members.map((c) => ({ key: c, label: service(c) }))}
       value={value ?? ''}
       onChange={onPick}
@@ -199,6 +201,7 @@ function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => v
           {t('cgGroupChooser')}
         </Txt>
         <FilterChips
+          inset={0}
           options={CHOOSERS.map((c) => ({ key: c, label: t(CHOOSER_LABEL[c] as MessageKey) }))}
           value={d.chooser}
           onChange={(chooser) => set({ chooser })}

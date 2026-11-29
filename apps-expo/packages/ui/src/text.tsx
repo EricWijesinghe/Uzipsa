@@ -9,6 +9,16 @@ const webKeepAll = { wordBreak: 'keep-all' } as unknown as TextStyle;
 
 export type Variant = keyof typeof type;
 
+let fontFamily: TextStyle | null = null;
+/**
+ * The app's text face (one CSS family whose weights pick the face), for Txt and Field. Unset keeps the platform font:
+ * the customer app ships none yet. Call once before the first render.
+ */
+export function setTextFont(family: string | null) {
+  fontFamily = family ? { fontFamily: family } : null;
+}
+export const textFont = () => fontFamily;
+
 export interface TxtProps extends TextProps {
   variant?: Variant;
   color?: string;
@@ -23,7 +33,14 @@ export function Txt({ variant = 'body', color = light.ink, weight, style, childr
   return (
     <Text
       maxFontSizeMultiplier={2}
-      style={[type[variant], { color }, weight ? { fontWeight: weight } : null, web ? webKeepAll : null, style]}
+      style={[
+        type[variant],
+        fontFamily,
+        { color },
+        weight ? { fontWeight: weight } : null,
+        web ? webKeepAll : null,
+        style,
+      ]}
       {...rest}
     >
       {web ? text : keepAll(text)}

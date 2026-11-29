@@ -74,6 +74,7 @@ export default function AuditScreen() {
     <Screen>
       <Muted>{t('audIntro')}</Muted>
       <FilterChips
+        inset={0}
         options={(['today', 'week', 'month', 'all'] as AuditPeriod[]).map((p) => ({
           key: p,
           label: t(
@@ -84,6 +85,7 @@ export default function AuditScreen() {
         onChange={setPeriod}
       />
       <FilterChips
+        inset={0}
         options={[
           { key: '', label: `${t('audFilterWho')}: ${t('audWhoAll')}` },
           ...Object.entries(ROLES).map(([k, v]) => ({ key: k, label: `${t('audFilterWho')}: ${t(v)}` })),
@@ -92,6 +94,7 @@ export default function AuditScreen() {
         onChange={setRole}
       />
       <FilterChips
+        inset={0}
         options={[
           { key: '', label: `${t('audFilterWhat')}: ${t('audWhatAll')}` },
           ...Object.entries(CATEGORIES).map(([k, v]) => ({ key: k, label: `${t('audFilterWhat')}: ${t(v)}` })),

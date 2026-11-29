@@ -130,6 +130,7 @@ export function ContentList({ only }: { only?: string }) {
     <Screen>
       {only ? null : (
         <FilterChips
+          inset={0}
           options={[
             { key: 'all', label: t('audWhatAll') },
             ...CONTENT_KINDS.map((k) => ({ key: k, label: t(KIND_LABEL[k] as MessageKey) })),
@@ -149,6 +150,7 @@ export function ContentList({ only }: { only?: string }) {
             <Card>
               {shown.map((i) => (
                 <ListRow
+                  inset={0}
                   key={i.id}
                   title={localized(i.title, lang)}
                   subtitle={t(KIND_LABEL[i.kind] ?? 'cKind_notice')}
@@ -188,6 +190,7 @@ function DeleteDialog({ item, onClose }: { item: ContentItem; onClose: () => voi
       title={t('delete')}
       body={localized(item.title, lang)}
       confirmLabel={t('delete')}
+      danger
       cancelLabel={t('cancel')}
       busy={busy}
       onCancel={onClose}
@@ -244,6 +247,7 @@ function ContentForm({
       <DialogScroll>
         {pickKind ? (
           <FilterChips
+            inset={0}
             options={CONTENT_KINDS.map((k) => ({ key: k, label: t(KIND_LABEL[k] as MessageKey) }))}
             value={d.kind}
             onChange={(k) => set({ kind: k })}

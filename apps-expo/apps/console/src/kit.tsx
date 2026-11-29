@@ -16,7 +16,7 @@ import {
 
 import { queryKeys, useApi, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
 
 import { useStepUp } from './stepup';
 
@@ -144,6 +144,7 @@ export function ToggleRow({
   onChange: (on: boolean) => void;
   disabled?: boolean;
 }) {
+  const { fill } = useFill();
   return (
     <View style={s.toggle}>
       <View style={s.grow}>
@@ -159,7 +160,9 @@ export function ToggleRow({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: light.fill, false: light.line }}
+        trackColor={{ true: fill, false: light.line }}
+        thumbColor={light.surface}
+        {...{ activeThumbColor: light.surface }}
       />
     </View>
   );
@@ -172,7 +175,7 @@ export function Card({ title, children, right }: { title?: string; children: Rea
       {title || right ? (
         <View style={s.cardHead}>
           {title ? (
-            <Txt variant="titleSmall" weight="700" accessibilityRole="header" style={s.grow}>
+            <Txt variant="titleSmall" weight="700" accessibilityRole="header" style={s.cardTitle}>
               {title}
             </Txt>
           ) : null}
@@ -202,7 +205,7 @@ export function LegacyConsoleLink() {
   );
 }
 
-/** Scrolling page body, centred, at most `max` wide. */
+/** Scrolling page body under the page title's left edge, at most `max` wide. */
 export function Screen({ children, max = 920 }: { children: ReactNode; max?: number }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -248,7 +251,7 @@ export const str = (v: unknown) => (v === null || v === undefined ? '' : String(
 export const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   more: { alignItems: 'center', padding: space.lg },
-  legacy: { alignItems: 'center', gap: space.sm, padding: space.lg },
+  legacy: { alignItems: 'flex-start', gap: space.sm, paddingVertical: space.sm },
   field: { gap: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   grow: { flex: 1 },
@@ -261,7 +264,9 @@ export const s = StyleSheet.create({
     backgroundColor: light.surface,
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  page: { padding: space.xl, alignItems: 'center' },
+  // minWidth 0: a long title wraps instead of pushing the pill or actions past the card edge.
+  cardTitle: { flex: 1, minWidth: 0 },
+  page: { padding: space.xl },
   pageInner: { width: '100%', gap: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   dialogScroll: { maxHeight: 520 },

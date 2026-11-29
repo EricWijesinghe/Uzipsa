@@ -20,7 +20,7 @@ import {
   useToast,
 } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun, useWide } from '../kit';
 
 type Channel = 'sms' | 'copy';
 
@@ -94,39 +94,53 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const { run, busy } = useRun();
   const [confirmOff, setConfirmOff] = useState(false);
   const active = m.active === true;
+  const wide = useWide();
   const toggle = async (on: boolean) => {
     const ok = await run(() => setStaffActive(api, str(m.id), on), { done: 'cDone' });
     if (ok !== undefined) setConfirmOff(false);
   };
+  const pill =
+    m.is_owner === true ? (
+      <StatusPill tone="requested" label={t('oaOwnerBadge')} />
+    ) : !active && m.invited !== true ? (
+      <StatusPill tone="cancelled" label={t('cStaffInactive')} />
+    ) : null;
+  const actions = (
+    <View style={s.actions}>
+      {active ? <TextButton label={t('cStaffReset')} onPress={onReset} /> : null}
+      {m.invited === true ? (
+        <TextButton label={t('cStaffInviteResend')} onPress={onReset} />
+      ) : m.is_owner !== true ? (
+        <TextButton
+          label={t(active ? 'cDeactivate' : 'cActivate')}
+          onPress={() => (active ? setConfirmOff(true) : void toggle(true))}
+          disabled={busy}
+        />
+      ) : null}
+    </View>
+  );
   return (
     <Card
-      title={`${str(m.name)} · ${str(m.email)}`}
+      title={str(m.name) || str(m.email)}
       right={
-        m.is_owner === true ? (
-          <StatusPill tone="requested" label={t('oaOwnerBadge')} />
-        ) : !active && m.invited !== true ? (
-          <StatusPill tone="cancelled" label={t('cDeactivate')} />
-        ) : null
+        wide ? (
+          <View style={s.actions}>
+            {pill}
+            {actions}
+          </View>
+        ) : (
+          pill
+        )
       }
     >
-      <Muted>{staffLine(t, m)}</Muted>
-      <View style={s.actions}>
-        {active ? <TextButton label={t('cStaffReset')} onPress={onReset} /> : null}
-        {m.invited === true ? (
-          <TextButton label={t('cStaffInviteResend')} onPress={onReset} />
-        ) : m.is_owner !== true ? (
-          <TextButton
-            label={t(active ? 'cDeactivate' : 'cActivate')}
-            onPress={() => (active ? setConfirmOff(true) : void toggle(true))}
-            disabled={busy}
-          />
-        ) : null}
-      </View>
+      <Muted>{[str(m.email), staffLine(t, m)].filter(Boolean).join(' · ')}</Muted>
+      {wide ? null : actions}
       <ConfirmDialog
         visible={confirmOff}
         title={t('cDeactivate')}
         body={str(m.name)}
         confirmLabel={t('cDeactivate')}
+        danger
         cancelLabel={t('cancel')}
         busy={busy}
         onCancel={() => setConfirmOff(false)}
@@ -140,6 +154,7 @@ function ChannelChips({ value, onChange }: { value: Channel; onChange: (c: Chann
   const { t } = useT();
   return (
     <FilterChips
+      inset={0}
       options={[
         { key: 'sms' as Channel, label: t('cStaffChannelSms') },
         { key: 'copy' as Channel, label: t('cStaffChannelCopy') },
@@ -201,6 +216,7 @@ function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
         keyboardType="phone-pad"
       />
       <FilterChips
+        inset={0}
         options={[
           { key: 'consultant' as const, label: t('cRoleConsultant') },
           { key: 'admin' as const, label: t('cRoleAdmin') },
@@ -254,5 +270,5 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
 
 const s = StyleSheet.create({
   end: { alignSelf: 'flex-end' },
-  actions: { flexDirection: 'row', gap: space.md, flexWrap: 'wrap' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
 });

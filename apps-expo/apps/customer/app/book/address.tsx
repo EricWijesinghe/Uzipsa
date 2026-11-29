@@ -36,7 +36,7 @@ export default function AddressPick() {
           <ListRow
             key={a.id}
             leading={<Icon id="ui_pin" size={28} />}
-            title={[a.label, a.size_pyeong ? `${a.size_pyeong}평` : null].filter(Boolean).join(' · ')}
+            title={[a.label, a.size_pyeong ? t('pyeong', { n: a.size_pyeong }) : null].filter(Boolean).join(' · ')}
             subtitle={fits ? `${a.road_address} ${a.detail}` : t('dfConsultNote')}
             selected={draft?.addressId === a.id}
             onPress={() =>

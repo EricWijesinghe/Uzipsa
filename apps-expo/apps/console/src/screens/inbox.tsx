@@ -114,7 +114,7 @@ export default function InboxScreen() {
 
 function SelectHint() {
   const { t } = useT();
-  return <EmptyState message={t('cSelectThread')} />;
+  return <EmptyState art message={t('cSelectThread')} />;
 }
 
 function ThreadList({
@@ -131,7 +131,7 @@ function ThreadList({
     <Loaded query={pages}>
       {() =>
         pages.rows.length === 0 ? (
-          <EmptyState message={t('emptyList')} />
+          <EmptyState art message={t('emptyList')} />
         ) : (
           <ScrollView>
             {pages.rows.map((th) => (
@@ -148,7 +148,8 @@ function ThreadList({
 function ThreadRow({ thread, selected, onPress }: { thread: ChatThread; selected: boolean; onPress: () => void }) {
   const labels = useT();
   const { t, service, lang } = labels;
-  const unread = thread.unread_staff ?? 0;
+  // The open thread is being read: its badge goes now, not after the next list refetch.
+  const unread = selected ? 0 : (thread.unread_staff ?? 0);
   const title = thread.topic === 'other' ? t('topicOther') : service(thread.topic);
   return (
     <Pressable
@@ -186,7 +187,7 @@ function ThreadRow({ thread, selected, onPress }: { thread: ChatThread; selected
 }
 
 function ThreadView({ thread, onBack }: { thread: ChatThread; onBack?: () => void }) {
-  const { t } = useT();
+  const { t, service } = useT();
   const api = useApi();
   const messages = useAdmin(['thread', thread.id], (a) => adminMessages(a, thread.id));
   const booking = useQuery({
@@ -205,6 +206,14 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack?: () => voi
       {onBack ? (
         <View style={s.backRow}>
           <TextButton label={`‹ ${t('back')}`} onPress={onBack} />
+          <View style={s.grow}>
+            <Txt weight="700" numberOfLines={1}>
+              {thread.topic === 'other' ? t('topicOther') : service(thread.topic)}
+            </Txt>
+            <Txt variant="small" color={light.inkSoft} numberOfLines={1}>
+              {customerLine(t, thread.customer_name, thread.customer_phone)}
+            </Txt>
+          </View>
         </View>
       ) : null}
       {thread.booking_id ? <BookingSummary query={booking} /> : null}
@@ -378,6 +387,8 @@ function Composer({ threadId }: { threadId: string }) {
         accessibilityLabel={t('chatHint')}
         maxLength={CHAT_MAX}
         multiline
+        // One line tall (the placeholder sits in the middle); longer text scrolls inside the box.
+        numberOfLines={1}
         style={s.input}
       />
       <View style={s.sendButton}>
@@ -412,7 +423,16 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: light.badge,
   },
-  backRow: { paddingHorizontal: space.md, paddingTop: space.sm },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: light.line,
+    backgroundColor: light.surface,
+  },
   summary: {
     margin: space.md,
     padding: space.lg,
@@ -423,7 +443,8 @@ const s = StyleSheet.create({
     backgroundColor: light.surface,
   },
   summaryHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH },
-  messages: { padding: space.md, gap: space.sm },
+  // flexGrow + flex-end: a short thread sits at the bottom by the composer, as in a messenger.
+  messages: { flexGrow: 1, justifyContent: 'flex-end', padding: space.md, gap: space.sm },
   system: { alignSelf: 'center', textAlign: 'center', paddingVertical: space.xs },
   bubble: {
     maxWidth: '80%',
@@ -447,6 +468,6 @@ const s = StyleSheet.create({
     borderTopColor: light.line,
     backgroundColor: light.surface,
   },
-  input: { flex: 1, maxHeight: 140 },
+  input: { flex: 1, minHeight: 48, maxHeight: 140, paddingVertical: 13 },
   sendButton: { width: 110 },
 });
