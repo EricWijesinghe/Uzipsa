@@ -73,7 +73,6 @@ class DartShipped(unittest.TestCase):
     DEPS = {"packages": [
         {"name": "customer", "source": "root", "version": "1.0.0", "dependencies": ["flutter", "ui", "lints"],
          "devDependencies": ["lints"]},
-        {"name": "partner", "source": "root", "version": "1.0.0", "dependencies": ["flutter"], "devDependencies": []},
         {"name": "console", "source": "root", "version": "1.0.0", "dependencies": [], "devDependencies": []},
         {"name": "ui", "source": "root", "version": "0.1.0", "dependencies": ["http", "mockito"],
          "devDependencies": ["mockito"]},

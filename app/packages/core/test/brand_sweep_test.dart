@@ -26,7 +26,6 @@ void main() {
       ('lib', 'packages/core/lib'),
       ('../ui/lib', 'packages/ui/lib'),
       ('../../apps/customer/lib', 'apps/customer/lib'),
-      ('../../apps/partner/lib', 'apps/partner/lib'),
     ]) {
       for (final f in Directory(dir).listSync(recursive: true)) {
         final path = f.path.replaceAll(r'\', '/');

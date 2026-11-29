@@ -3,9 +3,7 @@
 | 파일 / File | 용도 / Use |
 |---|---|
 | `customer-release.aab` | 고객 앱 번들, 플레이 콘솔 업로드용 / Customer app bundle for Play Console |
-| `partner-release.aab` | 파트너 앱 번들 / Partner app bundle |
 | `customer-universal.apk` | 고객 범용 APK (직접 설치 테스트용, 플레이에는 올리지 않아요) / Universal APK, direct install and testing only |
-| `partner-universal.apk` | 파트너 범용 APK / Partner universal APK |
 | `signing/` | 업로드 키 (비공개) / Upload key (private) |
 | `listing-*.md` | 스토어 설명 문안 (ko, en, ja, vi, zh) / Store listing copy |
 | `data-safety.md` | 데이터 보안 답안 / Data safety answers |

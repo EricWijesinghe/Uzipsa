@@ -8,7 +8,7 @@ All of this is optional. Without it, customers sign in with their phone number a
 > **Before you start**
 > - A developer account with each company you want: Kakao Developers, Naver Developers, Google Cloud (the same project as Firebase), Apple Developer
 > - A way to reach the person who builds the apps. Some values must go into the app builds too.
-> - The bundle IDs of the customer and partner apps: `kr.co.dahae.customer`, `kr.co.dahae.partner`
+> - The bundle ID of the customer app: `kr.co.dahae.customer` (the partner app is retired in Uzipsa)
 
 ## 15.0 Know this first: server card and app build go together
 
@@ -17,7 +17,7 @@ A sign-in button shows and works only when values are in **two places**.
 | Where | Who | What |
 |---|---|---|
 | The sign-in cards in the console's **[Setup]** | You | Values the server uses to check a sign-in |
-| The customer and partner app builds | Your developer | Values the app uses to open the sign-in window |
+| The customer app build | Your developer | Values the app uses to open the sign-in window |
 
 - If an app build lacks the values, that button does not appear on the app's sign-in screen at all.
 - The web pages and the Windows app have no social sign-in buttons.
@@ -87,15 +87,14 @@ You should now see: **Saved · confirm by signing in from the app**.
 2. Go to APIs & Services → Credentials.
 3. Create these **OAuth client IDs**:
    - **Web**: one, shared by both apps.
-   - **iOS**: one for the customer app (bundle ID `kr.co.dahae.customer`) and **one more for the partner app** (bundle ID `kr.co.dahae.partner`). An iOS client belongs to one bundle ID only, so the partner app cannot use the customer app's.
-   - **Android**: one per app (package names `kr.co.dahae.customer` and `kr.co.dahae.partner`, with the signing certificate SHA-1 your developer gives you).
+   - **iOS**: one for the customer app (bundle ID `kr.co.dahae.customer`).
+   - **Android**: one (package name `kr.co.dahae.customer`, with the signing certificate SHA-1 your developer gives you).
 4. Copy every client ID (they end in `.apps.googleusercontent.com`) into a notepad, with a note of which is which.
-5. Send these three to the developer who builds the apps:
+5. Send these two to the developer who builds the app:
    - the **Web** client ID (store secret `GOOGLE_SERVER_CLIENT_ID`)
    - the customer app's **iOS** client ID (`GOOGLE_IOS_CLIENT_ID`)
-   - the partner app's **iOS** client ID (`PARTNER_GOOGLE_IOS_CLIENT_ID`)
 
-> **Note** The Android client IDs are not typed into any build, but Google needs them so sign-in works for each Android package. App Review signs in to the partner app with Google (chapter 25), so the partner iOS client ID must not be missing. A partner build without Google sign-in shows a warning in the build log. Confirm the list with your developer.
+> **Note** The Android client ID is not typed into any build, but Google needs it so sign-in works for the Android package. Confirm the list with your developer.
 
 ### In the console
 
@@ -116,14 +115,13 @@ You should now see: **Saved · confirm by signing in from the app**.
 
 1. Sign in at developer.apple.com.
 2. In **Identifiers**, open the customer app's App ID and enable **Sign in with Apple**.
-3. Do the same for the partner app's App ID.
-4. (Recommended) On the **Keys** page, create a Sign in with Apple key, note its **Key ID** (10 characters) and download the **.p8 file**. You can download it only once.
-5. Note your **Team ID** (10 characters) from the account page.
+3. (Recommended) On the **Keys** page, create a Sign in with Apple key, note its **Key ID** (10 characters) and download the **.p8 file**. You can download it only once.
+4. Note your **Team ID** (10 characters) from the account page.
 
 ### In the console
 
 1. Open **[Setup]** → **Apple login**.
-2. In **Bundle IDs**, enter both bundle IDs separated by a comma: `kr.co.dahae.customer, kr.co.dahae.partner`
+2. In **Bundle IDs**, enter the customer app's bundle ID: `kr.co.dahae.customer`
 3. (Recommended) Enter the Team ID in **Team ID (10 characters) (Optional)**.
 4. (Recommended) Enter the Key ID in **Sign in with Apple Key ID (Keys page) (Optional)**.
 5. (Recommended) Open the .p8 file in a text editor, **copy all of it** and paste it into **Key file (.p8 contents, needed to revoke Apple sign-in on deletion) (Optional)**. That is everything from the `-----BEGIN PRIVATE KEY-----` line to the `-----END PRIVATE KEY-----` line.
@@ -166,7 +164,6 @@ You should now see: **Saved**, and the line at the top changes to **Using the va
 2. Check the sign-in screen shows Kakao, Naver, Google (and Apple on iPhone).
 3. Tap each button and sign in with a real account.
 4. Check you land back on the app's home screen.
-5. Do the same in the partner app.
 
 You should now see: each button signs you in and returns you to the app.
 
@@ -174,8 +171,7 @@ You should now see: each button signs you in and returns you to the app.
 
 | You see | Do this |
 |---|---|
-| No social buttons in the app | The app build lacks the values. Ask your developer to rebuild with the Kakao native app key, Naver Client ID, the Google Web client ID and both Google iOS client IDs (customer and partner). Web pages never show these buttons. |
-| The partner app on iPhone has no Google button, or Google sign-in fails only there | The partner build has no iOS client ID of its own, or was given the customer app's. Ask your developer to save the partner app's iOS client ID as `PARTNER_GOOGLE_IOS_CLIENT_ID` and rebuild (15.3). |
+| No social buttons in the app | The app build lacks the values. Ask your developer to rebuild with the Kakao native app key, Naver Client ID, the Google Web client ID and the customer app's Google iOS client ID. Web pages never show these buttons. |
 | Naver sign-in doesn't return to the app | On **App links**, click **[Check]** and confirm both lines say **on**. If off, get the fingerprint and Team ID from your developer again. |
 | **Fill in every required field.** | Google and Apple need at least one ID. Apple needs Team ID, Key ID and .p8 all together or none. Naver needs both Client ID and Client Secret. |
 | **Please check the highlighted value** | Apple Team ID and Key ID are 10 letters or digits. Paste the .p8 including the BEGIN and END lines. |

@@ -7,7 +7,7 @@
 
 우리집사는 청소 업체 한 곳이 자기 서버 한 대에 설치해 운영하는 예약·결제·파트너 배정 시스템입니다.
 
-- **구성**: 고객 앱(모바일·웹 PWA), 파트너(청소 기사) 앱, 사장님 콘솔(관리자 웹·Android), Rust API, PostgreSQL 17, Caddy 웹 서버 한 개로 이루어진 Docker Compose 스택입니다. 설치와 업데이트는 `dahae` 명령(설치 스크립트)으로 합니다.
+- **구성**: 고객 앱(모바일·웹 PWA), 사장님 콘솔(관리자 웹·Android), Rust API, PostgreSQL 17, Caddy 웹 서버 한 개로 이루어진 Docker Compose 스택입니다. 설치와 업데이트는 `dahae` 명령(설치 스크립트)으로 합니다.
 - **돈의 흐름**: 결제는 토스페이먼츠(직접 연동) 하나가 처리합니다. 사장님이 켠 결제수단이 모두 토스페이먼츠로 갑니다. 결제와 저장 카드는 시작한 결제사에 고정되어 확인·환불·대사가 그 결제사로 갑니다. 서버는 결제 결과를 항상 결제사에 직접 다시 확인하고, 앱이나 웹훅 본문은 금액 근거로 쓰지 않습니다. 기사 정산은 주 1회(수요일) 지급 날짜로 계산하며, 지급대행(Toss)은 아직 샌드박스 검증 전입니다.
 - **비밀 키**: Toss·문자 발송 키는 콘솔에서 붙여 넣고, 암호화(AES-256-GCM)해 DB에 저장한 뒤 카드처럼 잠급니다. 토스페이먼츠 결제 카드, 토스 지급대행 카드를 처음 저장할 때와 잠금 해제할 때 사장님의 비밀번호 재인증(`X-Step-Up`)을 요구하고, 저장과 해제 모두 사장님 휴대폰으로 문자 알림을 보내며(best effort), 감사 기록됩니다. 이 판에는 인증 앱 코드가 없어요.
 - **백업**: 매일 03:30 DB와 사진을 덤프해 같은 키에서 파생한 키로 봉인(MKB1)합니다. 봉인이 끝나면 평문은 지웁니다. 외부 S3 호환 저장소 업로드는 선택 사항입니다.
@@ -37,7 +37,7 @@
 flowchart LR
   subgraph Users
     CUS["Customer app<br/>Flutter mobile and PWA /app/"]
-    PAR["Partner app<br/>Flutter, cleaners"]
+    PAR["Partner app<br/>retired in Uzipsa; API dormant"]
     OWN["Owner console<br/>Flutter web /admin/, Android APK"]
     VIS["Visitors<br/>website /"]
   end
@@ -469,14 +469,13 @@ Migrations: [`backend/migrations`](../backend/migrations), 105 files on this bra
 
 ### 5.2 App packages (`app/`)
 
-Dart workspace: [`app/pubspec.yaml`](../app/pubspec.yaml) lists `packages/ui`, `packages/core`, `apps/customer`, `apps/partner`, `apps/console`, `packages/test_support`.
+Dart workspace: [`app/pubspec.yaml`](../app/pubspec.yaml) lists `packages/ui`, `packages/core`, `apps/customer`, `apps/console`, `packages/test_support`. The partner app is retired in Uzipsa ([EDITION-BRIDGE §8](EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)); the `/v1/partner` and `/v1/member` routes stay, unused by any shipped app.
 
 | Path | Responsibility | Entry points |
 |---|---|---|
 | [`app/packages/ui`](../app/packages/ui) | Design tokens, theme, components, brand scope, contrast checks | [`lib/src/tokens.dart`](../app/packages/ui/lib/src/tokens.dart), [`lib/src/theme.dart`](../app/packages/ui/lib/src/theme.dart), [`lib/src/components/`](../app/packages/ui/lib/src/components) |
 | [`app/packages/core`](../app/packages/core) | API client, session, pager, checkout and payment window, push, realtime, localized strings (ARB files), models | [`lib/src/api.dart`](../app/packages/core/lib/src/api.dart), [`lib/src/checkout_service.dart`](../app/packages/core/lib/src/checkout_service.dart), [`lib/src/payment_launcher.dart`](../app/packages/core/lib/src/payment_launcher.dart), [`lib/src/pay_webview.dart`](../app/packages/core/lib/src/pay_webview.dart), [`lib/src/realtime.dart`](../app/packages/core/lib/src/realtime.dart) |
 | [`app/apps/customer`](../app/apps/customer) | Customer app: booking, quote, payments, wallet, chat, subscriptions; web build at `/app/` | [`lib/main.dart`](../app/apps/customer/lib/main.dart), [`lib/screens/`](../app/apps/customer/lib/screens) |
-| [`app/apps/partner`](../app/apps/partner) | Partner (cleaner) app: job feed, accept, quotes, schedule, team | [`lib/main.dart`](../app/apps/partner/lib/main.dart), [`lib/outbox.dart`](../app/apps/partner/lib/outbox.dart) |
 | [`app/apps/console`](../app/apps/console) | Owner console: setup wizard, finance, partners, catalogue, alerts; web at `/admin/`, Android APK | [`lib/main.dart`](../app/apps/console/lib/main.dart), [`lib/screens/setup.dart`](../app/apps/console/lib/screens/setup.dart) |
 | [`app/packages/test_support`](../app/packages/test_support) | Shared test helpers | |
 | [`app/tool`](../app/tool) | `gen_arb.py` and `strings_*.py` generate the ARB strings; `font_subset.py` builds the Korean font subset | [`tool/gen_arb.py`](../app/tool/gen_arb.py) |
@@ -491,7 +490,6 @@ Being merged. Read from that branch; the files are not on master yet, so the pat
 - **Counts pricing.** A `Counts` pricing type: one count per option, a per-option cap (`max_each`, default 20), a multi-item discount in basis points that applies from two items, and a 60-minute minimum. Booking column `unit_counts` (migration `0230`); catalogue prices and counts for subscriptions and mattress in `0231` to `0233`. Files: `backend/crates/domain/src/catalog.rs`, `backend/crates/domain/src/pricing.rs` (`price_booking_with`), `app/apps/customer/lib/screens/service_counts.dart`.
 - **Move-in and move-out quote.** Layout and cleaning type drive an estimate (`POST /v1/quote/estimate`, `backend/crates/domain/src/quote.rs`). The home type is stored with the quote answers (`HomeType`). The chooser is `move_chooser.dart`; the estimate is shown before the booking step. Pyeong ranges per layout are a stated shortcut (`quote_size_note.dart`), not yet confirmed by the owner.
 - **Owner console.** The catalogue's service groups tab edits the four groups (`catalog_groups.dart`), and the counts dialog edits counts pricing (`catalog_counts.dart`). The booking detail shows the counts line (`booking_labels.dart`).
-- **Partner app.** The job list and job detail show counts from `unit_counts` (`app/apps/partner/lib/job_labels.dart`). Older aircon jobs without `unit_counts` read the old answers (a stated shortcut in that file).
 - **Peak surcharge on fixed and subscription visits** (CHANGELOG Unreleased, `apply_to_fixed`, default off) is on master already.
 
 ---
@@ -586,7 +584,7 @@ Each item is stated as the code and documents state it, with the owner-facing ac
 | 6 | Cash receipts come from the Toss window (bank transfer, virtual account); no server feature | CHANGELOG Removed | Toss merchant admin |
 | 7 | Customer push depends on the overseas-transfer consent (Google FCM). It is optional at signup and can be withdrawn in the app | [`privacy.rs`](../backend/crates/api/src/privacy.rs), [`website/privacy.html`](../website/privacy.html), [`signup_consent.dart`](../app/apps/customer/lib/screens/signup_consent.dart) | Fixed: push checks the consent; legal text and code agree. The AI chat was removed from this edition |
 | 8 | Customer app: move-in and move-out size ranges are rough norms, not confirmed by the owner | NTD branch `quote_size_note.dart` (shortcut) | Open |
-| 9 | Partner app does not show verification status or checklist | CHANGELOG Added | Open |
+| 9 | Partner app does not show verification status or checklist | CHANGELOG Added | Moot in Uzipsa: partner app retired |
 | 10 | Partner training gate is off by default: partners have no way yet to publish or complete training | CHANGELOG Unreleased | Owner setting, off |
 | 11 | Point-in-time recovery needs `WAL_ARCHIVE_MODE` and an S3 bucket; the restore step is not in the setup wizard | [`deploy/wal`](../deploy/wal), CHANGELOG Unreleased | Optional, engineer path |
 | 12 | Store apps build and sign on GitHub Actions (store-apps.yml) | [guide 11](guide/11-앱-직접-빌드.md) | Closed |

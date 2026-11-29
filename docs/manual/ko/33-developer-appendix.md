@@ -241,8 +241,8 @@ bash launch.sh --domain example.co.kr --email owner@example.co.kr
 - 모든 비밀 값은 GitHub 환경 **`store`** 의 Secrets 에만 넣어요. 키, `.p8`, keystore 는 저장소에 올리지 않아요.
 - 시작 전에 서면 라이선스 계약이 있어야 해요 (`LICENSE` §1.4·§3.1).
 - 첫 AAB 는 Play Console 에서 직접 올려야 해요. 그다음부터 API 로 올라가요.
-- 빌드 전에 `scripts/store_brand.py` 가 `{API_BASE}/v1/brand` 에서 홈 화면 이름(`short_name`, 파트너 앱은 뒤에 ` 파트너`), 아이콘(`store_1024`, `icon_512`), 색을 받아요. 서버에 연결되지 않거나 로고가 없으면 빌드가 멈춰요. 서버를 켜기 전 빌드만 워크플로 입력 `brand_from_server` 를 꺼요.
-- `store` 환경 변수: `API_BASE`, `APPLE_TEAM_ID`, `APP_LINK_DOMAIN` (도메인을 옮긴 뒤에는 `새도메인,예전도메인`, 세 개까지), 선택 `CUSTOMER_APP_ID`, `PARTNER_APP_ID` (기본 `kr.co.dahae.customer`, `kr.co.dahae.partner`, 첫 업로드 전에 정해요. 콘솔 **앱 링크** 카드의 앱 ID 칸과 같은 값).
+- 빌드 전에 `scripts/store_brand.py` 가 `{API_BASE}/v1/brand` 에서 홈 화면 이름(`short_name`), 아이콘(`store_1024`, `icon_512`), 색을 받아요. 서버에 연결되지 않거나 로고가 없으면 빌드가 멈춰요. 서버를 켜기 전 빌드만 워크플로 입력 `brand_from_server` 를 꺼요.
+- `store` 환경 변수: `API_BASE`, `APPLE_TEAM_ID`, `APP_LINK_DOMAIN` (도메인을 옮긴 뒤에는 `새도메인,예전도메인`, 세 개까지), 선택 `CUSTOMER_APP_ID` (기본 `kr.co.dahae.customer`, 첫 업로드 전에 정해요. 파트너 앱은 우집사에서 은퇴했어요. 콘솔 **앱 링크** 카드의 앱 ID 칸과 같은 값).
 - 빌드가 끝나면 사장님이 콘솔 **스토어 앱 빌드** 카드에서 **[빌드했어요]** 를 눌러 기록해요 (28장 28.7).
 
 | 증상 | 원인과 해결 |

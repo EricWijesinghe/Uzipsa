@@ -51,7 +51,7 @@ flowchart LR
 | API database flows | Route behaviour, tested against a real PostgreSQL 17 with all migrations applied (`#[sqlx::test(migrations = "../../migrations")]`, 515 tests) | [`backend/crates/api/tests`](../backend/crates/api/tests) (69 files) | `cargo test --locked` (ci `backend`) |
 | API contract | The OpenAPI spec, the mounted routes and the Flutter call sites agree; idempotent and paged operations say so | [`api_contract.rs`](../backend/crates/api/tests/api_contract.rs), [`contract_wire.rs`](../backend/crates/api/tests/contract_wire.rs) | `cargo test --locked` |
 | Smoke | Sign-up, booking with coupon and payment, first-come accept race, completion and settlement, quote flow, chat, cancellation | [`scripts/smoke.py`](../scripts/smoke.py) (docstring lists the paths) | ci `backend` (API on 127.0.0.1:18080), e2e step 9 |
-| Widget and unit (Flutter) | Screens, flows, parsing, accessibility checks | `app/packages/{core,ui}`, `app/apps/{customer,partner,console}` | ci `app-test` (matrix) |
+| Widget and unit (Flutter) | Screens, flows, parsing, accessibility checks | `app/packages/{core,ui}`, `app/apps/{customer,console}` | ci `app-test` (matrix) |
 | Pixel goldens | Visual regressions against baselines made on the CI runner | [`scripts/ci/goldens.sh`](../scripts/ci/goldens.sh), [`goldens.yml`](../.github/workflows/goldens.yml) | ci `goldens` |
 | Installer self-test | Pure installer functions, the embedded `dahae` CLI, compose parity; no root needed | [`scripts/ci/installer-selftest.sh`](../scripts/ci/installer-selftest.sh) | ci `shell` |
 | Root job runner self-test | The root job runner, with a fake CLI and no Docker. It is run at the end of the installer self-test | [`scripts/ci/agent-selftest.sh`](../scripts/ci/agent-selftest.sh) | from installer self-test (line 536) |
@@ -86,7 +86,6 @@ Flutter by package:
 | `app/packages/core` | 43 | 107 |
 | `app/packages/ui` | 52 | 13 |
 | `app/apps/customer` | 168 | 26 |
-| `app/apps/partner` | 28 | 11 |
 | `app/apps/console` | 93 | 14 |
 
 `app/packages/test_support` holds test helpers and has no tests of its own. Store screenshot tests
@@ -122,7 +121,7 @@ the backup drill or `ci.yml` changed, and the app jobs unless `app/`, the action
 | `supply-chain` | cargo-deny | RustSec advisories, licences, banned crates, sources | [`backend/deny.toml`](../backend/deny.toml) |
 | `secrets` | gitleaks v8.30.1 (pinned by digest) | Secret scan with the repository's rules | [`.github/gitleaks.toml`](../.github/gitleaks.toml) |
 | `app-analyze` | Dart | `dart analyze --fatal-infos`; formatting of changed Dart files (generated `gen/` excluded) | [`flutter-setup`](../.github/actions/flutter-setup) |
-| `app-test` | Flutter | `flutter test --exclude-tags store_screenshots,manual_screenshots` for `core`, `ui`, `customer`, `partner`, `console` (matrix, fail-fast off) | `app/` |
+| `app-test` | Flutter | `flutter test --exclude-tags store_screenshots,manual_screenshots` for `core`, `ui`, `customer`, `console` (matrix, fail-fast off) | `app/` |
 | `goldens` | Pixel | `scripts/ci/goldens.sh check`: any pixel change or missing baseline fails | [`goldens.sh`](../scripts/ci/goldens.sh) |
 | `shell` | Shell and installer | shellcheck on `deploy/install.sh`, `deploy/e2e-install.sh`, `deploy/publish-delivery.sh`, `scripts/ci/*.sh`; installer self-test; pinned versions agree (Rust, Flutter, cosign); Caddyfile parses with every installer setting; actionlint on all workflows (pinned 1.7.12) | [`check-pins.sh`](../scripts/ci/check-pins.sh), [`caddy-check.sh`](../scripts/ci/caddy-check.sh) |
 | `migrations` | Migration rules | Gate unit tests, then `check-migrations.py --base origin/<base>` | [`check-migrations.py`](../scripts/ci/check-migrations.py) |

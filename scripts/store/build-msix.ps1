@@ -3,7 +3,7 @@
 
 <#
 .SYNOPSIS
-  Builds the Windows MSIX packages for the customer and partner apps (the console is web-only).
+  Builds the Windows MSIX package for the customer app (the console is web-only; the partner app is retired in this edition).
 
 .DESCRIPTION
   Test mode (default): signs with a self-signed certificate under scripts/store/.local so the
@@ -15,7 +15,6 @@
     MSIX_PUBLISHER                 Publisher, e.g. CN=XXXXXXXX-XXXX-...   (Partner Center: Product identity)
     MSIX_PUBLISHER_DISPLAY_NAME    Publisher display name
     MSIX_IDENTITY_CUSTOMER         Package/Identity/Name of the customer app
-    MSIX_IDENTITY_PARTNER          Package/Identity/Name of the partner app
   Test mode uses MSIX_PUBLISHER as the certificate subject, so both must match.
 
   Server address: -ApiBase (or MSIX_API_BASE) is baked into the app. -Store requires https://<domain>;
@@ -38,7 +37,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string[]]$Apps = @('customer', 'partner'),
+  [string[]]$Apps = @('customer'),
   [switch]$Store,
   [switch]$SkipBuild,
   [string]$ApiBase = $env:MSIX_API_BASE,
@@ -67,7 +66,6 @@ $publisher = Get-Setting 'MSIX_PUBLISHER' 'CN=Dahae'
 $publisherName = Get-Setting 'MSIX_PUBLISHER_DISPLAY_NAME' 'Dahae'
 $identity = @{
   customer = Get-Setting 'MSIX_IDENTITY_CUSTOMER' 'kr.co.dahae.customer'
-  partner  = Get-Setting 'MSIX_IDENTITY_PARTNER' 'kr.co.dahae.partner'
 }
 
 # Test certificate: created once per publisher (subject = publisher), password kept next to it.
@@ -114,7 +112,7 @@ $msixVersion = '3.18.0'
 if ($LASTEXITCODE -ne 0) { throw "dart pub global activate msix $msixVersion failed" }
 
 foreach ($name in $Apps) {
-  if (-not $identity.ContainsKey($name)) { throw "Unknown app '$name'. Use customer or partner (the console is web-only)." }
+  if (-not $identity.ContainsKey($name)) { throw "Unknown app '$name'. Use customer (the console is web-only)." }
   $appDir = Join-Path $app "apps\$name"
   Push-Location $appDir
   try {

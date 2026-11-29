@@ -22,19 +22,18 @@
 | 구성 | 무엇을 하나 | 주로 쓰는 사람 | 위치 |
 |---|---|---|---|
 | **고객 앱** | 서비스 고르기, 견적·예약·결제, 정기 구독, 후기, 상담 | 고객 | [`app/apps/customer`](../app/apps/customer) |
-| **파트너 앱** | 일감 수락, 출근·퇴근 체크인, 완료 사진, 견적, 수익·정산 확인 | 파트너(청소 기사), 팀원 | [`app/apps/partner`](../app/apps/partner) |
+| **파트너 앱** | 우집사에서는 은퇴했어요. 운영팀이 콘솔에서 파트너를 직접 배정하고, 서버의 파트너 API 는 쓰지 않는 상태로 남아 있어요 | 파트너(청소 기사), 팀원 | [EDITION-BRIDGE §8](EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa) |
 | **사장님 콘솔** | 설정 마법사, 예약·재무·정산·직원·품질·백업·알림 관리 | 사장님(소유자), 직원 | [`app/apps/console`](../app/apps/console) |
 | **API 서버** | 모든 규칙·결제·알림·권한의 원천 (Rust, PostgreSQL) | 세 앱과 웹이 호출 | [`backend/crates/api`](../backend/crates/api) |
 | **도메인 규칙** | 가격·할인·정산·세금·구독 계산 (I/O 없는 순수 함수) | (내부) | [`backend/crates/domain`](../backend/crates/domain) |
 | **웹·HTTPS** | 공개 사이트, 콘솔 웹판, 자동 HTTPS, 보안 헤더 | 방문자, 사장님 | [`deploy/Caddyfile`](../deploy/Caddyfile) |
 | **설치·관리 명령** | 한 줄 설치, `dahae` 명령(업데이트·백업·복원·되돌리기) | 사장님(서버 관리) | [`deploy/install.sh`](../deploy/install.sh) |
 
-플랫폼 폴더 (코드에 있는 것만): 고객 앱은 android, ios, web, windows, macos, linux; 파트너 앱은 android, ios, windows; 콘솔은 android, ios, macos, web, windows ([`app/apps`](../app/apps)).
+플랫폼 폴더 (코드에 있는 것만): 고객 앱은 android, ios, web, windows, macos, linux; 콘솔은 android, ios, macos, web, windows ([`app/apps`](../app/apps)).
 
 ```mermaid
 flowchart LR
   C["고객 앱<br/>app/apps/customer"] -->|HTTPS /v1| K["Caddy<br/>deploy/Caddyfile"]
-  P["파트너 앱<br/>app/apps/partner"] -->|HTTPS /v1| K
   O["사장님 콘솔<br/>app/apps/console (/admin)"] -->|HTTPS| K
   W["공개 웹사이트<br/>website/"] --> K
   K --> API["API 서버<br/>backend/crates/api"]
@@ -110,7 +109,7 @@ flowchart LR
 | 출입 코드 | 공동현관 등 출입 코드를 방문 당일에만 보여 줘요. 공개할 때마다 감사 기록을 남겨요. | 파트너, 팀원 | [`routes/site.rs`](../backend/crates/api/src/routes/site.rs) (`entry-code`), [`safety.rs`](../backend/crates/api/src/safety.rs) |
 | 완료 처리와 사진 | 완료 사진을 올리고 일감을 완료해요. 사진은 위치 정보(EXIF)를 지우고 저장해요. | 파트너, 팀원 | [`routes/member.rs`](../backend/crates/api/src/routes/member.rs) (`complete`), [`routes/uploads.rs`](../backend/crates/api/src/routes/uploads.rs), [`image_meta.rs`](../backend/crates/api/src/image_meta.rs) |
 | 노쇼 감시 | 도착 예정 시간이 지나도 체크인이 없으면 사건을 열고 직원에게 알려요. 다른 파트너로 바꿀 수 있어요. | 시스템, 직원 | [`noshow.rs`](../backend/crates/api/src/noshow.rs) |
-| 수익·정산 보기 | 기간별 수익과 정산 내역을 파트너 앱에서 봐요. | 파트너 | [`routes/finance.rs`](../backend/crates/api/src/routes/finance.rs) (`earnings`), [`routes/partner.rs`](../backend/crates/api/src/routes/partner.rs) (`settlements`) |
+| 수익·정산 보기 | 기간별 수익과 정산 내역 (서버 API; 우집사에는 이를 보여 줄 파트너 앱이 없어요). | 파트너 | [`routes/finance.rs`](../backend/crates/api/src/routes/finance.rs) (`earnings`), [`routes/partner.rs`](../backend/crates/api/src/routes/partner.rs) (`settlements`) |
 | 지급 상태 흐름 | 지급은 요청됨 → 발송됨 → 지급 완료, 또는 실패(재시도 가능)만 허용해요. 지급 완료는 되돌릴 수 없어요. | 사장님, 시스템 | [`payout.rs`](../backend/crates/api/src/payout.rs), [`routes/payouts.rs`](../backend/crates/api/src/routes/payouts.rs) |
 | 지급 방식 | 기본은 수동(사장님이 은행 앱에서 보내고 확인). 설정하면 토스 지급대행으로 보내요. 토스 연동은 샌드박스에서 아직 검증하지 않았어요. | 사장님 | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) |
 | 지급 상태 동기화 | 토스에 열려 있는 지급 건의 상태를 주기적으로 물어봐요. 돈을 새로 보내지는 않아요. | 시스템 | [`payout_sync.rs`](../backend/crates/api/src/payout_sync.rs) |
@@ -306,16 +305,7 @@ flowchart LR
 
 ### 18. 파트너 앱 화면
 
-| 기능 | 한 줄 설명 | 사용자 | 주요 파일 |
-|---|---|---|---|
-| 일감 목록과 상세 | 받을 수 있는 일감과 배정된 일감을 봐요. | 파트너, 팀원 | [`jobs.dart`](../app/apps/partner/lib/screens/jobs.dart), [`job_detail.dart`](../app/apps/partner/lib/screens/job_detail.dart) |
-| 일정 | 주간 일정을 봐요. | 파트너 | [`schedule.dart`](../app/apps/partner/lib/screens/schedule.dart) |
-| 견적 | 견적을 올려요. | 파트너 | [`quotes.dart`](../app/apps/partner/lib/screens/quotes.dart) |
-| 방문 현장 작업 | 체크인, 체크아웃, 출입 코드, 길 안내. | 파트너, 팀원 | [`site_actions.dart`](../app/apps/partner/lib/screens/site_actions.dart), [`navigate.dart`](../app/apps/partner/lib/screens/navigate.dart) |
-| 완료 | 완료 사진을 올리고 일감을 끝내요. | 파트너, 팀원 | [`complete.dart`](../app/apps/partner/lib/screens/complete.dart) |
-| 수익 | 기간별 수익과 정산을 봐요. | 파트너 | [`earnings.dart`](../app/apps/partner/lib/screens/earnings.dart) |
-| 품질 카드 | 내 품질 점수와 개선 팁을 봐요. | 파트너 | [`quality_card.dart`](../app/apps/partner/lib/screens/quality_card.dart) |
-| 팀원 | 팀원 화면. | 팀원 | [`member.dart`](../app/apps/partner/lib/screens/member.dart) |
+우집사에서는 파트너 앱이 은퇴했어요 ([EDITION-BRIDGE §8](EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)). 다시 필요하면 다해에서 전체 기능으로 돌아와요.
 
 ### 19. 사장님 콘솔 화면
 
@@ -346,7 +336,6 @@ flowchart LR
 | 개수형 가격 | 옵션별 개수를 고르고(−/+), 2개 이상이면 다중 할인을 적용해요. 옵션 상한과 최소 60분을 지켜요. | `app/apps/customer/lib/screens/service_counts.dart`, `backend/crates/domain/src/catalog.rs` (`Pricing::Counts`), `backend/crates/domain/src/pricing.rs` (`price_booking_with`) |
 | 이사·입주 견적 흐름 | 신축은 입주, 구축은 이사 청소로 나눠 질문하고, 집 유형을 골라 예상 견적을 보여 줘요. 최종 가격은 상담으로 정하고 예약금(기본 10%)으로 확정해요. | `app/apps/customer/lib/screens/move_chooser.dart`, `quote_flow.dart`, `quote_review.dart`, `backend/crates/domain/src/quote.rs` |
 | 콘솔 묶음·개수 편집 | 카탈로그 가격 탭에서 개수형 서비스의 옵션 이름·가격·소요 시간·최대 개수·할인율(콘솔 입력은 0–50%)을 고쳐요. 상품 묶음 탭에서 묶음을 고쳐요. 예약 상세에 개수를 보여 줘요. | `app/apps/console/lib/screens/catalog_counts.dart`, `app/apps/console/lib/screens/catalog_groups.dart`, `app/apps/console/lib/booking_labels.dart` |
-| 파트너 앱 개수 표시 | 일감 목록과 일감 상세에 개수를 보여 줘요. | `app/apps/partner/lib/job_labels.dart`, `app/apps/partner/lib/screens/job_detail.dart`, `app/apps/partner/lib/screens/jobs.dart` |
 
 ## 확인이 필요한 점
 
@@ -388,14 +377,14 @@ Before you install:
 | Part | What it does | Main users | Location |
 |---|---|---|---|
 | **Customer app** | Choose services, quote, book, pay, subscribe, review, chat | Customers | [`app/apps/customer`](../app/apps/customer) |
-| **Partner app** | Accept jobs, check in and out, completion photos, quotes, earnings | Partners (cleaners), team members | [`app/apps/partner`](../app/apps/partner) |
+| **Partner app** | Retired in Uzipsa: staff assign partners in the console, and the server's partner API stays dormant | Partners (cleaners), team members | [EDITION-BRIDGE §8](EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa) |
 | **Owner console** | Setup wizard; bookings, finance, payouts, staff, quality, backups, alerts | Owner, staff | [`app/apps/console`](../app/apps/console) |
 | **API server** | Source of all rules, payments, notifications and permissions (Rust, PostgreSQL) | The three apps and the web | [`backend/crates/api`](../backend/crates/api) |
 | **Domain rules** | Pricing, discounts, payouts, tax, subscriptions as pure functions | (internal) | [`backend/crates/domain`](../backend/crates/domain) |
 | **Web and HTTPS** | Public site, console web build, automatic HTTPS, security headers | Visitors, owner | [`deploy/Caddyfile`](../deploy/Caddyfile) |
 | **Install and operate** | One-line installer, `dahae` command (update, backup, restore, rollback) | Owner (server admin) | [`deploy/install.sh`](../deploy/install.sh) |
 
-Platform folders present in the code: customer app android, ios, web, windows, macos, linux; partner app android, ios, windows; console android, ios, macos, web, windows ([`app/apps`](../app/apps)).
+Platform folders present in the code: customer app android, ios, web, windows, macos, linux; console android, ios, macos, web, windows ([`app/apps`](../app/apps)).
 
 The diagram in the Korean part above applies to both languages.
 
@@ -465,7 +454,7 @@ The diagram in the Korean part above applies to both languages.
 | Entry codes | Door codes shown on the visit day only; every reveal is audited. | Partner, team member | [`routes/site.rs`](../backend/crates/api/src/routes/site.rs) (`entry-code`), [`safety.rs`](../backend/crates/api/src/safety.rs) |
 | Completion and photos | Completion photos uploaded; EXIF and GPS metadata are removed before storage. | Partner, team member | [`routes/member.rs`](../backend/crates/api/src/routes/member.rs) (`complete`), [`routes/uploads.rs`](../backend/crates/api/src/routes/uploads.rs), [`image_meta.rs`](../backend/crates/api/src/image_meta.rs) |
 | No-show watch | If no check-in after the grace period, a case opens and staff are alerted; the job can move to another matching partner. | System, staff | [`noshow.rs`](../backend/crates/api/src/noshow.rs) |
-| Earnings and settlements | Period earnings and settlement history in the partner app. | Partner | [`routes/finance.rs`](../backend/crates/api/src/routes/finance.rs) (`earnings`), [`routes/partner.rs`](../backend/crates/api/src/routes/partner.rs) (`settlements`) |
+| Earnings and settlements | Period earnings and settlement history (server API; Uzipsa has no partner app to show it). | Partner | [`routes/finance.rs`](../backend/crates/api/src/routes/finance.rs) (`earnings`), [`routes/partner.rs`](../backend/crates/api/src/routes/partner.rs) (`settlements`) |
 | Payout states | Requested, sent, paid, failed (retryable). Paid is terminal. | Owner, system | [`payout.rs`](../backend/crates/api/src/payout.rs), [`routes/payouts.rs`](../backend/crates/api/src/routes/payouts.rs) |
 | Payout methods | Manual by default (owner transfers from the bank app and confirms); or Toss payouts when configured (not yet verified in a sandbox). | Owner | [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) |
 | Payout status sync | Open Toss payouts are polled; no new money is sent by sync. | System | [`payout_sync.rs`](../backend/crates/api/src/payout_sync.rs) |
@@ -661,16 +650,7 @@ Every key is entered in the console wizard. Values are encrypted with AES-GCM in
 
 ### 18. Partner app screens
 
-| Capability | One line | Users | Main file |
-|---|---|---|---|
-| Jobs | Available and assigned jobs, job detail. | Partner, team member | [`jobs.dart`](../app/apps/partner/lib/screens/jobs.dart), [`job_detail.dart`](../app/apps/partner/lib/screens/job_detail.dart) |
-| Schedule | Weekly schedule. | Partner | [`schedule.dart`](../app/apps/partner/lib/screens/schedule.dart) |
-| Quotes | Submit quotes. | Partner | [`quotes.dart`](../app/apps/partner/lib/screens/quotes.dart) |
-| On-site actions | Check-in, check-out, entry code, navigation. | Partner, team member | [`site_actions.dart`](../app/apps/partner/lib/screens/site_actions.dart), [`navigate.dart`](../app/apps/partner/lib/screens/navigate.dart) |
-| Completion | Upload completion photos and finish the job. | Partner, team member | [`complete.dart`](../app/apps/partner/lib/screens/complete.dart) |
-| Earnings | Period earnings and settlements. | Partner | [`earnings.dart`](../app/apps/partner/lib/screens/earnings.dart) |
-| Quality card | Own quality score and tips. | Partner | [`quality_card.dart`](../app/apps/partner/lib/screens/quality_card.dart) |
-| Team member | Team member screen. | Team member | [`member.dart`](../app/apps/partner/lib/screens/member.dart) |
+The partner app is retired in Uzipsa ([EDITION-BRIDGE §8](EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)). If it is needed again, it comes back from Dahae with the full features.
 
 ### 19. Owner console screens
 
@@ -701,7 +681,6 @@ These are being merged from the `feat/ntd-redesign` branch. The master branch do
 | Counts pricing | Per-option counts (stepper); two or more items take a multi-item discount; option cap and 60-minute minimum apply. The owner edits options, prices, minutes, caps and discount in the console. | `app/apps/customer/lib/screens/service_counts.dart`, `backend/crates/domain/src/catalog.rs` (`Pricing::Counts`), `backend/crates/domain/src/pricing.rs` (`price_booking_with`) |
 | Move-in and move-out quote flow | New-build homes get move-in, older homes move-out; home type chosen; estimate shown; final price agreed in chat and confirmed by a deposit (10% by default). | `app/apps/customer/lib/screens/move_chooser.dart`, `quote_flow.dart`, `quote_review.dart`, `backend/crates/domain/src/quote.rs` |
 | Console group and counts editor | Catalogue > Pricing edits counts services; Catalogue > Service groups edits the home groups. Booking detail shows the counts line. | `app/apps/console/lib/screens/catalog_counts.dart`, `app/apps/console/lib/screens/catalog_groups.dart`, `app/apps/console/lib/booking_labels.dart` |
-| Partner counts line | Job list and job detail show the counts line. | `app/apps/partner/lib/job_labels.dart`, `app/apps/partner/lib/screens/job_detail.dart`, `app/apps/partner/lib/screens/jobs.dart` |
 
 ## Known limits
 

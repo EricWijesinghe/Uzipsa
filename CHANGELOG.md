@@ -8,6 +8,9 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Removed
+- The partner app is retired in Uzipsa (owner decision, 2026-11-29): staff assign partners by hand in the console. The Flutter partner app (`app/apps/partner`), its store build choice and secrets in `store-apps`, its CI test and golden jobs, release kit and MSIX entries, partner-only icons, store listings and review notes, the website's partner app download buttons and the manual's partner app chapters are gone. Partner records, partner management and assignment in both consoles, and the server's partner API (dormant, unchanged) stay. If DODA asks for it again, the partner app comes back from Dahae with the full Dahae features.
+
 ## [3.0.0] - 2026-11-29
 
 3.0.0 runs the same Uzipsa server on Java 21 instead of Rust. The API, the database, the image name

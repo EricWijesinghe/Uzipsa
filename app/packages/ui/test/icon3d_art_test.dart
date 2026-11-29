@@ -40,8 +40,7 @@ void main() {
 
       for (final e in Icon3DRegistry.specs.entries) {
         await check(Icon3DRegistry.assetFor(e.key), 64);
-        // Partner tabs without a grey file grey their active art instead.
-        if (e.value.hasIdle && !e.key.startsWith('p_')) {
+        if (e.value.hasIdle) {
           await check(Icon3DRegistry.assetFor(e.key, idle: true), 64);
         }
         if (e.value.large) {

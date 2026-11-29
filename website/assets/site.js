@@ -25,7 +25,7 @@ const COPY = {
     q3: '이사 청소 견적은 어떻게 받나요?', a3: '앱에서 집 정보를 입력하면 전문가 견적을 받아보고 마음에 드는 견적을 선택할 수 있어요.',
     q4: '청소 도구는 따로 준비해야 하나요?', a4: '전문가가 전용 장비와 세제를 가져와요.',
     band_title: '지금 앱을 내려받고 첫 예약 쿠폰을 받으세요', band_sub: '가입하면 바로 쓸 수 있는 쿠폰을 드려요.',
-    partner_title: '청소 전문가로 함께해요', partner_sub: '원하는 지역과 시간에 일하고, 매주 수요일 정산받으세요.', partner_cta: '파트너 앱 받기',
+    partner_title: '청소 전문가로 함께해요', partner_sub: '원하는 지역과 시간에 일하고, 매주 수요일 정산받으세요.',
     f_privacy: '개인정보처리방침', f_terms: '이용약관', f_delete: '계정 삭제 안내', f_support: '고객센터', c_bizcheck: '사업자정보확인',
     store_soon: '곧 출시', svc_generic: '청소 서비스',
     nf_title: '페이지를 찾을 수 없어요', nf_body: '주소가 바뀌었거나 없어진 페이지예요. 홈에서 원하는 서비스를 찾아보세요.', nf_home: '홈으로 가기',
@@ -49,7 +49,7 @@ const COPY = {
     q3: 'How do move-in quotes work?', a3: 'Describe your home in the app, receive quotes from pros and pick the one you like.',
     q4: 'Do I need to prepare supplies?', a4: 'No. Pros bring their own equipment and detergents.',
     band_title: 'Get the app and your first-booking coupons', band_sub: 'Coupons are ready the moment you sign up.',
-    partner_title: 'Work with us as a cleaning pro', partner_sub: 'Choose your areas and hours; get paid every Wednesday.', partner_cta: 'Get the partner app',
+    partner_title: 'Work with us as a cleaning pro', partner_sub: 'Choose your areas and hours; get paid every Wednesday.',
     f_privacy: 'Privacy policy', f_terms: 'Terms of service', f_delete: 'Delete your account', f_support: 'Support', c_bizcheck: 'Verify business registration',
     store_soon: 'Coming soon', svc_generic: 'Cleaning service',
     nf_title: 'Page not found', nf_body: 'This page has moved or no longer exists. Find the service you need from the home page.', nf_home: 'Go to home',
@@ -187,7 +187,7 @@ async function getJson(path) {
 function applyBrand(b) {
   if (!b) return;
   profile = b;
-  for (const key of ['app_store_url', 'play_store_url', 'partner_play_store_url', 'partner_app_store_url']) {
+  for (const key of ['app_store_url', 'play_store_url']) {
     if (b[key]) document.querySelectorAll(`[data-link="${key}"]`).forEach((a) => { a.href = b[key]; a.removeAttribute('aria-disabled'); a.removeAttribute('role'); a.querySelector('[data-t="store_soon"]')?.remove(); });
   }
   // Chat buttons (Kakao channel, Naver Talk Talk) appear only once the owner has configured them.

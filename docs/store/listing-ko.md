@@ -2,7 +2,7 @@
 
 글자 수는 `python -I docs/store/check_listings.py` 로 검사해요. 표의 순서와 글자 제한을 바꾸지 마세요.
 
-아래 문구는 기본 브랜드 이름 **다해**로 적혀 있어요. 다른 이름으로 출시할 때는 '다해'를 스토어에 올릴 브랜드 이름으로 바꿔 붙여넣고 글자 수를 다시 확인하세요. **DODA 는 우집사로 출시해요**: 앱 이름은 `우집사 - 믿을 수 있는 홈클리닝`, `우집사 파트너 - 청소 전문가 앱` 처럼 바꾸고, 앱 ID 는 `kr.co.uzipsa.customer`, `kr.co.uzipsa.partner` 예요 (GitHub `store` 변수 `CUSTOMER_APP_ID`, `PARTNER_APP_ID`; 비워 두면 기본 `kr.co.dahae.customer`, `kr.co.dahae.partner`).
+아래 문구는 기본 브랜드 이름 **다해**로 적혀 있어요. 다른 이름으로 출시할 때는 '다해'를 스토어에 올릴 브랜드 이름으로 바꿔 붙여넣고 글자 수를 다시 확인하세요. **DODA 는 우집사로 출시해요**: 앱 이름은 `우집사 - 믿을 수 있는 홈클리닝` 처럼 바꾸고, 앱 ID 는 `kr.co.uzipsa.customer` 예요 (GitHub `store` 변수 `CUSTOMER_APP_ID`; 비워 두면 기본 `kr.co.dahae.customer`). 파트너 앱은 우집사에서 은퇴했어요 ([EDITION-BRIDGE §8](../EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)). 스토어의 `우집사 파트너` 항목은 사장님이 정해요.
 
 ## 고객 앱 · 다해
 | 항목 | 글자 제한 | 내용 |
@@ -52,43 +52,12 @@
 첫 출시예요. 1분 예약, 안전한 결제, 사진으로 확인하는 작업 리포트를 만나 보세요.
 ```
 
-## 파트너 앱 · 다해 파트너
-| 항목 | 글자 제한 | 내용 |
-|---|---|---|
-| 앱 이름 | 30 | 다해 파트너 - 청소 전문가 앱 |
-| 부제 (iOS) | 30 | 원하는 지역, 원하는 시간에 |
-| 짧은 설명 (Google) | 80 | 다해 청소 전문가 전용 앱. 내 동네 작업 받기, 이사·입주청소 견적, 일정, 매주 수요일 정산. |
-| 키워드 (iOS) | 100 | 청소전문가,청소알바,청소일자리,청소부업,입주청소,이사청소,견적,일정,정산,팀,작업 |
-| 프로모션 문구 (iOS) | 170 | 내 활동 지역과 시간에 맞는 작업만 골라 받으세요. 이사·입주 청소는 직접 견적을 내고, 완료한 작업은 매주 수요일에 정산돼요. |
-| 카테고리 | | 비즈니스 |
-
-### 자세한 설명
-```
-다해 파트너는 다해 청소 전문가를 위한 앱이에요. (다해 고객 앱과 별도 앱이에요.)
-
-· 내 활동 지역과 가능한 시간에 맞는 작업만 골라 받아요
-· 이사청소·입주청소는 직접 견적을 내고 고객에게 선택받아요
-· 방문 주소 길찾기, 일정, 방문 메모를 한 화면에서
-· 작업 전후 사진을 올려 완료를 바로 보고해요
-· 운영팀과 앱 채팅으로 바로 소통해요
-· 팀원을 초대해 함께 일하고 작업을 나눠요
-· 완료한 작업은 매주 수요일 정산, 수입 내역은 앱에서 확인
-· 한국어·영어 지원
-
-파트너 가입은 앱에서 지역과 서비스를 입력한 뒤 심사를 거쳐 승인돼요.
-```
-
-### 이번 업데이트 (What's New)
-```
-첫 출시예요. 작업 받기, 견적, 일정, 정산을 한 앱에서 관리하세요.
-```
-
 ## 심사 메모 (App Review Notes)
 ```
-This is a home-cleaning marketplace for Korea. Customers book cleaning visits; partner
-cleaners use the separate partner app. Physical services are paid through Korean payment
+This is a home-cleaning marketplace for Korea. Customers book cleaning visits; staff
+assign the cleaning teams. Physical services are paid through Korean payment
 gateway (Toss Payments), so In-App Purchase does not apply (Guideline 3.1.3(e)).
 Sign in with Apple is offered next to the other social logins.
-Demo login: phone <demo number>, code <6-digit code> (set in the console under Setup → Store review demo account). Partner app: Sign in with Google, review account <review Google email> / <password> (an approved partner).
+Demo login: phone <demo number>, code <6-digit code> (set in the console under Setup → Store review demo account).
 Account deletion: More → Account → Delete account.
 ```

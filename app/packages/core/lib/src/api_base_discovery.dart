@@ -36,7 +36,7 @@ String? httpsBase(Object? v) {
   return u.hasPort ? 'https://${u.host}:${u.port}' : 'https://${u.host}';
 }
 
-/// The address the customer and partner apps start with: the saved move first, then the compiled one.
+/// The address the customer app starts with: the saved move first, then the compiled one.
 /// A saved address that stops answering for this install while the compiled one answers with the same
 /// `install_id` is dropped (a move undone, the new host gone), but only after misses on cold starts
 /// [_revertAfter] apart; when neither answers (offline) the saved one stays.

@@ -88,7 +88,7 @@ The **Change status** card under the details only shows the buttons that fit the
 
 **Give the job to a team that does not use the app (Assign team)**
 
-Usually a partner accepts the job in the partner app and is assigned automatically. Do this only for a team that does not use the app.
+Uzipsa has no partner app (24.2), so teams are always assigned this way.
 
 1. Open a **Confirmed** booking.
 2. Type the team name in **Assigned team** (for example `Gangnam team 2`). If you leave it empty, **Something went wrong. Please try again.** appears and nothing is assigned.
@@ -104,7 +104,7 @@ You should now see: **Done**, and the status changes to **Team assigned**.
 You should now see: the status changes to **Completed**.
 
 > **Warning**
-> Bookings assigned through the partner app do not show **[Mark completed]**. The partner finishes the job in the app with photos and a checklist, which creates the settlement.
+> Bookings assigned through the former partner app do not show **[Mark completed]**. Uzipsa has no partner app, so new bookings are assigned and completed in the console.
 
 **Remove the team and go back to Confirmed (Mark confirmed)**
 
@@ -148,11 +148,11 @@ You should now see: **Done**, and the status is **Cancelled**. In the **Payments
 Every service starts as a **consultation request** (the default, set under **[Operating rules]**, "Every service starts as a consultation"). Nothing is charged at that point:
 
 1. The customer sends a booking request. The booking is **In consultation**. The customer app shows an estimate, and the final price is set in chat.
-2. The **[Quote desk]** lists the requests in consultation. Open one to see the customer's answers, the estimate and any partner quotes. Partner quotes come from the partner app.
+2. The **[Quote desk]** lists the requests in consultation. Open one to see the customer's answers, the estimate. There are no partner quotes: Uzipsa has no partner app.
 3. Set the price and visit date in the request's chat in **[Inbox]**, and send them as a **payment request**.
 4. The customer pays the agreed price in one payment. A coupon can still be chosen at payment.
 5. Once the customer pays, the booking is **Confirmed**. If you picked a partner quote, that partner is attached at this point.
-6. After the job, the booking is marked **Completed** (chapter 19.2 and the partner app).
+6. After the job, the booking is marked **Completed** (chapter 19.2).
 
 > **Note** With consultation-first off (**[Operating rules]**), move-in and move-out cleaning works as before: the customer pays a deposit of 10% of the quote first, and the balance after the job ([18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
 
@@ -251,7 +251,7 @@ You should now see: **Saved**, and the row shows the new frequency and time.
 |---|---|
 | A customer paid but says the booking is missing | Wait 1–2 minutes; payments are matched with the gateway automatically. If still missing, search **[Bookings]** for the customer's phone |
 | The **[Assign team]** field is missing | It only shows on **Confirmed** bookings with no partner yet |
-| **[Mark completed]** is missing | The booking was assigned through the partner app. The partner must finish it in the app |
+| **[Mark completed]** is missing | The booking was assigned through the former partner app. Ask your developer |
 | **Only a paid booking can be changed.** | A booking cannot change status before the customer pays |
 | **The booking changed. Refresh and check the details.** | Someone changed the booking first. Refresh and look again |
 | **Enter a valid amount.** | The price must be 10,000–50,000,000 won. A refund amount must be 0 or more |

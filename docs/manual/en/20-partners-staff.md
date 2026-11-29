@@ -10,18 +10,7 @@
 
 ## 20.1 Partner sign-up and approval
 
-### What the partner does (partner app)
-
-1. The partner opens the partner app and taps **[Continue with phone number]**.
-2. They type their mobile number and tap **[Send code]**, then type the 6-digit code from the text and tap **[Verify]**.
-3. On **Tell us about you**, they fill **Your name**, **Team name**, **Services you offer** and **Where you work**.
-4. They tap **[Apply]**.
-5. The **Your account is under review** screen appears. It asks them to add their **Payout account** meanwhile.
-
-![Partner app waiting-for-approval screen](../img/en/partner-signup.png)
-
-> **Tip**
-> Tell partners in advance: "After you apply, please add your payout account too. You'll get a notification once you're approved."
+> **Note** The partner app is retired in Uzipsa (chapter 24). Existing partner records are checked, approved or paused in the console as below.
 
 ### What you do (console)
 

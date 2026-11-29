@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-"""Static checks for the native store builds (customer, partner). No Mac or device needed.
+"""Static checks for the native store build (customer; the partner app is retired in this edition). No Mac or device needed.
 
   python -I scripts/ci/check-native.py     # exit 1 on any failed check
   python -I scripts/ci/check-native.py --aab <app.aab|app.apk> --manifest <merged AndroidManifest.xml>
@@ -22,11 +22,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 APPS = REPO / "app" / "apps"
-NATIVE_APPS = ["customer", "partner"]
+NATIVE_APPS = ["customer"]
 
 
 def store_ids():
-    """Store app ids: the GitHub variables CUSTOMER_APP_ID / PARTNER_APP_ID (store-apps.yml), else the built-in ones."""
+    """Store app ids: the GitHub variable CUSTOMER_APP_ID (store-apps.yml), else the built-in one."""
     return {a: (os.environ.get(f"{a.upper()}_APP_ID") or "").strip() or f"kr.co.dahae.{a}" for a in NATIVE_APPS}
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
@@ -194,8 +194,6 @@ def check_xcconfig(app, ios):
     check("APP_DISPLAY_NAME = " in writer and "APP_BUNDLE_ID = " in writer, "native-keys.sh: Keys.xcconfig must set the store name and bundle id")
     check('KAKAO_URL_SCHEME = kakao${KAKAO_NATIVE_KEY' in writer,
           "native-keys.sh: KAKAO_URL_SCHEME must include the kakao prefix (Info.plist uses it as-is)")
-    check('export GOOGLE_IOS_CLIENT_ID="${PARTNER_GOOGLE_IOS_CLIENT_ID:-}"' in writer,
-          "native-keys.sh: the partner app takes only PARTNER_GOOGLE_IOS_CLIENT_ID (an iOS client is bound to one bundle id)")
 
 
 def check_entitlements_and_privacy(app, ios):
@@ -370,8 +368,6 @@ PRIVACY_WANT = {
                  "DeviceID": (True, {"AppFunctionality", "Analytics", "DeveloperAdvertising"}),
                  "ProductInteraction": (False, {"Analytics"}),
                  "CustomerSupport": (True, {"AppFunctionality"})},
-    "partner": {"EmailAddress": (True, {"AppFunctionality"}),
-                "CustomerSupport": (True, {"AppFunctionality"})},
 }
 GOOGLE_HOSTS = re.compile(r"google|gstatic|firebase|doubleclick", re.I)
 # Foreground location: only the customer app ("use my current location" on the address form). Never background.
@@ -446,7 +442,7 @@ def check_legal_notices():
     check(filecmp.cmp(REPO / "LICENSE", asset, shallow=False), "core assets/LICENSE-DAHAE.txt must equal the root LICENSE")
     check(owner in (REPO / "app" / "tool" / "strings_legal.py").read_text(encoding="utf-8"),
           "strings_legal.py: legalCopyright must name the owner")
-    for app in ["customer", "partner", "console"]:
+    for app in ["customer", "console"]:
         rc = (APPS / app / "windows" / "runner" / "Runner.rc").read_text(encoding="utf-8")
         check(f'VALUE "LegalCopyright", "Copyright (C) 2026 {owner}. All rights reserved."' in rc,
               f"{app} Runner.rc: LegalCopyright must name {owner}")
@@ -709,7 +705,7 @@ def check_seller_include(caddy):
 
 
 def check_store_ios(wf):
-    """Each iOS job signs and builds only its own app (the repo holds three Runner.xcodeproj)."""
+    """Each iOS job signs and builds only its own app (the repo holds two Runner.xcodeproj)."""
     check('xcode-version: "26.6"' in wf, "store-apps.yml: pin Xcode 26.6 for the iOS job")
     check("-allowProvisioningUpdates" in wf and "-authenticationKeyPath" in wf,
           "store-apps.yml: xcodebuild must sign with the App Store Connect key (automatic signing)")
@@ -722,10 +718,6 @@ def check_store_ios(wf):
     check(bypass is not None and wf.count("BYPASS_PERMISSION_LOCATION_ALWAYS") == 1,
           "store-apps.yml: BYPASS_PERMISSION_LOCATION_ALWAYS belongs to the customer (geolocator) app only")
     check("submit_to_app_store" not in wf and "--upload-app" in wf, "store-apps.yml: TestFlight only, nothing goes to App Review")
-    # An iOS OAuth client is bound to one bundle id: App Review signs in to the partner app with Google.
-    ios_job = wf.split("runs-on: macos")[-1]
-    check("PARTNER_GOOGLE_IOS_CLIENT_ID: ${{ secrets.PARTNER_GOOGLE_IOS_CLIENT_ID }}" in ios_job,
-          "store-apps.yml: the iOS job must pass PARTNER_GOOGLE_IOS_CLIENT_ID (Google sign-in in the partner app)")
 
 
 def check_ci():

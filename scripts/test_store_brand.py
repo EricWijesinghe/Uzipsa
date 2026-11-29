@@ -32,7 +32,7 @@ class StoreBrand(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.apps = pathlib.Path(self.tmp.name)
-        for app in ("customer", "partner"):
+        for app in ("customer",):
             runner = self.apps / app / "windows" / "runner"
             runner.mkdir(parents=True)
             for f in ("main.cpp", "Runner.rc"):
@@ -56,7 +56,6 @@ class StoreBrand(unittest.TestCase):
 
     def test_labels_follow_the_short_name(self):
         self.assertEqual(self.run_apply("customer"), "청소왕")
-        self.assertEqual(self.run_apply("partner"), "청소왕 파트너")
         no_short = dict(self.brand, short_name="")
         self.assertEqual(self.run_apply("customer", no_short), "청소왕 서비스")
         odd = dict(self.brand, short_name='A&B<"x">')
@@ -66,16 +65,16 @@ class StoreBrand(unittest.TestCase):
         self.assertEqual(self.run_apply("customer", dict(self.brand, short_name="?attr")), "attr")
 
     def test_windows_title_and_version_info_follow_the_brand(self):
-        self.run_apply("partner", dict(self.brand, name='청소왕 "서비스"'))
-        runner = self.apps / "partner" / "windows" / "runner"
+        self.run_apply("customer", dict(self.brand, name='청소왕 "서비스"'))
+        runner = self.apps / "customer" / "windows" / "runner"
         main = (runner / "main.cpp").read_text(encoding="utf-8")
-        self.assertIn(r'window.Create(L"\uCCAD\uC18C\uC655 \uD30C\uD2B8\uB108", origin, size)', main)
+        self.assertIn(r'window.Create(L"\uCCAD\uC18C\uC655", origin, size)', main)
         self.assertTrue(main.isascii(), "no source code page can garble the title")
         rc = (runner / "Runner.rc").read_text(encoding="utf-8")
-        self.assertIn(r'VALUE "ProductName", "청소왕 파트너" "\0"', rc)
-        self.assertIn(r'VALUE "FileDescription", "청소왕 파트너" "\0"', rc)
+        self.assertIn(r'VALUE "ProductName", "청소왕" "\0"', rc)
+        self.assertIn(r'VALUE "FileDescription", "청소왕" "\0"', rc)
         self.assertIn(r'VALUE "CompanyName", "청소왕 서비스" "\0"', rc)
-        self.assertIn('VALUE "InternalName", "partner"', rc, "other values stay")
+        self.assertIn('VALUE "InternalName", "customer"', rc, "other values stay")
         self.assertEqual(store_brand.wide("a\U0001F600"), r"a\U0001F600")
 
     def test_icons_have_every_size_and_ios_is_opaque(self):
@@ -111,7 +110,7 @@ class StoreBrand(unittest.TestCase):
 
     def test_app_ids_come_from_the_variables(self):
         self.assertEqual(store_brand.app_id("customer", {}), "kr.co.dahae.customer")
-        self.assertEqual(store_brand.app_id("partner", {"PARTNER_APP_ID": " com.shop.partner "}), "com.shop.partner")
+        self.assertEqual(store_brand.app_id("customer", {"CUSTOMER_APP_ID": " com.shop.app "}), "com.shop.app")
         for bad in ("com.my-shop.app", "noDots", "com.1shop", "com.my_shop.app"):
             with self.assertRaises(SystemExit):
                 store_brand.app_id("customer", {"CUSTOMER_APP_ID": bad})

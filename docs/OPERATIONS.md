@@ -31,7 +31,7 @@
 
 ```mermaid
 flowchart LR
-  U["고객 앱 · 파트너 앱 · 콘솔 (브라우저)"] -->|"HTTPS 443"| W["web: Caddy (자동 HTTPS)"]
+  U["고객 앱 · 콘솔 (브라우저)"] -->|"HTTPS 443"| W["web: Caddy (자동 HTTPS)"]
   W -->|"/v1/*, /health, /c/*"| A["api: Rust (axum)"]
   W -->|"/admin, /app, 홈페이지"| S["정적 파일"]
   A --> D[("db: PostgreSQL 17")]

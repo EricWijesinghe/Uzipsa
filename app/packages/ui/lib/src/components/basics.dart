@@ -347,7 +347,7 @@ class EmptyState extends StatelessWidget {
   });
   final IconData icon;
 
-  /// An Icon3D id shown instead of the glyph cluster (e.g. 'p_verified'); [icon] is then unused.
+  /// An Icon3D id shown instead of the glyph cluster (e.g. 'empty_inbox'); [icon] is then unused.
   final String? art;
   final String title;
   final String? body;

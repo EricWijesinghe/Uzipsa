@@ -51,10 +51,18 @@ Migrations in the 9000 to 9999 range are additive. Existing migration contents a
 
 ## 6. What stays the same
 
-Same `.env` secrets and `DATA_KEY`, same database and uploads, same backup and key-bundle formats, same domains and certificates, same store app IDs (`kr.co.uzipsa.customer`, `kr.co.uzipsa.partner`) and signing keys, and users stay signed in.
+Same `.env` secrets and `DATA_KEY`, same database and uploads, same backup and key-bundle formats, same domains and certificates, same store app ID (`kr.co.uzipsa.customer`) and signing keys, and users stay signed in.
 
 ## 7. Before a live switch
 
 The acceptance drill runs on scratch data first: update to the bridge, switch to Uzipsa, roll back to the bridge, and update again. The rehearsal on 2026-11-28 on scratch databases passed with the renumbered migrations. Back up before each step; the console asks for it.
 
 See also: [RUNBOOK](RUNBOOK.md), [OPERATIONS](OPERATIONS.md) (rollback section), [ARCHITECTURE](ARCHITECTURE.md).
+
+## 8. Partner app retired in Uzipsa
+
+Owner decision of 2026-11-29: Uzipsa ships no partner (cleaning team) app. In V1 staff assign partners by hand in the console, so the Flutter partner app (`app/apps/partner`), its store build jobs, release kit entries, store listings, website download links and manual chapters were removed.
+
+Kept as they are: partner records, partner management and assignment in both consoles (Expo console and the Flutter console at `/admin-legacy`), and the server's partner API in `backend/` and `backend-java/`. The API stays dormant and unchanged, so parity, migrations and the update path are not affected.
+
+If DODA asks for the partner app again, it comes back from Dahae with the full Dahae features. The `우집사 파트너` entries in App Store Connect and Google Play are outside the repository; the owner decides what happens to them.

@@ -4,7 +4,7 @@
 
 # Renders the manual book screenshots (docs/manual/img/<lang>/<id>.png) from the real screens with
 # sample data, then trims and shrinks them. Flutter tests tagged manual_screenshots; never part of CI.
-# Usage: scripts/manual/shots.sh                 (console, customer, partner)
+# Usage: scripts/manual/shots.sh                 (console, customer)
 #        scripts/manual/shots.sh console         (one app)
 #        SHOT_ONLY=console-login,console-palette scripts/manual/shots.sh console
 # Third-party sites (AWS, Cloudflare, Toss Payments, stores) are not rendered: see docs/manual/img/PLACEHOLDERS.md.
@@ -14,7 +14,7 @@ source "$ROOT/scripts/env.sh"
 FLUTTER="${FLUTTER:-flutter}"
 OUT="$(cd "$ROOT/docs/manual" && mkdir -p img && cd img && (pwd -W 2>/dev/null || pwd))"
 
-for app in ${*:-console customer partner}; do
+for app in ${*:-console customer}; do
   (
     cd "$ROOT/app/apps/$app"
     "$ROOT/scripts/build-slot.sh" "$FLUTTER" test test/manual_screenshots \

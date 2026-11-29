@@ -166,12 +166,6 @@ void main() {
       'logo_3d',
       'empty_inbox',
       'error_offline',
-      'p_nav_jobs',
-      'p_nav_quotes',
-      'p_nav_schedule',
-      'p_camera',
-      'p_verified',
-      'p_payout',
       'c_dashboard',
       'c_bookings',
       'c_quotes',
@@ -250,8 +244,7 @@ void main() {
         );
         if (e.value.hasIdle) {
           expect(
-            File(Icon3DRegistry.assetFor(e.key, idle: true)).existsSync() ||
-                e.key.startsWith('p_'),
+            File(Icon3DRegistry.assetFor(e.key, idle: true)).existsSync(),
             isTrue,
             reason: '${e.key} idle',
           );

@@ -1,7 +1,6 @@
-# Store builds for the customer (default id kr.co.dahae.customer) and partner (kr.co.dahae.partner) apps, on GitHub-hosted
-# runners. Run by hand from Actions → store-apps → Run workflow.
+# Store builds for the customer app (default id kr.co.dahae.customer), on GitHub-hosted runners. Run by hand from
+# Actions → store-apps → Run workflow. The partner app is retired in this edition (docs/EDITION-BRIDGE.md).
 #
-#   app       customer | partner | both
 #   platform  android | ios | both
 #   upload    false: build, check and keep the artifacts only.
 #   brand_from_server  true (default): the home-screen name, launcher icons and colour come from {API_BASE}/v1/brand
@@ -17,13 +16,11 @@
 #   Variables: API_BASE (https://<client domain>), APP_LINK_DOMAIN (bare host, optional; after a domain move
 #              "new.host,old.host": the current one first, three at most, every one gets the Naver App Link),
 #              APPLE_TEAM_ID (the Apple Developer team ID, 10 characters),
-#              CUSTOMER_APP_ID, PARTNER_APP_ID (optional store app ids; a new id is a new store listing).
+#              CUSTOMER_APP_ID (optional store app id; a new id is a new store listing).
 #   Secrets:   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
 #              ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64,
 #              KAKAO_NATIVE_KEY, NAVER_CLIENT_ID, NAVER_CLIENT_NAME, GOOGLE_SERVER_CLIENT_ID, GOOGLE_IOS_CLIENT_ID,
-#              PARTNER_GOOGLE_IOS_CLIENT_ID (the partner bundle id's own iOS OAuth client; App Review signs in with Google),
 #              SOCIAL_PROVIDERS, GOOGLE_SERVICES_JSON_B64, GOOGLE_SERVICE_INFO_PLIST_B64,
-#              PARTNER_GOOGLE_SERVICES_JSON_B64, PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64,
 #              GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (optional; only the upload needs it).
 #   NAVER_CLIENT_SECRET is never passed here: it would end up inside the app. Keep it on the server only.
 # Full list and where each value comes from: docs/DEPLOY.md §3 and docs/guide/11-앱-직접-빌드.md.
@@ -40,11 +37,6 @@ name: store-apps
 on:
   workflow_dispatch:
     inputs:
-      app:
-        description: Which app to build
-        type: choice
-        options: [customer, partner, both]
-        default: both
       platform:
         description: Which store
         type: choice
@@ -82,7 +74,6 @@ jobs:
       - name: Matrix and version
         id: plan
         env:
-          APP: ${{ inputs.app }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
@@ -92,8 +83,8 @@ jobs:
           python3 -I - "$tag" "$number" >> "$GITHUB_OUTPUT" <<'PY'
           import json, os, sys
           tag, number = sys.argv[1], sys.argv[2]
-          app, platform = os.environ["APP"], os.environ["PLATFORM"]
-          rows = [{"app": n} for n in ("customer", "partner") if app in (n, "both")]
+          platform = os.environ["PLATFORM"]
+          rows = [{"app": "customer"}]
           print("android=" + json.dumps(rows if platform in ("android", "both") else []))
           print("ios=" + json.dumps(rows if platform in ("ios", "both") else []))
           print("build_name=" + tag.removeprefix("v"))
@@ -124,14 +115,13 @@ jobs:
       - name: Analyze
         working-directory: app
         run: dart analyze --fatal-infos
-      # The licensee's name, icons and app id (the GitHub variables CUSTOMER_APP_ID / PARTNER_APP_ID; default
-      # kr.co.dahae.<app>). Fails when /v1/brand cannot be read, so nobody ships the built-in brand by accident.
+      # The licensee's name, icons and app id (the GitHub variable CUSTOMER_APP_ID; default
+      # kr.co.dahae.customer). Fails when /v1/brand cannot be read, so nobody ships the built-in brand by accident.
       - name: Name, icons and app id from the server
         env:
           APP: ${{ matrix.app }}
           API_BASE: ${{ vars.API_BASE }}
           CUSTOMER_APP_ID: ${{ vars.CUSTOMER_APP_ID }}
-          PARTNER_APP_ID: ${{ vars.PARTNER_APP_ID }}
           BRAND_FROM_SERVER: ${{ inputs.brand_from_server }}
         run: |
           set -euo pipefail
@@ -151,8 +141,6 @@ jobs:
           SOCIAL_PROVIDERS: ${{ secrets.SOCIAL_PROVIDERS }}
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
-          PARTNER_GOOGLE_SERVICES_JSON_B64: ${{ secrets.PARTNER_GOOGLE_SERVICES_JSON_B64 }}
-          PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64 }}
         run: scripts/ci/native-keys.sh "$APP"
       - name: Upload keystore (runner temp only, never in the repo)
         env:
@@ -183,7 +171,6 @@ jobs:
           # Gradle gives every listed host the Naver App Link (the dart-define keeps the first one only).
           APP_LINK_DOMAIN: ${{ vars.APP_LINK_DOMAIN }}
           CUSTOMER_APP_ID: ${{ vars.CUSTOMER_APP_ID }}
-          PARTNER_APP_ID: ${{ vars.PARTNER_APP_ID }}
         run: |
           set -euo pipefail
           name_arg=()
@@ -250,14 +237,13 @@ jobs:
       - name: Analyze
         working-directory: app
         run: dart analyze --fatal-infos
-      # The licensee's name, icons and app id (the GitHub variables CUSTOMER_APP_ID / PARTNER_APP_ID; default
-      # kr.co.dahae.<app>). Fails when /v1/brand cannot be read, so nobody ships the built-in brand by accident.
+      # The licensee's name, icons and app id (the GitHub variable CUSTOMER_APP_ID; default
+      # kr.co.dahae.customer). Fails when /v1/brand cannot be read, so nobody ships the built-in brand by accident.
       - name: Name, icons and app id from the server
         env:
           APP: ${{ matrix.app }}
           API_BASE: ${{ vars.API_BASE }}
           CUSTOMER_APP_ID: ${{ vars.CUSTOMER_APP_ID }}
-          PARTNER_APP_ID: ${{ vars.PARTNER_APP_ID }}
           BRAND_FROM_SERVER: ${{ inputs.brand_from_server }}
         run: |
           set -euo pipefail
@@ -274,12 +260,9 @@ jobs:
           NAVER_CLIENT_NAME: ${{ secrets.NAVER_CLIENT_NAME }}
           GOOGLE_SERVER_CLIENT_ID: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
-          PARTNER_GOOGLE_IOS_CLIENT_ID: ${{ secrets.PARTNER_GOOGLE_IOS_CLIENT_ID }}
           SOCIAL_PROVIDERS: ${{ secrets.SOCIAL_PROVIDERS }}
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
-          PARTNER_GOOGLE_SERVICES_JSON_B64: ${{ secrets.PARTNER_GOOGLE_SERVICES_JSON_B64 }}
-          PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64 }}
         run: scripts/ci/native-keys.sh "$APP"
       # Only the customer app needs Always-location text off (geolocator_apple, ITMS-90683); read by its Package.swift.
       - name: Location bypass (customer only)
@@ -342,7 +325,6 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           CUSTOMER_APP_ID: ${{ vars.CUSTOMER_APP_ID }}
-          PARTNER_APP_ID: ${{ vars.PARTNER_APP_ID }}
         run: |
           set -euo pipefail
           # -allowProvisioningUpdates + the API key: Xcode creates the profiles (push, Sign in with Apple, associated domains).

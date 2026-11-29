@@ -1,6 +1,6 @@
 # App Store 답안: 개인정보 라벨 · 연령 등급 · 수출 규정
 
-App Store Connect 에 입력할 답을 한곳에 모았어요. 고객 앱(다해)과 파트너 앱(다해 파트너)은 **따로** 입력해요.
+App Store Connect 에 입력할 답을 한곳에 모았어요. 고객 앱(다해) 기준이에요. 파트너 앱은 우집사에서 은퇴했어요 ([EDITION-BRIDGE §8](../EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)). 스토어의 `우집사 파트너` 항목은 사장님이 정해요.
 Google Play 쪽 같은 내용은 `data-safety.md` 예요. 한쪽을 고치면 다른 쪽도 고치세요. 두 문서 모두 v1.6.0 출시 빌드 기준이에요.
 
 근거: 서버 `backend/migrations/`, `backend/crates/api/src/`, 앱 `app/packages/core/lib/src/`, iOS `app/apps/*/ios/Runner/PrivacyInfo.xcprivacy`, `Info.plist`.
@@ -49,25 +49,8 @@ Apple 의 기준 (2026-11 확인, https://developer.apple.com/app-store/app-priv
 **위치**: 고객 앱은 주소 입력 화면에서 [현재 위치로 찾기]를 누를 때만 "앱 사용 중" 위치 권한을 요청해요 (`NSLocationWhenInUseUsageDescription`, 한국어·영어). 좌표는 iPhone 의 주소 변환 기능에만 넘기고 다해 서버로 보내지 않아요. Apple 의 "수집" 정의(우리나 협력사가 볼 수 있게 기기 밖으로 보냄)에 해당하지 않으므로 **위치: 수집하지 않음**이에요. 저장되는 것은 사용자가 확인한 주소(위 "실제 주소")뿐이에요.
 
 
-### 파트너 앱 (다해 파트너)
-분석 이벤트가 없고 위치 권한도 없어요.
-
-| Apple 분류 | 데이터 | 근거 | 사용자에게 연결 | 추적 | 목적 |
-|---|---|---|---|---|---|
-| 연락처 정보 · 이름 | 파트너·팀원 이름, 팀 이름 | `pros`, `team_members` | 예 | 아니요 | 앱 기능 |
-| 연락처 정보 · 이메일 주소 | 이메일 (소셜 로그인 시) | `user_identities.email` | 예 | 아니요 | 앱 기능 |
-| 연락처 정보 · 전화번호 | 파트너·팀원 휴대폰 번호 | `pros.phone`, `team_members.phone` | 예 | 아니요 | 앱 기능 |
-| 금융 정보 · 기타 금융 정보 | 정산 계좌(암호화, 끝 4자리만 표시), 세금 유형 | `payout_accounts`, `pros.tax_type` | 예 | 아니요 | 앱 기능 |
-| 구입 항목 · 구입 내역 | 정산·지급 내역 | `settlements`, `payouts` | 예 | 아니요 | 앱 기능 |
-| 식별자 · 사용자 ID | 내부 ID, 소셜 제공자 ID | `pros.id`, `user_identities` | 예 | 아니요 | 앱 기능 |
-| 식별자 · 기기 ID | 푸시 토큰 | `push_tokens` | 예 | 아니요 | 앱 기능 |
-| 사용자 콘텐츠 · 사진 또는 비디오 | 작업 전후 사진 | `completion_reports`, `uploads` | 예 | 아니요 | 앱 기능 |
-| 사용자 콘텐츠 · 고객 지원 | 운영팀 채팅 | `chat_messages` | 예 | 아니요 | 앱 기능 |
-| 사용자 콘텐츠 · 기타 사용자 콘텐츠 | 견적, 완료 보고 메모 | `quotes`, `completion_reports` | 예 | 아니요 | 앱 기능 |
-| 진단 · 충돌 데이터 | 앱이 직접 보내는 오류 보고(외부 SDK 없음): 오류 메시지·스택·앱 버전, 14일 뒤 삭제 | `client_errors` | **아니요** | 아니요 | 앱 기능 |
-
 ### 앱 안의 개인정보 매니페스트와 맞추기 (개발자용)
-Apple 은 `PrivacyInfo.xcprivacy` 와 위 라벨이 같기를 기대해요. 고객·파트너 앱 매니페스트(`app/apps/*/ios/Runner/PrivacyInfo.xcprivacy`)는 위 표와 같아요. 충돌 데이터는 `NSPrivacyCollectedDataTypeCrashData` (연결 false, 추적 false, 목적 AppFunctionality) 로 적혀 있고, `scripts/ci/check-native.py` 가 빠지지 않았는지 검사해요.
+Apple 은 `PrivacyInfo.xcprivacy` 와 위 라벨이 같기를 기대해요. 고객 앱 매니페스트(`app/apps/customer/ios/Runner/PrivacyInfo.xcprivacy`)는 위 표와 같아요. 충돌 데이터는 `NSPrivacyCollectedDataTypeCrashData` (연결 false, 추적 false, 목적 AppFunctionality) 로 적혀 있고, `scripts/ci/check-native.py` 가 빠지지 않았는지 검사해요.
 
 외부 SDK(Firebase, Google Sign-In, Kakao 등)의 매니페스트는 실제 iOS 빌드의 Xcode "Generate Privacy Report" 로만 확인할 수 있어요. 빌드 뒤 한 번 확인하세요.
 
@@ -80,7 +63,7 @@ Apple 은 `PrivacyInfo.xcprivacy` 와 위 라벨이 같기를 기대해요. 고�
 | 앱 내 제어 | 보호자 통제 (Parental Controls) | 아니요 | 그런 기능이 없어요 |
 | 앱 내 제어 | 연령 확인 (Age Assurance) | 아니요 | 본인확인 기능이 없고 나이로 콘텐츠를 막는 기능도 없어요 |
 | 기능 | 제한 없는 웹 접근 (Unrestricted Web Access) | 아니요 | 앱 안 웹 화면은 결제대행사 결제 페이지만 열어요. 약관 링크는 외부 브라우저로 열려요 |
-| 기능 | 사용자 생성 콘텐츠 (User-Generated Content) | 고객 앱 **예** · 파트너 앱 **예** | 고객 후기(글·사진)가 다른 이용자에게 보여요. 파트너 앱에서도 후기를 보고 신고할 수 있어요 |
+| 기능 | 사용자 생성 콘텐츠 (User-Generated Content) | 고객 앱 **예** | 고객 후기(글·사진)가 다른 이용자에게 보여요 |
 | 기능 | 소셜 미디어 | 아니요 | |
 | 기능 | 메시지 및 채팅 (Messaging and Chat) | **예** | 운영팀과의 상담 채팅이 있어요. 이용자끼리는 대화하지 않지만, 채팅 기능이 있으므로 넓게 답해요 (등급은 그대로 4+) |
 | 기능 | 광고 (Advertising) | 아니요 | 앱 안에 유료 광고가 없어요. 자체 쿠폰·공지 배너는 광고가 아니에요 |

@@ -18,13 +18,13 @@ void main() {
         _app(
           const EmptyState(
             icon: Icons.inbox,
-            art: 'p_verified',
+            art: 'empty_inbox',
             title: 'Pending',
           ),
         ),
       );
       expect(
-        find.byWidgetPredicate((w) => w is Icon3D && w.id == 'p_verified'),
+        find.byWidgetPredicate((w) => w is Icon3D && w.id == 'empty_inbox'),
         findsOneWidget,
       );
       expect(find.byType(ServiceGlyph), findsNothing);

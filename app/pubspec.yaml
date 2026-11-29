@@ -9,7 +9,6 @@ workspace:
   - packages/ui
   - packages/core
   - apps/customer
-  - apps/partner
   - apps/console
   - packages/test_support
 dev_dependencies:

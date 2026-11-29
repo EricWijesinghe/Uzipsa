@@ -1,11 +1,11 @@
-# 24. Customer and partner apps
+# 24. Customer app
 
-**In this chapter:** follow what customers and cleaning teams see and tap in the customer app and the partner app.
-Keep this chapter open when you answer customer questions or train your teams. At the end there is a full test run from booking to payout.
+**In this chapter:** follow what customers see and tap in the customer app.
+Keep this chapter open when you answer customer questions. At the end there is a full test run from booking to completion. Uzipsa has no partner app (24.2).
 
 > **Before you start**
-> - Two phones (or one phone with both apps): the customer app and the partner app. Before the store release, install the test builds from chapter 25 (TestFlight, Play internal testing).
-> - Two different mobile numbers, one for the customer and one for the partner. Do not use the same number for both.
+> - A phone with the customer app. Before the store release, install the test build from chapter 25 (TestFlight, Play internal testing).
+> - One mobile number for the test customer.
 > - For the test run in 24.3: payments connected with **test keys** (chapter 12).
 
 > **Note** Service names, prices, time slots, coupons and banners in the apps all come from your console settings (chapters 18 and 22). The pictures below use sample data.
@@ -144,71 +144,12 @@ The **More** tab has **What's included**, **Payment methods**, **Coupons**, **Po
 
 ---
 
-## 24.2 Partner (cleaning team) app
+## 24.2 Partner app (retired in Uzipsa)
 
-### Sign-up and approval
+The Uzipsa edition has no partner (cleaning team) app. Cleaning teams work without an app: staff assign the team in the console **[Bookings]** and click **[Mark completed]** after the visit (chapter 19).
+Partner records and partner management in the console **[Partners]** (chapter 20) stay as they are. The server's partner features remain in place, unused.
 
-![Partner sign-up / waiting for approval](../img/en/partner-signup.png)
-
-1. Open the partner app and tap **Continue with phone number**.
-2. Enter the number and tap **[Send code]**, then enter the code and tap **[Verify]**.
-3. On **Tell us about you**, fill **Your name**, **Team name**, **Services you offer** and **Where you work**, then tap **[Apply]**.
-4. **Your account is under review** appears. It asks the partner to add a **Payout account** in the meantime.
-5. You (or an admin) click **[Approve]** on that partner in the console **[Partners]**, tick every item in the **Verification checklist**, then click **[Approve as active]** (chapter 20).
-
-**You should now see:** after approval, the partner app shows the **Jobs**, **My quotes**, **Schedule**, **Chat** and **More** tabs.
-
-> **Note** Team members a partner invites must also be approved in the console before they can see customer addresses and take work (chapter 20). A paused account sees **Your account is paused. Please contact operations.**
-
-### Taking jobs
-
-![Jobs list](../img/en/partner-jobs.png)
-
-1. Tap the **Jobs** tab. **Pending payout** shows at the top.
-2. Switch between **Direct** (fixed-price bookings) and **Quote requests** (requests that need a quote).
-3. Sort by **Newest**, **Soonest visit** or **Highest amount**. **Show closed jobs** shows past jobs too.
-4. Each card shows the **Customer estimate** and **Your payout**. The exact address and customer details appear only after accepting.
-
-![Job detail](../img/en/partner-job-detail.png)
-
-5. Tap a card to open it. Check **Service**, **N% fee** and **You receive**.
-6. For a direct booking tap **[Accept job]**; for a quote request tap **[Send quote]**.
-
-**You should now see:** once accepted, the **Address**, **[Directions]**, customer details, **Customer requests**, **Team memo (customer can't see)** and **[Chat with operations]**.
-
-> **Note** Sent quotes are listed on the **My quotes** tab with the status **Waiting**, **Selected**, **Not selected** or **Closed**. A waiting quote can be withdrawn with **[Withdraw]**.
-
-### On the visit day
-
-1. On arrival, tap **[Check in]**.
-2. If the booking has an entry code, tap **[Show entry code]**. It works on the visit day only.
-3. If something goes wrong, tap **[Report a problem]**. It goes to the console **Case queue** (chapter 22).
-
-### Completing the job
-
-![Job completion](../img/en/partner-complete.png)
-
-1. On the job, tap **[Complete job]**.
-2. Under **Before photos** and **After photos**, add at least one photo each with **[Add photo]**.
-3. Tick all four **Checklist** items (**All requested areas cleaned**, **Trash handled, tools collected**, **Windows, power and water checked**, **Customer requests handled**).
-4. Tap **[Mark complete]**.
-
-**You should now see:** **Great work!** and the payout date. If the customer still owes a balance, you see **Payout date is set after the customer pays**.
-
-> **Tip** With a weak signal the app says **No signal. Saved, and it will send once you're back online.** Do not delete the app; open it again where there is a signal.
-
-### Earnings and payouts
-
-![Earnings](../img/en/partner-earnings.png)
-
-1. Tap **More** → **Earnings**.
-2. Switch between **Weekly** and **Monthly**.
-3. **Next payout**, **Waiting to pay**, **Paid out** and the **Settlements** list are shown. A settlement is **Awaiting balance**, **Scheduled**, **Paid** or **On hold**.
-4. Partners who are not registered businesses also see **Estimated withholding (pending)**.
-
-### More
-
-The partner app's **More** tab has **Earnings**, **Reviews**, **Quality score**, **Services & areas**, **Work schedule**, **Payout account**, **Team**, **Notifications**, **Chat with operations**, **Language**, **Theme**, **Sign out** and **Delete account**. Deleting is refused while the partner has assigned jobs or pending payouts.
+> **Note** If the partner app is needed again, it comes back from Dahae with its full features. The partner app's store entries are the owner's call.
 
 ---
 
@@ -216,21 +157,17 @@ The partner app's **More** tab has **Earnings**, **Reviews**, **Quality score**,
 
 Run one full round yourself before you open. Do this **only with payments connected on test keys** (chapter 12).
 
-1. **Partner sign-up**: sign up in the partner app with the partner number (24.2).
-2. **Approve the partner**: in the console **[Partners]**, click **[Approve]** on that partner, fill the **Verification checklist** and click **[Approve as active]** (chapter 20).
-3. **Customer booking**: sign up in the customer app with the customer number, request a consultation for one service, and pay the payment request sent in the chat with the payment company's **test card**.
-4. **Check the console**: the request shows in **[Quote desk]** and **[Inbox]**. After the payment it shows on **[Dashboard]** and **[Bookings]** (chapter 19).
-5. **Partner accepts**: in the partner app **Jobs**, open the booking and tap **[Accept job]**.
-6. **Act out the visit**: in the partner app, **[Check in]** → **[Complete job]** → add photos → tick the checklist → **[Mark complete]**.
-7. **Customer check**: the customer's booking shows **Before** / **After** photos and lets them leave a review. If a balance is due, try **[Pay balance]** too.
-8. **Payout check**: the job appears as **Scheduled** in the console **[Settlements]**. Follow chapter 21 from **[Run payouts]** onwards.
-9. **Cancel and refund test**: make one more booking the same way, cancel it in the customer app with **[Cancel booking]**, and check the refund amount.
+1. **Customer booking**: sign up in the customer app with the customer number, request a consultation for one service, and pay the payment request sent in the chat with the payment company's **test card**.
+2. **Check the console**: the request shows in **[Quote desk]** and **[Inbox]**. After the payment it shows on **[Dashboard]** and **[Bookings]** (chapter 19).
+3. **Assign and complete**: in the console **[Bookings]**, open the booking, assign the team and, acting out the finished visit, click **[Mark completed]** (chapter 19).
+4. **Customer check**: the customer's booking shows as completed and lets them leave a review. If a balance is due, try **[Pay balance]** too.
+5. **Cancel and refund test**: make one more booking the same way, cancel it in the customer app with **[Cancel booking]**, and check the refund amount.
 
-**You should now see:** booking → assignment → completion → payout runs without a break, and notifications reach both phones.
+**You should now see:** booking → assignment → completion runs without a break, and notifications reach the customer's phone.
 
 > **Warning** After switching to live keys (`live_…`), a test moves real money. If you paid by mistake, refund it in the console straight away (chapter 21).
 
-> **Tip** Afterwards, remove the test customer in the console **[Account deletion and data requests]** (chapter 23) and click **[Suspend]** on the test partner in **[Partners]** (chapter 20).
+> **Tip** Afterwards, remove the test customer in the console **[Account deletion and data requests]** (chapter 23).
 
 ---
 
@@ -243,8 +180,5 @@ Run one full round yourself before you open. Do this **only with payments connec
 | The large home menus or prices look wrong | Fix them in **[Catalog & prices]** (chapter 18). Saved changes show in the apps at once. |
 | Every time slot says **Full** | Raise the bookings allowed per time slot (chapter 18). |
 | The terms or privacy screens are empty | Create **Legal** items in **Content** (chapter 22). |
-| The partner app stays on **Your account is under review** | All four **Verification checklist** items must be ticked before **[Approve as active]** works (chapter 20). |
-| The partner's **Jobs** list is empty (**No matching jobs right now**) | Ask the partner to widen **Services & areas** and **Work schedule**. |
-| **[Mark complete]** does not work | Add at least one before and one after photo and tick all four items (**Add at least one photo each and tick every item**). |
 | A customer cannot find how to delete their account | It is **More** → **Account** → **Delete account**. |
 | Chat hours look wrong | Change **Support hours** in **[Setup]** → **Business profile** (chapter 10). |
