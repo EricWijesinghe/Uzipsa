@@ -61,7 +61,7 @@ Good to know:
 
 ### How a settlement is made
 
-1. When a partner completes a job in the partner app, one **settlement** is created for that booking.
+1. When a job assigned to a partner account is completed, one **settlement** is created for that booking. Uzipsa has no partner app (24.2): a booking assigned by team name and closed with **[Mark completed]** in the console creates no settlement, so pay that team outside Uzipsa.
 2. Settlement = job amount − platform fee (the partner's **Fee %**). The screen calls it **Net**.
    - Job amount: the pre-discount price for fixed-price services, the final quote for quoted services. Coupons and first-booking offers are not taken from the partner's share (the platform pays for them).
 3. A settlement moves through these statuses:

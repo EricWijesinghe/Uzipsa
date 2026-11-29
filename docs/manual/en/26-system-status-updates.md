@@ -187,7 +187,7 @@ You should now see: **Alert settings saved** briefly at the bottom of the screen
 
 ### Feature switches
 
-**Feature switches** has the switches **Bookings**, **Chat** and **Payments**. They all start on. Turning one off stops that feature in the customer and partner apps.
+**Feature switches** has the switches **Bookings**, **Chat** and **Payments**. They all start on. Turning one off stops that feature in the customer app.
 
 When to use them:
 - **Payments**: the gateway has a problem and you want to stop payments for a while.
@@ -198,7 +198,7 @@ When to use them:
 
 ### Maintenance mode
 
-When **Maintenance mode** is on, the customer and partner apps show a **We are under maintenance** banner with your maintenance message at the top of the screen. The text under the switch says "maintenance screen", but it is a banner at the top, not a screen that blocks the app. The apps and the console keep working. New bookings, new subscriptions and starting a booking payment are blocked. Viewing or cancelling existing bookings still works.
+When **Maintenance mode** is on, the customer app shows a **We are under maintenance** banner with your maintenance message at the top of the screen. The text under the switch says "maintenance screen", but it is a banner at the top, not a screen that blocks the app. The apps and the console keep working. New bookings, new subscriptions and starting a booking payment are blocked. Viewing or cancelling existing bookings still works.
 
 To turn maintenance mode on:
 

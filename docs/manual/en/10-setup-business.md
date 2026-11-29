@@ -68,7 +68,7 @@ You also meet the store-link and app-version boxes, and turn the customer paymen
 
 ## 10.4 Pick the brand colour
 
-The brand colour is the colour of buttons and headers in the customer app. The partner app uses it for highlights only (chapter 28, 28.4).
+The brand colour is the colour of buttons and headers in the customer app.
 
 1. Under **Brand color**, click one of the 8 round swatches. The swatch gets a dark ring and the preview strip changes colour.
 2. If none fits, type a colour code into the **#RRGGBB** box. Example: `#187A8F` (`#` and 6 digits or letters A–F).
@@ -80,7 +80,7 @@ The brand colour is the colour of buttons and headers in the customer app. The p
 > **Warning** If red text under the colours says **White text on this colour is hard to read, so the apps will not use it. Choose a darker colour.**, choose a darker colour.
 > If you save anyway, the apps ignore that colour. This keeps the white text on buttons readable.
 
-> **Tip** The customer and partner apps fetch the saved colour and logo from the server. Without internet they keep the last colour they received. Chapter 28 explains what changes when.
+> **Tip** The customer app fetches the saved colour and logo from the server. Without internet they keep the last colour they received. Chapter 28 explains what changes when.
 
 ---
 

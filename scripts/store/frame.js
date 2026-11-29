@@ -115,7 +115,7 @@ async function main() {
     count += 1;
   };
 
-  for (const app of ['customer', 'partner']) {
+  for (const app of ['customer']) {
     const colors = CAPTIONS.brand[app];
     const shots = CAPTIONS[app];
     for (const device of listDirs(path.join(RAW, app))) {
@@ -137,18 +137,16 @@ async function main() {
   }
 
   // Feature graphic and poster use the Android raw set, so they need that device folder.
-  for (const app of ['customer', 'partner']) {
+  for (const app of ['customer']) {
     const colors = CAPTIONS.brand[app];
-    const home = app === 'customer' ? '01-home' : '01-jobs';
     for (const lang of listDirs(path.join(RAW, app, 'android'))) {
-      const raw = path.join(RAW, app, 'android', lang, `${home}.png`);
+      const raw = path.join(RAW, app, 'android', lang, '01-home.png');
       if (!fs.existsSync(raw)) continue;
       const f = CAPTIONS.feature[lang];
       const url = writeHtml(`${app}-feature-${lang}.html`, featurePage({
         lang: LANG_TAG[lang], colors, title: f.title, tagline: f.tagline, imgUrl: pathToFileURL(raw).href, imgRatio: imageRatio(raw),
       }));
       await shoot(1024, 500, url, path.join(GRAPHICS, `${app}-feature-${lang}.png`));
-      if (app !== 'customer') continue;
       const cap = CAPTIONS.customer['01-home'][lang];
       const posterUrl = writeHtml(`customer-poster-${lang}.html`, framePage({
         w: 1080, h: 1920, colors, lang: LANG_TAG[lang], lines: cap, imgUrl: pathToFileURL(raw).href, imgRatio: imageRatio(raw), phoneWidth: 0.82, phoneTop: 0.25,

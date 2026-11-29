@@ -34,7 +34,7 @@
 
 ![Staff profile · verification window, checklist tab](../img/en/console-partner-profile-checklist.png)
 
-You should now see: **Done**, and the row's status changes to **Active**. Jobs start to appear in the partner's app.
+You should now see: **Done**, and the row's status changes to **Active**. Staff assign jobs by hand in the console **[Bookings]** (chapter 19).
 
 > **Warning**
 > If any item is unticked, **Tick every checklist item before approving.** appears and the partner is not approved.
@@ -54,7 +54,7 @@ To let them work again, click **[Approve]** on their row, check the checklist an
 
 ### Approve a partner's team members
 
-Partners can invite their team members from the partner app. A team member can see customer addresses and take jobs only after you approve them.
+Team members invited earlier may still be waiting for approval. Uzipsa has no partner app, so no new members are invited (24.2).
 
 1. Look at the list at the very top of **[Partners]**. Each team member shows `team name · member name` and **Pending · phone**.
 2. Click **[Approve]** on the row of a member you have checked.
@@ -233,7 +233,7 @@ Your account is the **owner**. There is only one owner. Handing it to another ad
 |---|---|
 | The partner list has no buttons | This is a consultant account. Sign in as an admin |
 | **[Approve as active]** cannot be clicked | The partner is already active or a save is running. Check all four items are ticked |
-| An approved partner says they get no jobs | Check whether the quality score shows **Paused**. Ask them to close and reopen the partner app |
+| An approved partner says they get no jobs | In Uzipsa, staff assign jobs by hand in the console **[Bookings]** (chapter 19). Also check whether the quality score shows **Paused** |
 | A team member cannot see jobs | Click **[Approve]** for them in the list at the top of **[Partners]** |
 | **The current password is wrong** when viewing the full number | Type your password again as in step 2 of "Identifier" |
 | **Too many attempts. Wait a few minutes and try again.** | Wait a few minutes and try again |

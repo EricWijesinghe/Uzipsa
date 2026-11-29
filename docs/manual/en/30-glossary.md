@@ -17,7 +17,7 @@ Words in bold are names that appear on the console screen exactly as written.
 | **Owner** | **소유자** | The one top administrator of the company. Can unlock payment cards, update the server and hand over the owner role. Usually the business owner | 6, 8 |
 | **Admin** | **관리자** | A staff account that sees every menu and setting | 8, 20 |
 | **Consultant** | **상담원** | A staff account for bookings and chat only. Does not see Setup, Staff, Finance and so on | 8, 20 |
-| Partner (pro) | 파트너 (기사님) | The person who goes to do the cleaning. Uses the partner app | 20, 24 |
+| Partner (pro) | 파트너 (기사님) | The person who goes to do the cleaning. Works without an app in Uzipsa; staff assign them in the console | 20, 24 |
 | Team member | 팀원 | Someone a partner invited. The owner must approve them before they get jobs | 20 |
 | Customer | 고객 | Someone who books through the customer app or website | 24 |
 | Developer (installer) | 개발자 (설치 담당) | The person who installs the server and types server commands for you | 3, 33 |

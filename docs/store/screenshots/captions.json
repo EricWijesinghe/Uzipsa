@@ -1,8 +1,7 @@
 {
   "_note": "Headline captions for scripts/store/frame.js. Each entry: [line 1, line 2]. Keys match the raw file names (NN-name). Languages: ko en (i18n-archive: extra languages archived in archive/i18n-extra-languages, see README to restore).",
   "brand": {
-    "customer": { "a": "#3B5BFD", "b": "#19C39A" },
-    "partner": { "a": "#FF7A59", "b": "#FFB547" }
+    "customer": { "a": "#3B5BFD", "b": "#19C39A" }
   },
   "customer": {
     "01-home": {
@@ -28,24 +27,6 @@
     "06-chat": {
       "ko": ["궁금한 건 바로 채팅으로", "견적도 앱 안에서"],
       "en": ["Chat with your cleaner", "Quotes right in the app"]
-    }
-  },
-  "partner": {
-    "01-jobs": {
-      "ko": ["오늘의 작업을 받아요", "지역과 시간에 맞춰서"],
-      "en": ["Today's jobs, matched to you", "By area and time"]
-    },
-    "02-job-detail": {
-      "ko": ["방문 정보와 메모를 한 화면에", "전후 사진도 바로"],
-      "en": ["Visit details on one screen", "Before and after photos too"]
-    },
-    "03-quote": {
-      "ko": ["이사·입주 견적, 직접 제안", "받을 금액을 실시간으로"],
-      "en": ["Send your own quote", "Your payout updates live"]
-    },
-    "04-earnings": {
-      "ko": ["정산은 매주 수요일", "완료한 작업을 투명하게"],
-      "en": ["Paid out every Wednesday", "Clear settlements for every job"]
     }
   },
   "feature": {
