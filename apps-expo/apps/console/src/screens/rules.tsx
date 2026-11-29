@@ -72,6 +72,7 @@ export default function RulesScreen() {
     <Screen>
       <Muted>{t('rulesIntro')}</Muted>
       <FilterChips
+        inset={0}
         options={RULE_GROUPS.map((g) => ({ key: g.key, label: t(g.label) }))}
         value={group}
         onChange={setGroup}

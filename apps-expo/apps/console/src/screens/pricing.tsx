@@ -57,7 +57,7 @@ export default function PricingScreen() {
   return (
     <View style={s.grow}>
       <View style={s.tabs}>
-        <View style={s.grow}>
+        <View style={s.tabChips}>
           <FilterChips options={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} value={tab} onChange={setTab} />
         </View>
         <TextButton label={t('cCatalogAdvanced')} onPress={() => setAdvanced('menu')} />
@@ -165,6 +165,7 @@ function PricesTab() {
           <Card>
             {rows.map((sv) => (
               <ListRow
+                inset={0}
                 key={sv.code}
                 title={localized(sv.content?.name, lang) || service(sv.code)}
                 subtitle={`${summary(sv.pricing)}${sv.active === false ? ` · ${t('cgArchived')}` : ''}`}
@@ -263,6 +264,7 @@ function NewServiceDialog({ onClose }: { onClose: () => void }) {
       />
       <LabeledField label={t('cgServiceName')} value={f.name} onChangeText={(name) => setF({ ...f, name })} />
       <FilterChips
+        inset={0}
         options={[
           { key: 'fixed', label: t('cgPriceFixed') },
           { key: 'quote', label: t('cgPriceQuote') },
@@ -519,7 +521,7 @@ function Advanced({ open, onOpen }: { open: PricingRule | 'menu'; onOpen: (o: Pr
       {open === 'menu' ? (
         <Card title={t('cCatalogAdvanced')}>
           {(Object.keys(RULE_TITLES) as PricingRule[]).map((r) => (
-            <ListRow key={r} title={t(RULE_TITLES[r])} onPress={() => onOpen(r)} />
+            <ListRow inset={0} key={r} title={t(RULE_TITLES[r])} onPress={() => onOpen(r)} />
           ))}
         </Card>
       ) : (
@@ -576,6 +578,8 @@ function RuleForm({ rule, data }: { rule: PricingRule; data: Json }) {
 
 const s = StyleSheet.create({
   grow: { flex: 1 },
+  // minWidth 0 lets the chip row shrink and scroll on a phone instead of running under 고급 설정.
+  tabChips: { flex: 1, minWidth: 0 },
   tabs: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg, backgroundColor: light.surface },
   start: { alignSelf: 'flex-start' },
   unitRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },

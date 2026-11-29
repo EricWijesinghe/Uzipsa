@@ -107,8 +107,9 @@ describe('직원', () => {
       'POST /v1/admin/staff/s1/active': {},
       'POST /v1/admin/staff/s3/active': {},
     });
-    expect(await screen.findByText('김상담 · a@u.kr')).toBeTruthy();
-    expect(screen.getByText(`${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
+    expect(await screen.findByText('김상담')).toBeTruthy();
+    expect(screen.getByText(`a@u.kr · ${t('cRoleConsultant')}`)).toBeTruthy();
+    expect(screen.getByText(`b@u.kr · ${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffInvite') })[0]!);
     await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));

@@ -1,62 +1,82 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Component, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { Txt, light, space } from '@uzipsa/ui';
+import { EmptyState, ErrorRetry, Txt, light, space } from '@uzipsa/ui';
 
-import { LegacyConsoleLink } from '../../src/kit';
+import { LegacyConsoleLink, useWide } from '../../src/kit';
 import { findSection, LANDING } from '../../src/nav';
 import { renderScreen } from '../../src/screens';
 
-/** Page header (title + one-line hint) over the section. Unknown or not-allowed sections go to 상담함. */
+/**
+ * Page header (title over a one-line hint) and the section. On a phone the title sits in the top bar and only a
+ * short hint stays here, so the list starts near the top. Unknown or not-allowed sections go to 상담함.
+ */
 export default function SectionPage() {
   const { section: slug } = useLocalSearchParams<{ section: string }>();
   const { role } = useSession();
   const { t } = useT();
+  const wide = useWide();
   const section = findSection(slug, role);
   if (!section) return <Redirect href={`/${LANDING}`} />;
   const screen = renderScreen(section.slug);
   return (
     <View style={s.page}>
-      <View style={s.header}>
-        <Txt variant="title" accessibilityRole="header">
-          {t(section.label)}
-        </Txt>
-        {section.hint ? (
-          <Txt variant="small" color={light.inkMuted} style={s.hint}>
-            {t(section.hint)}
-          </Txt>
-        ) : null}
-      </View>
+      {wide || section.hint ? (
+        <View style={[s.header, wide ? null : s.headerNarrow]}>
+          {wide ? (
+            <Txt variant="title" accessibilityRole="header">
+              {t(section.label)}
+            </Txt>
+          ) : null}
+          {section.hint ? (
+            <Txt variant="small" color={light.inkMuted} numberOfLines={wide ? undefined : 2}>
+              {t(section.hint)}
+            </Txt>
+          ) : null}
+        </View>
+      ) : null}
       {screen ? (
-        <View style={s.screen}>{screen}</View>
+        <SectionBoundary key={section.slug}>
+          <View style={s.screen}>{screen}</View>
+        </SectionBoundary>
       ) : (
         // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정): the
         // previous console still has them.
-        <View style={s.body}>
-          <Txt color={light.inkMuted}>{t('sectionSoon')}</Txt>
-          <LegacyConsoleLink />
-        </View>
+        <EmptyState art message={t('sectionSoon')} action={<LegacyConsoleLink />} />
       )}
     </View>
   );
 }
 
+/** One failing screen shows an error with a retry instead of blanking the whole console. */
+class SectionBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? <SectionFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+  }
+}
+
+function SectionFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useT();
+  return <ErrorRetry message={t('errorGeneric')} retryLabel={t('retry')} onRetry={onRetry} />;
+}
+
 const s = StyleSheet.create({
   page: { flex: 1 },
   header: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    gap: space.md,
+    gap: 2,
     paddingHorizontal: space.xl,
     paddingVertical: space.lg,
     backgroundColor: light.surface,
     borderBottomWidth: 1,
     borderBottomColor: light.line,
   },
-  hint: { flexShrink: 1 },
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  headerNarrow: { paddingVertical: space.sm },
   screen: { flex: 1 },
 });

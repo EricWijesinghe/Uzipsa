@@ -367,3 +367,9 @@ it('uploads a photo through the shared upload', async () => {
   await expect(v1.uploadPhoto(api, new Blob(['x']))).resolves.toBe('u');
   expect(calls[0]?.path).toBe('/v1/uploads');
 });
+
+it('unwraps the admin service groups from their {groups} envelope', async () => {
+  const group = { code: 'living', services: ['sofa'] };
+  const { api } = fakeApi(() => ({ body: { groups: [group] } }));
+  await expect(v1.adminServiceGroups(api)).resolves.toEqual([group]);
+});

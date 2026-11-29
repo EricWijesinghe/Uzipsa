@@ -1,4 +1,5 @@
 import { createInstance, type i18n as I18n } from 'i18next';
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 import ICU from 'i18next-icu';
 import { initReactI18next, useTranslation } from 'react-i18next';
 
@@ -36,12 +37,35 @@ export function initI18n(lng: Lang = 'ko'): I18n {
 type Params = Record<string, string | number>;
 export type T = (key: MessageKey, params?: Params) => string;
 
+/** Stored choice first, else the browser or device language: English for `en*`, Korean for everything else. */
+export function pickLang(stored: string | null | undefined, device: string | null | undefined): Lang {
+  if (stored === 'ko' || stored === 'en') return stored;
+  return device?.toLowerCase().startsWith('en') ? 'en' : 'ko';
+}
+
+const BrandNameContext = createContext<Record<Lang, string>>({ ko: '', en: '' });
+
+/** The business name from GET /v1/brand (`name`, `name_en`); an empty value keeps the fallback name. */
+export function BrandNameProvider({
+  ko,
+  en,
+  children,
+}: {
+  ko?: string | null;
+  en?: string | null;
+  children: ReactNode;
+}) {
+  return createElement(BrandNameContext.Provider, { value: { ko: ko ?? '', en: en ?? '' } }, children);
+}
+
 /** Typed translate function plus the label helpers that depend on server codes. */
 export function useT() {
   const { t, i18n } = useTranslation();
+  const named = useContext(BrandNameContext);
   const lang: Lang = i18n.language === 'en' ? 'en' : 'ko';
   const tt: T = (key, params) => (params ? t(key, params) : t(key));
-  return { t: tt, lang, ...labels(tt, lang) };
+  const brand = named[lang].trim() || named.ko.trim() || FALLBACK_BRAND[lang];
+  return { t: tt, lang, ...labels(tt, lang), brand };
 }
 
 /** Labels built from server codes. An unknown code shows the code (services) or nothing (descriptions), never a key. */
@@ -69,6 +93,15 @@ export function labels(t: T, lang: Lang) {
       return m === 0 ? t('durH', { h }) : t('durHM', { h, m });
     },
     won: (amount: number) => formatWon(amount, lang),
+    /** Calendar heading: 2026년 11월, November 2026 (a number pair like 11/2026 reads as a fraction). */
+    monthTitle: (year: number, month: number) =>
+      lang === 'en'
+        ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-US', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          })
+        : t('calMonth', { year, month }),
     /**
      * Sentence of a chat system message `{code, params}`. A code this build does not know (a newer server) reads as a
      * generic notice, never the raw code.
@@ -98,7 +131,7 @@ export function labels(t: T, lang: Lang) {
   };
 }
 
-/** Business name until the live one from GET /v1/brand is wired in. */
+/** Business name until GET /v1/brand answers (BrandNameProvider). */
 export const FALLBACK_BRAND: Record<Lang, string> = { ko: '우집사', en: 'Uzipsa' };
 
 /** 45,000원 in Korean, ₩45,000 in English. */

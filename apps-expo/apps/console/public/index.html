@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" translate="no">
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <!-- The console has its own English: a browser translating the Korean page turned 우집사 into "Butler". -->
+    <meta name="google" content="notranslate" />
     <!--
       Brand values are filled in per request by the web server (Caddy templates on /admin/index.html only), from the
       business profile, the same lines as the 1.6.x console shell. Attributes use single quotes: the API escapes quotes.
@@ -18,6 +20,33 @@
     <link rel="manifest" href="/admin/manifest.json" />
     <title>{{httpInclude "/v1/public/seller-info?field=name"}} 관리자</title>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style>
+      /* The previous console's face (a subset of Pretendard, SIL OFL 1.1: fonts/OFL.txt, fonts/NOTICE.txt), same origin. */
+      @font-face {
+        font-family: 'Console Sans';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/admin/fonts/DahaeSans-Regular.otf') format('opentype');
+      }
+      @font-face {
+        font-family: 'Console Sans';
+        font-weight: 500;
+        font-display: swap;
+        src: url('/admin/fonts/DahaeSans-Medium.otf') format('opentype');
+      }
+      @font-face {
+        font-family: 'Console Sans';
+        font-weight: 600;
+        font-display: swap;
+        src: url('/admin/fonts/DahaeSans-SemiBold.otf') format('opentype');
+      }
+      @font-face {
+        font-family: 'Console Sans';
+        font-weight: 700 900;
+        font-display: swap;
+        src: url('/admin/fonts/DahaeSans-Bold.otf') format('opentype');
+      }
+    </style>
     <style id="expo-reset">
       html,
       body {

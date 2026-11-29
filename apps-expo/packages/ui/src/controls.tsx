@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useFill } from './fill';
-import { Txt } from './text';
+import { textFont, Txt } from './text';
 import { light, MIN_TOUCH, radii, space } from './tokens';
 
 /** The one filled button of a screen: bright fill, bold label in a colour that reads on it. */
@@ -11,14 +11,18 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   busy = false,
+  danger = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  /** Refunds, deletes: the danger red with a white label. */
+  danger?: boolean;
 }) {
   const off = disabled || busy;
-  const { fill, label: fillLabel } = useFill();
+  const brandFill = useFill();
+  const { fill, label: fillLabel } = danger ? { fill: light.danger, label: light.surface } : brandFill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -72,7 +76,10 @@ export function TextButton({
   );
 }
 
-/** Row of a list: optional icon, bold first line, muted second line, chevron when it opens something. */
+/**
+ * Row of a list: optional icon, bold first line, muted second line, chevron when it opens something. `inset` is the
+ * side padding: the page gutter (default) for a full-width list, 0 inside a padded card.
+ */
 export function ListRow({
   title,
   subtitle,
@@ -80,6 +87,7 @@ export function ListRow({
   trailing,
   onPress,
   selected = false,
+  inset = space.gutter,
 }: {
   title: string;
   subtitle?: string;
@@ -87,6 +95,7 @@ export function ListRow({
   trailing?: ReactNode;
   onPress?: () => void;
   selected?: boolean;
+  inset?: number;
 }) {
   return (
     <Pressable
@@ -94,7 +103,7 @@ export function ListRow({
       accessibilityState={onPress ? { selected } : undefined}
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [s.row, selected || pressed ? s.rowOn : null]}
+      style={({ pressed }) => [s.row, { paddingHorizontal: inset }, selected || pressed ? s.rowOn : null]}
     >
       {leading}
       <View style={s.rowText}>
@@ -116,14 +125,31 @@ export const Chevron = () => (
   </Txt>
 );
 
-/** Filled input on the light grey surface. */
+/** Filled input on the light grey surface; on focus a thin ring in the fill colour (web drops its black outline). */
 export function Field(props: TextInputProps) {
+  const [focused, setFocused] = useState(false);
+  const { fill } = useFill();
   return (
     <TextInput
       placeholderTextColor={light.inkMuted}
       maxFontSizeMultiplier={2}
       {...props}
-      style={[s.field, props.style]}
+      onFocus={(e) => {
+        setFocused(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
+      style={[
+        s.field,
+        textFont(),
+        props.multiline ? s.fieldMulti : null,
+        Platform.OS === 'web' ? s.fieldWeb : null,
+        focused ? { borderColor: fill } : null,
+        props.style,
+      ]}
     />
   );
 }
@@ -207,7 +233,11 @@ const s = StyleSheet.create({
     paddingHorizontal: space.lg,
     fontSize: 16,
     color: light.ink,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
+  fieldMulti: { paddingVertical: space.md, textAlignVertical: 'top' },
+  fieldWeb: { outlineStyle: 'none' } as object,
   check: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH, paddingVertical: space.sm },
   box: {
     width: 22,

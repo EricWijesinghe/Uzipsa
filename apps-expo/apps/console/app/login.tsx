@@ -4,11 +4,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { isApiError, secureStorageReady, staffLogin, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { Field, Icon, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { Field, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
+import { BrandMark } from '../src/brand';
 import { LANDING } from '../src/nav';
-
-const ART = ['brand_confirm_check', 'svc_bathroom', 'svc_kitchen', 'svc_aircon', 'svc_sofa', 'svc_move_in'];
 
 /** Staff sign-in (k01): email and password. Uzipsa has no second factor; sensitive actions re-ask the password. */
 export default function Login() {
@@ -53,9 +52,7 @@ export default function Login() {
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.card}>
         <View style={s.art}>
-          {ART.map((id) => (
-            <Icon key={id} id={id} size={40} />
-          ))}
+          <BrandMark size={56} />
         </View>
         <Txt variant="headline" accessibilityRole="header">
           {t('consoleName', { brand })}

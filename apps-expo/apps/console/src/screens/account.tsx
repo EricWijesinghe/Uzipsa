@@ -177,6 +177,7 @@ function SignOutAllCard() {
         title={t('oaSignOutAll')}
         body={t('oaSignOutAllBody')}
         confirmLabel={t('oaSignOutAll')}
+        danger
         cancelLabel={t('oaCancel')}
         busy={busy}
         onCancel={() => setAsk(false)}
@@ -209,6 +210,7 @@ function TransferCard({ me }: { me: unknown }) {
             {t('oaTransferTarget')}
           </Txt>
           <FilterChips
+            inset={0}
             options={targets.map((m) => ({ key: str(m.id), label: `${str(m.name)} · ${str(m.email)}` }))}
             value={to}
             onChange={setTo}

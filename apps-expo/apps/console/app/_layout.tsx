@@ -4,12 +4,17 @@ import { useEffect, useState } from 'react';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
-import { light, ToastProvider } from '@uzipsa/ui';
+import { light, setTextFont, ToastProvider } from '@uzipsa/ui';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
+import { ConsoleBrand, startLang } from '../src/brand';
 import { StepUpProvider } from '../src/stepup';
 
-initI18n('ko');
+initI18n(startLang());
+// The previous console's face, a Pretendard subset (@font-face "Console Sans" in public/index.html, public/fonts).
+setTextFont(
+  '"Console Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, sans-serif',
+);
 const api = createConsoleApi();
 const queryClient = createQueryClient();
 // Live updates: any server event refetches the admin queries (lists, details, the 상담함 badge).
@@ -45,11 +50,13 @@ export default function RootLayout() {
   return (
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <StepUpProvider>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
-          </StepUpProvider>
-        </ToastProvider>
+        <ConsoleBrand>
+          <ToastProvider>
+            <StepUpProvider>
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+            </StepUpProvider>
+          </ToastProvider>
+        </ConsoleBrand>
       </QueryClientProvider>
     </ApiProvider>
   );

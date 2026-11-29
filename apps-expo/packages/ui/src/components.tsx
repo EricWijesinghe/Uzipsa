@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton, TextButton } from './controls';
+import { Icon } from './icon';
 import { Txt } from './text';
 import { light, MIN_TOUCH, radii, space, statusHues } from './tokens';
 
@@ -47,18 +48,29 @@ export function StatusPill({ tone, label }: { tone: StatusTone; label: string })
   );
 }
 
-/** One horizontally scrolling row; the selected chip gets the light tint. */
+/**
+ * One horizontally scrolling row; the selected chip gets the light tint. `inset` pads the ends: the page gutter (the
+ * default) for a full-width row, 0 inside a card or dialog so the chips line up with the fields around them.
+ */
 export function FilterChips<K extends string>({
   options,
   value,
   onChange,
+  inset = space.gutter,
 }: {
   options: readonly { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
+  inset?: number;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+    // flexGrow 0: inside a flex column the row keeps its own height instead of sharing the free space.
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={s.chipsRow}
+      contentContainerStyle={[s.chips, { paddingHorizontal: inset }]}
+    >
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -173,6 +185,7 @@ export function ConfirmDialog({
   onCancel,
   busy = false,
   confirmDisabled = false,
+  danger = false,
   children,
 }: {
   visible: boolean;
@@ -185,6 +198,8 @@ export function ConfirmDialog({
   busy?: boolean;
   /** Keeps the confirm button off while the dialog's own fields are invalid. */
   confirmDisabled?: boolean;
+  /** Refund, delete: the confirm button in the danger red. */
+  danger?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -201,7 +216,13 @@ export function ConfirmDialog({
           <View style={s.dialogActions}>
             <TextButton label={cancelLabel} onPress={onCancel} color={light.inkSoft} disabled={busy} />
             <View style={s.grow}>
-              <PrimaryButton label={confirmLabel} onPress={onConfirm} busy={busy} disabled={confirmDisabled} />
+              <PrimaryButton
+                label={confirmLabel}
+                onPress={onConfirm}
+                busy={busy}
+                disabled={confirmDisabled}
+                danger={danger}
+              />
             </View>
           </View>
         </View>
@@ -249,9 +270,30 @@ export function ErrorRetry({
   );
 }
 
-export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
+/** The three service pieces the Flutter empty state draws (left, right, front). */
+const CLUSTER = ['svc_studio', 'svc_kitchen', 'svc_bathroom'] as const;
+
+/**
+ * Centred note for an empty list or pane. `art`: true draws the service cluster, an icon id draws that one piece.
+ */
+export function EmptyState({ message, action, art }: { message: string; action?: ReactNode; art?: true | string }) {
   return (
-    <View style={s.center}>
+    <View style={[s.center, art ? s.fill : null]}>
+      {art === true ? (
+        <View style={s.cluster} accessible={false}>
+          <View style={[s.clusterSide, { left: 0, transform: [{ rotate: '-8deg' }] }]}>
+            <Icon id={CLUSTER[0]} size={64} />
+          </View>
+          <View style={[s.clusterSide, { right: 0, transform: [{ rotate: '8deg' }] }]}>
+            <Icon id={CLUSTER[1]} size={64} />
+          </View>
+          <View style={s.clusterFront}>
+            <Icon id={CLUSTER[2]} size={76} />
+          </View>
+        </View>
+      ) : art ? (
+        <Icon id={art} size={112} />
+      ) : null}
       <Txt variant="body" color={light.inkMuted} style={s.centerText}>
         {message}
       </Txt>
@@ -338,7 +380,8 @@ const s = StyleSheet.create({
   },
   pressed: { opacity: 0.85 },
   pill: { alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm + 2, paddingVertical: 3 },
-  chips: { gap: space.sm, paddingHorizontal: space.gutter, paddingVertical: space.sm },
+  chipsRow: { flexGrow: 0, flexShrink: 0 },
+  chips: { gap: space.sm, paddingVertical: space.sm, alignItems: 'center' },
   chip: {
     minHeight: 36,
     justifyContent: 'center',
@@ -383,6 +426,10 @@ const s = StyleSheet.create({
   pageHeader: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg },
   center: { alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xxl },
   centerText: { textAlign: 'center' },
+  fill: { flex: 1 },
+  cluster: { width: 176, height: 120 },
+  clusterSide: { position: 'absolute', top: 26 },
+  clusterFront: { position: 'absolute', left: 50, top: 0 },
   dataRow: {
     flexDirection: 'row',
     alignItems: 'center',

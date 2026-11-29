@@ -190,10 +190,16 @@ function BusinessCard({ business }: { business: Json }) {
         autoCapitalize="none"
         maxLength={7}
       />
-      <View style={[s.swatch, { backgroundColor: color }]} accessibilityLabel={t('cSetupColorPreview')}>
-        <Txt weight="700" color={readableOn(color)}>
-          {t('cSetupColorSample')}
+      <View style={s.preview}>
+        <Txt variant="label" color={light.inkSoft}>
+          {t('cSetupColorPreview')}
         </Txt>
+        {/* A sample, not a button: no press role, drawn smaller than the real buttons. */}
+        <View style={[s.swatch, { backgroundColor: color }]} accessible={false}>
+          <Txt variant="label" color={readableOn(color)}>
+            {t('cSetupColorSample')}
+          </Txt>
+        </View>
       </View>
       <Txt variant="label" color={light.inkSoft}>
         {t('cSetupCompany')}
@@ -215,7 +221,9 @@ function BusinessCard({ business }: { business: Json }) {
         onChangeText={(latestVersion) => setF({ ...f, latestVersion })}
         placeholder="2.0.0"
       />
-      <PrimaryButton label={t('cSetupSave')} onPress={save} busy={busy} disabled={uploading} />
+      <View style={s.buttons}>
+        <PrimaryButton label={t('cSetupSave')} onPress={save} busy={busy} disabled={uploading} />
+      </View>
     </Card>
   );
 }
@@ -509,6 +517,13 @@ function ReviewCard({ account }: { account: Json | null }) {
 const s = StyleSheet.create({
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   logo: { width: 64, height: 64, borderRadius: radii.chip, backgroundColor: light.surfaceHigh },
-  swatch: { minHeight: 48, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  preview: { gap: space.xs, alignItems: 'flex-start' },
+  swatch: {
+    minHeight: 36,
+    paddingHorizontal: space.lg,
+    borderRadius: radii.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
 });

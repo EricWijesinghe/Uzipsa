@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { getBrand, getConfig, reportClientError, secureStorageReady, useApi, type Api } from '@uzipsa/api';
-import { useT } from '@uzipsa/i18n';
+import { BrandNameProvider, useT } from '@uzipsa/i18n';
 import { FillProvider, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
 /** The store version of this build (app.config.ts `version`); OTA updates keep it. */
@@ -18,7 +18,14 @@ const CONFIG_STALE_MS = 5 * 60_000;
 export const BRAND_KEY = ['brand'] as const;
 export const CONFIG_KEY = ['config'] as const;
 
-type Brand = { primary_color?: unknown; tagline?: unknown; app_store_url?: unknown; play_store_url?: unknown };
+type Brand = {
+  name?: unknown;
+  name_en?: unknown;
+  primary_color?: unknown;
+  tagline?: unknown;
+  app_store_url?: unknown;
+  play_store_url?: unknown;
+};
 type Config = {
   maintenance?: { on?: unknown; message?: unknown };
   app_versions?: { customer?: { min_app_version?: unknown } };
@@ -48,13 +55,15 @@ export function useTagline(): string {
   return useContext(TaglineContext) ?? t('uzipsaTagline');
 }
 
-/** Supplies the console's fill colour (with a readable label colour) and tagline to every screen. */
+/** Supplies the business name, the console's fill colour (with a readable label colour) and tagline to every screen. */
 export function BrandProvider({ children }: { children: ReactNode }) {
   const brand = useBrand().data;
   return (
-    <FillProvider fill={text(brand?.primary_color)}>
-      <TaglineContext.Provider value={text(brand?.tagline)}>{children}</TaglineContext.Provider>
-    </FillProvider>
+    <BrandNameProvider ko={text(brand?.name)} en={text(brand?.name_en)}>
+      <FillProvider fill={text(brand?.primary_color)}>
+        <TaglineContext.Provider value={text(brand?.tagline)}>{children}</TaglineContext.Provider>
+      </FillProvider>
+    </BrandNameProvider>
   );
 }
 

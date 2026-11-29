@@ -18,7 +18,7 @@ import { Loading, Screen, Section } from '../../src/screen';
  * server's slots; a full one shows 마감.
  */
 export default function Schedule() {
-  const { t, lang } = useT();
+  const { t, lang, monthTitle } = useT();
   const api = useApi();
   const router = useRouter();
   const draft = useDraft();
@@ -57,7 +57,7 @@ export default function Schedule() {
         selected={day}
         lang={lang}
         labels={{
-          title: t('calMonth', { year: month.year, month: month.month }),
+          title: monthTitle(month.year, month.month),
           prev: t('calPrevMonth'),
           next: t('calNextMonth'),
           count: (date) => date,

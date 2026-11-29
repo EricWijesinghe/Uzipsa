@@ -100,7 +100,9 @@ export const adminServices = (api: Api) => call<Service[]>(api, 'GET', '/v1/admi
 export const createService = (api: Api, body: Json) => call(api, 'POST', '/v1/admin/services', { body });
 export const updateService = (api: Api, code: string, body: Json) =>
   call(api, 'PUT', `/v1/admin/services/${id(code)}`, { body });
-export const adminServiceGroups = (api: Api) => call<ServiceGroup[]>(api, 'GET', '/v1/admin/service-groups');
+/** The server answers `{groups: [...]}`, like the public /v1/service-groups. */
+export const adminServiceGroups = async (api: Api) =>
+  (await call<{ groups?: ServiceGroup[] }>(api, 'GET', '/v1/admin/service-groups')).groups ?? [];
 export const updateServiceGroup = (api: Api, code: string, body: Json) =>
   call(api, 'PUT', `/v1/admin/service-groups/${id(code)}`, { body });
 /** `[[hour, capacity | null], …]`; an empty list means unlimited. */

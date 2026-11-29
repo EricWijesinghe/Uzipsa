@@ -373,16 +373,18 @@ describe('서비스 가격', () => {
       policy: { tiers: [{ min_days: 2, percent: 0 }], min_fee: 0, reschedule_min_days: 2 },
     },
     'PUT /v1/admin/cancel-policy': {},
-    'GET /v1/admin/service-groups': [
-      {
-        code: 'clean',
-        title: { ko: '청소', en: 'Cleaning' },
-        chooser: 'list',
-        icon: 'svc_kitchen',
-        services: ['kitchen'],
-        sort_order: 1,
-      },
-    ],
+    'GET /v1/admin/service-groups': {
+      groups: [
+        {
+          code: 'clean',
+          title: { ko: '청소', en: 'Cleaning' },
+          chooser: 'list',
+          icon: 'svc_kitchen',
+          services: ['kitchen'],
+          sort_order: 1,
+        },
+      ],
+    },
     'PUT /v1/admin/service-groups/clean': {},
     'GET /v1/admin/peak-pricing': {
       weekend_bps: 1000,

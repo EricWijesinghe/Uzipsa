@@ -52,7 +52,7 @@ export function PaymentRequestDialog(props: DialogProps) {
 }
 
 function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
-  const { t, won, lang } = useT();
+  const { t, won, lang, monthTitle } = useT();
   const api = useApi();
   const { role } = useSession();
   const { run, busy } = useRun();
@@ -132,7 +132,7 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
               selected={form.visit_date}
               lang={lang}
               labels={{
-                title: t('calMonth', { year: month.year, month: month.month }),
+                title: monthTitle(month.year, month.month),
                 prev: t('calPrevMonth'),
                 next: t('calNextMonth'),
                 count: (date) => dateLabel(date, lang),
@@ -150,6 +150,7 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
             {t('quoteVisit')}
           </Txt>
           <FilterChips
+            inset={0}
             options={visitHours(hours).map((h) => ({ key: String(h), label: hourLabel(h, lang) }))}
             value={String(form.start_hour)}
             onChange={(h) => setForm({ ...form, start_hour: Number(h) })}

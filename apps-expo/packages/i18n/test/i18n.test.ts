@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import en from '../src/locales/en.json';
 import ko from '../src/locales/ko.json';
-import { formatWon, initI18n, labels, type T } from '../src';
+import { formatWon, initI18n, labels, pickLang, type T } from '../src';
 
 const i18n = initI18n('ko');
 const t: T = (key, params) => (params ? i18n.t(key, params) : i18n.t(key));
@@ -81,5 +81,16 @@ describe('labels', () => {
   it('formats won per language', () => {
     expect(formatWon(45000, 'ko')).toBe('45,000원');
     expect(formatWon(45000, 'en')).toBe('₩45,000');
+  });
+});
+
+describe('pickLang', () => {
+  it('keeps a stored choice, else follows the device: English for en*, Korean otherwise', () => {
+    expect(pickLang('ko', 'en-US')).toBe('ko');
+    expect(pickLang('en', 'ko-KR')).toBe('en');
+    expect(pickLang(null, 'en-US')).toBe('en');
+    expect(pickLang(undefined, 'EN')).toBe('en');
+    expect(pickLang(null, 'ja-JP')).toBe('ko');
+    expect(pickLang('fr', undefined)).toBe('ko');
   });
 });

@@ -92,6 +92,7 @@ function EventCard({ item }: { item: Json }) {
   return (
     <Card title={str(item.label) || kind}>
       <FilterChips
+        inset={0}
         options={[
           { key: 'ko' as Lang, label: t('ntLangKo') },
           { key: 'en' as Lang, label: t('ntLangEn') },
