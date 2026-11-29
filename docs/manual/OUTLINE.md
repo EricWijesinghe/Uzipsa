@@ -46,12 +46,12 @@ developer-only material lives in chapter 33.
 
 ### 01. 우리집사는 무엇인가요 · What Uzipsa is — `01-what-is-dahae`
 - 1.1 한 줄 소개, who it is for (`README.md` 누구를 위한 프로그램인가요 / Who it is for).
-- 1.2 Components: server (API + DB + web), admin console (`/admin/`), customer app, partner app, website;
+- 1.2 Components: server (API + DB + web), admin console (`/admin/`), customer app, website (the partner app is retired in Uzipsa);
   how they connect (`docs/ARCHITECTURE.md`, `README.md` 구조, `docs/guide/08` 2-1).
 - 1.3 Roles: 소유자 (owner, `oaOwnerBadge`), 관리자 (`cRoleAdmin`), 상담원 (`cRoleConsultant`), 파트너, 고객,
   개발자 (licensor). What each can see: `adminOnly` rows in `app/apps/console/lib/nav_sections.dart`.
 - 1.4 Main features tour (`README.md` 주요 기능, `docs/FEATURES.md`).
-- Screenshots: `console-dashboard`, `customer-home`, `partner-jobs`.
+- Screenshots: `console-dashboard`, `customer-home`.
 
 ### 02. 시작 전에 준비할 것 · Before you start — `02-before-you-start`
 - 2.1 Accounts checklist (who owns each): AWS (or other cloud), domain/Cloudflare, Toss Payments,
@@ -258,7 +258,7 @@ developer-only material lives in chapter 33.
   roles admin/consultant, `cStaffInvitePending`, resend, reset password, activate/deactivate; staff sign in with email and password (ch. 6).
 - 20.6 Owner hand-over (`oaTransfer`, `oaClaim`) — link to ch. 8.
 - Sources: `docs/guide/04` 파트너 관리, 직원.
-- Screenshots: `console-partners-list`, `console-partner-profile-checklist`, `console-customers`, `console-points-ledger`, `console-staff-list`, `console-staff-invite`, `partner-signup`.
+- Screenshots: `console-partners-list`, `console-partner-profile-checklist`, `console-customers`, `console-points-ledger`, `console-staff-list`, `console-staff-invite`.
 
 ### 21. 결제, 환불, 정산, 재무 · Payments, refunds, settlements, finance — `21-payments-settlement-finance`
 - 21.1 How a payment flows (deposit, balance, virtual account) — customer side `checkout.dart`, `pay_flow.dart`.
@@ -308,7 +308,7 @@ developer-only material lives in chapter 33.
   earnings (`earnings.dart`), quality card, chat.
 - 24.3 A test run the owner should do end to end (book → assign → complete → settle) — staging/test mode only.
 - Labels from `app_ko.arb`/`app_en.arb` (customer/partner keys).
-- Screenshots: `customer-home`, `customer-service`, `customer-booking-flow`, `customer-quote-flow`, `customer-checkout`, `customer-booking-detail`, `customer-chat`, `customer-more`, `partner-jobs`, `partner-job-detail`, `partner-complete`, `partner-earnings`, `partner-signup`.
+- Screenshots: `customer-home`, `customer-service`, `customer-booking-flow`, `customer-quote-flow`, `customer-checkout`, `customer-booking-detail`, `customer-chat`, `customer-more`.
 
 ### 25. 스토어에 앱 올리기 · Publishing to the stores — `25-store-release`
 - 25.1 Who does what (`docs/guide/11` §1, `docs/guide/03` C): owner company owns Play/Apple accounts, developer builds.

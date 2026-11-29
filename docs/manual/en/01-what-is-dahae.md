@@ -27,12 +27,10 @@ Uzipsa has five parts. All of them use **one domain** (for example `example.co.k
 | **Server** | Every app connects to it. Nobody uses it directly | One server in a cloud (AWS or another) |
 | **Admin console** | Owner, admins, consultants | `https://example.co.kr/admin/` (PC or phone browser; can be installed like an app) |
 | **Customer app** | Customers | Android and iPhone app. Web version at `https://example.co.kr/app/` |
-| **Partner app** | Cleaners and their team members | Android and iPhone app |
+| **Partner app** | Cleaners and their team members | Retired in Uzipsa; staff assign teams in the console (24.2) |
 | **Website** | First-time visitors | `https://example.co.kr/` (company page, terms of use, privacy policy) |
 
 ![Customer app home screen](../img/en/customer-home.png)
-
-![Partner app job list](../img/en/partner-jobs.png)
 
 ### What is inside the server
 

@@ -95,12 +95,12 @@ Home-cleaning software that cleaning companies run on their own server
 | 경로 | 내용 |
 |---|---|
 | [backend/](backend/) | Rust 서버 (`crates/api` 는 HTTP API와 작업 실행, `crates/domain` 은 업무 규칙) |
-| [app/](app/) | Flutter 앱: 고객 앱 `apps/customer`, 파트너 앱 `apps/partner`, 사장님 콘솔 `apps/console`, 공용 패키지 `packages/` |
+| [app/](app/) | Flutter 앱: 고객 앱 `apps/customer`, 사장님 콘솔 `apps/console`, 공용 패키지 `packages/`. 파트너 앱은 우집사에서 은퇴했어요 ([에디션 문서](docs/EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)) |
 | [deploy/](deploy/) | 설치 스크립트 `install.sh`, 서버 에이전트 `agent.sh`, Docker Compose, Caddy 설정, 판(edition) 표 `editions` |
 | [website/](website/) | 홈페이지와 결제·약관 페이지 |
 | [docs/](docs/) | 아키텍처, 배포, 운영, 보안, 안내서, 사용설명서 |
 
-구조 요약: 고객 앱, 파트너 앱, 콘솔 (Flutter) → Rust API → PostgreSQL 17, 앞단은 Caddy. 전체 구조와 근거 코드는 [아키텍처 문서](docs/ARCHITECTURE.md)에 있어요.
+구조 요약: 고객 앱, 콘솔 (Flutter) → Rust API → PostgreSQL 17, 앞단은 Caddy. 전체 구조와 근거 코드는 [아키텍처 문서](docs/ARCHITECTURE.md)에 있어요.
 
 진행 중 (이 브랜치에는 없어요): Java 21 서버 포팅과 Expo 앱은 별도 로컬 브랜치에서 만들고 있어요.
 
@@ -261,12 +261,12 @@ Full list: [Feature catalogue](docs/FEATURES.md) (Korean).
 | Path | Contents |
 |---|---|
 | [backend/](backend/) | Rust server (`crates/api`: HTTP API and jobs; `crates/domain`: business rules) |
-| [app/](app/) | Flutter apps: customer `apps/customer`, partner `apps/partner`, owner console `apps/console`, shared `packages/` |
+| [app/](app/) | Flutter apps: customer `apps/customer`, owner console `apps/console`, shared `packages/`. The partner app is retired in Uzipsa ([edition notes](docs/EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)) |
 | [deploy/](deploy/) | Installer `install.sh`, server agent `agent.sh`, Docker Compose, Caddy config, edition table `editions` |
 | [website/](website/) | Public site and payment and terms pages |
 | [docs/](docs/) | Architecture, deploy, operations, security, guides, manual |
 
-Architecture in short: customer, partner and console apps (Flutter) → Rust API → PostgreSQL 17, served behind Caddy. Details with code references: [Architecture](docs/ARCHITECTURE.md) (Korean summary first).
+Architecture in short: customer and console apps (Flutter) → Rust API → PostgreSQL 17, served behind Caddy. Details with code references: [Architecture](docs/ARCHITECTURE.md) (Korean summary first).
 
 Also in this repo, not yet in production: a Java 21 server ([backend-java/](backend-java/)) and Expo apps ([apps-expo/](apps-expo/)). The Java server passes the differential parity replay against the Rust server with 0 unexplained differences across 316 operations ([report](backend-java/parity/replay/report.md)). The Expo apps build an Android APK and run an iOS prebuild in CI ([java-expo workflow](.github/workflows/java-expo.yml)). Production cutover is pending; the Rust server and Flutter apps remain the shipped implementation.
 

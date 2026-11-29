@@ -241,8 +241,8 @@ The full steps are in `docs/guide/11-앱-직접-빌드.md`.
 - Every secret lives only in the Secrets of the GitHub environment **`store`**. Keys, `.p8` files and keystores never go in the repository.
 - A written licence agreement must be in place before starting (`LICENSE` §1.4, §3.1).
 - The first AAB must be uploaded by hand in Play Console. After that, uploads go through the API.
-- Before the build, `scripts/store_brand.py` reads the home-screen name (`short_name`; the partner app adds ` 파트너`), the icons (`store_1024`, `icon_512`) and the colour from `{API_BASE}/v1/brand`. The build stops when the server cannot be read or has no logo. Turn the workflow input `brand_from_server` off only for a build before the server is up.
-- `store` environment variables: `API_BASE`, `APPLE_TEAM_ID`, `APP_LINK_DOMAIN` (after a domain move `new.host,old.host`, three at most), optional `CUSTOMER_APP_ID`, `PARTNER_APP_ID` (default `kr.co.dahae.customer`, `kr.co.dahae.partner`; decide before the first upload; same values as the app ID boxes on the console's **App links** card).
+- Before the build, `scripts/store_brand.py` reads the home-screen name (`short_name`), the icons (`store_1024`, `icon_512`) and the colour from `{API_BASE}/v1/brand`. The build stops when the server cannot be read or has no logo. Turn the workflow input `brand_from_server` off only for a build before the server is up.
+- `store` environment variables: `API_BASE`, `APPLE_TEAM_ID`, `APP_LINK_DOMAIN` (after a domain move `new.host,old.host`, three at most), optional `CUSTOMER_APP_ID` (default `kr.co.dahae.customer`; decide before the first upload; the partner app is retired in Uzipsa; same values as the app ID boxes on the console's **App links** card).
 - When the build is out, the owner clicks **[I built it]** on the console's **Store app build** card to record it (chapter 28, 28.7).
 
 | Symptom | Cause and fix |

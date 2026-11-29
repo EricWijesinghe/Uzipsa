@@ -248,20 +248,6 @@ abstract final class Icon3DRegistry {
     'logo_3d': const Icon3DSpec(Icons.home_rounded, large: true),
     'empty_inbox': const Icon3DSpec(Icons.inbox_rounded, hue: _grey),
     'error_offline': const Icon3DSpec(Icons.cloud_off_rounded, hue: _grey),
-    // Partner app.
-    'p_nav_jobs': const Icon3DSpec(Icons.assignment_rounded, hasIdle: true),
-    'p_nav_quotes': const Icon3DSpec(
-      Icons.request_quote_rounded,
-      hasIdle: true,
-    ),
-    'p_nav_schedule': const Icon3DSpec(Icons.calendar_month_rounded),
-    // Colour clay chat/more beside the clay partner tabs (the customer nav_*
-    // are the design's ink line glyphs).
-    'p_nav_chat': const Icon3DSpec(Icons.chat_bubble_rounded, hasIdle: true),
-    'p_nav_more': const Icon3DSpec(Icons.grid_view_rounded, hasIdle: true),
-    'p_camera': const Icon3DSpec(Icons.photo_camera_rounded),
-    'p_verified': const Icon3DSpec(Icons.verified_rounded),
-    'p_payout': const Icon3DSpec(Icons.savings_rounded, hue: _deep),
     // Console rail (24dp, tilt off).
     'c_dashboard': const Icon3DSpec(Icons.dashboard_rounded),
     'c_bookings': const Icon3DSpec(Icons.event_note_rounded),

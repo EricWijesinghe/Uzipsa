@@ -14,7 +14,7 @@ set -euo pipefail
 mode=${1:-}
 case "$mode" in check|update) ;; *) echo "usage: goldens.sh check|update" >&2; exit 2 ;; esac
 cd "$(dirname "$0")/../../app"
-PKGS=(packages/ui packages/core apps/customer apps/partner apps/console)
+PKGS=(packages/ui packages/core apps/customer apps/console)
 
 has_tests() { [ -d "$1/test" ] && grep -rlqE "@Tags\(\[[^]]*'golden'" "$1/test"; }
 has_pngs() { [ -d "$1/test" ] && [ -n "$(find "$1/test" -path '*goldens*' -name '*.png' -print -quit)" ]; }

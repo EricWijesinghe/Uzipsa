@@ -118,8 +118,8 @@ Leave these empty until the apps are in the stores. Come back after chapter 25.
 |---|---|
 | **App Store · Customer app** | The customer app's Apple App Store address |
 | **Google Play · Customer app** | The customer app's Google Play address |
-| **App Store · Partner app** | The partner app's Apple App Store address |
-| **Google Play · Partner app** | The partner app's Google Play address |
+| **App Store · Partner app** | Leave empty in Uzipsa (the partner app is retired, 24.2) |
+| **Google Play · Partner app** | Leave empty in Uzipsa |
 | **카카오 채널 URL (https://pf.kakao.com/...)** (Kakao channel URL) | Your KakaoTalk channel address (chat button on the website) |
 | **네이버 톡톡 URL (https://talk.naver.com/...)** (Naver TalkTalk URL) | Your Naver TalkTalk address (chat button on the website) |
 

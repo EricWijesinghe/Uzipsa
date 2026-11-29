@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-/// Design system shared by the customer, partner and console apps.
+/// Design system shared by the customer and console apps.
 ///
 /// Surfaces: [AppCard], [GlassBar], [Depth] (per-theme elevation).
 /// Touch: [Pressable] (spring + haptic), [Tilt3D] (perspective hover/drag).

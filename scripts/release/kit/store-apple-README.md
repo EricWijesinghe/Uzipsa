@@ -7,10 +7,10 @@
 1. 저장소 Settings > Environments > `store`: 필수 승인자 (DODA 담당자) 를 넣고 배포 브랜치를 `master` 로 제한.
 2. 같은 환경의 Variables: `API_BASE` (https://서버 도메인, 필수), `APPLE_TEAM_ID`, `APP_LINK_DOMAIN` (선택).
 3. 같은 환경의 Secrets: App Store Connect 키 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_B64`, 로그인·푸시 키 (선택). 목록은 `docs/DEPLOY.md` §3.
-4. Apple Developer 에서 번들 ID `kr.co.dahae.customer` 와 `kr.co.dahae.partner` 를 등록.
+4. Apple Developer 에서 번들 ID `kr.co.dahae.customer` 를 등록 (파트너 앱은 이 에디션에서 은퇴).
 
 ## 2. 빌드 실행 / Run the builds
-- Actions > `store-apps` > Run workflow: `app` = customer / partner / both, `platform` = ios 또는 both, `upload` = true 면 TestFlight 로 올려요.
+- Actions > `store-apps` > Run workflow: `platform` = ios 또는 both, `upload` = true 면 TestFlight 로 올려요.
 - 워크플로는 빌드 전에 `check-native.py` 를 먼저 실행해 설정 오류를 막아요.
 
 ## 3. App Store Connect 체크리스트 / Checklist

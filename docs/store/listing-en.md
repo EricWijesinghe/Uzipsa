@@ -3,7 +3,7 @@
 Check lengths with `python -I docs/store/check_listings.py`. Keep the row order and the limits.
 The brand name Dahae (다해) stays as is; the English name is the transliteration.
 
-The text below uses the default brand **Dahae**. A licensee that ships under its own name pastes it with that name in place of Dahae and checks the lengths again. **DODA ships as 우집사**: the English store name is the brand's English name from the console (`name_en`; for example `Uzipsa`, to confirm with DODA), giving app names such as `Uzipsa - Trusted Cleaning` and `Uzipsa Partner: Cleaner App`, app ids `kr.co.uzipsa.customer` and `kr.co.uzipsa.partner` (GitHub `store` variables `CUSTOMER_APP_ID`, `PARTNER_APP_ID`; left empty they default to `kr.co.dahae.customer`, `kr.co.dahae.partner`).
+The text below uses the default brand **Dahae**. A licensee that ships under its own name pastes it with that name in place of Dahae and checks the lengths again. **DODA ships as 우집사**: the English store name is the brand's English name from the console (`name_en`; for example `Uzipsa`, to confirm with DODA), giving an app name such as `Uzipsa - Trusted Cleaning` and the app id `kr.co.uzipsa.customer` (GitHub `store` variable `CUSTOMER_APP_ID`; left empty it defaults to `kr.co.dahae.customer`). The partner app is retired in Uzipsa ([EDITION-BRIDGE §8](../EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)); the owner decides about the store's partner entries.
 
 ## Customer app · Dahae
 | Field | Limit | Value |
@@ -52,43 +52,12 @@ Customer support: More → Customer support in the app.
 First release. Book a cleaning in a minute, pay securely, and check every visit with photos.
 ```
 
-## Partner app · Dahae Partner
-| Field | Limit | Value |
-|---|---|---|
-| App name | 30 | Dahae Partner: Cleaner App |
-| Subtitle (iOS) | 30 | Jobs in your area and time |
-| Short description (Google) | 80 | Cleaner app: jobs near you, move-in/out quotes, schedule and weekly payouts. |
-| Keywords (iOS) | 100 | cleaner jobs,cleaning job,housekeeping,quote,schedule,payout,earnings,team,partner,move out |
-| Promotional text (iOS) | 170 | Pick jobs that match your areas and available hours. Send your own quotes for move-in and move-out cleanings. Finished jobs are paid out every Wednesday. |
-| Category | | Business |
-
-### Full description
-```
-Dahae Partner is the app for Dahae cleaning professionals. (It is separate from the Dahae customer app.)
-
-· Pick jobs that match your service areas and available times
-· Send your own quotes for move-in and move-out cleanings and get chosen
-· Directions to the visit address, schedule and visit notes on one screen
-· Upload before and after photos to report a finished job
-· Chat with the operations team in the app
-· Invite team members and share the work
-· Finished jobs are paid out every Wednesday; see your earnings in the app
-· Korean and English
-
-To join, enter your areas and services in the app and pass review.
-```
-
-### What's new
-```
-First release. Accept jobs, send quotes, manage your schedule and payouts in one app.
-```
-
 ## App Review Notes
 ```
-This is a home-cleaning marketplace for Korea. Customers book cleaning visits; partner
-cleaners use the separate partner app. Physical services are paid through Korean payment
+This is a home-cleaning marketplace for Korea. Customers book cleaning visits; staff
+assign the cleaning teams. Physical services are paid through Korean payment
 gateway (Toss Payments), so In-App Purchase does not apply (Guideline 3.1.3(e)).
 Sign in with Apple is offered next to the other social logins.
-Demo login: phone <demo number>, code <6-digit code> (set in the console under Setup → Store review demo account). Partner app: Sign in with Google, review account <review Google email> / <password> (an approved partner).
+Demo login: phone <demo number>, code <6-digit code> (set in the console under Setup → Store review demo account).
 Account deletion: More → Account → Delete account.
 ```

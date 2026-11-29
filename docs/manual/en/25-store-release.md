@@ -1,6 +1,6 @@
 # 25. Publishing to the stores
 
-**In this chapter:** do your part, in order, to get the customer app and the partner app onto Google Play and the App Store.
+**In this chapter:** do your part, in order, to get the customer app onto Google Play and the App Store. The partner app is retired in Uzipsa (24.2).
 The developer builds the apps. You create the store accounts in your company's name, give the developer access and help prepare the review.
 
 > **Before you start**
@@ -85,11 +85,10 @@ The built-in app IDs are below. If you publish under your own company in the sto
 | App | Built-in app ID |
 |---|---|
 | Customer app | `kr.co.dahae.customer` |
-| Partner app | `kr.co.dahae.partner` |
 
 If you chose other IDs, put **the same values** in two places.
 
-1. **[Developer]** Set the new IDs in the GitHub `store` environment variables `CUSTOMER_APP_ID` and `PARTNER_APP_ID`, and register the apps in Firebase with the same IDs.
+1. **[Developer]** Set the new ID in the GitHub `store` environment variable `CUSTOMER_APP_ID`, and register the app in Firebase with the same ID.
 2. **[Owner]** On the console **[Setup]** → **App links** card, enter the same IDs in **Android package names (one per line)** and **iOS bundle IDs (one per line)** and click **[Save]** (chapter 15, 15.5). With the built-in IDs, leave both boxes empty.
 
 > **Warning** An app ID **cannot be changed** once the app is in a store. A new ID is a new store app. If the ID of a published app changes, existing customers get no update to it.
@@ -111,14 +110,14 @@ Not your task, but good to know. Details are in chapter 33 (developer appendix).
 1. Registers both apps in both stores (the app IDs above).
 2. Creates the upload keys (Apple API key, Play service account, Android upload key).
 3. Adds app push (Firebase) and social sign-in keys (chapters 15 and 16).
-4. Runs the `store-apps` job on GitHub to build the apps. The app name on the phone's home screen (customer app: **Short name**, partner app: **(short name) 파트너**), the app icon and the colour are read from the server at build time: the values saved in the console's **Business profile** (chapter 28).
+4. Runs the `store-apps` job on GitHub to build the apps. The app name on the phone's home screen (**Short name**), the app icon and the colour are read from the server at build time: the values saved in the console's **Business profile** (chapter 28).
 5. For Android, uploads the very first file to Play Console by hand; after that, builds go to **Internal testing** as drafts automatically.
 6. For iPhone, builds go to **TestFlight**.
 7. After the first upload, puts the Play app-signing fingerprints (SHA-1, SHA-256) into the Kakao and Google consoles and into your console **[Setup]** → **App links** (chapter 15).
 
 ### Install the test builds (you too)
 
-1. **iPhone**: get the **TestFlight** app from the App Store, open the developer's invitation and install the customer and partner apps.
+1. **iPhone**: get the **TestFlight** app from the App Store, open the developer's invitation and install the customer app.
 2. **Android**: install the apps from the Play **Internal testing** link the developer sends.
 3. Do the full test run in chapter 24, section 24.3. Check sign-in (phone, Kakao, Naver, Google, Apple), photos, the payment window and notifications.
 
@@ -160,19 +159,6 @@ Reviewers cannot receive Korean text messages, so one review-only number gets a 
 
 > **Warning** It switches off by itself after 14 days. If the review takes longer, switch it on again. A number already used by a customer, partner or staff member gives **A customer, partner or staff member already uses this number. Enter a number nobody uses.**
 
-### Partner app review account (review Google account)
-
-> **Warning** The fixed sign-in code works **only in the customer app**. In the partner app the demo number gets no text, and the fixed code is refused as a wrong code. The server blocks it on purpose.
-
-- So the partner app reviewer signs in with a review-only **Google account** through **[Continue with Google]** (`docs/store/review-notes.md` section 1).
-1. Create a new Google account just for review. Its address and password are `<REVIEW_GOOGLE_EMAIL>` and `<REVIEW_GOOGLE_PASSWORD>` in the review notes.
-2. Before you submit, sign in to the partner app once with that Google account and finish the number check with the **company mobile number**. Fill the sign-up details (area, services) too.
-3. In the console **[Partners]**, click **[Approve]** on that partner, tick every item in the **Verification checklist**, then click **[Approve as active]** (chapter 20).
-
-**You should now see:** signing in to the partner app with that Google account shows the **Jobs**, **My quotes**, **Schedule**, **Chat** and **More** tabs.
-
-> **Note** If the partner app has no **[Continue with Google]** button, the app build lacks the Google sign-in values. Ask your developer to rebuild (chapter 15). On iPhone the partner app needs its **own** Google iOS client ID (store secret `PARTNER_GOOGLE_IOS_CLIENT_ID`); the customer app's does not work there. A partner build without Google sign-in shows a warning in the build log.
-
 - Do not register a partner or staff member on the demo number. If you do, saving the demo account card again gives **A customer, partner or staff member already uses this number. Enter a number nobody uses.**
 
 ### Review notes and addresses (with the developer)
@@ -187,12 +173,10 @@ Reviewers cannot receive Korean text messages, so one review-only number gets a 
 ### Last check before submission (owner checklist)
 
 - [ ] The review demo account is on and stays on for the whole review.
-- [ ] The review Google account has signed in to the partner app, finished the number check, and is **[Approve as active]** in the console (25.5).
 - [ ] Every `<…>` in the review notes is filled.
-- [ ] Google sign-in works in the partner app on both Android and iPhone: the developer saved `GOOGLE_SERVER_CLIENT_ID` and the partner app's own iOS client ID `PARTNER_GOOGLE_IOS_CLIENT_ID` (chapter 15, 15.3), and the build log has no Google warning for the partner app.
 - [ ] **[Coupons & content]** → **Growth** → **Review reports** has nothing waiting (chapter 22). Handle anything that arrives during review at once.
 - [ ] The customer app's **Terms of service** and **Privacy policy** screens show text (chapter 22, **Legal** content).
-- [ ] If you offer Sign in with Apple: the key (.p8) is in the console Apple card, and `https://your-domain/v1/auth/apple/notifications` is registered as the server notification address in the Apple developer account (chapter 15). One key, `Eric Sign in with Apple`, covers both apps: the server signs with it and uses each app's bundle id (`kr.co.dahae.customer`, `kr.co.dahae.partner`) as its client id.
+- [ ] If you offer Sign in with Apple: the key (.p8) is in the console Apple card, and `https://your-domain/v1/auth/apple/notifications` is registered as the server notification address in the Apple developer account (chapter 15). One key, `Eric Sign in with Apple`: the server signs with it and uses the customer app's bundle id (`kr.co.dahae.customer`) as its client id.
 - [ ] Name and trademark checks: trademark search (KIPRIS), Kakao channel and AlimTalk names, payment merchant name, terms-change notice 7 days ahead (chapter 28).
 - [ ] The server is running. Do not stop it or turn on maintenance mode during review.
 
@@ -208,7 +192,7 @@ Reviewers cannot receive Korean text messages, so one review-only number gets a 
 
 1. In the console, open **[Setup]** → the **Business profile** card (chapter 10).
 2. Find **Store links (the website buttons turn on once filled)**.
-3. Paste the store addresses into the four fields: **App Store · Customer app**, **Google Play · Customer app**, **App Store · Partner app**, **Google Play · Partner app**.
+3. Paste the store addresses into **App Store · Customer app** and **Google Play · Customer app**. Leave the partner app fields empty (Uzipsa has no partner app).
 4. Click **[Save]**.
 
 **You should now see:** **Saved**, and store buttons appear on the website.
@@ -252,7 +236,6 @@ After the review, click **[Disconnect]** on the **Store review demo account** ca
 | The developer cannot create the Apple API key | Check that you (the account holder) clicked **Request Access** for the **App Store Connect API**. |
 | The developer did not get the invitation | Check the email spelling and invite again. Check the spam folder too. |
 | Rejected because the reviewer could not sign in | The demo account may have switched off (14 days). Switch it on again and check the number and code match the review notes. |
-| The reviewer could not get into the partner app | The fixed code works only in the customer app. Check the review notes give the review Google account, and that the account is approved as **active** in the console (25.5). |
 | The reviewer asks how to delete an account | In the app: **More** → **Account** → **Delete account**. On the web: `https://your-domain/delete-account.html`. |
 | Rejected over in-app purchase | Add the English text in `docs/store/review-notes.md` section 4 (cleaning is a physical service) to the review notes and resubmit. |
 | Kakao or Google sign-in fails on Android | The Play app-signing SHA-1 must be registered in the Kakao and Google consoles. Tell the developer (chapter 15). |

@@ -18,7 +18,7 @@ The security model, the controls behind each claim, and the known gaps are in
 
 Include what you can of:
 
-- the affected component (API, installer, website, customer / partner app, console) and version or commit;
+- the affected component (API, installer, website, customer app, console) and version or commit;
 - steps to reproduce or a proof of concept;
 - the impact you expect (data exposure, payment manipulation, account takeover, ...).
 

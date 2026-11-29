@@ -166,20 +166,6 @@ void main() {
     );
   });
 
-  testWidgets('partner chat/more tabs keep their colour clay art', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _app(
-        const Row(
-          children: [Icon3D('p_nav_chat', active: true), Icon3D('p_nav_more')],
-        ),
-      ),
-    );
-    expect(_paint(tester, 'p_nav_chat'), (null, null));
-    expect(_paint(tester, 'p_nav_more'), (null, null));
-  });
-
   testWidgets('an explicit colour paints mono art only', (tester) async {
     await tester.pumpWidget(
       _app(

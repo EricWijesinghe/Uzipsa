@@ -8,7 +8,7 @@ store accounts (guide 11).
 |---|---|---|
 | API image, web image (website, customer web at `/app/`, Expo console at `/admin/`, former Flutter console at `/admin-legacy/`) | `release.yml` → GHCR | `docker pull` via install.sh |
 | install.sh + `SHA256SUMS` + `guide/` + `store/` | `release.yml` → `DIST_REPO` (branches `main` = stable, `beta`; annotated tag `v<VER>` on the release's channel commit) | one `curl … \| sudo bash` line |
-| Customer / partner apps | GitHub Actions `store-apps` in the public repository ([guide 11](guide/11-앱-직접-빌드.md)) | TestFlight / Play internal test, then stores |
+| Customer app (the partner app is retired in Uzipsa) | GitHub Actions `store-apps` in the public repository ([guide 11](guide/11-앱-직접-빌드.md)) | TestFlight / Play internal test, then stores |
 
 **Console (이전 콘솔).** From the release after 3.0.0 the web image serves the Expo console (`apps-expo/apps/console`,
 built in `deploy/web.Dockerfile` with `npm ci` and `npm run build:console`) at `/admin/`, under its own strict CSP.
@@ -220,28 +220,27 @@ run, GitHub-hosted runners incl. macOS, free for public repos). The apps are upl
 1. Settings → Environments → `store`: deployment branch `master`; required reviewers optional.
 2. Environment `store` → Variables: `API_BASE=https://<client domain>`, `APPLE_TEAM_ID` (10 characters),
    `APP_LINK_DOMAIN` (optional, bare host; after a domain move `new.host,old.host`, three at most),
-   `CUSTOMER_APP_ID` / `PARTNER_APP_ID` (optional; default `kr.co.dahae.customer` / `kr.co.dahae.partner`; a licensee
-   with its own store listings sets its own ids here, before the first upload).
+   `CUSTOMER_APP_ID` (optional; default `kr.co.dahae.customer`; a licensee with its own store listing sets its own id
+   here, before the first upload).
 3. Environment `store` → Secrets: `ANDROID_KEYSTORE_B64` (base64 of the upload keystore), `ANDROID_KEYSTORE_PASSWORD`,
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_B64` (App Store Connect key,
    role **Admin** (cloud signing needs it), base64 of the .p8); optional `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (Play API, *Release* permission).
    Keep an offline copy of the keystore: losing it blocks Play updates (recoverable only via Play support).
-4. Create the two apps in App Store Connect / Play Console (bundle ids `kr.co.dahae.customer`,
-   `kr.co.dahae.partner`). The very first Android upload is made by hand in Play Console (the API cannot create it);
+4. Create the customer app in App Store Connect / Play Console (bundle id `kr.co.dahae.customer`). The very first Android upload is made by hand in Play Console (the API cannot create it);
    the first iOS build appears in App Store Connect after the first `store-apps` run with `upload` on.
-   Firebase: the client's Firebase apps must use the same ids (Android package `kr.co.dahae.customer` / `kr.co.dahae.partner`,
-   iOS bundle ids). The google-services plugin fails the build when `google-services.json` has no client for the applicationId.
+   Firebase: the client's Firebase app must use the same id (Android package `kr.co.dahae.customer`,
+   iOS bundle id). The google-services plugin fails the build when `google-services.json` has no client for the applicationId.
 5. Store listing text: `docs/store/listing-{ko,en}.md` (check lengths with
    `python -I docs/store/check_listings.py`); data safety: `docs/store/data-safety.md` (Google) and
    `docs/store/app-privacy.md` (Apple); demo login from the client's console (guide 03 D).
-6. Store images are generated, not hand-made: `scripts/store/generate.sh` renders both apps at the store
+6. Store images are generated, not hand-made: `scripts/store/generate.sh` renders the customer app at the store
    sizes (iPhone 6.9"/6.5", iPad 13", Android 1080x2400), frames them with captions in Korean and English, and
    writes the Play feature graphics and poster. Output: `docs/store/screenshots/<app>/<size>/<lang>/NN-name.png`,
    `docs/store/graphics/`. Re-run after app screen changes, then upload the folders. Captions:
    `docs/store/screenshots/captions.json`. Screen list and fake data: `app/apps/*/test/store_screenshots/`.
 
 **Name, icons and app id come from the server.** Before the build, `scripts/store_brand.py` reads
-`{API_BASE}/v1/brand`: the home-screen name (`short_name`; the partner app adds ` 파트너`), the launcher icons
+`{API_BASE}/v1/brand`: the home-screen name (`short_name`), the launcher icons
 (`store_1024`, adaptive foreground and themed layer from `icon_512`, background `primary_color`) and the iOS icon set
 (flattened to RGB). Gradle and `Keys.xcconfig` take `APP_LABEL` / `APP_ID` from it. The build fails when the server
 cannot be read or has no logo yet; run the workflow with `brand_from_server` off only for a build before the server is up.
@@ -265,9 +264,7 @@ and the Firebase files. All optional except `API_BASE`; a missing key hides that
 | `APP_LINK_DOMAIN` (variable) | bare server host, same as the server `DOMAIN` (e.g. `myshop.co.kr`). Android App Link host and iOS `applinks:` domain. Naver is hidden without it |
 | `GOOGLE_SERVER_CLIENT_ID` | Google Cloud console → Credentials → *Web* OAuth client id (also put it in the console wizard Google card) |
 | `GOOGLE_IOS_CLIENT_ID` | Google Cloud console → *iOS* OAuth client of the customer bundle id (the reversed id is derived) |
-| `PARTNER_GOOGLE_IOS_CLIENT_ID` | the same for the partner bundle id. An iOS client belongs to one bundle id, so the partner app never takes the customer's; without it the partner iOS app has no Google button (App Review signs in with Google, `docs/store/review-notes.md`) |
 | `GOOGLE_SERVICES_JSON_B64`, `GOOGLE_SERVICE_INFO_PLIST_B64` | Firebase project → customer Android/iOS app config files, `base64 -w0` |
-| `PARTNER_GOOGLE_SERVICES_JSON_B64`, `PARTNER_GOOGLE_SERVICE_INFO_PLIST_B64` | same for the partner apps |
 | `SOCIAL_PROVIDERS` | optional override, e.g. `kakao,naver` |
 
 **Naver App Link (M3).** Naver returns the login code to `https://<APP_LINK_DOMAIN>/auth/naver/callback`.
@@ -283,8 +280,7 @@ against `/.well-known/apple-app-site-association` (both sections are served). iO
    win over the server settings as a set, so after a console save a later `dahae applinks` changes nothing
    until the console values are cleared. The card says which source is in use.
 2. Naver Developers app: add the callback URL `https://<APP_LINK_DOMAIN>/auth/naver/callback`.
-3. Apple Developer portal: enable **Associated Domains** on both bundle ids (`kr.co.dahae.customer`,
-   `kr.co.dahae.partner`) so the entitlement can be signed. The iOS build fails without it.
+3. Apple Developer portal: enable **Associated Domains** on the bundle id (`kr.co.dahae.customer`) so the entitlement can be signed. The iOS build fails without it.
 4. Check: `curl -s https://<DOMAIN>/.well-known/assetlinks.json` and `…/apple-app-site-association` return JSON.
    On Android, `adb shell pm get-app-links kr.co.dahae.customer` must show `verified`.
 

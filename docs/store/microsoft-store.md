@@ -1,7 +1,7 @@
 # Microsoft Store 제출 가이드 · Microsoft Store submission guide
 
-대상 앱은 **2개**예요: 고객 앱(다해), 파트너 앱(다해 파트너). 각각 Partner Center에서 **별도 앱**으로 등록해요.
-Two apps (customer, partner). Each is a **separate app** in Partner Center.
+대상 앱은 고객 앱(다해) **1개**예요. 파트너 앱은 우집사에서 은퇴했어요.
+One app (customer). The partner app is retired in Uzipsa.
 
 **사장님용 관리 화면(콘솔)은 스토어 앱이 아니에요.** 웹 브라우저에서 `https://도메인/admin/` 으로 접속해요. Microsoft Store 에 올리지 않고, 이름 예약도 하지 않아요.
 **The owner console is web-only** at `https://DOMAIN/admin/`. It is not submitted to the Microsoft Store and needs no name reservation. Install steps and the offline test list are in `docs/store/console-pwa.md`.
@@ -17,19 +17,18 @@ Listing text: copy from `listing-ko.md` and `listing-en.md` (Korean and English 
 
 | 항목 | 설명 |
 |---|---|
-| Partner Center 계정 | **회사(Company) 계정**이어야 해요. 정책 10.8.3: 계좌·카드 같은 금융 정보를 받는 앱은 개인 계정으로 낼 수 없어요 (고객 앱은 카드 등록, 파트너 앱은 정산 계좌). 등록비가 있어요. / Must be a **Company** account (policy 10.8.3: the apps take card and bank-account details). A registration fee applies. |
+| Partner Center 계정 | **회사(Company) 계정**이어야 해요. 정책 10.8.3: 계좌·카드 같은 금융 정보를 받는 앱은 개인 계정으로 낼 수 없어요 (고객 앱은 카드 등록). 등록비가 있어요. / Must be a **Company** account (policy 10.8.3: the apps take card and bank-account details). A registration fee applies. |
 | 개인정보처리방침 URL | `https://도메인/privacy.html`. 로그인 없이 열려야 해요 (정책 10.5.1). / Must be publicly reachable (policy 10.5.1). |
 | 고객 지원 연락처 | 회사 계정은 스토어 화면에 고객 지원 연락처가 표시돼요 (정책 10.14). 고객센터 이메일·전화를 준비하세요. / Company accounts show support contact details. |
 | 스크린샷 | 가로 1366×768 이상. 권장 1920×1080. 최소 1장, 최대 10장. / Landscape, at least 1366×768 (1920×1080 recommended). 1–10 images. |
 | 앱 아이콘 | 원본 1024×1024 PNG (`app/apps/*/ios/.../Icon-App-1024x1024@1x.png`). 스토어가 크기를 자동으로 만들어요. / Source 1024×1024 PNG; the Store generates the sizes. |
-| 패키지 파일 | `dist/msix/malkkeum-customer.msix`, `malkkeum-partner.msix` (아래 3번). / Package files from step 3. |
+| 패키지 파일 | `dist/msix/malkkeum-customer.msix` (아래 3번). / Package files from step 3. |
 
 ## 2. 이름 예약 · Reserve the name (Partner Center)
 
 1. Partner Center 로그인 → **앱 관리 > 앱 만들기** / Sign in → **Apps > New product**.
 2. 앱 이름 입력 후 예약 / Enter the name and reserve it.
    - 고객: `다해` (영문 Dahae) / Customer: 다해 (Dahae)
-   - 파트너: `다해 파트너` / Partner: 다해 파트너
 3. **제품 ID / 패키지 ID 값 복사** (앱 관리 > 제품 식별 / App identity): **Package/Identity/Name**, **Package/Identity/Publisher**, **Package/Identity/PublisherDisplayName**.
    이 값을 `scripts/store/msix.local.psd1` 파일 또는 환경 변수에 넣어요. 이 값은 Git에 올리지 않아요.
    Copy the values from **App identity**. Put them in `scripts/store/msix.local.psd1` (or env vars). Never commit them.
@@ -40,7 +39,6 @@ Listing text: copy from `listing-ko.md` and `listing-en.md` (Korean and English 
   MSIX_PUBLISHER                = 'CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX'
   MSIX_PUBLISHER_DISPLAY_NAME   = 'Dahae'
   MSIX_IDENTITY_CUSTOMER        = '12345Dahae.Customer'
-  MSIX_IDENTITY_PARTNER         = '12345Dahae.Partner'
 }
 ```
 
@@ -50,7 +48,7 @@ Listing text: copy from `listing-ko.md` and `listing-en.md` (Korean and English 
 pwsh scripts/store/build-msix.ps1 -Store -ApiBase https://도메인
 ```
 
-- 결과: `dist/msix/malkkeum-customer.msix`, `malkkeum-partner.msix` (서명되지 않은 스토어용 패키지). / Output: unsigned store packages.
+- 결과: `dist/msix/malkkeum-customer.msix` (서명되지 않은 스토어용 패키지). / Output: unsigned store packages.
 - 로컬 설치 테스트용은 `-Store` 없이 실행해요 (인증서로 서명). / Without `-Store` it is test-signed for local install.
 - 서버 주소는 `-ApiBase https://도메인` (또는 `MSIX_API_BASE`) 으로 넣어요. 패키지 버전은 스토어 빌드 번호에서 자동으로 올라가요. / Pass the server as `-ApiBase https://DOMAIN` (or `MSIX_API_BASE`); the package version rises with the store build number.
 
@@ -109,7 +107,6 @@ Account deletion: More > Account > Delete account.
 |---|---|---|
 | 업로드 시 "Publisher 불일치" | `msix.local.psd1` 의 Publisher 값이 Partner Center와 다름 | 제품 식별 값 다시 복사 / Copy the identity values again |
 | 로컬 설치 시 "신뢰할 수 없는 게시자" | 테스트 인증서 미설치 | `build-msix.ps1` 를 다시 실행 (인증서를 TrustedPeople에 설치) / Re-run the script |
-| 파트너 앱 아이콘이 기본값 | 아이콘 빌드 누락 | `app/apps/partner/windows/runner/resources/app_icon.ico` 확인 / Check the file |
 | 설치한 앱이 "서버에 연결할 수 없음" | 패키지에 서버 주소가 안 들어감 | 3번의 병합 대기 안내 확인 / See the pending-merge note in step 3 |
 | 두 번째 제출에서 "버전이 이미 있음" | 패키지 버전이 그대로임 | 3번의 병합 대기 안내 확인 / See the pending-merge note in step 3 |
 
@@ -143,26 +140,4 @@ Dahae connects you only with cleaning professionals who passed identity checks a
 · Live progress from team assigned to finished, with before and after photos and reviews
 · In-app chat, cleaning points and coupons
 · Korean and English
-```
-
-**파트너 앱 · 다해 파트너 (ko)**
-```
-다해 청소 전문가 전용 앱. 내 동네 작업 받기, 이사·입주청소 견적, 일정, 매주 수요일 정산.
-
-· 내 활동 지역과 시간에 맞는 작업만 골라 받기
-· 이사·입주청소는 직접 견적 내기
-· 길찾기, 일정, 방문 메모, 전후 사진 업로드
-· 팀원 초대, 운영팀과 앱 채팅
-· 한국어·영어 지원
-```
-
-**Partner app · Dahae Partner (en)**
-```
-The app for Dahae cleaning professionals: jobs in your area, quotes, schedule and weekly payouts.
-
-· Pick jobs that match your areas and available hours
-· Send your own quotes for move-in and move-out cleanings
-· Directions, schedule, visit notes, before and after photos
-· Invite team members, chat with the operations team
-· Paid out every Wednesday; 14 languages
 ```

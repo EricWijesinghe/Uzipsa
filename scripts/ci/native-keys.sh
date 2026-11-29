@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Writes per-build native key files from CI env vars (the store environment in store-apps.yml). Never commit outputs.
-#   scripts/ci/native-keys.sh customer|partner
+#   scripts/ci/native-keys.sh customer   (the only native app here: the partner app is retired in this edition)
 # APP_LINK_DOMAIN = the server DOMAIN (Naver https App Link host), or a comma list after a domain move: the current
 #   domain first, then former ones (three at most). The app signs in through the first; every host is an App Link.
 #   Optional: no host, no Naver button.
@@ -14,25 +14,13 @@
 #   android/app/google-services.json, ios/Runner/GoogleService-Info.plist -> Firebase push (optional)
 # Every key is optional: a missing key hides that sign-in button or disables push, the build still passes.
 set -euo pipefail
-app="${1:?customer or partner}"
-case "$app" in customer|partner) ;; *) echo "unknown app: $app" >&2; exit 2 ;; esac
+app="${1:?customer}"
+case "$app" in customer) ;; *) echo "unknown app: $app" >&2; exit 2 ;; esac
 root="$(cd "$(dirname "$0")/../.." && pwd)/app/apps/$app"
 up=$(printf '%s' "$app" | tr '[:lower:]' '[:upper:]')
 
-# Partner Firebase files have their own vars (separate Firebase apps); everything else is shared.
+# <APP>_<NAME> overrides the shared <NAME> (e.g. CUSTOMER_GOOGLE_SERVICES_JSON_B64).
 pick() { local own="${up}_$1"; printf '%s' "${!own:-${!1:-}}"; }
-
-# A Google iOS OAuth client belongs to one bundle id, so the partner app takes only its own: with the customer's id
-# its Google button would fail on iOS. App Review signs in to the partner app with Google (docs/store/review-notes.md).
-if [ "$app" = partner ]; then
-  export GOOGLE_IOS_CLIENT_ID="${PARTNER_GOOGLE_IOS_CLIENT_ID:-}"
-  wanted=",$(printf '%s' "${SOCIAL_PROVIDERS:-}" | tr -d ' '),"
-  if [ -z "${GOOGLE_SERVER_CLIENT_ID:-}" ] || { [ "$wanted" != ",," ] && [[ "$wanted" != *,google,* ]]; }; then
-    echo "::warning::partner build without Google sign-in (GOOGLE_SERVER_CLIENT_ID unset or SOCIAL_PROVIDERS without google): App Review cannot sign in"
-  elif [ -z "$GOOGLE_IOS_CLIENT_ID" ] && [ "${RUNNER_OS:-}" = macOS ]; then
-    echo "::warning::partner iOS build without Google sign-in: set PARTNER_GOOGLE_IOS_CLIENT_ID (the iOS OAuth client of the partner bundle id)"
-  fi
-fi
 
 # The dart-define gets the current domain only; the native App Link entries get every host.
 hosts=$(printf '%s' "${APP_LINK_DOMAIN:-}" | tr -d ' ')

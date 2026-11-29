@@ -3,7 +3,7 @@
 
 """Store builds take the app name, icons and app id from the licensee's server, so nobody ships the built-in brand.
 
-  python -I scripts/store_brand.py customer|partner >> "$GITHUB_ENV"
+  python -I scripts/store_brand.py customer >> "$GITHUB_ENV"   (the partner app is retired in this edition)
 
 Reads GET {API_BASE}/v1/brand (A: profile + `assets` with absolute public URLs) and writes into app/apps/<app>:
   - Android: legacy launcher icons from `store_1024`, the adaptive foreground and monochrome layers from `icon_512`,
@@ -11,10 +11,10 @@ Reads GET {API_BASE}/v1/brand (A: profile + `assets` with absolute public URLs) 
   - iOS: every AppIcon size from `store_1024`, flattened to RGB (App Store Connect rejects an alpha channel);
   - Windows: the window title (runner/main.cpp) and ProductName / FileDescription (APP_LABEL) and
     CompanyName (the brand name) in runner/Runner.rc.
-Prints APP_LABEL (customer: short_name; partner: "<short_name> 파트너") and APP_ID for the build steps
+Prints APP_LABEL (the short_name) and APP_ID for the build steps
 (Gradle reads them, native-keys.sh writes them into Keys.xcconfig).
 
-Env: API_BASE (https), CUSTOMER_APP_ID / PARTNER_APP_ID (default kr.co.dahae.<app>),
+Env: API_BASE (https), CUSTOMER_APP_ID (default kr.co.dahae.customer),
      BRAND_FROM_SERVER (default true; false keeps the repo's name and icons, for a build before the server is up).
 A server that cannot be reached, or a profile without the store icon, fails the build.
 """
@@ -59,7 +59,7 @@ def label(app, brand):
     name = clean(str(brand.get("short_name") or "").strip() or str(brand.get("name") or "").strip()[:SHORT_MAX])
     if not name:
         sys.exit("/v1/brand has no name")
-    return name if app == "customer" else f"{name} 파트너"
+    return name
 
 
 def fetch(url):
@@ -160,8 +160,8 @@ def apply(app, brand, get, apps=APPS):
 
 
 def main(argv, env):
-    if len(argv) != 2 or argv[1] not in ("customer", "partner"):
-        sys.exit("usage: store_brand.py customer|partner")
+    if len(argv) != 2 or argv[1] != "customer":
+        sys.exit("usage: store_brand.py customer")
     app = argv[1]
     lines = [f"APP_ID={app_id(app, env)}"]
     if (env.get("BRAND_FROM_SERVER") or "true").strip().lower() != "false":

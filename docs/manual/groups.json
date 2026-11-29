@@ -177,7 +177,6 @@
    "console-points-ledger",
    "console-staff-list",
    "console-staff-invite",
-   "partner-signup",
    "console-settlements",
    "console-payout-account-reveal",
    "console-payouts-toss",
@@ -229,10 +228,6 @@
    "customer-booking-detail",
    "customer-chat",
    "customer-more",
-   "partner-jobs",
-   "partner-job-detail",
-   "partner-complete",
-   "partner-earnings",
    "external-play-console-users",
    "external-appstore-users",
    "customer-home-branded"

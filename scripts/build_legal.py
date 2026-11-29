@@ -215,15 +215,11 @@ PARTNERS = f"""
     <p class="lead">원하는 지역과 시간에 일하고, 완료한 작업은 매주 수요일에 정산받아요.</p>
     <div class="trust" style="margin:32px 0">
       <div class="item"><img class="emoji icon3d" src="assets/icons3d/menu_addresses.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><b>원하는 지역만</b><p>서울 25개 구 가운데 활동 지역을 직접 골라요.</p></div>
-      <div class="item"><img class="emoji icon3d" src="assets/icons3d/ui_calendar.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><b>원하는 시간만</b><p>가능한 요일과 시간대를 정하면 맞는 작업만 보여요.</p></div>
+      <div class="item"><img class="emoji icon3d" src="assets/icons3d/ui_calendar.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><b>원하는 시간만</b><p>가능한 요일과 시간대를 알려 주시면 맞는 작업만 배정해요.</p></div>
       <div class="item"><img class="emoji icon3d" src="assets/icons3d/ui_points.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><b>매주 정산</b><p>완료한 작업은 수수료를 뺀 금액이 매주 수요일에 입금돼요.</p></div>
     </div>
     <h2>지원 방법</h2>
-    <ol><li>파트너 앱을 내려받아 휴대전화로 가입합니다.</li><li>팀 이름, 활동 지역, 가능 시간을 입력합니다.</li><li>심사가 끝나면 바로 작업을 받을 수 있어요.</li></ol>
-    <div class="store-badges" style="margin-top:24px">
-      <a class="store" data-link="partner_app_store_url" role="link" aria-disabled="true"><span><small data-t="store_soon">곧 출시</small><b>App Store</b></span></a>
-      <a class="store" data-link="partner_play_store_url" role="link" aria-disabled="true"><span><small data-t="store_soon">곧 출시</small><b>Google Play</b></span></a>
-    </div>
+    <ol><li>고객센터({CONTACT})로 이름, 연락처, 활동 지역과 가능한 시간을 보내 주세요.</li><li>운영팀이 확인한 뒤 연락드려요.</li><li>등록이 끝나면 운영팀이 작업을 배정해 드려요.</li></ol>
 """
 
 LOCATION = f"""

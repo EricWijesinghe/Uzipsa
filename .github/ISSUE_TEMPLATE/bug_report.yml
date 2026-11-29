@@ -9,7 +9,7 @@ body:
     id: surface
     attributes:
       label: Where
-      options: [Customer app, Partner app, Owner console, API / server, Installer / dahae CLI, Website]
+      options: [Customer app, Owner console, API / server, Installer / dahae CLI, Website]
     validations:
       required: true
   - type: input

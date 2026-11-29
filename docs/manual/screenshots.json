@@ -774,16 +774,6 @@
   ]
  },
  {
-  "id": "partner-signup",
-  "app": "partner",
-  "chapter": "20",
-  "what": "Partner app sign-up / waiting-for-approval screen",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
   "id": "console-settlements",
   "app": "console",
   "chapter": "21",
@@ -1038,46 +1028,6 @@
   "app": "customer",
   "chapter": "24",
   "what": "More tab with account, privacy and delete account",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "partner-jobs",
-  "app": "partner",
-  "chapter": "24",
-  "what": "Partner app jobs list",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "partner-job-detail",
-  "app": "partner",
-  "chapter": "24",
-  "what": "Partner job detail with navigate and site actions",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "partner-complete",
-  "app": "partner",
-  "chapter": "24",
-  "what": "Job completion with photos",
-  "lang": [
-   "ko",
-   "en"
-  ]
- },
- {
-  "id": "partner-earnings",
-  "app": "partner",
-  "chapter": "24",
-  "what": "Partner earnings screen",
   "lang": [
    "ko",
    "en"

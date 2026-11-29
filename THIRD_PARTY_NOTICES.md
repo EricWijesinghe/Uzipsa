@@ -3,14 +3,14 @@
 ## 요약 (Korean summary)
 
 - 이 파일은 다해(Dahae) 배포물에 들어가는 제3자 구성요소와 각 라이선스를 나열합니다.
-- 범위: 백엔드 API 바이너리의 Rust crate, 앱 3종(customer, partner, console)의 Dart/Flutter 패키지, 컨테이너 기반 이미지, 글꼴.
+- 범위: 백엔드 API 바이너리의 Rust crate, 앱 2종(customer, console; partner 앱은 이 에디션에서 은퇴)의 Dart/Flutter 패키지, 컨테이너 기반 이미지, 글꼴.
 - 각 구성요소는 자신의 라이선스를 따릅니다. 이 파일은 고지용이며 라이선스 조건을 바꾸지 않습니다. 영문 본문이 우선합니다.
 - 라이선스 조건 자체는 [LICENSE](LICENSE)에 있습니다.
 
 ## Scope and method
 
 - **Rust**: every crate in the normal (non-dev, non-build) dependency graph of the `api` binary (`backend/crates/api`, which includes `backend/crates/domain`), for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`, the two image platforms in [backend/deny.toml](backend/deny.toml). Source of truth: [backend/Cargo.lock](backend/Cargo.lock), license as declared in `cargo metadata --format-version 1 --locked`. Proc-macro crates are listed although they run only at compile time (conservative).
-- **Dart/Flutter**: every hosted package reachable from the `dependencies` (not `dev_dependencies`) of the three shipped apps [apps/customer](app/apps/customer/pubspec.yaml), [apps/partner](app/apps/partner/pubspec.yaml) and [apps/console](app/apps/console/pubspec.yaml), resolved against [app/pubspec.lock](app/pubspec.lock). Licenses are identified from each package's `LICENSE` file in the pub cache, because pub.dev packages do not declare an SPDX identifier. Test-only packages (`test_support`, `integration_test`, `flutter_test`) are not shipped and are not listed.
+- **Dart/Flutter**: every hosted package reachable from the `dependencies` (not `dev_dependencies`) of the two shipped apps [apps/customer](app/apps/customer/pubspec.yaml) and [apps/console](app/apps/console/pubspec.yaml), resolved against [app/pubspec.lock](app/pubspec.lock). Licenses are identified from each package's `LICENSE` file in the pub cache, because pub.dev packages do not declare an SPDX identifier. Test-only packages (`test_support`, `integration_test`, `flutter_test`) are not shipped and are not listed.
 - **Containers, fonts and website assets**: the images in [deploy/docker-compose.yml](deploy/docker-compose.yml), [deploy/web.Dockerfile](deploy/web.Dockerfile), [backend/Dockerfile](backend/Dockerfile) and [deploy/wal/Dockerfile](deploy/wal/Dockerfile), the fonts in [app/packages/ui/assets/fonts](app/packages/ui/assets/fonts/), and the bundled files in [website/](website/).
 - Every component keeps its own license. The "License" column is the identifier as declared by the upstream project (Rust), or as read from its LICENSE text (Dart). If you find a wrong identifier, open an issue.
 
@@ -414,7 +414,7 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 |---|---|---|---|
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/tinyvec/1.13.3 |
 
-## Dart and Flutter packages (customer, partner, console apps)
+## Dart and Flutter packages (customer and console apps)
 
 Dart/Flutter packages: 154 hosted (pub.dev) plus the Flutter SDK packages below. Identifiers are read from each package's LICENSE file (pub.dev does not declare an SPDX id).
 

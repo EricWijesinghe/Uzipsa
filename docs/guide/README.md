@@ -11,7 +11,7 @@
 | 0 | [한 번에 설치하기](00-한번에-설치.md) · *Install in one go* | 서버 빌리기, 도메인 연결, 설치 명령 한 줄, 사장님 계정까지 | 사장님 또는 설치 담당 | 처음 한 번 (약 30분) |
 | 1 | [서버 설치 (자세히)](01-서버-설치.md) · *Server setup in detail* | 서버 사양, 방화벽, 설치가 막힐 때의 자세한 순서 | 설치 담당 | 0번에서 막혔을 때 |
 | 2 | [설정 마법사](02-설정-마법사.md) · *Setup wizard* | 사업장 정보, 결제, 문자, 간편 로그인, 외부 백업 연결 | 설치 담당 + 사장님 | 설치 직후 |
-| 3 | [앱 출시](03-앱-출시.md) · *App store release* | App Store, Google Play에 고객·파트너 앱을 올리는 순서 | 설치 담당 → 개발자 | 스토어에 앱을 올릴 때 |
+| 3 | [앱 출시](03-앱-출시.md) · *App store release* | App Store, Google Play에 고객 앱을 올리는 순서 | 설치 담당 → 개발자 | 스토어에 앱을 올릴 때 |
 | 4 | [사장님 가이드](04-사장님-가이드.md) · *Owner's daily guide* | 콘솔 하루 사용법: 견적, 파트너, 직원, 개인정보 요청 | 사장님 | 매일 5분 |
 | 5 | [체험용 설치](05-demo-install.md) · *Demo install* | 인터넷 없이 이미지 파일로 체험 서버 만들기 | 개발자 | 시연할 때 |
 | 6 | [알림톡 템플릿 등록](06-알림톡-템플릿-등록.md) · *KakaoTalk AlimTalk templates* | 카카오 알림톡 템플릿 7종 등록과 설정 칸 입력 | 설치 담당 | 알림톡을 쓸 때 |
@@ -59,7 +59,7 @@ Start with **guide 0** (install in one go), then **guide 2** (setup wizard) and 
 | 0 | [Install in one go](00-한번에-설치.md) (Korean) | Renting a server, connecting a domain, the one-line install command, creating the owner account | Owner or installer | Once, about 30 minutes |
 | 1 | [Server setup in detail](01-서버-설치.md) (Korean) | Server size, firewall, step-by-step fallback when guide 0 gets stuck | Installer | When guide 0 is blocked |
 | 2 | [Setup wizard](02-설정-마법사.md) (Korean) | Business details, payments, SMS, social sign-in, offsite backup | Installer and owner | Right after install |
-| 3 | [App store release](03-앱-출시.md) (Korean) | Publishing the customer and partner apps to the App Store and Google Play | Installer, then developer | When the apps go to the stores |
+| 3 | [App store release](03-앱-출시.md) (Korean) | Publishing the customer app to the App Store and Google Play | Installer, then developer | When the apps go to the stores |
 | 4 | [Owner's daily guide](04-사장님-가이드.md) (Korean) | Daily console use: quotes, partners, staff, privacy requests | Owner | Five minutes a day |
 | 5 | [Demo install](05-demo-install.md) (Korean) | Building a demo server from an image file, without GitHub | Developer | Offline demos |
 | 6 | [KakaoTalk AlimTalk templates](06-알림톡-템플릿-등록.md) (Korean) | Registering the seven AlimTalk templates and entering them in the wizard | Installer | When AlimTalk is used |

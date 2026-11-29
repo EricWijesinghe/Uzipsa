@@ -22,7 +22,7 @@ NOTICES = REPO / "THIRD_PARTY_NOTICES.md"
 ROOT_CRATE = "api"
 TRIPLES = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]  # the two image platforms (backend/deny.toml)
 PUB_LOCK = REPO / "app" / "pubspec.lock"
-SHIPPED_APPS = ["customer", "partner", "console"]  # app/apps/*, the three apps THIRD_PARTY_NOTICES.md covers
+SHIPPED_APPS = ["customer", "console"]  # app/apps/*, the two apps THIRD_PARTY_NOTICES.md covers
 
 
 TREE_LINE = re.compile(r"^(\S+) v(\S+?)(?: \(proc-macro\))?$")

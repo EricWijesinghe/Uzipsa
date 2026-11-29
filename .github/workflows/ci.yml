@@ -162,7 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/core, packages/ui, apps/customer, apps/partner, apps/console]
+        package: [packages/core, packages/ui, apps/customer, apps/console]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

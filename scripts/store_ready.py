@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-"""Makes the customer and partner apps store-ready. Idempotent: safe to run again.
+"""Makes the customer and console apps store-ready (the partner app is retired in this edition). Idempotent: safe to run again.
 
   python -I scripts/store_ready.py
 
@@ -17,7 +17,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "app" / "apps"
-APPS = ("customer", "partner", "console")
+APPS = ("customer", "console")
 PHOTO = "청소 전후 사진과 상담 사진을 올리기 위해 사진 보관함에 접근해요."
 CAMERA = "청소 전후 사진을 바로 찍어 올리기 위해 카메라를 사용해요."
 

@@ -19,7 +19,7 @@
   source the store-apps workflow uses: it only rises, so a second upload is never rejected for a reused number.
   Android store builds are obfuscated; their Dart symbol files go to <targets>\release-symbols
   (kept on this PC to read crash reports with "flutter symbolize", never staged or shipped).
-  The console is web-only: MSIX packages are built for the customer and partner apps.
+  The console is web-only: the MSIX package is built for the customer app (the partner app is retired in this edition).
 
   -Publish swaps the staged demo kit (1-Demo) in as the Desktop folder "Malkkeum Demo". The old folder
   is renamed "Malkkeum Demo (previous <time>)"; nothing on the Desktop is ever deleted or overwritten.
@@ -81,10 +81,10 @@ $KitName = 'Malkkeum Demo'
 # Desktop folders that publishing must never rename, overwrite or delete.
 $ProtectedKits = 'Malkkeum Demo (backup - works)', 'Malkkeum Demo (previous)'
 # Top level of the verified demo kit. Anything else in 1-Demo is a mistake.
-$KitLayout = 'api.exe', 'console', 'Malkkeum-Customer.apk', 'Malkkeum-Partner.apk', 'api-address.txt',
+$KitLayout = 'api.exe', 'console', 'Malkkeum-Customer.apk', 'api-address.txt',
   'Start-Demo.ps1', 'Run-Server.ps1', 'Run-Emulator.ps1', 'Malkkeum Demo.cmd', 'README.txt', 'docs'
-$DemoSteps = 'apk-demo-customer', 'apk-demo-partner', 'demo-kit'
-$StoreSteps = 'aab-customer', 'aab-partner', 'apk-store-customer', 'apk-store-partner', 'msix-build-customer', 'msix-build-partner'
+$DemoSteps = 'apk-demo-customer', 'demo-kit'
+$StoreSteps = 'aab-customer', 'apk-store-customer', 'msix-build-customer'
 # Toolchain for every step, so a single -Only run works the same as a full run.
 $env:JAVA_HOME = $Jdk
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
@@ -428,7 +428,7 @@ function Step-MsixPack {
   # Both passes get the same version and the address the msix-build steps baked in (the script checks it).
   $common = '-NoProfile', '-File', $msixScript, '-SkipBuild', '-ApiBase', (Get-StoreApiBase), '-BuildNumber', "$(Get-BuildNumber)"
   Run 'pwsh' $common
-  foreach ($app in 'customer', 'partner') { Copy-Output "$dist\malkkeum-$app.msix" "$Msix\test-signed\malkkeum-$app.msix" }
+  Copy-Output "$dist\malkkeum-customer.msix" "$Msix\test-signed\malkkeum-customer.msix"
   Act "export the public test-signing certificate -> $Msix\malkkeum-test-signing.cer" {
     $cer = Join-Path $root 'scripts\store\.local\test-signing.pfx'
     $pw = (Get-Content -Raw (Join-Path $root 'scripts\store\.local\test-signing.password')).Trim()
@@ -436,7 +436,7 @@ function Step-MsixPack {
     [IO.File]::WriteAllBytes("$Msix\malkkeum-test-signing.cer", $pfx.Export('Cert'))
   }
   Run 'pwsh' ($common + '-Store')
-  foreach ($app in 'customer', 'partner') { Copy-Output "$dist\malkkeum-$app.msix" "$Msix\store\malkkeum-$app.msix" }
+  Copy-Output "$dist\malkkeum-customer.msix" "$Msix\store\malkkeum-customer.msix"
 }
 
 function Step-DockerStart {
@@ -537,25 +537,25 @@ function Step-Verify {
   # Every binary that carries a server address: none may have an empty host, demo APKs must match api-address.txt.
   Assert-BakedBase "$Demo\console\main.dart.js"
   $demoApi = if ($DryRun) { 'http://<api-address.txt>:' + $ApiPort } else { "http://$(Get-StagedHost):$ApiPort" }
-  foreach ($f in "$Demo\Malkkeum-Customer.apk", "$Demo\Malkkeum-Partner.apk") { Assert-BakedBase $f $demoApi }
-  $storeFiles = "$Android\customer-release.aab", "$Android\partner-release.aab", "$Android\customer-universal.apk", "$Android\partner-universal.apk"
-  $msixFiles = foreach ($app in 'customer', 'partner') { "$Msix\test-signed\malkkeum-$app.msix"; "$Msix\store\malkkeum-$app.msix" }
+  Assert-BakedBase "$Demo\Malkkeum-Customer.apk" $demoApi
+  $storeFiles = "$Android\customer-release.aab", "$Android\customer-universal.apk"
+  $msixFiles = "$Msix\test-signed\malkkeum-customer.msix", "$Msix\store\malkkeum-customer.msix"
   foreach ($f in $storeFiles + $msixFiles) { Assert-BakedBase $f }
-  foreach ($f in "$Android\customer-release.aab", "$Android\partner-release.aab") {
+  foreach ($f in @("$Android\customer-release.aab")) {
     Act "jarsigner -verify $f" {
       $out = (& "$Jdk\bin\jarsigner.exe" -verify $f 2>&1 | Out-String)
       if ($out -notmatch 'jar verified') { throw "Not a verified signed bundle: $f" }
       Log "   jar verified: $(Split-Path $f -Leaf)"
     }
   }
-  foreach ($f in "$Android\customer-universal.apk", "$Android\partner-universal.apk", "$Demo\Malkkeum-Customer.apk", "$Demo\Malkkeum-Partner.apk") {
+  foreach ($f in "$Android\customer-universal.apk", "$Demo\Malkkeum-Customer.apk") {
     Act "aapt2 dump badging $f" {
       $badging = (& "$bt\aapt2.exe" dump badging $f 2>&1 | Select-String '^package:' | Select-Object -First 1)
       Log "   $(Split-Path $f -Leaf): $badging"
       if ($LASTEXITCODE -ne 0 -or -not $badging) { throw "aapt2 cannot read $f" }
     }
   }
-  foreach ($f in "$Android\customer-universal.apk", "$Android\partner-universal.apk") {
+  foreach ($f in @("$Android\customer-universal.apk")) {
     Act "apksigner verify --print-certs $f" {
       $out = (& "$bt\apksigner.bat" verify --print-certs $f 2>&1 | Out-String)
       if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed: $f" }
@@ -661,16 +661,12 @@ $Steps = [ordered]@{
   'api' = { Step-Api }
   'console' = { Step-Console }
   'apk-demo-customer' = { Step-DemoApk 'customer' 'Malkkeum-Customer.apk' }
-  'apk-demo-partner' = { Step-DemoApk 'partner' 'Malkkeum-Partner.apk' }
   'demo-kit' = { Step-DemoKit }
   'keystore' = { Step-Keystore }
   'aab-customer' = { Step-AndroidBuild 'customer' 'aab' }
-  'aab-partner' = { Step-AndroidBuild 'partner' 'aab' }
   'apk-store-customer' = { Step-AndroidBuild 'customer' 'apk' }
-  'apk-store-partner' = { Step-AndroidBuild 'partner' 'apk' }
   'apk-console' = { Step-ConsoleApk }
   'msix-build-customer' = { Step-MsixBuild 'customer' }
-  'msix-build-partner' = { Step-MsixBuild 'partner' }
   'msix-pack' = { Step-MsixPack }
   'docker-start' = { Step-DockerStart }
   'docker-api' = { Step-DockerApi }
