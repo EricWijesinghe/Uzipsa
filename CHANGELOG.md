@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-11-30
+
+3.0.1 brings the console (`/admin/`) closer to the previous console and retires the partner app. The server, the database and every `dahae` command are unchanged.
+
+### Changed
+- Console layout: inline sidebar rows with hover and selected tint, a round unread badge, the selected 더보기 row kept in view, one page width, one compact primary button style, staff cards laid out like list rows, chip rows that wrap on wide screens, and page hints that keep to one line.
+- Console details: the paid calendar counts every paid visit of the month, content items show a 숨김 pill and an 전체 filter, English visit and activity times read naturally, and multiline fields are padded like single-line ones.
+
 ### Removed
 - The partner app is retired in Uzipsa (owner decision, 2026-11-29): staff assign partners by hand in the console. The Flutter partner app (`app/apps/partner`), its store build choice and secrets in `store-apps`, its CI test and golden jobs, release kit and MSIX entries, partner-only icons, store listings and review notes, the website's partner app download buttons and the manual's partner app chapters are gone. Partner records, partner management and assignment in both consoles, and the server's partner API (dormant, unchanged) stay. If DODA asks for it again, the partner app comes back from Dahae with the full Dahae features.
 
