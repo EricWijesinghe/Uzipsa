@@ -148,7 +148,9 @@ export const allowsCleartext = (env: Env) =>
 export function buildConfig(env: Env): ExpoConfig {
   const build = storeBuildNumber(env);
   return {
-    name: '우집사',
+    // ASCII: Xcode derives the project and binary name from it (Korean letters fall back to 'app', which collides with
+    // the bundled app/ assets folder). The home-screen name stays 우집사 through CFBundleDisplayName and the locales.
+    name: 'Uzipsa',
     slug: 'uzipsa',
     // `uzipsapay` brings the customer back from ISP and app-card apps (Toss card.appScheme, src/paylinks.ts).
     scheme: ['uzipsa', 'uzipsapay'],
@@ -169,6 +171,7 @@ export function buildConfig(env: Env): ExpoConfig {
       // No keychain-access-groups: the default group is where the 1.6.x app's sign-in lives (update-path doc §1).
       entitlements: { 'aps-environment': 'production' },
       infoPlist: {
+        CFBundleDisplayName: '우집사',
         LSApplicationQueriesSchemes: PAY_APP_SCHEMES,
         UIBackgroundModes: ['remote-notification'],
         ITSAppUsesNonExemptEncryption: false,
