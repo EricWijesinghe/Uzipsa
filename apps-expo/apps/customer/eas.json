@@ -22,7 +22,7 @@
   "submit": {
     "production": {
       "android": { "track": "internal" },
-      "ios": { "appleTeamId": "283BFNU8GR" }
+      "ios": { "appleTeamId": "283BFNU8GR", "ascAppId": "6838343157" }
     }
   }
 }
