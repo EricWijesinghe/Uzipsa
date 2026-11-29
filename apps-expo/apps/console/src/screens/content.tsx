@@ -45,6 +45,7 @@ import {
   ToggleRow,
   useAdmin,
   useRun,
+  useWide,
 } from '../kit';
 
 export const CONTENT_KINDS = ['notice', 'news', 'tip', 'faq', 'banner', 'legal'] as const;
@@ -122,6 +123,7 @@ export function contentBody(d: ContentDraft, item: ContentItem | null, lang = 'k
 /** `only` = one kind (the 배너 screen); otherwise every kind with a kind filter. */
 export function ContentList({ only }: { only?: string }) {
   const { t, lang } = useT();
+  const wide = useWide();
   const items = useAdmin(['content'], adminContent);
   const [kind, setKind] = useState<string>(only ?? 'all');
   const [editing, setEditing] = useState<ContentItem | 'new' | null>(null);
@@ -131,8 +133,9 @@ export function ContentList({ only }: { only?: string }) {
       {only ? null : (
         <FilterChips
           inset={0}
+          wrap={wide}
           options={[
-            { key: 'all', label: t('audWhatAll') },
+            { key: 'all', label: t('cContentKindAll') },
             ...CONTENT_KINDS.map((k) => ({ key: k, label: t(KIND_LABEL[k] as MessageKey) })),
           ]}
           value={kind}
@@ -140,7 +143,11 @@ export function ContentList({ only }: { only?: string }) {
         />
       )}
       <View style={s.start}>
-        <PrimaryButton label={t(only === 'banner' ? 'cNewBanner' : 'cNewContent')} onPress={() => setEditing('new')} />
+        <PrimaryButton
+          compact
+          label={t(only === 'banner' ? 'cNewBanner' : 'cNewContent')}
+          onPress={() => setEditing('new')}
+        />
       </View>
       <Loaded query={items}>
         {(rows) => {
@@ -157,7 +164,12 @@ export function ContentList({ only }: { only?: string }) {
                   onPress={() => setEditing(i)}
                   trailing={
                     <View style={s.trail}>
-                      {i.active === false ? <StatusPill tone="cancelled" label={t('statusCancelled')} /> : null}
+                      {/* A wrapper View: the row centres it (the pill itself keeps alignSelf flex-start). */}
+                      {i.active === false ? (
+                        <View>
+                          <StatusPill tone="done" label={t('cgGroupHidden')} />
+                        </View>
+                      ) : null}
                       <TextButton label={t('delete')} color={light.danger} onPress={() => setRemoving(i)} />
                     </View>
                   }

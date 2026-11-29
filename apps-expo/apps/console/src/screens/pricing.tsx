@@ -27,7 +27,6 @@ import {
   FilterChips,
   ListRow,
   PrimaryButton,
-  SecondaryButton,
   TextButton,
   Txt,
   light,
@@ -35,7 +34,20 @@ import {
   useToast,
 } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, localized, Muted, Screen, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import {
+  Card,
+  LabeledField,
+  Loaded,
+  localized,
+  Muted,
+  Screen,
+  str,
+  toInt,
+  ToggleRow,
+  useAdmin,
+  useRun,
+  useWide,
+} from '../kit';
 import { isAdmin } from '../nav';
 import { GroupsTab } from './pricing-groups';
 
@@ -53,14 +65,18 @@ export default function PricingScreen() {
   const { t } = useT();
   const [tab, setTab] = useState<Tab>('prices');
   const [advanced, setAdvanced] = useState<PricingRule | 'menu' | null>(null);
+  const wide = useWide();
   if (advanced) return <Advanced open={advanced} onOpen={setAdvanced} />;
   return (
     <View style={s.grow}>
-      <View style={s.tabs}>
-        <View style={s.tabChips}>
+      {/* On a phone 고급 설정 gets its own line under the tabs, so it never covers a tab chip. */}
+      <View style={[s.tabs, wide ? null : s.tabsNarrow]}>
+        <View style={wide ? s.tabChips : null}>
           <FilterChips options={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} value={tab} onChange={setTab} />
         </View>
-        <TextButton label={t('cCatalogAdvanced')} onPress={() => setAdvanced('menu')} />
+        <View style={wide ? null : s.advancedNarrow}>
+          <TextButton label={t('cCatalogAdvanced')} onPress={() => setAdvanced('menu')} />
+        </View>
       </View>
       {tab === 'prices' ? (
         <PricesTab />
@@ -155,11 +171,7 @@ function PricesTab() {
         : (p.units ?? []).map((u) => won(u.price)).join(' / ');
   return (
     <Screen>
-      {isAdmin(role) ? (
-        <View style={s.start}>
-          <SecondaryButton label={t('cgNewService')} onPress={() => setCreating(true)} />
-        </View>
-      ) : null}
+      {isAdmin(role) ? <PrimaryButton compact label={t('cgNewService')} onPress={() => setCreating(true)} /> : null}
       <Loaded query={services}>
         {(rows) => (
           <Card>
@@ -330,6 +342,7 @@ function CapacityForm({ rows }: { rows: [number, number | null][] }) {
         />
       ))}
       <PrimaryButton
+        compact
         label={t('save')}
         busy={busy}
         onPress={() => void run(() => putSlotCapacity(api, capacityBody(texts)), { done: 'cSaved' })}
@@ -422,6 +435,7 @@ function PolicyForm({ data }: { data: Json }) {
         keyboardType="number-pad"
       />
       <PrimaryButton
+        compact
         label={t('save')}
         busy={busy}
         onPress={() => void run(() => putCancelPolicy(api, policyBody(p)), { done: 'cSaved' })}
@@ -571,7 +585,7 @@ function RuleForm({ rule, data }: { rule: PricingRule; data: Json }) {
           />
         ),
       )}
-      <PrimaryButton label={t('save')} busy={busy} onPress={save} />
+      <PrimaryButton compact label={t('save')} busy={busy} onPress={save} />
     </Card>
   );
 }
@@ -581,6 +595,8 @@ const s = StyleSheet.create({
   // minWidth 0 lets the chip row shrink and scroll on a phone instead of running under 고급 설정.
   tabChips: { flex: 1, minWidth: 0 },
   tabs: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg, backgroundColor: light.surface },
+  tabsNarrow: { flexDirection: 'column', alignItems: 'stretch', paddingRight: 0 },
+  advancedNarrow: { alignSelf: 'flex-end', paddingRight: space.md, marginTop: -space.xs },
   start: { alignSelf: 'flex-start' },
   unitRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   unitLabel: { width: 110 },

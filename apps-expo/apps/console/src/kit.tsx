@@ -2,7 +2,7 @@
 // actions that ask for the password when the server wants it and report with a toast, labelled form fields, cards.
 
 import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -192,17 +192,32 @@ export function Card({ title, children, right }: { title?: string; children: Rea
 export const LEGACY_CONSOLE = '/admin-legacy/';
 export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);
 
-/** One-line note plus a button to the previous console, for screens this console does not have yet. */
-export function LegacyConsoleLink() {
+/** One-line note plus a button to the previous console, for screens this console does not have yet. `centered` under
+ * the centred empty-state art. */
+export function LegacyConsoleLink({ centered = false }: { centered?: boolean }) {
   const { t } = useT();
   return (
-    <View style={s.legacy}>
-      <Txt variant="small" color={light.inkMuted}>
+    <View style={[s.legacy, centered ? s.legacyCentered : null]}>
+      <Txt variant="small" color={light.inkMuted} style={centered ? s.textCentered : null}>
         {t('legacyConsoleHint')}
       </Txt>
       <SecondaryButton label={t('legacyConsole')} onPress={openLegacyConsole} />
     </View>
   );
+}
+
+/**
+ * Phone only: a screen that opens a detail in place of its list (a chat thread, a booking) says so here, and the
+ * page hint above it steps aside so the detail starts at the top.
+ */
+export const DetailOpenContext = createContext<(open: boolean) => void>(() => undefined);
+
+export function useDetailOpen(open: boolean) {
+  const setOpen = useContext(DetailOpenContext);
+  useEffect(() => {
+    setOpen(open);
+    return () => setOpen(false);
+  }, [open, setOpen]);
 }
 
 /** Scrolling page body under the page title's left edge, at most `max` wide. */
@@ -252,6 +267,8 @@ export const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   more: { alignItems: 'center', padding: space.lg },
   legacy: { alignItems: 'flex-start', gap: space.sm, paddingVertical: space.sm },
+  legacyCentered: { alignItems: 'center' },
+  textCentered: { textAlign: 'center' },
   field: { gap: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   grow: { flex: 1 },

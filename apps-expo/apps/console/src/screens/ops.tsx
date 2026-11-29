@@ -252,7 +252,7 @@ function AlertsForm({ a }: { a: Json }) {
           onChange={(v) => setRules({ ...rules, [k]: v })}
         />
       ))}
-      <PrimaryButton label={t('oSave')} onPress={save} busy={busy} />
+      <PrimaryButton compact label={t('oSave')} onPress={save} busy={busy} />
     </Card>
   );
 }
@@ -297,7 +297,7 @@ function ConfigForm({ c }: { c: Json }) {
         multiline
         maxLength={200}
       />
-      <PrimaryButton label={t('save')} onPress={save} busy={busy} />
+      <PrimaryButton compact label={t('save')} onPress={save} busy={busy} />
     </Card>
   );
 }

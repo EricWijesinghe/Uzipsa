@@ -133,7 +133,7 @@ function GroupForm({ group, items }: { group: SettingsGroup; items: RuleItem[] }
           ) : null}
         </View>
       ))}
-      <PrimaryButton label={t('rulesSave')} onPress={save} busy={busy} />
+      <PrimaryButton compact label={t('rulesSave')} onPress={save} busy={busy} />
     </Card>
   );
 }

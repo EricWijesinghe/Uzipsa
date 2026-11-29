@@ -22,7 +22,7 @@ import {
   MIN_TOUCH,
 } from '@uzipsa/ui';
 
-import { Loaded, MoreButton, str, ToggleRow, useAdmin, useAdminPages, useWide } from '../kit';
+import { Loaded, MoreButton, str, ToggleRow, useAdmin, useAdminPages, useDetailOpen, useWide } from '../kit';
 import { BookingDetail } from './booking-detail';
 
 export type StageFilter = 'all' | Stage;
@@ -64,10 +64,13 @@ export function byDay(rows: readonly Booking[]): { date: string; rows: Booking[]
   return [...days].map(([date, list]) => ({ date, rows: [...list].sort((a, c) => a.start_hour - c.start_hour) }));
 }
 
-/** Paid bookings (status 1 or 2) per day. */
+/** Paid visits per day: paid and assigned (status 1, 2) and done (3), as the Flutter console counted them. */
 export function paidCounts(rows: readonly Booking[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const b of rows) if (v1Stage(b) === 'paid') counts[b.visit_date] = (counts[b.visit_date] ?? 0) + 1;
+  for (const b of rows) {
+    const stage = v1Stage(b);
+    if (stage === 'paid' || stage === 'done') counts[b.visit_date] = (counts[b.visit_date] ?? 0) + 1;
+  }
   return counts;
 }
 
@@ -81,7 +84,8 @@ export async function paidMonth(api: Api, year: number, month: number) {
   const rows: Booking[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < CALENDAR_PAGES; i += 1) {
-    const p = await adminBookings(api, { from, to, limit: 100, cursor });
+    // The whole month whatever the list's filters say (지난 예약 포함 off still counts earlier days).
+    const p = await adminBookings(api, { from, to, stage: 'visits', limit: 100, cursor });
     rows.push(...p.items);
     cursor = p.next;
     if (!cursor) break;
@@ -110,6 +114,7 @@ export default function ScheduleScreen() {
   const set = (patch: Partial<ScheduleFilters>) => setFilters({ ...filters, ...patch });
   const pickDay = (day: string) => setFilters({ ...filters, day, stage: 'paid' });
 
+  useDetailOpen(!wide && selected !== null);
   const list = <BookingList filters={filters} set={set} today={today} selected={selected} onSelect={setSelected} />;
   const calendar = <PaidCalendar today={today} picked={filters.day} onPick={pickDay} />;
   if (!wide) {
@@ -128,7 +133,12 @@ export default function ScheduleScreen() {
         {selected ? (
           <BookingDetail id={selected} onBack={() => setSelected(null)} key={selected} />
         ) : (
-          <ScrollView contentContainerStyle={s.pad}>{calendar}</ScrollView>
+          <ScrollView contentContainerStyle={s.pad}>
+            <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+              {t('cCalTitle')}
+            </Txt>
+            {calendar}
+          </ScrollView>
         )}
       </View>
     </View>
@@ -156,6 +166,7 @@ function Collapsible({ title, children }: { title: string; children: ReactNode }
 
 function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<ScheduleFilters>) => void }) {
   const { t, service, lang } = useT();
+  const wide = useWide();
   const [q, setQ] = useState(filters.q);
   const services = useAdmin(['services'], adminServices);
   const codes = (services.data ?? []).map((sv) => sv.code);
@@ -171,6 +182,7 @@ function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<
       />
       <FilterChips
         inset={0}
+        wrap={wide}
         options={[{ key: '', label: t('cAllServices') }, ...codes.map((c) => ({ key: c, label: service(c) }))]}
         value={filters.service ?? ''}
         onChange={(c) => set({ service: c || null })}
@@ -277,6 +289,7 @@ function PaidCalendar({
   return (
     <View style={s.calendar}>
       <MonthCalendar
+        tiles
         year={month.year}
         month={month.month}
         today={today}
@@ -301,7 +314,7 @@ const s = StyleSheet.create({
   grow: { flex: 1 },
   split: { flex: 1, flexDirection: 'row' },
   side: { width: 420, borderLeftWidth: 1, borderLeftColor: light.line, backgroundColor: light.surface },
-  pad: { padding: space.lg },
+  pad: { padding: space.lg, gap: space.md },
   listBody: { padding: space.lg, gap: space.sm },
   filters: { gap: space.sm },
   dayChip: { alignSelf: 'flex-start' },

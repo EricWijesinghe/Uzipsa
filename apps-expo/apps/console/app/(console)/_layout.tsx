@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Link, Redirect, Slot, useGlobalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
@@ -74,7 +74,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const dashboard = useAdmin(['dashboard'], getDashboard);
   const unread = dashboard.data?.unread_threads ?? 0;
   const inMore = groups.some((g) => g.collapsible && g.sections.some((sct) => sct.slug === section));
-  const [moreOpen, setMoreOpen] = useState(inMore);
+  // Folded or open as the user left it; until they choose, it follows the route (a 더보기 route shows its row).
+  const [moreChoice, setMoreChoice] = useState<boolean | null>(null);
+  const moreOpen = moreChoice ?? inMore;
 
   return (
     <View style={s.rail}>
@@ -100,7 +102,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
-                  onPress={() => setMoreOpen(!moreOpen)}
+                  onPress={() => setMoreChoice(!moreOpen)}
                   style={s.groupHead}
                 >
                   <Txt variant="label" color={light.inkMuted}>
@@ -164,30 +166,40 @@ function NavRow({
 }) {
   const { t } = useT();
   const [hovered, setHovered] = useState(false);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  // The rail scrolls: a selected row below the fold (설정, 활동 기록 …) is brought into view.
+  useEffect(() => {
+    if (selected && Platform.OS === 'web') {
+      (box.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [selected]);
   // Link asChild hands its child one flattened style object: a style function would be dropped, so hover is state.
   const style = StyleSheet.flatten([s.navRow, selected ? s.navOn : hovered ? s.navHover : null]);
   return (
-    <Link href={`/${section.slug}`} asChild onPress={onNavigate}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityState={{ selected }}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
-        style={style}
-      >
-        <Icon id={section.icon} size={22} />
-        <Txt weight={selected ? '700' : '400'} color={selected ? light.brand : light.ink} style={s.navLabel}>
-          {t(section.label)}
-        </Txt>
-        {badge > 0 ? (
-          <View style={s.badge} accessibilityLabel={t('unreadCount', { n: badge })}>
-            <Txt variant="label" color={light.surface}>
-              {String(badge)}
-            </Txt>
-          </View>
-        ) : null}
-      </Pressable>
-    </Link>
+    <View ref={box}>
+      <Link href={`/${section.slug}`} asChild onPress={onNavigate}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityState={{ selected }}
+          {...{ 'aria-current': selected ? 'page' : undefined }}
+          onHoverIn={() => setHovered(true)}
+          onHoverOut={() => setHovered(false)}
+          style={style}
+        >
+          <Icon id={section.icon} size={22} />
+          <Txt weight={selected ? '700' : '400'} color={selected ? light.brand : light.ink} style={s.navLabel}>
+            {t(section.label)}
+          </Txt>
+          {badge > 0 ? (
+            <View style={s.badge} accessibilityLabel={t('unreadCount', { n: badge })}>
+              <Txt variant="label" color={light.surface}>
+                {String(badge)}
+              </Txt>
+            </View>
+          ) : null}
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 

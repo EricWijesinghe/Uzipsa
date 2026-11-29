@@ -288,7 +288,7 @@ describe('예약 일정', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('cCalTitle') }));
     // Today + 3 can fall in next month (the calendar opens on this month).
     if (soon.slice(0, 7) !== seoulDate().slice(0, 7))
-      await fireEvent.press(screen.getByRole('button', { name: `${t('calNextMonth')} ›` }));
+      await fireEvent.press(screen.getByRole('button', { name: t('calNextMonth') }));
     const day = await screen.findByLabelText(new RegExp(`, 1건$`));
     await fireEvent.press(day);
     await waitFor(() =>
@@ -296,7 +296,7 @@ describe('예약 일정', () => {
     );
     expect(await screen.findByText(/✕$/)).toBeTruthy();
     await fireEvent.press(screen.getByText(/✕$/));
-    await fireEvent.press(screen.getByRole('button', { name: `${t('calNextMonth')} ›` }));
+    await fireEvent.press(screen.getByRole('button', { name: t('calNextMonth') }));
   });
 
   it('opens the detail: 완료 처리 and 취소 · 환불 with a refund amount, idempotent', async () => {
@@ -345,7 +345,7 @@ describe('예약 일정', () => {
     expect(await screen.findByText(t('cPayInChatHint'))).toBeTruthy();
     expect(screen.queryByRole('button', { name: t('cMarkDone') })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('cCalBack') }));
-    expect(await screen.findByText(t('calPrevMonth'), { exact: false })).toBeTruthy();
+    expect(await screen.findByLabelText(t('calPrevMonth'))).toBeTruthy();
   });
 });
 
@@ -514,7 +514,7 @@ describe('배너', () => {
     });
     expect(await screen.findByText('봄맞이 할인')).toBeTruthy();
     expect(screen.queryByText('공지')).toBeNull();
-    expect(screen.getByText(t('statusCancelled'))).toBeTruthy();
+    expect(screen.getByText(t('cgGroupHidden'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cNewBanner') }));
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));

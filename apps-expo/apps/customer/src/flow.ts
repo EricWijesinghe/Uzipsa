@@ -1,7 +1,7 @@
 // Customer-side rules between two server answers: which screen comes next, what a booking's date line says.
 
 import type { Address, Booking, ChatThread } from '@uzipsa/api';
-import { addDays, dateLabel, hourLabel, seoulDate, v1Stage, type Service } from '@uzipsa/domain';
+import { addDays, seoulDate, v1Stage, visitLabel, type Service } from '@uzipsa/domain';
 import type { Lang, MessageKey, T } from '@uzipsa/i18n';
 
 /** Wished days start tomorrow and reach 60 days out (server `date_out_of_range` otherwise). */
@@ -42,7 +42,7 @@ export function whenLabel(
   t: T,
   lang: Lang,
 ): string {
-  const when = `${dateLabel(b.visit_date, lang)} ${hourLabel(b.start_hour, lang)}`;
+  const when = visitLabel(b.visit_date, b.start_hour, lang);
   return v1Stage(b) === 'consult' ? `${t('bkWished')} ${when}` : when;
 }
 

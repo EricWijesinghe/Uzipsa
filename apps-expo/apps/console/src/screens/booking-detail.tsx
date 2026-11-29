@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { adminBooking, adminCancelBooking, completeBooking, useApi, type Booking, type Json } from '@uzipsa/api';
-import { dateLabel, hourLabel, v1Stage, STAGE_KEYS } from '@uzipsa/domain';
+import { v1Stage, visitLabel, STAGE_KEYS } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import { ConfirmDialog, InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
 
@@ -95,7 +95,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
         <Txt variant="titleSmall" weight="700" style={s.grow}>{`${b.number} · ${service(b.service_code)}`}</Txt>
         <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />
       </View>
-      <InfoRow label={t('quoteVisit')} value={`${dateLabel(b.visit_date, lang)} ${hourLabel(b.start_hour, lang)}`} />
+      <InfoRow label={t('quoteVisit')} value={visitLabel(b.visit_date, b.start_hour, lang)} />
       <InfoRow label={t('cCustomer')} value={customerLine(t, d.customer.name, d.customer.phone)} />
       <InfoRow label={t('visitAddress')} value={`${str(address.road_address)} ${str(address.detail)}`.trim() || '-'} />
       {b.final_price != null ? <InfoRow label={t('total')} value={won(b.final_price)} strong /> : null}

@@ -222,7 +222,7 @@ function BusinessCard({ business }: { business: Json }) {
         placeholder="2.0.0"
       />
       <View style={s.buttons}>
-        <PrimaryButton label={t('cSetupSave')} onPress={save} busy={busy} disabled={uploading} />
+        <PrimaryButton compact label={t('cSetupSave')} onPress={save} busy={busy} disabled={uploading} />
       </View>
     </Card>
   );
@@ -373,7 +373,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
         </Txt>
       ) : null}
       <View style={s.buttons}>
-        <PrimaryButton label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />
+        <PrimaryButton compact label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />
         {configured && card.can_test !== false ? (
           <SecondaryButton label={t('cSetupTest')} onPress={() => void test()} disabled={busy} />
         ) : null}
@@ -409,7 +409,8 @@ function fieldLabel(t: ReturnType<typeof useT>['t'], f: CardField): string {
   const key = `setupField_${f.name}`;
   const label = t(key as MessageKey);
   const name = label === key ? f.name : label;
-  return f.required ? name : `${name} (${t('cSetupOptional')})`;
+  // A middle dot, not brackets: several field names already end in their own (…).
+  return f.required ? name : `${name} · ${t('cSetupOptional')}`;
 }
 
 // ---- 결제 수단 ----

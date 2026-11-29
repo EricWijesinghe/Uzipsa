@@ -22,11 +22,22 @@ export function periodQuery(p: AuditPeriod, now: Date = new Date()): { from?: st
   return { from: addDays(today, -back), to: today };
 }
 
-/** "2026.11.26 14:05" in Seoul time; the raw text when it does not parse. */
-export function auditStamp(iso: string): string {
+/** "2026.11.26 14:05" / "Nov 26, 2026, 2:05 PM" in Seoul time; the raw text when it does not parse. */
+export function auditStamp(iso: string, lang: 'ko' | 'en' = 'ko'): string {
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return iso;
-  const k = new Date(ms + 9 * 3_600_000).toISOString();
+  const seoul = ms + 9 * 3_600_000;
+  if (lang === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }).format(seoul);
+  }
+  const k = new Date(seoul).toISOString();
   return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`;
 }
 
@@ -63,7 +74,7 @@ export const actorName = (t: T, row: Json) =>
   str(row.actor_name) || (row.actor_role === 'system' ? t('audRoleSystem') : t('audUnknownActor'));
 
 export default function AuditScreen() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [period, setPeriod] = useState<AuditPeriod>('week');
   const [role, setRole] = useState('');
   const [prefix, setPrefix] = useState('');
@@ -111,7 +122,7 @@ export default function AuditScreen() {
               {pages.rows.map((row, i) => (
                 <Pressable key={str(row.id) || i} accessibilityRole="button" onPress={() => setOpen(row)} style={s.row}>
                   <Txt weight="600">{actionLabel(t, str(row.action))}</Txt>
-                  <Muted>{`${actorName(t, row)} · ${auditStamp(str(row.created_at))}`}</Muted>
+                  <Muted>{`${actorName(t, row)} · ${auditStamp(str(row.created_at), lang)}`}</Muted>
                 </Pressable>
               ))}
               <MoreButton pages={pages} />

@@ -57,12 +57,32 @@ export function FilterChips<K extends string>({
   value,
   onChange,
   inset = space.gutter,
+  wrap = false,
 }: {
   options: readonly { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
   inset?: number;
+  /** Wide screens: chips wrap onto a second line instead of running under the card edge. */
+  wrap?: boolean;
 }) {
+  const chips = options.map((o) => {
+    const on = o.key === value;
+    return (
+      <Pressable
+        key={o.key}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        onPress={() => onChange(o.key)}
+        style={[s.chip, on ? s.chipOn : null]}
+      >
+        <Txt variant="label" color={on ? light.brand : light.inkSoft}>
+          {o.label}
+        </Txt>
+      </Pressable>
+    );
+  });
+  if (wrap) return <View style={[s.chips, s.chipsWrap, { paddingHorizontal: inset }]}>{chips}</View>;
   return (
     // flexGrow 0: inside a flex column the row keeps its own height instead of sharing the free space.
     <ScrollView
@@ -71,22 +91,7 @@ export function FilterChips<K extends string>({
       style={s.chipsRow}
       contentContainerStyle={[s.chips, { paddingHorizontal: inset }]}
     >
-      {options.map((o) => {
-        const on = o.key === value;
-        return (
-          <Pressable
-            key={o.key}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(o.key)}
-            style={[s.chip, on ? s.chipOn : null]}
-          >
-            <Txt variant="label" color={on ? light.brand : light.inkSoft}>
-              {o.label}
-            </Txt>
-          </Pressable>
-        );
-      })}
+      {chips}
     </ScrollView>
   );
 }
@@ -382,6 +387,7 @@ const s = StyleSheet.create({
   pill: { alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm + 2, paddingVertical: 3 },
   chipsRow: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: space.sm, paddingVertical: space.sm, alignItems: 'center' },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: {
     minHeight: 36,
     justifyContent: 'center',

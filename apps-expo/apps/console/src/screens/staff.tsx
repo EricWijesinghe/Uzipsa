@@ -58,7 +58,7 @@ export default function StaffScreen() {
   return (
     <Screen>
       <View style={s.end}>
-        <PrimaryButton label={t('cStaffInvite')} onPress={() => setInviting(true)} />
+        <PrimaryButton compact label={t('cStaffInvite')} onPress={() => setInviting(true)} />
       </View>
       <Loaded query={staff}>
         {(rows) => (
@@ -99,11 +99,16 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
     const ok = await run(() => setStaffActive(api, str(m.id), on), { done: 'cDone' });
     if (ok !== undefined) setConfirmOff(false);
   };
+  // In a View so the row centres it (StatusPill keeps alignSelf flex-start).
   const pill =
     m.is_owner === true ? (
-      <StatusPill tone="requested" label={t('oaOwnerBadge')} />
+      <View>
+        <StatusPill tone="requested" label={t('oaOwnerBadge')} />
+      </View>
     ) : !active && m.invited !== true ? (
-      <StatusPill tone="cancelled" label={t('cStaffInactive')} />
+      <View>
+        <StatusPill tone="cancelled" label={t('cStaffInactive')} />
+      </View>
     ) : null;
   const actions = (
     <View style={s.actions}>
@@ -120,20 +125,18 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
     </View>
   );
   return (
-    <Card
-      title={str(m.name) || str(m.email)}
-      right={
-        wide ? (
-          <View style={s.actions}>
-            {pill}
-            {actions}
-          </View>
-        ) : (
-          pill
-        )
-      }
-    >
-      <Muted>{[str(m.email), staffLine(t, m)].filter(Boolean).join(' · ')}</Muted>
+    <Card>
+      {/* Name over email like a list row, the pill and actions centred on the pair. */}
+      <View style={s.head}>
+        <View style={s.who}>
+          <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+            {str(m.name) || str(m.email)}
+          </Txt>
+          <Muted>{[str(m.email), staffLine(t, m)].filter(Boolean).join(' · ')}</Muted>
+        </View>
+        {pill}
+        {wide ? actions : null}
+      </View>
       {wide ? null : actions}
       <ConfirmDialog
         visible={confirmOff}
@@ -271,4 +274,7 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
 const s = StyleSheet.create({
   end: { alignSelf: 'flex-end' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // minWidth 0: a long email wraps instead of pushing the pill past the card edge.
+  who: { flex: 1, minWidth: 0, gap: 2 },
 });

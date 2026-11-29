@@ -12,6 +12,7 @@ export function PrimaryButton({
   disabled = false,
   busy = false,
   danger = false,
+  compact = false,
 }: {
   label: string;
   onPress: () => void;
@@ -19,6 +20,8 @@ export function PrimaryButton({
   busy?: boolean;
   /** Refunds, deletes: the danger red with a white label. */
   danger?: boolean;
+  /** Console action: as tall and round as SecondaryButton, only as wide as its label. */
+  compact?: boolean;
 }) {
   const off = disabled || busy;
   const brandFill = useFill();
@@ -32,6 +35,7 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [
         s.primary,
+        compact ? s.primaryCompact : null,
         { backgroundColor: fill },
         off ? s.primaryOff : null,
         pressed ? s.pressed : null,
@@ -40,7 +44,7 @@ export function PrimaryButton({
       {busy ? (
         <ActivityIndicator color={fillLabel} />
       ) : (
-        <Txt variant="titleSmall" weight="700" color={off ? light.inkMuted : fillLabel}>
+        <Txt variant={compact ? 'label' : 'titleSmall'} weight="700" color={off ? light.inkMuted : fillLabel}>
           {label}
         </Txt>
       )}
@@ -103,7 +107,13 @@ export function ListRow({
       accessibilityState={onPress ? { selected } : undefined}
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [s.row, { paddingHorizontal: inset }, selected || pressed ? s.rowOn : null]}
+      // Inside a padded card (inset 0) the card's gap already spaces the rows: no extra padding above and below.
+      style={({ pressed }) => [
+        s.row,
+        { paddingHorizontal: inset },
+        inset === 0 ? s.rowInCard : null,
+        selected || pressed ? s.rowOn : null,
+      ]}
     >
       {leading}
       <View style={s.rowText}>
@@ -213,6 +223,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.xl,
   },
+  primaryCompact: { minHeight: MIN_TOUCH, borderRadius: radii.pill, alignSelf: 'flex-start' },
   primaryOff: { backgroundColor: light.surfaceHigh },
   pressed: { opacity: 0.85 },
   textButton: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: space.sm },
@@ -224,6 +235,7 @@ const s = StyleSheet.create({
     paddingHorizontal: space.gutter,
     paddingVertical: space.md,
   },
+  rowInCard: { paddingVertical: 0 },
   rowOn: { backgroundColor: light.surfaceHigh },
   rowText: { flex: 1, gap: 2 },
   field: {
@@ -236,7 +248,8 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  fieldMulti: { paddingVertical: space.md, textAlignVertical: 'top' },
+  // The first line sits where a single-line field's text sits (about 16 px down a 56 px box).
+  fieldMulti: { paddingVertical: space.lg, textAlignVertical: 'top' },
   fieldWeb: { outlineStyle: 'none' } as object,
   check: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH, paddingVertical: space.sm },
   box: {

@@ -58,6 +58,8 @@ export const adminSendText = (api: Api, threadId: string, text: string) =>
 // ---- 예약 일정 and the payment request ----
 export interface AdminBookingQuery extends Query {
   status?: 0 | 3 | -1 | null;
+  /** Server-side stage filter; `visits` = paid, assigned and done (the paid calendar). */
+  stage?: 'visits' | null;
   service?: string | null;
   from?: string | null;
   to?: string | null;

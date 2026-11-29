@@ -65,6 +65,10 @@ export const dateLabel = (ymd: string, lang: DateLang) =>
 export const hourLabel = (hour: number, lang: DateLang) =>
   new Intl.DateTimeFormat(locale(lang), { hour: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, hour));
 
+/** Visit day and hour: "11월 27일 (금) 오후 2시" / "Fri, Nov 27, 2 PM". */
+export const visitLabel = (ymd: string, hour: number, lang: DateLang) =>
+  `${dateLabel(ymd, lang)}${lang === 'ko' ? ' ' : ', '}${hourLabel(hour, lang)}`;
+
 /** Clock time of an instant in Korea: "오후 2:05" / "2:05 PM". */
 export const timeLabel = (at: string | Date, lang: DateLang) =>
   new Intl.DateTimeFormat(locale(lang), { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(

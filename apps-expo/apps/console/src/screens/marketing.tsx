@@ -9,7 +9,7 @@ import { phoneDigits } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Screen, toInt, ToggleRow, useAdmin, useRun, useWide } from '../kit';
 import { ContentList } from './content';
 
 /** Phones one per line (commas also split), digits only, each once. */
@@ -62,6 +62,7 @@ export default function MarketingScreen() {
 
 function CouponIssue() {
   const { t, service } = useT();
+  const wide = useWide();
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
@@ -78,7 +79,7 @@ function CouponIssue() {
     }
   };
   return (
-    <Screen max={640}>
+    <Screen>
       <Card title={t('cIssueCoupon')}>
         <LabeledField label={t('cCouponName')} value={f.name} onChangeText={(name) => set({ name })} />
         <LabeledField
@@ -89,6 +90,7 @@ function CouponIssue() {
         />
         <FilterChips
           inset={0}
+          wrap={wide}
           options={[
             { key: '', label: t('couponAnyService') },
             ...(services.data ?? []).map((sv) => ({ key: sv.code, label: service(sv.code) })),
@@ -106,7 +108,7 @@ function CouponIssue() {
             keyboardType="phone-pad"
           />
         )}
-        <PrimaryButton label={t('cIssueCoupon')} onPress={() => void issue()} busy={busy} />
+        <PrimaryButton compact label={t('cIssueCoupon')} onPress={() => void issue()} busy={busy} />
       </Card>
     </Screen>
   );
