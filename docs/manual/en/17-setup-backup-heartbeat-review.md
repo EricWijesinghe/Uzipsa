@@ -126,7 +126,7 @@ You should now see: **Saved**, and **Active until (date)** under the card title.
 
 6. Write the number and the 6-digit code in the store review notes (chapter 25).
 
-> **Warning** The store review notes say the partner app is reviewed with the same number and that you approve its partner account before you submit (chapter 25). But today the server stops using the fixed code as soon as **a partner or staff account exists** on this number: it sends a real SMS code instead. Reviewers then can't sign in again, in either app. Clicking **[Turn on (14 days)]** again then shows **A customer, partner or staff member already uses this number. …** Decide with your developer how the partner app will be reviewed before you submit (**to be confirmed**).
+> **Warning** Use this number only for the customer app review. If **a partner or staff account exists** on this number, the server stops using the fixed code and sends a real SMS code, so reviewers can't sign in. Clicking **[Turn on (14 days)]** again then shows **A customer, partner or staff member already uses this number. …**
 
 > **Tip** If review takes longer, click **[Turn on (14 days)]** again the same way. The 14 days start again from that day.
 

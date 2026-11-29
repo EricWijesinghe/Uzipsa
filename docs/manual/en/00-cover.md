@@ -60,7 +60,7 @@ When you start, read in this order.
 | 2 | Part 2 Server install (ch. 3–7) | Create the server, connect the domain, create the owner account | Owner + developer |
 | 3 | Part 3 Admin console (ch. 8–17) | Learn the console; connect payments, messages, sign-in and other services one by one | Owner |
 | 4 | Part 4 Running the business (ch. 18–23) | Set services and prices; handle bookings, partners and payouts every day | Owner, admins, consultants |
-| 5 | Part 5 Apps and stores (ch. 24–25) | Learn the customer and partner apps; release them to the stores | Owner + developer |
+| 5 | Part 5 Apps and stores (ch. 24–25) | Learn the customer app; release it to the stores | Owner + developer |
 | 6 | Part 6 Updates, backups, monitoring (ch. 26–27) | Watch system status, update, check backups | Owner |
 | 7 | Part 7 Brand (ch. 28) | Change the company name, logo, colours and domain | Owner |
 | 8 | Part 8 Troubleshooting (ch. 29) | Look things up when something goes wrong | Anyone |

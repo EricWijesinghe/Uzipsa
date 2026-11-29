@@ -114,7 +114,7 @@ The console can take only the `booking.completed` (cleaning finished) template t
 
 1. In the customer app, make a booking with a **test phone number**. Don't use a real customer's number. Keep the customer app in **Korean**.
 2. In the console, confirm the booking and assign a team (chapter 19).
-3. In the partner app, take the job through to **complete**, with before and after photos (chapter 24).
+3. Acting out the finished visit, open the booking in the console and click **[Mark completed]** (chapters 19 and 24).
 4. Watch for the AlimTalk message on the test phone.
 
 You should now see: a KakaoTalk message shaped like `[service name] 청소가 끝났어요`. The confirmed and assigned messages arrive by **SMS** until their template IDs are in. Nothing is broken.

@@ -20,7 +20,7 @@ Name, logo and colour all live on one card: **[Setup]** → **Business profile**
 |---|---|---|
 | Right away | The `[name]` at the start of SMS and AlimTalk, payment names (the order name on card statements), search pages | **Right away: SMS, AlimTalk and payment names, search pages** |
 | Next time they open | Website, privacy policy and terms pages, browser tab icon, share image | **Next time they open: website, legal pages, icons, share image** |
-| On their next request | Customer app, partner app, admin console (opened on the web and installed on phones) | **On their next request: customer, partner and console apps (web and installed)** |
+| On their next request | Customer app, admin console (opened on the web and installed on phones) | **On their next request: customer, partner and console apps (web and installed)** |
 | After a new store build | App name on the phone's home screen, app icon, app IDs | **After a store build: app name, icon, app IDs (Store app build card)** |
 | By you | Payment company (PG) merchant name, Kakao channel name, store listings | **By hand: PG merchant name, Kakao channel name, store listings** |
 
@@ -97,7 +97,6 @@ Without a logo, the built-in Dahae logo shows. That logo belongs to the Dahae co
 | App | Where the main colour is used |
 |---|---|
 | Customer app | The main colour of buttons and headers |
-| Partner app | Highlights only. The partner app keeps its own dark navy base, so partners never mix it up with the customer app |
 | Admin console | The console's main colour |
 | Website | Highlights on the website and the legal pages |
 
@@ -141,7 +140,7 @@ Without a logo, the built-in Dahae logo shows. That logo belongs to the Dahae co
 
 > **Note** If you only changed a phone number or company details, steps 2 to 6 are skipped and you go straight to step 7. The images are made again only when the logo, colour, name or tagline changes.
 
-> **Note** The brand texts inside the apps follow the service name too. For example **(name) News**, **(name) PICK** and **(name) Safe Booking** on Home, **(name) tips** and the greeting **Leave today's chores to (name).** in More, and the partner app title **(name) Partner**.
+> **Note** The brand texts inside the apps follow the service name too. For example **(name) News**, **(name) PICK** and **(name) Safe Booking** on Home, **(name) tips** and the greeting **Leave today's chores to (name).** in More.
 
 ### The website and the legal pages
 
@@ -312,7 +311,7 @@ At the bottom of the **Domain** card is the **After the move** list: **Copy each
 ### 28.8.7 Retire the old domain (last, strictly in this order)
 
 > **Warning** After you retire the old domain, apps that use it **no longer reach the server.** Old apps on phones use the address they were installed with. So retire it only when **all** of this is done:
-> 1. New customer and partner apps built with the new address are out in both stores.
+> 1. A new customer app built with the new address is out in both stores.
 > 2. **Minimum version** is raised to that new version (chapter 10, 10.7), so people on old apps are sent to the update screen.
 > 3. All webhooks and sign-in addresses point to the new address (28.8.6).
 >
@@ -381,7 +380,7 @@ The console cannot change these names. Change them in each company's admin pages
 
 | You see | Do this |
 |---|---|
-| The colour changed but the apps did not | If the red contrast warning showed, the apps ignore that colour. Pick a darker one and save again. If there was no warning, close the app fully and reopen it. The partner app changes only its highlights. |
+| The colour changed but the apps did not | If the red contrast warning showed, the apps ignore that colour. Pick a darker one and save again. If there was no warning, close the app fully and reopen it. |
 | **Could not make images from this logo. Try another PNG or JPG file.** | The logo file could not be read. Convert it to PNG or JPG and start again at 28.3. |
 | **[Save]** does not open the **This is how it looks** window | You did not change the logo, colour, name or tagline, or there is no logo at all. Without a logo, use **[Make a letter logo]** in 28.3. |
 | **[Make a letter logo]** is grey | **Service name** is empty. Type the name first. |

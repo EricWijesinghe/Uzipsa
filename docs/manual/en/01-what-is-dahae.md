@@ -39,7 +39,7 @@ Everything runs on one server. You do not rent a separate database.
 | Piece | What it does |
 |---|---|
 | Web server (Caddy) | Receives connections from outside. Gets and renews the HTTPS security certificate automatically. Web traffic comes in on ports 80 and 443 |
-| API | The brain used by the customer app, partner app and console. Handles bookings, payments, payouts and chat |
+| API | The brain used by the customer app and the console. Handles bookings, payments, payouts and chat |
 | Database (PostgreSQL 17) | Stores every record. Reachable only from inside the server |
 | Backup | Makes a backup on the server every day at 03:30 (kept 14 days). Can also send copies to outside storage (chapter 17) |
 
@@ -62,7 +62,7 @@ You connect these services under **[Setup]** in the console (Part 3).
 | Owner | **Owner** | Console | Every menu. Only the owner can make the first save of a payment card (Toss Payments) or unlock it |
 | Admin | **Admin** | Console | Every menu (except the owner-only actions) |
 | Consultant | **Consultant** | Console | Only the menus marked "everyone" in the table below |
-| Partner and team member | - | Partner app | Only their own assigned jobs and their own payouts |
+| Partner and team member | - | None (assigned by staff) | No app in Uzipsa. Staff assign jobs in the console (24.2) |
 | Customer | - | Customer app | Only their own bookings, payments and chats |
 | Developer (licensor) | - | Server, builds | Installs the server, builds the apps, deploys and maintains. Gets into the console only if the owner creates an admin account under **[Staff]** |
 
