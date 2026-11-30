@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import malkkeum.api.backup.AuditExport;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
@@ -184,6 +185,7 @@ public class OpsAlerts {
                     "개발사에 백업 확인을 요청하세요. 외부 백업을 켜 두었다면 설정 > 외부 백업 (S3 호환)에서 연결 상태를 확인하세요."));
         }
         out.addAll(offsiteBackupFindings(db, providers.integ().has(Section.BACKUP)));
+        out.addAll(auditFindings(db));
         OpsStatus.Disk disk = OpsStatus.diskUsage(cfg.uploadDir());
         if (disk != null && OpsStatus.diskLevel(disk.freePct(), t) == OpsStatus.Level.RED) {
             out.add(new Finding("disk_low", "서버 디스크 여유 공간이 기준보다 적어요", "오래된 백업 파일을 정리하거나 서버 디스크를 늘려 주세요."));
@@ -225,6 +227,19 @@ public class OpsAlerts {
                 "설정 > 외부 백업에서 연결을 확인하고 연결 테스트를 해 주세요. 사진 파일이 아직 외부 저장소에 복사되지 않았어요.");
         offsiteFailure(db, out, "backup", "backup_offsite_failing", "데이터베이스 외부 백업이 실패했어요",
                 "설정 > 외부 백업에서 연결을 확인하고 연결 테스트를 해 주세요. 데이터베이스 백업이 아직 외부 저장소에 복사되지 않았어요.");
+        return out;
+    }
+
+    /**
+     * The daily audit chain check and its offsite copy (AuditExport). Not in {@link #RULES}, so the owner cannot switch
+     * them off, and the console's rule list stays the Rust one. Uzipsa only.
+     */
+    public static List<Finding> auditFindings(JdbcClient db) {
+        List<Finding> out = new ArrayList<>();
+        offsiteFailure(db, out, AuditExport.CHAIN, "audit_chain_broken", "감사 기록이 바뀌었을 수 있어요",
+                "감사 기록의 해시 연결이 맞지 않아요. 누군가 데이터베이스에서 감사 기록을 고치거나 지웠을 수 있어요. 외부 저장소의 감사 기록 사본과 비교하도록 바로 개발사에 알려 주세요.");
+        offsiteFailure(db, out, AuditExport.OFFSITE, "audit_offsite_failing", "감사 기록 외부 복사가 실패했어요",
+                "설정 > 외부 백업에서 연결을 확인하고 연결 테스트를 해 주세요. 새 감사 기록이 아직 외부 저장소에 복사되지 않았어요.");
         return out;
     }
 
