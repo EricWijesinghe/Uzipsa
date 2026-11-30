@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -17,6 +18,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.CRC32;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * sqlx 0.8.6 {@code Migrator::run} with {@code set_ignore_missing(true)}, on the same {@code _sqlx_migrations} table,
@@ -24,9 +27,15 @@ import java.util.zip.CRC32;
  * rust: lib.rs::migrate; sqlx-core migrate/{migrator,source,migration}.rs; sqlx-postgres migrate.rs.
  */
 public final class SqlxMigrator {
+    private static final Logger LOG = LoggerFactory.getLogger(SqlxMigrator.class);
     private static final String INDEX = "db/migrations/index.txt";
     private static final String NO_TX = "-- no-transaction";
     private static final long LOCK_SEED = 0x3d32ad9eL;
+    /** Postgres lock_not_available: a migration's SET LOCAL lock_timeout ran out while a reader held the table. */
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
+    /** Tries of a migration that times out on a lock, and the wait between them. Uzipsa only: sqlx does not retry. */
+    static final int LOCK_TRIES = 12;
+    static final Duration LOCK_RETRY_WAIT = Duration.ofSeconds(10);
 
     public record Migration(long version, String description, String sql, byte[] checksum, boolean noTx) {}
 
@@ -90,7 +99,9 @@ public final class SqlxMigrator {
     }
 
     /** Applies every embedded migration the database lacks. The connection is used alone and closed by the caller. */
-    public static void run(Connection c, List<Migration> migrations) throws MigrateError {
+    public static void run(Connection c, List<Migration> migrations) throws MigrateError { run(c, migrations, LOCK_RETRY_WAIT); }
+
+    static void run(Connection c, List<Migration> migrations, Duration lockRetryWait) throws MigrateError {
         try {
             c.setAutoCommit(true);
             long lock = lockId(scalarString(c, "SELECT current_database()"));
@@ -117,7 +128,7 @@ public final class SqlxMigrator {
             for (Migration m : migrations) {
                 byte[] have = applied.get(m.version());
                 if (have == null) {
-                    apply(c, m);
+                    applyRetryingLocks(c, m, lockRetryWait);
                 } else if (!Arrays.equals(have, m.checksum())) {
                     throw new MigrateError("migration " + m.version() + " was previously applied but has been modified", null);
                 }
@@ -125,6 +136,26 @@ public final class SqlxMigrator {
             exec(c, "SELECT pg_advisory_unlock(?)", lock);
         } catch (SQLException ex) {
             throw new MigrateError("while executing migrations: " + ex.getMessage(), ex);
+        }
+    }
+
+    /** A transactional migration that gave up on a lock is rolled back whole, so it is safe to run again. */
+    private static void applyRetryingLocks(Connection c, Migration m, Duration wait) throws SQLException, MigrateError {
+        for (int attempt = 1;; attempt++) {
+            try {
+                apply(c, m);
+                return;
+            } catch (MigrateError e) {
+                boolean lockWait = !m.noTx() && e.getCause() instanceof SQLException sql && LOCK_NOT_AVAILABLE.equals(sql.getSQLState());
+                if (!lockWait || attempt >= LOCK_TRIES) throw e;
+                LOG.warn("migration {} waited too long for a table lock; retrying attempt={}", m.version(), attempt);
+                try {
+                    Thread.sleep(wait.toMillis());
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 

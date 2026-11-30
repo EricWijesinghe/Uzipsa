@@ -62,7 +62,7 @@ class RetentionDbTest {
         Map<String, String> env = new java.util.HashMap<>(ENV);
         env.put("UPLOAD_DIR", dir.toString());
         cfg = Config.from(env::get);
-        for (String table : List.of("ai_usage", "chat_messages", "chat_threads", "completion_reports", "reviews", "settlements", "bookings", "uploads", "otp_codes", "refresh_tokens",
+        for (String table : List.of("ai_usage", "chat_messages", "chat_threads", "completion_reports", "reviews", "settlements", "bookings", "contracts", "uploads", "otp_codes", "refresh_tokens",
                 "social_tokens", "user_identities", "pro_profiles", "team_members", "pros", "content_items", "users", "services")) {
             db.sql("DELETE FROM " + table).update();
         }
@@ -141,6 +141,16 @@ class RetentionDbTest {
     }
 
     @Test
+    void aContractDocumentSurvivesTheOrphanPurge() throws Exception {
+        UUID owner = user("01050000702");
+        upload(owner, "contract.pdf", daysAgo(60));
+        UUID id = db.sql("SELECT id FROM uploads WHERE file = 'contract.pdf'").query(UUID.class).single();
+        Sql.on(db, "INSERT INTO contracts (title, upload_id) VALUES ('Standard', $1)", id).update();
+        assertEquals(0, purge().uploads(), "the contract names its file by upload id");
+        assertTrue(Files.exists(dir.resolve("contract.pdf")));
+    }
+
+    @Test
     void entryCodesAreErasedADayAfterCompletion() throws Exception {
         UUID c = user("01054000002");
         UUID id = booking(c, 3);
@@ -157,10 +167,16 @@ class RetentionDbTest {
         UUID open = booking(c, 1);
         Sql.on(db, "INSERT INTO message_archive (source, booking_id, phone_masked, body, sent_at, account_snapshot)"
                 + " VALUES ('brain', $1, '010-****-0012', '홍길동님 방문 안내', now(), '{\"bank\": \"x\"}'::jsonb)", open).update();
+        Sql.on(db, "UPDATE bookings SET depositor_name = '홍길동' WHERE id = $1", open).update();
+        Sql.on(db, "INSERT INTO booking_events (booking_id, kind, to_value, actor_role, data) VALUES ($1, 'message', '홍길동님 입금 확인', 'staff', '{\"to\":\"010\"}'::jsonb)", open).update();
+        Sql.on(db, "INSERT INTO booking_events (booking_id, kind, from_value, to_value, actor_role) VALUES ($1, 'stage', 'received', 'deposit_guided', 'staff')", open).update();
         db.sql("UPDATE users SET deleted_at = now()").update();
         assertEquals(0, purge().closedBookings(), "an open booking keeps its address for the visit");
         Sql.on(db, "UPDATE bookings SET status = 3 WHERE id = $1", open).update();
-        assertEquals(2, purge().closedBookings(), "the finished booking and its archived message are pseudonymised by the purge");
+        assertEquals(3, purge().closedBookings(), "the finished booking, its archived message and its message event are pseudonymised by the purge");
+        assertNull(text("SELECT depositor_name FROM bookings WHERE id = $1", open));
+        assertEquals("{}||", text("SELECT data::text || '|' || coalesce(from_value, '') || '|' || coalesce(to_value, '') FROM booking_events WHERE booking_id = $1 AND kind = 'message'", open));
+        assertEquals("deposit_guided", text("SELECT to_value FROM booking_events WHERE booking_id = $1 AND kind = 'stage'", open), "other events keep their values");
         assertNull(text("SELECT address->>'road_address' FROM bookings WHERE id = $1", open));
         assertEquals("|true|true", text("SELECT body || '|' || (phone_masked IS NULL) || '|' || (account_snapshot IS NULL) FROM message_archive WHERE booking_id = $1", open));
         assertEquals("11680", Sql.on(db, "SELECT address->>'district_code' FROM bookings WHERE id = $1", open).query(String.class).single());
@@ -200,9 +216,15 @@ class RetentionDbTest {
         assertNull(text("SELECT photo_url FROM pro_profiles WHERE pro_id = $1", pro));
         assertEquals(0, deletion.finishPending(), "nothing left");
 
-        // The retention pass runs both steps and reports success.
-        Retention r = new Retention(db, cfg, deletion);
+        // The retention pass runs every step and reports success; the audit step seals old rows and checks the chain.
+        db.sql("DELETE FROM settings WHERE key = 'audit_export'").update();
+        TestDb.truncate(db, t.tx(), "audit_log"); // a younger row from another test would hold the seal back
+        long audit = db.sql("INSERT INTO audit_log (actor_role, action, target, created_at) VALUES ('staff', 'x', 'T', now() - interval '1 hour') RETURNING id")
+                .query(Long.class).single();
+        Retention r = new Retention(db, cfg, deletion, new Providers(db, cfg));
         assertNotNull(Jobs.on(malkkeum.api.core.Db.target(t.url(), cfg.db())).run(Retention.JOB, r::pass).orElse(null));
+        assertNotNull(text("SELECT row_hash FROM audit_log WHERE id = $1", audit), "the pass seals old audit rows");
+        assertNotNull(text("SELECT value->>'at' FROM settings WHERE key = 'audit_export'"), "and runs the daily chain check");
     }
 
     private UUID thread(UUID user) {
