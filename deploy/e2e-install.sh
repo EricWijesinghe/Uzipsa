@@ -179,6 +179,17 @@ public_auth_code() { curl_d -o /dev/null -w '%{http_code}' -H "Authorization: Be
 redirect_of() { curl_d -o /dev/null -w '%{http_code} %{redirect_url}' "https://$DOMAIN$1"; }
 staff_login_public_code() { curl_d -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST "https://$DOMAIN/v1/auth/staff/login" -d '{}'; }
 owner_signs_in() { test -n "$(owner_token)"; }
+# A token from a sign-in helper, retried for up to 2 minutes: the API's sign-in bucket (RATE_LIMIT_AUTH_PER_MIN per
+# address, kept in Postgres) can still be full from smoke.py, which signs in about 20 times from the same address.
+token_of() {
+  local t
+  for _ in $(seq 1 24); do
+    t=$("$@" 2>/dev/null) && [ -n "$t" ] && { printf '%s
+' "$t"; return 0; }
+    sleep 5
+  done
+  return 1
+}
 split_refused_without_host() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae edge console </dev/null >/dev/null 2>&1; }
 # A work host equal to DOMAIN or www.DOMAIN would be a second site for the same name: Caddy refuses the whole config.
 workhost_clash_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae workhost "www.$DOMAIN" </dev/null >/dev/null 2>&1; }
@@ -439,7 +450,7 @@ echo "127.0.0.1 $WORK # dahae-e2e" | $SUDO tee -a /etc/hosts >/dev/null
 expect "no split without a work host" split_refused_without_host
 expect "a work host on www.<domain> is refused" workhost_clash_refused
 expect "the site still answers after the refused work host" test "$(code /v1/config)" = 200
-PUB_TOKEN=$(owner_token)
+PUB_TOKEN=$(token_of owner_token) || fail "the owner could not sign in on the public site"
 dahae workhost "$WORK" 2>&1 | tee "$LOG/workhost.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "dahae workhost failed"
 expect "the API knows the work host" api_env_is WORK_HOST "$WORK"
@@ -457,7 +468,7 @@ expect "the former domain is closed too" test "$(old_code /v1/admin/setup)" = 40
 expect "the customer API stays public" test "$(code /v1/config)" = 200
 expect "apps learn the work host from /v1/config" work_base_is "https://$WORK"
 expect "the partner API stays public with 'console'" test "$(code /v1/partner/me)" != 404
-WORK_TOKEN=$(work_login)
+WORK_TOKEN=$(token_of work_login) || fail "the owner could not sign in on the work host"
 expect "the owner signs in on the work host" test -n "$WORK_TOKEN"
 expect "a work-host session reaches the admin API" work_admin_is "$WORK_TOKEN" 200
 expect "a public-site session is refused on the work host" work_admin_is "$PUB_TOKEN" 401
