@@ -154,6 +154,12 @@ public class SetupCards {
         if (!(input instanceof Map<?, ?> incoming)) throw ApiError.badRequest("invalid_input");
         Map<String, Object> current = Integrations.loadSection(db, cfg.dataKey(), sec);
         Map<String, Object> merged = Integrations.merge(sec, current, (Map<String, Object>) incoming);
+        // The developer guard, and the first save of a card that moves money, need the owner with a password step-up (an
+        // unlock already checked a money card). Refused before the input checks, as the Rust server does; the single-use
+        // token is spent only after them, so a typo does not cost the password.
+        boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
+        boolean needsDeveloper = developerOnly || (moneyCard && lock instanceof LockState.Unsaved);
+        if (needsDeveloper) guard.checkDeveloper(req, a);
         // Validate against env-only keys so this section stands on its own.
         Integrations base = Integrations.fromConfig(cfg);
         if (sec == Section.PAYOUT) base = base.withPayoutTossReady(payoutTossReady(merged));
@@ -162,10 +168,7 @@ public class SetupCards {
         } catch (Integrations.Invalid e) {
             throw ApiError.badRequest(e.getMessage());
         }
-        // The developer guard, and the first save of a card that moves money, need the owner with a password step-up (an
-        // unlock already checked a money card). Only after the input checks: the step-up is single use, a typo must not spend it.
-        boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
-        if (developerOnly || (moneyCard && lock instanceof LockState.Unsaved)) guard.developer(req, a);
+        if (needsDeveloper) guard.developer(req, a);
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
         if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");

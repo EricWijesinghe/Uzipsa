@@ -59,6 +59,12 @@ public class Owner {
         StepUp.requireOwnerStepup(db, cfg, caller, stepUpHeader);
     }
 
+    /** {@link #requireOwner} without spending the token: for a route that checks its input before it spends it. */
+    public void checkOwner(Auth.Caller caller, String stepUpHeader) {
+        if (caller.role() != Auth.Role.STAFF_ADMIN || !isOwner(caller.id())) throw ApiError.forbidden();
+        StepUp.checkOwnerStepup(db, cfg, caller, stepUpHeader);
+    }
+
     /**
      * Owner-power changes (make an admin, transfer, owner reset, payout not sent) need an out-of-band text route to
      * the owner: the sign-in or alert phone. Without one they wait (409 owner_phone_required). rust: owner.rs::require_owner_sms.
