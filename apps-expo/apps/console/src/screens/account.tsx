@@ -33,6 +33,7 @@ import {
 } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { SecurityCard } from './security';
 
 /** Staff passwords: at least 12 characters (server rule). */
 export const PASSWORD_MIN = 12;
@@ -62,6 +63,7 @@ function Account({ a }: { a: Json }) {
         {!owner && a.owner_exists === true ? <Muted>{t('oaNotOwner')}</Muted> : null}
       </Card>
       <PasswordCard />
+      <SecurityCard />
       {a.owner_exists === false ? <ClaimCard /> : null}
       {owner ? (
         <>

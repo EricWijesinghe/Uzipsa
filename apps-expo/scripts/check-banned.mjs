@@ -12,9 +12,11 @@ const TEXT = /\.(ts|tsx|js|mjs|json)$/;
 const rules = [
   { name: 'assistant wording', pattern: /\bAI\b/, everywhere: true },
   {
+    // Staff sign-in has second factors again (M1.2, console only); the customer app still has none.
     name: 'two-factor wording',
     pattern: /\bmfa|\btotp|recovery.?code|authenticator|2단계|인증 앱/i,
     everywhere: false,
+    only: 'apps/customer/',
   },
   { name: 'old brand', pattern: /malkkeum|kr\.co\.dahae|다해|\bdahae\b/i, everywhere: true },
 ];
@@ -43,6 +45,7 @@ for (const top of ['apps', 'packages']) {
     lines.forEach((line, i) => {
       for (const r of rules) {
         if (!r.everywhere && generated) continue;
+        if (r.only && !rel.startsWith(r.only)) continue;
         if (r.name === 'old brand' && generated && BRAND_EXEMPT.some((x) => x.test(line))) continue;
         // The push channel id the 1.6.x app created stays (Android keeps user settings under it); it is never shown.
         const text = r.name === 'old brand' ? line.replaceAll(CHANNEL_ID, '') : line;

@@ -1,15 +1,32 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { isApiError, secureStorageReady, staffLogin, useApi, useSession } from '@uzipsa/api';
+import {
+  isApiError,
+  loginTotpSetup,
+  passkeysSupported,
+  secureStorageReady,
+  staffLogin,
+  staffLoginPasskey,
+  staffLoginTotpEnrol,
+  staffLoginVerify,
+  useApi,
+  useSession,
+  type MfaChallenge,
+  type TotpSetup,
+} from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { Field, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
 import { BrandMark } from '../src/brand';
+import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING } from '../src/nav';
 
-/** Staff sign-in (k01): email and password. Uzipsa has no second factor; sensitive actions re-ask the password. */
+/**
+ * Staff sign-in (k01): email and password, then a second factor when the account has one (authenticator code,
+ * passkey or recovery code), or a mandatory authenticator set-up when the developer requires one for admins.
+ */
 export default function Login() {
   const { t, brand, error } = useT();
   const api = useApi();
@@ -18,7 +35,9 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  if (signedIn) return <Redirect href={`/${LANDING}`} />;
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const [codes, setCodes] = useState<{ codes: string[]; finish: () => Promise<void> } | null>(null);
+  if (signedIn && !codes) return <Redirect href={`/${LANDING}`} />;
   // Plain http on a LAN address cannot keep the session: say so instead of a sign-in that fails after the server
   // has issued tokens.
   if (!secureStorageReady()) {
@@ -36,27 +55,68 @@ export default function Login() {
     );
   }
 
+  const restart = () => {
+    setChallenge(null);
+    setPassword('');
+    setFailure(null);
+  };
+
   const ready = email.trim() !== '' && password !== '' && !busy;
   const submit = async () => {
     setBusy(true);
     setFailure(null);
     try {
-      await staffLogin(api, email.trim(), password);
+      const next = await staffLogin(api, email.trim(), password);
+      setChallenge(next);
+      setBusy(false);
     } catch (e) {
       setFailure(isApiError(e) && e.status === 401 ? t('cLoginFailed') : error(e));
       setBusy(false);
     }
   };
 
+  const head = (
+    <>
+      <View style={s.art}>
+        <BrandMark size={56} />
+      </View>
+      <Txt variant="headline" accessibilityRole="header">
+        {t('consoleName', { brand })}
+      </Txt>
+    </>
+  );
+
+  if (codes) {
+    return (
+      <ScrollView contentContainerStyle={s.page}>
+        <View style={s.card}>
+          {head}
+          <Txt variant="title">{t('mfRecovery')}</Txt>
+          <RecoveryCodes codes={codes.codes} onDone={() => void codes.finish().then(() => setCodes(null))} />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (challenge) {
+    return (
+      <ScrollView contentContainerStyle={s.page}>
+        <View style={s.card}>
+          {head}
+          {challenge.enrol ? (
+            <Enrol challenge={challenge} onCodes={setCodes} onRestart={restart} />
+          ) : (
+            <SecondStep challenge={challenge} onRestart={restart} />
+          )}
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.card}>
-        <View style={s.art}>
-          <BrandMark size={56} />
-        </View>
-        <Txt variant="headline" accessibilityRole="header">
-          {t('consoleName', { brand })}
-        </Txt>
+        {head}
         <Field
           value={email}
           onChangeText={setEmail}
@@ -87,6 +147,141 @@ export default function Login() {
         </View>
       </View>
     </ScrollView>
+  );
+}
+
+/** The factor: authenticator code, passkey, or one recovery code. A finished step signs in (the page redirects). */
+function SecondStep({ challenge, onRestart }: { challenge: MfaChallenge; onRestart: () => void }) {
+  const { t, error } = useT();
+  const api = useApi();
+  const passkey = challenge.methods.includes('passkey') && passkeysSupported();
+  const [recovery, setRecovery] = useState(!challenge.methods.includes('totp') && !passkey);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const attempt = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await action();
+    } catch (e) {
+      // 401 here is a wrong factor or an expired sign-in step (5 minutes): both start the same way again.
+      setFailure(isApiError(e, 'cancelled') ? null : isApiError(e) && e.status === 401 ? t('mfWrong') : error(e));
+      setValue('');
+      setBusy(false);
+    }
+  };
+  const submit = () =>
+    void attempt(() =>
+      staffLoginVerify(api, challenge.mfaToken, recovery ? { recovery_code: value.trim() } : { code: value }),
+    );
+  return (
+    <>
+      <Txt variant="title">{t('mfSignInTitle')}</Txt>
+      <Txt color={light.inkSoft}>{t(recovery ? 'mfRecoveryBody' : 'mfSignInBody')}</Txt>
+      {passkey ? (
+        <PrimaryButton
+          label={t('mfUsePasskey')}
+          onPress={() => void attempt(() => staffLoginPasskey(api, challenge.mfaToken))}
+          busy={busy}
+        />
+      ) : null}
+      {recovery ? (
+        <Field
+          value={value}
+          onChangeText={setValue}
+          placeholder={t('mfRecovery')}
+          accessibilityLabel={t('mfRecovery')}
+          autoCapitalize="characters"
+          autoFocus
+          onSubmitEditing={() => (value.trim() ? submit() : undefined)}
+        />
+      ) : challenge.methods.includes('totp') ? (
+        <CodeField value={value} onChange={setValue} onSubmit={submit} />
+      ) : null}
+      {failure ? (
+        <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {failure}
+        </Txt>
+      ) : null}
+      {recovery || challenge.methods.includes('totp') ? (
+        <SecondaryButton
+          label={t('mfConfirm')}
+          onPress={submit}
+          disabled={busy || (recovery ? value.trim() === '' : value.length !== 6)}
+        />
+      ) : null}
+      <View style={s.links}>
+        {challenge.methods.includes('recovery') ? (
+          <TextButton
+            label={t(recovery ? 'mfUseCode' : 'mfUseRecovery')}
+            onPress={() => {
+              setRecovery(!recovery);
+              setValue('');
+              setFailure(null);
+            }}
+          />
+        ) : null}
+        <TextButton label={t('mfBack')} onPress={onRestart} />
+      </View>
+    </>
+  );
+}
+
+/** Mandatory set-up: the authenticator is connected before the first session, and the recovery codes shown once. */
+function Enrol({
+  challenge,
+  onCodes,
+  onRestart,
+}: {
+  challenge: MfaChallenge;
+  onCodes: (c: { codes: string[]; finish: () => Promise<void> }) => void;
+  onRestart: () => void;
+}) {
+  const { t, error } = useT();
+  const api = useApi();
+  const [setup, setSetup] = useState<TotpSetup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  useEffect(() => {
+    // Each call makes a new secret: only the latest answer may be shown (React runs effects twice in development).
+    let live = true;
+    loginTotpSetup(api, challenge.mfaToken).then(
+      (next) => (live ? setSetup(next) : undefined),
+      (e: unknown) => (live ? setLoadError(e) : undefined),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, challenge.mfaToken]);
+  const confirm = async (code: string) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const done = await staffLoginTotpEnrol(api, challenge.mfaToken, code);
+      if (done.codes.length > 0) onCodes(done);
+      else await done.finish();
+    } catch (e) {
+      setFailure(isApiError(e) && e.status === 401 ? t('mfWrong') : error(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Txt variant="title">{t('mfEnrolTitle')}</Txt>
+      <Txt color={light.inkSoft}>{t('mfEnrolBody')}</Txt>
+      {setup ? (
+        <TotpSetupForm setup={setup} onCode={(c) => void confirm(c)} busy={busy} failure={failure} />
+      ) : loadError ? (
+        <Txt color={light.danger} accessibilityRole="alert">
+          {error(loadError)}
+        </Txt>
+      ) : null}
+      <View style={s.links}>
+        <TextButton label={t('mfBack')} onPress={onRestart} />
+      </View>
+    </>
   );
 }
 

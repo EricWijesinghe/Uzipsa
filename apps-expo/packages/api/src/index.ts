@@ -5,6 +5,7 @@ export * from './customer';
 export * from './errors';
 export * from './http';
 export * from './idempotency';
+export * from './mfa';
 export * from './query';
 export * from './react';
 export * from './realtime';
