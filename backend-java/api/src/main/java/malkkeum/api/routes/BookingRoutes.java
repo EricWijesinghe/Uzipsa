@@ -151,8 +151,7 @@ public class BookingRoutes {
             }
             id = RustTime.parseUuid(c[2]).orElseThrow(() -> ApiError.badRequest("invalid_cursor"));
         }
-        List<BookingRow> rows = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + " " + """
-                 FROM bookings b WHERE b.user_id = $1
+        List<BookingRow> rows = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + " FROM bookings b WHERE b.user_id = $1 AND " + BookingRow.NOT_IMPORTED + """
                            AND ($2::date IS NULL OR b.visit_date < $2 OR (b.visit_date = $2 AND (b.start_hour > $3 OR (b.start_hour = $3 AND b.id > $4))))
                          ORDER BY b.visit_date DESC, b.start_hour, b.id LIMIT $5""", a.id(), date, hour, id, limit).query(BookingRow::map).list();
         return Paging.paged(rows, limit, BookingRow::json, r -> Paging.encodeCursor(r.visitDate().toString(), Short.toString(r.startHour()), r.id().toString()));

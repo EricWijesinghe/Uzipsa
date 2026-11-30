@@ -181,6 +181,7 @@ public class HostJobsRoutes {
         UUID id = AuthRoutes.pathUuid(idText);
         JobRow r = jobRow(id);
         if (r.kind().equals(Kind.KEYS_BACKUP.wire())) return takeKeyCopy(a.id(), r);
+        if (r.kind().equals(Kind.IMPORT.wire())) throw ApiError.notFound(); // holds the import database password: import routes only
         String text = readOutput(cfg.hostJobsDir(), r.progressToken());
         if (text == null) throw ApiError.notFound();
         return Http.json(200, Json.obj("text", text));
