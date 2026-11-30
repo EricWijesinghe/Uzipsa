@@ -391,7 +391,8 @@ function Composer({ threadId }: { threadId: string }) {
         maxLength={CHAT_MAX}
         multiline
         onKeyPress={(e) => {
-          if (Platform.OS !== 'web' || !sendsOnEnter(e.nativeEvent as unknown as Parameters<typeof sendsOnEnter>[0])) return;
+          if (Platform.OS !== 'web' || !sendsOnEnter(e.nativeEvent as unknown as Parameters<typeof sendsOnEnter>[0]))
+            return;
           e.preventDefault();
           if (ready) void send();
         }}
