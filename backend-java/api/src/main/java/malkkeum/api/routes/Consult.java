@@ -15,6 +15,7 @@ import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingCore.BookingBody;
@@ -265,6 +266,9 @@ public class Consult {
         return done;
     }
 
+    /** Imported and not-yet-cut-over bookings stay with staff: no rule cancels, closes or completes them. */
+    private static final String AUTOMATED = Automation.allowed("bookings");
+
     /**
      * Lapsed for cancel: the deadline has passed, or (V1 rows only) the visit has started. A pre-V1 row whose visit has
      * started is left to its deadline, which 9003 clears when that visit is already past.
@@ -281,9 +285,9 @@ public class Consult {
         // A V1 price sent without a deadline (by an older release during a rollback) gets one now, instead of staying
         // payable and holding its seat forever. A pre-V1 request whose visit is past keeps no deadline (9003).
         Sql.on(db, "UPDATE bookings SET pay_due_at = LEAST(now() + make_interval(hours => $1), " + Util.VISIT_START + ")"
-                + " WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL AND (NOT pre_v1 OR " + Util.VISIT_START + " > now())",
+                + " WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at IS NULL AND (NOT pre_v1 OR " + Util.VISIT_START + " > now()) AND " + AUTOMATED,
                 (int) hours).update();
-        String lapsed = "final_price IS NOT NULL AND " + CANCEL_DUE;
+        String lapsed = "final_price IS NOT NULL AND " + CANCEL_DUE + " AND " + AUTOMATED;
         List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND " + lapsed + " ORDER BY pay_due_at LIMIT $1", (long) BATCH)
                 .query(UUID.class).list();
         return cancelEach(ids, new Bookings.SystemCancel("pay_request_expired", Json.obj("hours", hours), lapsed));
@@ -291,9 +295,9 @@ public class Consult {
 
     /** V1 requests staff never priced, once their wished date has passed (from the next KST day): closed. */
     public int closeStaleRequests() {
-        List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND final_price IS NULL AND NOT pre_v1 AND visit_date < " + Util.KST_TODAY
-                + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
-        return cancelEach(ids, new Bookings.SystemCancel("request_expired", new TreeMap<>(), "final_price IS NULL AND NOT pre_v1 AND visit_date < " + Util.KST_TODAY));
+        String stale = "final_price IS NULL AND NOT pre_v1 AND visit_date < " + Util.KST_TODAY + " AND " + AUTOMATED;
+        List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE status = 0 AND " + stale + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
+        return cancelEach(ids, new Bookings.SystemCancel("request_expired", new TreeMap<>(), stale));
     }
 
     /**
@@ -304,7 +308,7 @@ public class Consult {
     public int autoCompleteVisits() {
         if (!SettingsRegistry.getFlag(db, cfg, "auto_complete_visits")) return 0;
         String due = "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < " + Util.KST_TODAY
-                + " AND (balance_paid OR paid_amount + discount >= final_price)";
+                + " AND (balance_paid OR paid_amount + discount >= final_price) AND " + AUTOMATED;
         List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE " + due + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
         int done = 0;
         for (UUID id : ids) {

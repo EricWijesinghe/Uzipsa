@@ -16,6 +16,7 @@ import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
 import malkkeum.api.i18n.I18n;
 import malkkeum.api.integrations.Sms;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.Brand;
@@ -367,14 +368,14 @@ public class Marketing {
                 SELECT b.id, u.id, u.phone, u.locale FROM bookings b JOIN users u ON u.id = b.user_id
                          WHERE b.status = 3 AND b.visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date - $1::int
                            AND u.deleted_at IS NULL AND u.phone NOT LIKE 'deleted:%'
-                           AND NOT EXISTS (SELECT 1 FROM bookings n WHERE n.user_id = b.user_id AND n.status BETWEEN 0 AND 3 AND n.created_at > b.created_at)
-                         LIMIT $2""", (int) rebookDays, NUDGE_BATCH).query((rs, n) -> nudgeRow(rs)).list();
+                           AND NOT EXISTS (SELECT 1 FROM bookings n WHERE n.user_id = b.user_id AND n.status BETWEEN 0 AND 3 AND n.created_at > b.created_at)"""
+                + " AND " + Automation.allowed("b") + " LIMIT $2", (int) rebookDays, NUDGE_BATCH).query((rs, n) -> nudgeRow(rs)).list();
         List<Target[]> quotes = Sql.on(db, """
                 SELECT b.id, u.id, u.phone, u.locale FROM bookings b JOIN users u ON u.id = b.user_id
                          WHERE b.status = 0 AND b.created_at BETWEEN now() - interval '48 hours' AND now() - interval '24 hours'
                            AND u.deleted_at IS NULL AND u.phone NOT LIKE 'deleted:%'
-                           AND NOT EXISTS (SELECT 1 FROM checkouts k WHERE k.booking_id = b.id AND k.status = 'paid')
-                         LIMIT $1""", NUDGE_BATCH).query((rs, n) -> nudgeRow(rs)).list();
+                           AND NOT EXISTS (SELECT 1 FROM checkouts k WHERE k.booking_id = b.id AND k.status = 'paid')"""
+                + " AND " + Automation.allowed("b") + " LIMIT $1", NUDGE_BATCH).query((rs, n) -> nudgeRow(rs)).list();
         int sent = 0;
         // Korean source text: the notice is translated into the recipient's language.
         Copy rebookCopy = new Copy("marketing.rebook", "다음 청소를 예약해 보세요", "지난번과 같은 조건으로 빠르게 예약할 수 있어요", "");
@@ -401,9 +402,8 @@ public class Marketing {
                 SELECT b.id, b.number, u.phone, u.locale, b.user_id FROM bookings b JOIN users u ON u.id = b.user_id
                          WHERE b.status IN (1, 2) AND b.visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date + 1
                            AND u.deleted_at IS NULL AND u.phone NOT LIKE 'deleted:%'
-                           AND NOT EXISTS (SELECT 1 FROM alert_sends a WHERE a.dedupe_key = 'reminder:' || b.id::text)
-                         ORDER BY b.visit_date, b.start_hour
-                         LIMIT $1""", NUDGE_BATCH)
+                           AND NOT EXISTS (SELECT 1 FROM alert_sends a WHERE a.dedupe_key = 'reminder:' || b.id::text)"""
+                + " AND " + Automation.allowed("b") + " ORDER BY b.visit_date, b.start_hour LIMIT $1", NUDGE_BATCH)
                 .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class))).list();
         int sent = 0;
         for (Due r : rows) {
