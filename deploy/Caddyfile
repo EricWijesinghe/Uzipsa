@@ -65,13 +65,14 @@
 	}
 }
 
-# Host split, picked by EDGE_SPLIT (`import public-gate-{$EDGE_SPLIT}` on the main and former domains): empty = every
-# path on every host, as before; console = the console, staff and developer paths only on WORK_HOST (browsers opening
-# the console get a 302 there); all = also the partner and team-member API. The API checks the same with X-Edge-Site
-# and the token's site claim (backend-java security/Edge.java). `dahae edge` only writes these values.
-(public-gate-) {
+# Host split, picked by EDGE_SPLIT inside the shared `(site)` snippet (`import gate-<site>-{$EDGE_SPLIT}`), so every
+# site that serves the app takes it, former domains included: empty = every path on every host, as before;
+# console = the console, staff and developer paths only on WORK_HOST (browsers opening the console get a 302 there);
+# all = also the partner and team-member API. The work site's gates are empty. The API checks the same with
+# X-Edge-Site and the token's site claim (backend-java security/Edge.java). `dahae edge` only writes these values.
+(gate-public-) {
 }
-(public-gate-console) {
+(gate-public-console) {
 	@to_work {
 		method GET HEAD
 		path /admin /admin/* /admin-legacy /admin-legacy/*
@@ -82,19 +83,24 @@
 		respond 404
 	}
 }
-(public-gate-all) {
-	import public-gate-console
+(gate-public-all) {
+	import gate-public-console
 	@partner_only path /v1/partner /v1/partner/* /v1/member /v1/member/*
 	handle @partner_only {
 		respond 404
 	}
 }
+(gate-work-) {
+}
+(gate-work-console) {
+}
+(gate-work-all) {
+}
 
-# Edge rate limits, on with the split (any EDGE_SPLIT value). Sign-in and OTP by client address; the admin API by
-# session (its bearer token), never by address: an office NAT or a carrier's CGNAT puts many people behind one IP.
-# The API keeps its own per-phone and per-IP buckets either way.
-# shortcut: keyed by the bearer token, not its `sub` (Caddy cannot read JWT claims); a token lives 15 minutes, so one
-#   person is one key at a time. Upgrade with a JWT-aware matcher if one person ever needs a hard cap.
+# Edge rate limits for sign-in, on with the split (any EDGE_SPLIT value), by client address. Signed-in calls are
+# limited by the token's subject in the API (security/EdgeFilter.java), never by address here: an office NAT or a
+# carrier's CGNAT puts many people behind one IP, and a key per raw Authorization header would let junk headers
+# grow Caddy's memory. The API keeps its own per-phone and per-IP buckets either way.
 (edge-limits) {
 	rate_limit {
 		zone sign_in_ip {
@@ -113,15 +119,6 @@
 			events 20
 			window 10m
 		}
-		zone admin_session {
-			match {
-				path /v1/admin/*
-				header Authorization *
-			}
-			key {http.request.header.Authorization}
-			events 300
-			window 1m
-		}
 	}
 }
 (edge-limits-) {
@@ -133,8 +130,12 @@
 	import edge-limits
 }
 
-# Everything the main domain serves. Imported by the main site, the former-domain site and the work site below.
+# Everything the main domain serves. Imported by the main site, the former-domain site and the work site below as
+# `import site public` or `import site work`; a site without one of those fails to load (no gate- snippet matches).
 (site) {
+	# Which host the API is answering for; replaces any copy the client sent.
+	request_header X-Edge-Site {args[0]}
+	import gate-{args[0]}-{$EDGE_SPLIT}
 	encode zstd gzip
 	import edge-limits-{$EDGE_SPLIT}
 
@@ -374,19 +375,15 @@
 {$DOMAIN} {
 	# TLS_MODE: see the tls- snippets above.
 	import tls-{$TLS_MODE}
-	# Which host the API is answering for; replaces any copy the client sent.
-	request_header X-Edge-Site public
-	import public-gate-{$EDGE_SPLIT}
-	import site
+	import site public
 }
 
 # The console and staff host. WORK_SITE is WORK_HOST (compose); without one it is this placeholder, plain HTTP on a
 # port the container does not publish, so the work site exists only once the owner names a host.
 {$WORK_SITE:http://work.invalid:2021} {
 	import tls-{$TLS_MODE}
-	request_header X-Edge-Site work
 	redir / /admin/
-	import site
+	import site work
 }
 
 # www -> apex. HSTS above covers subdomains, so without this site a visitor typing www gets a TLS error.
@@ -403,12 +400,10 @@ www.{$DOMAIN} {
 # not follow redirects for POST, websockets or the payment done page.
 https:// {
 	import alias-tls-{$TLS_MODE}
-	request_header X-Edge-Site public
-	import public-gate-{$EDGE_SPLIT}
 	@old_pages not path /v1/* /health /.well-known/* /pay /pay/* /auth/* /app /app/* /admin /admin/* /admin-legacy /admin-legacy/* /robots.txt /webfonts/* /ops-progress/*
 	# 301 for Google's Change of Address and Naver's 사이트 이전; no-store so browsers do not keep it for good, and a
 	# rolled-back or repeated move cannot loop.
 	header @old_pages Cache-Control "no-store"
 	redir @old_pages https://{$DOMAIN}{uri} 301
-	import site
+	import site public
 }
