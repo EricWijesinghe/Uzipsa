@@ -212,6 +212,36 @@ export const approveRefundRequest = (api: Api, requestId: string) =>
 export const rejectRefundRequest = (api: Api, requestId: string) =>
   call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/reject`);
 
+// ---- 상담 신청과 견적 단가 (feature.leads, M2.6): off, every call answers 404 ----
+export interface LeadFilter {
+  status?: string;
+  kind?: string;
+  assigned?: 'me' | 'none';
+  phone?: string;
+}
+/** `{items: [{id, kind, phone, name, payload, options, estimate, status, assigned_to, assigned_name, note, booking_id, created_at}]}`. */
+export const leads = (api: Api, filter: LeadFilter = {}) =>
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/leads', { query: { ...filter } });
+/** Fields left out stay; `assigned_to`: staff id, `"me"` or `""` (nobody); `note: ""` clears it. */
+export const updateLead = (
+  api: Api,
+  leadId: string,
+  body: { status?: string; assigned_to?: string; note?: string; booking_id?: string },
+) => call<Json>(api, 'PUT', `/v1/admin/leads/${id(leadId)}`, { body });
+/** Step-up. CSV for the outside partner (blind seller, internet counselor). */
+export const exportLeads = (api: Api, kind: string, status?: string) =>
+  download(api, 'GET', '/v1/admin/leads/export', { query: { kind, status } });
+/** `{items, adjustments, addons, brands, sources, regions}`. */
+export const priceMatrix = (api: Api) => call<Json>(api, 'GET', '/v1/admin/price-matrix');
+export const createPriceRow = (api: Api, body: Json) => call<Json>(api, 'POST', '/v1/admin/price-matrix', { body });
+export const updatePriceRow = (api: Api, rowId: number, body: Json) =>
+  call<Json>(api, 'PUT', `/v1/admin/price-matrix/${rowId}`, { body });
+/** `{adjustments: [{kind, code, multiplier}], addons: [{code, name, price, active}]}`. */
+export const putPriceExtras = (api: Api, body: Json) => call<Json>(api, 'PUT', '/v1/admin/price-extras', { body });
+/** `{quote: {total, low, high, tier_price_per_pyeong, …} | null}`; null when no active row matches. */
+export const priceQuote = (api: Api, query: Query) =>
+  call<{ quote: Json | null }>(api, 'GET', '/v1/admin/price-matrix/quote', { query });
+
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
 export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
 /** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */

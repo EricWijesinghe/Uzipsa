@@ -35,6 +35,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     collapsible: true,
     sections: [
       { slug: 'quotes', icon: 'c_quotes', label: 'cQuoteDesk', hint: 'navHintQuotes' },
+      { slug: 'leads', icon: 'c_customers', label: 'ldTitle', hint: 'navHintLeads' },
+      { slug: 'price-matrix', icon: 'c_pricing', label: 'pmTitle', hint: 'navHintPriceMatrix' },
       { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
       { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
       { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
