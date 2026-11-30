@@ -30,6 +30,7 @@ public final class Crypto {
     /** Column labels bound as AAD. A ciphertext moved to another column fails to decrypt. */
     public static final class Aad {
         public static final String PAYOUT_ACCOUNT = "payout_accounts.account_enc";
+        public static final String STAFF_TOTP = "staff_totp.secret";
         public static final String RECEIPT_IDENTITY = "cash_receipts.identity_enc";
         public static final String ACCESS_CODE = "bookings.access_code_enc";
         public static final String SOCIAL_TOKEN = "social_tokens.refresh_token_enc";
