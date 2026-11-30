@@ -42,7 +42,9 @@ class RouteTableTest {
     private static final Set<String> JAVA_ONLY = Set.of(
             RustRoutes.key("GET", "/v1/admin/features"), RustRoutes.key("PUT", "/v1/admin/features/{name}"),
             RustRoutes.key("GET", "/v1/admin/refund-requests"), RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/approve"),
-            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"));
+            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"),
+            RustRoutes.key("GET", "/v1/team/jobs"), RustRoutes.key("GET", "/v1/team/jobs/{id}"), RustRoutes.key("GET", "/v1/team/jobs/{id}/entry-code"),
+            RustRoutes.key("GET", "/v1/team/worker/me"), RustRoutes.key("GET", "/v1/me/capabilities"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

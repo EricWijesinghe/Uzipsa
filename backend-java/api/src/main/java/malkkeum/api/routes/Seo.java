@@ -322,6 +322,14 @@ public class Seo {
         return typed(ogSvg(brand.name(), brand.color(), d[1] + " " + kw[1], priceText(priceRange(svc.pricing()))), "image/svg+xml");
     }
 
+    /** Whether a verified marketplace partner takes this service in this district (crew and pool rows never count). */
+    static boolean covered(JdbcClient db, String service, String district) {
+        return Boolean.TRUE.equals(Sql.on(db, """
+                SELECT EXISTS (SELECT 1 FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
+                         WHERE p.status = 'verified' AND p.kind = 'partner' AND $1 = ANY(pp.services) AND $2 = ANY(pp.districts))""", service, district)
+                .query(Boolean.class).single());
+    }
+
     @GetMapping("/c/{service}/{district}")
     public ResponseEntity<String> servicePage(@PathVariable String service, @PathVariable String district) {
         String[] kw = keyword(service);
@@ -333,11 +341,7 @@ public class Seo {
         BrandFacts brand = BrandFacts.from(base, business);
         if (brand == null) throw ApiError.notFound();
         Catalog.Service svc = CatalogRoutes.loadService(db, service);
-        boolean covered = Boolean.TRUE.equals(Sql.on(db, """
-                SELECT EXISTS (SELECT 1 FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
-                         WHERE p.status = 'verified' AND $1 = ANY(pp.services) AND $2 = ANY(pp.districts))""", service, district)
-                .query(Boolean.class).single());
-        if (!covered) throw ApiError.notFound();
+        if (!covered(db, service, district)) throw ApiError.notFound();
         Object[] agg = Sql.on(db, """
                 SELECT count(*), avg(r.rating)::float8 FROM reviews r JOIN bookings b ON b.id = r.booking_id
                          WHERE NOT r.hidden AND b.service_code = $1 AND b.district_code = $2""", service, district)
@@ -376,7 +380,7 @@ public class Seo {
                 SELECT DISTINCT sv.svc, ds.dst FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
                          CROSS JOIN LATERAL unnest(pp.services) AS sv(svc)
                          CROSS JOIN LATERAL unnest(pp.districts) AS ds(dst)
-                         WHERE p.status = 'verified'""").query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
+                         WHERE p.status = 'verified' AND p.kind = 'partner'""").query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
         for (String[] p : pairs) {
             if (keyword(p[0]) != null && seoulDistrict(p[1]) != null && active.contains(p[0])) paths.add("/c/" + p[0] + "/" + p[1]);
         }
