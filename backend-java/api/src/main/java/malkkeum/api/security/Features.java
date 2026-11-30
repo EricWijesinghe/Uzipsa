@@ -22,7 +22,9 @@ public final class Features {
      * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
      */
     public static final String STAFF_MFA = "staff_mfa";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
+    /** M2.3: the office sends template texts to a booking's customer through Solapi; off, the send answers 409. */
+    public static final String SMS_CUSTOMER = "sms.customer";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, SMS_CUSTOMER);
 
     private Features() {}
 

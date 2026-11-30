@@ -65,7 +65,11 @@ public class SmsOutbox {
 
     /** Stores the text and attempts it once on a background thread. Fails only when it cannot be stored (or Solapi is missing live). */
     public void send(Optional<UUID> owner, String phone, String kind, Message msg) {
-        long id = enqueue(owner, phone, kind, msg);
+        attempt(enqueue(owner, phone, kind, msg));
+    }
+
+    /** Attempts one stored row once on a background thread (call after its transaction commits); the job retries a failure. */
+    public void attempt(long id) {
         Thread.ofVirtual().start(() -> {
             try {
                 run(id);

@@ -170,10 +170,13 @@ class RetentionDbTest {
         Sql.on(db, "UPDATE bookings SET depositor_name = '홍길동' WHERE id = $1", open).update();
         Sql.on(db, "INSERT INTO booking_events (booking_id, kind, to_value, actor_role, data) VALUES ($1, 'message', '홍길동님 입금 확인', 'staff', '{\"to\":\"010\"}'::jsonb)", open).update();
         Sql.on(db, "INSERT INTO booking_events (booking_id, kind, from_value, to_value, actor_role) VALUES ($1, 'stage', 'received', 'deposit_guided', 'staff')", open).update();
+        Sql.on(db, "INSERT INTO sms_sends (booking_id, user_id, kind, rendered_body, account_snapshot) VALUES ($1, $2, 'balance_request', '잔금 안내 ****5678', '{\"bank\": \"x\"}'::jsonb)",
+                open, c).update();
         db.sql("UPDATE users SET deleted_at = now()").update();
         assertEquals(0, purge().closedBookings(), "an open booking keeps its address for the visit");
         Sql.on(db, "UPDATE bookings SET status = 3 WHERE id = $1", open).update();
-        assertEquals(3, purge().closedBookings(), "the finished booking, its archived message and its message event are pseudonymised by the purge");
+        assertEquals(4, purge().closedBookings(), "the finished booking, its archived message, its message event and its office text are pseudonymised by the purge");
+        assertEquals("|true", text("SELECT rendered_body || '|' || (account_snapshot IS NULL) FROM sms_sends WHERE booking_id = $1", open));
         assertNull(text("SELECT depositor_name FROM bookings WHERE id = $1", open));
         assertEquals("{}||", text("SELECT data::text || '|' || coalesce(from_value, '') || '|' || coalesce(to_value, '') FROM booking_events WHERE booking_id = $1 AND kind = 'message'", open));
         assertEquals("deposit_guided", text("SELECT to_value FROM booking_events WHERE booking_id = $1 AND kind = 'stage'", open), "other events keep their values");
