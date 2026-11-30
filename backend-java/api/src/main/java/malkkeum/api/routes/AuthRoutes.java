@@ -454,7 +454,7 @@ public class AuthRoutes {
         clearStaffFailures(db, id);
         lockout.success(keys);
         Auth.Role role = "admin".equals(row.get()[2]) ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT;
-        StaffMfa.Factors f = StaffMfa.factors(db, id);
+        StaffMfa.Factors f = StaffMfa.factors(db, req, cfg, id);
         boolean enrol = !f.any() && StaffMfa.required(db, (String) row.get()[2]);
         if (f.any() || enrol) {
             String token = Auth.issueMfa(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0));

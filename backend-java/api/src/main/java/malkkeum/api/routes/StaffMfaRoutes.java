@@ -116,14 +116,19 @@ public class StaffMfaRoutes {
     public ResponseEntity<byte[]> loginVerify(HttpServletRequest req) {
         LoginVerify in = AuthRoutes.body(req, LoginVerify.class);
         Pending p = pending(in.mfaToken());
+        // No factor (a set-up is due): leftover recovery codes must not stand in for one.
+        if (!StaffMfa.factors(db, p.id()).any()) throw ApiError.conflict("mfa_enrol_required");
         List<Lockout.Key> keys = keys(req, p.id());
         if (!StaffMfa.check(db, cfg, req, p.id(), "login", in.code(), in.recoveryCode(), in.passkey())) {
             failed(keys, p.id(), "staff.mfa_failed");
             throw ApiError.unauthorized();
         }
         lockout.success(keys);
-        if (in.recoveryCode() != null) Ops.audit(db, "staff", p.id(), "staff.recovery_code_used", "staff", Map.of());
-        return finish(req, p, Map.of());
+        if (in.recoveryCode() == null) return finish(req, p, Map.of());
+        Ops.audit(db, "staff", p.id(), "staff.recovery_code_used", "staff", Map.of());
+        // A recovery code means a lost factor: the session comes with a step-up for its own factor changes only.
+        return finish(req, p, Json.obj("stepup_token", Auth.issueRecoveryStepup(cfg.jwtSecret(), p.id(), Auth.staffEpoch(db, p.id()).orElse(0)),
+                "valid_minutes", Auth.STEPUP_TTL_MIN, "recovered", true));
     }
 
     /** A mandatory set-up at sign-in: only while the switch requires a factor and the account has none. */
@@ -159,23 +164,27 @@ public class StaffMfaRoutes {
     @GetMapping("/v1/admin/me/mfa")
     public ResponseEntity<byte[]> status(HttpServletRequest req) {
         Auth.Caller a = guard.staff(req);
-        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
+        StaffMfa.Factors f = StaffMfa.factors(db, req, cfg, a.id());
         String role = StaffMfa.role(db, a.id());
         return Http.json(200, Json.obj("totp", f.totp(), "passkeys", StaffMfa.passkeys(db, a.id()), "recovery_codes_left", f.recoveryLeft(),
                 "methods", f.methods(), "required", StaffMfa.required(db, role), "passkeys_allowed", "admin".equals(role),
                 "enforced", Features.on(db, Features.STAFF_MFA)));
     }
 
-    /** Own-factor changes need a step-up (any staff role): a stolen session cannot add a factor and lock the owner out. */
-    private Auth.Caller stepped(HttpServletRequest req) {
+    /**
+     * Own-factor changes need a step-up (any staff role): a stolen session cannot add a factor and lock the owner out.
+     * {@code recovering}: the step-up came from a recovery-code sign-in.
+     */
+    private record Stepped(Auth.Caller a, boolean recovering) {}
+
+    private Stepped stepped(HttpServletRequest req) {
         Auth.Caller a = guard.staff(req);
-        StepUp.requireOwnStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
-        return a;
+        return new Stepped(a, StepUp.requireOwnStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER)));
     }
 
     @PostMapping("/v1/admin/me/mfa/totp/setup")
     public ResponseEntity<byte[]> totpSetup(HttpServletRequest req) {
-        Auth.Caller a = stepped(req);
+        Auth.Caller a = stepped(req).a();
         return Http.json(200, StaffMfa.startTotp(db, cfg, a.id(), StaffMfa.origin(req, cfg).rpId()));
     }
 
@@ -196,17 +205,20 @@ public class StaffMfaRoutes {
 
     @DeleteMapping("/v1/admin/me/mfa/totp")
     public ResponseEntity<byte[]> totpDisable(HttpServletRequest req) {
-        Auth.Caller a = stepped(req);
-        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
-        StaffMfa.keepsAFactor(db, a.id(), new StaffMfa.Factors(false, f.passkeys(), f.recoveryLeft()));
-        StaffMfa.disableTotp(db, a.id());
+        Stepped st = stepped(req);
+        Auth.Caller a = st.a();
+        tx.executeWithoutResult(s -> {
+            StaffMfa.lockTx(db, a.id());
+            StaffMfa.disableTotp(db, a.id());
+            StaffMfa.afterRemoval(db, req, cfg, a.id(), st.recovering());
+        });
         Ops.audit(db, "staff", a.id(), "staff.totp_disabled", "staff", Map.of());
         return Http.json(200, Json.obj("ok", true));
     }
 
     @PostMapping("/v1/admin/me/mfa/recovery-codes")
     public ResponseEntity<byte[]> recoveryCodes(HttpServletRequest req) {
-        Auth.Caller a = stepped(req);
+        Auth.Caller a = stepped(req).a();
         if (!StaffMfa.factors(db, a.id()).any()) throw ApiError.conflict("mfa_not_enrolled");
         List<String> codes = tx.execute(s -> StaffMfa.newRecoveryCodes(db, a.id()));
         Ops.audit(db, "staff", a.id(), "staff.recovery_codes_renewed", "staff", Map.of());
@@ -236,11 +248,14 @@ public class StaffMfaRoutes {
 
     @DeleteMapping("/v1/admin/me/mfa/passkeys/{id}")
     public ResponseEntity<byte[]> passkeyRemove(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = stepped(req);
+        Stepped st = stepped(req);
+        Auth.Caller a = st.a();
         UUID id = AuthRoutes.pathUuid(idText);
-        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
-        StaffMfa.keepsAFactor(db, a.id(), new StaffMfa.Factors(f.totp(), f.passkeys() - 1, f.recoveryLeft()));
-        if (Sql.on(db, "DELETE FROM staff_passkeys WHERE id = $1 AND staff_id = $2", id, a.id()).update() == 0) throw ApiError.notFound();
+        tx.executeWithoutResult(s -> {
+            StaffMfa.lockTx(db, a.id());
+            if (Sql.on(db, "DELETE FROM staff_passkeys WHERE id = $1 AND staff_id = $2", id, a.id()).update() == 0) throw ApiError.notFound();
+            StaffMfa.afterRemoval(db, req, cfg, a.id(), st.recovering());
+        });
         Ops.audit(db, "staff", a.id(), "staff.passkey_removed", id.toString(), Map.of());
         return Http.json(200, Json.obj("ok", true));
     }

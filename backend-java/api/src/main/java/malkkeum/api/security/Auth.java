@@ -25,6 +25,8 @@ public final class Auth {
     public static final long STEPUP_TTL_MIN = 5;
     /** Audience of the token a password sign-in answers while a second factor (or its set-up) is still due. */
     public static final String MFA_AUD = "malkkeum-mfa";
+    /** Audience of the step-up a recovery-code sign-in answers: own sign-in factor changes only (StepUp.requireOwnStepup). */
+    public static final String STEPUP_RECOVERY_AUD = "malkkeum-stepup-mfa";
     /** Tolerated clock drift between the signer and the verifier. */
     static final long CLOCK_SKEW_SECS = 30;
     private static final int KID_CHARS = 16;
@@ -108,6 +110,13 @@ public final class Auth {
     public static String issueMfa(byte[] secret, UUID staff, int epoch) {
         return issueShort(secret, staff, epoch, Instant.now().getEpochSecond(), malkkeum.api.core.RequestId.uuidV7(), MFA_AUD);
     }
+
+    /** Step-up for a recovery-code sign-in, so a lost authenticator can be replaced at once (5 minutes, own factors only). */
+    public static String issueRecoveryStepup(byte[] secret, UUID staff, int epoch) {
+        return issueShort(secret, staff, epoch, Instant.now().getEpochSecond(), malkkeum.api.core.RequestId.uuidV7(), STEPUP_RECOVERY_AUD);
+    }
+
+    public static StepUp verifyRecoveryStepup(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), STEPUP_RECOVERY_AUD); }
 
     /** A sign-in token's staff id, epoch and id; any failure is 401. */
     public static StepUp verifyMfa(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), MFA_AUD); }

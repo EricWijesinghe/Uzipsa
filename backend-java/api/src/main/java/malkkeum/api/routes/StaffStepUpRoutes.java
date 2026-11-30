@@ -95,11 +95,14 @@ public class StaffStepUpRoutes {
         List<Lockout.Key> keys = Lockout.keys("mfa", guard.ip(req), id.toString());
         lockout.delay(keys);
         lockout.check(keys);
+        if (Sql.on(db, "SELECT COALESCE(locked_until > now(), FALSE) FROM staff WHERE id = $1 AND active", id).query(Boolean.class).optional()
+                .orElseThrow(ApiError::unauthorized)) throw ApiError.rateLimited();
         if (!StaffMfa.check(db, cfg, req, id, "stepup", in.code(), null, in.passkey())) {
             if (lockout.failure(keys)) Ops.authAbuse(db, "staff_lockout");
             AuthRoutes.recordStaffFailure(db, id, "staff.stepup_failed");
             throw ApiError.badRequest("wrong_code");
         }
+        AuthRoutes.clearStaffFailures(db, id);
         lockout.success(keys);
         int epoch = Auth.staffEpoch(db, id).orElseThrow(ApiError::unauthorized);
         Ops.audit(db, "staff", id, "staff.stepup", "staff", Map.of("factor", in.code() != null ? "totp" : "passkey"));

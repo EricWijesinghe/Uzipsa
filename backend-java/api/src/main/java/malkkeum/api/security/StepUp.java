@@ -46,17 +46,31 @@ public final class StepUp {
         if (Sql.on(db, "SELECT 1 FROM stepup_burned WHERE jti = $1", jti).query(Integer.class).optional().isPresent()) throw ApiError.stepUpRequired();
     }
 
-    /** A staff member's own sign-in factor changes (M1.2): the same check for any active staff role, reusable. */
-    public static void requireOwnStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { checkedStepup(db, cfg, caller, header, false); }
+    /**
+     * A staff member's own sign-in factor changes (M1.2): the same check for any active staff role, reusable. The step-up
+     * of a recovery-code sign-in counts here only; returns true for one, so a lost last factor can be replaced.
+     */
+    public static boolean requireOwnStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) {
+        try {
+            checkedStepup(db, cfg, caller, header, false, false);
+            return false;
+        } catch (ApiError e) {
+            checkedStepup(db, cfg, caller, header, false, true);
+            return true;
+        }
+    }
 
-    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { return checkedStepup(db, cfg, caller, header, true); }
+    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { return checkedStepup(db, cfg, caller, header, true, false); }
 
-    /** Checks the step-up header for {@code caller} (an admin unless {@code adminOnly} is false) and returns the token id. */
-    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header, boolean adminOnly) {
+    /**
+     * Checks the step-up header for {@code caller} (an admin unless {@code adminOnly} is false; a recovery sign-in's token
+     * when {@code recovery}) and returns the token id.
+     */
+    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header, boolean adminOnly, boolean recovery) {
         String token = RateLimit.headerText(header).map(RustStr::trim).filter(v -> !v.isEmpty()).orElseThrow(ApiError::stepUpRequired);
         Auth.StepUp s;
         try {
-            s = Auth.verifyStepup(Auth.jwtKeys(cfg), token);
+            s = recovery ? Auth.verifyRecoveryStepup(Auth.jwtKeys(cfg), token) : Auth.verifyStepup(Auth.jwtKeys(cfg), token);
         } catch (ApiError e) {
             throw ApiError.stepUpRequired();
         }
