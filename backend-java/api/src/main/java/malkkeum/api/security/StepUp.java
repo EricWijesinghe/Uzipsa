@@ -46,8 +46,13 @@ public final class StepUp {
         if (Sql.on(db, "SELECT 1 FROM stepup_burned WHERE jti = $1", jti).query(Integer.class).optional().isPresent()) throw ApiError.stepUpRequired();
     }
 
-    /** Checks the step-up header for {@code caller} and returns the token id. */
-    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) {
+    /** A staff member's own sign-in factor changes (M1.2): the same check for any active staff role, reusable. */
+    public static void requireOwnStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { checkedStepup(db, cfg, caller, header, false); }
+
+    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { return checkedStepup(db, cfg, caller, header, true); }
+
+    /** Checks the step-up header for {@code caller} (an admin unless {@code adminOnly} is false) and returns the token id. */
+    private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header, boolean adminOnly) {
         String token = RateLimit.headerText(header).map(RustStr::trim).filter(v -> !v.isEmpty()).orElseThrow(ApiError::stepUpRequired);
         Auth.StepUp s;
         try {
@@ -56,7 +61,7 @@ public final class StepUp {
             throw ApiError.stepUpRequired();
         }
         if (!s.staff().equals(caller.id())) throw ApiError.stepUpRequired();
-        Optional<Integer> live = Sql.on(db, "SELECT session_epoch FROM staff WHERE id = $1 AND active AND role = 'admin'", s.staff())
+        Optional<Integer> live = Sql.on(db, "SELECT session_epoch FROM staff WHERE id = $1 AND active AND (role = 'admin' OR NOT $2)", s.staff(), adminOnly)
                 .query(Integer.class).optional();
         if (!live.equals(Optional.of(s.epoch()))) throw ApiError.stepUpRequired();
         return s.jti();

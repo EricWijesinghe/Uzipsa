@@ -42,7 +42,15 @@ class RouteTableTest {
     private static final Set<String> JAVA_ONLY = Set.of(
             RustRoutes.key("GET", "/v1/admin/features"), RustRoutes.key("PUT", "/v1/admin/features/{name}"),
             RustRoutes.key("GET", "/v1/admin/refund-requests"), RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/approve"),
-            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"));
+            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"),
+            // M1.2 staff sign-in factors (the Rust reference is the no-2FA edition)
+            RustRoutes.key("POST", "/v1/auth/staff/login/passkey-options"), RustRoutes.key("POST", "/v1/auth/staff/login/verify"),
+            RustRoutes.key("POST", "/v1/auth/staff/login/totp-setup"), RustRoutes.key("POST", "/v1/auth/staff/login/totp-enrol"),
+            RustRoutes.key("POST", "/v1/auth/staff/step-up/passkey-options"), RustRoutes.key("GET", "/v1/admin/me/mfa"),
+            RustRoutes.key("POST", "/v1/admin/me/mfa/totp/setup"), RustRoutes.key("POST", "/v1/admin/me/mfa/totp/enable"),
+            RustRoutes.key("DELETE", "/v1/admin/me/mfa/totp"), RustRoutes.key("POST", "/v1/admin/me/mfa/recovery-codes"),
+            RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys/options"), RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys"),
+            RustRoutes.key("DELETE", "/v1/admin/me/mfa/passkeys/{id}"), RustRoutes.key("POST", "/v1/admin/staff/{id}/mfa/reset"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

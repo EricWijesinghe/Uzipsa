@@ -21,8 +21,9 @@ attempt limits, the store-review fixed code), Kakao/Naver/Google/Apple sign-in a
 password sign-in, the password step-up (`POST /v1/auth/staff/step-up`, token sent as `X-Step-Up`), the owner gate, owner
 account routes, the owner password reset by server code (`/v1/auth/staff/owner-reset` and `api owner-reset`), staff
 invites and SMS-code resets, staff accounts in the console, first-owner setup, refresh rotation with reuse detection,
-sessions, sign-out, and the socket ticket. Uzipsa has no two-factor authentication: no TOTP, recovery codes, MFA routes,
-`X-Owner-Totp` or server approval code (those routes 404, as on the Rust server).
+sessions, sign-out, and the socket ticket. The Rust-era two-factor routes, `X-Owner-Totp` and the server approval code
+stay gone (404, as on the Rust server); M1.2 adds Java-only staff factors (`routes/StaffMfaRoutes`, `security/Totp`,
+`security/WebAuthn`), off unless a staff member adds one.
 Phase 5, chat and live events (`api/.../realtime`, `routes/ChatRoutes`, `routes/UploadRoutes`, `uploads/ImageMeta`,
 `integrations/Push`, `integrations/SmsOutbox`, `i18n`): consultation chat, photo uploads (EXIF/GPS stripped) served
 only by signed links, the `/v1/ws` socket (tickets, ping/reap, 1008 on an ended session, 1012 on drain), the cross-node

@@ -1,0 +1,268 @@
+package malkkeum.api.routes;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Config;
+import malkkeum.api.core.Http;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.Ops;
+import malkkeum.api.core.Sql;
+import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
+import malkkeum.api.security.Guard;
+import malkkeum.api.security.Lockout;
+import malkkeum.api.security.Owner;
+import malkkeum.api.security.StepUp;
+import malkkeum.domain.Req;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
+
+/**
+ * Staff sign-in factors (M1.2). {@code /v1/auth/staff/login/*} finishes a password sign-in that answered
+ * {@code mfa_required} (a factor, or a TOTP set-up when {@code feature.staff_mfa} makes one mandatory);
+ * {@code /v1/admin/me/mfa*} lets every staff member manage their own factors (passkeys: developer and admins), each change
+ * behind a step-up; only the developer resets someone's factors. Java only: the Rust reference has no second factor.
+ */
+@RestController
+public class StaffMfaRoutes {
+    private final JdbcClient db;
+    private final Config cfg;
+    private final TransactionTemplate tx;
+    private final Guard guard;
+    private final Lockout lockout;
+
+    public StaffMfaRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout) {
+        this.db = db;
+        this.cfg = cfg;
+        this.tx = tx;
+        this.guard = guard;
+        this.lockout = lockout;
+    }
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record MfaToken(@Req String mfaToken) {}
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record LoginVerify(@Req String mfaToken, String code, String recoveryCode, StaffMfa.PasskeyProof passkey) {}
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record LoginEnrol(@Req String mfaToken, @Req String code) {}
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record Code(@Req String code) {}
+
+    private record Pending(UUID id, String role, UUID jti) {}
+
+    /** The sign-in the token stands for: active staff, same session epoch, not yet finished. Anything else is 401. */
+    private Pending pending(String token) {
+        Auth.StepUp s;
+        try {
+            s = Auth.verifyMfa(Auth.jwtKeys(cfg), token);
+        } catch (ApiError e) {
+            throw ApiError.unauthorized();
+        }
+        Object[] row = Sql.on(db, "SELECT role, session_epoch FROM staff WHERE id = $1 AND active", s.staff())
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getInt(2)}).optional().orElseThrow(ApiError::unauthorized);
+        if ((Integer) row[1] != s.epoch()) throw ApiError.unauthorized();
+        if (Sql.on(db, "SELECT 1 FROM stepup_burned WHERE jti = $1", s.jti()).query(Integer.class).optional().isPresent()) throw ApiError.unauthorized();
+        return new Pending(s.staff(), (String) row[0], s.jti());
+    }
+
+    /** Spends the sign-in token and answers the session (the console web gets the refresh token as a cookie). */
+    private ResponseEntity<byte[]> finish(HttpServletRequest req, Pending p, Map<String, Object> extra) {
+        int burned = Sql.on(db, "INSERT INTO stepup_burned (jti, expires_at) VALUES ($1, now() + make_interval(mins => $2)) ON CONFLICT (jti) DO NOTHING",
+                p.jti(), (int) Auth.STEPUP_TTL_MIN + 1).update();
+        if (burned != 1) throw ApiError.unauthorized();
+        Ops.audit(db, "staff", p.id(), "staff.login_mfa", "staff", Map.of());
+        Map<String, Object> out = new HashMap<>(AuthRoutes.issueTokens(db, cfg, p.id(), "admin".equals(p.role()) ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT, false, null));
+        out.putAll(extra);
+        return AuthRoutes.tokenResponse(req, out);
+    }
+
+    private List<Lockout.Key> keys(HttpServletRequest req, UUID id) {
+        List<Lockout.Key> keys = Lockout.keys("mfa", guard.ip(req), id.toString());
+        lockout.delay(keys);
+        lockout.check(keys);
+        return keys;
+    }
+
+    /** A wrong factor counts against the mfa lockout and the account's sign-in failures. */
+    private void failed(List<Lockout.Key> keys, UUID id, String action) {
+        if (lockout.failure(keys)) Ops.authAbuse(db, "staff_lockout");
+        AuthRoutes.recordStaffFailure(db, id, action);
+    }
+
+    // ------------------------------------------------------------------ finishing a sign-in
+
+    @PostMapping("/v1/auth/staff/login/passkey-options")
+    public ResponseEntity<byte[]> loginPasskeyOptions(HttpServletRequest req) {
+        Pending p = pending(AuthRoutes.body(req, MfaToken.class).mfaToken());
+        return Http.json(200, StaffMfa.requestOptions(db, StaffMfa.origin(req, cfg), p.id(), "login"));
+    }
+
+    @PostMapping("/v1/auth/staff/login/verify")
+    public ResponseEntity<byte[]> loginVerify(HttpServletRequest req) {
+        LoginVerify in = AuthRoutes.body(req, LoginVerify.class);
+        Pending p = pending(in.mfaToken());
+        List<Lockout.Key> keys = keys(req, p.id());
+        if (!StaffMfa.check(db, cfg, req, p.id(), "login", in.code(), in.recoveryCode(), in.passkey())) {
+            failed(keys, p.id(), "staff.mfa_failed");
+            throw ApiError.unauthorized();
+        }
+        lockout.success(keys);
+        if (in.recoveryCode() != null) Ops.audit(db, "staff", p.id(), "staff.recovery_code_used", "staff", Map.of());
+        return finish(req, p, Map.of());
+    }
+
+    /** A mandatory set-up at sign-in: only while the switch requires a factor and the account has none. */
+    private Pending enrolling(String token) {
+        Pending p = pending(token);
+        if (StaffMfa.factors(db, p.id()).any() || !StaffMfa.required(db, p.role())) throw ApiError.conflict("mfa_enrol_not_needed");
+        return p;
+    }
+
+    @PostMapping("/v1/auth/staff/login/totp-setup")
+    public ResponseEntity<byte[]> loginTotpSetup(HttpServletRequest req) {
+        Pending p = enrolling(AuthRoutes.body(req, MfaToken.class).mfaToken());
+        return Http.json(200, StaffMfa.startTotp(db, cfg, p.id(), StaffMfa.origin(req, cfg).rpId()));
+    }
+
+    @PostMapping("/v1/auth/staff/login/totp-enrol")
+    public ResponseEntity<byte[]> loginTotpEnrol(HttpServletRequest req) {
+        LoginEnrol in = AuthRoutes.body(req, LoginEnrol.class);
+        Pending p = enrolling(in.mfaToken());
+        List<Lockout.Key> keys = keys(req, p.id());
+        if (!StaffMfa.checkTotp(db, cfg, p.id(), in.code(), true)) {
+            failed(keys, p.id(), "staff.mfa_failed");
+            throw ApiError.badRequest("totp_invalid");
+        }
+        lockout.success(keys);
+        List<String> codes = tx.execute(s -> StaffMfa.enableTotp(db, p.id()));
+        Ops.audit(db, "staff", p.id(), "staff.totp_enabled", "staff", Map.of());
+        return finish(req, p, Json.obj("recovery_codes", codes));
+    }
+
+    // ------------------------------------------------------------------ own factors
+
+    @GetMapping("/v1/admin/me/mfa")
+    public ResponseEntity<byte[]> status(HttpServletRequest req) {
+        Auth.Caller a = guard.staff(req);
+        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
+        String role = StaffMfa.role(db, a.id());
+        return Http.json(200, Json.obj("totp", f.totp(), "passkeys", StaffMfa.passkeys(db, a.id()), "recovery_codes_left", f.recoveryLeft(),
+                "methods", f.methods(), "required", StaffMfa.required(db, role), "passkeys_allowed", "admin".equals(role),
+                "enforced", Features.on(db, Features.STAFF_MFA)));
+    }
+
+    /** Own-factor changes need a step-up (any staff role): a stolen session cannot add a factor and lock the owner out. */
+    private Auth.Caller stepped(HttpServletRequest req) {
+        Auth.Caller a = guard.staff(req);
+        StepUp.requireOwnStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        return a;
+    }
+
+    @PostMapping("/v1/admin/me/mfa/totp/setup")
+    public ResponseEntity<byte[]> totpSetup(HttpServletRequest req) {
+        Auth.Caller a = stepped(req);
+        return Http.json(200, StaffMfa.startTotp(db, cfg, a.id(), StaffMfa.origin(req, cfg).rpId()));
+    }
+
+    @PostMapping("/v1/admin/me/mfa/totp/enable")
+    public ResponseEntity<byte[]> totpEnable(HttpServletRequest req) {
+        Auth.Caller a = guard.staff(req);
+        Code in = StaffRoutes.strict(req, Code.class);
+        List<Lockout.Key> keys = keys(req, a.id());
+        if (!StaffMfa.checkTotp(db, cfg, a.id(), in.code(), true)) {
+            failed(keys, a.id(), "staff.mfa_failed");
+            throw ApiError.badRequest("totp_invalid");
+        }
+        lockout.success(keys);
+        List<String> codes = tx.execute(s -> StaffMfa.enableTotp(db, a.id()));
+        Ops.audit(db, "staff", a.id(), "staff.totp_enabled", "staff", Map.of());
+        return Http.json(200, Json.obj("recovery_codes", codes));
+    }
+
+    @DeleteMapping("/v1/admin/me/mfa/totp")
+    public ResponseEntity<byte[]> totpDisable(HttpServletRequest req) {
+        Auth.Caller a = stepped(req);
+        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
+        StaffMfa.keepsAFactor(db, a.id(), new StaffMfa.Factors(false, f.passkeys(), f.recoveryLeft()));
+        StaffMfa.disableTotp(db, a.id());
+        Ops.audit(db, "staff", a.id(), "staff.totp_disabled", "staff", Map.of());
+        return Http.json(200, Json.obj("ok", true));
+    }
+
+    @PostMapping("/v1/admin/me/mfa/recovery-codes")
+    public ResponseEntity<byte[]> recoveryCodes(HttpServletRequest req) {
+        Auth.Caller a = stepped(req);
+        if (!StaffMfa.factors(db, a.id()).any()) throw ApiError.conflict("mfa_not_enrolled");
+        List<String> codes = tx.execute(s -> StaffMfa.newRecoveryCodes(db, a.id()));
+        Ops.audit(db, "staff", a.id(), "staff.recovery_codes_renewed", "staff", Map.of());
+        return Http.json(200, Json.obj("recovery_codes", codes));
+    }
+
+    @PostMapping("/v1/admin/me/mfa/passkeys/options")
+    public ResponseEntity<byte[]> passkeyOptions(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        StepUp.requireOwnStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        return Http.json(200, StaffMfa.creationOptions(db, StaffMfa.origin(req, cfg), a.id()));
+    }
+
+    /** The challenge came from the stepped-up options call, so saving needs no second step-up. */
+    @PostMapping("/v1/admin/me/mfa/passkeys")
+    public ResponseEntity<byte[]> passkeyAdd(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        StaffMfa.PasskeyRegistration in = StaffRoutes.strict(req, StaffMfa.PasskeyRegistration.class);
+        Map<String, Object> added = tx.execute(s -> {
+            Map<String, Object> pk = new HashMap<>(StaffMfa.register(db, StaffMfa.origin(req, cfg), a.id(), in));
+            pk.put("recovery_codes", StaffMfa.codesIfNone(db, a.id()));
+            return pk;
+        });
+        Ops.audit(db, "staff", a.id(), "staff.passkey_added", (String) added.get("id"), Map.of());
+        return Http.json(200, added);
+    }
+
+    @DeleteMapping("/v1/admin/me/mfa/passkeys/{id}")
+    public ResponseEntity<byte[]> passkeyRemove(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = stepped(req);
+        UUID id = AuthRoutes.pathUuid(idText);
+        StaffMfa.Factors f = StaffMfa.factors(db, a.id());
+        StaffMfa.keepsAFactor(db, a.id(), new StaffMfa.Factors(f.totp(), f.passkeys() - 1, f.recoveryLeft()));
+        if (Sql.on(db, "DELETE FROM staff_passkeys WHERE id = $1 AND staff_id = $2", id, a.id()).update() == 0) throw ApiError.notFound();
+        Ops.audit(db, "staff", a.id(), "staff.passkey_removed", id.toString(), Map.of());
+        return Http.json(200, Json.obj("ok", true));
+    }
+
+    // ------------------------------------------------------------------ developer reset
+
+    /**
+     * A staff member lost every factor: only the developer clears them (an admin cannot strip another admin's factor or
+     * their own). Every session of that account ends; the account sets a factor up again at its next sign-in.
+     */
+    @PostMapping("/v1/admin/staff/{id}/mfa/reset")
+    public ResponseEntity<byte[]> reset(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.developer(req);
+        UUID id = AuthRoutes.pathUuid(idText);
+        boolean found = Boolean.TRUE.equals(tx.execute(s -> {
+            if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", id).query(Integer.class).optional().isEmpty()) return false;
+            StaffMfa.clearTx(db, id);
+            Owner.endSessionsTx(db, id);
+            return true;
+        }));
+        if (!found) throw ApiError.notFound();
+        Ops.audit(db, "staff", a.id(), "staff.mfa_reset", id.toString(), Map.of());
+        return Http.json(200, Json.obj("ok", true));
+    }
+}

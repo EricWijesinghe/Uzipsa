@@ -66,6 +66,13 @@ public class AuthRoutes {
     /** rust: contract.rs::AUTH_BODY_LIMIT — login and OTP bodies are tiny. */
     static final int AUTH_BODY_LIMIT = 16 * 1024;
     private static final long REFRESH_TTL_SECS = Auth.REFRESH_TTL_DAYS * 24 * 60 * 60;
+    /** The web console's refresh token (M1.2): HttpOnly, Secure, SameSite=Strict, host-only. */
+    static final String REFRESH_COOKIE = "__Host-uzipsa_rt";
+    /**
+     * Sent by the web console on sign-in, refresh and sign-out. A custom header also means a cross-origin page cannot
+     * send it without a CORS preflight, which the work host never grants.
+     */
+    static final String TRANSPORT_HEADER = "x-refresh-transport";
 
     private final JdbcClient db;
     private final Config cfg;
@@ -276,10 +283,37 @@ public class AuthRoutes {
                 "role", role.asStr(), "subject", id.toString(), "is_new", isNew);
     }
 
+    /** The web console asked for the cookie transport, from its own site. */
+    static boolean cookieMode(HttpServletRequest req) {
+        return "cookie".equals(req.getHeader(TRANSPORT_HEADER)) && !"cross-site".equals(req.getHeader("sec-fetch-site"));
+    }
+
+    /** The refresh token of this request: the cookie when the console sends no body, else the body (native apps). */
+    private String presentedToken(HttpServletRequest req) {
+        if (cookieMode(req) && req.getHeader("content-type") == null) {
+            jakarta.servlet.http.Cookie[] cookies = req.getCookies();
+            if (cookies != null) for (jakarta.servlet.http.Cookie c : cookies) if (REFRESH_COOKIE.equals(c.getName()) && !c.getValue().isEmpty()) return c.getValue();
+            throw ApiError.unauthorized();
+        }
+        return body(req, RefreshRequest.class).refreshToken();
+    }
+
+    static String refreshCookie(String token, long maxAge) {
+        return REFRESH_COOKIE + "=" + token + "; Path=/; Max-Age=" + maxAge + "; HttpOnly; Secure; SameSite=Strict";
+    }
+
+    /** A token answer: as is for native apps; for the console web the refresh token moves into the cookie. */
+    static ResponseEntity<byte[]> tokenResponse(HttpServletRequest req, Map<String, Object> tokens) {
+        if (!cookieMode(req)) return Http.json(200, tokens);
+        Map<String, Object> body = new TreeMap<>(tokens);
+        String refresh = (String) body.remove("refresh_token");
+        return ResponseEntity.status(200).header("set-cookie", refreshCookie(refresh, REFRESH_TTL_SECS))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(malkkeum.api.core.SerdeJson.bytes(body));
+    }
+
     @PostMapping("/v1/auth/refresh")
     public ResponseEntity<byte[]> refresh(HttpServletRequest req) {
-        RefreshRequest r = body(req, RefreshRequest.class);
-        String hash = Auth.sha256Hex(Codec.utf8(r.refreshToken()));
+        String hash = Auth.sha256Hex(Codec.utf8(presentedToken(req)));
         // Rotation: the presented token is revoked as it is used, atomically.
         Optional<Object[]> row = Sql.on(db, """
                 UPDATE refresh_tokens SET revoked_at = now(), rotated_at = now()
@@ -292,7 +326,7 @@ public class AuthRoutes {
         UUID id = (UUID) row.get()[0];
         Auth.Role role = Auth.Role.parse((String) row.get()[1]).orElseThrow(ApiError::unauthorized);
         ensureActive(id, role);
-        return Http.json(200, issueTokens(id, role, false, (UUID) row.get()[2]));
+        return tokenResponse(req, issueTokens(id, role, false, (UUID) row.get()[2]));
     }
 
     /** A rotated token presented again means a copy was used: the whole family is revoked, thief and holder alike. */
@@ -329,9 +363,20 @@ public class AuthRoutes {
     /** Signs out this device: its whole rotation family is revoked, and for staff the epoch moves on. */
     @PostMapping("/v1/auth/logout")
     public ResponseEntity<byte[]> logout(HttpServletRequest req) {
-        RefreshRequest r = body(req, RefreshRequest.class);
-        Sql.on(db, "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1) "
-                + "AND revoked_at IS NULL RETURNING subject, role) " + BUMP_STAFF_EPOCH, Auth.sha256Hex(Codec.utf8(r.refreshToken()))).update();
+        String token;
+        try {
+            token = presentedToken(req);
+        } catch (ApiError e) {
+            token = null; // a console sign-out with the cookie already gone: nothing to revoke, the cookie is cleared anyway
+        }
+        if (token != null) {
+            Sql.on(db, "WITH gone AS (UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1) "
+                    + "AND revoked_at IS NULL RETURNING subject, role) " + BUMP_STAFF_EPOCH, Auth.sha256Hex(Codec.utf8(token))).update();
+        }
+        if (cookieMode(req)) {
+            return ResponseEntity.status(200).header("set-cookie", refreshCookie("", 0))
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(malkkeum.api.core.SerdeJson.bytes(Json.obj("ok", true)));
+        }
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -382,7 +427,11 @@ public class AuthRoutes {
 
     // ------------------------------------------------------------------ staff password sign-in
 
-    /** Staff sign-in with the password. Sensitive actions later ask for it again (StaffStepUpRoutes). */
+    /**
+     * Staff sign-in with the password. With a second factor on the account (or one made mandatory by
+     * {@code feature.staff_mfa}), the answer is {@code mfa_required} with a 5-minute sign-in token instead of a session;
+     * StaffMfaRoutes finishes it. Sensitive actions later ask again (StaffStepUpRoutes).
+     */
     @PostMapping("/v1/auth/staff/login")
     public ResponseEntity<byte[]> staffLogin(HttpServletRequest req) {
         Ip ip = guard.ip(req);
@@ -405,7 +454,13 @@ public class AuthRoutes {
         clearStaffFailures(db, id);
         lockout.success(keys);
         Auth.Role role = "admin".equals(row.get()[2]) ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT;
-        return Http.json(200, issueTokens(id, role, false, null));
+        StaffMfa.Factors f = StaffMfa.factors(db, id);
+        boolean enrol = !f.any() && StaffMfa.required(db, (String) row.get()[2]);
+        if (f.any() || enrol) {
+            String token = Auth.issueMfa(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0));
+            return Http.json(200, Json.obj("mfa_required", true, "mfa_token", token, "methods", enrol ? List.of() : f.methods(), "enrol", enrol));
+        }
+        return tokenResponse(req, issueTokens(id, role, false, null));
     }
 
     /** Counts a wrong staff password (sign-in or step-up) and locks the account for 15 minutes after repeated failures. */

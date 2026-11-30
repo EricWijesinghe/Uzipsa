@@ -53,6 +53,8 @@ public class FeatureRoutes {
         Auth.Caller a = guard.developer(req);
         if (!Features.NAMES.contains(name)) throw ApiError.notFound();
         Toggle t = StaffRoutes.strict(req, Toggle.class);
+        // Turning the factor rule on without a factor of his own would end the developer's next sign-in at a set-up.
+        if (name.equals(Features.STAFF_MFA) && t.on() && !StaffMfa.factors(db, a.id()).any()) throw ApiError.conflict("mfa_not_enrolled");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));

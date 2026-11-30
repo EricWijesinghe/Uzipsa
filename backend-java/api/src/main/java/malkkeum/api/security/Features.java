@@ -15,7 +15,12 @@ public final class Features {
      * refund always waits for an admin, switch or not: that rule can lock nobody out.)
      */
     public static final String DEVELOPER_GUARD = "developer_guard";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD);
+    /**
+     * M1.2: the developer and every admin need a second factor (authenticator app or passkey) to sign in; an admin
+     * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
+     */
+    public static final String STAFF_MFA = "staff_mfa";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, STAFF_MFA);
 
     private Features() {}
 
