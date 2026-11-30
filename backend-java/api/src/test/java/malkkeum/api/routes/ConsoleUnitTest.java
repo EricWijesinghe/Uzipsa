@@ -121,11 +121,12 @@ class ConsoleUnitTest {
     void deadTextsAreResentOnlyWhenAskedAndTheSolapiCheckPassed() {
         Map<String, Object> passed = Map.of("ok", true, "code", "connected");
         Map<String, Object> failed = Map.of("ok", false, "code", "ip_not_allowed");
-        assertTrue(SetupCards.mayRetry(new SetupCards.TestBody(true), passed));
-        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(true), failed));
-        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(false), passed));
-        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(null), passed));
-        assertFalse(SetupCards.mayRetry(null, passed));
+        assertTrue(SetupCards.mayRetry(new SetupCards.TestBody(true), passed, true));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(true), failed, true));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(false), passed, true));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(null), passed, true));
+        assertFalse(SetupCards.mayRetry(null, passed, true));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(true), passed, false), "only the owner resends");
     }
 
     @Test
