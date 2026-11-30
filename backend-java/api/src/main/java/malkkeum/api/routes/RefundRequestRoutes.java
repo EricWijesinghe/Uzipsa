@@ -93,7 +93,7 @@ public class RefundRequestRoutes {
         UUID booking = q.opt("booking_id").map(AuthRoutes::pathUuid).orElse(null);
         String state = q.opt("state").orElse(null);
         if (state != null && !List.of("pending", "approved", "rejected").contains(state)) throw ApiError.badRequest("invalid_state");
-        List<Object> rows = Sql.on(db, "SELECT " + COLS + """
+        List<Object> rows = Sql.on(db, "SELECT " + COLS + " " + """
                  WHERE ($1::uuid IS NULL OR r.booking_id = $1) AND ($2::text IS NULL OR r.state = $2)
                  ORDER BY (r.state = 'pending') DESC, r.created_at DESC LIMIT $3""", booking, state, LIST_LIMIT)
                 .query((rs, n) -> (Object) row(rs)).list();
