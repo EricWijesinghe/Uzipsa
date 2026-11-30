@@ -28,7 +28,10 @@ class AuditChainDbTest {
     }
 
     @BeforeEach
-    void clean() { TestDb.truncate(db, t.tx(), "audit_log"); }
+    void clean() {
+        TestDb.truncate(db, t.tx(), "audit_log");
+        db.sql("DELETE FROM demo_rows").update();
+    }
 
     private static long row(String action, String age) {
         return Sql.on(db, "INSERT INTO audit_log (actor_role, action, target, data, created_at) VALUES ('staff', $1, 'T', '{\"k\":1}'::jsonb, now() - $2::interval) RETURNING id",
@@ -105,5 +108,32 @@ class AuditChainDbTest {
         db.sql("UPDATE audit_log SET row_hash = 'h' WHERE id = " + a).update();
         assertThrows(RuntimeException.class, () -> db.sql("UPDATE audit_log SET row_hash = 'g' WHERE id = " + a).update(), "a sealed row stays sealed");
         assertEquals(a, AuditChain.verify(db).brokenId(), "a forged seal does not verify");
+    }
+    @Test
+    void demoRowsAreNeverSealedSoClearingThemKeepsTheChain() {
+        row("a", "1 hour");
+        long demo = row("demo", "1 hour");
+        Sql.on(db, "INSERT INTO demo_rows (tbl, row_key) VALUES ('audit_log', $1)", Long.toString(demo)).update();
+        row("b", "1 hour");
+        assertEquals(2, AuditChain.seal(db), "the demo row is skipped");
+        assertTrue(AuditChain.verify(db).intact(), "an unsealed demo row is not late");
+        // demo clear: triggers off, the listed rows deleted
+        tamper("DELETE FROM audit_log WHERE id = " + demo);
+        db.sql("DELETE FROM demo_rows").update();
+        assertTrue(AuditChain.verify(db).intact());
+    }
+
+    @Test
+    void nothingIsSealedWhileAnOlderWriteTransactionIsOpen() throws Exception {
+        row("a", "1 hour");
+        try (java.sql.Connection other = Db.connect(Db.target(t.url(), new Config.DbSettings(1, 0, 60_000, 500)));
+             java.sql.Statement st = other.createStatement()) {
+            other.setAutoCommit(false);
+            st.execute("INSERT INTO demo_rows (tbl, row_key) VALUES ('probe', 'open-tx')"); // takes a transaction id
+            Thread.sleep(20);
+            assertEquals(0, AuditChain.seal(db, "0 seconds"), "its audit rows could still land below the tip");
+            other.rollback();
+        }
+        assertEquals(1, AuditChain.seal(db, "0 seconds"));
     }
 }

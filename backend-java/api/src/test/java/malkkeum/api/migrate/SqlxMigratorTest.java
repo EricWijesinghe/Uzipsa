@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,6 +18,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
+import malkkeum.api.TestDb;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Db;
 import org.junit.jupiter.api.Test;
@@ -91,6 +94,35 @@ class SqlxMigratorTest {
             SqlxMigrator.MigrateError e = assertThrows(SqlxMigrator.MigrateError.class, () -> SqlxMigrator.run(c, all));
             assertTrue(e.getMessage().contains("migration 1 was previously applied but has been modified"), e.getMessage());
             st.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP TABLE IF EXISTS _sqlx_migrations");
+        }
+    }
+    /** A migration that gives up on a busy table (its lock_timeout) is rolled back and run again once the table is free. */
+    @Test
+    void aMigrationThatTimesOutOnALockIsRetried() throws Exception {
+        Optional<TestDb> o = TestDb.open("migratorlock");
+        assumeTrue(o.isPresent(), "TEST_DATABASE_URL not set");
+        Db.Target target = Db.target(o.get().url(), new Config.DbSettings(1, 0, 60_000, 500));
+        SqlxMigrator.Migration m = SqlxMigrator.parse("999998_lock_probe.sql",
+                "SET LOCAL lock_timeout = '100ms'; ALTER TABLE lock_probe ADD COLUMN b INT;".getBytes(StandardCharsets.UTF_8));
+        try (Connection holder = Db.connect(target); Connection c = Db.connect(target); Statement st = holder.createStatement()) {
+            st.execute("DELETE FROM _sqlx_migrations WHERE version = 999998; DROP TABLE IF EXISTS lock_probe; CREATE TABLE lock_probe (a INT)");
+            holder.setAutoCommit(false);
+            st.execute("LOCK TABLE lock_probe IN ACCESS SHARE MODE");
+            Thread release = Thread.ofPlatform().start(() -> {
+                try {
+                    Thread.sleep(700);
+                    holder.rollback();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            SqlxMigrator.run(c, List.of(m), java.time.Duration.ofMillis(300));
+            release.join();
+            try (Statement q = c.createStatement(); ResultSet rs = q.executeQuery(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_name = 'lock_probe' AND column_name = 'b'")) {
+                rs.next();
+                assertEquals(1, rs.getInt(1));
+            }
         }
     }
 }

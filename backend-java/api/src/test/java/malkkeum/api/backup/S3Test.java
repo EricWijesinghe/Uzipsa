@@ -94,6 +94,15 @@ class S3Test {
     }
 
     @Test
+    void auditCopiesAreNamedInIdOrderAndNeverPruned() {
+        String name = AuditExport.objectName(1, 10_000);
+        assertEquals("malkkeum/audit/0000000000000000001-0000000000000010000.jsonl.mkb", name);
+        assertTrue(name.compareTo(AuditExport.objectName(10_001, 20_000)) < 0);
+        Instant now = Instant.parse("2026-11-11T00:00:00Z");
+        assertEquals(List.of(), S3.expired(List.of(new S3.Listed(name, Instant.parse("2025-01-01T00:00:00Z"))), now, 30));
+    }
+
+    @Test
     void photoArchivesOverFiveGibGoUpAsPartsWithinThePartLimits() {
         assertFalse(S3.needsMultipart(4 * GIB));
         assertTrue(S3.needsMultipart(5 * GIB + 1), "a single PUT stops at 5 GiB");

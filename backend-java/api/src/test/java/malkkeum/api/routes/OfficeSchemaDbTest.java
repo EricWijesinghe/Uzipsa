@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.TestDb;
+import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Sql;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ class OfficeSchemaDbTest {
 
     @BeforeEach
     void clean() {
-        TestDb.truncate(db, t.tx(), "booking_events, booking_tags, tags, settlements, bookings, contracts, brands, inflow_sources, users, pros");
+        TestDb.truncate(db, t.tx(), "booking_events, booking_tags, tags, payouts, settlements, payout_accounts, bookings, contracts, brands, inflow_sources, users, pros");
         db.sql("INSERT INTO services (code, pricing) VALUES ('svc-test', '{}'::jsonb) ON CONFLICT DO NOTHING").update();
     }
 
@@ -57,6 +58,17 @@ class OfficeSchemaDbTest {
         assertNotEquals(first, other, "events without an op id are always written");
         assertEquals(2L, Sql.on(db, "SELECT count(*) FROM booking_events WHERE booking_id = $1", b).query(Long.class).single());
         assertThrows(RuntimeException.class, () -> BookingEvents.append(db, b, "teleport", null, null, "staff", null, null, Map.of()));
+        ApiError reused = assertThrows(ApiError.class, () -> BookingEvents.append(db, booking(), "progress", null, "arrived", "member", null, "op-1", Map.of()));
+        assertEquals("client_op_reused", reused.code(), "another booking never gets this event's id back");
+        assertThrows(ApiError.class, () -> BookingEvents.append(db, b, "progress", null, "arrived", "member", UUID.randomUUID(), "op-1", Map.of()),
+                "nor does another actor");
+    }
+
+    @Test
+    void anEventKnowsItsTransactionSoASyncCanWaitForOlderOnes() {
+        long id = BookingEvents.append(db, booking(), "status", "0", "1", "staff", null, null, Map.of());
+        assertEquals(Boolean.TRUE, Sql.on(db, "SELECT tx_id < pg_snapshot_xmin(pg_current_snapshot()) FROM booking_events WHERE id = $1", id)
+                .query(Boolean.class).single(), "a committed event is visible to a sync");
     }
 
     @Test
@@ -89,6 +101,21 @@ class OfficeSchemaDbTest {
         assertThrows(RuntimeException.class, () -> Sql.on(db, insert, pro, booking(), "pending", "wallet").update());
         assertEquals("toss", Sql.on(db, "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, state) VALUES ($1, $2, 100, 10, 90, 'pending') RETURNING settle_kind",
                 pro, booking()).query(String.class).single(), "existing writers get the Toss kind");
+    }
+
+    @Test
+    void aPayoutRunOverMixedKindsPaysTossAndOfficeCashOnly() {
+        UUID pro = db.sql("INSERT INTO pros (name) VALUES ('Leader') RETURNING id").query(UUID.class).single();
+        Sql.on(db, "INSERT INTO payout_accounts (pro_id, bank, account_enc, account_last4, holder, verified_at) VALUES ($1, 'b', 'enc', '6789', 'h', now())", pro).update();
+        String insert = "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, state, settle_kind, payout_date) VALUES ($1, $2, 100, 10, $3, $4, $5, CURRENT_DATE)";
+        Sql.on(db, insert, pro, booking(), 90L, "pending", "toss").update();
+        Sql.on(db, insert, pro, booking(), 80L, "pending", "office_collected").update();
+        Sql.on(db, insert, pro, booking(), -30L, "offset", "leader_collected").update();
+        assertEquals(1, Sql.on(db, PayoutRoutes.CREATE_SQL, java.time.LocalDate.now(), "manual").query(UUID.class).list().size());
+        assertEquals(170L, db.sql("SELECT amount FROM payouts").query(Long.class).single(), "leader-held cash is never paid out");
+        assertEquals(1L, db.sql("SELECT count(*) FROM settlements WHERE payout_id IS NULL").query(Long.class).single());
+        assertThrows(RuntimeException.class, () -> Sql.on(db, insert, pro, booking(), -1L, "pending", "toss").update(),
+                "only leader-held cash may leave the office owed money");
     }
 
     @Test
