@@ -24,7 +24,6 @@ import malkkeum.api.integrations.Providers;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
-import malkkeum.api.security.StepUp;
 import malkkeum.api.uploads.Uploads;
 import malkkeum.domain.Req;
 import org.springframework.http.ResponseEntity;
@@ -101,6 +100,8 @@ public class SetupConsole {
         List<String[]> tests = db.sql("SELECT section, last_test::text, last_check::text FROM integration_settings")
                 .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
         boolean viewerIsOwner = owner.isOwner(a.id());
+        // Under the developer guard only the developer may run a test at all.
+        boolean mayRunTests = viewerIsOwner || !guard.guarded();
         List<Object> list = new ArrayList<>();
         for (Integrations.Section sec : Integrations.ALL) {
             String[] row = tests.stream().filter(t -> t[0].equals(sec.code())).findFirst().orElse(new String[3]);
@@ -110,7 +111,7 @@ public class SetupConsole {
             Map<String, Object> c = cards.card(sec, last);
             // The latest check, passed or failed; rows from before last_check existed only have last_test.
             c.put("last_check", check != null ? check : last);
-            c.put("can_test", SetupCards.mayTest(lock, a.id(), viewerIsOwner));
+            c.put("can_test", mayRunTests && SetupCards.mayTest(lock, a.id(), viewerIsOwner));
             // Only the owner sees when an unlock window closes; anyone else would learn when the owner is editing.
             if (!viewerIsOwner) c.remove("unlock_expires_at");
             list.add(c);
@@ -213,7 +214,7 @@ public class SetupConsole {
     public ResponseEntity<byte[]> putReview(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         ReviewAccount r = StaffRoutes.strict(req, ReviewAccount.class);
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         String phone = Auth.normalizePhone(r.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
         String code = RustStr.trim(r.code());
         if (code.length() != REVIEW_CODE_LEN || !code.chars().allMatch(c -> c >= '0' && c <= '9')) throw ApiError.badRequest("invalid_code");
@@ -231,7 +232,7 @@ public class SetupConsole {
     /** Owner only, with a password step-up, like switching it on. */
     @DeleteMapping("/v1/admin/setup/review")
     public ResponseEntity<byte[]> clearReview(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         Sql.on(db, "DELETE FROM settings WHERE key = $1", Review.REVIEW_KEY).update();
         Ops.audit(db, a.role().asStr(), a.id(), "setup.review_account_cleared", Review.REVIEW_KEY, Map.of());
         return Http.json(200, Json.obj("ok", true));
@@ -247,7 +248,7 @@ public class SetupConsole {
      */
     @PutMapping("/v1/admin/setup/payout/switch")
     public ResponseEntity<byte[]> putPayoutSwitch(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         Body.Parsed p = Body.struct(req, SwitchInput.class);
         SwitchInput i = Body.bind(p.node(), SwitchInput.class);
         p.end();

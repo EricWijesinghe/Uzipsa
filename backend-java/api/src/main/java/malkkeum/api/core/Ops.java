@@ -19,6 +19,14 @@ public final class Ops {
 
     private Ops() {}
 
+    /**
+     * The uniform record of a personal-data reveal ({@code pii.reveal}: actor, target, field, reason), written beside the
+     * reveal's own audit row so one filter lists every reveal. Pass the reveal's transaction client.
+     */
+    public static void piiReveal(JdbcClient db, String actorRole, UUID actorId, String target, String field, String reason) {
+        audit(db, actorRole, actorId, "pii.reveal", target, Json.obj("field", field, "reason", reason));
+    }
+
     /** Writes an audit record for any staff or money-moving action. Pass the transaction's client to commit it with the action. */
     public static void audit(JdbcClient db, String actorRole, UUID actorId, String action, String target, Object data) {
         Sql.on(db, "INSERT INTO audit_log (actor_role, actor_id, action, target, data) VALUES ($1,$2,$3,$4,$5)",

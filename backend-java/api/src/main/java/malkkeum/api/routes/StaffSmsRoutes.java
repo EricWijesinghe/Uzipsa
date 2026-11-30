@@ -22,7 +22,6 @@ import malkkeum.api.security.Codec;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.Passwords;
-import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
@@ -121,7 +120,7 @@ public class StaffSmsRoutes {
         Auth.Role actorRole = Auth.liveStaffRole(db, actor.id());
         String role = validateInvite(n, actorRole);
         // An admin account carries the whole console, so only the owner, with a password step-up, can make one.
-        if (role.equals("admin")) owner.requireOwner(actor, req.getHeader(StepUp.STEP_UP_HEADER));
+        if (role.equals("admin")) guard.developer(req, actor);
         String phone = AuthRoutes.phone(n.phone());
         Object[] done = tx.execute(s -> {
             UUID id;
@@ -156,7 +155,9 @@ public class StaffSmsRoutes {
         // it would hand the caller a second admin identity that outlives their own removal.
         Optional<Boolean> adminRow = Sql.on(db, "SELECT is_owner OR role = 'admin' FROM staff WHERE id = $1", id).query(Boolean.class).optional();
         boolean isAdmin = adminRow.orElse(false);
-        if (isAdmin) owner.requireOwner(me, req.getHeader(StepUp.STEP_UP_HEADER));
+        if (isAdmin) guard.developer(req, me);
+        // Under the developer guard an admin's code goes to that admin's own phone only, an invite resend included.
+        if (isAdmin && r.ch() != Channel.SMS && guard.guarded()) throw ApiError.badRequest("sms_required");
         boolean[] pendingOut = new boolean[1];
         String shown = tx.execute(s -> {
             Target t = Sql.on(db, "SELECT phone, password_hash = '' FROM staff WHERE id = $1 AND (active OR password_hash = '') FOR UPDATE", id)

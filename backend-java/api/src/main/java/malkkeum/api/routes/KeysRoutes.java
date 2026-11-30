@@ -67,7 +67,7 @@ public class KeysRoutes {
     /** Seals the live keys under a new passphrase and returns both. The passphrase is never stored. */
     @PostMapping("/v1/admin/keys/bundle")
     public ResponseEntity<byte[]> bundle(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         String passphrase = KeysBundle.newPassphrase();
         byte[] sealed;
         try {
@@ -93,7 +93,7 @@ public class KeysRoutes {
     /** Upload test: a bundle that opens with the passphrase and matches the live keys sets verified_at. */
     @PostMapping("/v1/admin/keys/verify")
     public ResponseEntity<byte[]> verify(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         Body.Parsed p = Body.struct(req, VERIFY_BODY_LIMIT, VerifyInput.class);
         VerifyInput in = Body.bind(p.node(), VerifyInput.class);
         p.end();

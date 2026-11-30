@@ -43,7 +43,7 @@ public class DemoAdmin {
 
     @PostMapping("/v1/admin/demo/load")
     public ResponseEntity<byte[]> load(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.adminOrDeveloper(req);
         Demo.Report r;
         try {
             r = Demo.load(db, tx, cfg, false);
@@ -56,7 +56,7 @@ public class DemoAdmin {
 
     @PostMapping("/v1/admin/demo/clear")
     public ResponseEntity<byte[]> clear(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         Demo.Report r;
         try {
             r = Demo.clear(db, tx, cfg);
