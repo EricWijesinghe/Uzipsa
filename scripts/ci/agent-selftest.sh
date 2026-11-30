@@ -370,6 +370,43 @@ id=$(uuid7); t  "domain-set without a token refused"  refuse "$id" "id=$id\nkind
 id=$(uuid7); t  "domain-set to localhost refused"     refuse "$id" "id=$id\nkind=domain-set\narg=localhost\ntoken=$TOK3\n"
 id=$(uuid7); t  "domain-set with shell chars refused" refuse "$id" "id=$id\nkind=domain-set\narg=a.com;id\ntoken=$TOK3\n"
 
+# workhost-set / edge-split: the work host and the host split, each run by its dahae command
+id=$(uuid7); submit "$id" "id=$id
+kind=workhost-set
+arg=work.new.co.kr
+"
+t  "workhost-set runs dahae workhost"      argv_has "workhost work.new.co.kr YES=1"
+id=$(uuid7); submit "$id" "id=$id
+kind=workhost-set
+arg=off
+"
+t  "workhost-set off"                      argv_has "workhost off YES=1"
+id=$(uuid7); t  "workhost-set to localhost refused" refuse "$id" "id=$id
+kind=workhost-set
+arg=localhost
+"
+id=$(uuid7); t  "workhost-set with shell chars refused" refuse "$id" "id=$id
+kind=workhost-set
+arg=a.com;id
+"
+for m in console all off; do
+  id=$(uuid7); submit "$id" "id=$id
+kind=edge-split
+arg=$m
+"
+  t  "edge-split $m runs dahae edge"       argv_has "edge $m YES=1"
+done
+id=$(uuid7); t  "edge-split on refused"    refuse "$id" "id=$id
+kind=edge-split
+arg=on
+"
+touch "$SB/fail-next"
+id=$(uuid7); submit "$id" "id=$id
+kind=edge-split
+arg=console
+"
+t  "a refused split says why"              grep -q '"step":"주소 분리를 바꾸지 못했어요' "$DAHAE_JOBS/status/$id.json"
+
 # ---- results written to out/<token>: logs are masked, read-only folders, 10 minutes ----
 cat > "$SB/logs.txt" <<'LOG'
 GET /admin Authorization: Bearer abc.def-ghi

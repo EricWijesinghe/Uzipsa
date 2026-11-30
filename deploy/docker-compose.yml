@@ -76,6 +76,9 @@ services:
       # App Links for Naver login (/.well-known/*). Set with `dahae applinks`; empty = not served.
       ANDROID_CERT_SHA256: "${ANDROID_CERT_SHA256:-}"
       APPLE_TEAM_ID: "${APPLE_TEAM_ID:-}"
+      # Console and staff host and its split (security/Edge.java). Set with `dahae workhost` / `dahae edge`; empty = off.
+      WORK_HOST: ${WORK_HOST:-}
+      EDGE_SPLIT: ${EDGE_SPLIT:-}
       LOG_FORMAT: json
     # Job spool for the root agent (install.sh install_agent): the API writes jobs to inbox, reads status and out.
     volumes: [uploads:/data/uploads, /opt/malkkeum/jobs/inbox:/jobs/inbox, /opt/malkkeum/jobs/status:/jobs/status:ro, /opt/malkkeum/jobs/out:/jobs/out:ro]
@@ -102,6 +105,9 @@ services:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:-}
       TLS_MODE: ${TLS_MODE:-}
+      # The work site's address: WORK_HOST, else an unpublished placeholder (same default in the Caddyfile).
+      WORK_SITE: ${WORK_HOST:-http://work.invalid:2021}
+      EDGE_SPLIT: ${EDGE_SPLIT:-}
     volumes: [caddydata:/data, caddyconfig:/config, caddylogs:/var/log/caddy, /opt/malkkeum/jobs/public:/srv/ops-progress:ro]
     healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"], interval: 30s, retries: 5 }
 
