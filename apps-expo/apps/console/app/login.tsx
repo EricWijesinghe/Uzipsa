@@ -21,7 +21,7 @@ import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } 
 
 import { BrandMark } from '../src/brand';
 import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
-import { LANDING } from '../src/nav';
+import { LANDING, isAdmin } from '../src/nav';
 
 /**
  * Staff sign-in (k01): email and password, then a second factor when the account has one (authenticator code,
@@ -30,14 +30,16 @@ import { LANDING } from '../src/nav';
 export default function Login() {
   const { t, brand, error } = useT();
   const api = useApi();
-  const { signedIn } = useSession();
+  const { signedIn, role } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
   const [codes, setCodes] = useState<{ codes: string[]; finish: () => Promise<void> } | null>(null);
-  if (signedIn && !codes) return <Redirect href={`/${LANDING}`} />;
+  // Set before the recovery code is sent: the session lands first, and a lost authenticator is replaced under 내 계정.
+  const [recovering, setRecovering] = useState(false);
+  if (signedIn && !codes) return <Redirect href={recovering && isAdmin(role) ? '/account' : `/${LANDING}`} />;
   // Plain http on a LAN address cannot keep the session: say so instead of a sign-in that fails after the server
   // has issued tokens.
   if (!secureStorageReady()) {
@@ -106,7 +108,7 @@ export default function Login() {
           {challenge.enrol ? (
             <Enrol challenge={challenge} onCodes={setCodes} onRestart={restart} />
           ) : (
-            <SecondStep challenge={challenge} onRestart={restart} />
+            <SecondStep challenge={challenge} onRestart={restart} onRecovering={setRecovering} />
           )}
         </View>
       </ScrollView>
@@ -151,7 +153,15 @@ export default function Login() {
 }
 
 /** The factor: authenticator code, passkey, or one recovery code. A finished step signs in (the page redirects). */
-function SecondStep({ challenge, onRestart }: { challenge: MfaChallenge; onRestart: () => void }) {
+function SecondStep({
+  challenge,
+  onRestart,
+  onRecovering,
+}: {
+  challenge: MfaChallenge;
+  onRestart: () => void;
+  onRecovering: (on: boolean) => void;
+}) {
   const { t, error } = useT();
   const api = useApi();
   const passkey = challenge.methods.includes('passkey') && passkeysSupported();
@@ -171,10 +181,12 @@ function SecondStep({ challenge, onRestart }: { challenge: MfaChallenge; onResta
       setBusy(false);
     }
   };
-  const submit = () =>
+  const submit = () => {
+    onRecovering(recovery);
     void attempt(() =>
       staffLoginVerify(api, challenge.mfaToken, recovery ? { recovery_code: value.trim() } : { code: value }),
     );
+  };
   return (
     <>
       <Txt variant="title">{t('mfSignInTitle')}</Txt>

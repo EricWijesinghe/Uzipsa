@@ -122,6 +122,16 @@ describe('staff second step', () => {
     expect(session.snapshot()).toEqual({ signedIn: true, role: 'staff_admin', subject: 's1' });
   });
 
+  it('a recovery code signs in with a step-up for the next factor change', async () => {
+    const session = new Session(memoryKeyStore(), 'console');
+    const f = fake(() => json(200, { ...cookieTokens, stepup_token: 'rs', valid_minutes: 5, recovered: true }));
+    const api = createApi({ baseUrl: BASE, session, fetch: f.fn, refreshCookie: true });
+    await staffLoginVerify(api, 'm1', { recovery_code: 'AAAA-BBBB' });
+    expect(session.snapshot().signedIn).toBe(true);
+    await api.request('/v1/admin/me/mfa/totp/setup', { method: 'POST' });
+    expect(f.calls[1]?.headers.get('X-Step-Up')).toBe('rs');
+  });
+
   it('a mandatory set-up keeps the session back until the recovery codes were shown', async () => {
     const session = new Session(memoryKeyStore(), 'console');
     const f = fake(() => json(200, { ...staffTokens, recovery_codes: ['AAAA-BBBB-CCCC-DDDD'] }));

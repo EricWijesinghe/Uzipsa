@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { refreshCookieFor } from '../src/api';
 import { codeDigits, groupKey, qrRuns } from '../src/mfa';
-import { stepUpMode } from '../src/stepup';
+import { stepUpMode, stepUpPasskeyHere } from '../src/stepup';
 
 describe('sign-in factors in the console', () => {
   it('draws a square QR code with dark runs inside it', () => {
@@ -32,6 +32,12 @@ describe('sign-in factors in the console', () => {
     expect(
       stepUpMode({ totp: false, passkeys: [{ id: 'p', name: 'n', host: 'h', created_at: '', last_used_at: null }] }),
     ).toBe('factor');
+  });
+
+  it('offers a passkey step-up only when one was made on this host', () => {
+    expect(stepUpPasskeyHere(null)).toBe(false);
+    expect(stepUpPasskeyHere({ methods: ['totp', 'recovery'] })).toBe(false);
+    expect(stepUpPasskeyHere({ methods: ['passkey', 'recovery'] })).toBe(true);
   });
 
   it('uses the refresh cookie only on the API origin over https or localhost', () => {
