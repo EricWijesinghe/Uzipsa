@@ -22,6 +22,7 @@ import malkkeum.api.core.Http;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Edge;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.StepUp;
@@ -70,13 +71,15 @@ public class Domains {
     private final Guard guard;
     private final Owner owner;
     private final TransactionTemplate tx;
+    private final Edge edge;
 
-    public Domains(JdbcClient db, Config cfg, Guard guard, Owner owner, TransactionTemplate tx) {
+    public Domains(JdbcClient db, Config cfg, Guard guard, Owner owner, TransactionTemplate tx, Edge edge) {
         this.db = db;
         this.cfg = cfg;
         this.guard = guard;
         this.owner = owner;
         this.tx = tx;
+        this.edge = edge;
     }
 
     /** The agent's DOMAIN_RE: lowercase labels, the last letters only or an `xn--` label, at most 253 characters, never `.local`. */
@@ -397,11 +400,25 @@ public class Domains {
 
     private Model load() { return parse(Json.setting(db, SETTINGS_KEY)); }
 
+    /**
+     * The document, plus the host split (WORK_HOST, EDGE_SPLIT; `dahae workhost` / `dahae edge`) once a work host is
+     * set. Without one the answer is the same as before.
+     */
+    private Map<String, Object> answer(Model d) {
+        Map<String, Object> doc = document(d, baseHost(cfg.publicBaseUrl()));
+        if (edge.workHost() != null) doc.put("edge", edgeJson(edge));
+        return doc;
+    }
+
+    static Map<String, Object> edgeJson(Edge e) {
+        return Json.obj("work_host", e.workHost(), "split", e.split().name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     // rust: domains.rs::list
     @GetMapping("/v1/admin/domains")
     public ResponseEntity<byte[]> list(HttpServletRequest req) {
         guard.admin(req);
-        return Http.json(200, document(load(), baseHost(cfg.publicBaseUrl())));
+        return Http.json(200, answer(load()));
     }
 
     /** Owner step-up. The alias stops getting certificates; a cached one may answer until it expires, which is harmless. */
@@ -418,7 +435,7 @@ public class Domains {
         });
         Ops.audit(db, "staff", a.id(), "domains.retire", host, Map.of());
         owner.notify(a.id(), "owner.notice", "이전 주소를 정리했어요");
-        return Http.json(200, document(d, baseHost(cfg.publicBaseUrl())));
+        return Http.json(200, answer(d));
     }
 
     record Tick(@Req Boolean done) {}
@@ -437,7 +454,7 @@ public class Domains {
             return new Model(m.current(), m.aliases(), m.retired(), checklist);
         });
         Ops.audit(db, "staff", a.id(), "domains.checklist", id, Json.obj("done", body.done()));
-        return Http.json(200, document(d, baseHost(cfg.publicBaseUrl())));
+        return Http.json(200, answer(d));
     }
 
     private static String rolledBackFrom(Path jobsDir) {

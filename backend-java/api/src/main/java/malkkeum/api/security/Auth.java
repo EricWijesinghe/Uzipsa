@@ -65,12 +65,34 @@ public final class Auth {
 
     public static String issueAccess(byte[] secret, UUID id, Role role) { return issueAccessEpoch(secret, id, role, 0); }
 
-    public static String issueAccessEpoch(byte[] secret, UUID id, Role role, int epoch) { return issueAccessAt(secret, id, role, epoch, Instant.now().getEpochSecond()); }
+    public static String issueAccessEpoch(byte[] secret, UUID id, Role role, int epoch) { return issueAccessEpoch(secret, id, role, epoch, null); }
 
-    static String issueAccessAt(byte[] secret, UUID id, Role role, int epoch, long now) {
+    /** {@code site}: the edge site the token is issued on ({@link Edge}); null leaves the claim out (no work host). */
+    public static String issueAccessEpoch(byte[] secret, UUID id, Role role, int epoch, String site) {
+        return issueAccessAt(secret, id, role, epoch, Instant.now().getEpochSecond(), site);
+    }
+
+    static String issueAccessAt(byte[] secret, UUID id, Role role, int epoch, long now) { return issueAccessAt(secret, id, role, epoch, now, null); }
+
+    static String issueAccessAt(byte[] secret, UUID id, Role role, int epoch, long now, String site) {
         String claims = "{\"sub\":\"" + id + "\",\"role\":\"" + role.asStr() + "\",\"exp\":" + (now + ACCESS_TTL_MIN * SECS_PER_MIN)
-                + ",\"iat\":" + now + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + JWT_AUD + "\",\"ep\":" + epoch + "}";
+                + ",\"iat\":" + now + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + JWT_AUD + "\",\"ep\":" + epoch
+                + (site == null ? "" : ",\"site\":" + Jwt.jsonString(site)) + "}";
         return Jwt.sign(secret, keyId(secret), claims);
+    }
+
+    /** Role and edge site ({@code site} claim, null when absent) of an access token that verifies; empty otherwise. */
+    public record Stamped(Role role, String site) {}
+
+    public static Optional<Stamped> stamped(List<byte[]> keys, String token) { return stampedAt(keys, token, Instant.now().getEpochSecond()); }
+
+    static Optional<Stamped> stampedAt(List<byte[]> keys, String token, long now) {
+        Optional<JsonNode> c = Jwt.verify(keys, token, JWT_ISS, JWT_AUD, now, CLOCK_SKEW_SECS);
+        if (c.isEmpty()) return Optional.empty();
+        JsonNode role = c.get().get("role");
+        Optional<Role> r = role != null && role.isString() ? Role.parse(role.stringValue()) : Optional.empty();
+        JsonNode site = c.get().get("site");
+        return r.map(x -> new Stamped(x, site != null && site.isString() ? site.stringValue() : null));
     }
 
     public static String issueStepup(byte[] secret, UUID staff, int epoch) { return issueStepupAt(secret, staff, epoch, Instant.now().getEpochSecond()); }

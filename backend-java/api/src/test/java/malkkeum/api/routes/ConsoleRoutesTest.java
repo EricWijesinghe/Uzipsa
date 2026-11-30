@@ -59,6 +59,15 @@ class ConsoleRoutesTest {
     }
 
     @Test
+    void domainsDocumentShowsTheHostSplit() {
+        Map<String, String> env = Map.of("WORK_HOST", "work.shop.co.kr", "EDGE_SPLIT", "console");
+        assertEquals(Map.of("work_host", "work.shop.co.kr", "split", "console"), Domains.edgeJson(malkkeum.api.security.Edge.from(env::get)));
+        Map<String, Object> off = Domains.edgeJson(malkkeum.api.security.Edge.from(k -> null));
+        assertNull(off.get("work_host"));
+        assertEquals("off", off.get("split"));
+    }
+
+    @Test
     void checklistValuesFollowTheNewDomainAndListOldHostsForAppLinks() {
         Map<String, String> items = Domains.checklistItems("new.co.kr", List.of(new Alias("old.co.kr", t(1)))).stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
