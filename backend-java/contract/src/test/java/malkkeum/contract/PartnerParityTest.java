@@ -372,7 +372,8 @@ class PartnerParityTest {
                 "SELECT id, phone, name, team_name, status, locale, deleted_at IS NOT NULL FROM pros ORDER BY id",
                 "SELECT pro_id, bank, account_last4, holder, verified_at IS NOT NULL FROM payout_accounts ORDER BY pro_id",
                 "SELECT booking_id, before_photos, after_photos, checklist, submitted_by FROM completion_reports ORDER BY booking_id",
-                "SELECT actor_role, actor_id, action, target, data FROM audit_log ORDER BY action, target, data::text",
+                // pii.reveal is Java-only (plan M0.2: every reveal gets a uniform row); the reference Rust never writes it
+                "SELECT actor_role, actor_id, action, target, data FROM audit_log WHERE action <> 'pii.reveal' ORDER BY action, target, data::text",
                 "SELECT t.audience, t.user_id, t.pro_id, t.booking_id, t.topic, t.unread_member, t.unread_staff, m.sender, m.kind, m.body FROM chat_threads t LEFT JOIN chat_messages m ON m.thread_id = t.id ORDER BY t.audience, t.booking_id, m.body::text",
                 "SELECT referred_user_id, referrer_id, referred_phone, state FROM referrals ORDER BY referred_user_id",
                 "SELECT user_id, name, amount, campaign FROM coupons ORDER BY user_id, name",
