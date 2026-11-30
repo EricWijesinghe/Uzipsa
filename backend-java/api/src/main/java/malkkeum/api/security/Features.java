@@ -17,7 +17,12 @@ public final class Features {
     public static final String DEVELOPER_GUARD = "developer_guard";
     /** M1.3: the team app reads (/v1/team/**) for DODA team leaders and workers; off, they answer 404. */
     public static final String TEAM_APP = "team_app";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP);
+    /**
+     * M1.2: the developer and every admin need a second factor (authenticator app or passkey) to sign in; an admin
+     * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
+     */
+    public static final String STAFF_MFA = "staff_mfa";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
 
     private Features() {}
 

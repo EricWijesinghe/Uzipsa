@@ -23,13 +23,22 @@ const tokenSet = z.object({
 export type TokenSet = z.infer<typeof tokenSet>;
 
 /**
- * Checks a sign-in or refresh answer before anything is stored. Anything else, for example a challenge from a server
- * that still has an extra sign-in step, is `bad_response`, never a half sign-in.
+ * Stored in place of the refresh token when the server keeps it in an HttpOnly cookie (the web console, M1.2): it
+ * still means "signed in", and a refresh or sign-out then sends no token, only the cookie.
  */
-export function parseTokens(body: unknown, status: number): TokenSet {
-  const r = tokenSet.safeParse(body);
+export const COOKIE_REFRESH = 'cookie';
+
+const cookieTokenSet = tokenSet.extend({ refresh_token: z.string().min(1).optional() });
+
+/**
+ * Checks a sign-in or refresh answer before anything is stored. Anything else, for example a challenge from a server
+ * that still has an extra sign-in step, is `bad_response`, never a half sign-in. With `cookie`, an answer without
+ * a refresh token (it went into the cookie) stores the cookie marker.
+ */
+export function parseTokens(body: unknown, status: number, cookie = false): TokenSet {
+  const r = (cookie ? cookieTokenSet : tokenSet).safeParse(body);
   if (!r.success) throw new ApiError(status, 'bad_response');
-  return r.data;
+  return { ...r.data, refresh_token: r.data.refresh_token ?? COOKIE_REFRESH };
 }
 
 export interface SessionState {

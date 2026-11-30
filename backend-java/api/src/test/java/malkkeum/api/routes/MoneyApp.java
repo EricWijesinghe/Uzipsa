@@ -62,7 +62,9 @@ final class MoneyApp implements AutoCloseable {
         env.put("DATABASE_URL", t.get().url());
         env.put("JWT_SECRET", JWT_SECRET);
         env.put("DATA_KEY", "07".repeat(32));
-        env.put("RATE_GENERAL_PER_MIN", "100000");
+        // Every call comes from 127.0.0.1, so the 20-a-minute sign-in bucket would 429 a class with many sign-ins.
+        env.put("RATE_LIMIT_GENERAL_PER_MIN", "100000");
+        env.put("RATE_LIMIT_AUTH_PER_MIN", "100000");
         // A host-job queue with an inbox, so a job request reaches its role checks (no runner reads it).
         java.nio.file.Path jobs = java.nio.file.Files.createTempDirectory("money-jobs");
         java.nio.file.Files.createDirectories(jobs.resolve("inbox"));

@@ -2,7 +2,15 @@ import { z } from 'zod';
 
 import { unwrap, type Api } from './client';
 import { ApiError, isApiError } from './errors';
-import { parseTokens } from './session';
+import {
+  loginPasskeyOptions,
+  parseChallenge,
+  passkeyAssertion,
+  postJson,
+  type MfaChallenge,
+  type MfaProof,
+} from './mfa';
+import { COOKIE_REFRESH, parseTokens } from './session';
 
 /** Policy version the signup consents name. Must match the server's CONSENT_VERSION: bump both together. */
 export const SIGNUP_CONSENT_VERSION = '2026-11-17';
@@ -39,10 +47,16 @@ export async function verifyOtp(
   return tokens.is_new ?? false;
 }
 
-/** Staff sign-in: email and password only (Uzipsa has no second factor). */
-export async function staffLogin(api: Api, email: string, password: string): Promise<void> {
-  const tokens = parseTokens(await unwrap(api.client.POST('/v1/auth/staff/login', { body: { email, password } })), 200);
-  await api.session.save(tokens);
+/**
+ * Staff sign-in with the password. Null when signed in; otherwise the second step the server asks for (a factor, or
+ * the authenticator set-up the developer made mandatory for admins).
+ */
+export async function staffLogin(api: Api, email: string, password: string): Promise<MfaChallenge | null> {
+  const body = await postJson(api, '/v1/auth/staff/login', { email, password }, api.tokenHeaders());
+  const challenge = parseChallenge(body);
+  if (challenge) return challenge;
+  await api.session.save(api.parseTokens(body, 200));
+  return null;
 }
 
 const stepUpAnswer = z.object({
@@ -51,20 +65,79 @@ const stepUpAnswer = z.object({
 });
 
 /**
- * Re-enters the password for sensitive actions: `POST /auth/staff/step-up {password}` answers a short-lived token
- * that the client then sends as `X-Step-Up` until it expires.
+ * Finishes a sign-in with an authenticator code, a recovery code or a passkey assertion. A recovery code also brings a
+ * step-up for the account's own sign-in factors, so a lost authenticator can be replaced right away.
  */
-export async function staffStepUp(api: Api, password: string): Promise<void> {
+export async function staffLoginVerify(api: Api, mfaToken: string, proof: MfaProof): Promise<void> {
+  const body = await postJson(
+    api,
+    '/v1/auth/staff/login/verify',
+    { mfa_token: mfaToken, ...proof },
+    api.tokenHeaders(),
+  );
+  await api.session.save(api.parseTokens(body, 200));
+  const stepUp = stepUpAnswer.safeParse(body);
+  if (stepUp.success) api.setStepUp(stepUp.data.stepup_token, stepUp.data.valid_minutes ?? 5);
+}
+
+/** Finishes a sign-in with a passkey on this browser. */
+export async function staffLoginPasskey(api: Api, mfaToken: string): Promise<void> {
+  const options = await loginPasskeyOptions(api, mfaToken);
+  await staffLoginVerify(api, mfaToken, { passkey: await passkeyAssertion(options) });
+}
+
+/**
+ * Finishes the mandatory set-up with the first authenticator code. The session is kept back until `finish`, so the
+ * screen can show the recovery codes once before it moves on.
+ */
+export async function staffLoginTotpEnrol(
+  api: Api,
+  mfaToken: string,
+  code: string,
+): Promise<{ codes: string[]; finish: () => Promise<void> }> {
+  const body = await postJson(
+    api,
+    '/v1/auth/staff/login/totp-enrol',
+    { mfa_token: mfaToken, code },
+    api.tokenHeaders(),
+  );
+  const tokens = api.parseTokens(body, 200);
+  const codes = z.object({ recovery_codes: z.array(z.string()) }).safeParse(body).data?.recovery_codes ?? [];
+  return {
+    codes,
+    finish: async () => {
+      await api.session.save(tokens);
+    },
+  };
+}
+
+/**
+ * Proves the caller again for sensitive actions: `POST /auth/staff/step-up` with the password (a string), or with the
+ * second factor once the account has one, answers a short-lived token that the client then sends as `X-Step-Up`
+ * until it expires.
+ */
+export async function staffStepUp(
+  api: Api,
+  proof: string | Exclude<MfaProof, { recovery_code: string }>,
+): Promise<void> {
   const res = await api.request('/v1/auth/staff/step-up', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify(typeof proof === 'string' ? { password: proof } : proof),
   });
   const body: unknown = await res.json().catch(() => undefined);
   if (!res.ok) throw ApiError.from(res.status, body);
   const answer = stepUpAnswer.safeParse(body);
   if (!answer.success) throw new ApiError(res.status, 'bad_response');
   api.setStepUp(answer.data.stepup_token, answer.data.valid_minutes ?? 5);
+}
+
+/** Step-up with a passkey on this browser. */
+export async function staffStepUpPasskey(api: Api): Promise<void> {
+  const options = (await postJson(api, '/v1/auth/staff/step-up/passkey-options')) as Parameters<
+    typeof passkeyAssertion
+  >[0];
+  await staffStepUp(api, { passkey: await passkeyAssertion(options) });
 }
 
 /**
@@ -94,12 +167,14 @@ export async function logout(api: Api): Promise<void> {
     return token;
   });
   if (!refreshToken) return;
+  // The web console's refresh token is an HttpOnly cookie: the server reads it and clears it.
+  const cookie = refreshToken === COOKIE_REFRESH;
   try {
     // The spec does not list this body yet (spec gap, plan §4.1).
     await api.request('/v1/auth/logout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      headers: cookie ? api.tokenHeaders() : { 'Content-Type': 'application/json', ...api.tokenHeaders() },
+      body: cookie ? undefined : JSON.stringify({ refresh_token: refreshToken }),
     });
   } catch {
     // offline: the token expires on the server by itself
