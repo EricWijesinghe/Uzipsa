@@ -102,6 +102,10 @@ function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone:
   const live = useRef(visible);
   useEffect(() => {
     live.current = visible;
+    // Unmounted (a newer dialog took over) counts as closed too.
+    return () => {
+      live.current = false;
+    };
   }, [visible]);
 
   const attempt = async (action: () => Promise<void>) => {
@@ -111,10 +115,17 @@ function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone:
     setFailure(null);
     try {
       await action();
+      // Closed while the proof was in flight: the user declined, so the token it just stored must not stay.
+      if (!live.current) {
+        api.clearStepUp();
+        return;
+      }
       onDone();
     } catch (e) {
-      const wrong =
-        isApiError(e, 'wrong_password') || isApiError(e, 'wrong_code') || (isApiError(e) && e.status === 401);
+      // The server answers a wrong proof with 400; a 401 is an expired session and reads as such.
+      const wrong = isApiError(e, 'wrong_password') || isApiError(e, 'wrong_code');
+      // The status read failed and the password was refused: the account has a factor, so ask again what to show.
+      if (isApiError(e, 'mfa_required')) void mfaStatus(api).then(setStatus, () => undefined);
       setFailure(
         isApiError(e, 'cancelled') ? null : wrong ? t(mode === 'factor' ? 'mfWrong' : 'cStepUpWrong') : error(e),
       );
@@ -127,7 +138,12 @@ function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone:
   if (status === undefined) return null;
 
   return (
-    <GlassModal visible={visible} onRequestClose={onCancel} gutter={space.gutter} style={s.dialog}>
+    <GlassModal
+      visible={visible}
+      onRequestClose={busy ? () => undefined : onCancel}
+      gutter={space.gutter}
+      style={s.dialog}
+    >
       <Txt variant="title" accessibilityRole="header">
         {t(mode === 'factor' ? 'mfStepUpTitle' : 'cStepUpTitle')}
       </Txt>
@@ -142,7 +158,9 @@ function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone:
             />
           ) : null}
           {status?.totp ? <CodeField value={value} onChange={setValue} onSubmit={confirm} /> : null}
-          {!here && !status?.totp ? <Txt color={light.inkSoft}>{t('err_passkey_none')}</Txt> : null}
+          {!passkey && !status?.totp ? (
+            <Txt color={light.inkSoft}>{t(here ? 'err_passkey_unsupported' : 'err_passkey_none')}</Txt>
+          ) : null}
         </>
       ) : (
         <Field

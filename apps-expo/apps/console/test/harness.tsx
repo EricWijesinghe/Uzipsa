@@ -32,7 +32,7 @@ export const STEP_UP = {
   'POST /v1/auth/staff/step-up': (c: FakeCall) =>
     (c.body as { password: string }).password === 'right'
       ? { body: { stepup_token: 'su1', valid_minutes: 5 } }
-      : { status: 401, body: { error: { code: 'unauthorized' } } },
+      : { status: 400, body: { error: { code: 'wrong_password' } } },
 };
 
 export async function mount(ui: ReactElement, routes: Routes, role = 'staff_admin') {

@@ -125,6 +125,12 @@ interface AssertionLike {
   response: { clientDataJSON: ArrayBuffer; authenticatorData: ArrayBuffer; signature: ArrayBuffer };
 }
 
+/** The user closing the prompt (or a timeout) is a cancel; anything else is a failure the user should see. */
+const browserRefusal = (e: unknown) => {
+  const name = (e as { name?: unknown } | null)?.name;
+  return new ApiError(0, name === 'NotAllowedError' || name === 'AbortError' ? 'cancelled' : 'passkey_failed');
+};
+
 /** Asks the browser for an assertion over the server's options (sign-in or step-up). Cancelled = ApiError(0, 'cancelled'). */
 export async function passkeyAssertion(options: Options): Promise<PasskeyProof> {
   const creds = credentials();
@@ -139,8 +145,8 @@ export async function passkeyAssertion(options: Options): Promise<PasskeyProof> 
         allowCredentials: withBytes(pk.allowCredentials),
       },
     })) as AssertionLike | null;
-  } catch {
-    throw new ApiError(0, 'cancelled');
+  } catch (e) {
+    throw browserRefusal(e);
   }
   if (!cred) throw new ApiError(0, 'cancelled');
   return {

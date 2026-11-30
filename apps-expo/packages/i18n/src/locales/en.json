@@ -1274,6 +1274,7 @@
  "err_owner_transfer_self": "You cannot hand the owner role to yourself",
  "err_passkey_challenge_expired": "That took too long. Please try again.",
  "err_passkey_exists": "This passkey is already added.",
+ "err_passkey_failed": "The passkey could not be used. Please try again.",
  "err_passkey_invalid": "The passkey could not be checked. Please try again.",
  "err_passkey_name_too_long": "Names can be up to 60 characters.",
  "err_passkey_none": "No passkey is set up for this address.",

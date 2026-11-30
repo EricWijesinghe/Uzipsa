@@ -129,6 +129,8 @@ describe('직원', () => {
       channel: 'copy',
     });
     await fireEvent.press(screen.getByRole('button', { name: t('ok') }));
+    // Gone once faded: the one-time code does not stay behind in the closed dialog.
+    await waitFor(() => expect(screen.queryByText('482913', { includeHiddenElements: true })).toBeNull());
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffReset') })[1]!);
     expect(screen.getByText(t('cStaffPhoneNeeded'))).toBeTruthy();

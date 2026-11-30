@@ -57,6 +57,8 @@ export default function StaffScreen() {
   const [code, setCode] = useState<string | null>(null);
   const invitingHeld = useHeld(inviting || null);
   const resettingHeld = useHeld(resetting);
+  // The dialog unmounts after its exit fade, so the one-time code does not stay in its held content.
+  const codeHeld = useHeld(code);
   return (
     <Screen>
       <View style={s.end}>
@@ -81,19 +83,22 @@ export default function StaffScreen() {
           onCode={setCode}
         />
       ) : null}
-      <GlassDialog
-        visible={code !== null}
-        title={t('cStaffCodeTitle')}
-        body={t('cStaffCodeBody')}
-        confirmLabel={t('ok')}
-        cancelLabel={t('close')}
-        onConfirm={() => setCode(null)}
-        onCancel={() => setCode(null)}
-      >
-        <Txt variant="headline" selectable accessibilityLabel={t('cStaffCodeTitle')}>
-          {code ?? ''}
-        </Txt>
-      </GlassDialog>
+      {codeHeld !== null ? (
+        <GlassDialog
+          key={codeHeld}
+          visible={code !== null}
+          title={t('cStaffCodeTitle')}
+          body={t('cStaffCodeBody')}
+          confirmLabel={t('ok')}
+          cancelLabel={t('close')}
+          onConfirm={() => setCode(null)}
+          onCancel={() => setCode(null)}
+        >
+          <Txt variant="headline" selectable accessibilityLabel={t('cStaffCodeTitle')}>
+            {codeHeld}
+          </Txt>
+        </GlassDialog>
+      ) : null}
     </Screen>
   );
 }
