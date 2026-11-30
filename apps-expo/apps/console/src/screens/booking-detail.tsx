@@ -1,6 +1,6 @@
 // 예약 상세 (k07): facts, payments, visit notes, and in V1 only two status actions: 완료 처리 (paid, no partner) and
 // 취소 · 환불 (status 0..2, idempotent; an empty refund box refunds everything paid, a typed amount at most that). Done or cancelled bookings get no action block.
-// Under the developer guard a consultant's cancel leaves the refund as a request; admins approve (password again) or reject it here.
+// A consultant's cancel leaves the refund as a request; admins approve or reject it here (each with the password again).
 
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -150,6 +150,10 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
   const { t, won } = useT();
   const api = useApi();
   const toast = useToast();
+  const { role } = useSession();
+  // Only an admin refunds; anyone else's cancel asks an admin for the refund.
+  const queued = !isAdmin(role);
+  const cancelLabel = queued ? 'cCancelRefundRequest' : 'cCancelRefund';
   const { run, busy } = useRun();
   const [ask, setAsk] = useState<BookingAction | null>(null);
   const [refund, setRefund] = useState('');
@@ -179,21 +183,21 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
           <SecondaryButton label={t('cMarkDone')} onPress={() => setAsk('complete')} />
         ) : null}
         {actions.includes('cancel') ? (
-          <SecondaryButton label={t('cCancelRefund')} onPress={() => setAsk('cancel')} />
+          <SecondaryButton label={t(cancelLabel)} onPress={() => setAsk('cancel')} />
         ) : null}
       </View>
       <ConfirmDialog
         visible={ask !== null}
-        title={t(ask === 'complete' ? 'cMarkDone' : 'cCancelRefund')}
+        title={t(ask === 'complete' ? 'cMarkDone' : cancelLabel)}
         body={
           ask === 'complete'
             ? t('cMarkDoneAsk')
             : refundCheck.error
               ? undefined
-              : t('cCancelRefundAsk', { amount: won(refundCheck.amount ?? paid) })
+              : t(queued ? 'cCancelRefundAskQueued' : 'cCancelRefundAsk', { amount: won(refundCheck.amount ?? paid) })
         }
         confirmDisabled={ask === 'cancel' && !!refundCheck.error}
-        confirmLabel={t(ask === 'complete' ? 'cMarkDone' : 'cCancelRefund')}
+        confirmLabel={t(ask === 'complete' ? 'cMarkDone' : cancelLabel)}
         danger={ask !== 'complete'}
         cancelLabel={t('cancel')}
         busy={busy}
@@ -221,12 +225,13 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
   );
 }
 
-/** Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject. */
+/** Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject (confirmed, the password again). */
 function RefundRequests({ bookingId }: { bookingId: string }) {
   const { t, won } = useT();
   const api = useApi();
   const { role } = useSession();
   const { run, busy } = useRun();
+  const [rejecting, setRejecting] = useState<string | null>(null);
   const q = useAdmin(['refund-requests', bookingId], (a) => refundRequests(a, bookingId), isAdmin(role));
   const pending = (q.data?.items ?? []).filter((r) => r.state === 'pending');
   if (pending.length === 0) return null;
@@ -246,14 +251,25 @@ function RefundRequests({ bookingId }: { bookingId: string }) {
               onPress={() => void run(() => approveRefundRequest(api, str(r.id)), { done: 'cRefundApproved' })}
               disabled={busy}
             />
-            <TextButton
-              label={t('cRefundReject')}
-              color={light.danger}
-              onPress={() => void run(() => rejectRefundRequest(api, str(r.id)), { done: 'cDone' })}
-            />
+            <TextButton label={t('cRefundReject')} color={light.danger} onPress={() => setRejecting(str(r.id))} />
           </View>
         </View>
       ))}
+      <ConfirmDialog
+        visible={rejecting !== null}
+        title={t('cRefundReject')}
+        body={t('cRefundRejectAsk')}
+        confirmLabel={t('cRefundReject')}
+        danger
+        cancelLabel={t('cancel')}
+        busy={busy}
+        onCancel={() => setRejecting(null)}
+        onConfirm={() =>
+          void run(() => rejectRefundRequest(api, rejecting ?? ''), { done: 'cRefundRejected' }).then((out) => {
+            if (out !== undefined) setRejecting(null);
+          })
+        }
+      />
     </Card>
   );
 }

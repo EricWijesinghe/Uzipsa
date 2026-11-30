@@ -217,8 +217,8 @@
   "cSetup": "Settings",
   "cDevOnly": "Only the developer can change this. You can view it.",
   "devGuardTitle": "Developer guard",
-  "devGuardSwitch": "Turn on the developer guard",
-  "devGuardHint": "On: integration keys, feature switches, maintenance mode, demo data and server jobs are the developer's only. A staff cancel waits for an admin to approve the refund, and switching off an admin or resetting an admin's password needs the developer.",
+  "devGuardSwitch": "Developer guard",
+  "devGuardHint": "On: integration keys, feature switches, maintenance mode, demo data and server jobs are the developer's only. An admin's cancel with a refund asks for the password again, and switching off an admin or resetting an admin's password needs the developer.",
   "cRefundQueued": "Booking cancelled. The refund goes out once an admin approves it.",
   "cRefundRequestTitle": "Refund requests",
   "cRefundRequestLine": "Asked by {name} · {amount}",
@@ -226,5 +226,12 @@
   "cRefundApprove": "Approve and refund",
   "cRefundReject": "Reject",
   "cRefundApproved": "Refunded",
-  "err_refund_request_closed": "This refund request was already handled."
+  "err_refund_request_closed": "This refund request was already handled.",
+  "cCancelRefundAskQueued": "Cancels the booking and asks an admin to refund {amount}.",
+  "cCancelRefundRequest": "Cancel & ask for refund",
+  "cRefundRejectAsk": "Reject this refund request? The customer will not be refunded.",
+  "cRefundRejected": "Rejected",
+  "cRefundPendingTitle": "Refund requests ({count})",
+  "cRefundPendingLine": "{number} · asked by {name} · {amount}",
+  "err_developer_guard_on": "The developer guard is on, so no one can take the owner role."
 }
