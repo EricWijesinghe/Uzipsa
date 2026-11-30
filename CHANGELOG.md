@@ -8,11 +8,23 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-01
+
+3.2.0 gets the console and the server ready for DODA's own crews and office work: two-step sign-in for staff, team leader and worker roles, the groundwork for office records, app updates without a store release, and a new console look. Two-step sign-in and the team app stay off until they are switched on; everything else works right after the update.
+
 ### Added
 - Two-step sign-in for the console (로그인 보안 under 내 계정), off until someone turns it on: any staff member can connect an authenticator app; the developer and admins can also add a passkey on their browser. The first one comes with 10 one-time recovery codes. Once on, sign-in asks for the app code, a passkey or a recovery code after the password, and sensitive actions confirm with the code or passkey instead of the password. A developer setting (관리자 2단계 인증 필수, off by default) makes it mandatory for the developer and every admin; an admin without it connects the app at the next sign-in. Only the developer can reset someone's two-step sign-in. Signing in with a recovery code opens 로그인 보안 straight away so a lost authenticator can be replaced; the developer needs the authenticator app before turning the setting on, because a passkey only works on the address it was made on.
+- Roles for DODA's own crews: a pro is now a partner, a crew or the shared worker pool, and the admin pro list shows which. Team leaders and workers have their own permissions, checked against one role table; partner-only screens, job matching, coverage pages and preferred partners take partners only, so a pool worker can never complete a job. Switching a crew or the pool on or off asks for confirmation again.
+- Team app access for team leaders (a developer switch, off until turned on): a team leader sees their jobs, but the customer's details only from 18:00 the day before the visit until 2 hours after it is done (or the end of the day after the visit if it is never marked done), and the door code only on the visit day. Every look is recorded in the audit log.
+- Groundwork for office records: a change history on every booking so other screens and devices stay in step, brands, where customers came from, regions by legal district, tags, contracts, the office stage and remaining balance on bookings, settlement types where cash a team leader collected is kept out of payouts, and approval of payout bank accounts.
+- Tamper-proof audit log: audit records are sealed in a chain every hour so a changed or deleted record shows. A daily check verifies the chain and copies new sealed records to the offsite backup, which old-backup cleanup never deletes; the owner is alerted if either fails.
+- App updates without a store release: the developer uploads an update of the customer app made by the build pipeline, publishes it, and can roll it back. Phones pick it up on the next start; every update is signed, and an update older than one already served is refused.
+- New console look: a see-through top bar, side menu, drawer and dialogs. They follow the device's reduced-motion setting, and 투명 효과 끄기 turns the see-through effect off.
 
 ### Changed
 - The web console keeps its sign-in in a secure cookie the page cannot read instead of browser storage; the phone apps are unchanged. Consoles signed in before the update move over on their next token refresh.
+- When a customer's personal data is erased, the depositor name on their payments and the text of their message history are erased too.
+- Database updates that touch busy tables wait at most 5 seconds for a lock and try again later, so an update never holds up bookings.
 
 ## [3.1.0] - 2026-12-01
 
