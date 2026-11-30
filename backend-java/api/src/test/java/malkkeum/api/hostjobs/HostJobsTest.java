@@ -89,6 +89,13 @@ class HostJobsTest {
     }
 
     @Test
+    void importTakesASourceOrStopAndNeedsTheOwner() {
+        for (String ok : new String[] {"brain", "cleanus", "counselor", "stop"}) assertEquals("ok", err("import", ok), ok);
+        for (String bad : new String[] {"", "erp", "brain;rm", "BRAIN"}) assertEquals("invalid_job_arg", err("import", bad), bad);
+        assertTrue(HostJobs.Kind.IMPORT.needsOwner());
+    }
+
+    @Test
     void jobFileHasTheAgentFormat() {
         UUID id = RequestId.uuidV7();
         String body = HostJobs.jobFile(id, new HostJobs.JobSpec(HostJobs.Kind.CHANNEL, "stable"), "0123456789abcdef0123456789abcdef");
