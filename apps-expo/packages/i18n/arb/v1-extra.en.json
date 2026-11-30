@@ -214,5 +214,17 @@
   "navHintPrivacy": "Handle customers' account deletion and personal data requests.",
   "navHintRenewals": "Record renewal dates for the domain, hosting and other accounts and get reminders.",
   "cgGroupsHelp": "The four big tiles on the app's home screen. Change titles, order and member services here.",
-  "cSetup": "Settings"
+  "cSetup": "Settings",
+  "cSetupSmsBalance": "Solapi balance {amount}",
+  "cSetupSmsDeadLetters": "{count} texts could not be sent. Fix the cause; once the connection check passes you can send them again. Only texts from the last 3 days are resent.",
+  "cSetupSmsEgressIp": "This server's IP: {ip}. It must be on Solapi console › API Key › Allowed IPs for texts to go out.",
+  "cSetupSmsIpNotAllowed": "Solapi is blocking this server's IP. Add the IP below in Solapi console › API Key › Allowed IPs.",
+  "cSetupSmsLastFail": "Last send failure: {reason}",
+  "cSetupSmsLowBalance": "The Solapi balance is too low. Top it up in the Solapi console.",
+  "cSetupSmsProviderSays": "Solapi says: {message}",
+  "cSetupSmsRetried": "Sending {count} texts again. They go out within a minute.",
+  "cSetupSmsRetry": "Send again",
+  "cSetupSmsSenderCheckFailed": "Could not read the sender numbers. Check that the Solapi API key may read sender numbers.",
+  "cSetupSmsSenderMissing": "The sender number is not registered on this Solapi account. Register it in Solapi console › Sender numbers. A number registered on another account (such as CoolSMS) must be registered here too.",
+  "cSetupSmsSenderPending": "The sender number is not approved yet. Check its review status in Solapi console › Sender numbers."
 }
