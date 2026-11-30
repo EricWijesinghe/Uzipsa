@@ -180,6 +180,13 @@ redirect_of() { curl_d -o /dev/null -w '%{http_code} %{redirect_url}' "https://$
 staff_login_public_code() { curl_d -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST "https://$DOMAIN/v1/auth/staff/login" -d '{}'; }
 owner_signs_in() { test -n "$(owner_token)"; }
 split_refused_without_host() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae edge console </dev/null >/dev/null 2>&1; }
+# A work host equal to DOMAIN or www.DOMAIN would be a second site for the same name: Caddy refuses the whole config.
+workhost_clash_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae workhost "www.$DOMAIN" </dev/null >/dev/null 2>&1; }
+domain_clash_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae domain "$WORK" </dev/null >/dev/null 2>&1; }
+# Installed partner and team apps only know the public address until they follow work_base.
+work_base_is() { curl_d -s "https://$DOMAIN/v1/config" | grep -qE "\"work_base\": ?\"$1\""; }
+no_work_base() { ! curl_d -s "https://$DOMAIN/v1/config" | grep -q '"work_base"'; }
+split_all_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae edge all </dev/null >/dev/null 2>&1; }
 edge_limit_hit() { # Caddy's own 429 (empty body) within 40 bad sign-ins a minute; the API's 429 carries JSON
   local out
   for _ in $(seq 1 40); do
@@ -430,10 +437,14 @@ step "9c. work host and host split: nothing changes until the owner splits, then
 WORK=work.$DOMAIN
 echo "127.0.0.1 $WORK # dahae-e2e" | $SUDO tee -a /etc/hosts >/dev/null
 expect "no split without a work host" split_refused_without_host
+expect "a work host on www.<domain> is refused" workhost_clash_refused
+expect "the site still answers after the refused work host" test "$(code /v1/config)" = 200
 PUB_TOKEN=$(owner_token)
 dahae workhost "$WORK" 2>&1 | tee "$LOG/workhost.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "dahae workhost failed"
 expect "the API knows the work host" api_env_is WORK_HOST "$WORK"
+expect "a domain move onto the work host is refused" domain_clash_refused
+expect "the 'all' split is refused for now" split_all_refused
 expect "the work host serves the console" wait_until 60 work_console_up
 expect "the public console still answers before the split" test "$(code /admin/)" = 200
 expect "a public-site session still works before the split" token_accepted "$PUB_TOKEN"
@@ -444,6 +455,7 @@ expect "public admin API is closed" test "$(code /v1/admin/setup)" = 404
 expect "public staff sign-in is closed" test "$(staff_login_public_code)" = 404
 expect "the former domain is closed too" test "$(old_code /v1/admin/setup)" = 404
 expect "the customer API stays public" test "$(code /v1/config)" = 200
+expect "apps learn the work host from /v1/config" work_base_is "https://$WORK"
 expect "the partner API stays public with 'console'" test "$(code /v1/partner/me)" != 404
 WORK_TOKEN=$(work_login)
 expect "the owner signs in on the work host" test -n "$WORK_TOKEN"
@@ -455,6 +467,7 @@ expect "the edge rate-limits sign-in by address" edge_limit_hit
 dahae edge off 2>&1 | tee "$LOG/edge-off.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "dahae edge off failed"
 expect "the public console answers again" test "$(code /admin/)" = 200
+expect "no work host in /v1/config once the split is off" no_work_base
 expect "public staff sign-in answers again" wait_until 120 owner_signs_in # the API's own sign-in bucket may still be full
 dahae workhost off 2>&1 | tee "$LOG/workhost-off.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "dahae workhost off failed"

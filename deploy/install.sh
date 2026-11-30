@@ -171,6 +171,16 @@ env_set() { # env_set 키 값 : .env 에 키가 있으면 바꾸고, 없으면 �
   cat "$tmp" > .env; rm -f "$tmp"
 }
 
+edge_env_sane() { # .env 를 손으로 고치거나 예전 것으로 되돌려 주소 분리 값이 어긋나면 Caddy 가 콘솔을 닫거나 뜨지 못해요: 분리를 꺼요
+  local d s w; d=$(env_get DOMAIN); s=$(env_get EDGE_SPLIT); w=$(env_get WORK_HOST)
+  if [ -n "$w" ] && { [ "$w" = "$d" ] || [ "$w" = "www.$d" ]; }; then
+    env_set WORK_HOST ""; w=""; warn "직원용 주소가 서비스 주소와 겹쳐서 지웠어요. 'dahae workhost work.$d' 로 다시 정하세요."
+  fi
+  [ -n "$s" ] || return 0
+  if [ -n "$w" ] && { [ "$s" = console ] || [ "$s" = all ]; }; then return 0; fi
+  env_set EDGE_SPLIT ""; warn "주소 분리 값($s)이 직원용 주소와 맞지 않아서 껐어요. 콘솔은 https://$d/admin/ 에서 열려요."
+}
+
 load_images() { # load_images 파일 이미지... : tar 를 docker load 하고, 필요한 이미지가 다 있는지 확인해요
   local f="$1" img; shift
   [ -f "$f" ] || die "이미지 파일을 찾을 수 없어요: $f"
@@ -514,7 +524,7 @@ USAGE='사용법: dahae <명령>
   heartbeat <https 주소>|off  외부 가동 확인 핑 주소 설정
   domain <새 도메인> [--yes]  서비스 주소 바꾸기 (예전 주소도 계속 응답해요. 새 주소가 응답하지 않으면 되돌려요)
   workhost <직원용 주소>|off  콘솔·직원 전용 주소 정하기 (예: work.도메인. DNS A 레코드 먼저)
-  edge console|all|off [--yes]  콘솔·직원 경로를 직원용 주소에서만 열기 (all: 파트너 앱 API 까지, off: 예전처럼)
+  edge console|off [--yes]    콘솔·직원 경로를 직원용 주소에서만 열기 (off: 예전처럼)
   owner-reset                 사장님 비밀번호를 잊었을 때: 1시간 동안 한 번 쓰는 재설정 코드 (콘솔 로그인 화면에 입력)
   applinks --android-sha256 지문[,지문] --apple-team-id 팀ID   앱 링크 설정
   demo load [--force] | demo clear   체험용 데이터
@@ -800,7 +810,17 @@ set_images() { # 이미지 두 개를 지정해서 기동하고 .env 에 기록�
       || die "이미지를 내려받지 못해서 버전을 바꾸지 않았어요: $img. 지금 버전 그대로예요."
   done
   env_set API_IMAGE "$1"; env_set WEB_IMAGE "$2"
+  edge_env_sane
   dc up -d --remove-orphans
+}
+edge_env_sane() { # .env 를 손으로 고치거나 예전 것으로 되돌려 주소 분리 값이 어긋나면 Caddy 가 콘솔을 닫거나 뜨지 못해요: 분리를 꺼요
+  local d s w; d=$(env_get DOMAIN); s=$(env_get EDGE_SPLIT); w=$(env_get WORK_HOST)
+  if [ -n "$w" ] && { [ "$w" = "$d" ] || [ "$w" = "www.$d" ]; }; then
+    env_set WORK_HOST ""; w=""; warn "직원용 주소가 서비스 주소와 겹쳐서 지웠어요. 'dahae workhost work.$d' 로 다시 정하세요."
+  fi
+  [ -n "$s" ] || return 0
+  if [ -n "$w" ] && { [ "$s" = console ] || [ "$s" = all ]; }; then return 0; fi
+  env_set EDGE_SPLIT ""; warn "주소 분리 값($s)이 직원용 주소와 맞지 않아서 껐어요. 콘솔은 https://$d/admin/ 에서 열려요."
 }
 
 cmd_backup() { # BACKUP_WARN=1 이면 DB 는 백업됐지만 사진 파일이나 외부 백업이 실패했어요
@@ -1292,6 +1312,8 @@ cmd_domain() { # dahae domain <새 도메인> [--yes] : .env 를 백업하고 DO
   new_domain_ok "$new" || die "사용법: dahae domain <새 도메인> (예: myshop.co.kr)"
   old=$(env_get DOMAIN)
   [ "$new" != "$old" ] || die "지금 쓰는 도메인이에요: $new"
+  # 직원용 주소와 같은 사이트가 둘 생기면 Caddy 가 설정을 거부해요 (www.<도메인> 도 사이트예요)
+  case "$(env_get WORK_HOST)" in "$new"|"www.$new") die "직원용 주소와 겹쳐요: $new. 먼저 'dahae edge off' 와 'dahae workhost off' 를 하거나 다른 주소를 쓰세요." ;; esac
   domain_dns_ok "$new" || die "$new 이 아직 이 서버를 가리키지 않아요. A 레코드를 이 서버의 IP 로 맞추고 AAAA(IPv6) 레코드는 지운 뒤 다시 해 주세요. 지금 서비스는 그대로예요."
   confirm "서비스 주소를 $old 에서 $new 로 바꿀까요? 30초쯤 멈춰요. 예전 주소도 계속 응답해요." "$new"
   # 바꾸기 전에 새 주소를 https 로 확인해요: API 가 이 파일(읽기 전용)을 보고 15분 동안 인증서를 허락하고, Caddy 는
@@ -1325,13 +1347,21 @@ cmd_domain() { # dahae domain <새 도메인> [--yes] : .env 를 백업하고 DO
   die_rolled_back "도메인을 바꾸지 못해서 $old 로 되돌렸어요. DNS 와 방화벽(80·443)을 확인하고 다시 해 주세요."
 }
 
-env_up() { # env_up 키 값 : .env 의 값 하나를 바꾸고 api·web 을 다시 띄워요. 응답하지 않으면 예전 값으로 되돌리고 실패해요
+env_up() { # env_up 키 값 : .env 의 값 하나를 바꾸고 api·web 을 다시 띄워요. 공개 주소가 응답하지 않으면 예전 값으로 되돌리고 실패해요
   local old; old=$(env_get "$1")
   env_set "$1" "$2"
-  if dc up -d api web >/dev/null 2>&1 && wait_healthy; then return 0; fi
+  if dc up -d api web >/dev/null 2>&1 && wait_healthy && wait_https; then return 0; fi
   env_set "$1" "$old"
-  { dc up -d api web >/dev/null 2>&1 && wait_healthy; } || warn "예전 값으로 되돌렸지만 서비스가 응답하지 않아요. 'dahae status' 를 확인하세요."
+  { dc up -d api web >/dev/null 2>&1 && wait_healthy && wait_https; } || warn "예전 값으로 되돌렸지만 서비스가 응답하지 않아요. 'dahae status' 를 확인하세요."
   return 1
+}
+
+wait_https() { # 설정을 받아들이지 못한 Caddy 도 컨테이너는 running 일 수 있어요: 공개 주소의 https 응답까지 기다려요
+  local waited=0
+  until https_ok; do
+    [ "$waited" -lt "$UPDATE_WAIT_SECS" ] || return 1
+    sleep 5; waited=$((waited + 5))
+  done
 }
 
 work_https_ok() { # work_https_ok 주소 : 이 서버의 443 에서 https://<주소>/health 가 올바른 인증서로 한 번에 응답해요
@@ -1350,7 +1380,8 @@ cmd_workhost() { # dahae workhost <직원용 주소>|off : 콘솔·직원 전용
       ok "직원용 주소를 지웠어요"; return 0 ;;
   esac
   new_domain_ok "$new" || die "도메인 형식이 올바르지 않아요: $new (예: work.$(env_get DOMAIN))"
-  [ "$new" != "$(env_get DOMAIN)" ] || die "서비스 주소와 다른 주소를 쓰세요 (예: work.$new)"
+  # 같은 주소의 사이트가 둘이면 Caddy 가 설정을 거부해서 서비스 전체가 멈춰요
+  case "$new" in "$(env_get DOMAIN)"|"www.$(env_get DOMAIN)") die "서비스 주소와 겹치지 않는 주소를 쓰세요 (예: work.$(env_get DOMAIN))" ;; esac
   domain_dns_ok "$new" || die "$new 이 아직 이 서버를 가리키지 않아요. A 레코드를 이 서버의 IP 로 맞추고 AAAA(IPv6) 레코드는 지운 뒤 다시 해 주세요. 지금 서비스는 그대로예요."
   env_up WORK_HOST "$new" || die "설정 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
   if domain_https_ok "$new"; then ok "직원용 주소 https://$new/admin/ 이 응답해요. 직원이 이 주소로 들어오게 한 뒤 'dahae edge console' 로 분리하세요."
@@ -1364,14 +1395,16 @@ cmd_edge() { # dahae edge console|all|off [--yes] : 콘솔·직원 경로(all �
     off)
       env_up EDGE_SPLIT "" || die "분리를 끄지 못하고 되돌렸어요. 'dahae logs' 를 확인하세요."
       ok "주소 분리를 껐어요: 콘솔이 https://$(env_get DOMAIN)/admin/ 에서도 다시 열려요"; return 0 ;;
-    console|all) ;;
-    *) die "사용법: dahae edge console|all|off (console: 콘솔·직원만, all: 파트너 앱 API 까지)" ;;
+    console) ;;
+    # 설치된 파트너·팀 앱은 아직 직원용 주소를 모르고 공개 주소로만 불러요: 켜면 모두 404·401 이 돼요
+    all) die "'all' 은 아직 쓸 수 없어요: 파트너·팀 앱이 직원용 주소를 따라가는 버전이 나온 뒤에 열려요. 지금 그대로예요." ;;
+    *) die "사용법: dahae edge console|off (console: 콘솔·직원 경로를 직원용 주소에서만 열어요)" ;;
   esac
   [ -n "$host" ] || die "먼저 'dahae workhost <주소>' 로 직원용 주소를 정하세요."
   # 잠기지 않게: 직원용 주소가 이 서버를 가리키고 올바른 인증서로 응답할 때만 공개 주소를 닫아요
   domain_dns_ok "$host" || die "$host 이 이 서버를 가리키지 않아요. 분리하지 않았어요 (지금 그대로예요)."
   work_https_ok "$host" || die "https://$host 이 응답하지 않아요 (인증서·DNS·방화벽 확인). 분리하지 않았어요 (지금 그대로예요)."
-  confirm "콘솔을 https://$host/admin/ 에서만 열까요? 직원은 새 주소에서 다시 로그인해요." "$mode"
+  confirm "콘솔을 https://$host/admin/ 에서만 열까요? 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요 (예전 주소로 만든 앱은 로그인하지 못해요)." "$mode"
   env_up EDGE_SPLIT "$mode" || die "분리 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
   if ! work_https_ok "$host"; then
     env_up EDGE_SPLIT "" || true
@@ -1958,6 +1991,7 @@ main() {
     ok "이미지를 불러왔어요: $IMAGES_TAR"
   fi
 
+  [ ! -f .env ] || edge_env_sane
   if [ "$TOOLS_ONLY" = 1 ]; then
     # 이미지는 그대로예요. 바뀐 설정(compose)으로 다시 띄우고 응답만 확인해요
     dc up -d --remove-orphans >/dev/null || die "새 설정으로 서비스를 다시 띄우지 못했어요. 'dahae logs' 를 확인하세요."
