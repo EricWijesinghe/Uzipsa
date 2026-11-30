@@ -40,7 +40,12 @@ record AppUpdateBundle(String platform, String channel, UUID id, String runtimeV
     private static final Pattern CHANNEL = Pattern.compile("[a-z0-9][a-z0-9._-]{0,63}");
     /** Printable ASCII only: the values go into response headers and part headers as they are. */
     private static final Pattern HEADER_TEXT = Pattern.compile("[\\x20-\\x7e]{1,4096}");
-    private static final Pattern CONTENT_TYPE = Pattern.compile("[a-z0-9.+-]+/[a-z0-9.+-]+");
+    /**
+     * The types ota-bundle.mjs writes (its TYPES, the launch asset, the fallback). Assets are served from the client
+     * domain, so nothing a browser would run there (text/html, image/svg+xml) is taken.
+     */
+    static final Set<String> CONTENT_TYPES = Set.of("application/javascript", "application/octet-stream", "application/json",
+            "image/png", "image/jpeg", "image/gif", "image/webp", "font/ttf", "font/otf", "audio/mpeg", "audio/wav", "video/mp4");
     private static final Set<String> PLATFORMS = Set.of("ios", "android");
 
     static boolean isHash(String s) { return s != null && HASH.matcher(s).matches(); }
@@ -98,7 +103,7 @@ record AppUpdateBundle(String platform, String channel, UUID id, String runtimeV
             String hash = Json.str(e, "hash");
             String type = Json.str(e, "contentType");
             String url = Json.str(e, "url");
-            if (!isHash(hash) || type == null || !CONTENT_TYPE.matcher(type).matches() || url == null || !url.endsWith(ASSET_PATH + hash))
+            if (!isHash(hash) || !CONTENT_TYPES.contains(type) || url == null || !url.endsWith(ASSET_PATH + hash))
                 throw invalid("asset");
             byte[] bytes = files.get("assets/" + hash);
             if (bytes == null || !hash.equals(hash(bytes))) throw invalid("asset_bytes");
