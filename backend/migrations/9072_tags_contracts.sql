@@ -1,3 +1,5 @@
+-- A busy table makes this file give up after 5 s instead of queueing every read behind it; the migrator retries.
+SET LOCAL lock_timeout = '5s';
 -- Booking tags of the office (CLEANUS company tags, brain tags) and the contract documents a phone order is agreed
 -- under. visible_roles names the console and team roles that see a tag; visible_customer shows it in the customer app.
 -- multi: the tag may sit next to others of its kind; representative: the one tag a booking list row shows.
