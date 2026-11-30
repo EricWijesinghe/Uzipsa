@@ -2,12 +2,12 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Component, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useSession } from '@uzipsa/api';
+import { adminFeatures, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, ErrorRetry, Txt, light, space } from '@uzipsa/ui';
 
-import { DetailOpenContext, LegacyConsoleLink, useWide } from '../../src/kit';
-import { findSection, LANDING } from '../../src/nav';
+import { DetailOpenContext, LegacyConsoleLink, useAdmin, useWide } from '../../src/kit';
+import { findSection, isGated, LANDING } from '../../src/nav';
 import { renderScreen } from '../../src/screens';
 
 /**
@@ -20,7 +20,10 @@ export default function SectionPage() {
   const { t } = useT();
   const wide = useWide();
   const [detailOpen, setDetailOpen] = useState(false);
-  const section = findSection(slug, role);
+  const features = useAdmin(['features'], adminFeatures);
+  const section = findSection(slug, role, features.data?.features);
+  // A switched-on section opened by its link waits for the switches instead of bouncing to 상담함.
+  if (!section && features.isPending && isGated(slug)) return null;
   if (!section) return <Redirect href={`/${LANDING}`} />;
   const screen = renderScreen(section.slug);
   return (

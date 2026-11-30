@@ -8,6 +8,8 @@ export interface ConsoleSection {
   label: MessageKey;
   hint?: MessageKey;
   adminOnly?: boolean;
+  /** Shown only while this company-merge switch (GET /v1/admin/features) is on. */
+  feature?: string;
 }
 
 export interface ConsoleGroup {
@@ -26,6 +28,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     sections: [
       { slug: 'inbox', icon: 'c_chat', label: 'cInbox', hint: 'navHintChat' },
       { slug: 'schedule', icon: 'c_bookings', label: 'navSchedule', hint: 'navHintBookings' },
+      { slug: 'phone-orders', icon: 'c_quotes', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
       { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
       { slug: 'banners', icon: 'c_banner', label: 'navBanners', hint: 'navHintBanner', adminOnly: true },
     ],
@@ -58,16 +61,29 @@ export const LANDING = 'inbox';
 
 export const isAdmin = (role: string | null) => role === 'staff_admin';
 
-/** Groups as one role sees them: consultants do not get admin-only rows. */
-export function groupsFor(role: string | null): ConsoleGroup[] {
+/** The switches as GET /v1/admin/features answers them; missing means off. */
+export type Features = Record<string, boolean> | undefined;
+
+/** Groups as one role sees them: consultants do not get admin-only rows; a switched-off feature's rows stay hidden. */
+export function groupsFor(role: string | null, features?: Features): ConsoleGroup[] {
   return CONSOLE_GROUPS.map((g) => ({
     ...g,
-    sections: g.sections.filter((sct) => !sct.adminOnly || isAdmin(role)),
+    sections: g.sections.filter(
+      (sct) => (!sct.adminOnly || isAdmin(role)) && (!sct.feature || features?.[sct.feature] === true),
+    ),
   })).filter((g) => g.sections.length > 0);
 }
 
-export function findSection(slug: string | undefined, role: string | null): ConsoleSection | undefined {
-  return groupsFor(role)
+/** Whether the slug names a section behind a switch: its link waits for the switches before giving up on it. */
+export const isGated = (slug: string | undefined) =>
+  CONSOLE_GROUPS.some((g) => g.sections.some((sct) => sct.slug === slug && sct.feature !== undefined));
+
+export function findSection(
+  slug: string | undefined,
+  role: string | null,
+  features?: Features,
+): ConsoleSection | undefined {
+  return groupsFor(role, features)
     .flatMap((g) => g.sections)
     .find((sct) => sct.slug === slug);
 }
