@@ -17,10 +17,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class Guard {
-    /** pros.kind: a marketplace partner, a DODA team leader, or the one DODA row that owns every worker. */
+    /** pros.kind of a marketplace partner; the others are crew (a DODA team leader) and pool (the one row that owns every worker). */
     public static final String PARTNER = "partner";
-    public static final String CREW = "crew";
-    public static final String POOL = "pool";
 
     private final JdbcClient db;
     private final Config cfg;
@@ -68,20 +66,28 @@ public class Guard {
     /** A DODA team leader: a verified, not deleted pros row of kind crew. */
     public Auth.Caller teamLeader(HttpServletRequest req) {
         Auth.Caller a = role(req, r -> r == Auth.Role.PRO);
-        boolean ok = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'crew' AND status = 'verified' AND deleted_at IS NULL)", a.id())
-                .query(Boolean.class).single();
-        if (!ok) throw ApiError.forbidden();
+        if (!isTeamLeader(db, a.id())) throw ApiError.forbidden();
         return a;
+    }
+
+    /** Whether a pros row is a live team leader (the rule of {@link #teamLeader}, shared with the capability view). */
+    public static boolean isTeamLeader(JdbcClient db, UUID pro) {
+        return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'crew' AND status = 'verified' AND deleted_at IS NULL)", pro)
+                .query(Boolean.class).single();
     }
 
     /** A DODA worker: a member of the pool row who has not been removed. */
     public Auth.Caller worker(HttpServletRequest req) {
         Auth.Caller a = role(req, r -> r == Auth.Role.MEMBER);
-        boolean ok = Sql.on(db, """
-                SELECT EXISTS (SELECT 1 FROM team_members m JOIN pros p ON p.id = m.pro_id
-                                WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status <> 'removed')""", a.id()).query(Boolean.class).single();
-        if (!ok) throw ApiError.forbidden();
+        if (!isWorker(db, a.id())) throw ApiError.forbidden();
         return a;
+    }
+
+    /** Whether a team member is a live pool worker (the rule of {@link #worker}, shared with the capability view). */
+    public static boolean isWorker(JdbcClient db, UUID member) {
+        return Sql.on(db, """
+                SELECT EXISTS (SELECT 1 FROM team_members m JOIN pros p ON p.id = m.pro_id
+                                WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status <> 'removed')""", member).query(Boolean.class).single();
     }
 
     /** pros.kind of a pro, or null when the row is gone (the route then answers as it always did). */
