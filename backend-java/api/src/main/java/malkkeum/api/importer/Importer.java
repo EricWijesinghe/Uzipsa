@@ -49,18 +49,23 @@ public final class Importer {
         this.tx = tx;
     }
 
-    /** Registers a dump and stages it; older open batches of the source are superseded. Returns the batch id. */
-    public UUID stage(Source source, Connection src, UUID jobId, String dumpSha256, UUID actor) {
+    /**
+     * Registers a dump and stages it; older open batches of the source are superseded. Returns the batch id. CLEANUS
+     * needs DODA's company id here, so no other company's row is ever copied; the batch keeps it for the dry run.
+     */
+    public UUID stage(Source source, Connection src, UUID jobId, String dumpSha256, Long cleanusCompanyId, UUID actor) {
         if (dumpSha256 == null || !dumpSha256.matches("[0-9a-f]{64}")) throw ApiError.badRequest("invalid_dump_sha256");
+        Long company = source == Source.CLEANUS ? cleanusCompanyId : null;
+        if (source == Source.CLEANUS && company == null) throw ApiError.badRequest("cleanus_company_id_missing");
         UUID batch = UUID.randomUUID();
         return tx.execute(st -> {
             Sql.on(db, "UPDATE import_batches SET state = 'superseded' WHERE source = $1 AND state IN ('staged', 'reported', 'approved')", source.wire()).update();
             Sql.on(db, "DELETE FROM " + source.stageTable() + " s USING import_batches b WHERE b.id = s.batch_id AND b.state = 'superseded'").update();
-            Sql.on(db, "INSERT INTO import_batches (id, source, job_id, dump_sha256, created_by) VALUES ($1, $2, $3, $4, $5)",
-                    batch, source.wire(), jobId, dumpSha256, actor).update();
+            Sql.on(db, "INSERT INTO import_batches (id, source, job_id, dump_sha256, options, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
+                    batch, source.wire(), jobId, dumpSha256, Sql.jsonb(new Options(null, company).json()), actor).update();
             Map<String, Long> counts;
             try {
-                counts = Stager.stage(src, db, batch, source);
+                counts = Stager.stage(src, db, batch, source, company);
             } catch (Stager.Drift e) {
                 throw ApiError.conflict("import_schema_drift:" + e.getMessage());
             } catch (SQLException e) {
@@ -87,10 +92,11 @@ public final class Importer {
     }
 
     /** Plans the batch and stores the report; any earlier approval is void. {@code keys}: CLEANUS AES keys, never stored. */
-    public Map<String, Object> dryRun(UUID id, Options opt, Map<Integer, byte[]> keys, UUID actor) {
+    public Map<String, Object> dryRun(UUID id, String serviceCode, Map<Integer, byte[]> keys, UUID actor) {
         tx.executeWithoutResult(st -> {
             Batch b = load(id, true);
             if (!List.of("staged", "reported", "approved").contains(b.state())) throw ApiError.conflict("import_batch_closed");
+            Options opt = new Options(serviceCode, b.options().cleanusCompanyId());
             Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), opt, keys);
             Sql.on(db, "UPDATE import_batches SET state = 'reported', options = $2, report = $3, report_hash = $4, approved_by = NULL, approved_at = NULL WHERE id = $1",
                     id, Sql.jsonb(opt.json()), Sql.jsonb(p.report()), p.hash()).update();
@@ -122,7 +128,9 @@ public final class Importer {
             if ((!p.bookings().isEmpty() || !p.messages().isEmpty()) && !automationGuardReady(db)) throw ApiError.conflict("import_needs_automation_guard");
             Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
             verify(b.source(), p);
-            Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1", id).update();
+            // Pending-target rows stay staged for Phase 1-3; the mapped ones now live in Uzipsa.
+            Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1 AND src_table = ANY($2)", id,
+                    (Object) b.source().tables().stream().filter(Source.Table::mapped).map(Source.Table::name).toArray(String[]::new)).update();
             Sql.on(db, "UPDATE import_batches SET state = 'committed', committed_at = clock_timestamp() WHERE id = $1", id).update();
             audit(actor, "import.commit", id, Json.obj("bookings", (long) p.bookings().size(), "messages", (long) p.messages().size(), "tombstones",
                     (long) p.tombs().size()));
@@ -155,9 +163,9 @@ public final class Importer {
             if (!"committed".equals(b.state())) throw ApiError.conflict("import_not_committed");
             UUID latest = db.sql("SELECT id FROM import_batches WHERE state = 'committed' ORDER BY committed_at DESC, id DESC LIMIT 1").query(UUID.class).single();
             if (!latest.equals(id)) throw ApiError.conflict("import_revert_newer_first");
-            Apply.undo(db, id);
+            long kept = Apply.undo(db, id);
             Sql.on(db, "UPDATE import_batches SET state = 'reverted', reverted_at = now() WHERE id = $1", id).update();
-            audit(actor, "import.revert", id, Json.obj());
+            audit(actor, "import.revert", id, Json.obj("users_kept", kept));
         });
     }
 
@@ -249,7 +257,7 @@ public final class Importer {
                 }
             } else {
                 id = op.dstId();
-                logBefore(db, batch, "bookings", id);
+                logBefore(db, batch, "bookings", BOOKING_COLS, id);
                 int n = Sql.on(db, "UPDATE bookings SET (" + BOOKING_COLS + ", updated_at) = ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,"
                         + " $12::timestamp AT TIME ZONE " + KST + ", $13::timestamp AT TIME ZONE " + KST + ", now()) WHERE id = $14::uuid", concat(v, id)).update();
                 if (n != 1) throw ApiError.conflict("import_target_missing");
@@ -268,7 +276,7 @@ public final class Importer {
                 log(db, batch, "dst_insert", null, null, "message_archive", id, null);
             } else {
                 id = op.dstId();
-                logBefore(db, batch, "message_archive", id);
+                logBefore(db, batch, "message_archive", MESSAGE_COLS, id);
                 Sql.on(db, "UPDATE message_archive SET (" + MESSAGE_COLS + ") = ($1::uuid, $2, $3, $4::timestamp AT TIME ZONE " + KST + ", $5) WHERE id = $6::bigint",
                         concat(v, id)).update();
             }
@@ -291,10 +299,10 @@ public final class Importer {
                     batch, entity, key, source.wire()).update();
         }
 
-        /** Table names below are this class's constants, never input. */
-        private static void logBefore(JdbcClient db, UUID batch, String table, String id) {
-            Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', $2, $3, to_jsonb(t) FROM " + table
-                    + " t WHERE t.id::text = $3", batch, table, id).update();
+        /** Keeps only the columns the import writes (never an access code). Names are this class's constants, never input. */
+        private static void logBefore(JdbcClient db, UUID batch, String table, String cols, String id) {
+            Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', $2, $3, to_jsonb(t) FROM (SELECT " + cols
+                    + " FROM " + table + " WHERE id::text = $3) t", batch, table, id).update();
         }
 
         private static void log(JdbcClient db, UUID batch, String kind, String entity, String key, String table, String id, Object before) {
@@ -302,13 +310,21 @@ public final class Importer {
                     batch, kind, entity, key, table, id, Sql.jsonb(before)).update();
         }
 
-        /** Replays the batch's log backwards. */
-        static void undo(JdbcClient db, UUID batch) {
+        /**
+         * Replays the batch's log backwards. A customer the batch created stays when anything now refers to it (a sign-in,
+         * address, coupon, consent): deleting it would cascade into the customer's own data. Returns how many stayed.
+         */
+        static long undo(JdbcClient db, UUID batch) {
+            long kept = 0;
             record Entry(String kind, String entity, String srcKey, String table, String id, String before) {}
             List<Entry> log = Sql.on(db, "SELECT kind, entity, src_key, dst_table, dst_id, before::text FROM import_log WHERE batch_id = $1 ORDER BY id DESC", batch)
                     .query((rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6))).list();
             String source = Sql.on(db, "SELECT source FROM import_batches WHERE id = $1", batch).query(String.class).single();
             for (Entry e : log) {
+                if ("dst_insert".equals(e.kind()) && "users".equals(e.table()) && userInUse(db, e.id())) {
+                    kept++;
+                    continue;
+                }
                 switch (e.kind()) {
                     case "dst_insert" -> Sql.on(db, switch (e.table()) {
                         case "users" -> "DELETE FROM users WHERE id = $1::uuid";
@@ -334,6 +350,17 @@ public final class Importer {
                     }
                 }
             }
+            return kept;
+        }
+
+        /** Whether any row refers to the user, over every single-column foreign key to {@code users}. */
+        static boolean userInUse(JdbcClient db, String id) {
+            List<String> refs = db.sql("""
+                    SELECT format('SELECT 1 FROM %s WHERE %I = $1::uuid', c.conrelid::regclass, a.attname)
+                    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                    WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND cardinality(c.conkey) = 1
+                    ORDER BY 1""").query(String.class).list();
+            return !refs.isEmpty() && Sql.on(db, "SELECT EXISTS (" + String.join(" UNION ALL ", refs) + ")", id).query(Boolean.class).single();
         }
 
         private static String prefixed(String cols) { return "r." + cols.replace(", ", ", r."); }

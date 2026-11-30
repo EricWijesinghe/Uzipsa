@@ -19,6 +19,8 @@ import malkkeum.api.security.Codec;
  * dropped with a reason; a value the mapping does not know is reported as unmapped and blocks approval.
  */
 public final class Transform {
+    /** Bump on any change to how a row maps: the next re-diff then rewrites every imported row, changed source or not. */
+    static final int VERSION = 1;
     private static final int GCM_IV = 12;
     private static final int GCM_TAG_BITS = 128;
     private static final short MORNING = 9;

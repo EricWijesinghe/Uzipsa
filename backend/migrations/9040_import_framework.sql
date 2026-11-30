@@ -1,7 +1,8 @@
 -- Import of the old company systems (brain, CLEANUS, counselor). A batch stages one source dump, gets a dry-run
 -- report whose hash the developer approves, and commits in one transaction. import_rows is the current map from a
 -- source row to the Uzipsa row (checksum for the next re-diff, tombstone when the source row is gone); import_log is
--- what each committed batch changed, so a batch can be reverted by its id. Staging rows are deleted after commit.
+-- what each committed batch changed, so a batch can be reverted by its id. A commit deletes the staged rows it mapped;
+-- pending-target rows stay staged for Phase 1-3.
 CREATE TABLE import_batches (
     id            UUID PRIMARY KEY,
     source        TEXT NOT NULL CHECK (source IN ('brain', 'cleanus', 'counselor')),
@@ -33,6 +34,8 @@ CREATE TABLE import_rows (
     tombstoned_at TIMESTAMPTZ,
     PRIMARY KEY (source, entity, src_key)
 );
+-- Customer booking routes hide imported bookings by this lookup.
+CREATE INDEX import_rows_dst_idx ON import_rows (dst_table, dst_id);
 
 CREATE TABLE import_log (
     id        BIGSERIAL PRIMARY KEY,
@@ -54,7 +57,8 @@ CREATE TABLE booking_aliases (
 );
 CREATE INDEX booking_aliases_booking_idx ON booking_aliases (booking_id);
 
--- Staged source rows, one table per source: only the columns the import needs (credentials never), as JSON.
+-- Staged source rows, one table per source: only the listed columns (never credentials, bank accounts or file contents;
+-- CLEANUS: DODA's company only), as JSON.
 CREATE TABLE import_stage_brain_rows (
     batch_id  UUID NOT NULL REFERENCES import_batches (id) ON DELETE CASCADE,
     src_table TEXT NOT NULL,

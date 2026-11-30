@@ -24,7 +24,8 @@ final class Summary {
         ((Map<String, Object>) r.get("money_by_month")).forEach((month, v) -> {
             Map<String, Object> m = (Map<String, Object>) v;
             sb.append("· ").append(month).append(": 예약 ").append(m.get("bookings")).append("건, 견적 ").append(m.get("quote")).append("원, 예약금 ")
-                    .append(m.get("deposit")).append("원, 추가금 ").append(m.get("extra")).append("원, 받은 돈 ").append(m.get("paid")).append("원\n");
+                    .append(m.get("deposit")).append("원, 추가금 ").append(m.get("extra")).append("원, 받은 돈(취소 제외) ").append(m.getOrDefault("paid", 0L))
+                    .append("원, 취소 ").append(m.getOrDefault("cancelled", 0L)).append("건\n");
         });
         for (Object t : (List<Object>) r.get("tables")) {
             Map<String, Object> m = (Map<String, Object>) t;

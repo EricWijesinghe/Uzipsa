@@ -51,7 +51,8 @@ final class Planner {
 
         void drop(String why) { dropped.merge(why, 1L, (a, b) -> (Long) a + (Long) b); }
 
-        Map<String, Object> json(long tombstoned) {
+        /** {@code sourceRows}: the table's (scoped) count in the source; balanced when every one was staged and accounted for. */
+        Map<String, Object> json(long tombstoned, long sourceRows) {
             long droppedSum = dropped.values().stream().mapToLong(v -> (Long) v).sum();
             Map<String, Object> m = new TreeMap<>();
             m.put("source_rows", rows);
@@ -60,7 +61,7 @@ final class Planner {
             m.put("unchanged", unchanged);
             m.put("dropped", dropped);
             m.put("tombstoned", tombstoned);
-            m.put("balanced", rows == created + changed + unchanged + droppedSum);
+            m.put("balanced", sourceRows == rows && rows == created + changed + unchanged + droppedSum);
             return m;
         }
     }
@@ -81,7 +82,15 @@ final class Planner {
         boolean service = opt.serviceCode() != null
                 && Sql.on(db, "SELECT EXISTS (SELECT 1 FROM services WHERE code = $1)", opt.serviceCode()).query(Boolean.class).single();
         if (!service && source != Source.COUNSELOR) blocking.add("service_code_unknown");
+        for (Source.Table t : source.tables()) {
+            if (!t.mapped()) continue;
+            Long n = tables.get(t.name());
+            if (n == null) blocking.add("mapped_table_missing:" + t.name());
+            else if (n == 0) blocking.add("mapped_table_empty:" + t.name());
+        }
+        if (tables.isEmpty()) blocking.add("dump_empty");
         Map<String, Cur> curOrders = current.getOrDefault(ORDERS, Map.of());
+        Map<String, String> held = held(db, source);
         for (Staged s : staged.getOrDefault(ORDERS, List.of())) {
             os.rows++;
             Transform.Result r = transform(source, s.data(), opt, keys, flagged);
@@ -91,13 +100,20 @@ final class Planner {
                 continue;
             }
             Transform.Booking b = r.booking();
+            Cur c = curOrders.get(s.key());
+            boolean same = c != null && !c.tombstoned() && c.checksum().equals(s.checksum());
+            if (!same && c != null && held.containsKey(s.key())) {
+                // The app changed the booking or erased its customer since the import: the old system does not win.
+                os.drop(held.get(s.key()));
+                if (!c.tombstoned()) keptOrders.add(s.key());
+                continue;
+            }
             keptOrders.add(s.key());
             orderPhone.put(s.key(), b.phone());
             phones.merge(b.phone(), 1L, Long::sum);
             if (b.dateDefaulted()) flagged.merge("visit_date_defaulted_to_order_date", 1L, (x, y) -> (Long) x + (Long) y);
             addMoney(money, b);
-            Cur c = curOrders.get(s.key());
-            if (c != null && !c.tombstoned() && c.checksum().equals(s.checksum())) os.unchanged++;
+            if (same) os.unchanged++;
             else {
                 if (c == null) os.created++;
                 else os.changed++;
@@ -107,15 +123,20 @@ final class Planner {
         Stats ms = new Stats();
         List<MessageOp> messages = new ArrayList<>();
         Set<String> keptMessages = new HashSet<>();
-        long orphans = messages(staged, current, source, orderPhone, keptOrders, ms, messages, keptMessages);
+        long orphans = messages(staged, current, source, orderPhone, keptOrders, held, ms, messages, keptMessages);
         List<Tomb> tombs = new ArrayList<>();
         long orderTombs = tombs(curOrders, keptOrders, ORDERS, tombs);
         long msgTombs = tombs(current.getOrDefault(MESSAGES, Map.of()), keptMessages, MESSAGES, tombs);
         if (!unmapped.isEmpty()) blocking.add("unmapped_values");
+        // shortcut: brain status reads the main flags only until M7.4's full table; Transform.VERSION re-maps every row then.
+        if (source == Source.BRAIN && !keptOrders.isEmpty()) flagged.put("brain_status_provisional", (long) keptOrders.size());
 
         Map<String, Object> entities = new TreeMap<>();
-        if (source.table(ORDERS).filter(Source.Table::mapped).isPresent()) entities.put(ORDERS, os.json(orderTombs));
-        if (source.table(MESSAGES).filter(Source.Table::mapped).isPresent()) entities.put(MESSAGES, ms.json(msgTombs));
+        if (source.table(ORDERS).filter(Source.Table::mapped).isPresent()) entities.put(ORDERS, os.json(orderTombs, tables.getOrDefault(ORDERS, 0L)));
+        if (source.table(MESSAGES).filter(Source.Table::mapped).isPresent()) entities.put(MESSAGES, ms.json(msgTombs, tables.getOrDefault(MESSAGES, 0L)));
+        entities.forEach((name, e) -> {
+            if (!Boolean.TRUE.equals(((Map<?, ?>) e).get("balanced"))) blocking.add("unbalanced:" + name);
+        });
         Map<String, Object> report = new TreeMap<>();
         report.put("source", source.wire());
         report.put("dump_sha256", dumpSha);
@@ -155,7 +176,7 @@ final class Planner {
     }
 
     private static long messages(Map<String, List<Staged>> staged, Map<String, Map<String, Cur>> current, Source source, Map<String, String> orderPhone,
-            Set<String> keptOrders, Stats ms, List<MessageOp> out, Set<String> kept) {
+            Set<String> keptOrders, Map<String, String> held, Stats ms, List<MessageOp> out, Set<String> kept) {
         if (source != Source.CLEANUS) return 0;
         Set<String> stagedOrders = new HashSet<>();
         for (Staged o : staged.getOrDefault(ORDERS, List.of())) stagedOrders.add(o.key());
@@ -173,9 +194,15 @@ final class Planner {
                 ms.drop("order_not_imported");
                 continue;
             }
-            kept.add(s.key());
             Cur c = cur.get(s.key());
-            if (c != null && !c.tombstoned() && c.checksum().equals(s.checksum())) {
+            boolean same = c != null && !c.tombstoned() && c.checksum().equals(s.checksum());
+            if (!same && held.containsKey(order)) {
+                ms.drop("order_held");
+                if (c != null && !c.tombstoned()) kept.add(s.key());
+                continue;
+            }
+            kept.add(s.key());
+            if (same) {
                 ms.unchanged++;
                 continue;
             }
@@ -205,7 +232,9 @@ final class Planner {
         m.merge("quote", nz(b.estimate()), (x, y) -> (Long) x + (Long) y);
         m.merge("deposit", nz(b.deposit()), (x, y) -> (Long) x + (Long) y);
         m.merge("extra", nz(b.extra()), (x, y) -> (Long) x + (Long) y);
-        m.merge("paid", b.paidAmount(), (x, y) -> (Long) x + (Long) y);
+        // Cancelled bookings count apart: brain keeps a forfeited deposit as paid, CLEANUS has no paid flag on a cancel.
+        if (b.status() == -1) m.merge("cancelled", 1L, (x, y) -> (Long) x + (Long) y);
+        else m.merge("paid", b.paidAmount(), (x, y) -> (Long) x + (Long) y);
     }
 
     private static long nz(Long v) { return v == null ? 0 : v; }
@@ -260,8 +289,26 @@ final class Planner {
                 .query((rs, i) -> {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> data = (Map<String, Object>) SerdeJson.parse(rs.getString(3));
-                    return out.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new Staged(rs.getString(2), data, rs.getString(4)));
+                    return out.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new Staged(rs.getString(2), data, versioned(rs.getString(4))));
                 }).list();
+        return out;
+    }
+
+    /** The source checksum with the mapping version, so a changed mapping re-maps rows whose source data did not change. */
+    private static String versioned(String checksum) { return Codec.sha256Hex(Codec.utf8(Transform.VERSION + ":" + checksum)); }
+
+    /**
+     * Imported orders a re-diff must not overwrite, with why: the booking is gone, its customer was erased, or the app
+     * changed it after the import that last wrote it.
+     */
+    private static Map<String, String> held(JdbcClient db, Source source) {
+        Map<String, String> out = new HashMap<>();
+        Sql.on(db, """
+                SELECT r.src_key, CASE WHEN b.id IS NULL THEN 'booking_gone' WHEN u.deleted_at IS NOT NULL THEN 'customer_erased' ELSE 'changed_in_app' END
+                  FROM import_rows r JOIN import_batches ib ON ib.id = r.batch_id
+                  LEFT JOIN bookings b ON b.id::text = r.dst_id LEFT JOIN users u ON u.id = b.user_id
+                 WHERE r.source = $1 AND r.entity = $2 AND (b.id IS NULL OR u.deleted_at IS NOT NULL OR b.updated_at > ib.committed_at)""",
+                source.wire(), ORDERS).query((rs, i) -> out.put(rs.getString(1), rs.getString(2))).list();
         return out;
     }
 
