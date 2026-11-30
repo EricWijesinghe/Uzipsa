@@ -39,6 +39,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 @RestController
 public class ImportRoutes {
     private static final int SOURCE_PORT = 3306;
+    private static final String KST_SESSION = "SET time_zone = '+09:00'";
     private static final java.util.regex.Pattern HOST = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,63}");
 
     private final JdbcClient db;
@@ -54,10 +55,10 @@ public class ImportRoutes {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record StageBody(@Req String source, @Req String jobId, @Req String dumpSha256) {}
+    record StageBody(@Req String source, @Req String jobId, @Req String dumpSha256, Long cleanusCompanyId) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record DryRunBody(String serviceCode, Long cleanusCompanyId, String cleanusAesKeys) {}
+    record DryRunBody(String serviceCode, String cleanusAesKeys) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     record ApproveBody(@Req String reportHash) {}
@@ -77,15 +78,20 @@ public class ImportRoutes {
         return Http.json(200, importer.view(AuthRoutes.pathUuid(id)));
     }
 
-    /** Stages the dump the {@code import <source>} host job loaded into its MySQL container. */
+    /**
+     * Stages the dump the {@code import <source>} host job loaded into its MySQL container. The hash the developer
+     * typed must be the one the job computed from the file it loaded, so the approval names this exact dump.
+     */
     @PostMapping("/v1/admin/import/batches")
     public ResponseEntity<byte[]> stage(HttpServletRequest req) {
         Auth.Caller a = guard.owner(req);
         StageBody b = bind(req, StageBody.class);
         Source source = Source.parse(b.source()).orElseThrow(() -> ApiError.badRequest("unknown_import_source"));
         UUID job = AuthRoutes.pathUuid(b.jobId());
-        try (Connection src = connect(job, source)) {
-            UUID batch = importer.stage(source, src, job, b.dumpSha256(), a.id());
+        Object out = jobOutput(job, source);
+        if (!b.dumpSha256().equals(Json.str(out, "dump_sha256"))) throw ApiError.conflict("import_dump_sha256_mismatch");
+        try (Connection src = connect(out)) {
+            UUID batch = importer.stage(source, src, job, b.dumpSha256(), b.cleanusCompanyId(), a.id());
             return Http.json(201, importer.view(batch));
         } catch (SQLException e) {
             throw ApiError.conflict("import_source_unreachable");
@@ -96,8 +102,7 @@ public class ImportRoutes {
     public ResponseEntity<byte[]> dryRun(HttpServletRequest req, @PathVariable("id") String id) {
         Auth.Caller a = guard.owner(req);
         DryRunBody b = bind(req, DryRunBody.class);
-        return Http.json(200, importer.dryRun(AuthRoutes.pathUuid(id), new Importer.Options(b.serviceCode(), b.cleanusCompanyId()),
-                keys(b.cleanusAesKeys()), a.id()));
+        return Http.json(200, importer.dryRun(AuthRoutes.pathUuid(id), b.serviceCode(), keys(b.cleanusAesKeys()), a.id()));
     }
 
     @PostMapping("/v1/admin/import/batches/{id}/approve")
@@ -136,21 +141,24 @@ public class ImportRoutes {
         return k;
     }
 
-    /**
-     * The import container the agent started for this job: {@code out/<token>} holds {"host","database","password"}.
-     * The password is used for this connection only and never logged or stored.
-     */
-    private Connection connect(UUID job, Source source) throws SQLException {
+    /** What the agent published for this job: {@code out/<token>} holds {"host","database","password","dump_sha256"}. */
+    private Object jobOutput(UUID job, Source source) {
         String token = Sql.on(db, "SELECT progress_token FROM host_jobs WHERE id = $1 AND kind = $2 AND arg = $3", job, Kind.IMPORT.wire(), source.wire())
                 .query(String.class).optional().orElseThrow(() -> ApiError.badRequest("import_job_unknown"));
         String text = HostJobsRoutes.readOutput(cfg.hostJobsDir(), token);
         if (text == null) throw ApiError.conflict("import_source_not_ready");
-        Object out;
         try {
-            out = SerdeJson.parse(text);
+            return SerdeJson.parse(text);
         } catch (IllegalArgumentException e) {
             throw ApiError.conflict("import_source_not_ready");
         }
+    }
+
+    /**
+     * The job's import container. The password is used for this connection only and never logged or stored. The
+     * session reads in KST: mysqldump writes TIMESTAMP columns in UTC, and the import takes every source time as KST.
+     */
+    private static Connection connect(Object out) throws SQLException {
         String host = Json.str(out, "host");
         String database = Json.str(out, "database");
         String password = Json.str(out, "password");
@@ -163,7 +171,13 @@ public class ImportRoutes {
         p.setProperty("allowPublicKeyRetrieval", "true");
         p.setProperty("connectTimeout", "10000");
         Connection c = DriverManager.getConnection("jdbc:mariadb://" + host + ":" + SOURCE_PORT + "/" + database, p);
-        c.setReadOnly(true);
+        try (java.sql.Statement st = c.createStatement()) {
+            st.execute(KST_SESSION);
+            c.setReadOnly(true);
+        } catch (SQLException e) {
+            c.close();
+            throw e;
+        }
         return c;
     }
 }

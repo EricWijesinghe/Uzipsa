@@ -6,8 +6,8 @@ import java.util.regex.Pattern;
 
 /**
  * The three old company systems and what the import takes from each dump. A mapped table lands in an existing Uzipsa
- * table now (only the listed columns are copied); a pending table needs a Phase 1-3 table, so it is staged (every
- * column but credentials) and reported as pending; any other source table is counted and reported as dropped.
+ * table now; a pending table needs a Phase 1-3 table, so it is staged and reported as pending. Only the listed
+ * columns are copied (never credentials, bank accounts or file contents); any other source table is only counted.
  */
 public enum Source {
     BRAIN("brain", "IB", List.of(
@@ -15,63 +15,106 @@ public enum Source {
                     "estimate_amount", "reservation_fee", "rest_fee", "additional_fee", "reservation_fee_paid", "rest_fee_paid",
                     "settlement", "settlement_status", "counselor_notes", "other_requirements", "customer_house_size",
                     "counselor_house_size", "assigned_team_leader_id", "created_at", "deleted_at"),
-            Table.pending("users", "staff / pros(kind=crew) / team_members"),
-            Table.pending("worker_daily_assignments", "crew_days"),
-            Table.pending("order_worker", "crew_day_bookings"),
-            Table.pending("after_service_orders", "cases(kind=complaint)"),
-            Table.pending("additional_services", "services add-ons"),
-            Table.pending("order_additional_services", "booking_addons"),
-            Table.pending("settlement_requests", "closing statement (crew_days + audit)"),
-            Table.pending("transaction_history", "closing statement (crew_days + audit)"),
-            Table.pending("consultation_requests", "leads"),
-            Table.pending("consultation_request_options", "leads.options"),
-            Table.pending("call_consultations", "leads"),
-            Table.pending("tags", "tags"),
-            Table.pending("utm_sources", "inflow_sources"))),
+            Table.pending("users", "staff / pros(kind=crew) / team_members", "id", "user_id", "role", "name", "business_name", "user_status",
+                    "salary", "alias", "worker_display_order", "phone_number", "created_at", "deleted_at"),
+            Table.pending("worker_daily_assignments", "crew_days", "id", "worker_id", "assignment_date", "work_date", "assignment_status",
+                    "reason_for_reject", "daily_salary", "order_count", "is_settled", "settlement_date", "created_at", "deleted_at"),
+            Table.pending("order_worker", "crew_day_bookings", "id", "order_id", "worker_id", "daily_assignment_id"),
+            Table.pending("after_service_orders", "cases(kind=complaint)", "id", "order_id", "assigned_team_leader", "after_service_reason",
+                    "after_service_date", "clean_time", "completed", "created_at", "deleted_at"),
+            Table.pending("additional_services", "services add-ons", "id", "service_name", "service_description"),
+            Table.pending("order_additional_services", "booking_addons", "id", "order_id", "service_id"),
+            Table.pending("settlement_requests", "closing statement (crew_days + audit)", "id", "user_id", "amount", "rest_of_balance",
+                    "is_cash_settlement", "status", "reject_reason", "requested_at", "processed_at", "processed_by", "created_at"),
+            Table.pending("transaction_history", "closing statement (crew_days + audit)", "id", "user_id", "change_amount", "balance_after",
+                    "transaction_type", "description", "created_at"),
+            Table.pending("consultation_requests", "leads", "id", "space_type_id", "cleaning_type_id", "region_id", "area_size",
+                    "estimated_price", "customer_name", "customer_phone", "request_internet_package", "created_at"),
+            Table.pending("consultation_request_options", "leads.options", "id", "consultation_request_id", "additional_option_id",
+                    "estimated_price"),
+            Table.pending("call_consultations", "leads", "id", "consultation_request_id", "preferred_date", "called", "called_at", "called_by",
+                    "created_at"),
+            Table.pending("tags", "tags", "id", "name", "deleted_at"),
+            Table.pending("utm_sources", "inflow_sources", "id", "source", "deleted_at"))),
+    // Every CLEANUS table is cut to DODA's company in the SELECT: no other company's row is ever staged.
     CLEANUS("cleanus", "IC", List.of(
             Table.mapped("orders", "bookings", "id", "uuid", "order_no", "owner_company_id", "executor_company_id", "status",
                     "customer_phone", "quote_amount", "deposit_amount", "extra_amount", "area_pyeong", "staff_note", "customer_name",
                     "road_address", "detail_address", "scheduled_date", "scheduled_time", "customer_request", "canceled_at",
-                    "settled_at", "deleted_at", "created_at"),
+                    "settled_at", "deleted_at", "created_at").where(Scope.ORDER),
             Table.mapped("order_message_logs", "message_archive", "id", "order_id", "kind", "rendered_body", "created_at",
-                    "bank_code", "account_number", "holder_name"),
-            Table.pending("company_members", "staff"),
-            Table.pending("order_leader_assignments", "bookings.pro_id (crew pros)"),
-            Table.pending("user_bank_accounts", "payout_accounts"),
-            Table.pending("order_status_histories", "booking_events"),
-            Table.pending("settle_expenses", "settlements.expense_*"),
-            Table.pending("order_inspection_signs", "completion_reports"),
-            Table.pending("files", "uploads"),
-            Table.pending("message_templates", "notify_templates"),
-            Table.pending("company_tags", "tags / brands"))),
+                    "bank_code", "account_number", "holder_name").where(Scope.ORDER_ROWS),
+            Table.pending("company_members", "staff", "id", "uuid", "company_id", "user_id", "default_daily_wage", "status", "joined_at",
+                    "left_at").where(Scope.COMPANY_ROWS),
+            Table.pending("order_leader_assignments", "bookings.pro_id (crew pros)", "id", "order_id", "member_id", "assigned_by",
+                    "created_at").where(Scope.ORDER_ROWS),
+            // Account numbers and holders are not staged; Phase 3 asks for them again when payout accounts exist.
+            Table.pending("user_bank_accounts", "payout_accounts", "id", "user_id", "bank_id", "is_active").where(Scope.MEMBER_ROWS),
+            Table.pending("order_status_histories", "booking_events", "id", "order_id", "from_status", "to_status", "changed_by", "reason",
+                    "created_at").where(Scope.ORDER_ROWS),
+            Table.pending("settle_expenses", "settlements.expense_*", "id", "uuid", "company_id", "member_id", "settle_date", "amount",
+                    "content", "recorded_at").where(Scope.COMPANY_ROWS),
+            Table.pending("order_inspection_signs", "completion_reports", "id", "uuid", "order_id", "captured_by", "file_id",
+                    "signed_at").where(Scope.ORDER_ROWS),
+            Table.pending("files", "uploads", "id", "uuid", "storage_key", "original_name", "content_type", "byte_size", "purpose", "status",
+                    "created_at", "deleted_at").where(Scope.SIGN_FILES),
+            Table.pending("message_templates", "notify_templates", "id", "company_id", "kind", "body").where(Scope.COMPANY_ROWS),
+            Table.pending("company_tags", "tags / brands", "id", "uuid", "company_id", "name", "multi_select", "sort_order",
+                    "deleted_at").where(Scope.COMPANY_ROWS))),
     COUNSELOR("counselor", "IN", List.of(
-            Table.pending("calls", "calls"),
-            Table.pending("call_rings", "call_rings"),
-            Table.pending("call_memos", "call_memo_revisions"),
-            Table.pending("call_events", "call_events"),
-            Table.pending("recordings", "recordings (names only)"),
-            Table.pending("cleanus_orders", "cleanus_order_links"),
-            Table.pending("caller_keys", "inquiries.customer_key"),
-            Table.pending("inquiries", "inquiries"),
-            Table.pending("users", "staff"),
-            Table.pending("brands", "brands"),
-            Table.pending("regions", "regions"),
-            Table.pending("inflow_sources", "inflow_sources"),
-            Table.pending("virtual_numbers", "virtual_numbers"),
-            Table.pending("phones", "desk_phones"),
-            Table.pending("price_policies", "price_matrix"),
-            Table.pending("price_tiers", "price_tiers"),
-            Table.pending("price_adjustments", "price_adjustments"),
-            Table.pending("quick_tags", "tags")));
+            Table.pending("calls", "calls", "id", "caller_number", "virtual_number", "brand_id", "brand_name", "brand_source", "region_id",
+                    "region", "district", "inflow_source_id", "inflow_source_name", "status", "started_at", "connected_at", "ended_at",
+                    "in_duration_sec", "out_duration_sec", "answered_phone_id", "answered_by_user_id", "answered_via", "picked_up",
+                    "created_at"),
+            Table.pending("call_rings", "call_rings", "id", "call_id", "phone_id", "user_id", "rang_at"),
+            Table.pending("call_memos", "call_memo_revisions", "call_id", "content", "updated_by", "created_at", "updated_at"),
+            Table.pending("call_events", "call_events", "id", "source", "received_at", "caller_number", "phone_id", "call_id", "result"),
+            Table.pending("recordings", "recordings (names only)", "id", "call_id", "phone_id", "file_name", "reported_at"),
+            Table.pending("cleanus_orders", "cleanus_order_links", "id", "uuid", "phone_hash", "status", "ordered_at", "scheduled_date",
+                    "canceled_at", "deleted_at", "quote_amount", "created_by_member_id", "created_at"),
+            Table.pending("caller_keys", "inquiries.customer_key", "caller_number", "customer_key", "phone_hash", "created_at"),
+            Table.pending("inquiries", "inquiries", "id", "customer_key", "first_call_id", "first_call_at", "last_call_at", "call_count",
+                    "order_id", "booked_at", "created_at"),
+            Table.pending("users", "staff", "id", "login_id", "name", "role", "status", "created_at"),
+            Table.pending("brands", "brands", "id", "name", "is_active"),
+            Table.pending("regions", "regions", "id", "name", "sort_order", "is_active"),
+            Table.pending("inflow_sources", "inflow_sources", "id", "name", "is_active"),
+            Table.pending("virtual_numbers", "virtual_numbers", "id", "number", "brand_id", "region_id", "region", "district",
+                    "inflow_source_id", "memo", "is_active"),
+            Table.pending("phones", "desk_phones", "id", "number_070", "exten", "label", "assigned_user_id", "is_active"),
+            Table.pending("price_policies", "price_matrix", "id", "brand_id", "region_id", "region", "inflow_source_id", "price_per_pyeong"),
+            Table.pending("price_tiers", "price_tiers", "id", "price_policy_id", "max_pyeong", "multiplier", "sort_order"),
+            Table.pending("price_adjustments", "price_adjustments", "id", "kind", "code", "multiplier"),
+            Table.pending("quick_tags", "tags", "id", "name", "sort_order")));
+
+    /**
+     * CLEANUS row filters, each {@code ?} bound to DODA's company id. Fixed text, never built from input; plain SQL that
+     * MySQL and PostgreSQL both read.
+     */
+    static final class Scope {
+        private static final String ORDERS = "SELECT id FROM orders WHERE owner_company_id = ? OR executor_company_id = ?";
+        static final String ORDER = "owner_company_id = ? OR executor_company_id = ?";
+        static final String ORDER_ROWS = "order_id IN (" + ORDERS + ")";
+        static final String COMPANY_ROWS = "company_id = ?";
+        static final String MEMBER_ROWS = "user_id IN (SELECT user_id FROM company_members WHERE company_id = ?)";
+        static final String SIGN_FILES = "id IN (SELECT file_id FROM order_inspection_signs WHERE " + ORDER_ROWS + ")";
+
+        private Scope() {}
+    }
 
     /** Credential columns are never staged, whatever the table. */
     static final Pattern DENIED_COLUMN = Pattern.compile("(?i).*(password|secret|token|ci_hash|_enc|pass_hash).*");
 
-    /** One source table: mapped (target exists now, listed columns) or pending (target comes in Phase 1-3). */
-    public record Table(String name, String target, boolean mapped, List<String> columns) {
-        static Table mapped(String name, String target, String... columns) { return new Table(name, target, true, List.of(columns)); }
+    /**
+     * One source table: mapped (target exists now) or pending (target comes in Phase 1-3). Only the listed columns are
+     * staged; a mapped table must have all of them, a pending one stages those it has. {@code where}: the rows to take.
+     */
+    public record Table(String name, String target, boolean mapped, List<String> columns, String where) {
+        static Table mapped(String name, String target, String... columns) { return new Table(name, target, true, List.of(columns), null); }
 
-        static Table pending(String name, String target) { return new Table(name, target, false, List.of()); }
+        static Table pending(String name, String target, String... columns) { return new Table(name, target, false, List.of(columns), null); }
+
+        Table where(String filter) { return new Table(name, target, mapped, columns, filter); }
     }
 
     private final String wire;

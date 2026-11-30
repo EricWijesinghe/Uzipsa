@@ -24,6 +24,7 @@ import malkkeum.api.core.Config;
 import malkkeum.api.core.Db;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
+import malkkeum.api.routes.BookingRow;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ class ImportDbTest {
     private static final UUID DEV = UUID.randomUUID();
     private static final String SHA = "ab".repeat(32);
     private static final String SERVICE = "import_test";
+    private static final Long DODA = 1L;
     private static final Map<Integer, byte[]> KEYS = Transform.parseKeys("2=" + TransformTest.KEY_B64);
     private static final List<String> SIDE_EFFECTS = List.of("notification_outbox", "notifications", "alert_sends", "cases", "payments", "points_ledger",
             "settlements", "payouts");
@@ -60,7 +62,7 @@ class ImportDbTest {
     @BeforeEach
     void clean() {
         TestDb.truncate(db, t.tx(), "import_log, import_rows, booking_aliases, import_stage_brain_rows, import_stage_cleanus_rows, import_stage_counselor_rows,"
-                + " import_batches, message_archive, " + String.join(", ", SIDE_EFFECTS) + ", bookings, users");
+                + " import_batches, message_archive, user_consents, " + String.join(", ", SIDE_EFFECTS) + ", bookings, users");
         Sql.on(db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT DO NOTHING", SERVICE).update();
         assertTrue(Importer.automationGuardReady(db));
     }
@@ -103,9 +105,11 @@ class ImportDbTest {
     /** Stage, dry run, approve and commit; returns the batch id and the dry-run view. */
     private record Run(UUID id, Map<String, Object> view) {}
 
+    private static UUID stage(Source s, Connection src) { return importer.stage(s, src, null, SHA, s == Source.CLEANUS ? DODA : null, DEV); }
+
     private static Run importAll(Source s, Connection src, Map<Integer, byte[]> keys) {
-        UUID id = importer.stage(s, src, null, SHA, DEV);
-        Map<String, Object> view = importer.dryRun(id, new Importer.Options(s == Source.COUNSELOR ? null : SERVICE, s == Source.CLEANUS ? 1L : null), keys, DEV);
+        UUID id = stage(s, src);
+        Map<String, Object> view = importer.dryRun(id, s == Source.COUNSELOR ? null : SERVICE, keys, DEV);
         importer.approve(id, (String) view.get("report_hash"), DEV);
         assertEquals("committed", importer.commit(id, keys, DEV).get("state"));
         return new Run(id, view);
@@ -136,8 +140,10 @@ class ImportDbTest {
             assertEquals(3, n(v, "users", "new"));
             assertEquals(1, n(v, "duplicates", "phones_with_several_orders"));
             assertEquals(200_000, n(v, "money_by_month", "2026-09", "quote"));
-            assertEquals(350_000, n(v, "money_by_month", "2026-10", "paid"));
+            assertEquals(300_000, n(v, "money_by_month", "2026-10", "paid"), "the cancelled order's kept deposit is not in paid");
+            assertEquals(1, n(v, "money_by_month", "2026-10", "cancelled"));
             assertEquals(1, n(v, "flagged", "visit_date_defaulted_to_order_date"));
+            assertEquals(4, n(v, "flagged", "brain_status_provisional"));
             List<?> tables = (List<?>) Json.at(v, "report", "tables");
             assertTrue(tables.contains(Json.obj("table", "users", "rows", 2L, "status", "pending_target", "target", "staff / pros(kind=crew) / team_members",
                     "staged", 2L)), tables.toString());
@@ -149,8 +155,15 @@ class ImportDbTest {
             assertEquals(3, count("SELECT count(*) FROM users"));
             assertEquals(4, count("SELECT count(*) FROM booking_aliases"));
             assertEquals(300_000, count("SELECT paid_amount FROM bookings b JOIN booking_aliases a ON a.booking_id = b.id WHERE a.alias = 'B-0001' AND b.status = 3"));
-            assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows"), "staging is dropped after commit");
+            assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows WHERE src_table = 'orders'"), "mapped rows leave staging at commit");
+            assertEquals(2, count("SELECT count(*) FROM import_stage_brain_rows WHERE src_table = 'users'"), "pending-target rows stay for Phase 1-3");
+            assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows WHERE (data -> 'hashed_password') IS NOT NULL"));
             assertNoSideEffects();
+
+            UUID ib1 = Sql.on(db, "SELECT id FROM bookings WHERE number = 'IB-1'").query(UUID.class).single();
+            UUID customer = Sql.on(db, "SELECT user_id FROM bookings WHERE id = $1", ib1).query(UUID.class).single();
+            assertEquals(404, assertThrows(ApiError.class, () -> BookingRow.owned(db, customer, ib1)).status(),
+                    "an imported booking is not the customer's to open or cancel while the old office runs it");
 
             Run again = importAll(Source.BRAIN, src, Map.of());
             assertEquals(4, n(again.view(), "entities", "orders", "unchanged"));
@@ -159,10 +172,14 @@ class ImportDbTest {
             assertEquals(0, count("SELECT count(*) FROM import_log WHERE batch_id = $1", again.id()));
 
             exec(src, "UPDATE orders SET estimate_amount = 320000 WHERE id = 3");
+            exec(src, "UPDATE orders SET counselor_notes = '바뀐 메모' WHERE id = 1");
             exec(src, "DELETE FROM orders WHERE id = 5");
+            Sql.on(db, "UPDATE bookings SET status = -1, cancelled_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1", ib1).update();
             Run delta = importAll(Source.BRAIN, src, Map.of());
             assertEquals(1, n(delta.view(), "entities", "orders", "changed"));
+            assertEquals(1, n(delta.view(), "entities", "orders", "dropped", "changed_in_app"));
             assertEquals(1, n(delta.view(), "entities", "orders", "tombstoned"));
+            assertEquals(-1, count("SELECT status::bigint FROM bookings WHERE id = $1", ib1), "the app's cancel stands");
             assertEquals(320_000, count("SELECT estimate FROM bookings WHERE number = 'IB-3'"));
             assertEquals(1, count("SELECT count(*) FROM import_rows WHERE src_key = '5' AND tombstoned_at IS NOT NULL"));
             assertEquals(4, count("SELECT count(*) FROM bookings"), "a tombstone keeps the Uzipsa booking");
@@ -173,9 +190,12 @@ class ImportDbTest {
             assertEquals(250_000, count("SELECT estimate FROM bookings WHERE number = 'IB-3'"));
             assertEquals(0, count("SELECT count(*) FROM import_rows WHERE tombstoned_at IS NOT NULL"));
             importer.revert(again.id(), DEV);
+            Sql.on(db, "INSERT INTO user_consents (user_id, kind, version, granted) VALUES ($1, 'terms', 'v1', TRUE)", customer).update();
             importer.revert(first.id(), DEV);
-            assertEquals(0, count("SELECT count(*) FROM bookings") + count("SELECT count(*) FROM users") + count("SELECT count(*) FROM booking_aliases")
-                    + count("SELECT count(*) FROM import_rows"));
+            assertEquals(0, count("SELECT count(*) FROM bookings") + count("SELECT count(*) FROM booking_aliases") + count("SELECT count(*) FROM import_rows"));
+            assertEquals(1, count("SELECT count(*) FROM users WHERE id = $1", customer), "a customer who signed up since keeps the account");
+            assertEquals(1, count("SELECT count(*) FROM users"));
+            assertEquals(1, count("SELECT count(*) FROM user_consents"));
             assertNoSideEffects();
         }
     }
@@ -185,8 +205,13 @@ class ImportDbTest {
         try (Connection brain = source(Source.BRAIN); Connection src = source(Source.CLEANUS)) {
             importAll(Source.BRAIN, brain, Map.of());
 
-            UUID noKey = importer.stage(Source.CLEANUS, src, null, SHA, DEV);
-            Map<String, Object> v = importer.dryRun(noKey, new Importer.Options(SERVICE, 1L), Map.of(), DEV);
+            assertEquals("cleanus_company_id_missing", assertThrows(ApiError.class, () -> importer.stage(Source.CLEANUS, src, null, SHA, null, DEV)).code());
+            UUID noKey = stage(Source.CLEANUS, src);
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE data->>'order_id' IN ('3', '99') OR data->>'owner_company_id' = '2'"
+                    + " AND data->>'executor_company_id' = '2'"), "no other company's order or message is staged");
+            assertEquals(2, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE batch_id = $1 AND src_table = 'order_status_histories'", noKey));
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE (data -> 'intake_token') IS NOT NULL"));
+            Map<String, Object> v = importer.dryRun(noKey, SERVICE, Map.of(), DEV);
             assertEquals(3, n(v, "flagged", "phone_needs_key"));
             assertEquals(0, n(v, "entities", "orders", "new"));
             importer.approve(noKey, (String) v.get("report_hash"), DEV);
@@ -195,13 +220,14 @@ class ImportDbTest {
 
             Run run = importAll(Source.CLEANUS, src, KEYS);
             v = run.view();
+            assertEquals(4, n(v, "entities", "orders", "source_rows"), "DODA's orders only");
             assertEquals(2, n(v, "entities", "orders", "new"));
-            assertEquals(1, n(v, "entities", "orders", "dropped", "other_company"));
             assertEquals(1, n(v, "entities", "orders", "dropped", "subcontract_q3"));
             assertEquals(1, n(v, "entities", "orders", "dropped", "phone_undecryptable"));
             assertEquals(2, n(v, "entities", "order_message_logs", "new"));
             assertEquals(1, n(v, "entities", "order_message_logs", "dropped", "order_not_imported"));
-            assertEquals(1, n(v, "orphans", "order_message_logs"));
+            assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", "order_message_logs", "balanced"));
+            assertEquals(0, n(v, "orphans", "order_message_logs"));
             assertEquals(1, n(v, "users", "existing"), "the brain customer with the same phone is reused");
             assertEquals(1, n(v, "users", "new"));
             assertEquals(4, count("SELECT count(*) FROM users"));
@@ -227,9 +253,9 @@ class ImportDbTest {
     @Test
     void counselorStagesPendingTablesOnly() throws Exception {
         try (Connection src = source(Source.COUNSELOR)) {
-            UUID id = importer.stage(Source.COUNSELOR, src, null, SHA, DEV);
+            UUID id = stage(Source.COUNSELOR, src);
             assertEquals(3, count("SELECT count(*) FROM import_stage_counselor_rows WHERE batch_id = $1", id));
-            Map<String, Object> v = importer.dryRun(id, new Importer.Options(null, null), Map.of(), DEV);
+            Map<String, Object> v = importer.dryRun(id, null, Map.of(), DEV);
             assertTrue(((List<?>) Json.at(v, "report", "blocking")).isEmpty());
             assertTrue(((Map<?, ?>) Json.at(v, "report", "entities")).isEmpty());
             List<?> tables = (List<?>) Json.at(v, "report", "tables");
@@ -238,7 +264,7 @@ class ImportDbTest {
             assertTrue(tables.stream().anyMatch(x -> "dropped".equals(Json.at(x, "status")) && "conversion_state".equals(Json.at(x, "table"))));
             importer.approve(id, (String) v.get("report_hash"), DEV);
             importer.commit(id, Map.of(), DEV);
-            assertEquals(0, count("SELECT count(*) FROM import_stage_counselor_rows"));
+            assertEquals(3, count("SELECT count(*) FROM import_stage_counselor_rows WHERE batch_id = $1", id), "pending-target rows stay staged");
             Run again = importAll(Source.COUNSELOR, src, Map.of());
             assertEquals(v.get("report_hash"), again.view().get("report_hash"), "the same dump gives the same report");
             assertEquals("reverted", importer.revert(again.id(), DEV).get("state"));
@@ -250,18 +276,28 @@ class ImportDbTest {
     @Test
     void approvalNeedsTheExactHashAndNoBlockers() throws Exception {
         try (Connection src = source(Source.BRAIN)) {
-            UUID id = importer.stage(Source.BRAIN, src, null, SHA, DEV);
-            Map<String, Object> v = importer.dryRun(id, new Importer.Options("no_such_service", null), Map.of(), DEV);
+            UUID id = stage(Source.BRAIN, src);
+            Map<String, Object> v = importer.dryRun(id, "no_such_service", Map.of(), DEV);
             assertEquals(List.of("service_code_unknown"), Json.at(v, "report", "blocking"));
             assertEquals("import_report_blocked", assertThrows(ApiError.class, () -> importer.approve(id, (String) v.get("report_hash"), DEV)).code());
-            Map<String, Object> ok = importer.dryRun(id, new Importer.Options(SERVICE, null), Map.of(), DEV);
+            Map<String, Object> ok = importer.dryRun(id, SERVICE, Map.of(), DEV);
             assertEquals("import_report_hash_mismatch", assertThrows(ApiError.class, () -> importer.approve(id, "00".repeat(32), DEV)).code());
             assertEquals("import_not_approved", assertThrows(ApiError.class, () -> importer.commit(id, Map.of(), DEV)).code());
             importer.approve(id, (String) ok.get("report_hash"), DEV);
-            UUID next = importer.stage(Source.BRAIN, src, null, SHA, DEV);
+            UUID next = stage(Source.BRAIN, src);
             assertEquals("superseded", importer.view(id).get("state"), "a newer dump of the same source closes the open batch");
             assertEquals("import_not_approved", assertThrows(ApiError.class, () -> importer.commit(id, Map.of(), DEV)).code());
             assertEquals("staged", importer.view(next).get("state"));
+        }
+    }
+
+    @Test
+    void aDumpWithoutTheMappedTablesCannotBeApproved() throws Exception {
+        try (Connection wrong = source(Source.COUNSELOR)) {
+            UUID id = stage(Source.BRAIN, wrong);
+            Map<String, Object> v = importer.dryRun(id, SERVICE, Map.of(), DEV);
+            assertEquals(List.of("mapped_table_missing:orders"), Json.at(v, "report", "blocking"));
+            assertEquals("import_report_blocked", assertThrows(ApiError.class, () -> importer.approve(id, (String) v.get("report_hash"), DEV)).code());
         }
     }
 }

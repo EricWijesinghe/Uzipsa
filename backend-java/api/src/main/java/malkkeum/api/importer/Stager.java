@@ -4,10 +4,10 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -23,8 +23,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Reads a source database over JDBC (the throwaway MySQL container loaded from the dump; any JDBC database in tests)
- * and copies the mapped and pending tables into the source's staging table, one JSON object per row with its
- * checksum. Every source table is counted, so the report can list each one as mapped, pending or dropped.
+ * and copies the listed columns of the mapped and pending tables into the source's staging table, one JSON object per
+ * row with its checksum. Every source table is counted, so the report can list each one as mapped, pending or dropped.
  */
 public final class Stager {
     private static final int CHUNK = 1000;
@@ -38,20 +38,32 @@ public final class Stager {
         Drift(String detail) { super(detail, null, false, false); }
     }
 
-    /** Stages every known table of {@code src}; returns the row count of every table in the source schema. */
-    public static Map<String, Long> stage(Connection src, JdbcClient db, UUID batch, Source source) throws SQLException, Drift {
+    /**
+     * Stages every known table of {@code src}; returns the row count of every table in the source schema. A scoped
+     * table (CLEANUS) is counted and copied with its filter, {@code company} bound to each {@code ?}.
+     */
+    public static Map<String, Long> stage(Connection src, JdbcClient db, UUID batch, Source source, Long company) throws SQLException, Drift {
         DatabaseMetaData md = src.getMetaData();
         String q = md.getIdentifierQuoteString().trim();
         Map<String, Long> counts = new TreeMap<>();
         for (String table : tables(src)) {
             String name = table.toLowerCase(Locale.ROOT);
-            counts.put(name, count(src, q + table + q));
             Source.Table spec = source.table(name).orElse(null);
+            String where = spec == null || spec.where() == null ? "" : " WHERE (" + spec.where() + ")";
+            counts.put(name, count(src, q + table + q + where, company));
             if (spec == null) continue;
             List<String> cols = columns(src, table, spec);
-            copy(src, db, batch, source, name, q + table + q, cols, keyColumns(src, table, cols), q);
+            copy(src, db, batch, source, name, q + table + q + where, company, cols, keyColumns(src, table, cols), q);
         }
         return counts;
+    }
+
+    /** Binds {@code company} to every {@code ?} of a scope filter. */
+    private static PreparedStatement prepare(Connection src, String sql, Long company) throws SQLException {
+        PreparedStatement st = src.prepareStatement(sql);
+        long marks = sql.chars().filter(c -> c == '?').count();
+        for (int i = 1; i <= marks; i++) st.setLong(i, company);
+        return st;
     }
 
     private static List<String> tables(Connection src) throws SQLException {
@@ -62,14 +74,14 @@ public final class Stager {
         return out;
     }
 
-    private static long count(Connection src, String quoted) throws SQLException {
-        try (Statement st = src.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + quoted)) {
+    private static long count(Connection src, String from, Long company) throws SQLException {
+        try (PreparedStatement st = prepare(src, "SELECT COUNT(*) FROM " + from, company); ResultSet rs = st.executeQuery()) {
             rs.next();
             return rs.getLong(1);
         }
     }
 
-    /** The columns to copy: the mapped list (all must exist), or every column but credentials for a pending table. */
+    /** The listed columns: a mapped table must have all of them, a pending one gives those it has (never a credential). */
     private static List<String> columns(Connection src, String table, Source.Table spec) throws SQLException, Drift {
         Map<String, String> have = new LinkedHashMap<>();
         try (ResultSet rs = src.getMetaData().getColumns(src.getCatalog(), src.getSchema(), table, "%")) {
@@ -78,12 +90,11 @@ public final class Stager {
                 have.put(c.toLowerCase(Locale.ROOT), c);
             }
         }
-        if (!spec.mapped()) return have.values().stream().filter(c -> !Source.DENIED_COLUMN.matcher(c).matches()).toList();
         List<String> out = new ArrayList<>();
         for (String c : spec.columns()) {
             String real = have.get(c);
-            if (real == null) throw new Drift(spec.name() + "." + c);
-            out.add(real);
+            if (real == null && spec.mapped()) throw new Drift(spec.name() + "." + c);
+            if (real != null && !Source.DENIED_COLUMN.matcher(real).matches()) out.add(real);
         }
         return out;
     }
@@ -99,16 +110,16 @@ public final class Stager {
         return cols.containsAll(keys) ? keys : List.of();
     }
 
-    private static void copy(Connection src, JdbcClient db, UUID batch, Source source, String name, String quoted, List<String> cols,
+    private static void copy(Connection src, JdbcClient db, UUID batch, Source source, String name, String from, Long company, List<String> cols,
             List<String> keys, String q) throws SQLException {
         if (cols.isEmpty()) return;
         StringBuilder sql = new StringBuilder("SELECT ");
         for (int i = 0; i < cols.size(); i++) sql.append(i == 0 ? "" : ", ").append(q).append(cols.get(i)).append(q);
-        sql.append(" FROM ").append(quoted);
+        sql.append(" FROM ").append(from);
         List<Map<String, Object>> chunk = new ArrayList<>();
-        try (Statement st = src.createStatement()) {
+        try (PreparedStatement st = prepare(src, sql.toString(), company)) {
             st.setFetchSize(CHUNK);
-            try (ResultSet rs = st.executeQuery(sql.toString())) {
+            try (ResultSet rs = st.executeQuery()) {
                 ResultSetMetaData m = rs.getMetaData();
                 while (rs.next()) {
                     Map<String, Object> data = new TreeMap<>();
