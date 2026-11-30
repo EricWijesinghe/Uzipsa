@@ -90,9 +90,12 @@ export const resendPaymentRequest = (api: Api, bookingId: string) =>
 /** 완료 처리 (paid, no partner). */
 export const completeBooking = (api: Api, bookingId: string) =>
   call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/status`, { body: { status: 3 } });
-/** 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). */
+/**
+ * 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). Under the
+ * developer guard a consultant's cancel refunds nothing itself: the answer carries `refund_request_id` for an admin.
+ */
 export const adminCancelBooking = (api: Api, bookingId: string, refundAmount: number | null) =>
-  call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/cancel`, {
+  call<Json>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/cancel`, {
     body: { refund_amount: refundAmount },
     idempotent: true,
   });
@@ -182,6 +185,25 @@ export const putPaymentMethods = (api: Api, body: Json) => call(api, 'PUT', '/v1
 /** Owner gate: store review account. */
 export const putReviewAccount = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/setup/review', { body });
 export const deleteReviewAccount = (api: Api) => call(api, 'DELETE', '/v1/admin/setup/review');
+
+// ---- 개발자 보호 (feature.developer_guard), 환불 요청 ----
+export interface AdminFeatures {
+  features?: Record<string, boolean>;
+  viewer_is_developer?: boolean;
+}
+/** Every staff member may read the switches; the console hides what the viewer cannot change. */
+export const adminFeatures = (api: Api) => call<AdminFeatures>(api, 'GET', '/v1/admin/features');
+/** Developer gate (owner + step-up). */
+export const setFeature = (api: Api, name: string, on: boolean) =>
+  call<AdminFeatures>(api, 'PUT', `/v1/admin/features/${id(name)}`, { body: { on } });
+/** `{items: [{id, booking_id, amount (null = all), state, requested_by_name, refunded, created_at}]}`, pending first. */
+export const refundRequests = (api: Api, bookingId: string) =>
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/refund-requests', { query: { booking_id: bookingId } });
+/** Step-up: refunds through the gateway, once. */
+export const approveRefundRequest = (api: Api, requestId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/approve`);
+export const rejectRefundRequest = (api: Api, requestId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/reject`);
 
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
 export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';

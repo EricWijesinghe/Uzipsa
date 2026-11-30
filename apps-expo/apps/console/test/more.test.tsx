@@ -151,6 +151,57 @@ describe('직원', () => {
   });
 });
 
+describe('개발자 보호', () => {
+  const locked = { features: { developer_guard: true }, viewer_is_developer: false };
+
+  it('shows admin rows without codes or switches to an admin who is not the developer', async () => {
+    await mount(<StaffScreen />, {
+      'GET /v1/admin/features': locked,
+      'GET /v1/admin/staff': [
+        { id: 'a2', name: '다른관리자', email: 'x@u.kr', role: 'admin', active: true, has_phone: true },
+        { id: 's1', name: '김상담', email: 'a@u.kr', role: 'consultant', active: true, has_phone: true },
+      ],
+    });
+    expect(await screen.findByText('다른관리자')).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: t('cDeactivate') })).toHaveLength(1));
+    expect(screen.getAllByRole('button', { name: t('cStaffReset') })).toHaveLength(1);
+  });
+
+  it('keeps integration keys read-only for an admin who is not the developer', async () => {
+    await mount(<SettingsScreen />, {
+      'GET /v1/admin/features': locked,
+      'GET /v1/admin/setup': {
+        business: {},
+        integrations: [
+          {
+            code: 'juso',
+            configured: true,
+            source: 'console',
+            fields: [{ name: 'confm_key', kind: 'secret', set: true }],
+          },
+        ],
+      },
+      'GET /v1/admin/payment-methods': [],
+    });
+    expect(await screen.findByText(t('cDevOnly'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('cSetupTest') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('cSetupClear') })).toBeNull();
+  });
+
+  it('lets the developer turn the guard off', async () => {
+    const { calls } = await mount(<OpsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: { developer_guard: true }, viewer_is_developer: true },
+      'PUT /v1/admin/features/developer_guard': needsStepUp({ features: { developer_guard: false } }),
+      'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
+    });
+    await fireEvent(await screen.findByLabelText(t('devGuardSwitch')), 'valueChange', false);
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/features/developer_guard')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/features/developer_guard')[1]?.body).toEqual({ on: false });
+  });
+});
+
 describe('내 계정', () => {
   const routes = (account: Record<string, unknown>) => ({
     ...STEP_UP,
