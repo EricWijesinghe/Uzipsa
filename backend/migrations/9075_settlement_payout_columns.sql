@@ -16,6 +16,11 @@ ALTER TABLE settlements ADD CONSTRAINT settlements_office_money_check CHECK (exp
 ALTER TABLE settlements ADD CONSTRAINT settlements_leader_cash_check CHECK (settle_kind <> 'leader_collected' OR state <> 'pending') NOT VALID;
 -- Only cash the leader kept can leave the office owed money (net below zero).
 ALTER TABLE settlements ADD CONSTRAINT settlements_net_check CHECK (net >= 0 OR settle_kind = 'leader_collected') NOT VALID;
+-- 0084 pinned net to gross - fee + tip; a leader_collected row instead carries what the leader owes, so only it is exempt.
+ALTER TABLE settlements DROP CONSTRAINT settlements_money_consistent;
+ALTER TABLE settlements ADD CONSTRAINT settlements_money_consistent
+    CHECK (gross >= 0 AND fee >= 0 AND (net = gross - fee + tip OR settle_kind = 'leader_collected')) NOT VALID;
+ALTER TABLE settlements VALIDATE CONSTRAINT settlements_money_consistent;
 ALTER TABLE settlements DROP CONSTRAINT settlements_state_check;
 ALTER TABLE settlements ADD CONSTRAINT settlements_state_check
     CHECK (state IN ('waiting_balance', 'pending', 'paid', 'held', 'offset')) NOT VALID;

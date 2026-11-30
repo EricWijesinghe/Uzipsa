@@ -109,13 +109,15 @@ class OfficeSchemaDbTest {
         Sql.on(db, "INSERT INTO payout_accounts (pro_id, bank, account_enc, account_last4, holder, verified_at) VALUES ($1, 'b', 'enc', '6789', 'h', now())", pro).update();
         String insert = "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, state, settle_kind, payout_date) VALUES ($1, $2, 100, 10, $3, $4, $5, CURRENT_DATE)";
         Sql.on(db, insert, pro, booking(), 90L, "pending", "toss").update();
-        Sql.on(db, insert, pro, booking(), 80L, "pending", "office_collected").update();
+        Sql.on(db, insert, pro, booking(), 90L, "pending", "office_collected").update();
         Sql.on(db, insert, pro, booking(), -30L, "offset", "leader_collected").update();
         assertEquals(1, Sql.on(db, PayoutRoutes.CREATE_SQL, java.time.LocalDate.now(), "manual").query(UUID.class).list().size());
-        assertEquals(170L, db.sql("SELECT amount FROM payouts").query(Long.class).single(), "leader-held cash is never paid out");
+        assertEquals(180L, db.sql("SELECT amount FROM payouts").query(Long.class).single(), "leader-held cash is never paid out");
         assertEquals(1L, db.sql("SELECT count(*) FROM settlements WHERE payout_id IS NULL").query(Long.class).single());
         assertThrows(RuntimeException.class, () -> Sql.on(db, insert, pro, booking(), -1L, "pending", "toss").update(),
                 "only leader-held cash may leave the office owed money");
+        assertThrows(RuntimeException.class, () -> Sql.on(db, insert, pro, booking(), 80L, "pending", "office_collected").update(),
+                "office-collected net is still gross - fee + tip");
     }
 
     @Test
