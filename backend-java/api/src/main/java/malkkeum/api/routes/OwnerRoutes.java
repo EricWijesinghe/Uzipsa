@@ -274,6 +274,8 @@ public class OwnerRoutes {
                     DELETE FROM auth_lockouts USING staff WHERE staff.id = $1
                          AND (key = 'staff:' || lower(staff.email) OR (starts_with(key, 'staff-ip:') AND substr(key, strpos(key, '|') + 1) = lower(staff.email)))""",
                     staff).update();
+            // The code proves access to the server, so it also clears a lost authenticator or passkey (M1.2).
+            StaffMfa.clearTx(db, staff);
             Owner.endSessionsTx(db, staff);
             return true;
         });

@@ -14,7 +14,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { adminFeatures, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
+import { adminFeatures, isApiError, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
 
@@ -113,6 +113,8 @@ export function useRun() {
       if (opts.done) toast(t(opts.done));
       return out;
     } catch (e) {
+      // A closed browser prompt (passkeys) is the user's choice, not a failure.
+      if (isApiError(e, 'cancelled')) return undefined;
       const message = opts.failure?.(e) ?? error(e);
       if (message) toast(message);
       return undefined;

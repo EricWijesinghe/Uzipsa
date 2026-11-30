@@ -5,7 +5,16 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { inviteStaff, resetStaffPassword, setStaffActive, staffList, useApi, type Json } from '@uzipsa/api';
+import {
+  adminFeatures,
+  inviteStaff,
+  resetStaffMfa,
+  resetStaffPassword,
+  setStaffActive,
+  staffList,
+  useApi,
+  type Json,
+} from '@uzipsa/api';
 import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import {
@@ -97,8 +106,15 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const api = useApi();
   const { run, busy } = useRun();
   const [confirmOff, setConfirmOff] = useState(false);
+  const [confirmMfa, setConfirmMfa] = useState(false);
+  // Only the developer clears someone's sign-in factors (no admin self-escalation; the server checks it too).
+  const developer = useAdmin(['features'], adminFeatures).data?.viewer_is_developer === true;
   const active = m.active === true;
   const wide = useWide();
+  const resetMfa = async () => {
+    const ok = await run(() => resetStaffMfa(api, str(m.id)), { done: 'cDone' });
+    if (ok !== undefined) setConfirmMfa(false);
+  };
   const toggle = async (on: boolean) => {
     const ok = await run(() => setStaffActive(api, str(m.id), on), { done: 'cDone' });
     if (ok !== undefined) setConfirmOff(false);
@@ -117,6 +133,9 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const actions = !open ? null : (
     <View style={s.actions}>
       {active ? <TextButton label={t('cStaffReset')} onPress={onReset} /> : null}
+      {active && developer && m.invited !== true ? (
+        <TextButton label={t('mfReset')} onPress={() => setConfirmMfa(true)} disabled={busy} />
+      ) : null}
       {m.invited === true ? (
         <TextButton label={t('cStaffInviteResend')} onPress={onReset} />
       ) : m.is_owner !== true ? (
@@ -152,6 +171,17 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         busy={busy}
         onCancel={() => setConfirmOff(false)}
         onConfirm={() => void toggle(false)}
+      />
+      <ConfirmDialog
+        visible={confirmMfa}
+        title={t('mfReset')}
+        body={t('mfResetBody')}
+        confirmLabel={t('mfReset')}
+        danger
+        cancelLabel={t('cancel')}
+        busy={busy}
+        onCancel={() => setConfirmMfa(false)}
+        onConfirm={() => void resetMfa()}
       />
     </Card>
   );

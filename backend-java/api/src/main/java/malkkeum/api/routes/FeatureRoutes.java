@@ -53,6 +53,9 @@ public class FeatureRoutes {
         Auth.Caller a = guard.developer(req);
         if (!Features.NAMES.contains(name)) throw ApiError.notFound();
         Toggle t = StaffRoutes.strict(req, Toggle.class);
+        // The developer keeps an authenticator app before the rule goes on: it answers on every host, a passkey only on its own
+        // (plan 7.5: passkey + TOTP recovery).
+        if (name.equals(Features.STAFF_MFA) && t.on() && !StaffMfa.factors(db, a.id()).totp()) throw ApiError.conflict("mfa_not_enrolled");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));

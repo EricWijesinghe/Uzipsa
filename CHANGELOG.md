@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Added
+- Two-step sign-in for the console (로그인 보안 under 내 계정), off until someone turns it on: any staff member can connect an authenticator app; the developer and admins can also add a passkey on their browser. The first one comes with 10 one-time recovery codes. Once on, sign-in asks for the app code, a passkey or a recovery code after the password, and sensitive actions confirm with the code or passkey instead of the password. A developer setting (관리자 2단계 인증 필수, off by default) makes it mandatory for the developer and every admin; an admin without it connects the app at the next sign-in. Only the developer can reset someone's two-step sign-in. Signing in with a recovery code opens 로그인 보안 straight away so a lost authenticator can be replaced; the developer needs the authenticator app before turning the setting on, because a passkey only works on the address it was made on.
+
+### Changed
+- The web console keeps its sign-in in a secure cookie the page cannot read instead of browser storage; the phone apps are unchanged. Consoles signed in before the update move over on their next token refresh.
+
 ## [3.1.0] - 2026-12-01
 
 3.1.0 prepares the move of DODA's old company systems into Uzipsa and puts the critical settings in the developer's hands. The developer guard and the admin web address protection stay off until they are switched on; the refund queue and the personal-data reveal audit work right after the update.

@@ -23,6 +23,10 @@ public final class Auth {
      */
     public static final String STEPUP_AUD = "malkkeum-stepup";
     public static final long STEPUP_TTL_MIN = 5;
+    /** Audience of the token a password sign-in answers while a second factor (or its set-up) is still due. */
+    public static final String MFA_AUD = "malkkeum-mfa";
+    /** Audience of the step-up a recovery-code sign-in answers: own sign-in factor changes only (StepUp.requireOwnStepup). */
+    public static final String STEPUP_RECOVERY_AUD = "malkkeum-stepup-mfa";
     /** Tolerated clock drift between the signer and the verifier. */
     static final long CLOCK_SKEW_SECS = 30;
     private static final int KID_CHARS = 16;
@@ -100,9 +104,26 @@ public final class Auth {
 
     static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now) { return issueStepupAt(secret, staff, epoch, now, malkkeum.api.core.RequestId.uuidV7()); }
 
-    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now, UUID jti) {
+    static String issueStepupAt(byte[] secret, UUID staff, int epoch, long now, UUID jti) { return issueShort(secret, staff, epoch, now, jti, STEPUP_AUD); }
+
+    /** Sign-in token for the second step (5 minutes, single use: its id is burned when the sign-in finishes). */
+    public static String issueMfa(byte[] secret, UUID staff, int epoch) {
+        return issueShort(secret, staff, epoch, Instant.now().getEpochSecond(), malkkeum.api.core.RequestId.uuidV7(), MFA_AUD);
+    }
+
+    /** Step-up for a recovery-code sign-in, so a lost authenticator can be replaced at once (5 minutes, own factors only). */
+    public static String issueRecoveryStepup(byte[] secret, UUID staff, int epoch) {
+        return issueShort(secret, staff, epoch, Instant.now().getEpochSecond(), malkkeum.api.core.RequestId.uuidV7(), STEPUP_RECOVERY_AUD);
+    }
+
+    public static StepUp verifyRecoveryStepup(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), STEPUP_RECOVERY_AUD); }
+
+    /** A sign-in token's staff id, epoch and id; any failure is 401. */
+    public static StepUp verifyMfa(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), MFA_AUD); }
+
+    private static String issueShort(byte[] secret, UUID staff, int epoch, long now, UUID jti, String aud) {
         String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + STEPUP_TTL_MIN * SECS_PER_MIN) + ",\"iat\":" + now
-                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + STEPUP_AUD + "\",\"ep\":" + epoch
+                + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + aud + "\",\"ep\":" + epoch
                 + ",\"jti\":\"" + jti + "\"}";
         return Jwt.sign(secret, keyId(secret), claims);
     }
@@ -113,8 +134,10 @@ public final class Auth {
     /** Staff id and session epoch from a step-up token, checked against the same key set as access tokens. Any failure is 401. */
     public static StepUp verifyStepup(List<byte[]> keys, String token) { return verifyStepupAt(keys, token, Instant.now().getEpochSecond()); }
 
-    static StepUp verifyStepupAt(List<byte[]> keys, String token, long now) {
-        JsonNode c = Jwt.verify(keys, token, JWT_ISS, STEPUP_AUD, now, CLOCK_SKEW_SECS).orElseThrow(ApiError::unauthorized);
+    static StepUp verifyStepupAt(List<byte[]> keys, String token, long now) { return verifyShortAt(keys, token, now, STEPUP_AUD); }
+
+    private static StepUp verifyShortAt(List<byte[]> keys, String token, long now, String aud) {
+        JsonNode c = Jwt.verify(keys, token, JWT_ISS, aud, now, CLOCK_SKEW_SECS).orElseThrow(ApiError::unauthorized);
         // serde's StepUpClaims: every field required and typed; ep is an i32 with no default.
         if (!i64(c.get("exp")) || !i64(c.get("iat"))) throw ApiError.unauthorized();
         JsonNode ep = c.get("ep");
