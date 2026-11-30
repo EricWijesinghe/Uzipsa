@@ -2,6 +2,7 @@ package malkkeum.api.realtime;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -14,6 +15,7 @@ import malkkeum.api.integrations.Providers;
 import malkkeum.api.integrations.Push;
 import malkkeum.api.integrations.Sms;
 import malkkeum.api.integrations.SmsOutbox;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.marketing.Marketing;
 import malkkeum.api.routes.Brand;
 import malkkeum.api.routes.Consents;
@@ -51,6 +53,8 @@ public class Notify {
         final Object data;
         /** The inbox row is written and the live event is out. */
         boolean stored;
+        /** A customer notice about a booking automation may not touch: nothing is queued, stored or sent. */
+        boolean held;
 
         Queued(Long id, Recipient to, String kind, String title, String body, Object data, boolean stored) {
             this.id = id;
@@ -92,8 +96,27 @@ public class Notify {
      */
     public Queued enqueue(Recipient to, String kind, String title, String body, Object data) {
         Queued q = new Queued(null, to, kind, title, body, data, false);
-        q.id = insertOutbox(q);
+        q.held = held(to, data);
+        if (!q.held) q.id = insertOutbox(q);
         return q;
+    }
+
+    /** A customer notice whose booking_id names a booking {@link Automation#allowed} refuses (imported, not cut over). */
+    boolean held(Recipient to, Object data) {
+        if (to.kind() != Recipient.Kind.USER || !(data instanceof Map<?, ?> m) || !(m.get("booking_id") instanceof String id)) return false;
+        UUID booking;
+        try {
+            booking = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        try {
+            return !Automation.allowed(db, booking);
+        } catch (RuntimeException e) {
+            // Fail closed: a notice that cannot be checked could reach the customer of an imported booking.
+            LOG.warn("customer notice held: the booking check failed error={}", e.toString());
+            return true;
+        }
     }
 
     /** A live event only (Hub::send), as the booking routes send staff and partner refreshes. */
@@ -105,6 +128,7 @@ public class Notify {
     /** {@link #notify} with the clock passed in, so quiet hours can be tested at a fixed instant. */
     public void notifyAt(Recipient to, String kind, String title, String body, Object data, Instant now) {
         Queued q = new Queued(null, to, kind, title, body, data, false);
+        if (held(to, data)) return;
         try {
             q.id = insertOutbox(q);
         } catch (RuntimeException e) {
@@ -115,7 +139,7 @@ public class Notify {
 
     /** Inbox row and live event now, the push on a background thread, so a slow push service never holds the request. */
     public void deliver(Queued q, Instant now) {
-        if (!store(q, now)) return;
+        if (q.held || !store(q, now)) return;
         // No free slot (bulk send): the row waits for the job, which pushes in bounded batches.
         if (!PUSH_SLOTS.tryAcquire()) {
             if (q.id == null) LOG.warn("push skipped: not queued and no push slot free kind={}", q.kind);
