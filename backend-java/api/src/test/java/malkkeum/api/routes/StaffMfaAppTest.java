@@ -19,6 +19,7 @@ import malkkeum.api.routes.MoneyApp.Res;
 import malkkeum.api.routes.MoneyApp.Staff;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Features;
+import malkkeum.api.security.Owner;
 import malkkeum.api.security.Passwords;
 import malkkeum.api.security.Totp;
 import malkkeum.api.security.WebAuthn;
@@ -269,6 +270,93 @@ class StaffMfaAppTest {
         String pk = (String) added.at("id");
         assertEquals(200, app.call("DELETE", "/v1/admin/me/mfa/passkeys/" + pk, a.staff().token(), null, "x-step-up", a.staff().stepup()).status());
         assertFalse(StaffMfa.factors(app.db, a.staff().id()).any());
+    }
+
+    @Test
+    void aRecoverySignInCanReplaceTheLostAuthenticatorButNothingElse() throws Exception {
+        Account dev = account("admin");
+        Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", dev.staff().id()).update();
+        Map.Entry<String, List<?>> t = enrolTotp(dev);
+        Features.set(app.db, Features.STAFF_MFA, true);
+
+        Res in = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", login(dev).at("mfa_token"), "recovery_code", t.getValue().get(0)));
+        assertEquals(200, in.status(), in.toString());
+        assertEquals(true, in.at("recovered"));
+        String token = (String) in.at("access_token");
+        String recovery = (String) in.at("stepup_token");
+        assertNotNull(recovery);
+        assertEquals("stepup_required", app.call("PUT", "/v1/admin/features/staff_mfa", token, Json.obj("on", false), "x-step-up", recovery).code(),
+                "developer actions still need a factor step-up");
+        assertEquals(401, post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", recovery, "code", "000000")).status(), "nor a sign-in token");
+
+        assertEquals(200, app.call("DELETE", "/v1/admin/me/mfa/totp", token, null, "x-step-up", recovery).status(), "the lost last factor can go");
+        assertEquals(0, app.count("SELECT count(*) FROM staff_mfa_recovery_codes WHERE staff_id = $1", dev.staff().id()), "its recovery codes go with it");
+        Res setup = post("/v1/admin/me/mfa/totp/setup", token, null, "x-step-up", recovery);
+        assertEquals(200, setup.status(), setup.toString());
+        Res on = post("/v1/admin/me/mfa/totp/enable", token, Json.obj("code", code((String) setup.at("secret"), step())));
+        assertEquals(StaffMfa.RECOVERY_CODES, ((List<?>) on.at("recovery_codes")).size());
+
+        Res plain = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", login(dev).at("mfa_token"), "code", code((String) setup.at("secret"), step() + 1)));
+        assertEquals(200, plain.status(), plain.toString());
+        assertNull(plain.at("stepup_token"), "only a recovery code brings one");
+    }
+
+    @Test
+    void leftoverRecoveryCodesNeverStandInForAFactor() throws Exception {
+        Account a = account("admin");
+        enrolTotp(a);
+        assertEquals(200, app.call("DELETE", "/v1/admin/me/mfa/totp", a.staff().token(), null, "x-step-up", a.staff().stepup()).status());
+        assertEquals(0, app.count("SELECT count(*) FROM staff_mfa_recovery_codes WHERE staff_id = $1", a.staff().id()));
+
+        String code = Owner.newCode();
+        Sql.on(app.db, "INSERT INTO staff_mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)", a.staff().id(), Owner.codeHash(code)).update();
+        Features.set(app.db, Features.STAFF_MFA, true);
+        Res r = login(a);
+        assertEquals(true, r.at("enrol"), r.toString());
+        assertEquals("mfa_enrol_required", post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", r.at("mfa_token"), "recovery_code", code)).code());
+        assertEquals(1, app.count("SELECT count(*) FROM staff_mfa_recovery_codes WHERE staff_id = $1 AND used_at IS NULL", a.staff().id()));
+    }
+
+    @Test
+    void aPasskeyFromAnotherHostIsNotAFactorHere() throws Exception {
+        Account a = account("admin");
+        Sql.on(app.db, """
+                INSERT INTO staff_passkeys (staff_id, rp_id, credential_id, public_key, algorithm, sign_count, transports, name)
+                VALUES ($1, 'old.example', 'cred-old', 'pk', -7, 0, '{}', 'Old')""", a.staff().id()).update();
+        StaffMfa.newRecoveryCodes(app.db, a.staff().id());
+        Features.set(app.db, Features.STAFF_MFA, true);
+
+        Res r = login(a);
+        assertEquals(List.of("recovery"), r.at("methods"), r.toString());
+        assertEquals("passkey_none", post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", r.at("mfa_token"))).code());
+        assertEquals(List.of("recovery"), app.call("GET", "/v1/admin/me/mfa", a.staff().token(), null).at("methods"));
+
+        enrolTotp(a);
+        assertEquals("mfa_last_factor", app.call("DELETE", "/v1/admin/me/mfa/totp", a.staff().token(), null, "x-step-up", a.staff().stepup()).code(),
+                "a passkey made on another host keeps no one signed in here");
+        assertEquals(404, app.call("DELETE", "/v1/admin/me/mfa/passkeys/" + UUID.randomUUID(), a.staff().token(), null, "x-step-up", a.staff().stepup()).status(),
+                "someone else's or no passkey is 404 before the last-factor rule");
+    }
+
+    @Test
+    void theDeveloperNeedsTheAuthenticatorAppBeforeTheSwitch() throws Exception {
+        Account dev = account("admin");
+        Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", dev.staff().id()).update();
+        Sql.on(app.db, """
+                INSERT INTO staff_passkeys (staff_id, rp_id, credential_id, public_key, algorithm, sign_count, transports, name)
+                VALUES ($1, '127.0.0.1', 'cred-dev', 'pk', -7, 0, '{}', 'Key')""", dev.staff().id()).update();
+        assertEquals("mfa_not_enrolled", app.call("PUT", "/v1/admin/features/staff_mfa", dev.staff().token(), Json.obj("on", true), "x-step-up", dev.staff().stepup()).code());
+    }
+
+    @Test
+    void aFactorStepUpHonoursTheAccountLock() throws Exception {
+        Account a = account("admin");
+        Map.Entry<String, List<?>> t = enrolTotp(a);
+        Sql.on(app.db, "UPDATE staff SET locked_until = now() + interval '15 minutes' WHERE id = $1", a.staff().id()).update();
+        assertEquals(429, post("/v1/auth/staff/step-up", a.staff().token(), Json.obj("code", code(t.getKey(), step()))).status());
+        Sql.on(app.db, "UPDATE staff SET locked_until = NULL, failed_logins = 2 WHERE id = $1", a.staff().id()).update();
+        assertEquals(200, post("/v1/auth/staff/step-up", a.staff().token(), Json.obj("code", code(t.getKey(), step()))).status());
+        assertEquals(0, app.count("SELECT failed_logins::bigint FROM staff WHERE id = $1", a.staff().id()), "success clears the failures");
     }
 
     private static Map<String, Object> assertion(Authenticator key, byte[] cred, Res options, String host, String origin, long count) throws Exception {

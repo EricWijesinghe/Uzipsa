@@ -41,14 +41,21 @@ final class StaffMfa {
 
     private StaffMfa() {}
 
-    /** What a staff member holds now. */
-    record Factors(boolean totp, long passkeys, long recoveryLeft) {
+    /**
+     * What a staff member holds now. {@code passkeys} counts every host; {@code passkeysHere} only the host of the request
+     * (a passkey answers only on the host it was made on).
+     */
+    record Factors(boolean totp, long passkeys, long passkeysHere, long recoveryLeft) {
+        /** The account has a factor somewhere: a sign-in needs a second step. */
         boolean any() { return totp || passkeys > 0; }
 
-        /** Ways to finish a sign-in, in the order the console offers them. */
+        /** A factor that can answer on this host. */
+        boolean usableHere() { return totp || passkeysHere > 0; }
+
+        /** Ways to finish a sign-in on this host, in the order the console offers them. */
         List<String> methods() {
             List<String> m = new ArrayList<>();
-            if (passkeys > 0) m.add("passkey");
+            if (passkeysHere > 0) m.add("passkey");
             if (totp) m.add("totp");
             if (any() && recoveryLeft > 0) m.add("recovery");
             return m;
@@ -64,13 +71,19 @@ final class StaffMfa {
     record PasskeyRegistration(String challengeId, String credentialId, String clientDataJson, String authenticatorData, String publicKey,
             Integer publicKeyAlgorithm, List<String> transports, String name) {}
 
-    static Factors factors(JdbcClient db, UUID id) {
+    /** Factors with no host in view: {@code passkeysHere} is 0, so only {@code any()} and {@code totp} mean anything. */
+    static Factors factors(JdbcClient db, UUID id) { return factors(db, id, ""); }
+
+    static Factors factors(JdbcClient db, HttpServletRequest req, Config cfg, UUID id) { return factors(db, id, origin(req, cfg).rpId()); }
+
+    static Factors factors(JdbcClient db, UUID id, String rpId) {
         return Sql.on(db, """
                 SELECT EXISTS (SELECT 1 FROM staff_totp t WHERE t.staff_id = s.id AND t.enabled_at IS NOT NULL),
                        (SELECT count(*) FROM staff_passkeys p WHERE p.staff_id = s.id),
+                       (SELECT count(*) FROM staff_passkeys p WHERE p.staff_id = s.id AND p.rp_id = $2),
                        (SELECT count(*) FROM staff_mfa_recovery_codes r WHERE r.staff_id = s.id AND r.used_at IS NULL)
-                  FROM staff s WHERE s.id = $1""", id)
-                .query((rs, n) -> new Factors(rs.getBoolean(1), rs.getLong(2), rs.getLong(3))).optional().orElse(new Factors(false, 0, 0));
+                  FROM staff s WHERE s.id = $1""", id, rpId)
+                .query((rs, n) -> new Factors(rs.getBoolean(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).optional().orElse(new Factors(false, 0, 0, 0));
     }
 
     /** Whether a factor is mandatory for this stored staff role now: admins (the developer is one) once the switch is on. */
@@ -80,9 +93,20 @@ final class StaffMfa {
         return Sql.on(db, "SELECT role FROM staff WHERE id = $1 AND active", id).query(String.class).optional().orElseThrow(ApiError::unauthorized);
     }
 
-    /** 409 mfa_last_factor when {@code left} would leave someone who must have a factor with none. */
-    static void keepsAFactor(JdbcClient db, UUID id, Factors left) {
-        if (!left.any() && required(db, role(db, id))) throw ApiError.conflict("mfa_last_factor");
+    /**
+     * After a factor was removed (inside the caller's transaction): 409 mfa_last_factor, rolling it back, when someone who
+     * must have a factor has none left that answers on this host. Unused recovery codes go with the last factor, so they
+     * never stand in for one.
+     */
+    static void afterRemoval(JdbcClient db, HttpServletRequest req, Config cfg, UUID id, boolean recovering) {
+        Factors left = factors(db, req, cfg, id);
+        if (!recovering && !left.usableHere() && required(db, role(db, id))) throw ApiError.conflict("mfa_last_factor");
+        if (!left.any()) Sql.on(db, "DELETE FROM staff_mfa_recovery_codes WHERE staff_id = $1", id).update();
+    }
+
+    /** Locks the staff row for a factor change, so two parallel removals cannot both pass the last-factor check. */
+    static void lockTx(JdbcClient db, UUID id) {
+        Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 AND active FOR UPDATE", id).query(Integer.class).optional().orElseThrow(ApiError::unauthorized);
     }
 
     /** The passkey relying party: the host the console was loaded from (Caddy keeps Host), http allowed only on a dev server. */
