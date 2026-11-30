@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.MoneyDb;
+import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Providers;
 import malkkeum.api.jobs.SubscriptionEngine.PassReport;
@@ -172,6 +174,20 @@ class SubscriptionDbTest {
         List<Object> b = Sql.on(m.db, "SELECT pro_id, status, assignee_id IS NOT NULL FROM bookings WHERE subscription_id = $1", id)
                 .query((rs, n) -> List.<Object>of(rs.getObject(1, UUID.class), (int) rs.getShort(2), rs.getBoolean(3))).single();
         assertEquals(List.of(pro, 2, true), b);
+    }
+
+    /** Crew and pool rows are never a customer's preferred partner, and a partner turned crew stops taking the visits. */
+    @Test
+    void crewRowsAreNeitherPreferredNorAssigned() {
+        var c = m.customer("010-7000-0006");
+        UUID crew = m.verifiedPro("010-7000-0902");
+        Sql.on(m.db, "UPDATE pros SET kind = 'crew' WHERE id = $1", crew).update();
+        assertEquals("pro_not_found", assertThrows(ApiError.class, () -> subscribe(c, tomorrowWd(), 1, 9, crew)).code());
+        UUID pro = m.verifiedPro("010-7000-0903");
+        UUID id = subId(subscribe(c, tomorrowWd(), 1, 9, pro));
+        Sql.on(m.db, "UPDATE pros SET kind = 'crew' WHERE id = $1", pro).update();
+        assertEquals(1, pass().booked());
+        assertNull(Sql.on(m.db, "SELECT pro_id FROM bookings WHERE subscription_id = $1", id).query((rs, n) -> rs.getObject(1, UUID.class)).single());
     }
 
     @Test

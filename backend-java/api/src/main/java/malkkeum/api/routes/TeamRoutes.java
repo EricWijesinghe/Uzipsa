@@ -42,6 +42,8 @@ public class TeamRoutes {
     static final int OPEN_HOUR_KST = 18;
     /** ... and close this long after the job is done. */
     static final Duration CLOSE_AFTER_DONE = Duration.ofHours(2);
+    /** A job nobody marked done still closes at the end of the day after the visit, so the details never stay open. */
+    static final int CLOSE_DAYS_UNDONE = 2;
     private static final ZoneOffset KST = ZoneOffset.ofHours(9);
     private static final List<String> ALWAYS = List.of("id", "number", "service_code", "unit_index", "unit_counts", "district_code", "visit_date",
             "start_hour", "minutes", "status", "balance_paid", "checked_in_at", "checked_out_at", "completed_at");
@@ -56,24 +58,23 @@ public class TeamRoutes {
         this.guard = guard;
     }
 
-    /** Whether a leader sees the customer's details now: not cancelled, from D-1 18:00 KST until done + 2 h. */
+    /** Whether a leader sees the customer's details now: not cancelled, from D-1 18:00 KST until done + 2 h (or D+1 ends). */
     static boolean customerOpen(LocalDate visit, short status, Instant completedAt, Instant now) {
         if (status < 0) return false;
         if (now.isBefore(visit.minusDays(1).atTime(OPEN_HOUR_KST, 0).toInstant(KST))) return false;
         if (completedAt != null) return now.isBefore(completedAt.plus(CLOSE_AFTER_DONE));
+        if (!now.isBefore(visit.plusDays(CLOSE_DAYS_UNDONE).atStartOfDay().toInstant(KST))) return false;
         return status != BookingStatus.COMPLETED.asI16(); // completed without a time: long done
     }
 
     /** The leader's view of one job: the job always, the customer only while open, the payment as status only. */
-    Map<String, Object> leaderView(BookingRow b, Instant now) {
+    Map<String, Object> leaderView(BookingRow b, String[] customer, Instant now) {
         Map<String, Object> j = b.json();
         Map<String, Object> view = Json.obj();
         for (String k : ALWAYS) view.put(k, j.get(k));
         view.put("entry_code_set", b.entryCodeSet());
         boolean open = customerOpen(b.visitDate(), b.status(), b.completedAt(), now);
         view.put("customer_open", open);
-        String[] customer = Sql.on(db, "SELECT name, phone FROM users WHERE id = $1", b.userId())
-                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single();
         String name = customer[0] == null ? "" : customer[0];
         view.put("customer_name", open ? name : Auth.maskName(name));
         view.put("customer_phone", open ? customer[1] : null);
@@ -81,6 +82,10 @@ public class TeamRoutes {
         view.put("visit_notes", open ? b.visitNotes() : null);
         view.put("household", open ? b.household() : null);
         return view;
+    }
+
+    private String[] customer(UUID user) {
+        return Sql.on(db, "SELECT name, phone FROM users WHERE id = $1", user).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single();
     }
 
     /** The team app is off until the developer switches feature.team_app on. */
@@ -102,9 +107,10 @@ public class TeamRoutes {
         LocalDate[] r = PartnerJobsRoutes.range(Query.parse(req.getQueryString()));
         if (ChronoUnit.DAYS.between(r[0], r[1]) > MAX_RANGE_DAYS) throw ApiError.badRequest("range_too_large");
         Instant now = Instant.now();
-        List<Map<String, Object>> out = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS
-                        + " FROM bookings b WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3 ORDER BY b.visit_date, b.start_hour", a.id(), r[0], r[1])
-                .query(BookingRow::map).list().stream().map(b -> leaderView(b, now)).toList();
+        List<Map<String, Object>> out = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + ", u.name AS customer_name, u.phone AS customer_phone"
+                        + " FROM bookings b LEFT JOIN users u ON u.id = b.user_id WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3 ORDER BY b.visit_date, b.start_hour",
+                        a.id(), r[0], r[1])
+                .query((rs, n) -> leaderView(BookingRow.map(rs, n), new String[] {rs.getString("customer_name"), rs.getString("customer_phone")}, now)).list();
         return Http.json(200, out);
     }
 
@@ -112,7 +118,8 @@ public class TeamRoutes {
     public ResponseEntity<byte[]> job(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.teamLeader(req);
         enabled();
-        return Http.json(200, leaderView(ownJob(a.id(), AuthRoutes.pathUuid(idText)), Instant.now()));
+        BookingRow b = ownJob(a.id(), AuthRoutes.pathUuid(idText));
+        return Http.json(200, leaderView(b, customer(b.userId()), Instant.now()));
     }
 
     /** The door code on the visit day only, audited; never part of a job view, so the app never caches it. */
@@ -145,6 +152,6 @@ public class TeamRoutes {
     @GetMapping("/v1/me/capabilities")
     public ResponseEntity<byte[]> capabilities(HttpServletRequest req) {
         Auth.Caller a = guard.auth(req);
-        return Http.json(200, Capabilities.view(Capabilities.actor(db, a), a.role()));
+        return Http.json(200, Capabilities.view(db, a));
     }
 }

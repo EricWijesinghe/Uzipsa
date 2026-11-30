@@ -96,6 +96,13 @@ public final class Capabilities {
 
     private Capabilities() {}
 
+    private static String plainName(JdbcClient db, Auth.Caller a) {
+        boolean pro = a.role() == Auth.Role.PRO;
+        String kind = pro ? Guard.proKind(db, a.id()) : Guard.memberTeamKind(db, a.id());
+        if (kind != null && !Guard.PARTNER.equals(kind)) return "none";
+        return pro ? "partner" : "member";
+    }
+
     /** Whether the actor has any part of the capability. */
     public static boolean allows(Actor actor, Cap cap) { return cap.grant(actor).level() != Level.DENY; }
 
@@ -106,18 +113,22 @@ public final class Capabilities {
             case CUSTOMER -> Actor.CUSTOMER;
             case STAFF_ADMIN, STAFF_CONSULTANT -> Auth.liveStaffRole(db, id) == Auth.Role.STAFF_CONSULTANT ? Actor.STAFF
                     : Owner.isOwner(db, id) ? Actor.DEVELOPER : Actor.ADMIN;
-            case PRO -> Guard.CREW.equals(Guard.proKind(db, id)) ? Actor.TEAM_LEADER : null;
-            case MEMBER -> Guard.POOL.equals(Guard.memberTeamKind(db, id)) ? Actor.WORKER : null;
+            case PRO -> Guard.isTeamLeader(db, id) ? Actor.TEAM_LEADER : null;
+            case MEMBER -> Guard.isWorker(db, id) ? Actor.WORKER : null;
         });
     }
 
-    /** {"actor": "team_leader", "capabilities": {"crew": {"level": "own", ...}}}; denied capabilities are left out. */
-    public static Map<String, Object> view(Optional<Actor> actor, Auth.Role role) {
+    /**
+     * {"actor": "team_leader", "capabilities": {"crew": {"level": "own", ...}}}; denied capabilities are left out. A caller
+     * outside the table is "partner" or "member" (marketplace), or "none" (a lapsed leader or worker, or the pool row).
+     */
+    public static Map<String, Object> view(JdbcClient db, Auth.Caller a) {
+        Optional<Actor> actor = actor(db, a);
         Map<String, Object> caps = new LinkedHashMap<>();
         actor.ifPresent(x -> {
             for (Cap c : Cap.values()) if (allows(x, c)) caps.put(c.name().toLowerCase(Locale.ROOT), c.grant(x).json());
         });
-        String name = actor.map(x -> x.name().toLowerCase(Locale.ROOT)).orElse(role == Auth.Role.PRO ? "partner" : "member");
+        String name = actor.map(x -> x.name().toLowerCase(Locale.ROOT)).orElseGet(() -> plainName(db, a));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("actor", name);
         out.put("capabilities", caps);

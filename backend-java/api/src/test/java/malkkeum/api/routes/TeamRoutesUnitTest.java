@@ -34,6 +34,13 @@ class TeamRoutesUnitTest {
     }
 
     @Test
+    void aJobNeverMarkedDoneClosesWhenTheDayAfterTheVisitEnds() {
+        assertTrue(TeamRoutes.customerOpen(VISIT, ASSIGNED, null, kst("2026-12-11T23:59:59")));
+        assertFalse(TeamRoutes.customerOpen(VISIT, ASSIGNED, null, kst("2026-12-12T00:00:00")));
+        assertFalse(TeamRoutes.customerOpen(VISIT, ASSIGNED, null, kst("2027-01-09T12:00:00")));
+    }
+
+    @Test
     void cancelledJobsStayClosed() {
         assertFalse(TeamRoutes.customerOpen(VISIT, CANCELLED, null, kst("2026-12-10T09:00:00")));
     }

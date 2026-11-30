@@ -19,6 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
 import malkkeum.api.jobs.Noshow;
+import malkkeum.api.jobs.SubscriptionEngine;
 import malkkeum.api.routes.MoneyApp.Customer;
 import malkkeum.api.routes.MoneyApp.Res;
 import malkkeum.api.security.Auth;
@@ -256,6 +257,14 @@ class TeamRolesAppTest {
         assertEquals(true, admin.at("capabilities", "manual_refund", "second_approver"));
         assertEquals("staff", app.call("GET", "/v1/me/capabilities", app.staffToken("consultant"), null).at("actor"));
         assertEquals("customer", app.call("GET", "/v1/me/capabilities", customer().token(), null).at("actor"));
+        // The same live rule as the guards: a suspended leader, a removed worker and the pool row itself get nothing.
+        UUID removed = member(pool());
+        Sql.on(app.db, "UPDATE team_members SET invite_status = 'removed' WHERE id = $1", removed).update();
+        for (String token : List.of(token(pro("crew", "suspended"), Auth.Role.PRO), token(pool(), Auth.Role.PRO), token(removed, Auth.Role.MEMBER))) {
+            Res none = app.call("GET", "/v1/me/capabilities", token, null);
+            assertEquals("none", none.at("actor"));
+            assertEquals(Map.of(), none.at("capabilities"));
+        }
     }
 
     /** The feed, the no-show reassignment and the subscription engine share one match rule; only partners pass it. */
@@ -272,12 +281,40 @@ class TeamRolesAppTest {
                     ON CONFLICT (pro_id) DO UPDATE SET services = EXCLUDED.services, districts = EXCLUDED.districts, weekdays = EXCLUDED.weekdays, day_parts = EXCLUDED.day_parts""",
                     p, MoneyApp.SERVICE, weekday).update();
         }
-        for (String rule : List.of(Noshow.VISIBLE, PartnerJobsRoutes.VISIBLE)) {
+        for (String rule : List.of(Noshow.VISIBLE, PartnerJobsRoutes.VISIBLE, SubscriptionEngine.VISIBLE)) {
             List<UUID> matched = Sql.on(app.db, "SELECT p.id FROM bookings b, pros p JOIN partner_prefs pp ON pp.pro_id = p.id WHERE b.id = $1 AND " + rule, booking)
                     .query(UUID.class).list();
             assertTrue(matched.contains(partner), rule);
             assertFalse(matched.contains(crew), rule);
             assertFalse(matched.contains(pool()), rule);
         }
+    }
+
+    /** Approving a team leader needs a step-up (it opens customers' details to them); a partner's approval does not. */
+    @Test
+    void teamLeaderStatusNeedsAStepUp() throws Exception {
+        MoneyApp.Staff admin = app.staff("admin");
+        UUID crew = pro("crew", "pending");
+        String path = "/v1/admin/pros/" + crew + "/status";
+        Res refused = app.call("POST", path, admin.token(), Map.of("status", "suspended"));
+        assertEquals(403, refused.status());
+        assertEquals("stepup_required", refused.code());
+        assertEquals(200, app.call("POST", path, admin.token(), Map.of("status", "suspended"), "x-step-up", admin.stepup()).status());
+        assertEquals(200, app.call("POST", "/v1/admin/pros/" + pro("partner", "pending") + "/status", admin.token(), Map.of("status", "suspended")).status());
+        assertEquals("suspended", Sql.on(app.db, "SELECT status FROM pros WHERE id = $1", crew).query(String.class).single());
+    }
+
+    /** A district only a crew or the pool covers gets no coverage page; a partner opens it. */
+    @Test
+    void coveragePagesCountPartnersOnly() {
+        String service = "svc" + ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L);
+        UUID partner = pro("partner", "verified");
+        for (UUID p : List.of(pro("crew", "verified"), pool(), partner)) {
+            assertFalse(Seo.covered(app.db, service, "11680"), p.toString());
+            Sql.on(app.db, """
+                    INSERT INTO partner_prefs (pro_id, services, districts, weekdays, day_parts) VALUES ($1, ARRAY[$2], ARRAY['11680'], ARRAY[0::smallint], ARRAY['morning'])
+                    ON CONFLICT (pro_id) DO UPDATE SET services = EXCLUDED.services, districts = EXCLUDED.districts""", p, service).update();
+        }
+        assertTrue(Seo.covered(app.db, service, "11680"));
     }
 }

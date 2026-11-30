@@ -24,6 +24,7 @@ import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
+import malkkeum.api.security.StepUp;
 import malkkeum.api.uploads.Uploads;
 import malkkeum.domain.CodeError;
 import malkkeum.domain.Req;
@@ -407,7 +408,7 @@ public class AdminContentRoutes {
     public ResponseEntity<byte[]> listPros(HttpServletRequest req) {
         guard.staff(req);
         return passthrough("""
-                SELECT COALESCE(jsonb_agg(x), '[]') FROM (SELECT p.id, p.name, p.team_name, p.phone, p.status, p.fee_bps, p.created_at,
+                SELECT COALESCE(jsonb_agg(x), '[]') FROM (SELECT p.id, p.name, p.team_name, p.phone, p.status, p.kind, p.fee_bps, p.created_at,
                    (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.status = 3) AS completed,
                    (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.status = -1) AS cancelled,
                    (SELECT round(avg(rating)::numeric, 2) FROM reviews r WHERE r.pro_id = p.id AND NOT r.hidden) AS rating,
@@ -437,6 +438,9 @@ public class AdminContentRoutes {
         Map<String, Boolean> list = p.checklist() == null ? null : new java.util.TreeMap<>(p.checklist());
         if (list != null) ProVerificationRoutes.validateChecklist(list);
         if (p.status().equals("verified") && (list == null || !ProVerificationRoutes.checklistComplete(list))) throw ApiError.badRequest("checklist_incomplete");
+        // A DODA team leader (or the pool row) sees customers' details once verified, so its status change needs a step-up.
+        String kind = Guard.proKind(db, id);
+        if (kind != null && !Guard.PARTNER.equals(kind)) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         tx.executeWithoutResult(s -> {
             int n = Sql.on(db, "UPDATE pros SET status = $2, fee_bps = COALESCE($3, fee_bps) WHERE id = $1", id, p.status(), p.feeBps()).update();
             if (n == 0) throw ApiError.notFound();
