@@ -325,5 +325,6 @@ jobs:
           set -euo pipefail
           ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
           scheme=$(basename "$ws" .xcworkspace)
+          # One arm64 slice: the generic destination also compiles x86_64, doubling the pods build on a slow runner.
           xcodebuild -workspace "$ws" -scheme "$scheme" -sdk iphonesimulator -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
