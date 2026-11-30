@@ -46,6 +46,8 @@ public class Retention {
     private static final long U32_MAX = 0xFFFF_FFFFL;
     /** AI chat was removed; the replies it wrote (staff sender with no staff id and body.ai) keep the 180-day limit it used. rust: retention.rs::LEGACY_AI_RETENTION_DAYS. */
     static final int LEGACY_AI_RETENTION_DAYS = 180;
+    /** Leads that never became a booking (plan Q9: one year; the public consult page says so). */
+    static final int LEAD_RETENTION_DAYS = 365;
 
     /** Rows (and files) each rule removed or rewrote in one pass. */
     public record Report(long otpCodes, long refreshTokens, long uploads, long entryCodes, long analyticsEvents, long checkoutSnapshots,
@@ -116,6 +118,8 @@ public class Retention {
                 CODE_RETENTION_HOURS).update();
         long uploads = purgeOrphanUploads(db, cfg.uploadDir(), (int) orphanDays);
         long analytics = Sql.on(db, "DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)", ANALYTICS_RETENTION_DAYS).update();
+        long leads = purgeLeads(db);
+        if (leads > 0) LOG.info("unconverted leads purged n={}", leads);
         // Deleted customers' unpaid checkouts keep their booking snapshot only while a late payment could still land.
         long snapshots = db.sql("""
                 UPDATE checkouts c SET draft = NULL, virtual_account = NULL FROM users u
@@ -124,6 +128,11 @@ public class Retention {
         // A deleted customer's booking that was still open at deletion loses its personal fields once it is completed or cancelled.
         long closed = pseudonymiseClosedBookings(db, null);
         return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed, legacyAi);
+    }
+
+    public static long purgeLeads(JdbcClient db) {
+        return Sql.on(db, "DELETE FROM leads WHERE booking_id IS NULL AND status <> 'converted' AND created_at < now() - make_interval(days => $1)",
+                LEAD_RETENTION_DAYS).update();
     }
 
     /**

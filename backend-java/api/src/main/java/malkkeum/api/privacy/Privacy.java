@@ -188,6 +188,8 @@ public class Privacy {
     /** Clears the login codes and the contact data on the user row. False when the row was already anonymised. */
     boolean anonymiseUserRow(UUID user) {
         Sql.on(db, "DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
+        // Lead forms left with the same number (migration 9151) go with the account.
+        Sql.on(db, "DELETE FROM leads WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
         return Sql.on(db, """
                 UPDATE users SET deleted_at = now(), name = '', email = NULL, phone = 'deleted:' || id::text, ci_hash = NULL,
                          identity_verified_at = NULL, referral_code = NULL, acquisition = NULL WHERE id = $1 AND deleted_at IS NULL""", user).update() > 0;
