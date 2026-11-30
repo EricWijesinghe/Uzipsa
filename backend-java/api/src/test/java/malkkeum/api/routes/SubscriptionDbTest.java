@@ -187,7 +187,7 @@ class SubscriptionDbTest {
         UUID id = subId(subscribe(c, tomorrowWd(), 1, 9, pro));
         Sql.on(m.db, "UPDATE pros SET kind = 'crew' WHERE id = $1", pro).update();
         assertEquals(1, pass().booked());
-        assertNull(Sql.on(m.db, "SELECT pro_id FROM bookings WHERE subscription_id = $1", id).query((rs, n) -> rs.getObject(1, UUID.class)).single());
+        assertTrue(Sql.on(m.db, "SELECT pro_id IS NULL FROM bookings WHERE subscription_id = $1", id).query((rs, n) -> rs.getBoolean(1)).single());
     }
 
     @Test
