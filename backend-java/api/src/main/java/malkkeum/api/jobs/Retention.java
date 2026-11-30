@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import malkkeum.api.core.AuditChain;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
@@ -57,7 +58,7 @@ public class Retention {
         this.partners = partners;
     }
 
-    /** Both steps always run and log their own outcome. The pass fails when either did. */
+    /** Every step always runs and logs its own outcome. The pass fails when any did. */
     public Boolean pass() throws Exception {
         boolean purged = true;
         try {
@@ -65,6 +66,14 @@ public class Retention {
         } catch (Exception e) {
             purged = false;
             LOG.warn("retention purge failed error={}", e.toString());
+        }
+        boolean sealed = true;
+        try {
+            int n = AuditChain.seal(db);
+            if (n > 0) LOG.info("audit rows sealed n={}", n);
+        } catch (RuntimeException e) {
+            sealed = false;
+            LOG.warn("audit chain seal failed error={}", e.toString());
         }
         boolean deleted = true;
         try {
@@ -74,7 +83,7 @@ public class Retention {
             deleted = false;
             LOG.warn("pending partner deletions failed error={}", e.toString());
         }
-        if (!purged || !deleted) throw new IllegalStateException("a retention step failed");
+        if (!purged || !sealed || !deleted) throw new IllegalStateException("a retention step failed");
         return Boolean.TRUE;
     }
 
@@ -155,7 +164,9 @@ public class Retention {
     static String unreferenced() {
         return UPLOAD_REFERENCE_TABLES.stream()
                 .map(t -> "NOT EXISTS (SELECT 1 FROM " + t + " r WHERE to_jsonb(r)::text LIKE '%' || u.file || '%')")
-                .collect(Collectors.joining(" AND "));
+                .collect(Collectors.joining(" AND "))
+                // Uzipsa only: a contract names its document by upload id (9072), not by URL.
+                + " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.upload_id = u.id)";
     }
 
     private record UploadRow(UUID id, String file) {}
