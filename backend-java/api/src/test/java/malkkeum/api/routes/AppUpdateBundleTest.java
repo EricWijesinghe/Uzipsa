@@ -61,7 +61,10 @@ class AppUpdateBundleTest {
         return out.toByteArray();
     }
 
-    private static Map<String, byte[]> valid() { return files("android", UUID.randomUUID(), Instant.parse("2026-12-01T00:00:00Z"), "rv1"); }
+    /** One fixed id, so a manifest taken from one valid() matches the assets of another. */
+    private static final UUID ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+    private static Map<String, byte[]> valid() { return files("android", ID, Instant.parse("2026-12-01T00:00:00Z"), "rv1"); }
 
     private static Map<String, byte[]> withUpdate(String key, Object value) {
         Map<String, byte[]> f = valid();
