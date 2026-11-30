@@ -278,7 +278,35 @@ export const SETUP_RESULTS: Record<string, MessageKey> = {
   unreachable: 'cSetupUnreachable',
   provider_error: 'cSetupUnreachable',
   not_configured: 'cSetupNotConnected',
+  ip_not_allowed: 'cSetupSmsIpNotAllowed',
+  sender_not_registered: 'cSetupSmsSenderMissing',
+  sender_pending: 'cSetupSmsSenderPending',
+  sender_check_failed: 'cSetupSmsSenderCheckFailed',
+  low_balance: 'cSetupSmsLowBalance',
 };
+
+/** What the Solapi test found: the server IP for the allow-list, the balance, Solapi's own words, failed texts to resend. */
+function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; busy: boolean }) {
+  const { t, won } = useT();
+  const last = (r.last_send_error ?? null) as Json | null;
+  const dead = Number(r.dead_letters ?? 0);
+  return (
+    <View style={s.preview}>
+      {r.egress_ip ? <Txt selectable>{t('cSetupSmsEgressIp', { ip: str(r.egress_ip) })}</Txt> : null}
+      {typeof r.balance === 'number' ? <Muted>{t('cSetupSmsBalance', { amount: won(r.balance) })}</Muted> : null}
+      {r.provider_message ? <Muted>{t('cSetupSmsProviderSays', { message: str(r.provider_message) })}</Muted> : null}
+      {last ? (
+        <Txt color={light.danger}>{t('cSetupSmsLastFail', { reason: str(last.message ?? last.code) })}</Txt>
+      ) : null}
+      {dead > 0 ? (
+        <>
+          <Muted>{t('cSetupSmsDeadLetters', { count: dead })}</Muted>
+          <SecondaryButton label={t('cSetupSmsRetry')} onPress={onRetry} disabled={busy || r.ok !== true} />
+        </>
+      ) : null}
+    </View>
+  );
+}
 
 function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const { t, error } = useT();
@@ -289,7 +317,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const fields = ((card.fields ?? []) as CardField[]).filter((f) => !HIDDEN_FIELDS.has(f.name));
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
-  const [result, setResult] = useState<{ ok: boolean; code?: string } | null>(null);
+  const [result, setResult] = useState<Json | null>(null);
   const [ask, setAsk] = useState(false);
   const configured = card.configured === true;
   const locked = card.locked === true;
@@ -317,6 +345,11 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const test = async () => {
     const r = await run(() => testIntegration(api, code));
     if (r) setResult(r);
+  };
+  const retry = async () => {
+    const r = await run(() => testIntegration(api, code, { retry_dead_letters: true }));
+    if (r) setResult(r);
+    if (r && typeof r.retried === 'number') toast(t('cSetupSmsRetried', { count: r.retried }));
   };
   const status = !configured
     ? { tone: 'cancelled' as const, label: t('cSetupNotConnected') }
@@ -372,6 +405,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
           {result.ok ? t('cSetupConnected') : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue')}
         </Txt>
       ) : null}
+      {result && code === 'solapi' ? <SmsCheckDetail r={result} onRetry={() => void retry()} busy={busy} /> : null}
       <View style={s.buttons}>
         <PrimaryButton compact label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />
         {configured && card.can_test !== false ? (
