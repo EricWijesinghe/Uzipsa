@@ -184,7 +184,8 @@ class StaffMfaAppTest {
         Res r = login(admin);
         assertEquals(true, r.at("enrol"), r.toString());
         String mfa = (String) r.at("mfa_token");
-        assertEquals(401, post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa, "code", "123456")).status());
+        assertEquals("mfa_enrol_required", post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa, "code", "123456")).code(),
+                "a code cannot finish a sign-in that needs a set-up");
         Res setup = post("/v1/auth/staff/login/totp-setup", null, Json.obj("mfa_token", mfa));
         assertEquals(200, setup.status(), setup.toString());
         assertEquals("totp_invalid", post("/v1/auth/staff/login/totp-enrol", null, Json.obj("mfa_token", mfa, "code", "000000")).code());
