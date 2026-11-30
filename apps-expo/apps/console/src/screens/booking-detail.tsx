@@ -25,6 +25,7 @@ import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
+import { BookingSms } from './booking-sms';
 import { customerLine } from './inbox';
 
 export type BookingAction = 'complete' | 'cancel';
@@ -127,6 +128,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
       {stage === 'consult' || stage === 'requested' ? <Muted>{t('cPayInChatHint')}</Muted> : null}
       <Actions b={b} paid={refundable(d.payments)} />
       <RefundRequests bookingId={b.id} />
+      <BookingSms bookingId={b.id} />
       {b.thread_id ? (
         <TextButton
           label={t('cInbox')}
