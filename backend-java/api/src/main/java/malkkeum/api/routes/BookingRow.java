@@ -134,7 +134,7 @@ public record BookingRow(UUID id, String number, UUID userId, String serviceCode
     /** The customer's own booking; anyone else gets 404, not 403. An imported booking is staff-only (see {@link #NOT_IMPORTED}). */
     public static BookingRow owned(JdbcClient db, UUID user, UUID id) {
         BookingRow b = load(db, id);
-        if (!b.userId().equals(user) || Sql.on(db, "SELECT NOT " + NOT_IMPORTED, id).query(Boolean.class).single()) throw ApiError.notFound();
+        if (!b.userId().equals(user) || Sql.on(db, "SELECT EXISTS (SELECT 1 FROM import_rows ir WHERE ir.dst_table = 'bookings' AND ir.dst_id = $1::uuid::text)", id).query(Boolean.class).single()) throw ApiError.notFound();
         return b;
     }
 
