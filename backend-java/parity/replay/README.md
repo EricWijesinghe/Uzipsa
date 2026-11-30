@@ -34,7 +34,7 @@ marked `last` (they end an identity or the data the rest uses: sign-out-all, own
 
 ## Intentional differences (Rust-only behaviour kept out of the Java server, with the reason)
 
-None shows up in the replay (the `explained` list is empty). These differ by design and are outside the corpus:
+In the replay, `explained` holds one: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had. These differ by design and are outside the corpus:
 
 | Where | Rust | Java | Why |
 |---|---|---|---|
