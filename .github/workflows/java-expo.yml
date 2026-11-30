@@ -38,7 +38,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: "21", cache: gradle }
+        with: { distribution: temurin, java-version: "21" }
+      # restore-keys: a branch that changes a dependency starts from the last cache and fetches only what is new
+      # (setup-java's own cache matches exactly, so one new jar refetched everything and Maven Central answered 429).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend-java/**/*.gradle*', 'backend-java/**/gradle-wrapper.properties', 'backend-java/gradle/libs.versions.toml') }}
+          restore-keys: gradle-${{ runner.os }}-
       # git stores gradlew without the executable bit.
       - run: chmod +x backend-java/gradlew
       - name: Build, unit and API tests
@@ -95,7 +104,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: "21", cache: gradle }
+        with: { distribution: temurin, java-version: "21" }
+      # restore-keys: a branch that changes a dependency starts from the last cache and fetches only what is new
+      # (setup-java's own cache matches exactly, so one new jar refetched everything and Maven Central answered 429).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend-java/**/*.gradle*', 'backend-java/**/gradle-wrapper.properties', 'backend-java/gradle/libs.versions.toml') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Rust toolchain from backend/rust-toolchain.toml
         working-directory: backend
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" --profile minimal
