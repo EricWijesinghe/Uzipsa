@@ -388,6 +388,8 @@ public class Domains {
                 Map.entry("github_store_vars", "API_BASE=" + base + "\nAPP_LINK_DOMAIN=" + String.join(",", linkHosts)),
                 Map.entry("alimtalk_links", base),
                 Map.entry("dns_keep_old", String.join(", ", keep)),
+                // The console and staff host (`dahae workhost`): an A record to this server, then its certificate.
+                Map.entry("work_host_dns", "work." + cur),
                 Map.entry("version_floor", ""));
     }
 

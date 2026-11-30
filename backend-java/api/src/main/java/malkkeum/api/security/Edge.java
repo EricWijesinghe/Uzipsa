@@ -54,11 +54,20 @@ public record Edge(String workHost, Split split) {
         return header != null && TRUSTED_SITES.contains(header) ? header : PUBLIC;
     }
 
-    /** A path only the work (or developer) site serves while the split is on (raw request path, as routes match it). */
+    /** A path only the work (or developer) site serves while the split is on, read as routes match it ({@link #routePath}). */
     public boolean workOnlyPath(String path) {
         if (!active()) return false;
-        return matches(CONSOLE_PATHS, path) || (split == Split.ALL && matches(PARTNER_PATHS, path));
+        String p = routePath(path);
+        return matches(CONSOLE_PATHS, p) || (split == Split.ALL && matches(PARTNER_PATHS, p));
     }
+
+    /** The path without {@code ;param} segments and with repeated slashes merged: routes match {@code /v1/admin;x/setup} and {@code //v1/admin/setup} as {@code /v1/admin/setup}. */
+    static String routePath(String path) {
+        return path.replaceAll(";[^/]*", "").replaceAll("/{2,}", "/");
+    }
+
+    /** {@code https://WORK_HOST} while the split is on, for apps to follow ({@code work_base} in /v1/config); else null. */
+    public String workBase() { return active() ? "https://" + workHost : null; }
 
     /** A role whose tokens must come from, and be used on, the same trusted site while the split is on. */
     public boolean siteBound(Auth.Role role) {
