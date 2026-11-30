@@ -64,7 +64,7 @@ public class Guard {
     /** The developer gate for a caller a handler already has (a condition decided inside the handler). */
     public void developer(HttpServletRequest req, Auth.Caller a) { owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
 
-    /** Whether {@code feature.developer_guard} is on: developer settings leave the admins, staff refunds wait for an admin. */
+    /** Whether {@code feature.developer_guard} is on: developer settings leave the admins. */
     public boolean guarded() { return Features.on(db, Features.DEVELOPER_GUARD); }
 
     /** An admin while the developer guard is off (the old rule), the developer once it is on. */

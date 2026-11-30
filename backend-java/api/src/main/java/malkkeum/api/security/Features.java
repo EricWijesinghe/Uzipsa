@@ -10,8 +10,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public final class Features {
     /**
-     * M0.2: integration keys, feature flags and maintenance, demo data and host jobs need the developer; a staff
-     * (consultant) cancel queues its refund for an admin; admin deactivation and admin password codes need the developer.
+     * M0.2: integration keys, feature flags and maintenance, demo data and host jobs need the developer; an admin's cancel
+     * asks for the password again; admin deactivation and admin password codes need the developer. (A consultant's
+     * refund always waits for an admin, switch or not: that rule can lock nobody out.)
      */
     public static final String DEVELOPER_GUARD = "developer_guard";
     public static final List<String> NAMES = List.of(DEVELOPER_GUARD);
