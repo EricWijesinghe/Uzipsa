@@ -28,6 +28,7 @@ String checklistLabel(T t, String id) => switch (id) {
   'github_store_vars' => t.cRbCheck_github_store_vars,
   'alimtalk_links' => t.cRbCheck_alimtalk_links,
   'dns_keep_old' => t.cRbCheck_dns_keep_old,
+  'work_host_dns' => t.cRbCheck_work_host_dns,
   'version_floor' => t.cRbCheck_version_floor,
   _ => id,
 };
