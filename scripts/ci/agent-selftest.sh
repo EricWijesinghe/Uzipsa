@@ -18,7 +18,7 @@ eq() { [ "$1" = "$2" ] || { echo "   got [$1] want [$2]"; return 1; }; }
 export DAHAE_JOBS="$SB/jobs" DAHAE_HOST_DIR="$SB/host" DAHAE_LOCK="$SB/lock" DAHAE_DIR="$SB"
 export DAHAE_CLI="$SB/dahae"
 mkdir -p "$DAHAE_JOBS/inbox" "$DAHAE_JOBS/work/done" "$DAHAE_JOBS/status" "$DAHAE_JOBS/public" "$DAHAE_JOBS/out" "$DAHAE_HOST_DIR"
-# fake dahae: `update` or `domain` exits 3 (rolled back) once after `touch $SB/rollback-next`, or 1 after `touch $SB/fail-next`
+# fake dahae: `update`, `domain`, `workhost` or `edge` exits 3 (rolled back) once after `touch $SB/rollback-next`, or 1 after `touch $SB/fail-next`
 cat > "$DAHAE_CLI" <<EOF
 #!/usr/bin/env bash
 printf '%s YES=%s\n' "\$*" "\${DAHAE_YES:-}" >> "$SB/argv.log"
@@ -27,7 +27,7 @@ if [ -f "$SB/rc-next" ]; then rc=\$(cat "$SB/rc-next"); rm -f "$SB/rc-next"; exi
 # keys-backup: seals a fake copy with the passphrase it was handed; rollback exits 4 after touch \$SB/payouts-next
 if [ "\$1" = keys-backup ]; then mkdir -p "$SB/backups"; printf 'sealed:%s' "\${DAHAE_KEYS_PASSPHRASE:-}" > "$SB/backups/keys-\$(date +%Y%m%d-%H%M%S%N).env.enc"; exit 0; fi
 if [ "\$1" = rollback ] && [ -e "$SB/payouts-next" ]; then rm -f "$SB/payouts-next"; exit 4; fi
-case "\$1" in update|domain) ;; *) exit 0 ;; esac
+case "\$1" in update|domain|workhost|edge) ;; *) exit 0 ;; esac
 if [ -e "$SB/rollback-next" ]; then rm -f "$SB/rollback-next"; exit 3; fi
 if [ -e "$SB/fail-next" ]; then rm -f "$SB/fail-next"; exit 1; fi
 exit 0
