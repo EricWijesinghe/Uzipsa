@@ -2,12 +2,15 @@ import createClient from 'openapi-fetch';
 
 import { ApiError } from './errors';
 import type { paths } from './gen/openapi';
-import { parseTokens, type Session } from './session';
+import { COOKIE_REFRESH, parseTokens, type Session } from './session';
 
 export const TIMEOUT_MS = 20_000;
 
 /** `/auth/*` answers are final: a 401 there means wrong credentials, except on these bearer-token paths. */
-const REFRESHABLE_AUTH = ['/v1/auth/sessions', '/v1/auth/logout-all'];
+const REFRESHABLE_AUTH = ['/v1/auth/sessions', '/v1/auth/logout-all', '/v1/auth/staff/step-up/passkey-options'];
+
+/** Asks the server to keep the refresh token in its `__Host-` HttpOnly cookie instead of the answer body. */
+export const TRANSPORT_HEADER = 'X-Refresh-Transport';
 
 /**
  * Bearer call whose 401 means "wrong password": never retried (a retry would count twice toward the lockout), so the
@@ -83,6 +86,11 @@ export interface ApiOptions {
   lock?: LockFn;
   /** Called with the `X-Brand-Version` response header, so the app refetches GET /brand when it moves. */
   onBrandVersion?: (version: string) => void;
+  /**
+   * The web console on the API's own origin: the refresh token lives in a SameSite=Strict HttpOnly cookie the page
+   * cannot read. Native apps keep the body token in secure storage.
+   */
+  refreshCookie?: boolean;
 }
 
 export type Api = ReturnType<typeof createApi>;
@@ -98,6 +106,7 @@ export function createApi({
   timeoutMs = TIMEOUT_MS,
   lock = defaultLock(),
   onBrandVersion,
+  refreshCookie = false,
 }: ApiOptions) {
   let refreshing: Promise<boolean> | null = null;
   let stepUp: StepUp | null = null;
@@ -135,6 +144,9 @@ export function createApi({
     }
   }
 
+  /** Headers of a call that answers tokens: the cookie transport on the web console. */
+  const tokenHeaders = (): Record<string, string> => (refreshCookie ? { [TRANSPORT_HEADER]: 'cookie' } : {});
+
   async function doRefresh(): Promise<boolean> {
     return exclusive(async () => {
       // Inside the lock: another tab may have rotated the token while this one waited, so use what is stored now.
@@ -142,16 +154,21 @@ export function createApi({
       const refreshToken = session.refreshToken;
       if (!refreshToken) return false;
       const generation = session.generation;
+      // A body token still stored from before the cookie moves into the cookie on this refresh.
+      const cookie = refreshToken === COOKIE_REFRESH;
       const res = await send(
         new Request(`${baseUrl}${REFRESH_PATH}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refreshToken }),
+          headers: cookie
+            ? { [TRANSPORT_HEADER]: 'cookie' }
+            : { 'Content-Type': 'application/json', ...tokenHeaders() },
+          body: cookie ? undefined : JSON.stringify({ refresh_token: refreshToken }),
+          credentials: 'same-origin',
         }),
       );
       if (res.ok) {
         const body: unknown = await res.json().catch(() => undefined);
-        return session.save(parseTokens(body, res.status), generation);
+        return session.save(parseTokens(body, res.status, cookie || refreshCookie), generation);
       }
       if ((res.status === 400 || res.status === 401 || res.status === 403) && session.generation === generation) {
         await session.clear();
@@ -192,6 +209,10 @@ export function createApi({
       authFetch(new Request(`${baseUrl}${path}`, init), timeoutMs),
     /** Runs `fn` under the refresh lock (sign-out uses it so it never races a refresh in this or another tab). */
     exclusive,
+    refreshCookie,
+    tokenHeaders,
+    /** A sign-in answer checked for storing (a cookie answer carries no refresh token). */
+    parseTokens: (body: unknown, status: number) => parseTokens(body, status, refreshCookie),
     /** Keeps a step-up token for `validMinutes` (server: 5), for the current account only. */
     setStepUp: (token: string, validMinutes: number) => {
       stepUp = { token, subject: session.snapshot().subject, until: Date.now() + validMinutes * 60_000 };

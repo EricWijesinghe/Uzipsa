@@ -35,11 +35,13 @@ function merge(lang) {
   const v1 = strings(readJson(join(root, 'arb', 'v1', `app_${lang}.arb`)));
   const extra = readJson(join(root, 'arb', `v1-extra.${lang}.json`));
   const out = {};
-  for (const [k, v] of Object.entries({ ...base, ...v1, ...extra })) {
+  for (const [k, v] of Object.entries({ ...base, ...v1 })) {
     if (isBannedKey(k)) continue;
     if (!BANNED_VALUE.test(v)) out[k] = icuApostrophes(v);
     else if (base[k] !== undefined && !BANNED_VALUE.test(base[k])) out[k] = icuApostrophes(base[k]);
   }
+  // Reviewed copy written for Uzipsa: the console's sign-in factor wording (M1.2) is meant, so no filter here.
+  for (const [k, v] of Object.entries(extra)) out[k] = icuApostrophes(v);
   return out;
 }
 
@@ -63,8 +65,10 @@ for (const k of Object.keys(ko)) {
   }
 }
 for (const k of Object.keys(en)) if (ko[k] === undefined) delete en[k];
+// v1-extra keys are reviewed Uzipsa copy (see merge); the ARB-derived rest must stay clean.
+const extraKeys = new Set(['ko', 'en'].flatMap((l) => Object.keys(readJson(join(root, 'arb', `v1-extra.${l}.json`)))));
 for (const [k, v] of Object.entries({ ...ko, ...en }))
-  if (BANNED_VALUE.test(v)) problems.push(`banned wording in ${k}`);
+  if (BANNED_VALUE.test(v) && !extraKeys.has(k)) problems.push(`banned wording in ${k}`);
 
 const sorted = (o) =>
   Object.fromEntries(

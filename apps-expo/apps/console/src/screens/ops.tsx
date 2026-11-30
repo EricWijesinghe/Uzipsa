@@ -335,6 +335,12 @@ function DeveloperGuardSection() {
         value={f.features?.developer_guard === true}
         onChange={(v) => void run(() => setFeature(api, 'developer_guard', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('mfDevSwitch')}
+        hint={t('mfDevHint')}
+        value={f.features?.staff_mfa === true}
+        onChange={(v) => void run(() => setFeature(api, 'staff_mfa', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }
