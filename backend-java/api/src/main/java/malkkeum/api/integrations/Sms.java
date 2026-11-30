@@ -97,7 +97,7 @@ public class Sms {
                 post(s, SerdeJson.write(Json.obj("message", smsMessage(s, phone, text))));
                 Ops.record(db, "solapi", null);
             } catch (SmsError e) {
-                failed(e);
+                failed(db, e);
                 throw e;
             }
             return;
@@ -135,13 +135,13 @@ public class Sms {
             }
             Ops.record(db, "solapi", null);
         } catch (SmsError e) {
-            failed(e);
+            failed(db, e);
             throw e;
         }
     }
 
     /** Records a failed send for the status page, and the provider's answer for the setup check. Best effort. */
-    private void failed(SmsError e) {
+    static void failed(JdbcClient db, SmsError e) {
         Ops.record(db, "solapi", e.outcome());
         if (e.notConfigured) return;
         try {
@@ -293,10 +293,10 @@ public class Sms {
         return c.length() > CODE_MAX ? c.substring(0, CODE_MAX) : c;
     }
 
-    /** The provider's message, bounded, with long digit runs (phone numbers) masked. */
+    /** The provider's message, bounded, with phone numbers masked (7+ digits, spaces or dashes allowed between). */
     static String clip(String message) {
         if (message == null) return null;
-        String m = message.strip().replaceAll("\\d{7,}", "***");
+        String m = message.strip().replaceAll("\\d[\\d\\s-]{6,}\\d", "***");
         return m.length() > DETAIL_MAX ? m.substring(0, DETAIL_MAX) : m;
     }
 }

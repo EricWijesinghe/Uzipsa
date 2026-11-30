@@ -396,9 +396,12 @@ public class SetupCards {
     @JsonNaming(SnakeCaseStrategy.class)
     record TestBody(Boolean retryDeadLetters) {}
 
-    /** Failed texts go out again only when asked and only after the check passed: never into a cause that is still there. */
-    static boolean mayRetry(TestBody input, Map<String, Object> record) {
-        return input != null && Boolean.TRUE.equals(input.retryDeadLetters()) && Boolean.TRUE.equals(record.get("ok"));
+    /**
+     * Failed texts go out again only when the owner asks and only after the check passed: never into a cause that is
+     * still there, and never by any admin on a card that was never saved (Solapi set from the environment).
+     */
+    static boolean mayRetry(TestBody input, Map<String, Object> record, boolean viewerIsOwner) {
+        return viewerIsOwner && input != null && Boolean.TRUE.equals(input.retryDeadLetters()) && Boolean.TRUE.equals(record.get("ok"));
     }
 
     @PostMapping("/v1/admin/setup/{section}/test")
@@ -406,7 +409,8 @@ public class SetupCards {
         Auth.Caller a = guard.admin(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
-        if (!mayTest(lock, a.id(), owner.isOwner(a.id()))) throw ApiError.forbidden();
+        boolean isOwner = owner.isOwner(a.id());
+        if (!mayTest(lock, a.id(), isOwner)) throw ApiError.forbidden();
         TestBody input = Body.optional(req, TestBody.class);
         Map<String, Object> record;
         if (sec == Section.PAYOUT) {
@@ -414,8 +418,8 @@ public class SetupCards {
         } else if (sec == Section.SOLAPI) {
             record = providers.integ().solapi().map(s -> SolapiCheck.run(db, s))
                     .orElseGet(() -> Json.obj("ok", false, "code", "not_configured"));
-            if (mayRetry(input, record)) record.put("retried", SmsOutbox.revive(db));
-            record.put("dead_letters", SmsOutbox.deadCount(db));
+            if (mayRetry(input, record, isOwner)) record.put("retried", SmsOutbox.revive(db));
+            record.put("dead_letters", SmsOutbox.revivableCount(db));
             record.put("at", Instant.now().toString());
         } else {
             Object[] r = probe(sec);

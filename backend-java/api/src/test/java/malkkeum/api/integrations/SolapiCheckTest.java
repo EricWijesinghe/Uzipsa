@@ -1,7 +1,6 @@
 package malkkeum.api.integrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,6 +57,9 @@ class SolapiCheckTest {
         Sms.SmsError e = Sms.refusal(400, "{\"errorCode\":\"Bad Code<script>\",\"errorMessage\":\"수신번호 01012345678 오류\"}");
         assertEquals("BadCodescript", e.providerCode());
         assertEquals("수신번호 *** 오류", e.detail());
+        assertEquals("수신번호 *** 오류", Sms.clip("수신번호 010-1234-5678 오류"));
+        assertEquals("수신번호 *** 오류", Sms.clip("수신번호 010 1234 5678 오류"));
+        assertEquals("잔액 50원, 코드 1062", Sms.clip("잔액 50원, 코드 1062"), "short numbers stay");
         assertEquals(200, Sms.clip("가".repeat(500)).length());
     }
 
@@ -90,12 +92,15 @@ class SolapiCheckTest {
     }
 
     @Test
-    void theSendersIPRefusalWinsWhileItIsTheLatestOutcome() {
+    void anOldIPRefusalOnlyHintsSoTheResendThatProvesTheFixIsAllowed() {
         Map<String, Object> last = Map.of("code", "Forbidden", "message", "발송은 API Key 에 직접 지정한 IP 에서만 할 수 있습니다.");
         Map<String, Object> v = verdict(BALANCE, SENDERS, last);
-        assertFalse((Boolean) v.get("ok"));
-        assertEquals("ip_not_allowed", v.get("code"));
+        assertTrue((Boolean) v.get("ok"), "the reads pass: the last send failure does not decide");
+        assertEquals("connected", v.get("code"));
+        assertEquals("ip_not_allowed", v.get("hint"));
         assertEquals(last, v.get("last_send_error"));
+        assertEquals("sender_pending", verdict(BALANCE, senders("PENDING"), last).get("code"), "a failing read still decides");
+        assertNull(verdict(BALANCE, SENDERS, Map.of("code", "X", "message", "형식 오류")).get("hint"));
     }
 
     @Test
@@ -108,6 +113,11 @@ class SolapiCheckTest {
     @Test
     void theSenderMustBeRegisteredAndActive() {
         assertEquals("sender_pending", verdict(BALANCE, senders("PENDING"), null).get("code"));
+        for (String status : new String[] {"BLOCKED", "EXPIRED", "INACTIVE", "DUPLICATED", "OVERLIMIT"}) {
+            Map<String, Object> v = verdict(BALANCE, senders(status), null);
+            assertEquals("sender_unusable", v.get("code"), status);
+            assertEquals(status, v.get("sender_status"));
+        }
         Optional<Reply> other = Optional.of(new Reply(200, "{\"senderIds\":[{\"phoneNumber\":\"01099990000\",\"status\":\"ACTIVE\"}]}"));
         assertEquals("sender_not_registered", verdict(BALANCE, other, null).get("code"));
         assertEquals("sender_check_failed", verdict(BALANCE, Optional.of(new Reply(403, "{}")), null).get("code"));
