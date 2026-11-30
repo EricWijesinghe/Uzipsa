@@ -1,0 +1,109 @@
+# OTA update for the customer app (M1.5), run by hand: Actions → app-update → Run workflow. Exports the JS bundle and
+# assets (expo export), signs each platform's manifest and rollback directive with the install's code-signing key and
+# keeps update-<platform>.zip as an artifact. Nothing is published from here: the developer uploads a zip and
+# publishes it on the server (backend-java/docs/app-updates.md). The key is used only here, never on a PC.
+#
+# Environment "store" (as store-apps.yml). Variables: API_BASE (https://<client domain>), UPDATES_CERT_PEM (the public
+# certificate the store build carries). Secrets: UPDATES_PRIVATE_KEY (its PEM private key), and optionally
+# GOOGLE_SERVICES_JSON_B64 / GOOGLE_SERVICE_INFO_PLIST_B64 so the computed runtime version sees the same files as the
+# store build.
+#   platform         both | android | ios
+#   channel          the expo-channel-name apps send; an app that sends none asks for "default".
+#   runtime_version  empty: computed here (fingerprint policy, as the store build does). If apps get no update, paste
+#                    the store build's runtime version (EAS build page) here instead.
+
+name: app-update
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [both, android, ios]
+        default: both
+      channel:
+        type: string
+        default: default
+      runtime_version:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: store
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      # The store build's app config (app.config.ts): its runtime version and expoClient must match.
+      EAS_BUILD_PROFILE: production
+      EXPO_PUBLIC_API_BASE: ${{ vars.API_BASE }}
+      UPDATES_CERT: certs/updates.pem
+    defaults:
+      run: { working-directory: apps-expo/apps/customer }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+        working-directory: apps-expo
+      - name: Check the inputs and the key, write the public files
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          CERT: ${{ vars.UPDATES_CERT_PEM }}
+          UPDATES_PRIVATE_KEY: ${{ secrets.UPDATES_PRIVATE_KEY }}
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          GSP: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
+        run: |
+          [[ "$CHANNEL" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || { echo "channel: lowercase letters, digits, . _ - only"; exit 1; }
+          if [ -z "$EXPO_PUBLIC_API_BASE" ] || [ -z "$CERT" ] || [ -z "$UPDATES_PRIVATE_KEY" ]; then
+            echo "set API_BASE, UPDATES_CERT_PEM and UPDATES_PRIVATE_KEY in the store environment"; exit 1
+          fi
+          mkdir -p certs firebase
+          printf '%s\n' "$CERT" | tr -d '\r' > certs/updates.pem
+          # Apps refuse an update signed by any other key than the one of their certificate.
+          if ! cmp -s <(openssl x509 -in certs/updates.pem -noout -pubkey) <(printf '%s\n' "$UPDATES_PRIVATE_KEY" | openssl pkey -pubout); then
+            echo "UPDATES_PRIVATE_KEY is not the key of UPDATES_CERT_PEM"; exit 1
+          fi
+          [ -z "$GSJ" ] || printf '%s' "$GSJ" | base64 -d > firebase/google-services.json
+          [ -z "$GSP" ] || printf '%s' "$GSP" | base64 -d > firebase/GoogleService-Info.plist
+      - name: Export
+        run: |
+          npx expo export --platform android --platform ios --output-dir dist-ota
+          npx expo config --type public --json > expo-config.json
+      - name: Sign and pack
+        env:
+          PLATFORMS: ${{ inputs.platform }}
+          CHANNEL: ${{ inputs.channel }}
+          RUNTIME: ${{ inputs.runtime_version }}
+          UPDATES_PRIVATE_KEY: ${{ secrets.UPDATES_PRIVATE_KEY }}
+        run: |
+          base="${EXPO_PUBLIC_API_BASE%/}"
+          for p in android ios; do
+            [ "$PLATFORMS" = both ] || [ "$PLATFORMS" = "$p" ] || continue
+            rv="$RUNTIME"
+            if [ -z "$rv" ]; then
+              rv=$(npx expo-updates runtimeversion:resolve --platform "$p" | tail -n 1 | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).runtimeVersion)')
+            fi
+            node ../../scripts/ota-bundle.mjs dist-ota expo-config.json "$p" "$rv" "$CHANNEL" "$base" "ota-$p"
+            (cd "ota-$p" && zip -qrX "../update-$p.zip" .)
+            echo "- $p: runtime version \`$rv\`, channel \`$CHANNEL\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-update
+          path: apps-expo/apps/customer/update-*.zip
+          retention-days: 30
+          if-no-files-found: error
