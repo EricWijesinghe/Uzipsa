@@ -303,6 +303,9 @@ describe('addresses', () => {
     await fireEvent.changeText(screen.getByLabelText('도로명, 건물명, 지번으로 검색'), '월드컵북로');
     await fireEvent.press(screen.getByRole('button', { name: '검색' }));
     await fireEvent.press(await screen.findByText('서울특별시 마포구 월드컵북로 400'));
+    // The result list collapses; the picked address stays shown on its own.
+    expect(screen.queryByRole('button', { name: /월드컵북로 400/ })).toBeNull();
+    expect(screen.getByText('서울특별시 마포구 월드컵북로 400')).toBeTruthy();
     expect(screen.getByRole('button', { name: '마포구', selected: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: '저장', disabled: true })).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('상세주소'), '202호');

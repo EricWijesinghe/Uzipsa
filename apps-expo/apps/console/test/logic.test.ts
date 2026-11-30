@@ -12,7 +12,7 @@ import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/
 import { bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
-import { customerLine, previewText, topicIcon } from '../src/screens/inbox';
+import { customerLine, previewText, sendsOnEnter, topicIcon } from '../src/screens/inbox';
 import { couponBody, parsePhones } from '../src/screens/marketing';
 import { shownText } from '../src/screens/notify';
 import { alertsBody, checkValue } from '../src/screens/ops';
@@ -590,5 +590,15 @@ describe('browser files', () => {
       URL.createObjectURL = saved.create;
       URL.revokeObjectURL = saved.revoke;
     }
+  });
+});
+
+describe('sendsOnEnter', () => {
+  it('sends on Enter only: not with Shift, not while a Hangul syllable is being composed', () => {
+    expect(sendsOnEnter({ key: 'Enter' })).toBe(true);
+    expect(sendsOnEnter({ key: 'Enter', shiftKey: true })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', isComposing: true })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', keyCode: 229 })).toBe(false);
+    expect(sendsOnEnter({ key: 'a' })).toBe(false);
   });
 });

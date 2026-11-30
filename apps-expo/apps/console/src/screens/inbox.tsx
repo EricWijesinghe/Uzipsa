@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   adminBooking,
@@ -366,6 +366,11 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
   );
 }
 
+/** Web composer: Enter sends, Shift+Enter breaks the line, and the Enter that ends a Hangul (IME) syllable does nothing. */
+export function sendsOnEnter(k: { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }): boolean {
+  return k.key === 'Enter' && !k.shiftKey && !k.isComposing && k.keyCode !== 229;
+}
+
 function Composer({ threadId }: { threadId: string }) {
   const { t } = useT();
   const api = useApi();
@@ -385,6 +390,11 @@ function Composer({ threadId }: { threadId: string }) {
         accessibilityLabel={t('chatHint')}
         maxLength={CHAT_MAX}
         multiline
+        onKeyPress={(e) => {
+          if (Platform.OS !== 'web' || !sendsOnEnter(e.nativeEvent as unknown as Parameters<typeof sendsOnEnter>[0])) return;
+          e.preventDefault();
+          if (ready) void send();
+        }}
         // One line tall (the placeholder sits in the middle); longer text scrolls inside the box.
         numberOfLines={1}
         style={s.input}
