@@ -166,7 +166,9 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
     if (ok !== undefined) setAsk(null);
   };
   const cancel = async () => {
-    const out = await run(() => adminCancelBooking(api, b.id, refundCheck.amount));
+    if (refundCheck.error) return undefined;
+    const amount = refundCheck.amount;
+    const out = await run(() => adminCancelBooking(api, b.id, amount));
     if (out !== undefined) toast(t(out?.refund_request_id ? 'cRefundQueued' : 'cDone'));
     return out;
   };
