@@ -264,6 +264,7 @@ class DeveloperGuardAppTest {
             String path = "/v1/admin/setup/juso";
             String first = owner.stepup();
             assertEquals("invalid_input", app.call("PUT", path, owner.token(), List.of(), "x-step-up", first).code());
+            assertEquals(400, app.call("PUT", path, owner.token(), Map.of(), "x-step-up", first).status(), "no key: the fields are checked");
             assertEquals(200, app.call("PUT", path, owner.token(), Json.obj("confm_key", "dg-key-1"), "x-step-up", first).status(),
                     "a refused body leaves the step-up unspent");
             assertEquals("card_locked", app.call("PUT", path, owner.token(), Json.obj("confm_key", "dg-key-2"), "x-step-up", owner.stepup()).code());

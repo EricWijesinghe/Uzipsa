@@ -40,6 +40,12 @@ public final class StepUp {
         if (burned != 1) throw ApiError.stepUpRequired();
     }
 
+    /** {@link #requireOwnerStepup}'s refusals, the token left unspent (a spent one is refused too). */
+    public static void checkOwnerStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) {
+        UUID jti = checkedStepup(db, cfg, caller, header);
+        if (Sql.on(db, "SELECT 1 FROM stepup_burned WHERE jti = $1", jti).query(Integer.class).optional().isPresent()) throw ApiError.stepUpRequired();
+    }
+
     /** Checks the step-up header for {@code caller} and returns the token id. */
     private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) {
         String token = RateLimit.headerText(header).map(RustStr::trim).filter(v -> !v.isEmpty()).orElseThrow(ApiError::stepUpRequired);

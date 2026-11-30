@@ -64,6 +64,9 @@ public class Guard {
     /** The developer gate for a caller a handler already has (a condition decided inside the handler). */
     public void developer(HttpServletRequest req, Auth.Caller a) { owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
 
+    /** The same refusals as {@link #developer(HttpServletRequest, Auth.Caller)} without spending the step-up. */
+    public void checkDeveloper(HttpServletRequest req, Auth.Caller a) { owner.checkOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
+
     /** Whether {@code feature.developer_guard} is on: developer settings leave the admins. */
     public boolean guarded() { return Features.on(db, Features.DEVELOPER_GUARD); }
 
