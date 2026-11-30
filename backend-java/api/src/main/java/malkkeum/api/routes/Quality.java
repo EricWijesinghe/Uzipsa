@@ -12,6 +12,7 @@ import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import malkkeum.domain.Serde;
@@ -38,14 +39,14 @@ public final class Quality {
             SELECT p.id,
               (SELECT COALESCE(sum(r.rating), 0)::bigint FROM reviews r WHERE r.pro_id = p.id AND NOT r.hidden AND r.created_at >= $1),
               (SELECT count(*) FROM reviews r WHERE r.pro_id = p.id AND NOT r.hidden AND r.created_at >= $1),
-              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.visit_date >= $2),
-              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.visit_date >= $2 AND b.status = 3),
-              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.visit_date >= $2 AND b.checked_in_at IS NOT NULL),
-              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND b.visit_date >= $2 AND b.checked_in_at IS NOT NULL
+              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND {allowed} AND b.visit_date >= $2),
+              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND {allowed} AND b.visit_date >= $2 AND b.status = 3),
+              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND {allowed} AND b.visit_date >= $2 AND b.checked_in_at IS NOT NULL),
+              (SELECT count(*) FROM bookings b WHERE b.pro_id = p.id AND {allowed} AND b.visit_date >= $2 AND b.checked_in_at IS NOT NULL
                  AND b.checked_in_at <= ((b.visit_date + b.start_hour * interval '1 hour') AT TIME ZONE 'Asia/Seoul') + make_interval(mins => $3)),
-              (SELECT count(*) FROM cases c JOIN bookings b ON b.id = c.booking_id WHERE b.pro_id = p.id AND c.kind = 'no_show' AND c.created_at >= $1),
-              (SELECT count(*) FROM cases c JOIN bookings b ON b.id = c.booking_id WHERE b.pro_id = p.id AND c.kind = 'complaint' AND c.created_at >= $1)
-            FROM pros p""";
+              (SELECT count(*) FROM cases c JOIN bookings b ON b.id = c.booking_id WHERE b.pro_id = p.id AND {allowed} AND c.kind = 'no_show' AND c.created_at >= $1),
+              (SELECT count(*) FROM cases c JOIN bookings b ON b.id = c.booking_id WHERE b.pro_id = p.id AND {allowed} AND c.kind = 'complaint' AND c.created_at >= $1)
+            FROM pros p""".replace("{allowed}", Automation.allowed("b"));
 
     private Quality() {}
 

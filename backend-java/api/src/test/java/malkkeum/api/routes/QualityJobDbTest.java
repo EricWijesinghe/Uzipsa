@@ -144,4 +144,12 @@ class QualityJobDbTest {
         assertEquals(List.of("closed", "closed", "closed", "waiting", "selected"), rows("SELECT state FROM quotes ORDER BY id"));
         assertEquals(0, PartnerJobsRoutes.closeStaleQuotes(db));
     }
+
+    @Test
+    void importedBookingsAndTheirCasesDoNotCountTowardsAScore() {
+        db.sql("UPDATE bookings SET channel = 'import' WHERE pro_id = ?").param(pro(12)).update();
+        Quality.recomputePass(db, cfg, notify, Instant.now());
+        assertEquals(List.of("0|0|0|0|2"), rows("SELECT concat_ws('|', inputs->>'jobs_assigned', inputs->>'checkins', inputs->>'complaints',"
+                + " inputs->>'cancellations_or_no_shows', inputs->>'rating_count') FROM partner_quality WHERE pro_id = '" + pro(12) + "'"));
+    }
 }
