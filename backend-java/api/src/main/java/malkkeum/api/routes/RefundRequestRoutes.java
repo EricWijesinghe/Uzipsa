@@ -27,9 +27,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Refunds that wait for an admin (migration 9010). Under the developer guard a consultant's cancel refunds nothing and
- * leaves one pending request; an admin other than the requester approves it with a password step-up (the refund then
- * runs as the console cancel's would) or rejects it. Java only: the Rust reference has no such routes.
+ * Refunds that wait for an admin (migration 9010). A consultant's cancel refunds nothing and leaves one pending request; an admin other than the requester approves it with a password step-up (the refund then
+ * runs as the console cancel's would) or rejects it, also with a step-up. Java only: the Rust reference has no such routes.
  */
 @RestController
 public class RefundRequestRoutes {
@@ -53,7 +52,7 @@ public class RefundRequestRoutes {
 
     /**
      * One pending request for what is still paid on the booking (all of it when {@code amount} is null, else at most
-     * {@code amount}). Null when nothing is left to refund or 0 was asked. Call after the cancel committed.
+     * {@code amount}). Null when nothing is left to refund or 0 was asked. Call inside the cancel's transaction.
      */
     static UUID queue(JdbcClient db, UUID booking, Long amount, UUID by) {
         long owed = Sql.on(db, """
@@ -110,8 +109,9 @@ public class RefundRequestRoutes {
     }
 
     /**
-     * Refunds through the gateway. The row is claimed (approved) before money moves, so a second approval stops at 409;
-     * a refusal before the refund puts it back to pending for another try.
+     * Refunds through the gateway. The row is claimed (approved) before money moves, so a second approval stops at 409.
+     * Only a settlement already at Toss (refused before any money moved) puts it back to pending; any other failure
+     * leaves it approved with {@code refunded} NULL and a {@code refund_request.failed} row, so nobody retries the money blindly.
      */
     @PostMapping("/v1/admin/refund-requests/{id}/approve")
     public ResponseEntity<byte[]> approve(HttpServletRequest req, @PathVariable("id") String idText) {
@@ -130,11 +130,42 @@ public class RefundRequestRoutes {
         try {
             refunded = bookings.refundAll(c.booking(), c.amount(), new BookingMoney.Actor("staff", a.id()));
         } catch (RuntimeException e) {
-            Sql.on(db, "UPDATE refund_requests SET state = 'pending', approved_by = NULL, decided_at = NULL WHERE id = $1 AND refunded IS NULL", id).update();
-            Ops.audit(db, "staff", a.id(), "refund_request.failed", id.toString(), Json.obj("booking", c.booking().toString()));
+            boolean beforeMoney = e instanceof ApiError ae && ae.status() == 409 && "settlement_in_transfer".equals(ae.code());
+            if (beforeMoney) {
+                Sql.on(db, "UPDATE refund_requests SET state = 'pending', approved_by = NULL, decided_at = NULL WHERE id = $1 AND refunded IS NULL", id).update();
+            }
+            Ops.audit(db, "staff", a.id(), "refund_request.failed", id.toString(),
+                    Json.obj("booking", c.booking().toString(), "released", beforeMoney, "error", e instanceof ApiError ae ? ae.code() : "internal"));
             throw e;
         }
-        final long done = refunded;
+        settle(id, c, refunded, a);
+        BookingRow b = BookingRow.load(db, c.booking());
+        notify.notify(Recipient.user(b.userId()), "booking.refunded", "환불됐어요", b.number(),
+                Json.obj("booking_id", c.booking().toString(), "refunded", refunded));
+        notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", c.booking().toString()));
+        return Http.json(200, load(id));
+    }
+
+    private static final int SETTLE_TRIES = 2;
+
+    /**
+     * The bookkeeping after the money moved: {@code refunded}, points and coupon back, the approve audit row. Tried twice;
+     * a second failure raises the payment_stuck alert (the row stays approved with {@code refunded} NULL) and answers 500.
+     */
+    private void settle(UUID id, Claim c, long done, Auth.Caller a) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                settleOnce(id, c, done, a);
+                return;
+            } catch (RuntimeException e) {
+                if (attempt < SETTLE_TRIES) continue;
+                Ops.record(db, "payment_stuck", "refund_request_bookkeeping");
+                throw ApiError.internal("refund request " + id + " refunded " + done + " but its bookkeeping failed", e);
+            }
+        }
+    }
+
+    private void settleOnce(UUID id, Claim c, long done, Auth.Caller a) {
         tx.executeWithoutResult(s -> {
             Sql.on(db, "UPDATE refund_requests SET refunded = $2 WHERE id = $1", id, done).update();
             // As a cancel with this refund would have done: points back in proportion, the coupon back on a full refund.
@@ -146,15 +177,15 @@ public class RefundRequestRoutes {
             Ops.audit(db, "staff", a.id(), "refund_request.approve", id.toString(),
                     Json.obj("booking", c.booking().toString(), "requested", c.amount(), "refunded", done));
         });
-        notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", c.booking().toString()));
-        return Http.json(200, load(id));
     }
 
+    /** The customer then gets no refund, so this too takes the password again. */
     @PostMapping("/v1/admin/refund-requests/{id}/reject")
     public ResponseEntity<byte[]> reject(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         Auth.liveAdmin(db, a.id());
+        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         requireOpen(id, a);
         Optional<UUID> booking = Sql.on(db, """
                 UPDATE refund_requests SET state = 'rejected', approved_by = $2, decided_at = now() WHERE id = $1 AND state = 'pending' RETURNING booking_id""",

@@ -105,11 +105,16 @@ public class OwnerRoutes {
                 "alert_phone_masked", row[1] == null ? null : Owner.maskPhone((String) row[1]), "active_sessions", sessions));
     }
 
-    /** Claims the owner role. Allowed only while no owner exists, and only with the claimant's own password step-up. */
+    /**
+     * Claims the owner role. Allowed only while no owner exists, and only with the claimant's own password step-up. The
+     * owner is the developer, so under the developer guard nobody claims it (409 developer_guard_on); the guard can only
+     * be switched on by an owner, who hands the role on by owner transfer (a lost password goes through the owner reset).
+     */
     @PostMapping("/v1/admin/owner/claim")
     public ResponseEntity<byte[]> claim(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         if (Auth.liveStaffRole(db, a.id()) != Auth.Role.STAFF_ADMIN) throw ApiError.forbidden();
+        if (guard.guarded()) throw ApiError.conflict("developer_guard_on");
         StepUp.requireOwnerStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         tx.executeWithoutResult(s -> {
             // An owner row left inactive still holds the single-owner slot; release it so the claim can go through.

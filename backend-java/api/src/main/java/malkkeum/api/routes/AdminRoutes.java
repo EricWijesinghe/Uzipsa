@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Body;
+import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
@@ -24,6 +25,7 @@ import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Replayable;
+import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import malkkeum.domain.Serde;
 import malkkeum.domain.Text;
@@ -63,10 +65,12 @@ public class AdminRoutes {
     private final Consult consult;
     private final Bookings bookings;
     private final FinanceRoutes finance;
+    private final Config cfg;
 
     public AdminRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Notify notify, Consult consult, ChatRoutes chat, Bookings bookings,
-            FinanceRoutes finance) {
+            FinanceRoutes finance, Config cfg) {
         this.db = db;
+        this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
         this.notify = notify;
@@ -253,8 +257,8 @@ public class AdminRoutes {
     record CancelRequest(Long refundAmount) {}
 
     /**
-     * Staff cancel with a refund. Live role, not the token: a deactivated account's token lives on for its TTL. Consultants
-     * may refund too: the refund never exceeds what the customer paid on a booking that is still open.
+     * Staff cancel. Live role, not the token: a deactivated account's token lives on for its TTL. Only an admin refunds
+     * here (with the password again under the developer guard); a consultant's cancel leaves the refund as a request.
      */
     @PostMapping("/v1/admin/bookings/{id}/cancel")
     @Replayable(nest = "/v1/admin")
@@ -269,20 +273,21 @@ public class AdminRoutes {
         BookingRow b = BookingRow.load(db, id);
         b.statusEnum().transition(BookingStatus.CANCELLED);
         if (c.refundAmount() != null && c.refundAmount() < 0) throw ApiError.badRequest("invalid_amount");
-        if (live != Auth.Role.STAFF_ADMIN && guard.guarded()) return cancelQueuingRefund(st, b, c.refundAmount());
+        if (live != Auth.Role.STAFF_ADMIN) return cancelQueuingRefund(st, b, c.refundAmount());
+        if (guard.guarded()) StepUp.requireRecentStepup(db, cfg, st, req.getHeader(StepUp.STEP_UP_HEADER));
         bookings.applyCancel(b, c.refundAmount(), new BookingMoney.Actor("staff", st.id()));
         Ops.audit(db, "staff", st.id(), "booking.cancel", id.toString(), Json.obj("refund_amount", c.refundAmount()));
         return Http.json(200, BookingRow.load(db, id).json());
     }
 
     /**
-     * A consultant's cancel under the developer guard: the booking is cancelled with nothing refunded, and what is still
-     * paid waits as one pending refund request until an admin approves it (RefundRequestRoutes). The answer is the booking
-     * plus {@code refund_request_id} (null when nothing was paid).
+     * A consultant's cancel: the booking is cancelled with nothing refunded, and what is still paid waits as one pending
+     * refund request until an admin approves it (RefundRequestRoutes). The request commits with the cancel. The answer is
+     * the booking plus {@code refund_request_id} (null when nothing was paid).
      */
     private ResponseEntity<byte[]> cancelQueuingRefund(Auth.Caller st, BookingRow b, Long refundAmount) {
-        bookings.applyCancel(b, 0L, new BookingMoney.Actor("staff", st.id()));
-        UUID request = RefundRequestRoutes.queue(db, b.id(), refundAmount, st.id());
+        UUID request = bookings.applyCancelAs(b, 0L, new BookingMoney.Actor("staff", st.id()), null,
+                () -> RefundRequestRoutes.queue(db, b.id(), refundAmount, st.id()));
         Ops.audit(db, "staff", st.id(), "booking.cancel", b.id().toString(),
                 Json.obj("refund_amount", refundAmount, "refund_request", request == null ? null : request.toString()));
         if (request != null) notify.send(Recipient.STAFF, "refund_request.created", Json.obj("booking_id", b.id().toString(), "id", request.toString()));

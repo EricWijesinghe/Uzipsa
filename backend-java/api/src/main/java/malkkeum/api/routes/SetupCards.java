@@ -145,7 +145,7 @@ public class SetupCards {
     @SuppressWarnings("unchecked")
     public ResponseEntity<byte[]> putSection(HttpServletRequest req, @PathVariable("section") String code) {
         boolean developerOnly = guard.guarded();
-        Auth.Caller a = developerOnly ? guard.developer(req) : guard.admin(req);
+        Auth.Caller a = guard.admin(req);
         Object input = Body.value(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
@@ -154,10 +154,6 @@ public class SetupCards {
         if (!(input instanceof Map<?, ?> incoming)) throw ApiError.badRequest("invalid_input");
         Map<String, Object> current = Integrations.loadSection(db, cfg.dataKey(), sec);
         Map<String, Object> merged = Integrations.merge(sec, current, (Map<String, Object>) incoming);
-        // The first save of a card that moves money needs the owner (with a password step-up). An unlock already checked it,
-        // and under the developer guard the request already passed the gate (its step-up is single use).
-        boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
-        if (moneyCard && lock instanceof LockState.Unsaved && !developerOnly) guard.developer(req, a);
         // Validate against env-only keys so this section stands on its own.
         Integrations base = Integrations.fromConfig(cfg);
         if (sec == Section.PAYOUT) base = base.withPayoutTossReady(payoutTossReady(merged));
@@ -166,6 +162,10 @@ public class SetupCards {
         } catch (Integrations.Invalid e) {
             throw ApiError.badRequest(e.getMessage());
         }
+        // The developer guard, and the first save of a card that moves money, need the owner with a password step-up (an
+        // unlock already checked a money card). Only after the input checks: the step-up is single use, a typo must not spend it.
+        boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
+        if (developerOnly || (moneyCard && lock instanceof LockState.Unsaved)) guard.developer(req, a);
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
         if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");
