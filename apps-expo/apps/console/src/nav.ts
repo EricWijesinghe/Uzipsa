@@ -46,6 +46,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'settings', icon: 'c_settings', label: 'cSetup', hint: 'navHintSettings', adminOnly: true },
       { slug: 'rules', icon: 'c_rules', label: 'rulesTab', hint: 'navHintRules', adminOnly: true },
       { slug: 'notify', icon: 'c_notify', label: 'ntNavLabel', hint: 'navHintNotify', adminOnly: true },
+      { slug: 'sms', icon: 'c_notify', label: 'smsNavLabel', hint: 'navHintSms', adminOnly: true },
       { slug: 'ops', icon: 'c_monitor', label: 'cOps', hint: 'navHintOps' },
       { slug: 'audit', icon: 'c_audit', label: 'cAudit', hint: 'navHintAudit', adminOnly: true },
       { slug: 'privacy', icon: 'c_privacy', label: 'prqTitle', hint: 'navHintPrivacy' },

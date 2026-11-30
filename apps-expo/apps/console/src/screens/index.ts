@@ -16,6 +16,7 @@ import PrivacyScreen from './privacy';
 import RulesScreen from './rules';
 import ScheduleScreen from './schedule';
 import SettingsScreen from './settings';
+import SmsScreen from './sms';
 import StaffScreen from './staff';
 
 const SCREENS: Record<string, ComponentType> = {
@@ -30,6 +31,7 @@ const SCREENS: Record<string, ComponentType> = {
   settings: SettingsScreen,
   rules: RulesScreen,
   notify: NotifyScreen,
+  sms: SmsScreen,
   ops: OpsScreen,
   audit: AuditScreen,
   privacy: PrivacyScreen,
