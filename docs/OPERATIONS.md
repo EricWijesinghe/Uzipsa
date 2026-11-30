@@ -121,6 +121,8 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/
 | `dahae load 파일.tar` | 미리 받아 둔 이미지 묶음 불러오기 (인터넷 없이 업데이트) | 서명 확인을 건너뛰어요 (설치 파일이 알려 줘요) |
 | `dahae heartbeat <https 주소>\|off` | 외부 가동 확인 주소 저장, 테스트 핑 | https 만 받아요 |
 | `dahae domain <새 도메인> [--yes]` | 서비스 주소 바꾸기: 먼저 새 주소로 `/health` 확인 (인증서 발급, 5분까지) → `.env` 백업 → `DOMAIN` 변경 → api·web 다시 시작 → 한 번 더 확인 | 먼저 확인할 때 실패하면 아무것도 바꾸지 않아요. 바꾼 뒤 실패하면 `.env` 를 되돌리고 종료 코드 3. 예전 주소는 계속 응답해요 |
+| `dahae workhost <직원용 주소>\|off` | 콘솔·직원 전용 주소(`WORK_HOST`) 정하기: DNS 확인 → api·web 다시 시작 → https 확인 | 주소 분리가 켜져 있으면 바꾸지 않아요. 응답하지 않으면 되돌려요 |
+| `dahae edge console\|all\|off [--yes]` | 주소 분리(`EDGE_SPLIT`): 콘솔·직원 경로(all 은 파트너 앱 API 까지)를 직원용 주소에서만 열기 | 직원용 주소가 이 서버를 가리키고 올바른 인증서로 응답할 때만 켜요. 켠 뒤 응답하지 않으면 다시 꺼요. 확인 문구 = 단계 이름 |
 | `dahae owner-reset` | 사장님 재설정 코드 만들기 | 확인 문구 `초기화` |
 | `dahae applinks --android-sha256 …  --apple-team-id …` | 네이버 로그인 앱 링크 설정 | 개발자가 값을 알려 줘요 |
 | `dahae demo load [--force]` / `dahae demo clear` | 체험용 데이터 넣기 / 지우기 (실제 고객 데이터는 지우지 않아요) | `demo clear` 는 확인 문구 `yes` |
@@ -182,7 +184,7 @@ v1.6.0 이하로 설치한 서버는 이 기능이 없으니 설치 줄을 한 �
 ### 서버 작업 요청 (API)
 사장님 인증을 거친 요청은 `POST /v1/admin/host/jobs` 로 들어가 작업 파일이 되고, 작업 실행기가 root 로 실행해요.
 허용된 종류는 다음뿐이에요: `backup-now`, `update`, `update-skip`, `channel stable|beta`, `restart api|web|db|all`, `schedule`,
-`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `rollback`, `keys-backup`
+`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `workhost-set <도메인>|off`, `edge-split console|all|off`, `rollback`, `keys-backup`
 (근거: [backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs), [deploy/agent.sh](../deploy/agent.sh) `job_args_ok`).
 상태 확인(`status-refresh`)과 DNS 확인(`domain-check`)을 빼면 모든 종류에 사장님의 재인증(비밀번호)이 필요해요 (`needs_owner`).
 결과(DNS 확인 JSON)는 `GET /v1/admin/host/jobs/{id}/output` 으로 10분 동안 읽을 수 있어요.
@@ -202,6 +204,17 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
 **v1.6.0 이하로 설치한 서버는 한 번 설치 줄을 다시 실행해야 해요.** 그 버전의 `dahae update` 는 작업 실행기와 `dahae` 명령을 바꾸지
 않아요 (그 뒤 버전부터는 바꿔요, [수동 업데이트](#수동-업데이트)). 새 종류(`rollback`·`keys-backup` 의 콘솔 버튼 등)를 모르는 예전 실행기에서는
 작업이 이유 없이 `rejected` 로 끝나요 (콘솔은 "서버의 관리 도구가 예전 버전이라 이 작업을 몰라요" 라고 보여 줘요). 설치 줄(웹 SSH 또는 AWS SSM Run Command)을 한 번 다시 실행하면 데이터는 그대로 두고 새 실행기와 명령이 들어가요.
+
+### 직원용 주소와 주소 분리 · Work host and host split
+콘솔·직원 화면을 공개 주소(`DOMAIN`, 예전 도메인 포함)에서 떼어 직원용 주소(`WORK_HOST`, 예: `work.도메인`)에서만 여는 단계예요.
+둘 다 비어 있으면(새 설치와 자동 업데이트의 기본값) 예전과 똑같아요: 자동 업데이트가 콘솔을 잠그는 일은 없어요.
+1. DNS 에 `work.도메인` A 레코드를 이 서버 IP 로 추가해요 (AAAA 없이).
+2. `sudo dahae workhost work.도메인` (콘솔 작업 `workhost-set`): 두 주소 모두에서 콘솔이 열려요. 직원에게 새 주소를 알려요.
+3. `sudo dahae edge console` (작업 `edge-split`): 공개 주소의 `/admin`·`/admin-legacy` 는 직원용 주소로 302, `/v1/admin/*`·`/v1/auth/staff/*`·`/v1/staff/*`·`/v1/team/*`·`/v1/dev/*`·`/v1/openapi.json` 은 404.
+   직원 로그인 토큰에는 발급한 주소(`site`)가 들어가고, 직원 토큰은 그 주소에서만 통해요 (Caddy 가 `X-Edge-Site` 를 찍고 클라이언트 값은 버려요).
+   `all` 은 파트너 앱 API(`/v1/partner/*`, `/v1/member/*`)까지 옮겨요: 파트너 앱이 직원용 주소를 쓰기 전에는 켜지 마세요.
+4. 분리를 켜면 Caddy 의 접속 제한도 켜져요: 로그인·인증번호 IP 당 30회/분, 인증번호 보내기 IP 당 20회/10분, 관리 API 로그인 세션당 300회/분.
+- 잠겼을 때: 서버에서 `sudo dahae edge off` 하면 바로 예전처럼 돌아가요.
 
 ### 도메인 바꾸기 · Domain move
 콘솔 설정 > 도메인에서 해요 (DNS 확인 → 사장님 비밀번호 재인증). 터미널에서는 `sudo dahae domain 새도메인`.
