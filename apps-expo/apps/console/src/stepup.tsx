@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   isApiError,
@@ -14,6 +14,8 @@ import {
 import { useT } from '@uzipsa/i18n';
 import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
+import { GlassModal, useHeld } from '@uzipsa/ui/src/glass';
+
 import { CodeField } from './mfa';
 
 type RunSensitive = <T>(action: () => Promise<T>) => Promise<T>;
@@ -27,6 +29,10 @@ const StepUpContext = createContext<RunSensitive | null>(null);
  */
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // A fresh dialog (empty field, no old error) each time it opens; the closing one keeps its state while it fades
+  // and unmounts after, so the typed password or code does not linger.
+  const [round, setRound] = useState(0);
+  const held = useHeld(open ? round : null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const confirmPassword = useCallback(
@@ -34,6 +40,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       new Promise<boolean>((resolve) => {
         resolver.current?.(false);
         resolver.current = resolve;
+        setRound((r) => r + 1);
         setOpen(true);
       }),
     [],
@@ -49,7 +56,9 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   return (
     <StepUpContext.Provider value={run}>
       {children}
-      {open ? <StepUpDialog onDone={() => close(true)} onCancel={() => close(false)} /> : null}
+      {held !== null ? (
+        <StepUpDialog key={held} visible={open} onDone={() => close(true)} onCancel={() => close(false)} />
+      ) : null}
     </StepUpContext.Provider>
   );
 }
@@ -67,7 +76,7 @@ export const stepUpMode = (m: Pick<MfaStatus, 'totp' | 'passkeys'> | null) =>
 /** A passkey answers only on the host it was made on: the server lists `passkey` in `methods` only for this host. */
 export const stepUpPasskeyHere = (m: Pick<MfaStatus, 'methods'> | null) => m?.methods.includes('passkey') ?? false;
 
-function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone: () => void; onCancel: () => void }) {
   const { t, error } = useT();
   const api = useApi();
   const [status, setStatus] = useState<MfaStatus | null | undefined>(undefined);
@@ -89,7 +98,15 @@ function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () =
   const here = stepUpPasskeyHere(status ?? null);
   const passkey = mode === 'factor' && here && passkeysSupported();
 
+  // Read at call time: a fading dialog keeps showing (and handing out) the handlers it had while open.
+  const live = useRef(visible);
+  useEffect(() => {
+    live.current = visible;
+  }, [visible]);
+
   const attempt = async (action: () => Promise<void>) => {
+    // Enter after Cancel must not store a step-up the user just declined.
+    if (!live.current || busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -110,74 +127,63 @@ function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () =
   if (status === undefined) return null;
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={s.scrim}>
-        <View style={s.dialog} accessibilityViewIsModal>
-          <Txt variant="title" accessibilityRole="header">
-            {t(mode === 'factor' ? 'mfStepUpTitle' : 'cStepUpTitle')}
-          </Txt>
-          <Txt color={light.inkSoft}>{t(mode === 'factor' ? 'mfStepUpBody' : 'cStepUpBody')}</Txt>
-          {mode === 'factor' ? (
-            <>
-              {passkey ? (
-                <SecondaryButton
-                  label={t('mfUsePasskey')}
-                  onPress={() => void attempt(() => staffStepUpPasskey(api))}
-                  disabled={busy}
-                />
-              ) : null}
-              {status?.totp ? <CodeField value={value} onChange={setValue} onSubmit={confirm} /> : null}
-              {!here && !status?.totp ? <Txt color={light.inkSoft}>{t('err_passkey_none')}</Txt> : null}
-            </>
-          ) : (
-            <Field
-              value={value}
-              onChangeText={setValue}
-              placeholder={t('cPassword')}
-              accessibilityLabel={t('cPassword')}
-              autoComplete="current-password"
-              secureTextEntry
-              autoFocus
-              onSubmitEditing={() => (value && !busy ? confirm() : undefined)}
+    <GlassModal visible={visible} onRequestClose={onCancel} gutter={space.gutter} style={s.dialog}>
+      <Txt variant="title" accessibilityRole="header">
+        {t(mode === 'factor' ? 'mfStepUpTitle' : 'cStepUpTitle')}
+      </Txt>
+      <Txt color={light.inkSoft}>{t(mode === 'factor' ? 'mfStepUpBody' : 'cStepUpBody')}</Txt>
+      {mode === 'factor' ? (
+        <>
+          {passkey ? (
+            <SecondaryButton
+              label={t('mfUsePasskey')}
+              onPress={() => void attempt(() => staffStepUpPasskey(api))}
+              disabled={busy}
             />
-          )}
-          {failure ? (
-            <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {failure}
-            </Txt>
           ) : null}
-          {mode === 'factor' && !status?.totp ? null : (
-            <PrimaryButton
-              label={t('cStepUpConfirm')}
-              onPress={confirm}
-              disabled={mode === 'factor' ? value.length !== 6 : value === ''}
-              busy={busy}
-            />
-          )}
-          <View style={s.cancel}>
-            <TextButton label={t('cStepUpCancel')} onPress={onCancel} color={light.inkSoft} disabled={busy} />
-          </View>
-        </View>
+          {status?.totp ? <CodeField value={value} onChange={setValue} onSubmit={confirm} /> : null}
+          {!here && !status?.totp ? <Txt color={light.inkSoft}>{t('err_passkey_none')}</Txt> : null}
+        </>
+      ) : (
+        <Field
+          value={value}
+          onChangeText={setValue}
+          placeholder={t('cPassword')}
+          accessibilityLabel={t('cPassword')}
+          autoComplete="current-password"
+          secureTextEntry
+          autoFocus
+          onSubmitEditing={() => (value && !busy ? confirm() : undefined)}
+        />
+      )}
+      {failure ? (
+        <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {failure}
+        </Txt>
+      ) : null}
+      {mode === 'factor' && !status?.totp ? null : (
+        <PrimaryButton
+          label={t('cStepUpConfirm')}
+          onPress={confirm}
+          disabled={mode === 'factor' ? value.length !== 6 : value === ''}
+          busy={busy}
+        />
+      )}
+      <View style={s.cancel}>
+        <TextButton label={t('cStepUpCancel')} onPress={onCancel} color={light.inkSoft} disabled={busy} />
       </View>
-    </Modal>
+    </GlassModal>
   );
 }
 
 const s = StyleSheet.create({
-  scrim: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space.gutter,
-    backgroundColor: 'rgba(23,35,44,0.4)',
-  },
   dialog: {
+    alignSelf: 'center',
     width: '100%',
     maxWidth: 400,
     gap: space.md,
     padding: space.xxl,
     borderRadius: radii.card,
-    backgroundColor: light.surface,
   },
   cancel: { alignItems: 'center' },
 });

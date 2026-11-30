@@ -1,17 +1,63 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Link, Redirect, Slot, useGlobalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 
 import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
+import {
+  duration,
+  easing,
+  GlassButton,
+  GlassHeader,
+  GlassSheet,
+  GlassTabBar,
+  phaseOpacity,
+  transition,
+  useGlass,
+  usePresence,
+} from '@uzipsa/ui/src/glass';
 
 import { BrandMark, setConsoleLang } from '../../src/brand';
 import { openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
 import { findSection, groupsFor, type ConsoleSection } from '../../src/nav';
 
 const RAIL = 248;
+// The top bar's own height: the menu button plus its hairline.
+const TOP_BAR = MIN_TOUCH + 1;
+
+/**
+ * The rail and the top bar swap at the WIDE breakpoint: each grows or shrinks its own size while it fades, so the
+ * page beside it moves with it instead of snapping (spec §9, P37). Already there on the first render: no entrance.
+ */
+function useSlot(on: boolean, side: 'width' | 'height', size: number) {
+  const { reduceMotion } = useGlass();
+  const ms = reduceMotion ? duration.reduced : duration.medium;
+  const { mounted, phase } = usePresence(on, ms, false);
+  const closing = phase === 'exiting';
+  const style: ViewStyle = {
+    [side]: phase === 'shown' ? size : 0,
+    opacity: phaseOpacity(phase),
+    overflow: 'hidden',
+    ...transition([side, 'opacity'], ms, easing.move),
+  };
+  const hidden = {
+    pointerEvents: closing ? ('none' as const) : ('auto' as const),
+    accessibilityElementsHidden: closing,
+    importantForAccessibility: closing ? ('no-hide-descendants' as const) : ('auto' as const),
+  };
+  return { mounted, style, hidden };
+}
 
 /** Signed-in shell: sidebar (wide) or drawer (narrow) around the current section. */
 export default function ConsoleLayout() {
@@ -22,44 +68,38 @@ export default function ConsoleLayout() {
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
   const current = findSection(section, role);
-  if (!signedIn) return <Redirect href="/login" />;
   const wide = width >= WIDE;
+  const rail = useSlot(wide, 'width', RAIL);
+  const bar = useSlot(!wide, 'height', TOP_BAR);
+  if (!signedIn) return <Redirect href="/login" />;
   return (
     <View style={s.root}>
-      {wide ? <Sidebar /> : null}
+      {rail.mounted ? (
+        <View style={rail.style} {...rail.hidden}>
+          <Sidebar />
+        </View>
+      ) : null}
       <View style={s.main}>
-        {!wide ? (
-          <View style={s.topBar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('navGroupMain')}
-              onPress={() => setDrawer(true)}
-              style={s.iconButton}
-            >
-              <MaterialIcons name="menu" size={24} color={light.ink} />
-            </Pressable>
-            {current ? (
-              <Txt variant="titleSmall" weight="700" accessibilityRole="header" numberOfLines={1} style={s.topTitle}>
-                {t(current.label)}
-              </Txt>
-            ) : null}
+        {bar.mounted ? (
+          <View style={bar.style} {...bar.hidden}>
+            <GlassHeader style={s.topBar}>
+              <GlassButton accessibilityLabel={t('navGroupMain')} onPress={() => setDrawer(true)}>
+                <MaterialIcons name="menu" size={24} color={light.ink} />
+              </GlassButton>
+              {current ? (
+                <Txt variant="titleSmall" weight="700" accessibilityRole="header" numberOfLines={1} style={s.topTitle}>
+                  {t(current.label)}
+                </Txt>
+              ) : null}
+            </GlassHeader>
           </View>
         ) : null}
         <Slot />
       </View>
-      {!wide && drawer ? (
-        <View style={StyleSheet.absoluteFill}>
-          <Pressable
-            style={s.scrim}
-            accessibilityRole="button"
-            accessibilityLabel={t('navCloseMenu')}
-            onPress={() => setDrawer(false)}
-          />
-          <View style={s.drawer}>
-            <Sidebar onNavigate={() => setDrawer(false)} />
-          </View>
-        </View>
-      ) : null}
+      {/* Mounted while closed so it can slide out; widening the window closes it. */}
+      <GlassSheet visible={!wide && drawer} side="left" closeLabel={t('navCloseMenu')} onClose={() => setDrawer(false)}>
+        <Sidebar onNavigate={() => setDrawer(false)} />
+      </GlassSheet>
     </View>
   );
 }
@@ -77,9 +117,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // Folded or open as the user left it; until they choose, it follows the route (a 더보기 route shows its row).
   const [moreChoice, setMoreChoice] = useState<boolean | null>(null);
   const moreOpen = moreChoice ?? inMore;
+  const glass = useGlass();
 
   return (
-    <View style={s.rail}>
+    <GlassTabBar edge="right" style={s.rail}>
       <View style={s.brandRow}>
         <BrandMark size={32} />
         <View style={s.brandText}>
@@ -87,7 +128,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <Txt variant="titleSmall" weight="700" numberOfLines={1} {...{ translate: 'no' }}>
             {brand}
           </Txt>
-          <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
+          <Txt variant="small" color={light.inkSoft} numberOfLines={1}>
             {t('cTitle')}
           </Txt>
         </View>
@@ -105,13 +146,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   onPress={() => setMoreChoice(!moreOpen)}
                   style={s.groupHead}
                 >
-                  <Txt variant="label" color={light.inkMuted}>
+                  <Txt variant="label" color={light.inkSoft}>
                     {t(g.label)}
                   </Txt>
-                  <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={20} color={light.inkMuted} />
+                  <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={20} color={light.inkSoft} />
                 </Pressable>
               ) : (
-                <Txt variant="label" color={light.inkMuted} style={s.groupHead}>
+                <Txt variant="label" color={light.inkSoft} style={s.groupHead}>
                   {t(g.label)}
                 </Txt>
               )}
@@ -145,11 +186,35 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <MaterialIcons name="open-in-new" size={20} color={light.inkSoft} />
         <Txt color={light.inkSoft}>{t('legacyConsole')}</Txt>
       </Pressable>
+      {/* The whole row is the switch: a full-size target and one tab stop; the Switch only shows the state. */}
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: glass.solid }}
+        accessibilityLabel={t('cGlassOff')}
+        onPress={() => glass.setSolid(!glass.solid)}
+        style={s.footerRow}
+      >
+        <MaterialIcons name="blur-off" size={20} color={light.inkSoft} />
+        <Txt color={light.inkSoft} style={s.navLabel}>
+          {t('cGlassOff')}
+        </Txt>
+        <Switch
+          value={glass.solid}
+          disabled
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          trackColor={{ false: light.line, true: light.brand }}
+          thumbColor={light.surface}
+          // react-native-web greys a disabled thumb unless its colour is given.
+          {...{ activeThumbColor: light.surface }}
+        />
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => void logout(api)} style={s.footerRow}>
         <MaterialIcons name="logout" size={20} color={light.inkSoft} />
         <Txt color={light.inkSoft}>{t('logout')}</Txt>
       </Pressable>
-    </View>
+    </GlassTabBar>
   );
 }
 
@@ -174,7 +239,7 @@ function NavRow({
     }
   }, [selected]);
   // Link asChild hands its child one flattened style object: a style function would be dropped, so hover is state.
-  const style = StyleSheet.flatten([s.navRow, selected ? s.navOn : hovered ? s.navHover : null]);
+  const style = StyleSheet.flatten([s.navRow, selected ? s.navOn : hovered ? s.navHover : null, NAV_FADE]);
   return (
     <View ref={box}>
       <Link href={`/${section.slug}`} asChild onPress={onNavigate}>
@@ -203,16 +268,13 @@ function NavRow({
   );
 }
 
+// Hover and selection tints fade instead of snapping (spec §9, P6).
+const NAV_FADE = transition(['background-color'], duration.micro);
+
 const s = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row', backgroundColor: light.canvas },
   main: { flex: 1 },
-  rail: {
-    width: RAIL,
-    height: '100%',
-    backgroundColor: light.surface,
-    borderRightWidth: 1,
-    borderRightColor: light.line,
-  },
+  rail: { width: RAIL, height: '100%' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, minHeight: 72 },
   brandText: { flex: 1, minWidth: 0 },
   railBody: { paddingHorizontal: space.sm, paddingBottom: space.lg },
@@ -232,6 +294,7 @@ const s = StyleSheet.create({
     paddingHorizontal: space.md,
     marginVertical: 1,
     borderRadius: radii.chip,
+    backgroundColor: 'rgba(240,244,246,0)',
   },
   navOn: { backgroundColor: light.primaryTint },
   navHover: { backgroundColor: light.surfaceHigh },
@@ -254,16 +317,6 @@ const s = StyleSheet.create({
     paddingVertical: space.sm,
     minHeight: MIN_TOUCH,
   },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.sm,
-    backgroundColor: light.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: light.line,
-  },
-  iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm },
   topTitle: { flex: 1, marginLeft: space.xs },
-  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(23,35,44,0.4)' },
-  drawer: { position: 'absolute', top: 0, bottom: 0, left: 0 },
 });

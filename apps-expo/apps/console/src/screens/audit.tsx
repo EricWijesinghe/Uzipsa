@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { auditLog, type Json } from '@uzipsa/api';
 import { addDays, seoulDate } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
-import { ConfirmDialog, EmptyState, FilterChips, Txt, light, space, MIN_TOUCH } from '@uzipsa/ui';
+import { EmptyState, FilterChips, Txt, light, space, MIN_TOUCH } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, Loaded, MoreButton, Muted, Screen, str, useAdminPages } from '../kit';
 
@@ -130,7 +131,7 @@ export default function AuditScreen() {
           )
         }
       </Loaded>
-      <ConfirmDialog
+      <GlassDialog
         visible={open !== null}
         title={t('audDetailTitle')}
         confirmLabel={t('audClose')}
@@ -148,7 +149,7 @@ export default function AuditScreen() {
             </Txt>
           </View>
         ) : null}
-      </ConfirmDialog>
+      </GlassDialog>
     </Screen>
   );
 }
