@@ -52,7 +52,11 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/admin/me/mfa/totp/setup"), RustRoutes.key("POST", "/v1/admin/me/mfa/totp/enable"),
             RustRoutes.key("DELETE", "/v1/admin/me/mfa/totp"), RustRoutes.key("POST", "/v1/admin/me/mfa/recovery-codes"),
             RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys/options"), RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys"),
-            RustRoutes.key("DELETE", "/v1/admin/me/mfa/passkeys/{id}"), RustRoutes.key("POST", "/v1/admin/staff/{id}/mfa/reset"));
+            RustRoutes.key("DELETE", "/v1/admin/me/mfa/passkeys/{id}"), RustRoutes.key("POST", "/v1/admin/staff/{id}/mfa/reset"),
+            // M1.5 over-the-air app updates
+            RustRoutes.key("GET", "/v1/app-updates/manifest"), RustRoutes.key("GET", "/v1/app-updates/assets/{hash}"),
+            RustRoutes.key("GET", "/v1/admin/app-updates"), RustRoutes.key("POST", "/v1/admin/app-updates"),
+            RustRoutes.key("POST", "/v1/admin/app-updates/{id}/publish"), RustRoutes.key("POST", "/v1/admin/app-updates/{id}/rollback"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

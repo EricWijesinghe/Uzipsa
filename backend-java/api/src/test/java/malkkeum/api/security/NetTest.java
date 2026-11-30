@@ -59,6 +59,17 @@ class NetTest {
     }
 
     @Test
+    void otaAssetDownloadsHaveTheirOwnBucketNotTheManifest() {
+        assertEquals(RateLimit.Bucket.APP_UPDATE_ASSET, RateLimit.bucketFor("/v1/app-updates/assets/" + "A".repeat(43)));
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/app-updates/manifest"));
+        assertFalse(RateLimit.Bucket.APP_UPDATE_ASSET.isDurable());
+        RateLimit.Limiter l = limiter(1, 0);
+        Ip a = ip("10.0.0.9");
+        for (int i = 0; i < 3; i++) assertTrue(l.check(RateLimit.Bucket.APP_UPDATE_ASSET, a, 0));
+        assertTrue(l.check(RateLimit.Bucket.GENERAL, a, 0), "asset downloads leave the general budget alone");
+    }
+
+    @Test
     void lockoutKeysAndBackoffMatchRust() {
         for (JsonNode v : Vectors.list(V.get("lockout_keys"))) {
             List<Lockout.Key> want = new ArrayList<>();

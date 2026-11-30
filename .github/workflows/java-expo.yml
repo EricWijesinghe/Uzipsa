@@ -229,6 +229,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: node --test scripts/ota-bundle.test.mjs
       - run: npm run check:banned
       # check:web reads the exported web bundles, so both builds run first.
       - run: npm run build:customer && npm run build:console
