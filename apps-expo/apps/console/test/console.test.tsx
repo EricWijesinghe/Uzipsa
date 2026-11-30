@@ -229,7 +229,7 @@ describe('step-up', () => {
       if (call.path === '/v1/auth/staff/step-up') {
         return (call.body as { password: string }).password === 'right'
           ? { body: { stepup_token: 'su1', valid_minutes: 5 } }
-          : { status: 401, body: { error: { code: 'unauthorized' } } };
+          : { status: 400, body: { error: { code: 'wrong_password' } } };
       }
       return call.headers.get('X-Step-Up') === 'su1'
         ? { body: { ok: true } }
@@ -262,7 +262,7 @@ describe('step-up', () => {
     const { api, calls } = fakeApi(
       (call) =>
         call.path === '/v1/auth/staff/step-up'
-          ? { status: 401, body: { error: { code: 'unauthorized' } } }
+          ? { status: 400, body: { error: { code: 'wrong_password' } } }
           : { status: 403, body: { error: { code: 'stepup_required' } } },
       'console',
     );
@@ -291,6 +291,46 @@ describe('step-up', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'sign out everywhere' }));
     expect((await screen.findByLabelText('비밀번호')).props.value).toBe('');
     expect(screen.queryByText('비밀번호가 맞지 않아요')).toBeNull();
+  });
+
+  it('Escape while the password is being checked neither closes the dialog nor drops the step-up', async () => {
+    const { api } = fakeApi(
+      (call) =>
+        call.path === '/v1/auth/staff/step-up'
+          ? { body: { stepup_token: 'su1', valid_minutes: 5 } }
+          : call.headers.get('X-Step-Up') === 'su1'
+            ? { body: { ok: true } }
+            : { status: 403, body: { error: { code: 'stepup_required' } } },
+      'console',
+    );
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' });
+    // The step-up answer waits until the test lets it through, so Escape lands while the dialog is busy.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = {
+      ...api,
+      request: async (path: string, init?: RequestInit, ms?: number) => {
+        if (path === '/v1/auth/staff/step-up') await gate;
+        return api.request(path, init, ms);
+      },
+    };
+    const onResult = jest.fn();
+    await render(
+      <ApiProvider api={slow}>
+        <StepUpProvider>
+          <Probe onResult={onResult} />
+        </StepUpProvider>
+      </ApiProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'sign out everywhere' }));
+    await fireEvent.changeText(await screen.findByLabelText('비밀번호'), 'right');
+    await fireEvent.press(screen.getByRole('button', { name: '확인하고 계속' }));
+    // Escape on the web, Android back: bubbles from the title up to the dialog's Modal.
+    await fireEvent(screen.getByText('비밀번호로 한 번 더 확인'), 'requestClose');
+    expect(screen.getByText('비밀번호로 한 번 더 확인')).toBeTruthy();
+
+    await act(async () => release());
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith({ ok: true }));
   });
 });
 

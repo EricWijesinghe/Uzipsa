@@ -308,6 +308,7 @@
   "err_passkey_exists": "This passkey is already added.",
   "err_passkey_none": "No passkey is set up for this address.",
   "err_passkey_unsupported": "This browser cannot use passkeys.",
+  "err_passkey_failed": "The passkey could not be used. Please try again.",
   "err_passkey_name_too_long": "Names can be up to 60 characters.",
   "cGlassOff": "Turn off transparency"
 }

@@ -1,4 +1,6 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+
+import { passkeyAssertion } from '@uzipsa/api';
 
 import { refreshCookieFor } from '../src/api';
 import { codeDigits, groupKey, qrRuns } from '../src/mfa';
@@ -59,5 +61,26 @@ describe('sign-in factors in the console', () => {
       }),
     ).toBe(false);
     expect(refreshCookieFor('https://work.example.com', null)).toBe(false);
+  });
+});
+
+describe('passkey prompt errors', () => {
+  const g = globalThis as { PublicKeyCredential?: unknown; navigator?: unknown };
+  const saved = { pkc: g.PublicKeyCredential, nav: g.navigator };
+  afterEach(() => {
+    g.PublicKeyCredential = saved.pkc;
+    Object.defineProperty(globalThis, 'navigator', { value: saved.nav, configurable: true, writable: true });
+  });
+  const failWith = (name: string) => {
+    g.PublicKeyCredential = function PublicKeyCredential() {};
+    const credentials = { get: () => Promise.reject(Object.assign(new Error(name), { name })), create: jest.fn() };
+    Object.defineProperty(globalThis, 'navigator', { value: { credentials }, configurable: true, writable: true });
+    return passkeyAssertion({ challenge_id: 'c1', public_key: { challenge: 'AA', allowCredentials: [] } });
+  };
+
+  it('reads a closed or timed-out prompt as a cancel and anything else as a failure to show', async () => {
+    await expect(failWith('NotAllowedError')).rejects.toMatchObject({ code: 'cancelled' });
+    await expect(failWith('AbortError')).rejects.toMatchObject({ code: 'cancelled' });
+    await expect(failWith('SecurityError')).rejects.toMatchObject({ code: 'passkey_failed' });
   });
 });

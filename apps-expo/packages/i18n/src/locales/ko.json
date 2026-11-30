@@ -1274,6 +1274,7 @@
  "err_owner_transfer_self": "자기 자신에게는 소유자를 넘길 수 없어요",
  "err_passkey_challenge_expired": "시간이 지났어요. 다시 해 주세요.",
  "err_passkey_exists": "이미 등록된 패스키예요.",
+ "err_passkey_failed": "패스키를 쓰지 못했어요. 다시 해 주세요.",
  "err_passkey_invalid": "패스키를 확인하지 못했어요. 다시 해 주세요.",
  "err_passkey_name_too_long": "이름은 60자까지 쓸 수 있어요.",
  "err_passkey_none": "이 주소에 등록된 패스키가 없어요.",
