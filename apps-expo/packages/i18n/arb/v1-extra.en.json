@@ -249,5 +249,6 @@
   "cSetupSmsEgressIpUnknown": "Could not find this server's IP. Check its public IP on your server's admin screen.",
   "cSetupSmsIpHint": "The last send was refused for this server's IP. Once the IP below is on Solapi console › API Key › Allowed IPs, send the texts again.",
   "cSetupSmsProviderCode": "Solapi error code {code}",
-  "cSetupSmsSenderUnusable": "The sender number cannot be used right now (status: {status}). Check it in Solapi console › Sender numbers."
+  "cSetupSmsSenderUnusable": "The sender number cannot be used right now (status: {status}). Check it in Solapi console › Sender numbers.",
+  "cGlassOff": "Turn off transparency"
 }

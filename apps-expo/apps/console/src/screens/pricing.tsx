@@ -22,17 +22,8 @@ import {
 } from '@uzipsa/api';
 import { hourLabel, visitHours, type Pricing, type Service } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  ConfirmDialog,
-  FilterChips,
-  ListRow,
-  PrimaryButton,
-  TextButton,
-  Txt,
-  light,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { FilterChips, ListRow, PrimaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import {
   Card,
@@ -217,7 +208,7 @@ function ServiceDialog({ sv, onClose }: { sv: AdminService; onClose: () => void 
   };
   const p = sv.pricing;
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={service(sv.code)}
       confirmLabel={t('save')}
@@ -238,7 +229,7 @@ function ServiceDialog({ sv, onClose }: { sv: AdminService; onClose: () => void 
           ))
         : null}
       {p.type === 'quote' ? <Muted>{t('cgPriceQuote')}</Muted> : null}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
@@ -258,7 +249,7 @@ function NewServiceDialog({ onClose }: { onClose: () => void }) {
     if (ok !== undefined) onClose();
   };
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={t('cgNewServiceTitle')}
       confirmLabel={t('save')}
@@ -300,7 +291,7 @@ function NewServiceDialog({ onClose }: { onClose: () => void }) {
           />
         </>
       )}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 

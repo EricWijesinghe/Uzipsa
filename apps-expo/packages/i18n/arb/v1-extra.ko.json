@@ -227,5 +227,6 @@
   "cSetupSmsEgressIpUnknown": "서버 IP를 확인하지 못했어요. 서버 관리 화면에서 공인 IP를 확인해 주세요.",
   "cSetupSmsIpHint": "마지막 발송이 IP 허용 목록 때문에 거부됐어요. 아래 IP를 Solapi 콘솔 › API Key › 허용 IP에 추가했다면 다시 보내 주세요.",
   "cSetupSmsProviderCode": "Solapi 오류 코드 {code}",
-  "cSetupSmsSenderUnusable": "발신번호를 지금 쓸 수 없어요(상태: {status}). Solapi 콘솔 › 발신번호 관리에서 확인해 주세요."
+  "cSetupSmsSenderUnusable": "발신번호를 지금 쓸 수 없어요(상태: {status}). Solapi 콘솔 › 발신번호 관리에서 확인해 주세요.",
+  "cGlassOff": "투명 효과 끄기"
 }

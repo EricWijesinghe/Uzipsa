@@ -20,17 +20,8 @@ import {
 } from '@uzipsa/api';
 import { v1Stage, visitLabel, STAGE_KEYS } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import {
-  ConfirmDialog,
-  InfoRow,
-  SecondaryButton,
-  StatusPill,
-  TextButton,
-  Txt,
-  light,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
@@ -186,7 +177,7 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
           <SecondaryButton label={t(cancelLabel)} onPress={() => setAsk('cancel')} />
         ) : null}
       </View>
-      <ConfirmDialog
+      <GlassDialog
         visible={ask !== null}
         title={t(ask === 'complete' ? 'cMarkDone' : cancelLabel)}
         body={
@@ -220,7 +211,7 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
             ) : null}
           </>
         ) : null}
-      </ConfirmDialog>
+      </GlassDialog>
     </Card>
   );
 }
@@ -255,7 +246,7 @@ function RefundRequests({ bookingId }: { bookingId: string }) {
           </View>
         </View>
       ))}
-      <ConfirmDialog
+      <GlassDialog
         visible={rejecting !== null}
         title={t('cRefundReject')}
         body={t('cRefundRejectAsk')}

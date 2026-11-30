@@ -1,0 +1,81 @@
+import { GlassView } from 'expo-glass-effect';
+import { createContext, useContext, type ReactNode } from 'react';
+import { View, type ViewProps, type ViewStyle } from 'react-native';
+
+import { useGlass } from './provider';
+import type { GlassTier } from './tier';
+import {
+  elevation as shadows,
+  glassBlur,
+  glassEdge,
+  specular,
+  tintColor,
+  type Elevation,
+  type GlassMaterial,
+} from './tokens';
+
+export type GlassEdge = 'top' | 'bottom' | 'left' | 'right' | 'none';
+
+// Glass over glass is banned: a surface inside another one draws no fill of its own.
+const Nested = createContext(false);
+
+const EDGE_WIDTH = 1;
+
+/** The look of a surface; `tier` null = nested inside another surface (edges only). */
+export function surfaceStyle(
+  material: GlassMaterial,
+  tier: GlassTier | null,
+  edge: GlassEdge,
+  highContrast: boolean,
+  lift?: Elevation,
+): ViewStyle {
+  const line = highContrast ? glassEdge.contrast : glassEdge.hairline;
+  const side = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right', none: null }[edge];
+  const edges: ViewStyle =
+    side && tier !== 'G1' ? { [`border${side}Width`]: EDGE_WIDTH, [`border${side}Color`]: line } : {};
+  if (tier === null) return edges;
+  const lit = tier === 'G2' || tier === 'W' || tier === 'G3';
+  const boxShadow = [lift ? shadows[lift] : null, lit ? glassEdge.top : null].filter(Boolean).join(', ');
+  return {
+    ...edges,
+    ...(tier === 'G1' ? null : { backgroundColor: tintColor(material, tier) }),
+    ...(boxShadow ? { boxShadow } : null),
+    ...(lit ? { backgroundImage: specular } : null),
+    // react-native-web passes backdrop-filter through (and adds the -webkit- prefix).
+    ...(tier === 'W' ? ({ backdropFilter: glassBlur[material] } as ViewStyle) : null),
+  };
+}
+
+export type GlassSurfaceProps = ViewProps & {
+  material: GlassMaterial;
+  /** Where the hairline goes, toward the content. */
+  edge?: GlassEdge;
+  elevation?: Elevation;
+  children?: ReactNode;
+};
+
+/** The material: Liquid Glass on iOS 26, backdrop-filter on the web, tint + highlight elsewhere, opaque on tier S. */
+export function GlassSurface({ material, edge = 'none', elevation, style, children, ...rest }: GlassSurfaceProps) {
+  const { tier, highContrast } = useGlass();
+  const nested = useContext(Nested);
+  const look = surfaceStyle(material, nested ? null : tier, edge, highContrast, elevation);
+  const body = <Nested.Provider value>{children}</Nested.Provider>;
+  if (!nested && tier === 'G1') {
+    return (
+      <GlassView
+        glassEffectStyle={material === 'thin' ? 'clear' : 'regular'}
+        tintColor={tintColor(material, tier)}
+        colorScheme="light"
+        style={[look, style]}
+        {...rest}
+      >
+        {body}
+      </GlassView>
+    );
+  }
+  return (
+    <View style={[look, style]} {...rest}>
+      {body}
+    </View>
+  );
+}

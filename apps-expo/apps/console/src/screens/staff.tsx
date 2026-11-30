@@ -8,17 +8,8 @@ import { StyleSheet, View } from 'react-native';
 import { inviteStaff, resetStaffPassword, setStaffActive, staffList, useApi, type Json } from '@uzipsa/api';
 import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import {
-  ConfirmDialog,
-  FilterChips,
-  PrimaryButton,
-  StatusPill,
-  TextButton,
-  Txt,
-  light,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
 
@@ -71,7 +62,7 @@ export default function StaffScreen() {
       </Loaded>
       {inviting ? <InviteDialog onClose={() => setInviting(false)} onCode={setCode} /> : null}
       {resetting ? <ResetDialog m={resetting} onClose={() => setResetting(null)} onCode={setCode} /> : null}
-      <ConfirmDialog
+      <GlassDialog
         visible={code !== null}
         title={t('cStaffCodeTitle')}
         body={t('cStaffCodeBody')}
@@ -83,7 +74,7 @@ export default function StaffScreen() {
         <Txt variant="headline" selectable accessibilityLabel={t('cStaffCodeTitle')}>
           {code ?? ''}
         </Txt>
-      </ConfirmDialog>
+      </GlassDialog>
     </Screen>
   );
 }
@@ -142,7 +133,7 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         {wide ? actions : null}
       </View>
       {wide ? null : actions}
-      <ConfirmDialog
+      <GlassDialog
         visible={confirmOff}
         title={t('cDeactivate')}
         body={str(m.name)}
@@ -198,7 +189,7 @@ function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
     if (reply(await run(() => inviteStaff(api, body)))) onClose();
   };
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={t('cStaffInviteTitle')}
       body={t('cStaffInviteBody')}
@@ -232,7 +223,7 @@ function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
         onChange={(role) => set({ role })}
       />
       <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
@@ -251,7 +242,7 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
     if (reply(await run(() => resetStaffPassword(api, str(m.id), body)))) onClose();
   };
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={t(m.invited === true ? 'cStaffInviteResend' : 'cStaffReset')}
       body={str(m.name)}
@@ -271,7 +262,7 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
           <LabeledField label={t('cStaffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         </>
       ) : null}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
