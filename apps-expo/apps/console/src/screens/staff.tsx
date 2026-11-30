@@ -20,7 +20,7 @@ import {
   useToast,
 } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun, useWide } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
 
 type Channel = 'sms' | 'copy';
 
@@ -88,8 +88,12 @@ export default function StaffScreen() {
   );
 }
 
+/** Codes and on/off for this row: an admin's are the developer's under the developer guard. */
+export const staffActionsOpen = (m: Json, devLock: boolean) => m.role !== 'admin' || !devLock;
+
 function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const { t } = useT();
+  const open = staffActionsOpen(m, useDevLock());
   const api = useApi();
   const { run, busy } = useRun();
   const [confirmOff, setConfirmOff] = useState(false);
@@ -110,7 +114,7 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         <StatusPill tone="cancelled" label={t('cStaffInactive')} />
       </View>
     ) : null;
-  const actions = (
+  const actions = !open ? null : (
     <View style={s.actions}>
       {active ? <TextButton label={t('cStaffReset')} onPress={onReset} /> : null}
       {m.invited === true ? (

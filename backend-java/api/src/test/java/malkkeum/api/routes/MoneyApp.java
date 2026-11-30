@@ -63,6 +63,10 @@ final class MoneyApp implements AutoCloseable {
         env.put("JWT_SECRET", JWT_SECRET);
         env.put("DATA_KEY", "07".repeat(32));
         env.put("RATE_GENERAL_PER_MIN", "100000");
+        // A host-job queue with an inbox, so a job request reaches its role checks (no runner reads it).
+        java.nio.file.Path jobs = java.nio.file.Files.createTempDirectory("money-jobs");
+        java.nio.file.Files.createDirectories(jobs.resolve("inbox"));
+        env.put("HOST_JOBS_DIR", jobs.toString());
         if (dev) env.put("DEV_MODE", "1");
         Config cfg = Config.from(env::get);
         SpringApplication app = new SpringApplication(App.class);

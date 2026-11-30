@@ -1,5 +1,6 @@
 // 상담함 (k02, k03): customer threads only, the thread with its booking summary and 결제 요청 보내기 above it.
 // Wide: list and thread side by side; narrow: the thread replaces the list (back returns).
+// Admins see pending refund requests above the list (any server event refetches them), each opening its booking.
 
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -13,8 +14,10 @@ import {
   adminMessages,
   adminSendText,
   adminThreads,
+  pendingRefundRequests,
   resendPaymentRequest,
   useApi,
+  useSession,
   type AdminBookingDetail,
   type ChatMessage,
   type ChatThread,
@@ -46,7 +49,19 @@ import {
   space,
 } from '@uzipsa/ui';
 
-import { adminKey, Loaded, MoreButton, str, useAdmin, useAdminPages, useDetailOpen, useRun, useWide } from '../kit';
+import {
+  adminKey,
+  Card,
+  Loaded,
+  MoreButton,
+  str,
+  useAdmin,
+  useAdminPages,
+  useDetailOpen,
+  useRun,
+  useWide,
+} from '../kit';
+import { isAdmin } from '../nav';
 import { PaymentRequestDialog } from './payment-request';
 
 /** Longest chat message the server takes. */
@@ -100,7 +115,12 @@ export default function InboxScreen() {
   };
 
   useDetailOpen(!wide && current !== null);
-  const list = <ThreadList pages={pages} selectedId={current?.id} onSelect={setSelected} />;
+  const list = (
+    <View style={s.grow}>
+      <PendingRefunds />
+      <ThreadList pages={pages} selectedId={current?.id} onSelect={setSelected} />
+    </View>
+  );
   if (!wide) {
     return current ? <ThreadView thread={current} onBack={back} key={current.id} /> : list;
   }
@@ -109,6 +129,30 @@ export default function InboxScreen() {
       <View style={s.listPane}>{list}</View>
       <View style={s.grow}>{current ? <ThreadView thread={current} key={current.id} /> : <SelectHint />}</View>
     </View>
+  );
+}
+
+/** Every pending refund request with its count, for admins; nothing when none wait. */
+export function PendingRefunds() {
+  const { t, won } = useT();
+  const { role } = useSession();
+  const q = useAdmin(['refund-requests', 'pending'], pendingRefundRequests, isAdmin(role));
+  const items = q.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <Card title={t('cRefundPendingTitle', { count: items.length })}>
+      {items.map((r) => (
+        <TextButton
+          key={str(r.id)}
+          label={t('cRefundPendingLine', {
+            number: str(r.booking_number),
+            name: str(r.requested_by_name) || '-',
+            amount: r.amount == null ? t('cRefundRequestAll') : won(Number(r.amount)),
+          })}
+          onPress={() => router.push(`/schedule?booking=${encodeURIComponent(str(r.booking_id))}`)}
+        />
+      ))}
+    </Card>
   );
 }
 

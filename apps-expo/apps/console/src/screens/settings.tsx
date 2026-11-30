@@ -40,7 +40,7 @@ import {
 } from '@uzipsa/ui';
 
 import { pickFile } from '../files';
-import { Card, LabeledField, Loaded, Muted, Screen, str, ToggleRow, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Screen, str, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
 
 export default function SettingsScreen() {
   const setup = useAdmin(['setup'], adminSetup);
@@ -292,7 +292,9 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const [result, setResult] = useState<{ ok: boolean; code?: string } | null>(null);
   const [ask, setAsk] = useState(false);
   const configured = card.configured === true;
-  const locked = card.locked === true;
+  // Keys are the developer's under the developer guard: other admins see the card read-only.
+  const devLock = useDevLock();
+  const locked = card.locked === true || devLock;
   const unlocked = card.unlock_expires_at != null;
   const failure = (e: unknown) =>
     isApiError(e, 'card_locked') ? t('cSetupLocked') : isApiError(e, 'forbidden') ? t('cSetupOwnerOnly') : null;
@@ -320,7 +322,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   };
   const status = !configured
     ? { tone: 'cancelled' as const, label: t('cSetupNotConnected') }
-    : locked
+    : card.locked === true
       ? { tone: 'done' as const, label: t('cSetupLockedBadge') }
       : unlocked
         ? { tone: 'consult' as const, label: t('cSetupUnlockedBadge') }
@@ -366,18 +368,20 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
           />
         ),
       )}
-      {locked ? <Muted>{t('cSetupLocked')}</Muted> : null}
+      {devLock ? <Muted>{t('cDevOnly')}</Muted> : card.locked === true ? <Muted>{t('cSetupLocked')}</Muted> : null}
       {result ? (
         <Txt color={result.ok ? light.brand : light.danger} accessibilityLiveRegion="polite">
           {result.ok ? t('cSetupConnected') : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue')}
         </Txt>
       ) : null}
       <View style={s.buttons}>
-        <PrimaryButton compact label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />
-        {configured && card.can_test !== false ? (
+        {devLock ? null : (
+          <PrimaryButton compact label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />
+        )}
+        {configured && card.can_test !== false && !devLock ? (
           <SecondaryButton label={t('cSetupTest')} onPress={() => void test()} disabled={busy} />
         ) : null}
-        {locked ? (
+        {card.locked === true && !devLock ? (
           <SecondaryButton
             label={t('cSetupUnlock')}
             onPress={() => void run(() => unlockIntegration(api, code), { failure })}
@@ -387,7 +391,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
         {unlocked ? (
           <TextButton label={t('cSetupLockNow')} onPress={() => void run(() => lockIntegration(api, code))} />
         ) : null}
-        {configured && card.source === 'console' ? (
+        {configured && card.source === 'console' && !devLock ? (
           <TextButton label={t('cSetupClear')} color={light.danger} onPress={() => setAsk(true)} />
         ) : null}
       </View>

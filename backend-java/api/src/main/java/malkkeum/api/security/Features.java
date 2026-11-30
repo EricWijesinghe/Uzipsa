@@ -1,0 +1,32 @@
+package malkkeum.api.security;
+
+import java.util.List;
+import malkkeum.api.core.Sql;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * Switches for the company-merge work, stored as {@code settings} rows {@code feature.<name>} holding a JSON boolean.
+ * Every switch ships off; the developer turns it on from the console (FeatureRoutes). A missing row is off.
+ */
+public final class Features {
+    /**
+     * M0.2: integration keys, feature flags and maintenance, demo data and host jobs need the developer; an admin's cancel
+     * asks for the password again; admin deactivation and admin password codes need the developer. (A consultant's
+     * refund always waits for an admin, switch or not: that rule can lock nobody out.)
+     */
+    public static final String DEVELOPER_GUARD = "developer_guard";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD);
+
+    private Features() {}
+
+    static String key(String name) { return "feature." + name; }
+
+    public static boolean on(JdbcClient db, String name) {
+        return Sql.on(db, "SELECT value = 'true'::jsonb FROM settings WHERE key = $1", key(name)).query(Boolean.class).optional().orElse(false);
+    }
+
+    public static void set(JdbcClient db, String name, boolean on) {
+        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+                key(name), Sql.jsonb(on)).update();
+    }
+}

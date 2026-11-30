@@ -26,7 +26,7 @@ A delta never overwrites a booking the app changed after its import, nor one who
 reported as dropped (`changed_in_app`, `customer_erased`, `booking_gone`). A revert keeps a customer it created when
 anything now refers to that account (sign-in, address, coupon, consent) and counts it as `users_kept` in the audit log.
 
-## Operator steps (owner, on the server)
+## Operator steps (developer, on the server)
 
 1. Get read-only dumps from DODA, made with exactly
    `mysqldump --single-transaction --no-tablespaces <database> | gzip > <source>.sql.gz`:
@@ -36,7 +36,7 @@ anything now refers to that account (sign-in, address, coupon, consent) and coun
    (`brain`, `cleanus`, `counselor`). Folder: `sudo install -d -m 700 /opt/malkkeum/import`.
 2. Note each dump's hash: `sha256sum /opt/malkkeum/import/brain.sql.gz`. The import job hashes the file it loads; staging
    refuses a different hash (`import_dump_sha256_mismatch`).
-3. Console, signed in as owner with the password step-up: queue host job `import` with arg `brain`
+3. Console, signed in as the developer with the password step-up: queue host job `import` with arg `brain`
    (`POST /v1/admin/host/jobs {"kind":"import","arg":"brain"}`). Wait until it is `ok` (a big dump takes minutes).
 4. `POST /v1/admin/import/batches {"source":"brain","job_id":"<job id>","dump_sha256":"<hash>"}` stages the dump.
    CLEANUS also needs `"cleanus_company_id":<DODA id>` here: only that company's rows are copied.

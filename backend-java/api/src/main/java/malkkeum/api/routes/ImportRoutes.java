@@ -33,8 +33,8 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Developer-only import of the old company systems (PLAN-final §9): register a staged dump, dry run, read the report,
- * approve its hash, commit, revert. Uzipsa only (no Rust route). Guarded by owner + step-up until the developer role
- * (eco/m0-2, guard.developer()) lands. The CLEANUS AES keys come with each dry run and commit and are never stored.
+ * approve its hash, commit, revert. Uzipsa only (no Rust route). Every route is guard.developer() (the developer with a
+ * single-use step-up). The CLEANUS AES keys come with each dry run and commit and are never stored.
  */
 @RestController
 public class ImportRoutes {
@@ -68,13 +68,13 @@ public class ImportRoutes {
 
     @GetMapping("/v1/admin/import/batches")
     public ResponseEntity<byte[]> list(HttpServletRequest req) {
-        guard.owner(req);
+        guard.developer(req);
         return Http.json(200, Json.obj("batches", importer.list()));
     }
 
     @GetMapping("/v1/admin/import/batches/{id}")
     public ResponseEntity<byte[]> detail(HttpServletRequest req, @PathVariable("id") String id) {
-        guard.owner(req);
+        guard.developer(req);
         return Http.json(200, importer.view(AuthRoutes.pathUuid(id)));
     }
 
@@ -84,7 +84,7 @@ public class ImportRoutes {
      */
     @PostMapping("/v1/admin/import/batches")
     public ResponseEntity<byte[]> stage(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         StageBody b = bind(req, StageBody.class);
         Source source = Source.parse(b.source()).orElseThrow(() -> ApiError.badRequest("unknown_import_source"));
         UUID job = AuthRoutes.pathUuid(b.jobId());
@@ -100,14 +100,14 @@ public class ImportRoutes {
 
     @PostMapping("/v1/admin/import/batches/{id}/dry-run")
     public ResponseEntity<byte[]> dryRun(HttpServletRequest req, @PathVariable("id") String id) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         DryRunBody b = bind(req, DryRunBody.class);
         return Http.json(200, importer.dryRun(AuthRoutes.pathUuid(id), b.serviceCode(), keys(b.cleanusAesKeys()), a.id()));
     }
 
     @PostMapping("/v1/admin/import/batches/{id}/approve")
     public ResponseEntity<byte[]> approve(HttpServletRequest req, @PathVariable("id") String id) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         UUID batch = AuthRoutes.pathUuid(id);
         importer.approve(batch, bind(req, ApproveBody.class).reportHash(), a.id());
         return Http.json(200, importer.view(batch));
@@ -115,14 +115,14 @@ public class ImportRoutes {
 
     @PostMapping("/v1/admin/import/batches/{id}/commit")
     public ResponseEntity<byte[]> commit(HttpServletRequest req, @PathVariable("id") String id) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         CommitBody b = bind(req, CommitBody.class);
         return Http.json(200, importer.commit(AuthRoutes.pathUuid(id), keys(b.cleanusAesKeys()), a.id()));
     }
 
     @PostMapping("/v1/admin/import/batches/{id}/revert")
     public ResponseEntity<byte[]> revert(HttpServletRequest req, @PathVariable("id") String id) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         return Http.json(200, importer.revert(AuthRoutes.pathUuid(id), a.id()));
     }
 

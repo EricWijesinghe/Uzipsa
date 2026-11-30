@@ -17,7 +17,6 @@ import malkkeum.api.security.Codec;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.Passwords;
-import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
@@ -94,7 +93,7 @@ public class StaffRoutes {
         }
         // An admin account carries the whole console, so only the owner, with a password step-up, can make one.
         if (n.role().equals("admin")) {
-            owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+            guard.developer(req, a);
             Owner.requireOwnerSms(db, a.id());
         }
         UUID id;
@@ -123,8 +122,11 @@ public class StaffRoutes {
         if (row.isPresent() && row.get().owner() && !x.active()) throw ApiError.badRequest("owner_cannot_deactivate");
         // Switching an admin back on is making an admin: the owner, as for a new one.
         boolean revivesAdmin = x.active() && row.isPresent() && row.get().role().equals("admin");
+        // Under the developer guard switching an admin off is the developer's too: an admin cannot remove another.
+        boolean removesAdmin = !x.active() && row.isPresent() && row.get().role().equals("admin") && guard.guarded();
+        if (removesAdmin) guard.developer(req, a);
         if (revivesAdmin) {
-            owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+            guard.developer(req, a);
             Owner.requireOwnerSms(db, a.id());
         }
         tx.executeWithoutResult(s -> {
@@ -136,6 +138,7 @@ public class StaffRoutes {
         });
         Ops.audit(db, "staff", a.id(), "staff.active", id.toString(), Json.obj("active", x.active()));
         if (revivesAdmin) owner.notify(a.id(), "owner.notice", "관리자 계정을 다시 켰어요");
+        if (removesAdmin) owner.notify(a.id(), "owner.notice", "관리자 계정을 껐어요");
         return Http.json(200, Json.obj("ok", true));
     }
 

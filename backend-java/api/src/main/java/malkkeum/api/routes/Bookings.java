@@ -11,6 +11,7 @@ import java.sql.Array;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
@@ -83,7 +84,14 @@ public class Bookings {
      * One transaction holds the booking row lock from the status check through the refund to the status change. With
      * {@code why}, its condition is re-checked under the lock, so a request re-sent or paid since it was picked is left alone.
      */
-    public void applyCancelAs(BookingRow b, Long refundCap, Actor actor, SystemCancel why) {
+    public void applyCancelAs(BookingRow b, Long refundCap, Actor actor, SystemCancel why) { applyCancelAs(b, refundCap, actor, why, () -> null); }
+
+    /**
+     * {@link #applyCancelAs(BookingRow, Long, Actor, SystemCancel)} that runs {@code inTx} last inside the cancel's
+     * transaction and returns its answer, so a row the cancel owes (a refund request) commits with it or not at all.
+     */
+    public <T> T applyCancelAs(BookingRow b, Long refundCap, Actor actor, SystemCancel why, Supplier<T> inTx) {
+        List<T> extra = new ArrayList<>(1);
         long refunded = tx.execute(s -> {
             if (lockStatus(db, b.id()) != b.status()) throw ApiError.conflict("booking_changed");
             if (why != null) {
@@ -108,6 +116,7 @@ public class Bookings {
             PointsRoutes.reverseSpend(db, b.id(), pr[1], pr[0]);
             Sql.on(db, "UPDATE quotes SET state = 'closed', updated_at = now() WHERE booking_id = $1 AND state = 'waiting'", b.id()).update();
             Sql.on(db, "UPDATE settlements SET state = 'held' WHERE booking_id = $1 AND state IN ('pending','waiting_balance')", b.id()).update();
+            extra.add(inTx.get());
             return pr[1];
         });
         if (b.threadId() != null) {
@@ -121,6 +130,7 @@ public class Bookings {
         notify.notify(Recipient.user(b.userId()), "booking.cancelled", "예약이 취소됐어요", b.number(),
                 Json.obj("booking_id", b.id().toString(), "refunded", refunded));
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", b.id().toString()));
+        return extra.get(0);
     }
 
     /** The customer's cancel with the cancel-fee policy. {@code acceptedFee} must match the fee shown in the preview. */

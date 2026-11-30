@@ -105,11 +105,16 @@ public class OwnerRoutes {
                 "alert_phone_masked", row[1] == null ? null : Owner.maskPhone((String) row[1]), "active_sessions", sessions));
     }
 
-    /** Claims the owner role. Allowed only while no owner exists, and only with the claimant's own password step-up. */
+    /**
+     * Claims the owner role. Allowed only while no owner exists, and only with the claimant's own password step-up. The
+     * owner is the developer, so under the developer guard nobody claims it (409 developer_guard_on); the guard can only
+     * be switched on by an owner, who hands the role on by owner transfer (a lost password goes through the owner reset).
+     */
     @PostMapping("/v1/admin/owner/claim")
     public ResponseEntity<byte[]> claim(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         if (Auth.liveStaffRole(db, a.id()) != Auth.Role.STAFF_ADMIN) throw ApiError.forbidden();
+        if (guard.guarded()) throw ApiError.conflict("developer_guard_on");
         StepUp.requireOwnerStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         tx.executeWithoutResult(s -> {
             // An owner row left inactive still holds the single-owner slot; release it so the claim can go through.
@@ -133,7 +138,7 @@ public class OwnerRoutes {
         Auth.Caller a = guard.admin(req);
         UUID to = body(req, TransferInput.class).id();
         if (to.equals(a.id())) throw ApiError.badRequest("owner_transfer_self");
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         Owner.requireOwnerSms(db, a.id());
         boolean targetOk = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND role = 'admin' AND active AND NOT is_owner)", to)
                 .query(Boolean.class).single();
@@ -155,7 +160,7 @@ public class OwnerRoutes {
      */
     @PutMapping("/v1/admin/me/alert-phone")
     public ResponseEntity<byte[]> setAlertPhone(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         PhoneInput in = body(req, PhoneInput.class);
         String phone = AuthRoutes.phone(in.phone());
         Optional<String> old = Sql.on(db, "SELECT alert_phone FROM staff WHERE id = $1", a.id()).query((rs, n) -> Optional.ofNullable(rs.getString(1)))
@@ -212,7 +217,7 @@ public class OwnerRoutes {
     /** Ends every session of the owner, this one included. */
     @PostMapping("/v1/admin/me/sign-out-all")
     public ResponseEntity<byte[]> signOutAll(HttpServletRequest req) {
-        Auth.Caller a = guard.owner(req);
+        Auth.Caller a = guard.developer(req);
         tx.executeWithoutResult(s -> Owner.endSessionsTx(db, a.id()));
         Ops.audit(db, "staff", a.id(), "owner.sessions_ended", a.id().toString(), Map.of());
         return Http.json(200, Json.obj("ok", true));
