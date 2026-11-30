@@ -24,7 +24,6 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
-import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -409,7 +408,7 @@ public class Domains {
     public ResponseEntity<byte[]> retire(HttpServletRequest req, @PathVariable("host") String hostText) {
         Auth.Caller a = guard.admin(req);
         String host = asciiLower(hostText);
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         if (load().aliases().stream().noneMatch(x -> x.host().equals(host))) throw ApiError.notFound();
         Model d = update(m -> {
             Model r = withoutAlias(m, host, Instant.now());

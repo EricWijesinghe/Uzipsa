@@ -3,10 +3,12 @@ plugins {
 }
 
 val appVersion = (findProperty("appVersion") as String?) ?: System.getenv("APP_VERSION") ?: "dev"
-// The Rust tree this build reads (migrations, password list, API spec); -PrustBackend=<dir> points a parity build at
+// The Rust tree this build reads (password list, API spec); -PrustBackend=<dir> points a parity build at
 // another checkout of the same commit's working tree.
 val rustBackend = rootProject.file((findProperty("rustBackend") as String?) ?: "../backend")
-val migrationsDir = rustBackend.resolve("migrations")
+// Migrations are this repo's own (the Java server owns the schema; Rust is files only): a pull request's new migration
+// must reach its Java build even when the parity reference is master's tree.
+val migrationsDir = rootProject.file("../backend/migrations")
 val breachedPasswords = rustBackend.resolve("crates/api/src/data/breached_passwords.txt")
 val openapiSpec = rustBackend.resolve("crates/api/openapi.json")
 val cargoToml = rustBackend.resolve("Cargo.toml")

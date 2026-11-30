@@ -24,7 +24,6 @@ import malkkeum.api.integrations.SetupProbe;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
-import malkkeum.api.security.StepUp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -145,6 +144,7 @@ public class SetupCards {
     @PutMapping("/v1/admin/setup/{section}")
     @SuppressWarnings("unchecked")
     public ResponseEntity<byte[]> putSection(HttpServletRequest req, @PathVariable("section") String code) {
+        boolean developerOnly = guard.guarded();
         Auth.Caller a = guard.admin(req);
         Object input = Body.value(req);
         Section sec = section(code);
@@ -154,9 +154,12 @@ public class SetupCards {
         if (!(input instanceof Map<?, ?> incoming)) throw ApiError.badRequest("invalid_input");
         Map<String, Object> current = Integrations.loadSection(db, cfg.dataKey(), sec);
         Map<String, Object> merged = Integrations.merge(sec, current, (Map<String, Object>) incoming);
-        // The first save of a card that moves money needs the owner (with a password step-up). An unlock already checked it.
+        // The developer guard, and the first save of a card that moves money, need the owner with a password step-up (an
+        // unlock already checked a money card). Refused before the input checks, as the Rust server does; the single-use
+        // token is spent only after them, so a typo does not cost the password.
         boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
-        if (moneyCard && lock instanceof LockState.Unsaved) owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        boolean needsDeveloper = developerOnly || (moneyCard && lock instanceof LockState.Unsaved);
+        if (needsDeveloper) guard.checkDeveloper(req, a);
         // Validate against env-only keys so this section stands on its own.
         Integrations base = Integrations.fromConfig(cfg);
         if (sec == Section.PAYOUT) base = base.withPayoutTossReady(payoutTossReady(merged));
@@ -165,6 +168,7 @@ public class SetupCards {
         } catch (Integrations.Invalid e) {
             throw ApiError.badRequest(e.getMessage());
         }
+        if (needsDeveloper) guard.developer(req, a);
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
         if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");
@@ -179,7 +183,7 @@ public class SetupCards {
 
     @DeleteMapping("/v1/admin/setup/{section}")
     public ResponseEntity<byte[]> clearSection(HttpServletRequest req, @PathVariable("section") String code) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.adminOrDeveloper(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
         if (lock instanceof LockState.Locked) throw ApiError.conflict("card_locked");
@@ -274,7 +278,7 @@ public class SetupCards {
     }
 
     private Instant tryUnlock(HttpServletRequest req, Auth.Caller a, Section sec) {
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         if (Integrations.lockState(db, sec) instanceof LockState.Unsaved) throw ApiError.conflict("nothing_saved");
         // The window and its audit record commit together: an open window always has a record.
         return tx.execute(s -> {
@@ -397,7 +401,7 @@ public class SetupCards {
 
     @PostMapping("/v1/admin/setup/{section}/test")
     public ResponseEntity<byte[]> testSection(HttpServletRequest req, @PathVariable("section") String code) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.adminOrDeveloper(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
         if (!mayTest(lock, a.id(), owner.isOwner(a.id()))) throw ApiError.forbidden();

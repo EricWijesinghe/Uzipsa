@@ -104,6 +104,7 @@ public class SiteRoutes {
         BookingRow b = ownActiveJob(a.id(), id);
         if (!Safety.revealAllowed(b.visitDate(), RustTime.todayKst())) throw ApiError.conflict("entry_code_not_today");
         Ops.audit(db, "pro", a.id(), "entry_code.reveal", id.toString(), Json.obj());
+        Ops.piiReveal(db, "pro", a.id(), id.toString(), "entry_code", "visit_day");
         String enc = Sql.on(db, "SELECT access_code_enc FROM bookings WHERE id = $1", id).query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
         String code = enc == null ? null : Crypto.decrypt(cfg.dataKey(), Crypto.Aad.ACCESS_CODE, enc).orElse(null);
         return Http.json(200, Json.obj("entry_code", code));

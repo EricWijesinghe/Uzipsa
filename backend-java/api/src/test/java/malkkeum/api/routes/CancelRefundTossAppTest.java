@@ -110,7 +110,8 @@ class CancelRefundTossAppTest {
         Res preview = app.call("GET", "/v1/bookings/" + id + "/cancel-preview", c.token(), null);
         assertEquals(200, preview.status(), preview.toString());
         long fee = (Long) preview.at("fee");
-        String staff = app.staffToken("consultant");
+        // An admin: a consultant's cancel refunds nothing, it leaves a request (DeveloperGuardAppTest).
+        String staff = app.staffToken("admin");
         CompletableFuture<Res> customer = CompletableFuture.supplyAsync(() -> call("POST", "/v1/bookings/" + id + "/cancel", c.token(), Json.obj("accepted_fee", fee)));
         CompletableFuture<Res> desk = CompletableFuture.supplyAsync(() -> call("POST", "/v1/admin/bookings/" + id + "/cancel", staff, Map.of()));
         Res a = customer.join();

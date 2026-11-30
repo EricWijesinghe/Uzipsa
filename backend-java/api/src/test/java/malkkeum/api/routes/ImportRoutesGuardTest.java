@@ -17,19 +17,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 
 /**
- * Every import route asks for the owner (owner + password step-up) before anything else: an admin who is not the
- * owner, or the owner without a fresh step-up, gets 403 and nothing is read or written.
+ * Every import route asks for the developer (guard.developer(): owner flag + single-use step-up) before anything else:
+ * an admin who is not the developer, or the developer without a fresh step-up, gets 403 and nothing is read or written.
  */
 class ImportRoutesGuardTest {
-    /** The guard as it answers an admin without owner + step-up: owner() refuses; no weaker check is stubbed. */
-    private static final Guard NOT_OWNER = new Guard(null, null, null) {
+    /** The guard as it answers an admin without developer + step-up: developer() refuses; no weaker check is stubbed. */
+    private static final Guard NOT_DEVELOPER = new Guard(null, null, null) {
         @Override
-        public Auth.Caller owner(HttpServletRequest req) { throw ApiError.stepUpRequired(); }
+        public Auth.Caller developer(HttpServletRequest req) { throw ApiError.stepUpRequired(); }
     };
 
     @Test
-    void everyImportRouteRefusesAnyoneButTheSteppedUpOwner() throws Exception {
-        ImportRoutes routes = new ImportRoutes(null, null, NOT_OWNER, null);
+    void everyImportRouteRefusesAnyoneButTheSteppedUpDeveloper() throws Exception {
+        ImportRoutes routes = new ImportRoutes(null, null, NOT_DEVELOPER, null);
         List<Method> handlers = Arrays.stream(ImportRoutes.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(GetMapping.class) || m.isAnnotationPresent(PostMapping.class)).toList();
         assertEquals(7, handlers.size(), "a new import route must be added to this test's count");

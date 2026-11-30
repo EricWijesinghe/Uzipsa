@@ -14,7 +14,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { queryKeys, useApi, type Api, type Page } from '@uzipsa/api';
+import { adminFeatures, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
 
@@ -30,6 +30,15 @@ export const adminKey = (...parts: unknown[]) => [...queryKeys.admin, ...parts];
 export function useAdmin<T>(parts: unknown[], load: (api: Api) => Promise<T>, enabled = true) {
   const api = useApi();
   return useQuery({ queryKey: adminKey(...parts), queryFn: () => load(api), enabled });
+}
+
+/** Developer settings are closed to this viewer: the developer guard is on and the viewer is not the developer. */
+export const devLocked = (f: AdminFeatures | undefined) =>
+  f?.features?.developer_guard === true && f.viewer_is_developer !== true;
+
+/** {@link devLocked} for the signed-in viewer. Until the switches load (or if they fail) nothing is hidden: the server decides. */
+export function useDevLock(): boolean {
+  return devLocked(useAdmin(['features'], adminFeatures).data);
 }
 
 /** A cursor-paged list (`X-Next-Cursor`). Rows of every loaded page, in order. */
