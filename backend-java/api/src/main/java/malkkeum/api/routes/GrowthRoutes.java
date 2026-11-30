@@ -19,6 +19,7 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Crypto;
@@ -244,6 +245,7 @@ public class GrowthRoutes {
     }
 
     public static void rewardOnPaidCompletion(JdbcClient db, UUID booking) {
+        if (!Automation.rewards(db, booking)) return; // phone and imported orders, and old-system ones before cutover, earn no referral reward
         record B(UUID friend, long paid, Long finalPrice, Long listPrice, long discount) {}
         B b = Sql.on(db, "SELECT user_id, paid_amount, final_price, list_price, discount FROM bookings WHERE id = $1", booking)
                 .query((rs, n) -> new B(rs.getObject(1, UUID.class), rs.getLong(2), Bookings.i64(rs, "final_price"), Bookings.i64(rs, "list_price"), rs.getLong(5)))

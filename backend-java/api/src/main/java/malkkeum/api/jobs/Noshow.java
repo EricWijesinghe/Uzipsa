@@ -66,7 +66,7 @@ public class Noshow {
                          WHERE b.status = %d AND b.pro_id IS NOT NULL AND b.checked_in_at IS NULL AND b.visit_date <= %s
                            AND ((b.visit_date + make_interval(hours => b.start_hour::int)) AT TIME ZONE 'Asia/Seoul')
                                + make_interval(mins => $1) <= now()
-                           AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.booking_id = b.id AND c.kind = 'no_show')""".formatted(assigned, Util.KST_TODAY),
+                           AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.booking_id = b.id AND c.kind = 'no_show') AND %s""".formatted(assigned, Util.KST_TODAY, Automation.allowed("b")),
                 (int) grace).query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2))).list();
         long opened = 0;
         for (Due d : due) {

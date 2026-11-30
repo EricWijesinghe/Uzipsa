@@ -18,6 +18,7 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
 import malkkeum.api.i18n.I18n;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
@@ -55,13 +56,13 @@ public class PartnerJobsRoutes {
     /** How often waiting quotes on visits that have passed (or were cancelled) are closed. */
     public static final long STALE_QUOTE_PASS_EVERY_SECS = 300;
 
-    /** Same rule as domain partner.is_visible, in SQL for the feed. */
+    /** Same rule as domain partner.is_visible, in SQL for the feed; imported and not-yet-cut-over bookings stay with staff. */
     static final String VISIBLE = """
             p.status = 'verified'
                 AND b.service_code = ANY(pp.services) AND b.district_code = ANY(pp.districts)
                 AND (EXTRACT(ISODOW FROM b.visit_date)::int - 1)::smallint = ANY(pp.weekdays)
                 AND (CASE WHEN b.start_hour < 12 THEN 'morning' ELSE 'afternoon' END) = ANY(pp.day_parts)
-                AND NOT (b.visit_date = ANY(pp.days_off))""";
+                AND NOT (b.visit_date = ANY(pp.days_off))""" + " AND " + Automation.allowed("b");
 
     /** The booking's counts options in the owner's catalogue order: [{label_key, label}], null for non-counts services. */
     static final String COUNT_UNITS = """
@@ -219,8 +220,8 @@ public class PartnerJobsRoutes {
                     UPDATE bookings SET pro_id = $2, status = %d, accepted_at = now(), updated_at = now(),
                                assignee_id = (SELECT id FROM team_members WHERE pro_id = $2 AND role = 'owner')
                              WHERE id = $1 AND pro_id IS NULL AND team_name IS NULL AND status = %d AND answers IS NULL
-                               AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.pro_id = $2 AND %s)
-                             RETURNING user_id, number""".formatted(assigned, confirmed, ProSchedule.clash("bookings")), id, a.id())
+                               AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.pro_id = $2 AND %s) AND %s
+                             RETURNING user_id, number""".formatted(assigned, confirmed, ProSchedule.clash("bookings"), Automation.allowed("bookings")), id, a.id())
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional();
             if (won.isEmpty()) {
                 boolean overlaps = claimable(id) && ProSchedule.scheduleClash(db, id, "pro_id", a.id());
