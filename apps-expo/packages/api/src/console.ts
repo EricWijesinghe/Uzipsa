@@ -258,3 +258,54 @@ export const privacyDelete = (api: Api, customerId: string, phone: string) =>
 export const adminReviews = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/reviews');
 export const setReviewHidden = (api: Api, bookingId: string, hidden: boolean) =>
   call(api, 'PUT', `/v1/admin/reviews/${id(bookingId)}`, { body: { hidden } });
+
+// ---- 배정 board (feature.team_app; 404 while off) ----
+export interface BoardLeader {
+  id: string;
+  name: string | null;
+  team_name: string | null;
+  /** False for a leader suspended after being given jobs that day: shown so the jobs can be moved off. */
+  live: boolean;
+}
+export interface BoardJob {
+  id: string;
+  number: string;
+  service_code: string;
+  start_hour: number;
+  minutes: number | null;
+  status: number;
+  leader_id: string | null;
+  team_name: string | null;
+  version: number;
+  started: boolean;
+  movable: boolean;
+  area: string;
+  customer_name: string;
+}
+export interface BoardWorker {
+  id: string;
+  name: string;
+  leader_id: string | null;
+  day_status: 'pending' | 'accepted' | 'rejected' | 'auto_accepted' | null;
+}
+export interface AssignBoard {
+  date: string;
+  leaders: BoardLeader[];
+  jobs: BoardJob[];
+  workers: BoardWorker[];
+}
+export const assignBoard = (api: Api, date: string) =>
+  call<AssignBoard>(api, 'GET', '/v1/admin/assign/board', { query: { date } });
+/** All or nothing; a job changed since the board loaded answers 409 `booking_changed`. `null` unassigns. */
+export const assignJobs = (api: Api, jobs: readonly Pick<BoardJob, 'id' | 'version'>[], leaderId: string | null) =>
+  call<{ changed: number }>(api, 'POST', '/v1/admin/assign', {
+    body: { items: jobs.map((j) => ({ id: j.id, version: j.version })), leader_id: leaderId },
+  });
+/** Exchanges two leaders' jobs (not started) and workers for the day. */
+export const swapLeaders = (api: Api, date: string, a: string, b: string) =>
+  call<{ jobs: number; workers: number }>(api, 'POST', '/v1/admin/assign/swap', {
+    body: { date, leader_a: a, leader_b: b },
+  });
+/** A pool worker joins a leader for the day; `null` takes the worker off it. */
+export const setCrewDay = (api: Api, date: string, memberId: string, leaderId: string | null) =>
+  call(api, 'PUT', '/v1/admin/assign/crew-days', { body: { date, member_id: memberId, leader_id: leaderId } });

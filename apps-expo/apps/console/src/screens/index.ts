@@ -4,6 +4,7 @@
 import { createElement, type ComponentType, type ReactElement } from 'react';
 
 import AccountScreen from './account';
+import AssignScreen from './assign';
 import AuditScreen from './audit';
 import BannersScreen from './content';
 import CustomersScreen from './customers';
@@ -21,6 +22,7 @@ import StaffScreen from './staff';
 const SCREENS: Record<string, ComponentType> = {
   inbox: InboxScreen,
   schedule: ScheduleScreen,
+  assign: AssignScreen,
   pricing: PricingScreen,
   banners: BannersScreen,
   marketing: MarketingScreen,
