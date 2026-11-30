@@ -13,6 +13,7 @@ envref BACKUP_S3_REGION
 envref DATA_KEY
 envref DB_PASSWORD
 envref DOMAIN
+envref EDGE_SPLIT
 envref EDITION
 envref EDITIONS_OFFERED
 envref HEARTBEAT_URL
@@ -24,3 +25,5 @@ envref TLS_MODE
 envref VERSION
 envref WAL_ARCHIVE_MODE
 envref WEB_IMAGE
+# Added after 1.6.6, optional with empty defaults (host split, M0.3): an older .env without them runs as before.
+envref WORK_HOST

@@ -190,8 +190,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # full history and tags: update-path-check runs check-migrations, which needs a base ref (a v* tag or origin/master)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0, persist-credentials: false } # tags and master: update-path-check runs check-migrations.py against the last release
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: Installer and scripts pass shellcheck
         run: shellcheck deploy/install.sh deploy/e2e-install.sh deploy/publish-delivery.sh deploy/agent.sh deploy/aws/launch.sh scripts/ci/*.sh
       - name: Installer self-test (pure functions, embedded CLI, compose parity; no root)

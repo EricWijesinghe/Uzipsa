@@ -171,6 +171,43 @@ old_app_links_served() { old_curl "https://$OLD_DOMAIN/.well-known/assetlinks.js
 old_page_moved() { [ "$(old_curl -o /dev/null -w '%{http_code} %{redirect_url}' "https://$OLD_DOMAIN/")" = "301 https://$NEW_DOMAIN/" ]; }
 stranger_refused() { ! curl -sk --max-time 20 --resolve "stranger.test:443:127.0.0.1" -o /dev/null https://stranger.test/health; }
 bad_domain_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae domain localhost </dev/null >/dev/null 2>&1; }
+# The work host (`dahae workhost`) and the host split (`dahae edge`).
+work_curl() { curl -sk --max-time 20 --resolve "$WORK:443:127.0.0.1" "$@"; }
+work_code() { work_curl -o /dev/null -w '%{http_code}' "https://$WORK$1"; }
+work_console_up() { [ "$(work_code /admin/)" = 200 ]; }
+work_login() { work_curl -H 'Content-Type: application/json' -X POST "https://$WORK/v1/auth/staff/login" -d "{\"email\":\"$OWNER_EMAIL\",\"password\":\"$OWNER_PASSWORD\"}" | json access_token; }
+work_admin_is() { [ "$(work_curl -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $1" "https://$WORK/v1/admin/setup")" = "$2" ]; }
+public_auth_code() { curl_d -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $2" ${3:+-H "$3"} "https://$DOMAIN$1"; }
+redirect_of() { curl_d -o /dev/null -w '%{http_code} %{redirect_url}' "https://$DOMAIN$1"; }
+staff_login_public_code() { curl_d -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST "https://$DOMAIN/v1/auth/staff/login" -d '{}'; }
+owner_signs_in() { test -n "$(owner_token)"; }
+# A token from a sign-in helper, retried for up to 2 minutes: the API's sign-in bucket (RATE_LIMIT_AUTH_PER_MIN per
+# address, kept in Postgres) can still be full from smoke.py, which signs in about 20 times from the same address.
+token_of() {
+  local t
+  for _ in $(seq 1 24); do
+    t=$("$@" 2>/dev/null) && [ -n "$t" ] && { printf '%s
+' "$t"; return 0; }
+    sleep 5
+  done
+  return 1
+}
+split_refused_without_host() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae edge console </dev/null >/dev/null 2>&1; }
+# A work host equal to DOMAIN or www.DOMAIN would be a second site for the same name: Caddy refuses the whole config.
+workhost_clash_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae workhost "www.$DOMAIN" </dev/null >/dev/null 2>&1; }
+domain_clash_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae domain "$WORK" </dev/null >/dev/null 2>&1; }
+# Installed partner and team apps only know the public address until they follow work_base.
+work_base_is() { curl_d -s "https://$DOMAIN/v1/config" | grep -qE "\"work_base\": ?\"$1\""; }
+no_work_base() { ! curl_d -s "https://$DOMAIN/v1/config" | grep -q '"work_base"'; }
+split_all_refused() { ! $SUDO env DAHAE_YES=1 /usr/local/bin/dahae edge all </dev/null >/dev/null 2>&1; }
+edge_limit_hit() { # Caddy's own 429 (empty body) within 40 bad sign-ins a minute; the API's 429 carries JSON
+  local out
+  for _ in $(seq 1 40); do
+    out=$(work_curl -o /dev/null -w '%{http_code}:%{size_download}' -H 'Content-Type: application/json' -X POST "https://$WORK/v1/auth/staff/login" -d '{"email":"nobody@example.com","password":"wrong-password-1"}')
+    [ "$out" != "429:0" ] || return 0
+  done
+  return 1
+}
 drop_hosts_line() { $SUDO sed -i '/ # dahae-e2e$/d' /etc/hosts; }
 no_dev_code() { ! post /v1/auth/otp '{"phone":"01012345678"}' | grep -q dev_code; }
 dev_api_up() { curl -fs --max-time 5 http://127.0.0.1:18080/health; }
@@ -408,6 +445,46 @@ expect "the old domain names the new one for the apps" old_names_new_domain
 expect "old website pages move to the new domain (301)" old_page_moved
 expect "a stranger's host name gets no certificate" stranger_refused
 expect "a bad domain is refused" bad_domain_refused
+
+step "9c. work host and host split: nothing changes until the owner splits, then the console answers only on WORK_HOST"
+WORK=work.$DOMAIN
+echo "127.0.0.1 $WORK # dahae-e2e" | $SUDO tee -a /etc/hosts >/dev/null
+expect "no split without a work host" split_refused_without_host
+expect "a work host on www.<domain> is refused" workhost_clash_refused
+expect "the site still answers after the refused work host" test "$(code /v1/config)" = 200
+PUB_TOKEN=$(token_of owner_token) || fail "the owner could not sign in on the public site"
+dahae workhost "$WORK" 2>&1 | tee "$LOG/workhost.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || fail "dahae workhost failed"
+expect "the API knows the work host" api_env_is WORK_HOST "$WORK"
+expect "a domain move onto the work host is refused" domain_clash_refused
+expect "the 'all' split is refused for now" split_all_refused
+expect "the work host serves the console" wait_until 60 work_console_up
+expect "the public console still answers before the split" test "$(code /admin/)" = 200
+expect "a public-site session still works before the split" token_accepted "$PUB_TOKEN"
+dahae edge console --yes 2>&1 | tee "$LOG/edge.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || fail "dahae edge console failed"
+expect "public /admin/ sends browsers to the work host" test "$(redirect_of /admin/)" = "302 https://$WORK/admin/"
+expect "public admin API is closed" test "$(code /v1/admin/setup)" = 404
+expect "public staff sign-in is closed" test "$(staff_login_public_code)" = 404
+expect "the former domain is closed too" test "$(old_code /v1/admin/setup)" = 404
+expect "the customer API stays public" test "$(code /v1/config)" = 200
+expect "apps learn the work host from /v1/config" work_base_is "https://$WORK"
+expect "the partner API stays public with 'console'" test "$(code /v1/partner/me)" != 404
+WORK_TOKEN=$(token_of work_login) || fail "the owner could not sign in on the work host"
+expect "the owner signs in on the work host" test -n "$WORK_TOKEN"
+expect "a work-host session reaches the admin API" work_admin_is "$WORK_TOKEN" 200
+expect "a public-site session is refused on the work host" work_admin_is "$PUB_TOKEN" 401
+expect "a forged X-Edge-Site does not open the public host" test "$(public_auth_code /v1/admin/setup "$WORK_TOKEN" 'X-Edge-Site: work')" = 404
+expect "a staff session is refused on the public host's open paths" test "$(public_auth_code /v1/me "$WORK_TOKEN")" = 401
+expect "the edge rate-limits sign-in by address" edge_limit_hit
+dahae edge off 2>&1 | tee "$LOG/edge-off.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || fail "dahae edge off failed"
+expect "the public console answers again" test "$(code /admin/)" = 200
+expect "no work host in /v1/config once the split is off" no_work_base
+expect "public staff sign-in answers again" wait_until 120 owner_signs_in # the API's own sign-in bucket may still be full
+dahae workhost off 2>&1 | tee "$LOG/workhost-off.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || fail "dahae workhost off failed"
+expect "the work host is cleared" api_env_is WORK_HOST ""
 
 step "10. uninstall"
 expect "--purge is not skipped by --yes or DAHAE_YES" purge_needs_domain

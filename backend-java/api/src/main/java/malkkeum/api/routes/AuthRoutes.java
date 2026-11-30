@@ -21,6 +21,7 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Sms;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
+import malkkeum.api.security.Edge;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Ip;
 import malkkeum.api.security.Lockout;
@@ -271,7 +272,7 @@ public class AuthRoutes {
                 refresh.hash(), id, role.asStr(), OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(REFRESH_TTL_SECS),
                 family == null ? RequestId.uuidV7() : family).update();
         int epoch = role.isStaff() ? Auth.staffEpoch(db, id).orElse(0) : 0;
-        return Json.obj("access_token", Auth.issueAccessEpoch(cfg.jwtSecret(), id, role, epoch), "refresh_token", refresh.token(),
+        return Json.obj("access_token", Auth.issueAccessEpoch(cfg.jwtSecret(), id, role, epoch, Edge.currentSite()), "refresh_token", refresh.token(),
                 "role", role.asStr(), "subject", id.toString(), "is_new", isNew);
     }
 

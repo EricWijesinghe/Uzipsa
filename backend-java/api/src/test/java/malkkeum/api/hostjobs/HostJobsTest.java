@@ -56,6 +56,16 @@ class HostJobsTest {
     }
 
     @Test
+    void workHostAndSplitKindsTakeTheAgentsArgs() {
+        assertEquals("ok", err("workhost-set", "work.myshop.co.kr"));
+        assertEquals("ok", err("workhost-set", "off"));
+        for (String bad : new String[] {"", "localhost", "Work.shop.kr", "a.com;id", "on"}) assertEquals("invalid_job_arg", err("workhost-set", bad), bad);
+        for (String good : new String[] {"off", "console", "all"}) assertEquals("ok", err("edge-split", good), good);
+        for (String bad : new String[] {"", "on", "ALL", "console all"}) assertEquals("invalid_job_arg", err("edge-split", bad), bad);
+        assertTrue(HostJobs.Kind.WORKHOST_SET.needsOwner() && HostJobs.Kind.EDGE_SPLIT.needsOwner(), "owner with step-up");
+    }
+
+    @Test
     void heartbeatTakesOffOrAnHttpsUrl() {
         assertEquals("ok", err("heartbeat", "off"));
         assertEquals("ok", err("heartbeat", "https://hc-ping.com/1f2e-aaaa"));

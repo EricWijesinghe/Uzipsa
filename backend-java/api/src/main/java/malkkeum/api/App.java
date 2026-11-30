@@ -42,6 +42,7 @@ public class App {
     private static final int ORDER_ERROR_ENVELOPE = 2;
     private static final int ORDER_METRICS = 4;
     private static final int ORDER_COUNT_5XX = 5;
+    private static final int ORDER_EDGE = 6;
     private static final int ORDER_RATE_LIMIT = 7;
     private static final int ORDER_SIGN_JSON = 8;
     private static final int ORDER_CORS = 9;
@@ -139,6 +140,16 @@ public class App {
     /** The status page's hourly 5xx count (rust: ops::count_5xx, inside the error envelope). */
     @Bean
     FilterRegistrationBean<malkkeum.api.ops.Count5xx> count5xxFilter(JdbcClient db) { return filter(new malkkeum.api.ops.Count5xx(db), ORDER_COUNT_5XX); }
+
+    /** WORK_HOST and EDGE_SPLIT (security.Edge); both unset on an install that has not split its hosts. */
+    @Bean
+    malkkeum.api.security.Edge edge() { return malkkeum.api.security.Edge.from(System::getenv); }
+
+    /** Before the rate limit, so a path closed on the public site costs no bucket. */
+    @Bean
+    FilterRegistrationBean<malkkeum.api.security.EdgeFilter> edgeFilter(malkkeum.api.security.Edge edge, Config cfg) {
+        return filter(new malkkeum.api.security.EdgeFilter(edge, malkkeum.api.security.Auth.jwtKeys(cfg)), ORDER_EDGE);
+    }
 
     @Bean
     FilterRegistrationBean<RateLimitFilter> rateLimitFilter(Config cfg, JdbcClient db) { return filter(new RateLimitFilter(cfg, db), ORDER_RATE_LIMIT); }

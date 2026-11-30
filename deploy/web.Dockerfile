@@ -58,9 +58,10 @@ FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:345264d8c6b50f44f4a4d
 # (GO-2026-6860, GO-2026-6865). Same Caddy version, rebuilt against the patched modules.
 # shortcut: pinned by hand, drop the replaces once a Caddy release ships these versions.
 # Go cross-compiles on the build machine: under QEMU emulation the arm64 build stalled.
+# caddy-ratelimit: the edge limits in the Caddyfile (snippet edge-limits); pinned, Dependabot does not see it.
 ARG TARGETOS
 ARG TARGETARCH
-RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 xcaddy build v2.11.9 --output /usr/bin/caddy \
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 xcaddy build v2.11.9 --output /usr/bin/caddy       --with github.com/mholt/caddy-ratelimit@v0.1.0 \
       --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
       --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.4
 
@@ -69,6 +70,8 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 xcaddy build v2.11.9 --outpu
 # out of their root-owned certificate volume on the next `dahae update`.
 FROM caddy:2.11.9@sha256:4e2425f6009577e7c651010f16679c28f7d12df3e7b1914f941a7a3370746b3c
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+# The image fails to build if the binary lost the module the Caddyfile needs.
+RUN caddy list-modules | grep -qx 'http.handlers.rate_limit'
 # Changes every CI run, so the upgrade below never comes from the layer cache (cached layers kept fixed CVEs).
 ARG SECURITY_REFRESH
 # Security fixes released since the base digest (the release scan blocks on fixable HIGH/CRITICAL).

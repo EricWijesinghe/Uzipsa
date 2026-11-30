@@ -8,6 +8,9 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Added
+- Work host and host split (`dahae workhost`, `dahae edge console|off`, console server jobs `workhost-set` and `edge-split`): the console and staff API can move to their own host (`WORK_HOST`) and be closed on the public and former domains, with a 302 from the public `/admin`. The API checks the same with the `X-Edge-Site` stamp Caddy sets and the issuing site recorded in each sign-in token. Edge rate limits come on with the split: sign-in by address in Caddy (caddy-ratelimit), the admin API per signed-in person in the API. `/v1/config` carries `work_base` while the split is on; `all` (partner and team API) is refused until those apps follow it. The console's Domains card sets the work host and turns the console split on and off. A work host that repeats the service address (or its `www.`) is refused, and `dahae update` turns off a split left without a work host. With neither set, which is the default and what an automatic update leaves, everything behaves as before.
+
 ## [3.0.2] - 2026-11-30
 
 ### Changed
