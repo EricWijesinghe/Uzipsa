@@ -56,7 +56,12 @@ class RouteTableTest {
             // M1.5 over-the-air app updates
             RustRoutes.key("GET", "/v1/app-updates/manifest"), RustRoutes.key("GET", "/v1/app-updates/assets/{hash}"),
             RustRoutes.key("GET", "/v1/admin/app-updates"), RustRoutes.key("POST", "/v1/admin/app-updates"),
-            RustRoutes.key("POST", "/v1/admin/app-updates/{id}/publish"), RustRoutes.key("POST", "/v1/admin/app-updates/{id}/rollback"));
+            RustRoutes.key("POST", "/v1/admin/app-updates/{id}/publish"), RustRoutes.key("POST", "/v1/admin/app-updates/{id}/rollback"),
+            // M2.6 leads and the price matrix
+            RustRoutes.key("POST", "/v1/leads"), RustRoutes.key("GET", "/v1/admin/leads"), RustRoutes.key("PUT", "/v1/admin/leads/{id}"),
+            RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
+            RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
+            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

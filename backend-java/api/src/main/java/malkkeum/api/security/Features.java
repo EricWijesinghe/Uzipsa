@@ -22,7 +22,9 @@ public final class Features {
      * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
      */
     public static final String STAFF_MFA = "staff_mfa";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
+    /** M2.6: public lead forms (POST /v1/leads), the console lead pool and the phone-quote price matrix; off, they answer 404. */
+    public static final String LEADS = "leads";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, LEADS);
 
     private Features() {}
 
