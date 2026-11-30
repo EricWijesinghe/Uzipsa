@@ -281,6 +281,7 @@ export const SETUP_RESULTS: Record<string, MessageKey> = {
   ip_not_allowed: 'cSetupSmsIpNotAllowed',
   sender_not_registered: 'cSetupSmsSenderMissing',
   sender_pending: 'cSetupSmsSenderPending',
+  sender_unusable: 'cSetupSmsSenderUnusable',
   sender_check_failed: 'cSetupSmsSenderCheckFailed',
   low_balance: 'cSetupSmsLowBalance',
 };
@@ -290,14 +291,25 @@ function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; bu
   const { t, won } = useT();
   const last = (r.last_send_error ?? null) as Json | null;
   const dead = Number(r.dead_letters ?? 0);
+  const ipCause = r.code === 'ip_not_allowed' || r.hint === 'ip_not_allowed';
+  const reason = !last
+    ? ''
+    : last.message
+      ? str(last.message)
+      : last.code === 'unreachable'
+        ? t('cSetupUnreachable')
+        : t('cSetupSmsProviderCode', { code: str(last.code) });
   return (
     <View style={s.preview}>
-      {r.egress_ip ? <Txt selectable>{t('cSetupSmsEgressIp', { ip: str(r.egress_ip) })}</Txt> : null}
+      {r.hint === 'ip_not_allowed' ? <Txt color={light.danger}>{t('cSetupSmsIpHint')}</Txt> : null}
+      {r.egress_ip ? (
+        <Txt selectable>{t('cSetupSmsEgressIp', { ip: str(r.egress_ip) })}</Txt>
+      ) : ipCause ? (
+        <Muted>{t('cSetupSmsEgressIpUnknown')}</Muted>
+      ) : null}
       {typeof r.balance === 'number' ? <Muted>{t('cSetupSmsBalance', { amount: won(r.balance) })}</Muted> : null}
       {r.provider_message ? <Muted>{t('cSetupSmsProviderSays', { message: str(r.provider_message) })}</Muted> : null}
-      {last ? (
-        <Txt color={light.danger}>{t('cSetupSmsLastFail', { reason: str(last.message ?? last.code) })}</Txt>
-      ) : null}
+      {last ? <Txt color={light.danger}>{t('cSetupSmsLastFail', { reason })}</Txt> : null}
       {dead > 0 ? (
         <>
           <Muted>{t('cSetupSmsDeadLetters', { count: dead })}</Muted>
@@ -349,7 +361,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const retry = async () => {
     const r = await run(() => testIntegration(api, code, { retry_dead_letters: true }));
     if (r) setResult(r);
-    if (r && typeof r.retried === 'number') toast(t('cSetupSmsRetried', { count: r.retried }));
+    if (r && typeof r.retried === 'number' && r.retried > 0) toast(t('cSetupSmsRetried', { count: r.retried }));
   };
   const status = !configured
     ? { tone: 'cancelled' as const, label: t('cSetupNotConnected') }
@@ -402,7 +414,9 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
       {locked ? <Muted>{t('cSetupLocked')}</Muted> : null}
       {result ? (
         <Txt color={result.ok ? light.brand : light.danger} accessibilityLiveRegion="polite">
-          {result.ok ? t('cSetupConnected') : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue')}
+          {result.ok
+            ? t('cSetupConnected')
+            : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue', { status: str(result.sender_status) })}
         </Txt>
       ) : null}
       {result && code === 'solapi' ? <SmsCheckDetail r={result} onRetry={() => void retry()} busy={busy} /> : null}
