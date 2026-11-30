@@ -1,9 +1,11 @@
 package malkkeum.api.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.UUID;
 import java.util.function.Predicate;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
+import malkkeum.api.core.Sql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,11 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class Guard {
+    /** pros.kind: a marketplace partner, a DODA team leader, or the one DODA row that owns every worker. */
+    public static final String PARTNER = "partner";
+    public static final String CREW = "crew";
+    public static final String POOL = "pool";
+
     private final JdbcClient db;
     private final Config cfg;
     private final Owner owner;
@@ -42,9 +49,51 @@ public class Guard {
 
     public Auth.Caller customer(HttpServletRequest req) { return role(req, r -> r == Auth.Role.CUSTOMER); }
 
-    public Auth.Caller pro(HttpServletRequest req) { return role(req, r -> r == Auth.Role.PRO); }
+    /** A marketplace partner. DODA team leaders (kind crew) and the worker pool row hold PRO tokens but never reach partner routes. */
+    public Auth.Caller pro(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.PRO);
+        String kind = proKind(db, a.id());
+        if (kind != null && !PARTNER.equals(kind)) throw ApiError.forbidden();
+        return a;
+    }
 
-    public Auth.Caller member(HttpServletRequest req) { return role(req, r -> r == Auth.Role.MEMBER); }
+    /** A partner's team member. Workers of the DODA pool hold MEMBER tokens but never reach member routes, so they never complete a job. */
+    public Auth.Caller member(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.MEMBER);
+        String kind = memberTeamKind(db, a.id());
+        if (kind != null && !PARTNER.equals(kind)) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** A DODA team leader: a verified, not deleted pros row of kind crew. */
+    public Auth.Caller teamLeader(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.PRO);
+        boolean ok = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'crew' AND status = 'verified' AND deleted_at IS NULL)", a.id())
+                .query(Boolean.class).single();
+        if (!ok) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** A DODA worker: a member of the pool row who has not been removed. */
+    public Auth.Caller worker(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.MEMBER);
+        boolean ok = Sql.on(db, """
+                SELECT EXISTS (SELECT 1 FROM team_members m JOIN pros p ON p.id = m.pro_id
+                                WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status <> 'removed')""", a.id()).query(Boolean.class).single();
+        if (!ok) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** pros.kind of a pro, or null when the row is gone (the route then answers as it always did). */
+    public static String proKind(JdbcClient db, UUID pro) {
+        return Sql.on(db, "SELECT kind FROM pros WHERE id = $1", pro).query(String.class).optional().orElse(null);
+    }
+
+    /** pros.kind of the team a member belongs to, or null when the member is gone. */
+    public static String memberTeamKind(JdbcClient db, UUID member) {
+        return Sql.on(db, "SELECT p.kind FROM team_members m JOIN pros p ON p.id = m.pro_id WHERE m.id = $1", member)
+                .query(String.class).optional().orElse(null);
+    }
 
     public Auth.Caller staff(HttpServletRequest req) { return role(req, Auth.Role::isStaff); }
 

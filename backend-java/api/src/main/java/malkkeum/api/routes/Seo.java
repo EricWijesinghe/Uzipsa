@@ -335,7 +335,7 @@ public class Seo {
         Catalog.Service svc = CatalogRoutes.loadService(db, service);
         boolean covered = Boolean.TRUE.equals(Sql.on(db, """
                 SELECT EXISTS (SELECT 1 FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
-                         WHERE p.status = 'verified' AND $1 = ANY(pp.services) AND $2 = ANY(pp.districts))""", service, district)
+                         WHERE p.status = 'verified' AND p.kind = 'partner' AND $1 = ANY(pp.services) AND $2 = ANY(pp.districts))""", service, district)
                 .query(Boolean.class).single());
         if (!covered) throw ApiError.notFound();
         Object[] agg = Sql.on(db, """
@@ -376,7 +376,7 @@ public class Seo {
                 SELECT DISTINCT sv.svc, ds.dst FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
                          CROSS JOIN LATERAL unnest(pp.services) AS sv(svc)
                          CROSS JOIN LATERAL unnest(pp.districts) AS ds(dst)
-                         WHERE p.status = 'verified'""").query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
+                         WHERE p.status = 'verified' AND p.kind = 'partner'""").query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
         for (String[] p : pairs) {
             if (keyword(p[0]) != null && seoulDistrict(p[1]) != null && active.contains(p[0])) paths.add("/c/" + p[0] + "/" + p[1]);
         }
