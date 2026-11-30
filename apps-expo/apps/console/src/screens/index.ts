@@ -11,6 +11,7 @@ import InboxScreen from './inbox';
 import MarketingScreen from './marketing';
 import NotifyScreen from './notify';
 import OpsScreen from './ops';
+import PhoneOrdersScreen from './phone-orders';
 import PricingScreen from './pricing';
 import PrivacyScreen from './privacy';
 import RulesScreen from './rules';
@@ -21,6 +22,7 @@ import StaffScreen from './staff';
 const SCREENS: Record<string, ComponentType> = {
   inbox: InboxScreen,
   schedule: ScheduleScreen,
+  'phone-orders': PhoneOrdersScreen,
   pricing: PricingScreen,
   banners: BannersScreen,
   marketing: MarketingScreen,
