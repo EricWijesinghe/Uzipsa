@@ -45,7 +45,13 @@ public final class HostJobs {
         /** DATA_KEY and JWT_SECRET sealed with the owner's passphrase ({@code arg}, hex), handed out once through output. */
         KEYS_BACKUP("keys-backup", "비밀 키 사본 내려받기"),
         /** Queued by the server when the owner says the sealed copy is kept, never by a client. */
-        KEYS_CONFIRM("keys-confirm", "비밀 키 사본 보관 확인");
+        KEYS_CONFIRM("keys-confirm", "비밀 키 사본 보관 확인"),
+        /**
+         * Old-system data import (PLAN-final §9): {@code brain|cleanus|counselor} starts a throwaway MySQL container from
+         * that source's uploaded dump and publishes its connection (with a fresh password) to {@code out/<token>}, read
+         * only by the import routes; {@code stop} removes every import container.
+         */
+        IMPORT("import", "옛 시스템 자료 가져오기");
 
         private final String wire;
         private final String label;
@@ -90,6 +96,7 @@ public final class HostJobs {
         boolean ok = switch (k) {
             case STATUS_REFRESH, BACKUP_NOW, UPDATE, UPDATE_SKIP, ROLLBACK, KEYS_CONFIRM -> arg.isEmpty();
             case KEYS_BACKUP -> validPassphraseHex(arg);
+            case IMPORT -> List.of("brain", "cleanus", "counselor", "stop").contains(arg);
             case CHANNEL -> arg.equals("stable") || arg.equals("beta");
             case RESTART -> List.of("api", "web", "db", "all").contains(arg);
             case SCHEDULE -> validSchedule(arg);

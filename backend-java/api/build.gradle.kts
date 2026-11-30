@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.bcprov)
     runtimeOnly(libs.postgresql)
     compileOnly(libs.postgresql)
+    runtimeOnly(libs.mariadb)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.junit.jupiter)

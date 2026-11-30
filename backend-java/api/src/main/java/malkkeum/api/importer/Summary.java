@@ -1,0 +1,45 @@
+package malkkeum.api.importer;
+
+import java.util.List;
+import java.util.Map;
+
+/** The dry-run report as short Korean lines for the developer and the owner (not part of the approved hash). */
+final class Summary {
+    private Summary() {}
+
+    @SuppressWarnings("unchecked")
+    static String korean(Object reportObj) {
+        Map<String, Object> r = (Map<String, Object>) reportObj;
+        StringBuilder sb = new StringBuilder();
+        sb.append("원본: ").append(r.get("source")).append(" (덤프 sha256 ").append(String.valueOf(r.get("dump_sha256")), 0, 12).append("…)\n");
+        ((Map<String, Object>) r.get("entities")).forEach((name, v) -> {
+            Map<String, Object> e = (Map<String, Object>) v;
+            sb.append("· ").append(name).append(": 원본 ").append(e.get("source_rows")).append("건 → 새로 ").append(e.get("new"))
+                    .append(", 바뀜 ").append(e.get("changed")).append(", 그대로 ").append(e.get("unchanged")).append(", 제외 ").append(e.get("dropped"))
+                    .append(", 원본에서 사라짐 ").append(e.get("tombstoned")).append(Boolean.TRUE.equals(e.get("balanced")) ? " (수 맞음)" : " (수 안 맞음!)").append('\n');
+        });
+        Map<String, Object> users = (Map<String, Object>) r.get("users");
+        sb.append("· 고객: 전화번호 ").append(users.get("distinct_phones")).append("개 중 기존 ").append(users.get("existing")).append(", 새로 ")
+                .append(users.get("new")).append('\n');
+        ((Map<String, Object>) r.get("money_by_month")).forEach((month, v) -> {
+            Map<String, Object> m = (Map<String, Object>) v;
+            sb.append("· ").append(month).append(": 예약 ").append(m.get("bookings")).append("건, 견적 ").append(m.get("quote")).append("원, 예약금 ")
+                    .append(m.get("deposit")).append("원, 추가금 ").append(m.get("extra")).append("원, 받은 돈 ").append(m.get("paid")).append("원\n");
+        });
+        for (Object t : (List<Object>) r.get("tables")) {
+            Map<String, Object> m = (Map<String, Object>) t;
+            if ("mapped".equals(m.get("status"))) continue;
+            String what = switch (String.valueOf(m.get("status"))) {
+                case "pending_target" -> "대기(새 표 " + m.get("target") + " 준비 뒤 이관, 임시 보관 " + m.get("staged") + "건)";
+                case "missing_in_dump" -> "덤프에 없음";
+                default -> "이관 안 함(승인 필요)";
+            };
+            sb.append("· 표 ").append(m.get("table")).append(' ').append(m.get("rows")).append("건: ").append(what).append('\n');
+        }
+        if (!((Map<?, ?>) r.get("flagged")).isEmpty()) sb.append("· 확인 필요: ").append(r.get("flagged")).append('\n');
+        if (!((Map<?, ?>) r.get("unmapped")).isEmpty()) sb.append("· 모르는 값: ").append(r.get("unmapped")).append('\n');
+        List<Object> blocking = (List<Object>) r.get("blocking");
+        sb.append(blocking.isEmpty() ? "승인할 수 있어요. 승인은 이 보고서의 해시로만 돼요." : "승인할 수 없어요: " + blocking);
+        return sb.toString();
+    }
+}

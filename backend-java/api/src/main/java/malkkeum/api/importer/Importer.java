@@ -1,0 +1,347 @@
+package malkkeum.api.importer;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Json;
+import malkkeum.api.core.SerdeJson;
+import malkkeum.api.core.Sql;
+import malkkeum.api.importer.Planner.BookingOp;
+import malkkeum.api.importer.Planner.MessageOp;
+import malkkeum.api.importer.Planner.Plan;
+import malkkeum.api.importer.Planner.Tomb;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * One import batch through its life: stage a source dump, dry run (report + hash), approve that hash, commit in one
+ * transaction (re-planned, refused if the report changed), revert by batch id (latest committed batch first). An
+ * import writes bookings, users, aliases and archived messages only: never a payment, outbox row, case, points row,
+ * settlement or payout. Bookings are {@code channel='import'}, so the automation guard (migration 9030) skips them.
+ */
+public final class Importer {
+    private static final String KST = "'Asia/Seoul'";
+    /** Booking columns an import writes; a revert of an update restores exactly these. */
+    private static final String BOOKING_COLS = "user_id, address, visit_date, start_hour, status, estimate, final_price, deposit, paid_amount,"
+            + " balance_paid, team_memo, cancelled_at, completed_at";
+    private static final String MESSAGE_COLS = "booking_id, phone_masked, body, sent_at, account_snapshot";
+
+    private final JdbcClient db;
+    private final TransactionTemplate tx;
+
+    /** Batch settings a dry run takes (no secrets): the service imported bookings use, DODA's CLEANUS company id. */
+    public record Options(String serviceCode, Long cleanusCompanyId) {
+        Map<String, Object> json() {
+            Map<String, Object> m = new TreeMap<>();
+            m.put("service_code", serviceCode);
+            m.put("cleanus_company_id", cleanusCompanyId);
+            return m;
+        }
+    }
+
+    public Importer(JdbcClient db, TransactionTemplate tx) {
+        this.db = db;
+        this.tx = tx;
+    }
+
+    /** Registers a dump and stages it; older open batches of the source are superseded. Returns the batch id. */
+    public UUID stage(Source source, Connection src, UUID jobId, String dumpSha256, UUID actor) {
+        if (dumpSha256 == null || !dumpSha256.matches("[0-9a-f]{64}")) throw ApiError.badRequest("invalid_dump_sha256");
+        UUID batch = UUID.randomUUID();
+        return tx.execute(st -> {
+            Sql.on(db, "UPDATE import_batches SET state = 'superseded' WHERE source = $1 AND state IN ('staged', 'reported', 'approved')", source.wire()).update();
+            Sql.on(db, "DELETE FROM " + source.stageTable() + " s USING import_batches b WHERE b.id = s.batch_id AND b.state = 'superseded'").update();
+            Sql.on(db, "INSERT INTO import_batches (id, source, job_id, dump_sha256, created_by) VALUES ($1, $2, $3, $4, $5)",
+                    batch, source.wire(), jobId, dumpSha256, actor).update();
+            Map<String, Long> counts;
+            try {
+                counts = Stager.stage(src, db, batch, source);
+            } catch (Stager.Drift e) {
+                throw ApiError.conflict("import_schema_drift:" + e.getMessage());
+            } catch (SQLException e) {
+                throw ApiError.internal("source read failed", e);
+            }
+            Sql.on(db, "UPDATE import_batches SET source_tables = $2 WHERE id = $1", batch, Sql.jsonb(counts)).update();
+            audit(actor, "import.stage", batch, Json.obj("source", source.wire(), "dump_sha256", dumpSha256));
+            return batch;
+        });
+    }
+
+    private record Batch(UUID id, Source source, String state, String dumpSha, Map<String, Long> tables, Options options, String reportHash) {}
+
+    @SuppressWarnings("unchecked")
+    private Batch load(UUID id, boolean lock) {
+        return Sql.on(db, "SELECT source, state, dump_sha256, source_tables::text, options::text, report_hash FROM import_batches WHERE id = $1"
+                + (lock ? " FOR UPDATE" : ""), id).query((rs, i) -> {
+                    Map<String, Object> o = (Map<String, Object>) SerdeJson.parse(rs.getString(5));
+                    Map<String, Long> t = new HashMap<>();
+                    ((Map<String, Object>) SerdeJson.parse(rs.getString(4))).forEach((k, v) -> t.put(k, (Long) v));
+                    return new Batch(id, Source.parse(rs.getString(1)).orElseThrow(), rs.getString(2), rs.getString(3), t,
+                            new Options((String) o.get("service_code"), (Long) o.get("cleanus_company_id")), rs.getString(6));
+                }).optional().orElseThrow(ApiError::notFound);
+    }
+
+    /** Plans the batch and stores the report; any earlier approval is void. {@code keys}: CLEANUS AES keys, never stored. */
+    public Map<String, Object> dryRun(UUID id, Options opt, Map<Integer, byte[]> keys, UUID actor) {
+        tx.executeWithoutResult(st -> {
+            Batch b = load(id, true);
+            if (!List.of("staged", "reported", "approved").contains(b.state())) throw ApiError.conflict("import_batch_closed");
+            Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), opt, keys);
+            Sql.on(db, "UPDATE import_batches SET state = 'reported', options = $2, report = $3, report_hash = $4, approved_by = NULL, approved_at = NULL WHERE id = $1",
+                    id, Sql.jsonb(opt.json()), Sql.jsonb(p.report()), p.hash()).update();
+            audit(actor, "import.dry_run", id, Json.obj("report_hash", p.hash()));
+        });
+        return view(id);
+    }
+
+    /** Approves exactly the report the developer read: the hash must match and nothing may block. */
+    public void approve(UUID id, String hash, UUID actor) {
+        tx.executeWithoutResult(st -> {
+            Batch b = load(id, true);
+            if (!"reported".equals(b.state())) throw ApiError.conflict("import_not_reported");
+            if (hash == null || !hash.equals(b.reportHash())) throw ApiError.conflict("import_report_hash_mismatch");
+            boolean blocked = Sql.on(db, "SELECT jsonb_array_length(report->'blocking') > 0 FROM import_batches WHERE id = $1", id).query(Boolean.class).single();
+            if (blocked) throw ApiError.conflict("import_report_blocked");
+            Sql.on(db, "UPDATE import_batches SET state = 'approved', approved_by = $2, approved_at = now() WHERE id = $1", id, actor).update();
+            audit(actor, "import.approve", id, Json.obj("report_hash", hash));
+        });
+    }
+
+    /** Commits an approved batch in one transaction; refused when the re-planned report differs from the approved one. */
+    public Map<String, Object> commit(UUID id, Map<Integer, byte[]> keys, UUID actor) {
+        tx.executeWithoutResult(st -> {
+            Batch b = load(id, true);
+            if (!"approved".equals(b.state())) throw ApiError.conflict("import_not_approved");
+            Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), b.options(), keys);
+            if (!p.hash().equals(b.reportHash())) throw ApiError.conflict("import_report_changed");
+            if ((!p.bookings().isEmpty() || !p.messages().isEmpty()) && !automationGuardReady(db)) throw ApiError.conflict("import_needs_automation_guard");
+            Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
+            verify(b.source(), p);
+            Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1", id).update();
+            Sql.on(db, "UPDATE import_batches SET state = 'committed', committed_at = clock_timestamp() WHERE id = $1", id).update();
+            audit(actor, "import.commit", id, Json.obj("bookings", (long) p.bookings().size(), "messages", (long) p.messages().size(), "tombstones",
+                    (long) p.tombs().size()));
+        });
+        return view(id);
+    }
+
+    /** Destination counts must equal the report's kept source rows for every mapped entity. */
+    private void verify(Source source, Plan p) {
+        for (Map.Entry<String, Long> e : p.kept().entrySet()) {
+            long live = Sql.on(db, "SELECT count(*) FROM import_rows WHERE source = $1 AND entity = $2 AND tombstoned_at IS NULL", source.wire(), e.getKey())
+                    .query(Long.class).single();
+            if (live != e.getValue()) throw ApiError.internal("import count mismatch for " + e.getKey() + ": " + live + " != " + e.getValue(), null);
+        }
+    }
+
+    /** Undoes the latest committed batch: its rows are deleted, updated rows and the import map restored. */
+    public Map<String, Object> revert(UUID id, UUID actor) {
+        try {
+            revertTx(id, actor);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw ApiError.conflict("import_revert_in_use"); // a row the batch created is now used (a sign-in, a new booking)
+        }
+        return view(id);
+    }
+
+    private void revertTx(UUID id, UUID actor) {
+        tx.executeWithoutResult(st -> {
+            Batch b = load(id, true);
+            if (!"committed".equals(b.state())) throw ApiError.conflict("import_not_committed");
+            UUID latest = db.sql("SELECT id FROM import_batches WHERE state = 'committed' ORDER BY committed_at DESC, id DESC LIMIT 1").query(UUID.class).single();
+            if (!latest.equals(id)) throw ApiError.conflict("import_revert_newer_first");
+            Apply.undo(db, id);
+            Sql.on(db, "UPDATE import_batches SET state = 'reverted', reverted_at = now() WHERE id = $1", id).update();
+            audit(actor, "import.revert", id, Json.obj());
+        });
+    }
+
+    /** The batch with its report and the Korean summary. */
+    public Map<String, Object> view(UUID id) {
+        return Sql.on(db, "SELECT source, state, dump_sha256, report::text, report_hash, created_at, approved_at, committed_at, reverted_at FROM import_batches WHERE id = $1", id)
+                .query((rs, i) -> {
+                    Object report = rs.getString(4) == null ? null : SerdeJson.parse(rs.getString(4));
+                    Map<String, Object> m = Json.obj("id", id.toString(), "source", rs.getString(1), "state", rs.getString(2), "dump_sha256", rs.getString(3),
+                            "report", report, "report_hash", rs.getString(5), "created_at", ts(rs, 6), "approved_at", ts(rs, 7), "committed_at", ts(rs, 8),
+                            "reverted_at", ts(rs, 9));
+                    m.put("summary_ko", report == null ? null : Summary.korean(report));
+                    return m;
+                }).optional().orElseThrow(ApiError::notFound);
+    }
+
+    public List<Map<String, Object>> list() {
+        return db.sql("SELECT id, source, state, report_hash, created_at, committed_at FROM import_batches ORDER BY created_at DESC LIMIT 50")
+                .query((rs, i) -> Json.obj("id", rs.getString(1), "source", rs.getString(2), "state", rs.getString(3), "report_hash", rs.getString(4),
+                        "created_at", ts(rs, 5), "committed_at", ts(rs, 6))).list();
+    }
+
+    private static String ts(java.sql.ResultSet rs, int col) throws SQLException {
+        java.time.OffsetDateTime t = rs.getObject(col, java.time.OffsetDateTime.class);
+        return t == null ? null : t.toInstant().toString();
+    }
+
+    /**
+     * Whether bookings.channel (migration 9030) and message_archive (9031) exist. Until they do an imported booking
+     * would not be skipped by the jobs, so a commit that writes bookings or messages is refused.
+     */
+    static boolean automationGuardReady(JdbcClient db) {
+        return db.sql("SELECT to_regclass('message_archive') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns"
+                + " WHERE table_schema = current_schema() AND table_name = 'bookings' AND column_name = 'channel')").query(Boolean.class).single();
+    }
+
+    private void audit(UUID actor, String action, UUID batch, Map<String, Object> data) {
+        Sql.on(db, "INSERT INTO audit_log (actor_role, actor_id, action, target, data) VALUES ('staff', $1, $2, $3, $4)", actor, action, batch.toString(),
+                Sql.jsonb(data)).update();
+    }
+
+    /** The writes of one commit and their undo. */
+    static final class Apply {
+        private Apply() {}
+
+        static void run(JdbcClient db, UUID batch, Source source, String service, Plan p) {
+            Map<String, UUID> users = new HashMap<>();
+            Map<String, String> bookingByOrder = new HashMap<>();
+            Sql.on(db, "SELECT src_key, dst_id FROM import_rows WHERE source = $1 AND entity = $2", source.wire(), Planner.ORDERS)
+                    .query((rs, i) -> bookingByOrder.put(rs.getString(1), rs.getString(2))).list();
+            for (BookingOp op : p.bookings()) bookingByOrder.put(op.srcKey(), booking(db, batch, source, service, op, user(db, batch, users, op.b())));
+            for (MessageOp op : p.messages()) message(db, batch, source, op, bookingByOrder.get(op.orderKey()));
+            for (Tomb t : p.tombs()) {
+                logMap(db, batch, source, t.entity(), t.srcKey());
+                Sql.on(db, "UPDATE import_rows SET tombstoned_at = now(), batch_id = $4 WHERE source = $1 AND entity = $2 AND src_key = $3",
+                        source.wire(), t.entity(), t.srcKey(), batch).update();
+            }
+        }
+
+        /** Finds the customer by phone (across every source and the app) or creates one. */
+        private static UUID user(JdbcClient db, UUID batch, Map<String, UUID> cache, Transform.Booking b) {
+            UUID known = cache.get(b.phone());
+            if (known != null) return known;
+            UUID id = Sql.on(db, "SELECT id FROM users WHERE phone = $1", b.phone()).query(UUID.class).optional().orElse(null);
+            if (id == null) {
+                id = Sql.on(db, "INSERT INTO users (phone, name) VALUES ($1, $2) RETURNING id", b.phone(), b.name()).query(UUID.class).single();
+                log(db, batch, "dst_insert", null, null, "users", id.toString(), null);
+            }
+            cache.put(b.phone(), id);
+            return id;
+        }
+
+        private static String booking(JdbcClient db, UUID batch, Source source, String service, BookingOp op, UUID user) {
+            Transform.Booking b = op.b();
+            Object address = Sql.jsonb(Json.obj("kind", "home", "label", "", "road_address", b.road(), "detail", b.detail(), "size_pyeong", b.sizePyeong()));
+            Object[] v = {user, address, b.visitDate(), b.startHour(), b.status(), b.estimate(), b.finalPrice(), b.deposit(), b.paidAmount(), b.balancePaid(),
+                    b.memo(), b.cancelledAt(), b.completedAt()};
+            String id;
+            if (op.dstId() == null) {
+                id = Sql.on(db, "INSERT INTO bookings (number, service_code, district_code, created_at, pre_v1, channel, source_system, payment_mode, " + BOOKING_COLS
+                        + ") VALUES ($14, $15, '', COALESCE($16::timestamp AT TIME ZONE " + KST + ", now()), TRUE, 'import', $17, 'offline',"
+                        + " $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamp AT TIME ZONE " + KST + ", $13::timestamp AT TIME ZONE " + KST + ")"
+                        + " RETURNING id::text", concat(v, source.numberPrefix() + "-" + op.srcKey(), service, b.createdAt(), source.wire()))
+                        .query(String.class).single();
+                log(db, batch, "dst_insert", null, null, "bookings", id, null);
+                for (String alias : b.aliases()) {
+                    Sql.on(db, "INSERT INTO booking_aliases (alias, source, booking_id) VALUES ($1, $2, $3::uuid)", alias, source.wire(), id).update();
+                    log(db, batch, "dst_insert", null, null, "booking_aliases", alias, null);
+                }
+            } else {
+                id = op.dstId();
+                logBefore(db, batch, "bookings", id);
+                int n = Sql.on(db, "UPDATE bookings SET (" + BOOKING_COLS + ", updated_at) = ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,"
+                        + " $12::timestamp AT TIME ZONE " + KST + ", $13::timestamp AT TIME ZONE " + KST + ", now()) WHERE id = $14::uuid", concat(v, id)).update();
+                if (n != 1) throw ApiError.conflict("import_target_missing");
+            }
+            map(db, batch, source, Planner.ORDERS, op.srcKey(), "bookings", id, op.checksum());
+            return id;
+        }
+
+        private static void message(JdbcClient db, UUID batch, Source source, MessageOp op, String booking) {
+            if (booking == null) throw ApiError.internal("message without imported booking " + op.orderKey(), null);
+            Object[] v = {booking, op.phoneMasked(), op.body(), op.sentAt(), Sql.jsonb(op.account())};
+            String id;
+            if (op.dstId() == null) {
+                id = Sql.on(db, "INSERT INTO message_archive (source, " + MESSAGE_COLS + ") VALUES ($6, $1::uuid, $2, $3, $4::timestamp AT TIME ZONE " + KST
+                        + ", $5) RETURNING id::text", concat(v, source.wire())).query(String.class).single();
+                log(db, batch, "dst_insert", null, null, "message_archive", id, null);
+            } else {
+                id = op.dstId();
+                logBefore(db, batch, "message_archive", id);
+                Sql.on(db, "UPDATE message_archive SET (" + MESSAGE_COLS + ") = ($1::uuid, $2, $3, $4::timestamp AT TIME ZONE " + KST + ", $5) WHERE id = $6::bigint",
+                        concat(v, id)).update();
+            }
+            map(db, batch, source, Planner.MESSAGES, op.srcKey(), "message_archive", id, op.checksum());
+        }
+
+        private static void map(JdbcClient db, UUID batch, Source source, String entity, String key, String table, String id, String checksum) {
+            logMap(db, batch, source, entity, key);
+            Sql.on(db, """
+                    INSERT INTO import_rows (source, entity, src_key, dst_table, dst_id, checksum, batch_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                    ON CONFLICT (source, entity, src_key) DO UPDATE SET dst_table = EXCLUDED.dst_table, dst_id = EXCLUDED.dst_id,
+                        checksum = EXCLUDED.checksum, batch_id = EXCLUDED.batch_id, tombstoned_at = NULL""",
+                    source.wire(), entity, key, table, id, checksum, batch).update();
+        }
+
+        private static void logMap(JdbcClient db, UUID batch, Source source, String entity, String key) {
+            Sql.on(db, """
+                    INSERT INTO import_log (batch_id, kind, entity, src_key, before)
+                    VALUES ($1, 'map', $2, $3, (SELECT to_jsonb(r) FROM import_rows r WHERE r.source = $4 AND r.entity = $2 AND r.src_key = $3))""",
+                    batch, entity, key, source.wire()).update();
+        }
+
+        /** Table names below are this class's constants, never input. */
+        private static void logBefore(JdbcClient db, UUID batch, String table, String id) {
+            Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', $2, $3, to_jsonb(t) FROM " + table
+                    + " t WHERE t.id::text = $3", batch, table, id).update();
+        }
+
+        private static void log(JdbcClient db, UUID batch, String kind, String entity, String key, String table, String id, Object before) {
+            Sql.on(db, "INSERT INTO import_log (batch_id, kind, entity, src_key, dst_table, dst_id, before) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    batch, kind, entity, key, table, id, Sql.jsonb(before)).update();
+        }
+
+        /** Replays the batch's log backwards. */
+        static void undo(JdbcClient db, UUID batch) {
+            record Entry(String kind, String entity, String srcKey, String table, String id, String before) {}
+            List<Entry> log = Sql.on(db, "SELECT kind, entity, src_key, dst_table, dst_id, before::text FROM import_log WHERE batch_id = $1 ORDER BY id DESC", batch)
+                    .query((rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6))).list();
+            String source = Sql.on(db, "SELECT source FROM import_batches WHERE id = $1", batch).query(String.class).single();
+            for (Entry e : log) {
+                switch (e.kind()) {
+                    case "dst_insert" -> Sql.on(db, switch (e.table()) {
+                        case "users" -> "DELETE FROM users WHERE id = $1::uuid";
+                        case "bookings" -> "DELETE FROM bookings WHERE id = $1::uuid";
+                        case "booking_aliases" -> "DELETE FROM booking_aliases WHERE alias = $1";
+                        case "message_archive" -> "DELETE FROM message_archive WHERE id = $1::bigint";
+                        default -> throw new IllegalStateException("unknown import table " + e.table());
+                    }, e.id()).update();
+                    case "dst_update" -> Sql.on(db, switch (e.table()) {
+                        case "bookings" -> "UPDATE bookings b SET (" + BOOKING_COLS + ") = (SELECT " + prefixed(BOOKING_COLS)
+                                + " FROM jsonb_populate_record(NULL::bookings, $1) r) WHERE b.id = $2::uuid";
+                        case "message_archive" -> "UPDATE message_archive m SET (" + MESSAGE_COLS + ") = (SELECT " + prefixed(MESSAGE_COLS)
+                                + " FROM jsonb_populate_record(NULL::message_archive, $1) r) WHERE m.id = $2::bigint";
+                        default -> throw new IllegalStateException("unknown import table " + e.table());
+                    }, Sql.jsonb(SerdeJson.parse(e.before())), e.id()).update();
+                    default -> {
+                        if (e.before() == null) Sql.on(db, "DELETE FROM import_rows WHERE source = $1 AND entity = $2 AND src_key = $3", source, e.entity(), e.srcKey()).update();
+                        else Sql.on(db, """
+                                UPDATE import_rows t SET dst_table = r.dst_table, dst_id = r.dst_id, checksum = r.checksum, batch_id = r.batch_id,
+                                    tombstoned_at = r.tombstoned_at
+                                FROM jsonb_populate_record(NULL::import_rows, $1) r WHERE t.source = r.source AND t.entity = r.entity AND t.src_key = r.src_key""",
+                                Sql.jsonb(SerdeJson.parse(e.before()))).update();
+                    }
+                }
+            }
+        }
+
+        private static String prefixed(String cols) { return "r." + cols.replace(", ", ", r."); }
+
+        private static Object[] concat(Object[] a, Object... b) {
+            Object[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+            System.arraycopy(b, 0, out, a.length, b.length);
+            return out;
+        }
+    }
+}

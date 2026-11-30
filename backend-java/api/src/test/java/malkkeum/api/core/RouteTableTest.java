@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 class RouteTableTest {
     private static final Path RUST_SRC = Path.of(System.getProperty("rust.backend", "../backend"), "crates/api/src");
     private static final Set<String> HTTP = Set.of("get", "put", "post", "delete", "patch");
+    private static final String UZIPSA_ONLY = "/v1/admin/import/";
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
@@ -94,6 +95,7 @@ class RouteTableTest {
         missing.removeAll(java);
         Set<String> extra = new TreeSet<>(java);
         extra.removeAll(rust);
+        extra.removeIf(r -> r.contains(" " + UZIPSA_ONLY)); // Uzipsa-only (no Rust counterpart): the old-system import
         assertEquals(Set.of(), missing, "Rust routes not mounted here");
         assertEquals(Set.of(), extra, "routes mounted here that Rust does not mount");
     }
