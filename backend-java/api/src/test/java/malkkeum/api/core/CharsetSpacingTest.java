@@ -17,6 +17,7 @@ class CharsetSpacingTest {
     void everyParameterKeepsItsSpace() {
         assertEquals("text/csv; charset=utf-8", respelled("text/csv; charset=utf-8"));
         assertEquals("text/plain; version=0.0.4; charset=utf-8", respelled("text/plain; version=0.0.4; charset=utf-8"), "the /metrics type");
+        assertEquals("multipart/mixed; boundary=b1", respelled("multipart/mixed;boundary=b1"), "a parameter without a charset");
         assertEquals("application/json", respelled("application/json"));
     }
 }
