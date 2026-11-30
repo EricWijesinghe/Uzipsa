@@ -10,13 +10,14 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Exactly what the server takes besides application/javascript and the octet-stream fallback (AppUpdateBundle
+// CONTENT_TYPES). No svg: the server serves assets from the client domain, where an svg could run script.
 const TYPES = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   webp: 'image/webp',
-  svg: 'image/svg+xml',
   ttf: 'font/ttf',
   otf: 'font/otf',
   json: 'application/json',

@@ -20,9 +20,11 @@ serves the signed text byte for byte, and the app checks the signature against t
 
 1. One time, in the GitHub environment `store`: variable `UPDATES_CERT_PEM` = the certificate the store build carries
    (`UPDATES_CERT`), secret `UPDATES_PRIVATE_KEY` = its private key. The workflow stops if they do not match.
-2. Actions → **app-update** → Run workflow (platform, channel, runtime version empty = computed). The run summary
-   shows each platform's runtime version; the artifact `app-update` holds `update-android.zip` / `update-ios.zip`.
-   A JS-only change keeps the runtime version; a native change (new module, SDK, permissions) needs a store build.
+2. Actions → **app-update** → Run workflow, once per platform: platform, channel, and the runtime version of the store
+   build on that platform, copied from its EAS build page (required; CI does not compute it, its app config differs
+   from the EAS build's and a wrong value means apps silently get no update). The artifact `app-update` holds
+   `update-<platform>.zip`. A JS-only change keeps the runtime version; a native change (new module, SDK, permissions)
+   needs a store build, and its new runtime version.
 
 ## Publishing (developer, password step-up for each call)
 
@@ -32,7 +34,7 @@ TOKEN=$(curl -fsS "$API/v1/auth/staff/login" -H 'content-type: application/json'
   -d '{"email":"<developer>","password":"<password>"}' | jq -r .access_token)
 step() { curl -fsS "$API/v1/auth/staff/step-up" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"password":"<password>"}' | jq -r .stepup_token; }
-curl -fsS "$API/v1/admin/app-updates" -H "authorization: Bearer $TOKEN" -H "x-step-up: $(step)" --data-binary @update-android.zip
+curl -fsS "$API/v1/admin/app-updates" -H "authorization: Bearer $TOKEN" -H "x-step-up: $(step)"   -H 'content-type: application/zip' --data-binary @update-android.zip
 curl -fsS -X POST "$API/v1/admin/app-updates/<id>/publish" -H "authorization: Bearer $TOKEN" -H "x-step-up: $(step)"
 curl -fsS "$API/v1/admin/app-updates" -H "authorization: Bearer $TOKEN" -H "x-step-up: $(step)"   # list
 ```
