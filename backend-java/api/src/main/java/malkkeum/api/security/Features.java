@@ -22,7 +22,9 @@ public final class Features {
      * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
      */
     public static final String STAFF_MFA = "staff_mfa";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
+    /** M2.1: staff book a phone call (guest customer by phone), office notes, tags, brand and source; off, those routes answer 404. */
+    public static final String PHONE_ORDERS = "phone_orders";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS);
 
     private Features() {}
 

@@ -208,11 +208,15 @@ public class AuthRoutes {
     /** Finds or creates the account for a verified phone; a new account and its first rows commit together. Returns (id, is_new). */
     private Object[] openAccount(Auth.Role role, String phone, VerifyRequest r) {
         return tx.execute(s -> {
+            // A phone-order guest (9100) signs in for the first time: the account opens now, as a new sign-up does.
+            boolean guest = role == Auth.Role.CUSTOMER
+                    && Sql.on(db, "UPDATE users SET guest = false WHERE phone = $1 AND guest RETURNING id", phone).query(UUID.class).optional().isPresent();
             Object[] row = role == Auth.Role.CUSTOMER
                     ? Sql.on(db, "INSERT INTO users (phone, acquisition) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING id, (xmax = 0)",
                             phone, Sql.jsonb(Acquisition.clean(r.attribution()))).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).single()
                     : Sql.on(db, "INSERT INTO pros (phone) VALUES ($1) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING id, (xmax = 0)", phone)
                             .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).single();
+            if (guest) row[1] = true;
             if ((Boolean) row[1]) {
                 if (role == Auth.Role.CUSTOMER) Consents.recordSignup(db, (UUID) row[0], r.consents());
                 else seedPro(db, (UUID) row[0], phone);
