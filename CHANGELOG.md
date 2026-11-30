@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-11-30
+
+### Changed
+- Customer app: picking an address from the search results collapses the list, and the picked address stays shown in bold, so it is clear the pick took.
+- Console chat (상담함): Enter sends the message and Shift+Enter starts a new line. The Enter that finishes a Hangul syllable while typing does not send.
+
 ## [3.0.1] - 2026-11-30
 
 3.0.1 brings the console (`/admin/`) closer to the previous console and retires the partner app. The server, the database and every `dahae` command are unchanged.
