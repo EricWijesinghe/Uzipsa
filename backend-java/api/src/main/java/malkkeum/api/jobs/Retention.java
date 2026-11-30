@@ -172,7 +172,15 @@ public class Retention {
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
-        return bookings + archived + events;
+        // Uzipsa only: the office texts' snapshot log (9120) holds the sent text.
+        long texts = Sql.on(db, """
+                UPDATE sms_sends SET rendered_body = '', account_snapshot = NULL
+                         WHERE (rendered_body <> '' OR account_snapshot IS NOT NULL)
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        return bookings + archived + events + texts;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */
