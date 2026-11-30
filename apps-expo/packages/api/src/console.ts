@@ -199,9 +199,13 @@ export const setFeature = (api: Api, name: string, on: boolean) =>
 /** `{items: [{id, booking_id, amount (null = all), state, requested_by_name, refunded, created_at}]}`, pending first. */
 export const refundRequests = (api: Api, bookingId: string) =>
   call<{ items: Json[] }>(api, 'GET', '/v1/admin/refund-requests', { query: { booking_id: bookingId } });
+/** Every pending request (with `booking_number`), newest first: the admins' to-do list. */
+export const pendingRefundRequests = (api: Api) =>
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/refund-requests', { query: { state: 'pending' } });
 /** Step-up: refunds through the gateway, once. */
 export const approveRefundRequest = (api: Api, requestId: string) =>
   call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/approve`);
+/** Step-up: the customer gets no refund, so the password again. */
 export const rejectRefundRequest = (api: Api, requestId: string) =>
   call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/reject`);
 
