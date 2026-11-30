@@ -34,13 +34,14 @@ marked `last` (they end an identity or the data the rest uses: sign-out-all, own
 
 ## Intentional differences (Rust-only behaviour kept out of the Java server, with the reason)
 
-In the replay, `explained` holds one: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had. These differ by design and are outside the corpus:
+In the replay, `explained` holds two: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had, and `GET /v1/admin/domains #happy` (the work host row below). The others differ by design and are outside the corpus:
 
 | Where | Rust | Java | Why |
 |---|---|---|---|
 | Replay of a stored 4xx under `Idempotency-Key` | the raw axum rejection text under `content-type: application/json` (not JSON) | axum's text where it is known (415, empty body, no JSON value, trailing text); the enveloped body for serde's 422 and syntax errors inside a value | Rust stores the response before `error_envelope` runs; the fix belongs in Rust. Status and `idempotent-replayed` match (`ReplayableAppTest`) |
 | `GET /v1/payments/methods` with `DEV_MODE=1` | the dev fake offers PortOne | Toss only | Uzipsa is Toss only; production never runs dev mode |
 | A saved PortOne integration section | applied | never applied, `uses_portone` reads not used | Uzipsa has no PortOne; differs only on an install that has PortOne keys |
+| `GET /v1/admin/domains` (and the checklist and retire answers) | no `work_host_dns` checklist item | a `work_host_dns` item (`work.<domain>`), and an `edge` field once `WORK_HOST` is set | Uzipsa only: the console and staff host (`dahae workhost`, `dahae edge`). `OpsConsoleParityTest` takes exactly that item out of the Java answer and compares the rest byte for byte |
 | `Connection: close` on 400, 408, 411, 413, 414, 500, 501, 503 | connection kept | Tomcat closes it | Not configurable in Tomcat; Caddy sits in front, clients keep their own connection (`Target.knownConnectionClose`) |
 | Request heads between 64 KiB and ~0.5 MB | accepted | 400 envelope | Tomcat allocates the head buffer per processor; the 512 MB budget gets 64 KiB |
 | A live socket reaching the 15 min token lifetime | empty close frame (clients read 1005) | close frame with 1000 | Tomcat cannot send an empty close frame and writes 1005 into the frame, which clients fail as a protocol error; both clients just reconnect (`docs/soak-and-performance.md`) |

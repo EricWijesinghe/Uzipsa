@@ -15,6 +15,7 @@ import malkkeum.api.core.Config;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.integrations.Integrations;
 import malkkeum.api.integrations.Providers;
+import malkkeum.api.security.Edge;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -46,11 +47,13 @@ public class ConfigRoutes {
     private final JdbcClient db;
     private final Config cfg;
     private final Providers providers;
+    private final Edge edge;
 
-    public ConfigRoutes(JdbcClient db, Config cfg, Providers providers) {
+    public ConfigRoutes(JdbcClient db, Config cfg, Providers providers, Edge edge) {
         this.db = db;
         this.cfg = cfg;
         this.providers = providers;
+        this.edge = edge;
     }
 
     /** rust: config.rs::public_config. */
@@ -59,6 +62,9 @@ public class ConfigRoutes {
         Map<String, Object> doc = deepCopy(currentDocument(db, cfg));
         // Per response, not cached: a cleared sign-in card must hide its button on the next poll.
         doc.put("providers", providers(providers.integ()));
+        // The console and staff host while the host split is on, so the apps can follow it; absent otherwise.
+        String workBase = edge.workBase();
+        if (workBase != null) doc.put("work_base", workBase);
         return ResponseEntity.ok().header("cache-control", CACHE_CONTROL).contentType(MediaType.APPLICATION_JSON).body(SerdeJson.bytes(doc));
     }
 

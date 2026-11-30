@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,12 @@ class OpsConsoleParityTest {
     private static final List<String> HEADERS = List.of("content-type", "content-length", "cache-control", "vary", "allow", "connection",
             "access-control-allow-origin", "x-next-cursor");
     private static final String NIL = "0190f3a2-7b1c-7cde-8f00-112233445566";
+    /**
+     * Uzipsa only (parity/replay/README.md, intentional differences): the domains checklist has a work_host_dns item
+     * (`dahae workhost`) that the Rust reference lacks. Exactly that item is taken out of the Java answer; the rest of the
+     * body is compared byte for byte.
+     */
+    private static final Pattern WORK_HOST_ITEM = Pattern.compile("\\{\"done\":(true|false),\"id\":\"work_host_dns\",\"value\":\"work\\.[^\"]*\"},"); // the JSON writers sort keys
 
     record Case(String method, String path, String body, String token, String stepup) {
         @Override public String toString() { return method + " " + path + (body == null ? "" : " " + body) + (token == null ? " (anonymous)" : ""); }
@@ -176,8 +183,15 @@ class OpsConsoleParityTest {
             ha.remove("connection");
             hb.remove("connection");
         }
+        String na = normalised(a);
+        if (a.status() == 200 && c.path().startsWith("/v1/admin/domains")) {
+            assertEquals(1, WORK_HOST_ITEM.matcher(na).results().count(), "one work_host_dns item: " + na);
+            na = WORK_HOST_ITEM.matcher(na).replaceFirst("");
+            ha.remove("content-length"); // follows from the body bytes, compared below
+            hb.remove("content-length");
+        }
         assertEquals(hb, ha, "headers");
-        assertEquals(normalised(b), normalised(a), "body");
+        assertEquals(normalised(b), na, "body");
     }
 
     private static Target.Response send(Target t, Case c) {

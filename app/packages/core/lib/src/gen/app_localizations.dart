@@ -12066,6 +12066,108 @@ abstract class T {
   /// **'도메인 바꾸기'**
   String get cRbKindDomainSet;
 
+  /// No description provided for @cRbCheck_work_host_dns.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기'**
+  String get cRbCheck_work_host_dns;
+
+  /// No description provided for @cRbWorkTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소'**
+  String get cRbWorkTitle;
+
+  /// No description provided for @cRbWorkNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.{domain}). DNS에 A 레코드를 먼저 추가하세요.'**
+  String cRbWorkNone(String domain);
+
+  /// No description provided for @cRbWorkCurrent.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소: {host}'**
+  String cRbWorkCurrent(String host);
+
+  /// No description provided for @cRbWorkSplitOn.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 켜짐: 콘솔은 직원용 주소에서만 열려요'**
+  String get cRbWorkSplitOn;
+
+  /// No description provided for @cRbWorkSplitOff.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 꺼짐: 콘솔이 서비스 주소에서도 열려요'**
+  String get cRbWorkSplitOff;
+
+  /// No description provided for @cRbWorkInvalid.
+  ///
+  /// In ko, this message translates to:
+  /// **'도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.{domain}'**
+  String cRbWorkInvalid(String domain);
+
+  /// No description provided for @cRbWorkSplit.
+  ///
+  /// In ko, this message translates to:
+  /// **'콘솔을 직원용 주소에서만 열기'**
+  String get cRbWorkSplit;
+
+  /// No description provided for @cRbWorkSplitWarn.
+  ///
+  /// In ko, this message translates to:
+  /// **'켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.'**
+  String get cRbWorkSplitWarn;
+
+  /// No description provided for @cRbWorkSplitQueued.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.'**
+  String get cRbWorkSplitQueued;
+
+  /// No description provided for @cRbWorkUnsplit.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 끄기'**
+  String get cRbWorkUnsplit;
+
+  /// No description provided for @cRbWorkClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소 지우기'**
+  String get cRbWorkClear;
+
+  /// No description provided for @cRbWorkRunning.
+  ///
+  /// In ko, this message translates to:
+  /// **'서버에서 바꾸는 중이에요'**
+  String get cRbWorkRunning;
+
+  /// No description provided for @cRbWorkDone.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꿨어요'**
+  String get cRbWorkDone;
+
+  /// No description provided for @cRbWorkOpen.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소로 열기'**
+  String get cRbWorkOpen;
+
+  /// No description provided for @cRbKindWorkhostSet.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소 정하기'**
+  String get cRbKindWorkhostSet;
+
+  /// No description provided for @cRbKindEdgeSplit.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소 분리'**
+  String get cRbKindEdgeSplit;
+
   /// No description provided for @cRbStateRejected.
   ///
   /// In ko, this message translates to:

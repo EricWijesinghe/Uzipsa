@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../host_job.dart';
 import '../state.dart';
 import 'setup_domain_checklist.dart';
+import 'setup_work_host.dart';
 import 'stepup.dart';
 
 /// The server agent's domain rule (`DOMAIN_RE` in deploy/agent.sh), so a typo fails before a job is queued.
@@ -192,6 +193,12 @@ class _DomainBodyState extends State<_DomainBody> {
             const SizedBox(height: Space.md),
             DomainChecklist(items: checklist),
           ],
+          const SizedBox(height: Space.md),
+          WorkHostSection(
+            edge: widget.data['edge'] as Json?,
+            domain: _current,
+            reload: widget.reload,
+          ),
         ],
       ),
     );

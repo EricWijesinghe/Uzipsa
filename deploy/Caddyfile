@@ -15,9 +15,14 @@
 #   https://OLD/*            a former domain after a console domain change: everything is served as on DOMAIN (installed
 #                            apps keep working), only website pages get a 302 to DOMAIN. The API decides which hosts
 #                            (crates/api/src/domains.rs); nothing about them is in compose or .env.
+#   https://WORK_HOST/*      the console and staff host (WORK_HOST in .env, `dahae workhost`): served like DOMAIN. Once
+#                            EDGE_SPLIT is set (`dahae edge console|all`), the console and staff paths answer only there
+#                            (the main and former domains send /admin to it and 404 the rest). Both unset = as before.
 {
 	# Quoted: an empty ACME_EMAIL (the installer allows it) is then one empty argument, not a parse error.
 	email "{$ACME_EMAIL}"
+	# caddy-ratelimit (built into the image, web.Dockerfile) is not in Caddy's standard directive order.
+	order rate_limit before basic_auth
 	# Certificates for former domains are fetched on the first visit, only for hosts the API answers 200 for.
 	on_demand_tls {
 		ask http://api:8080/internal/tls-ask
@@ -60,17 +65,85 @@
 	}
 }
 
-# Everything the main domain serves. Imported by the main site and by the former-domain site below.
+# Host split, picked by EDGE_SPLIT inside the shared `(site)` snippet (`import gate-<site>-{$EDGE_SPLIT}`), so every
+# site that serves the app takes it, former domains included: empty = every path on every host, as before;
+# console = the console, staff and developer paths only on WORK_HOST (browsers opening the console get a 302 there);
+# all = also the partner and team-member API. The work site's gates are empty. The API checks the same with
+# X-Edge-Site and the token's site claim (backend-java security/Edge.java). `dahae edge` only writes these values.
+(gate-public-) {
+}
+(gate-public-console) {
+	@to_work {
+		method GET HEAD
+		path /admin /admin/* /admin-legacy /admin-legacy/*
+	}
+	redir @to_work https://{$WORK_SITE}{uri} 302
+	@work_only path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/openapi.json
+	handle @work_only {
+		respond 404
+	}
+}
+(gate-public-all) {
+	import gate-public-console
+	@partner_only path /v1/partner /v1/partner/* /v1/member /v1/member/*
+	handle @partner_only {
+		respond 404
+	}
+}
+(gate-work-) {
+}
+(gate-work-console) {
+}
+(gate-work-all) {
+}
+
+# Edge rate limits for sign-in, on with the split (any EDGE_SPLIT value), by client address. Signed-in calls are
+# limited by the token's subject in the API (security/EdgeFilter.java), never by address here: an office NAT or a
+# carrier's CGNAT puts many people behind one IP, and a key per raw Authorization header would let junk headers
+# grow Caddy's memory. The API keeps its own per-phone and per-IP buckets either way.
+(edge-limits) {
+	rate_limit {
+		zone sign_in_ip {
+			match {
+				path /v1/auth/otp /v1/auth/verify /v1/auth/social /v1/auth/staff/* /v1/setup/admin
+			}
+			key {remote_host}
+			events 30
+			window 1m
+		}
+		zone otp_ip {
+			match {
+				path /v1/auth/otp
+			}
+			key {remote_host}
+			events 20
+			window 10m
+		}
+	}
+}
+(edge-limits-) {
+}
+(edge-limits-console) {
+	import edge-limits
+}
+(edge-limits-all) {
+	import edge-limits
+}
+
+# Everything the main domain serves. Imported by the main site, the former-domain site and the work site below as
+# `import site public` or `import site work`; a site without one of those fails to load (no gate- snippet matches).
 (site) {
+	# Which host the API is answering for; replaces any copy the client sent.
+	request_header X-Edge-Site {args[0]}
+	import gate-{args[0]}-{$EDGE_SPLIT}
 	encode zstd gzip
+	import edge-limits-{$EDGE_SPLIT}
 
 	# JSON access log in the caddylogs volume: 10 MB per file, 14 files kept, 3 months at most (the retention rule in docs/privacy-retention.md). Every query string is
 	# dropped before anything is written (admin lookups carry phone numbers, names and addresses, and secrets such as
 	# the websocket ticket or signed links), and the ops-progress path's token too. One regexp covers both.
 	# Credential headers (bearer token, cookies, the step-up token) and Referer (a page URL with its
 	# query) are never written.
-	# shortcut: no edge rate limit on /v1/auth/*, the stock caddy image has no rate_limit module; add one (custom
-	#   image via xcaddy with mholt/caddy-ratelimit) or keep the app-level buckets (ratelimit.rs), when the edge needs it.
 	log {
 		output file /var/log/caddy/access.log {
 			roll_size 10mb
@@ -302,7 +375,15 @@
 {$DOMAIN} {
 	# TLS_MODE: see the tls- snippets above.
 	import tls-{$TLS_MODE}
-	import site
+	import site public
+}
+
+# The console and staff host. WORK_SITE is WORK_HOST (compose); without one it is this placeholder, plain HTTP on a
+# port the container does not publish, so the work site exists only once the owner names a host.
+{$WORK_SITE:http://work.invalid:2021} {
+	import tls-{$TLS_MODE}
+	redir / /admin/
+	import site work
 }
 
 # www -> apex. HSTS above covers subdomains, so without this site a visitor typing www gets a TLS error.
@@ -324,5 +405,5 @@ https:// {
 	# rolled-back or repeated move cannot loop.
 	header @old_pages Cache-Control "no-store"
 	redir @old_pages https://{$DOMAIN}{uri} 301
-	import site
+	import site public
 }
