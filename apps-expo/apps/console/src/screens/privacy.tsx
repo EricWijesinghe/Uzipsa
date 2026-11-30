@@ -17,7 +17,8 @@ import {
 } from '@uzipsa/api';
 import { formatKoreanPhone, phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { ConfirmDialog, PrimaryButton, SecondaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { PrimaryButton, SecondaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { saveBlob } from '../files';
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
@@ -128,7 +129,7 @@ function CustomerRow({ c, onDeleted }: { c: Json; onDeleted: () => void }) {
           <Muted>{t('prqDeleteAdminOnly')}</Muted>
         )}
       </View>
-      <ConfirmDialog
+      <GlassDialog
         visible={asking}
         title={t('prqDelete')}
         body={t('prqDeleteAsk')}
@@ -140,7 +141,7 @@ function CustomerRow({ c, onDeleted }: { c: Json; onDeleted: () => void }) {
         onConfirm={() => void remove()}
       >
         <LabeledField label={t('prqPhoneAgain')} value={typed} onChangeText={setTyped} keyboardType="phone-pad" />
-      </ConfirmDialog>
+      </GlassDialog>
     </View>
   );
 }

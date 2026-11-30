@@ -18,7 +18,8 @@ import {
   type TotpSetup,
 } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { ConfirmDialog, InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, str, useAdmin, useRun } from '../kit';
 import { RecoveryCodes, TotpSetupForm } from '../mfa';
@@ -92,7 +93,7 @@ function TotpRow({ m, onCodes }: { m: MfaStatus; onCodes: (c: string[]) => void 
       ) : (
         <SecondaryButton label={t('mfTotpStart')} onPress={() => void start()} disabled={busy} />
       )}
-      <ConfirmDialog
+      <GlassDialog
         visible={ask}
         title={t('mfTotpStop')}
         body={t('mfTotpStopBody')}

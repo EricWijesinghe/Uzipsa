@@ -22,17 +22,8 @@ import {
 } from '@uzipsa/api';
 import { hourLabel, visitHours, type Pricing, type Service } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  ConfirmDialog,
-  FilterChips,
-  ListRow,
-  PrimaryButton,
-  TextButton,
-  Txt,
-  light,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { FilterChips, ListRow, PrimaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import {
   Card,
@@ -163,6 +154,8 @@ function PricesTab() {
   const services = useAdmin(['services'], (api) => adminServices(api) as Promise<AdminService[]>);
   const [editing, setEditing] = useState<AdminService | null>(null);
   const [creating, setCreating] = useState(false);
+  const editingHeld = useHeld(editing);
+  const creatingHeld = useHeld(creating || null);
   const summary = (p: Pricing) =>
     p.type === 'fixed'
       ? won(p.price ?? 0)
@@ -187,13 +180,20 @@ function PricesTab() {
           </Card>
         )}
       </Loaded>
-      {editing ? <ServiceDialog sv={editing} onClose={() => setEditing(null)} /> : null}
-      {creating ? <NewServiceDialog onClose={() => setCreating(false)} /> : null}
+      {editingHeld ? (
+        <ServiceDialog
+          key={editingHeld.code}
+          visible={editing !== null}
+          sv={editingHeld}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+      {creatingHeld ? <NewServiceDialog visible={creating} onClose={() => setCreating(false)} /> : null}
     </Screen>
   );
 }
 
-function ServiceDialog({ sv, onClose }: { sv: AdminService; onClose: () => void }) {
+function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminService; onClose: () => void }) {
   const { t, service, unit } = useT();
   const api = useApi();
   const toast = useToast();
@@ -217,8 +217,8 @@ function ServiceDialog({ sv, onClose }: { sv: AdminService; onClose: () => void 
   };
   const p = sv.pricing;
   return (
-    <ConfirmDialog
-      visible
+    <GlassDialog
+      visible={visible}
       title={service(sv.code)}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}
@@ -238,11 +238,11 @@ function ServiceDialog({ sv, onClose }: { sv: AdminService; onClose: () => void 
           ))
         : null}
       {p.type === 'quote' ? <Muted>{t('cgPriceQuote')}</Muted> : null}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
-function NewServiceDialog({ onClose }: { onClose: () => void }) {
+function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
   const api = useApi();
   const toast = useToast();
@@ -258,8 +258,8 @@ function NewServiceDialog({ onClose }: { onClose: () => void }) {
     if (ok !== undefined) onClose();
   };
   return (
-    <ConfirmDialog
-      visible
+    <GlassDialog
+      visible={visible}
       title={t('cgNewServiceTitle')}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}
@@ -300,7 +300,7 @@ function NewServiceDialog({ onClose }: { onClose: () => void }) {
           />
         </>
       )}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 

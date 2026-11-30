@@ -8,6 +8,7 @@
     "@uzipsa/domain": "*"
   },
   "peerDependencies": {
+    "expo-glass-effect": "*",
     "expo-image": "*",
     "react": "*",
     "react-native": "*"

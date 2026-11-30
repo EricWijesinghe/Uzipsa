@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
 import { light, setTextFont, ToastProvider } from '@uzipsa/ui';
+import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
 import { ConsoleBrand, startLang } from '../src/brand';
@@ -51,11 +52,13 @@ export default function RootLayout() {
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
         <ConsoleBrand>
-          <ToastProvider>
-            <StepUpProvider>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
-            </StepUpProvider>
-          </ToastProvider>
+          <GlassProvider>
+            <ToastProvider>
+              <StepUpProvider>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+              </StepUpProvider>
+            </ToastProvider>
+          </GlassProvider>
         </ConsoleBrand>
       </QueryClientProvider>
     </ApiProvider>

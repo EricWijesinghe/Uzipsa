@@ -20,7 +20,6 @@ import {
 import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import {
-  ConfirmDialog,
   FilterChips,
   InfoRow,
   PrimaryButton,
@@ -31,6 +30,7 @@ import {
   space,
   useToast,
 } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
 import { SecurityCard } from './security';
@@ -176,7 +176,7 @@ function SignOutAllCard() {
     <Card title={t('oaSignOutAll')}>
       <Muted>{t('oaSignOutAllBody')}</Muted>
       <SecondaryButton label={t('oaSignOutAll')} onPress={() => setAsk(true)} />
-      <ConfirmDialog
+      <GlassDialog
         visible={ask}
         title={t('oaSignOutAll')}
         body={t('oaSignOutAllBody')}
@@ -222,7 +222,7 @@ function TransferCard({ me }: { me: unknown }) {
           <SecondaryButton label={t('oaTransfer')} onPress={() => setAsk(true)} disabled={to === ''} />
         </View>
       )}
-      <ConfirmDialog
+      <GlassDialog
         visible={ask}
         title={t('oaTransfer')}
         body={t('oaTransferBody')}

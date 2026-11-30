@@ -22,7 +22,8 @@ import {
   type VisitHours,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { ConfirmDialog, FilterChips, InfoRow, MonthCalendar, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import { FilterChips, InfoRow, MonthCalendar, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { LabeledField, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
@@ -40,6 +41,7 @@ export const factLines = (o: unknown): [string, string][] =>
     : [];
 
 interface DialogProps {
+  visible: boolean;
   detail: AdminBookingDetail;
   onClose: () => void;
 }
@@ -51,7 +53,7 @@ export function PaymentRequestDialog(props: DialogProps) {
   return <RequestForm {...props} hours={visitHoursFrom(config.data?.booking)} />;
 }
 
-function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
+function RequestForm({ visible, detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
   const { t, won, lang, monthTitle } = useT();
   const api = useApi();
   const { role } = useSession();
@@ -92,8 +94,8 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
 
   return (
     <>
-      <ConfirmDialog
-        visible
+      <GlassDialog
+        visible={visible}
         title={t('cPayRequestTitle')}
         confirmLabel={t('cSendQuote')}
         cancelLabel={t('cancel')}
@@ -172,9 +174,9 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
             hint={`${form.note.length} / ${PAY_REQUEST_NOTE_MAX}`}
           />
         </ScrollView>
-      </ConfirmDialog>
-      <ConfirmDialog
-        visible={confirm}
+      </GlassDialog>
+      <GlassDialog
+        visible={visible && confirm}
         title={t('cQuoteOverride')}
         body={t('cQuoteOverrideBody', {
           price: won(input.final_price ?? 0),

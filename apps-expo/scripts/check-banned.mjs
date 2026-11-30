@@ -1,7 +1,9 @@
 // Fails on wording Version 1 must not ship: automated-reply / assistant mentions anywhere in the apps, packages and
-// generated copy, and old brand values in code.
+// generated copy, old brand values in code, and live glass (expo-blur, expo-glass-effect) outside the glass kit.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { Buffer } from 'node:buffer';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +22,14 @@ const rules = [
   },
   { name: 'old brand', pattern: /malkkeum|kr\.co\.dahae|다해|\bdahae\b/i, everywhere: true },
 ];
+
+// Live glass (BlurView, GlassView) only inside the kit, which picks the tier and keeps the layer budget (plan §11).
+// Any import form: `from`, side-effect `import '…'`, `import('…')`, `require('…')`, `jest.mock('…')`.
+const LIVE_GLASS = /['"](expo-blur|expo-glass-effect)['"]/;
+const IMPORTING = /\b(import|require|mock)\b/;
+const GLASS_KIT = 'packages/ui/src/glass/';
+// Its size budget, 30 KB min+gz; measured on the unminified source, which is larger, so the bundle stays under it.
+const GLASS_BUDGET = 30 * 1024;
 
 // The one place the old name may appear until the owner rewords it: the copyright notice naming the software's
 // owner (open decision, see README), and the API document's title, which comes from the server.
@@ -51,6 +61,8 @@ for (const top of ['apps', 'packages']) {
         const text = r.name === 'old brand' ? line.replaceAll(CHANNEL_ID, '') : line;
         if (r.pattern.test(text)) problems.push(`${rel}:${i + 1} ${r.name}`);
       }
+      if (LIVE_GLASS.test(line) && IMPORTING.test(line) && !rel.startsWith(GLASS_KIT))
+        problems.push(`${rel}:${i + 1} live glass outside the kit`);
     });
   }
 }
@@ -72,6 +84,9 @@ for (const lang of ['ko', 'en']) {
     if (used && V1_COPY.test(value)) problems.push(`locales/${lang}.json ${key}: out-of-scope payment wording`);
   }
 }
+
+const kit = gzipSync(Buffer.concat([...files(join(root, GLASS_KIT))].map((p) => readFileSync(p)))).length;
+if (kit > GLASS_BUDGET) problems.push(`${GLASS_KIT}: ${kit} bytes gzip, over the ${GLASS_BUDGET} budget`);
 
 if (problems.length) {
   console.error(problems.join('\n'));

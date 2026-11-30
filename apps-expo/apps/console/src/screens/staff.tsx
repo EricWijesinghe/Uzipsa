@@ -17,17 +17,8 @@ import {
 } from '@uzipsa/api';
 import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import {
-  ConfirmDialog,
-  FilterChips,
-  PrimaryButton,
-  StatusPill,
-  TextButton,
-  Txt,
-  light,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
 
@@ -64,6 +55,8 @@ export default function StaffScreen() {
   const [inviting, setInviting] = useState(false);
   const [resetting, setResetting] = useState<Json | null>(null);
   const [code, setCode] = useState<string | null>(null);
+  const invitingHeld = useHeld(inviting || null);
+  const resettingHeld = useHeld(resetting);
   return (
     <Screen>
       <View style={s.end}>
@@ -78,9 +71,17 @@ export default function StaffScreen() {
           </>
         )}
       </Loaded>
-      {inviting ? <InviteDialog onClose={() => setInviting(false)} onCode={setCode} /> : null}
-      {resetting ? <ResetDialog m={resetting} onClose={() => setResetting(null)} onCode={setCode} /> : null}
-      <ConfirmDialog
+      {invitingHeld ? <InviteDialog visible={inviting} onClose={() => setInviting(false)} onCode={setCode} /> : null}
+      {resettingHeld ? (
+        <ResetDialog
+          key={str(resettingHeld.id)}
+          visible={resetting !== null}
+          m={resettingHeld}
+          onClose={() => setResetting(null)}
+          onCode={setCode}
+        />
+      ) : null}
+      <GlassDialog
         visible={code !== null}
         title={t('cStaffCodeTitle')}
         body={t('cStaffCodeBody')}
@@ -92,7 +93,7 @@ export default function StaffScreen() {
         <Txt variant="headline" selectable accessibilityLabel={t('cStaffCodeTitle')}>
           {code ?? ''}
         </Txt>
-      </ConfirmDialog>
+      </GlassDialog>
     </Screen>
   );
 }
@@ -161,7 +162,7 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         {wide ? actions : null}
       </View>
       {wide ? null : actions}
-      <ConfirmDialog
+      <GlassDialog
         visible={confirmOff}
         title={t('cDeactivate')}
         body={str(m.name)}
@@ -172,7 +173,7 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         onCancel={() => setConfirmOff(false)}
         onConfirm={() => void toggle(false)}
       />
-      <ConfirmDialog
+      <GlassDialog
         visible={confirmMfa}
         title={t('mfReset')}
         body={t('mfResetBody')}
@@ -214,7 +215,15 @@ function useCodeReply(onCode: (code: string) => void) {
   };
 }
 
-function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code: string) => void }) {
+function InviteDialog({
+  visible,
+  onClose,
+  onCode,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onCode: (code: string) => void;
+}) {
   const { t } = useT();
   const api = useApi();
   const toast = useToast();
@@ -228,8 +237,8 @@ function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
     if (reply(await run(() => inviteStaff(api, body)))) onClose();
   };
   return (
-    <ConfirmDialog
-      visible
+    <GlassDialog
+      visible={visible}
       title={t('cStaffInviteTitle')}
       body={t('cStaffInviteBody')}
       confirmLabel={t('cStaffSendCode')}
@@ -262,11 +271,21 @@ function InviteDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
         onChange={(role) => set({ role })}
       />
       <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
-function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onCode: (code: string) => void }) {
+function ResetDialog({
+  visible,
+  m,
+  onClose,
+  onCode,
+}: {
+  visible: boolean;
+  m: Json;
+  onClose: () => void;
+  onCode: (code: string) => void;
+}) {
   const { t } = useT();
   const api = useApi();
   const toast = useToast();
@@ -281,8 +300,8 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
     if (reply(await run(() => resetStaffPassword(api, str(m.id), body)))) onClose();
   };
   return (
-    <ConfirmDialog
-      visible
+    <GlassDialog
+      visible={visible}
       title={t(m.invited === true ? 'cStaffInviteResend' : 'cStaffReset')}
       body={str(m.name)}
       confirmLabel={t('cStaffSendCode')}
@@ -301,7 +320,7 @@ function ResetDialog({ m, onClose, onCode }: { m: Json; onClose: () => void; onC
           <LabeledField label={t('cStaffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         </>
       ) : null}
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 
