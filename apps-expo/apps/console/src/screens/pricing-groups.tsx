@@ -7,7 +7,8 @@ import { StyleSheet, View } from 'react-native';
 import { adminServiceGroups, adminServices, isApiError, updateServiceGroup, useApi, type Json } from '@uzipsa/api';
 import type { ServiceGroup } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { ConfirmDialog, FilterChips, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
+import { FilterChips, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
 
@@ -168,7 +169,7 @@ function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => v
     />
   );
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={d.titleKo || d.code}
       confirmLabel={t('save')}
@@ -244,7 +245,7 @@ function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => v
           </>
         ) : null}
       </DialogScroll>
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 

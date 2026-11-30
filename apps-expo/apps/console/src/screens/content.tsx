@@ -17,7 +17,6 @@ import {
 } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
-  ConfirmDialog,
   EmptyState,
   FilterChips,
   ListRow,
@@ -31,6 +30,7 @@ import {
   space,
   useToast,
 } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { pickFile } from '../files';
 import {
@@ -197,7 +197,7 @@ function DeleteDialog({ item, onClose }: { item: ContentItem; onClose: () => voi
   const api = useApi();
   const { run, busy } = useRun();
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={t('delete')}
       body={localized(item.title, lang)}
@@ -247,7 +247,7 @@ function ContentForm({
     if (ok !== undefined) onClose();
   };
   return (
-    <ConfirmDialog
+    <GlassDialog
       visible
       title={t(d.kind === 'banner' ? 'cNewBanner' : 'cNewContent')}
       confirmLabel={t('save')}
@@ -317,7 +317,7 @@ function ContentForm({
           {t('cContentLangNote')}
         </Txt>
       </DialogScroll>
-    </ConfirmDialog>
+    </GlassDialog>
   );
 }
 

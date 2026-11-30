@@ -26,7 +26,6 @@ import {
 import { phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
-  ConfirmDialog,
   PrimaryButton,
   SecondaryButton,
   StatusPill,
@@ -38,6 +37,7 @@ import {
   space,
   useToast,
 } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { pickFile } from '../files';
 import { Card, LabeledField, Loaded, Muted, Screen, str, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
@@ -443,7 +443,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
           <TextButton label={t('cSetupClear')} color={light.danger} onPress={() => setAsk(true)} />
         ) : null}
       </View>
-      <ConfirmDialog
+      <GlassDialog
         visible={ask}
         title={t('cSetupClear')}
         body={t(CARD_TITLES[code] ?? 'cSetupTitle')}

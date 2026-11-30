@@ -8,6 +8,7 @@ import { Pressable, Text } from 'react-native';
 import { ApiProvider, unwrap, useApi } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
+import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import ConsoleLayout from '../app/(console)/_layout';
 import SectionPage from '../app/(console)/[section]';
@@ -119,7 +120,9 @@ describe('shell', () => {
     const Layout = () => (
       <ApiProvider api={api}>
         <QueryClientProvider client={new QueryClient()}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <GlassProvider>
+            <Stack screenOptions={{ headerShown: false }} />
+          </GlassProvider>
         </QueryClientProvider>
       </ApiProvider>
     );
@@ -134,6 +137,9 @@ describe('shell', () => {
     );
     await fireEvent.press(await screen.findByRole('button', { name: '주요 메뉴' }));
     expect(screen.queryByText('견적 데스크')).toBeNull();
+    // The in-app transparency switch sits in the rail and turns glass off.
+    await fireEvent(screen.getByRole('switch', { name: '투명 효과 끄기' }), 'valueChange', true);
+    expect(screen.getByRole('switch', { name: '투명 효과 끄기' }).props.value).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: /더보기/ }));
     await fireEvent.press(await screen.findByText('견적 데스크'));
     expect(await screen.findByText('견적이 필요한 요청을 확인하고 최종 금액을 보냅니다.')).toBeTruthy();
