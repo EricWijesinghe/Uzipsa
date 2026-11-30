@@ -236,7 +236,7 @@ public class SubscriptionRoutes {
         Pricing.priceBooking(prep.service(), unitIndex, null, peak, Instant.now());
         checkCard(db, user, r.paymentMethodId());
         if (r.preferredProId() != null) {
-            boolean exists = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1)", r.preferredProId()).query(Boolean.class).single();
+            boolean exists = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'partner')", r.preferredProId()).query(Boolean.class).single();
             if (!exists) throw ApiError.badRequest("pro_not_found");
         }
         Subscription.Policy policy = loadPolicy(db);

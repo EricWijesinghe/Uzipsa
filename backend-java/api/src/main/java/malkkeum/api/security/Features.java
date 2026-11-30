@@ -15,7 +15,9 @@ public final class Features {
      * refund always waits for an admin, switch or not: that rule can lock nobody out.)
      */
     public static final String DEVELOPER_GUARD = "developer_guard";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD);
+    /** M1.3: the team app reads (/v1/team/**) for DODA team leaders and workers; off, they answer 404. */
+    public static final String TEAM_APP = "team_app";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP);
 
     private Features() {}
 
