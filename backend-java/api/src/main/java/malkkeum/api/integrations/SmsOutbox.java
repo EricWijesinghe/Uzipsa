@@ -99,6 +99,19 @@ public class SmsOutbox {
         return db.sql("SELECT count(*) FROM notification_outbox WHERE dead_at IS NOT NULL").query(Long.class).single();
     }
 
+    /** Dead texts older than this are not sent again: a days-old booking text would confuse more than help. */
+    static final int REVIVE_MAX_AGE_HOURS = 72;
+
+    /**
+     * Makes the recent dead-lettered texts due again with fresh attempts, once the cause is fixed; the outbox job sends
+     * them within its next pass. Returns how many were revived.
+     */
+    public static int revive(JdbcClient db) {
+        return Sql.on(db, """
+                UPDATE notification_outbox SET dead_at = NULL, attempts = 0, last_error = NULL, next_attempt_at = now()
+                 WHERE dead_at IS NOT NULL AND channel <> 'push' AND created_at > now() - make_interval(hours => $1)""", REVIVE_MAX_AGE_HOURS).update();
+    }
+
     private record Due(long id, String channel, String phone, String kind, String title, String body, Object data, int attempts) {}
 
     /** Claims due rows in batches (one row when {@code only} is set) and delivers each batch concurrently. */

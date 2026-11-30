@@ -21,6 +21,8 @@ import malkkeum.api.integrations.Integrations.LockState;
 import malkkeum.api.integrations.Integrations.Section;
 import malkkeum.api.integrations.Providers;
 import malkkeum.api.integrations.SetupProbe;
+import malkkeum.api.integrations.SmsOutbox;
+import malkkeum.api.integrations.SolapiCheck;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
@@ -35,6 +37,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * The setup wizard's integration cards: save (merged over the saved values, validated, encrypted), clear, owner
@@ -314,17 +318,10 @@ public class SetupCards {
         return new Object[] {false, "provider_error"};
     }
 
-    /** Solapi refuses a wrong API key or signature with 400. */
-    static Object[] solapiResult(int status) { return status == HTTP_BAD_REQUEST ? new Object[] {false, "invalid_key"} : checkResult(status, HTTP_OK); }
-
     private Object[] probe(Section sec) {
         Integrations integ = providers.integ();
         return switch (sec) {
             case TOSS_PAYMENTS -> integ.tossPayments().map(this::tossPaymentsProbe).orElse(new Object[] {false, "not_configured"});
-            case SOLAPI -> integ.solapi().map(c -> {
-                OptionalInt st = SetupProbe.solapiCheck(c);
-                return st.isPresent() ? solapiResult(st.getAsInt()) : new Object[] {false, "unreachable"};
-            }).orElse(new Object[] {false, "not_configured"});
             case PUSH -> {
                 if (integ.fcm().isEmpty()) yield new Object[] {false, "not_configured"};
                 yield SetupProbe.fcmExchange(pushAccount(), Instant.now().getEpochSecond()) ? new Object[] {true, "connected"} : new Object[] {false, "invalid_key"};
@@ -395,15 +392,31 @@ public class SetupCards {
         return Json.obj("ok", ok, "code", code, "key_fp", Integrations.keyFingerprint(cfg.dataKey(), secret), "at", Instant.now().toString());
     }
 
+    /** Optional test body: {@code retry_dead_letters} sends the recent dead-lettered texts again when the Solapi check passes. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record TestBody(Boolean retryDeadLetters) {}
+
+    /** Failed texts go out again only when asked and only after the check passed: never into a cause that is still there. */
+    static boolean mayRetry(TestBody input, Map<String, Object> record) {
+        return input != null && Boolean.TRUE.equals(input.retryDeadLetters()) && Boolean.TRUE.equals(record.get("ok"));
+    }
+
     @PostMapping("/v1/admin/setup/{section}/test")
     public ResponseEntity<byte[]> testSection(HttpServletRequest req, @PathVariable("section") String code) {
         Auth.Caller a = guard.admin(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
         if (!mayTest(lock, a.id(), owner.isOwner(a.id()))) throw ApiError.forbidden();
+        TestBody input = Body.optional(req, TestBody.class);
         Map<String, Object> record;
         if (sec == Section.PAYOUT) {
             record = payoutTest();
+        } else if (sec == Section.SOLAPI) {
+            record = providers.integ().solapi().map(s -> SolapiCheck.run(db, s))
+                    .orElseGet(() -> Json.obj("ok", false, "code", "not_configured"));
+            if (mayRetry(input, record)) record.put("retried", SmsOutbox.revive(db));
+            record.put("dead_letters", SmsOutbox.deadCount(db));
+            record.put("at", Instant.now().toString());
         } else {
             Object[] r = probe(sec);
             record = Json.obj("ok", r[0], "code", r[1], "at", Instant.now().toString());

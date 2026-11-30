@@ -41,19 +41,42 @@ public class Sms {
     private static final int HTTP_OK_MIN = 200;
     private static final int HTTP_OK_MAX = 299;
 
-    /** rust: providers::ProviderError for a text: not configured, or the provider refused or was unreachable. */
+    /**
+     * rust: providers::ProviderError for a text: not configured, or the provider refused or was unreachable. A refusal
+     * keeps Solapi's own {@code errorCode} (or {@code status_<statusCode>} for a 2xx answer that did not accept the
+     * message, {@code unreachable} when no answer came) and its message, so the console can show the real cause.
+     */
     public static final class SmsError extends RuntimeException {
         private static final long serialVersionUID = 1L;
         private final boolean notConfigured;
+        private final String providerCode;
+        private final String detail;
 
-        SmsError(String message, boolean notConfigured) {
+        SmsError(String message, boolean notConfigured) { this(message, notConfigured, null, null); }
+
+        SmsError(String message, boolean notConfigured, String providerCode, String detail) {
             super(message, null, false, false);
             this.notConfigured = notConfigured;
+            this.providerCode = providerCode;
+            this.detail = detail;
         }
 
-        /** The ops outcome code (providers.rs::outcome). */
-        String outcome() { return notConfigured ? "not_configured" : "provider_error"; }
+        /** The ops outcome code (providers.rs::outcome), with the provider's code when it gave one. */
+        String outcome() { return notConfigured ? "not_configured" : providerCode == null ? "provider_error" : "provider_error:" + providerCode; }
+
+        /** Solapi's error code, or null. */
+        public String providerCode() { return providerCode; }
+
+        /** Solapi's own message (Korean), or null. */
+        public String detail() { return detail; }
     }
+
+    /** settings key of the last refused send: {code, message, at}. The setup check shows it while it is the latest outcome. */
+    public static final String LAST_FAILURE_KEY = "solapi_last_failure";
+    /** Statuses of an accepted message (접수, 이통사 접수, 수신 완료); any other statusCode on a 2xx answer is a refusal. */
+    static final java.util.Set<String> ACCEPTED = java.util.Set.of("2000", "3000", "4000");
+    private static final int CODE_MAX = 40;
+    private static final int DETAIL_MAX = 200;
 
     private final Providers providers;
     private final Config cfg;
@@ -74,7 +97,7 @@ public class Sms {
                 post(s, SerdeJson.write(Json.obj("message", smsMessage(s, phone, text))));
                 Ops.record(db, "solapi", null);
             } catch (SmsError e) {
-                Ops.record(db, "solapi", e.outcome());
+                failed(e);
                 throw e;
             }
             return;
@@ -112,8 +135,20 @@ public class Sms {
             }
             Ops.record(db, "solapi", null);
         } catch (SmsError e) {
-            Ops.record(db, "solapi", e.outcome());
+            failed(e);
             throw e;
+        }
+    }
+
+    /** Records a failed send for the status page, and the provider's answer for the setup check. Best effort. */
+    private void failed(SmsError e) {
+        Ops.record(db, "solapi", e.outcome());
+        if (e.notConfigured) return;
+        try {
+            Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()", LAST_FAILURE_KEY,
+                    Sql.jsonb(Json.obj("code", e.providerCode, "message", e.detail, "at", Instant.now().toString()))).update();
+        } catch (RuntimeException x) {
+            LOG.warn("solapi failure not stored error={}", x.toString());
         }
     }
 
@@ -218,15 +253,50 @@ public class Sms {
         HttpRequest req = HttpRequest.newBuilder(URI.create(SEND_URL)).timeout(HTTP_TIMEOUT)
                 .header("authorization", authHeader(s.apiKey(), s.apiSecret(), date, Codec.hex(Codec.random(SALT_BYTES))))
                 .header("content-type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
-        int status;
+        HttpResponse<String> r;
         try {
-            status = http.send(req, HttpResponse.BodyHandlers.discarding()).statusCode();
+            r = http.send(req, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new SmsError("provider request failed: " + e.getMessage(), false);
+            throw new SmsError("provider request failed: " + e.getMessage(), false, "unreachable", null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new SmsError("provider request failed: interrupted", false);
+            throw new SmsError("provider request failed: interrupted", false, "unreachable", null);
         }
-        if (status < HTTP_OK_MIN || status > HTTP_OK_MAX) throw new SmsError("provider request failed: solapi status " + status, false);
+        SmsError refused = refusal(r.statusCode(), r.body());
+        if (refused != null) throw refused;
+    }
+
+    /**
+     * The refusal in one Solapi answer, or null when the message was accepted. Not 2xx: its {@code errorCode} and
+     * {@code errorMessage}. 2xx: the message's {@code statusCode} when it is not an accepted one; a 2xx without one is accepted.
+     */
+    static SmsError refusal(int status, String body) {
+        Object v;
+        try {
+            v = body == null || body.isBlank() ? null : SerdeJson.parse(body);
+        } catch (RuntimeException e) {
+            v = null;
+        }
+        if (status < HTTP_OK_MIN || status > HTTP_OK_MAX) {
+            String code = Json.str(v, "errorCode");
+            String detail = clip(Json.str(v, "errorMessage"));
+            return new SmsError("provider request failed: solapi status " + status + " " + code + ": " + detail, false, safeCode(code == null ? "http_" + status : code), detail);
+        }
+        String statusCode = Json.str(v, "statusCode");
+        if (statusCode == null || ACCEPTED.contains(statusCode)) return null;
+        String detail = clip(Json.str(v, "statusMessage"));
+        return new SmsError("provider refused the message: solapi statusCode " + statusCode + ": " + detail, false, safeCode("status_" + statusCode), detail);
+    }
+
+    private static String safeCode(String code) {
+        String c = code.replaceAll("[^A-Za-z0-9_.-]", "");
+        return c.length() > CODE_MAX ? c.substring(0, CODE_MAX) : c;
+    }
+
+    /** The provider's message, bounded, with long digit runs (phone numbers) masked. */
+    static String clip(String message) {
+        if (message == null) return null;
+        String m = message.strip().replaceAll("\\d{7,}", "***");
+        return m.length() > DETAIL_MAX ? m.substring(0, DETAIL_MAX) : m;
     }
 }
