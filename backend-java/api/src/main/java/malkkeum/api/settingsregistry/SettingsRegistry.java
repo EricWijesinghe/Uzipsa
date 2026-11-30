@@ -71,7 +71,7 @@ public final class SettingsRegistry {
         return new Spec(s.key(), s.group(), s.type(), s.min(), s.max(), s.dflt(), t, s.applies(), s.readOnly());
     }
 
-    public static final List<String> GROUPS = List.of("business", "marketing", "points", "quality", "ops");
+    public static final List<String> GROUPS = List.of("business", "marketing", "points", "quality", "ops", "cutover");
 
     public static final List<Spec> SPECS = List.of(
             integer("upload_daily_quota", "business", 1, 10_000, 100),
@@ -106,7 +106,12 @@ public final class SettingsRegistry {
             tightened(integer("same_day_cancel_alert_pct", "ops", 5, 100, 30), Tighten.DOWN),
             tightened(integer("tax_deadline_remind_days", "ops", 1, 14, 7), Tighten.UP),
             flag("maintenance_on", "ops", false),
-            text("maintenance_message", "ops", 200, ""));
+            text("maintenance_message", "ops", 200, ""),
+            // Hands an old company system's bookings to this server's jobs and customer notices (Automation.allowed reads
+            // the stored row only, so there is no env seed). Off until that system's cutover is signed off.
+            flag("feature.cutover.brain", "cutover", false),
+            flag("feature.cutover.cleanus", "cutover", false),
+            flag("feature.cutover.counselor", "cutover", false));
 
     /** Pairs whose order drives the alert levels: the first must stay below the second. */
     static final String[][] ORDERED_PAIRS = {

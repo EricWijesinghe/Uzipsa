@@ -1,6 +1,7 @@
 package malkkeum.api.jobs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -15,6 +16,7 @@ import java.util.UUID;
 import malkkeum.api.TestDb;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
+import malkkeum.api.core.Refunds;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Providers;
 import malkkeum.api.integrations.Push;
@@ -29,11 +31,14 @@ import malkkeum.api.routes.BookingRow;
 import malkkeum.api.routes.Bookings;
 import malkkeum.api.routes.Consents;
 import malkkeum.api.routes.Consult;
+import malkkeum.api.routes.GrowthRoutes;
 import malkkeum.api.routes.PointsRoutes;
+import malkkeum.api.settingsregistry.SettingsRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -63,8 +68,8 @@ class AutomationDbTest {
 
     @BeforeEach
     void clean() {
-        TestDb.truncate(db, t.tx(), "cases, notifications, notification_outbox, alert_sends, marketing_sends, user_consents, points_ledger, bookings, users, pros");
-        db.sql("DELETE FROM settings WHERE key LIKE 'feature.cutover.%' OR key LIKE 'reg.%'").update();
+        TestDb.truncate(db, t.tx(), "cases, notifications, notification_outbox, alert_sends, marketing_sends, user_consents, points_ledger, referrals, audit_log, bookings, users, pros");
+        db.sql("DELETE FROM settings WHERE key LIKE 'reg.%' OR key = 'referral_offer'").update();
         db.sql("INSERT INTO services (code, pricing) VALUES ('studio', '{}'::jsonb) ON CONFLICT DO NOTHING").update();
         Sql.on(db, "INSERT INTO settings (key, value) VALUES ('points_policy', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
                 Sql.jsonb(Json.obj("enabled", true, "earn_bps", 1000L, "welcome_points", 0L, "referral_points", 0L, "expiry_days", 365L, "notify_days", 30L,
@@ -168,15 +173,80 @@ class AutomationDbTest {
         Noshow noshow = new Noshow(db, t.tx(), cfg, notify);
         assertFalse(Automation.allowed(db, id));
         assertEquals(0L, noshow.scan(), "brain still owns it");
-        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, 'false'::jsonb)", Automation.cutoverKey("cleanus")).update();
-        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, 'false'::jsonb)", Automation.cutoverKey("brain")).update();
+        UUID admin = UUID.randomUUID();
+        SettingsRegistry.saveGroup(db, t.tx(), cfg, "cutover", admin, Map.of(Automation.cutoverKey("cleanus"), true, Automation.cutoverKey("brain"), false));
         assertEquals(0L, noshow.scan(), "a switch that is off, or another system's, hands nothing over");
-        Sql.on(db, "UPDATE settings SET value = 'true'::jsonb WHERE key = $1", Automation.cutoverKey("brain")).update();
+        SettingsRegistry.saveGroup(db, t.tx(), cfg, "cutover", admin, Map.of(Automation.cutoverKey("brain"), true));
+        assertEquals(3L, count("SELECT count(*) FROM audit_log WHERE action = 'settings.update' AND target LIKE 'feature.cutover.%'"), "every flip is audited");
         assertTrue(Automation.allowed(db, id));
         assertEquals(1L, noshow.scan(), "after brain's cutover the job runs");
         assertFalse(Automation.rewards(db, id), "a phone order earns no points or referral reward");
         db.sql("UPDATE bookings SET channel = 'app', source_system = NULL").update();
         assertTrue(Automation.rewards(db, id));
         assertTrue(Automation.allowed(db, UUID.randomUUID()), "an unknown id is not held");
+    }
+
+    @Test
+    void aBookingImportedAfterTheRulePickedItIsLeftByTheRealCancel() {
+        LocalDate today = BookingJobsDbTest.todayKst();
+        UUID moved = booking(0, false, today.plusDays(5), 9, 50_000L, 0, "-1 hour");
+        UUID stays = booking(0, false, today.plusDays(5), 9, 50_000L, 0, "-1 hour");
+        db.sql("UPDATE bookings SET created_at = now() - interval '36 hours'").update();
+        Providers p = new Providers(db, cfg);
+        Bookings racing = new Bookings(db, t.tx(), cfg, notify, new BookingMoney(db, p, new Refunds(db, p, t.tx())), null, null) {
+            @Override
+            public void applyCancelAs(BookingRow b, Long refundCap, BookingMoney.Actor actor, SystemCancel why) {
+                // The import lands between the rule's pick and the cancel's lock: only the re-check can see it.
+                if (b.id().equals(moved)) db.sql("UPDATE bookings SET channel = 'import' WHERE id = ?").param(moved).update();
+                super.applyCancelAs(b, refundCap, actor, why);
+            }
+        };
+        assertEquals(1, new Consult(db, t.tx(), cfg, notify, racing, null, null, null).expirePaymentRequests());
+        assertEquals((short) 0, status(moved), "the re-check under the lock leaves the imported booking");
+        assertEquals((short) -1, status(stays), "the app booking is cancelled for real");
+    }
+
+    @Test
+    void aNoticeWhoseBookingCannotBeCheckedIsHeldOutsideATransactionAndFailsTheTransactionInsideOne() {
+        UUID id = booking(1, false, BookingJobsDbTest.todayKst().plusDays(1), 9, 50_000L, 50_000, null);
+        UUID user = BookingRow.load(db, id).userId();
+        Map<String, Object> data = Json.obj("booking_id", id.toString());
+        JdbcClient down = JdbcClient.create(new DriverManagerDataSource("jdbc:unreachable:automation"));
+        Providers p = new Providers(db, cfg);
+        Notify cut = new Notify(down, new Hub(db, cfg), new Push(p, db), new SmsOutbox(p, cfg, db, new Sms(p, cfg, db)), p);
+        assertDoesNotThrow(() -> cut.enqueue(Recipient.user(user), "booking.status", "t", "b", data), "held, so nothing is written to the broken database");
+        boolean[] rethrown = {false};
+        try {
+            t.tx().executeWithoutResult(s -> {
+                try {
+                    db.sql("SELECT 1 / 0").query(Integer.class).single();
+                } catch (RuntimeException e) {
+                    // The failed statement aborts the transaction, as a broken check would.
+                }
+                try {
+                    notify.enqueue(Recipient.user(user), "booking.status", "t", "b", data);
+                } catch (RuntimeException e) {
+                    rethrown[0] = true;
+                    throw e;
+                }
+            });
+        } catch (RuntimeException e) {
+            // Rolled back, as expected.
+        }
+        assertTrue(rethrown[0], "inside a transaction the failed check is rethrown, not reported as held");
+    }
+
+    @Test
+    void anImportedPaidBookingPaysNoReferralRewardOrPointsOnCompletion() {
+        UUID id = booking(3, false, BookingJobsDbTest.todayKst().minusDays(1), 9, 50_000L, 50_000, null);
+        UUID friend = BookingRow.load(db, id).userId();
+        Sql.on(db, "INSERT INTO referrals (referred_user_id, referrer_id, referred_phone) VALUES ($1, $2, $3)", friend, customer(), "010-0000-" + id.toString().substring(0, 4)).update();
+        Sql.on(db, "INSERT INTO settings (key, value) VALUES ('referral_offer', $1)", Sql.jsonb(Json.obj("enabled", true, "amount", 5_000L))).update();
+        db.sql("UPDATE bookings SET channel = 'import'").update();
+        GrowthRoutes.rewardInOwnTx(db, t.tx(), id);
+        assertEquals(0L, count("SELECT count(*) FROM points_ledger") + count("SELECT count(*) FROM referrals WHERE state = 'rewarded'"), "no reward, no points");
+        db.sql("UPDATE bookings SET channel = 'app'").update();
+        GrowthRoutes.rewardInOwnTx(db, t.tx(), id);
+        assertEquals(1L, count("SELECT count(*) FROM referrals WHERE state = 'rewarded'"), "the app booking pays the referral");
     }
 }

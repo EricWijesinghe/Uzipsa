@@ -23,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Durable notifications with push fallback. {@link #notify} writes an outbox row, stores the inbox copy, emits the live
@@ -113,6 +114,8 @@ public class Notify {
         try {
             return !Automation.allowed(db, booking);
         } catch (RuntimeException e) {
+            // Inside a transaction the failed statement has aborted it: rethrow so the caller's work rolls back visibly.
+            if (TransactionSynchronizationManager.isActualTransactionActive()) throw e;
             // Fail closed: a notice that cannot be checked could reach the customer of an imported booking.
             LOG.warn("customer notice held: the booking check failed error={}", e.toString());
             return true;
