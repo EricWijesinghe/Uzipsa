@@ -61,7 +61,7 @@ class SolapiCheckDbTest {
         assertEquals(1, SmsOutbox.revivableCount(db));
         assertEquals(1, SmsOutbox.revive(db));
         assertEquals(0, SmsOutbox.revivableCount(db));
-        assertNull(Sql.on(db, "SELECT dead_at FROM notification_outbox WHERE id = $1", recent).query(Object.class).single());
+        assertEquals(true, Sql.on(db, "SELECT dead_at IS NULL FROM notification_outbox WHERE id = $1", recent).query(Boolean.class).single());
     }
 
     private static long dead(String channel, String age) {
