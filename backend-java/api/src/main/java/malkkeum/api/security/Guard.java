@@ -1,9 +1,11 @@
 package malkkeum.api.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.UUID;
 import java.util.function.Predicate;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
+import malkkeum.api.core.Sql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class Guard {
+    /** pros.kind of a marketplace partner; the others are crew (a DODA team leader) and pool (the one row that owns every worker). */
+    public static final String PARTNER = "partner";
+
     private final JdbcClient db;
     private final Config cfg;
     private final Owner owner;
@@ -42,9 +47,59 @@ public class Guard {
 
     public Auth.Caller customer(HttpServletRequest req) { return role(req, r -> r == Auth.Role.CUSTOMER); }
 
-    public Auth.Caller pro(HttpServletRequest req) { return role(req, r -> r == Auth.Role.PRO); }
+    /** A marketplace partner. DODA team leaders (kind crew) and the worker pool row hold PRO tokens but never reach partner routes. */
+    public Auth.Caller pro(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.PRO);
+        String kind = proKind(db, a.id());
+        if (kind != null && !PARTNER.equals(kind)) throw ApiError.forbidden();
+        return a;
+    }
 
-    public Auth.Caller member(HttpServletRequest req) { return role(req, r -> r == Auth.Role.MEMBER); }
+    /** A partner's team member. Workers of the DODA pool hold MEMBER tokens but never reach member routes, so they never complete a job. */
+    public Auth.Caller member(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.MEMBER);
+        String kind = memberTeamKind(db, a.id());
+        if (kind != null && !PARTNER.equals(kind)) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** A DODA team leader: a verified, not deleted pros row of kind crew. */
+    public Auth.Caller teamLeader(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.PRO);
+        if (!isTeamLeader(db, a.id())) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** Whether a pros row is a live team leader (the rule of {@link #teamLeader}, shared with the capability view). */
+    public static boolean isTeamLeader(JdbcClient db, UUID pro) {
+        return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'crew' AND status = 'verified' AND deleted_at IS NULL)", pro)
+                .query(Boolean.class).single();
+    }
+
+    /** A DODA worker: a member of the pool row who has not been removed. */
+    public Auth.Caller worker(HttpServletRequest req) {
+        Auth.Caller a = role(req, r -> r == Auth.Role.MEMBER);
+        if (!isWorker(db, a.id())) throw ApiError.forbidden();
+        return a;
+    }
+
+    /** Whether a team member is a live pool worker (the rule of {@link #worker}, shared with the capability view). */
+    public static boolean isWorker(JdbcClient db, UUID member) {
+        return Sql.on(db, """
+                SELECT EXISTS (SELECT 1 FROM team_members m JOIN pros p ON p.id = m.pro_id
+                                WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status <> 'removed')""", member).query(Boolean.class).single();
+    }
+
+    /** pros.kind of a pro, or null when the row is gone (the route then answers as it always did). */
+    public static String proKind(JdbcClient db, UUID pro) {
+        return Sql.on(db, "SELECT kind FROM pros WHERE id = $1", pro).query(String.class).optional().orElse(null);
+    }
+
+    /** pros.kind of the team a member belongs to, or null when the member is gone. */
+    public static String memberTeamKind(JdbcClient db, UUID member) {
+        return Sql.on(db, "SELECT p.kind FROM team_members m JOIN pros p ON p.id = m.pro_id WHERE m.id = $1", member)
+                .query(String.class).optional().orElse(null);
+    }
 
     public Auth.Caller staff(HttpServletRequest req) { return role(req, Auth.Role::isStaff); }
 

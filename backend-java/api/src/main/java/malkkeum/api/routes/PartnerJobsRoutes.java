@@ -58,7 +58,7 @@ public class PartnerJobsRoutes {
 
     /** Same rule as domain partner.is_visible, in SQL for the feed; imported and not-yet-cut-over bookings stay with staff. */
     static final String VISIBLE = """
-            p.status = 'verified'
+            p.status = 'verified' AND p.kind = 'partner'
                 AND b.service_code = ANY(pp.services) AND b.district_code = ANY(pp.districts)
                 AND (EXTRACT(ISODOW FROM b.visit_date)::int - 1)::smallint = ANY(pp.weekdays)
                 AND (CASE WHEN b.start_hour < 12 THEN 'morning' ELSE 'afternoon' END) = ANY(pp.day_parts)

@@ -1,6 +1,7 @@
 package malkkeum.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
@@ -10,6 +11,8 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Differential check of the console routes (admin_content, setup, settings, notify templates, privacy requests, audit,
@@ -57,6 +60,7 @@ class ConsoleParityTest extends ConsoleSuite {
         if (!ha.equals(hb)) return c + ": headers " + ha + " vs " + hb;
         String na = normalised(a);
         String nb = normalised(b);
+        if (a.status() == 200 && c.method().equals("GET") && c.path().equals("/v1/admin/pros")) na = withoutKind(na);
         if (!na.isEmpty() && !nb.isEmpty() && a.header("content-type") != null && a.header("content-type").startsWith(JSON)) {
             // Same JSON value: object key order is not part of the contract for these bodies.
             if (Common.JSON.readTree(na).equals(Common.JSON.readTree(nb))) return null;
@@ -68,6 +72,19 @@ class ConsoleParityTest extends ConsoleSuite {
         Map<String, List<String>> out = new TreeMap<>();
         for (String h : HEADERS) if (r.headers().containsKey(h)) out.put(h, r.headers().get(h));
         return out;
+    }
+
+    /**
+     * Uzipsa only (parity/replay/README.md, intentional differences): each admin pro row carries pros.kind, which Rust has
+     * not got. Exactly that field is taken out of every Java row (each must have it); the rest is compared as usual.
+     */
+    private static String withoutKind(String body) {
+        JsonNode rows = Common.JSON.readTree(body);
+        for (JsonNode row : rows) {
+            assertTrue(row.has("kind"), "kind on every pro row: " + body);
+            ((ObjectNode) row).remove("kind");
+        }
+        return rows.toString();
     }
 
     private static String normalised(Target.Response r) {

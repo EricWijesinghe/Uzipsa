@@ -118,7 +118,7 @@ public class SetupConsole {
         }
         long[] counts = db.sql("""
                 SELECT (SELECT count(*) FROM staff WHERE active),
-                        (SELECT count(*) FROM pros WHERE status = 'verified'),
+                        (SELECT count(*) FROM pros WHERE status = 'verified' AND kind = 'partner'),
                         (SELECT count(*) FROM services WHERE active),
                         (SELECT count(*) FROM bookings)""")
                 .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)}).single();
@@ -189,7 +189,7 @@ public class SetupConsole {
                 s.setRollbackOnly();
                 return 0L;
             }
-            Optional<Object[]> pro = db.sql("SELECT id, team_name FROM pros WHERE status = 'verified' ORDER BY created_at LIMIT 1")
+            Optional<Object[]> pro = db.sql("SELECT id, team_name FROM pros WHERE status = 'verified' AND kind = 'partner' ORDER BY created_at LIMIT 1")
                     .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional();
             LocalDate today = LocalDate.ofInstant(Instant.now().plus(9, ChronoUnit.HOURS), java.time.ZoneOffset.UTC);
             Map<String, Object> address = Json.obj("kind", "home", "label", "샘플 집", "road_address", "서울특별시 강남구 테헤란로 1", "detail", "101동 101호",

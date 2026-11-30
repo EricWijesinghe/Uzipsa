@@ -53,8 +53,8 @@ public class SubscriptionEngine {
     static final long DEV_LOOKUP_TOTAL = 1;
     private static final long KST_HOURS = 9;
     private static final int U8_MAX = 255;
-    static final String VISIBLE = """
-            p.status = 'verified'
+    public static final String VISIBLE = """
+            p.status = 'verified' AND p.kind = 'partner'
                 AND b.service_code = ANY(pp.services) AND b.district_code = ANY(pp.districts)
                 AND (EXTRACT(ISODOW FROM b.visit_date)::int - 1)::smallint = ANY(pp.weekdays)
                 AND (CASE WHEN b.start_hour < 12 THEN 'morning' ELSE 'afternoon' END) = ANY(pp.day_parts)
