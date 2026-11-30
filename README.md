@@ -199,7 +199,7 @@ Uzipsa (우리집사) is DODA's Korean edition of the home-cleaning platform (si
 | Booking | **Consultation first (Version 1).** The customer requests a consultation. Staff send a payment request in the chat (price, visit date and start hour). The customer pays before the deadline (`pay_due_at`). |
 | Payments | **Toss Payments only.** The other gateway integration has been removed. |
 | AI features | **None.** Chat is between people only. |
-| Two-factor authentication | **None.** Staff sign in with a password and confirm sensitive actions with the password again. The owner gets an SMS for owner-power changes. |
+| Two-factor authentication | **Optional, off by default.** Staff may add an authenticator app (developer and admins also web passkeys) under 내 계정; the developer can make it mandatory for admins. Without a factor, staff sign in with a password and confirm sensitive actions with the password again. The owner gets an SMS for owner-power changes. |
 | Updates | Through the signed self-update chain. An existing Dahae server switches to the Uzipsa edition as an update. |
 
 ## Features
