@@ -499,6 +499,8 @@ id=$(uuid7); t  "keys-backup without token refused"   refuse "$id" "id=$id\nkind
 id=$(uuid7); t  "keys-backup short passphrase refused" refuse "$id" "id=$id\nkind=keys-backup\narg=$(hexof 'elevenchars')\ntoken=$KTOK\n"
 id=$(uuid7); t  "keys-backup upper-case hex refused"  refuse "$id" "id=$id\nkind=keys-backup\narg=$(hexof 'correct horse battery' | tr a-f A-F)\ntoken=$KTOK\n"
 id=$(uuid7); t  "keys-backup odd hex refused"         refuse "$id" "id=$id\nkind=keys-backup\narg=$(hexof 'correct horse battery')a\ntoken=$KTOK\n"
+id=$(uuid7); t  "import of an unknown source refused"  refuse "$id" "id=$id\nkind=import\narg=erp\ntoken=$KTOK\n"
+id=$(uuid7); t  "import without token refused"         refuse "$id" "id=$id\nkind=import\narg=brain\n"
 before=$(argv_lines)
 id=$(uuid7); submit "$id" "id=$id\nkind=keys-backup\narg=00$(hexof 'correct horse battery')\ntoken=$KTOK\n"
 t  "a NUL byte in the passphrase fails the job" eq "$(state "$id")" failed

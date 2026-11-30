@@ -125,6 +125,10 @@ public class Retention {
      * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
      */
     public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
+        // An import's revert log must neither keep nor bring back an erased customer's booking fields.
+        Sql.on(db, """
+                DELETE FROM import_log l USING bookings b WHERE l.kind = 'dst_update' AND l.dst_table = 'bookings' AND l.dst_id = b.id::text
+                           AND b.user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL) AND ($1::uuid IS NULL OR b.user_id = $1)""", user).update();
         long bookings = Sql.on(db, """
                 UPDATE bookings SET
                            address = jsonb_build_object('district_code', district_code, 'size_pyeong', address -> 'size_pyeong', 'kind', address -> 'kind'),

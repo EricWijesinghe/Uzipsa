@@ -131,10 +131,17 @@ public record BookingRow(UUID id, String number, UUID userId, String serviceCode
 
     public static BookingRow load(JdbcClient db, UUID id) { return find(db, id).orElseThrow(ApiError::notFound); }
 
-    /** The customer's own booking; anyone else gets 404, not 403. */
+    /** The customer's own booking; anyone else gets 404, not 403. An imported booking is staff-only (see {@link #NOT_IMPORTED}). */
     public static BookingRow owned(JdbcClient db, UUID user, UUID id) {
         BookingRow b = load(db, id);
-        if (!b.userId().equals(user)) throw ApiError.notFound();
+        if (!b.userId().equals(user) || Sql.on(db, "SELECT EXISTS (SELECT 1 FROM import_rows ir WHERE ir.dst_table = 'bookings' AND ir.dst_id = $1::uuid::text)", id).query(Boolean.class).single()) throw ApiError.notFound();
         return b;
     }
+
+    /**
+     * SQL condition on booking {@code b}: not brought in by the import. Imported bookings stay out of the customer's
+     * reach until the old systems are shut down: the old office still runs them, and a reused phone number is no proof
+     * that today's account holder is that customer.
+     */
+    public static final String NOT_IMPORTED = "NOT EXISTS (SELECT 1 FROM import_rows ir WHERE ir.dst_table = 'bookings' AND ir.dst_id = b.id::text)";
 }

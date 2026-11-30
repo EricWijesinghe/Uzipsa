@@ -45,6 +45,10 @@ RC_PAYOUTS_IN_DOUBT=4               # dahae rollback 이 정산 확인 때문에
 RC_TOOLS_STALE=5                    # 새(또는 되돌린) 버전은 정상인데 관리 도구만 바꾸지 못했을 때 (dahae update·rollback)
 RC_NO_PREVIOUS=6                    # dahae rollback: 되돌릴 이전 버전 기록이 없어요
 RC_V1_ROLLBACK_BLOCKED=7               # dahae rollback: 이전 버전이 Dahae 인데 V1 예약이 있어서 되돌리지 않았어요
+IMPORT_DIR="$DIR/import"            # 옛 시스템 덤프(<원본>.sql 또는 .sql.gz)를 올리는 곳: root 만 들어갈 수 있게 0700
+IMPORT_IMAGE=mysql:8.4
+IMPORT_WAIT=1800                    # 큰 덤프를 읽어 들이는 시간까지 기다려요
+IMPORT_KEEP_DAYS=30                 # 덤프는 30일이 지나면 다음 import 작업 때 파쇄해요
 LOG_MIN_LINES=50
 LOG_MAX_LINES=2000
 
@@ -173,7 +177,7 @@ log_arg_ok() { # 로그 값은 서비스:줄 수 (api|web|db, 50~2000 줄)
 
 job_args_ok() { # 종류와 값의 짝이 맞아야 해요. 목록에 없는 종류는 이 실행기에서 돌리지 않아요
   case "$JOB_KIND" in
-    logs|offsite-list|domain-check|domain-set|update-tag|rollback|keys-backup) [ -n "$JOB_TOKEN" ] || return 1 ;; # 결과·요약을 공개 파일로 남기려면 토큰이 있어야 해요
+    logs|offsite-list|domain-check|domain-set|update-tag|rollback|keys-backup|import) [ -n "$JOB_TOKEN" ] || return 1 ;; # 결과·요약을 공개 파일로 남기려면 토큰이 있어야 해요
   esac
   case "$JOB_KIND" in
     status-refresh|backup-now|update|update-skip|offsite-list|rollback|keys-confirm) [ -z "$JOB_ARG" ] ;;
@@ -184,6 +188,7 @@ job_args_ok() { # 종류와 값의 짝이 맞아야 해요. 목록에 없는 종
     heartbeat) [ "$JOB_ARG" = off ] || heartbeat_url_ok "$JOB_ARG" ;;
     channel) case "$JOB_ARG" in stable|beta) ;; *) return 1 ;; esac ;;
     restart) case "$JOB_ARG" in api|web|db|all) ;; *) return 1 ;; esac ;;
+    import) case "$JOB_ARG" in brain|cleanus|counselor|stop) ;; *) return 1 ;; esac ;;
     schedule) printf '%s' "$JOB_ARG" | grep -Eq "$SCHEDULE_RE" ;;
     *) return 1 ;;
   esac
@@ -309,6 +314,49 @@ keys_backup_job() { # 비밀번호(16진수)로 잠근 비밀 키 사본을 만�
   base64 -w0 -- "$f" | out_publish "$JOB_TOKEN"
 }
 
+import_shred_old() { # 30일 지난 덤프는 어떤 import 작업 때든 파쇄해요
+  [ ! -d "$IMPORT_DIR" ] || find "$IMPORT_DIR" -maxdepth 1 -type f -mtime +"$IMPORT_KEEP_DAYS" -exec shred -u -- {} + 2>/dev/null || true
+}
+
+import_stop() { # 가져오기용 MySQL 컨테이너와 비밀번호·해시 기록을 모두 지우고, 30일 지난 덤프를 파쇄해요
+  docker ps -aq --filter 'name=^dahae-import-' | xargs -r docker rm -f -v >/dev/null 2>&1 || true
+  rm -f -- "$HOST_DIR"/import-*.pw "$HOST_DIR"/import-*.sha
+  import_shred_old
+}
+
+import_job() { # import 원본 : 원본 덤프로 임시 MySQL 컨테이너를 API 네트워크에 띄우고, 접속 정보와 덤프 해시를 out/<토큰> 에 남겨요 (API 의 가져오기만 읽어요)
+  local name="dahae-import-$JOB_ARG" pwf="$HOST_DIR/import-$JOB_ARG.pw" shaf="$HOST_DIR/import-$JOB_ARG.sha" dump pw net api waited=0
+  [ "$JOB_ARG" != stop ] || { import_stop; return 0; }
+  # 폴더는 root 만 들어갈 수 있어야 해요: 아래에서 덤프를 0644 로 바꿔도 다른 사용자가 읽지 못하게요
+  { [ -d "$IMPORT_DIR" ] && [ ! -L "$IMPORT_DIR" ] && chown root:root -- "$IMPORT_DIR" && chmod 0700 -- "$IMPORT_DIR"; } \
+    || { JOB_WHY="덤프 폴더가 없어요: sudo install -d -m 700 $IMPORT_DIR"; return 1; }
+  import_shred_old
+  dump=$(find "$IMPORT_DIR" -maxdepth 1 -type f \( -name "$JOB_ARG.sql" -o -name "$JOB_ARG.sql.gz" \) 2>/dev/null | head -n1)
+  [ -n "$dump" ] || { JOB_WHY="덤프 파일이 없어요: $IMPORT_DIR/$JOB_ARG.sql.gz 로 올려 주세요"; return 1; }
+  if ! docker ps -q --filter "name=^$name\$" | grep -q . || [ ! -s "$pwf" ] || [ ! -s "$shaf" ]; then
+    docker rm -f -v "$name" >/dev/null 2>&1 || true
+    ( umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$pwf" ) || return 1
+    # 컨테이너가 읽어 들이는 바로 그 파일의 해시: API 는 개발자가 적은 해시와 다르면 받지 않아요
+    ( umask 077; sha256sum -- "$dump" | awk '{print $1}' > "$shaf" ) || return 1
+    api=$(run_out ps -q api | head -n1)
+    net=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$api" 2>/dev/null | awk '{print $1}')
+    [ -n "$net" ] || { JOB_WHY="API 컨테이너의 네트워크를 찾지 못했어요"; return 1; }
+    chmod 0644 -- "$dump" # 컨테이너의 mysql 사용자가 읽어요 (폴더는 0700 이라 다른 사용자는 못 들어와요)
+    # 비밀번호는 파일로만 넘겨요: docker run 인자나 docker inspect 의 환경 변수에 남지 않아요
+    docker run -d --name "$name" --network "$net" -e MYSQL_ROOT_PASSWORD_FILE=/run/import-pw -e MYSQL_DATABASE=src \
+      -v "$pwf:/run/import-pw:ro" -v "$dump:/docker-entrypoint-initdb.d/$(basename -- "$dump"):ro" "$IMPORT_IMAGE" >/dev/null 2>&1 \
+      || { JOB_WHY="가져오기용 MySQL 컨테이너를 띄우지 못했어요"; return 1; }
+  fi
+  # 덤프를 다 읽은 뒤에야 TCP 로 응답해요 (읽는 동안은 네트워크 없이 돌아요)
+  until docker exec "$name" sh -c 'MYSQL_PWD=$(cat /run/import-pw) exec mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot --silent' >/dev/null 2>&1; do
+    docker ps -q --filter "name=^$name\$" | grep -q . || { JOB_WHY="덤프를 읽다가 MySQL 이 멈췄어요 (덤프 파일 확인)"; return 1; }
+    [ "$waited" -lt "$IMPORT_WAIT" ] || { JOB_WHY="덤프를 다 읽지 못했어요 (30분 넘음)"; return 1; }
+    sleep 5; waited=$((waited + 5))
+  done
+  pw=$(cat -- "$pwf")
+  printf '{"host":"%s","database":"src","password":"%s","dump_sha256":"%s"}\n' "$name" "$pw" "$(cat -- "$shaf")" | out_publish "$JOB_TOKEN"
+}
+
 word_or_unknown() { # 값이 글자·숫자·.-_ 만 아니면 unknown 으로 바꿔요 (host.json 에 그대로 들어가요)
   case "$1" in ''|*[!A-Za-z0-9._-]*) printf 'unknown' ;; *) printf '%s' "$1" ;; esac
 }
@@ -374,6 +422,7 @@ dispatch() { # 종류에 맞는 명령 하나만 실행해요. 종료 코드를 
     domain-set) run_cli domain "$JOB_ARG" ;; # DNS 를 다시 보고, 새 주소가 응답하지 않으면 .env 를 되돌려요 (종료 코드 3)
     keys-backup) keys_backup_job ;;
     keys-confirm) run_cli keys-confirm ;; # API 가 사장님의 한 번뿐인 내려받기 뒤에 넣어요
+    import) import_job ;;
   esac
 }
 
