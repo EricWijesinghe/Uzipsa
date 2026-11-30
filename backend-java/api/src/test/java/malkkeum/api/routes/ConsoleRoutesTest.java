@@ -78,7 +78,8 @@ class ConsoleRoutesTest {
         assertEquals("old.co.kr, www.new.co.kr", items.get("dns_keep_old"));
         assertEquals("https://new.co.kr/v1/auth/apple/notifications", items.get("apple_notifications"));
         assertTrue(items.get("app_store_urls").startsWith("https://new.co.kr/\n"));
-        assertEquals(17, items.size());
+        assertEquals("work.new.co.kr", items.get("work_host_dns"));
+        assertEquals(18, items.size());
     }
 
     @Test

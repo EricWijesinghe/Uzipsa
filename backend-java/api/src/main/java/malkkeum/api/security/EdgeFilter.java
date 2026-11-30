@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.LongSupplier;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.RequestId;
@@ -15,16 +16,25 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * The API's half of the host split ({@link Edge}); Caddy closes the same paths at the edge. Without WORK_HOST it only
  * passes requests on. With it, it records the stamp for token issuance and, while EDGE_SPLIT is on, answers 404 for a
- * work-only path reached through the public site and 401 for a site-bound token used on the public site or on another
- * site than its own.
+ * work-only path reached through the public site, 401 for a site-bound token used on the public site or on another
+ * site than its own, and 429 once one signed-in person passes {@link #ADMIN_PER_MIN} admin API calls a minute.
  */
 public final class EdgeFilter extends OncePerRequestFilter {
+    /** Admin API calls per signed-in person per minute while the split is on: by token subject, never by address (office NAT, CGNAT). */
+    static final long ADMIN_PER_MIN = 300;
+    private static final String ADMIN_PATH = "/v1/admin";
+
     private final Edge edge;
     private final List<byte[]> keys;
+    private final LongSupplier clock;
+    private final RateLimit.UserLimiter adminCalls = new RateLimit.UserLimiter();
 
-    public EdgeFilter(Edge edge, List<byte[]> keys) {
+    public EdgeFilter(Edge edge, List<byte[]> keys) { this(edge, keys, System::nanoTime); }
+
+    EdgeFilter(Edge edge, List<byte[]> keys, LongSupplier clock) {
         this.edge = edge;
         this.keys = List.copyOf(keys);
+        this.clock = clock;
     }
 
     @Override
@@ -35,7 +45,9 @@ public final class EdgeFilter extends OncePerRequestFilter {
             return;
         }
         req.setAttribute(Edge.ATTR, site);
-        ApiError refused = refusal(site, req.getRequestURI(), req.getHeader("authorization"));
+        // The servlet path is decoded and has no ;params, as the routes see it (getRequestURI is the raw text).
+        String path = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
+        ApiError refused = refusal(site, path, req.getHeader("authorization"));
         if (refused != null) {
             Http.write(res, refused.status(), refused.body(RequestId.current()));
             return;
@@ -50,6 +62,9 @@ public final class EdgeFilter extends OncePerRequestFilter {
         Optional<Auth.Stamped> t = Auth.bearer(authorization).flatMap(tok -> Auth.stamped(keys, tok));
         boolean bound = t.isPresent() && edge.siteBound(t.get().role());
         if (bound && (Edge.PUBLIC.equals(site) || !site.equals(t.get().site()))) return ApiError.unauthorized();
+        String route = Edge.routePath(path);
+        boolean admin = route.equals(ADMIN_PATH) || route.startsWith(ADMIN_PATH + "/");
+        if (admin && t.isPresent() && !adminCalls.admit(t.get().sub(), ADMIN_PER_MIN, clock.getAsLong())) return ApiError.rateLimited();
         return null;
     }
 }

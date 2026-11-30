@@ -81,8 +81,8 @@ public final class Auth {
         return Jwt.sign(secret, keyId(secret), claims);
     }
 
-    /** Role and edge site ({@code site} claim, null when absent) of an access token that verifies; empty otherwise. */
-    public record Stamped(Role role, String site) {}
+    /** Subject, role and edge site ({@code site} claim, null when absent) of an access token that verifies; empty otherwise. */
+    public record Stamped(UUID sub, Role role, String site) {}
 
     public static Optional<Stamped> stamped(List<byte[]> keys, String token) { return stampedAt(keys, token, Instant.now().getEpochSecond()); }
 
@@ -92,7 +92,8 @@ public final class Auth {
         JsonNode role = c.get().get("role");
         Optional<Role> r = role != null && role.isString() ? Role.parse(role.stringValue()) : Optional.empty();
         JsonNode site = c.get().get("site");
-        return r.map(x -> new Stamped(x, site != null && site.isString() ? site.stringValue() : null));
+        Optional<UUID> sub = Optional.ofNullable(c.get().get("sub")).filter(JsonNode::isString).flatMap(s -> parseUuid(s.stringValue()));
+        return r.flatMap(x -> sub.map(id -> new Stamped(id, x, site != null && site.isString() ? site.stringValue() : null)));
     }
 
     public static String issueStepup(byte[] secret, UUID staff, int epoch) { return issueStepupAt(secret, staff, epoch, Instant.now().getEpochSecond()); }

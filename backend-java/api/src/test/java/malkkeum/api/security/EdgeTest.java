@@ -47,7 +47,7 @@ class EdgeTest {
         long now = 1_800_000_000L;
         assertEquals(Auth.issueAccessAt(KEY, ID, Auth.Role.STAFF_ADMIN, 2, now), Auth.issueAccessAt(KEY, ID, Auth.Role.STAFF_ADMIN, 2, now, null));
         Auth.Stamped s = Auth.stampedAt(List.of(KEY), Auth.issueAccessAt(KEY, ID, Auth.Role.STAFF_ADMIN, 2, now, "work"), now).orElseThrow();
-        assertEquals(new Auth.Stamped(Auth.Role.STAFF_ADMIN, "work"), s);
+        assertEquals(new Auth.Stamped(ID, Auth.Role.STAFF_ADMIN, "work"), s);
         assertEquals(ID, Auth.decodeClaims(List.of(KEY), Auth.issueAccessAt(KEY, ID, Auth.Role.PRO, 0, now, "public"), now).caller().id(),
                 "the site claim does not change what the token verifies as");
         assertTrue(Auth.stampedAt(List.of(Codec.utf8("other-key-other-key-other-key-0000")), Auth.issueAccessAt(KEY, ID, Auth.Role.PRO, 0, now, "work"), now).isEmpty());
@@ -80,6 +80,41 @@ class EdgeTest {
         for (String p : List.of("/v1/config", "/v1/bookings", "/v1/partner/jobs", "/v1/member/jobs", "/v1/administrator", "/health")) {
             assertNull(refused(e, "public", p, null), p);
         }
+    }
+
+    @Test
+    void pathParametersAndDoubleSlashesDoNotOpenStaffPaths() {
+        Edge e = edge("work.shop.co.kr", "console");
+        for (String p : List.of("/v1/admin;a/setup", "//v1/admin/setup", "/v1/auth/staff;x/login", "/v1/openapi.json;x", "/v1//team/jobs")) {
+            assertEquals(404, refused(e, "public", p, null), p);
+        }
+        Edge all = edge("work.shop.co.kr", "all");
+        assertEquals(404, refused(all, "public", "/v1/partner;x/jobs", null));
+        assertNull(refused(e, "public", "/v1/administrator;x", null), "only whole segments match");
+    }
+
+    @Test
+    void workBaseOnlyWhileTheSplitIsOn() {
+        assertEquals("https://work.shop.co.kr", edge("work.shop.co.kr", "console").workBase());
+        assertNull(edge("work.shop.co.kr", null).workBase(), "a work host alone changes nothing for the apps");
+        assertNull(edge(null, "console").workBase());
+    }
+
+    @Test
+    void adminCallsAreLimitedPerPersonNotPerAddress() {
+        Edge e = edge("work.shop.co.kr", "console");
+        long[] now = {0};
+        EdgeFilter f = new EdgeFilter(e, List.of(KEY), () -> now[0]);
+        String mine = bearer(Auth.Role.STAFF_ADMIN, "work");
+        String other = "Bearer " + Auth.issueAccessEpoch(KEY, UUID.randomUUID(), Auth.Role.STAFF_ADMIN, 0, "work");
+        for (int i = 0; i < EdgeFilter.ADMIN_PER_MIN; i++) assertNull(f.refusal("work", "/v1/admin/setup", mine));
+        assertEquals(429, f.refusal("work", "/v1/admin/setup", mine).status());
+        assertNull(f.refusal("work", "/v1/admin/setup", other), "another person behind the same address is not limited");
+        assertNull(f.refusal("work", "/v1/team/jobs", mine), "only the admin API");
+        now[0] += java.time.Duration.ofMinutes(1).toNanos();
+        assertNull(f.refusal("work", "/v1/admin/setup", mine), "a new minute");
+        EdgeFilter off = new EdgeFilter(edge("work.shop.co.kr", null), List.of(KEY), () -> 0L);
+        for (int i = 0; i <= EdgeFilter.ADMIN_PER_MIN; i++) assertNull(off.refusal("public", "/v1/admin/setup", mine), "split off: as before");
     }
 
     @Test
