@@ -1,9 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { Pressable, Text } from 'react-native';
+import { Dimensions, Pressable, Text } from 'react-native';
 
 import { ApiProvider, unwrap, useApi } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
@@ -137,9 +137,9 @@ describe('shell', () => {
     );
     await fireEvent.press(await screen.findByRole('button', { name: '주요 메뉴' }));
     expect(screen.queryByText('견적 데스크')).toBeNull();
-    // The in-app transparency switch sits in the rail and turns glass off.
-    await fireEvent(screen.getByRole('switch', { name: '투명 효과 끄기' }), 'valueChange', true);
-    expect(screen.getByRole('switch', { name: '투명 효과 끄기' }).props.value).toBe(true);
+    // The in-app transparency switch sits in the rail and turns glass off; the whole row is the control.
+    await fireEvent.press(screen.getByRole('switch', { name: '투명 효과 끄기', checked: false }));
+    expect(screen.getByRole('switch', { name: '투명 효과 끄기', checked: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: /더보기/ }));
     await fireEvent.press(await screen.findByText('견적 데스크'));
     expect(await screen.findByText('견적이 필요한 요청을 확인하고 최종 금액을 보냅니다.')).toBeTruthy();
@@ -156,6 +156,38 @@ describe('shell', () => {
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
     expect(calls.find((c) => c.path === '/v1/auth/logout')?.body).toEqual({ refresh_token: 'r' });
     expect(await screen.findByLabelText('이메일')).toBeTruthy();
+  });
+
+  it('swaps the rail for the top bar across the breakpoint with a fade, not a cut', async () => {
+    const narrow = Dimensions.get('window');
+    Dimensions.set({ window: { ...narrow, width: 1280 } });
+    try {
+      const { api } = fakeApi(() => ({ body: {} }), 'console');
+      await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' });
+      const Layout = () => (
+        <ApiProvider api={api}>
+          <QueryClientProvider client={new QueryClient()}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </QueryClientProvider>
+        </ApiProvider>
+      );
+      await renderRouter(
+        { _layout: Layout, '(console)/_layout': ConsoleLayout, '(console)/[section]': SectionPage },
+        { initialUrl: '/inbox' },
+      );
+      const glassOff = { name: '투명 효과 끄기', includeHiddenElements: true };
+      expect(await screen.findByRole('switch', { name: '투명 효과 끄기' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '주요 메뉴' })).toBeNull();
+
+      await act(() => Dimensions.set({ window: narrow }));
+      expect(screen.getByRole('button', { name: '주요 메뉴' })).toBeTruthy();
+      // The rail is still there while it fades, out of reach of taps and screen readers.
+      expect(screen.queryByRole('switch', { name: '투명 효과 끄기' })).toBeNull();
+      expect(screen.getByRole('switch', glassOff)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('switch', glassOff)).toBeNull());
+    } finally {
+      Dimensions.set({ window: narrow });
+    }
   });
 
   it('sends an unknown section to 상담함', async () => {
@@ -224,6 +256,41 @@ describe('step-up', () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith({ ok: true }));
     expect(screen.queryByText('비밀번호로 한 번 더 확인')).toBeNull();
     expect(calls.filter((c) => c.path === '/v1/admin/me/account')).toHaveLength(2);
+  });
+
+  it('opens fresh after a cancel, and Enter in the fading dialog sends nothing', async () => {
+    const { api, calls } = fakeApi(
+      (call) =>
+        call.path === '/v1/auth/staff/step-up'
+          ? { status: 401, body: { error: { code: 'unauthorized' } } }
+          : { status: 403, body: { error: { code: 'stepup_required' } } },
+      'console',
+    );
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' });
+    await render(
+      <ApiProvider api={api}>
+        <StepUpProvider>
+          <Probe onResult={jest.fn()} />
+        </StepUpProvider>
+      </ApiProvider>,
+    );
+    const stepUps = () => calls.filter((c) => c.path === '/v1/auth/staff/step-up').length;
+    await fireEvent.press(screen.getByRole('button', { name: 'sign out everywhere' }));
+    await fireEvent.changeText(await screen.findByLabelText('비밀번호'), 'wrong');
+    await fireEvent.press(screen.getByRole('button', { name: '확인하고 계속' }));
+    expect(await screen.findByText('비밀번호가 맞지 않아요')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'typed');
+
+    await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    const field = screen.getByLabelText('비밀번호', { includeHiddenElements: true });
+    await fireEvent(field, 'submitEditing');
+    expect(stepUps()).toBe(1);
+    // Gone once faded: the typed password does not stay behind.
+    await waitFor(() => expect(screen.queryByLabelText('비밀번호', { includeHiddenElements: true })).toBeNull());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'sign out everywhere' }));
+    expect((await screen.findByLabelText('비밀번호')).props.value).toBe('');
+    expect(screen.queryByText('비밀번호가 맞지 않아요')).toBeNull();
   });
 });
 

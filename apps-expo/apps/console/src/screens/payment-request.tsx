@@ -41,6 +41,7 @@ export const factLines = (o: unknown): [string, string][] =>
     : [];
 
 interface DialogProps {
+  visible: boolean;
   detail: AdminBookingDetail;
   onClose: () => void;
 }
@@ -52,7 +53,7 @@ export function PaymentRequestDialog(props: DialogProps) {
   return <RequestForm {...props} hours={visitHoursFrom(config.data?.booking)} />;
 }
 
-function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
+function RequestForm({ visible, detail, onClose, hours }: DialogProps & { hours: VisitHours }) {
   const { t, won, lang, monthTitle } = useT();
   const api = useApi();
   const { role } = useSession();
@@ -94,7 +95,7 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
   return (
     <>
       <GlassDialog
-        visible
+        visible={visible}
         title={t('cPayRequestTitle')}
         confirmLabel={t('cSendQuote')}
         cancelLabel={t('cancel')}
@@ -175,7 +176,7 @@ function RequestForm({ detail, onClose, hours }: DialogProps & { hours: VisitHou
         </ScrollView>
       </GlassDialog>
       <GlassDialog
-        visible={confirm}
+        visible={visible && confirm}
         title={t('cQuoteOverride')}
         body={t('cQuoteOverrideBody', {
           price: won(input.final_price ?? 0),

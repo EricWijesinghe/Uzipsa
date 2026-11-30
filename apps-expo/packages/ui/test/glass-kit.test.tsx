@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -12,6 +12,9 @@ import {
   GlassSurface,
   GlassTabBar,
   useGlass,
+  useHeld,
+  usePresence,
+  useStacked,
   watchNative,
 } from '../src/glass';
 import { light } from '../src/tokens';
@@ -171,6 +174,25 @@ describe('GlassDialog', () => {
     expect(screen.getByText('환불할까요?')).toBeTruthy();
   });
 
+  it('keeps showing what it showed while it fades, and ignores Escape and back', async () => {
+    jest.useFakeTimers();
+    const onCancel = jest.fn();
+    const ui = (visible: boolean, title: string) => (
+      <GlassProvider>
+        <GlassDialog visible={visible} {...props} title={title} onConfirm={jest.fn()} onCancel={onCancel} />
+      </GlassProvider>
+    );
+    const { rerender } = await render(ui(true, '환불할까요?'));
+    await act(() => jest.advanceTimersByTime(100));
+    await fireEvent(screen.root!, 'requestClose');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    // The caller clears the state the title came from as it closes.
+    await rerender(ui(false, ''));
+    expect(screen.getByText('환불할까요?', { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent(screen.root!, 'requestClose');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('never mounts when closed from the start', async () => {
     await render(
       <GlassProvider>
@@ -178,6 +200,50 @@ describe('GlassDialog', () => {
       </GlassProvider>,
     );
     expect(screen.queryByText('환불할까요?', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe('overlay hooks', () => {
+  it('holds the last value through the exit, then lets go', async () => {
+    jest.useFakeTimers();
+    const { result, rerender } = await renderHook(({ v }: { v: string | null }) => useHeld(v), {
+      initialProps: { v: null as string | null },
+    });
+    expect(result.current).toBeNull();
+    await rerender({ v: 'a' });
+    await act(() => jest.advanceTimersByTime(100));
+    expect(result.current).toBe('a');
+    await rerender({ v: null });
+    expect(result.current).toBe('a');
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(result.current).toBeNull();
+  });
+
+  it('shows page chrome at once, and still fades it out and back in', async () => {
+    jest.useFakeTimers();
+    const { result, rerender } = await renderHook(({ on }: { on: boolean }) => usePresence(on, 280, false), {
+      initialProps: { on: true },
+    });
+    expect(result.current).toEqual({ mounted: true, phase: 'shown' });
+    await rerender({ on: false });
+    expect(result.current).toEqual({ mounted: true, phase: 'exiting' });
+    await act(() => jest.advanceTimersByTime(280));
+    expect(result.current.mounted).toBe(false);
+    await rerender({ on: true });
+    expect(result.current).toEqual({ mounted: true, phase: 'entering' });
+  });
+
+  it('knows an overlay opened over another one', async () => {
+    const first = await renderHook(() => useStacked(true));
+    const second = await renderHook(({ on }: { on: boolean }) => useStacked(on), { initialProps: { on: false } });
+    expect(second.result.current).toBe(false); // not mounted: nothing to stack
+    await second.rerender({ on: true });
+    expect(first.result.current).toBe(false);
+    expect(second.result.current).toBe(true);
+    await first.unmount();
+    await second.rerender({ on: false });
+    await second.rerender({ on: true });
+    expect(second.result.current).toBe(false);
   });
 });
 

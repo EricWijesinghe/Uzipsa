@@ -1,10 +1,10 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { isApiError, staffStepUp, useApi, withStepUp } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Field, PrimaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
-import { GlassModal } from '@uzipsa/ui/src/glass';
+import { GlassModal, useHeld } from '@uzipsa/ui/src/glass';
 
 type RunSensitive = <T>(action: () => Promise<T>) => Promise<T>;
 
@@ -16,8 +16,10 @@ const StepUpContext = createContext<RunSensitive | null>(null);
  */
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  // A fresh dialog (empty password, no old error) each time it opens; the closing one keeps its state while it fades.
+  // A fresh dialog (empty password, no old error) each time it opens; the closing one keeps its state while it fades
+  // and unmounts after, so the typed password does not linger.
   const [round, setRound] = useState(0);
+  const held = useHeld(open ? round : null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const confirmPassword = useCallback(
@@ -41,7 +43,9 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   return (
     <StepUpContext.Provider value={run}>
       {children}
-      <PasswordDialog key={round} visible={open} onDone={() => close(true)} onCancel={() => close(false)} />
+      {held !== null ? (
+        <PasswordDialog key={held} visible={open} onDone={() => close(true)} onCancel={() => close(false)} />
+      ) : null}
     </StepUpContext.Provider>
   );
 }
@@ -58,8 +62,15 @@ function PasswordDialog({ visible, onDone, onCancel }: { visible: boolean; onDon
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Read at call time: a fading dialog keeps showing (and handing out) the handlers it had while open.
+  const live = useRef(visible);
+  useEffect(() => {
+    live.current = visible;
+  }, [visible]);
 
   const confirm = async () => {
+    // Enter after Cancel must not store a step-up the user just declined.
+    if (!live.current || busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -73,7 +84,7 @@ function PasswordDialog({ visible, onDone, onCancel }: { visible: boolean; onDon
   };
 
   return (
-    <GlassModal visible={visible} onRequestClose={onCancel} style={s.dialog}>
+    <GlassModal visible={visible} onRequestClose={onCancel} gutter={space.gutter} style={s.dialog}>
       <Txt variant="title" accessibilityRole="header">
         {t('cStepUpTitle')}
       </Txt>
@@ -86,7 +97,7 @@ function PasswordDialog({ visible, onDone, onCancel }: { visible: boolean; onDon
         autoComplete="current-password"
         secureTextEntry
         autoFocus
-        onSubmitEditing={() => (password && !busy ? void confirm() : undefined)}
+        onSubmitEditing={() => (password ? void confirm() : undefined)}
       />
       {failure ? (
         <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">

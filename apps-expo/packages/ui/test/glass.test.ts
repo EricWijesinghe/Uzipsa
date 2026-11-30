@@ -1,14 +1,18 @@
 import { describe, expect, it, jest } from '@jest/globals';
+import { Platform } from 'react-native';
 
 import {
   backdropSupported,
   composite,
   cssEase,
+  DIALOG_TEXT,
   easing,
   enterStyle,
   GLASS_TEXT,
   glassAlpha,
   loadSolid,
+  overlayStyles,
+  overlayTimes,
   pickTier,
   saveSolid,
   spring,
@@ -18,9 +22,11 @@ import {
   transition,
   watchMedia,
   type GlassMaterial,
+  type GlassPlacement,
   type GlassTier,
   type TierInput,
 } from '../src/glass';
+import { watchA11y } from '../src/glass/probe';
 import { contrast, light, TEXT_CONTRAST } from '../src/tokens';
 
 const MATERIALS = Object.keys(glassAlpha) as GlassMaterial[];
@@ -38,6 +44,13 @@ describe('glass contrast (worst case: tint over the backdrop, no credit for blur
       });
     }
   }
+
+  it.each(TIERS)('dialog on %s also keeps hints and errors at AA', (tier) => {
+    for (const backdrop of backdrops) {
+      const under = composite(glassAlpha.dialog[tier], backdrop);
+      for (const text of DIALOG_TEXT) expect(contrast(text, under)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    }
+  });
 
   it('keeps every tint at or above the text floor', () => {
     for (const material of MATERIALS) {
@@ -146,6 +159,45 @@ describe('motion', () => {
   });
 });
 
+describe('overlays', () => {
+  const PLACEMENTS: GlassPlacement[] = ['center', 'bottom', 'left'];
+  const ms = (v: unknown) => Number(String(v).replace('ms', ''));
+
+  it('never animates past the unmount, in any placement or motion setting', () => {
+    for (const placement of PLACEMENTS) {
+      for (const reduced of [false, true]) {
+        const { enterMs, exitMs } = overlayTimes(placement, reduced);
+        expect(exitMs).toBeLessThan(enterMs);
+        const out = overlayStyles('exiting', placement, 'W', reduced, false, 'web');
+        for (const part of [out.scrim, out.surface]) {
+          const d = (part as Record<string, unknown>).transitionDuration;
+          expect(ms(d)).toBeGreaterThan(0);
+          expect(ms(d)).toBeLessThanOrEqual(exitMs);
+        }
+        expect(out.surface.opacity).toBe(0);
+        expect(out.scrim.opacity).toBe(0);
+      }
+    }
+    expect(overlayTimes('bottom', true).enterMs).toBe(overlayTimes('center', true).enterMs);
+  });
+
+  it('keeps at most one blur layer per overlay on the web', () => {
+    const blur = (st: object) => (st as Record<string, unknown>).backdropFilter;
+    const dialog = overlayStyles('shown', 'center', 'W', false, false, 'web');
+    expect(blur(dialog.scrim)).toBe('blur(8px)');
+    expect(blur(dialog.surface)).toBe('none');
+    const sheet = overlayStyles('shown', 'bottom', 'W', false, false, 'web');
+    expect(blur(sheet.scrim)).toBeUndefined();
+    expect(blur(sheet.surface)).toBeUndefined(); // its own material blur stays
+    for (const placement of PLACEMENTS) {
+      const stacked = overlayStyles('shown', placement, 'W', false, true, 'web');
+      expect(blur(stacked.scrim)).toBeUndefined();
+      expect(blur(stacked.surface)).toBe('none');
+    }
+    expect(blur(overlayStyles('shown', 'center', 'G1', false, true, 'ios').surface)).toBeUndefined();
+  });
+});
+
 describe('probe', () => {
   it('follows the reduce transparency, motion and contrast media queries', () => {
     const lists: Record<string, { matches: boolean; listeners: (() => void)[] }> = {};
@@ -168,6 +220,28 @@ describe('probe', () => {
     expect(set).toHaveBeenLastCalledWith({ reduceTransparency: false, reduceMotion: true, highContrast: true });
     stop();
     expect(contrastList.listeners).toHaveLength(0);
+  });
+
+  it('reads the media queries on the web, and nothing where there are none', () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const set = jest.fn();
+    const g = globalThis as { matchMedia?: unknown };
+    const before = g.matchMedia;
+    try {
+      g.matchMedia = undefined;
+      expect(() => watchA11y(set)()).not.toThrow();
+      expect(set).not.toHaveBeenCalled();
+      g.matchMedia = (q: string) => ({
+        matches: q.includes('contrast'),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      });
+      watchA11y(set)();
+      expect(set).toHaveBeenLastCalledWith({ reduceTransparency: false, reduceMotion: false, highContrast: true });
+    } finally {
+      g.matchMedia = before;
+      jest.restoreAllMocks();
+    }
   });
 
   it('detects backdrop-filter, prefixed or not', () => {
