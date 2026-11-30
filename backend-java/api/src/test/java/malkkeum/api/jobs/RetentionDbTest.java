@@ -62,7 +62,7 @@ class RetentionDbTest {
         Map<String, String> env = new java.util.HashMap<>(ENV);
         env.put("UPLOAD_DIR", dir.toString());
         cfg = Config.from(env::get);
-        for (String table : List.of("ai_usage", "chat_messages", "chat_threads", "completion_reports", "reviews", "settlements", "bookings", "uploads", "otp_codes", "refresh_tokens",
+        for (String table : List.of("ai_usage", "chat_messages", "chat_threads", "completion_reports", "reviews", "settlements", "bookings", "contracts", "uploads", "otp_codes", "refresh_tokens",
                 "social_tokens", "user_identities", "pro_profiles", "team_members", "pros", "content_items", "users", "services")) {
             db.sql("DELETE FROM " + table).update();
         }
@@ -138,6 +138,16 @@ class RetentionDbTest {
         assertEquals(names.subList(0, 6), db.sql("SELECT file FROM uploads ORDER BY file").query(String.class).list());
         assertFalse(Files.exists(dir.resolve(names.get(6))), "the unreferenced file is removed from disk");
         assertTrue(names.subList(0, 6).stream().allMatch(n -> Files.exists(dir.resolve(n))), "every referenced file stays on disk");
+    }
+
+    @Test
+    void aContractDocumentSurvivesTheOrphanPurge() throws Exception {
+        UUID owner = user("01050000702");
+        upload(owner, "contract.pdf", daysAgo(60));
+        UUID id = db.sql("SELECT id FROM uploads WHERE file = 'contract.pdf'").query(UUID.class).single();
+        Sql.on(db, "INSERT INTO contracts (title, upload_id) VALUES ('Standard', $1)", id).update();
+        assertEquals(0, purge().uploads(), "the contract names its file by upload id");
+        assertTrue(Files.exists(dir.resolve("contract.pdf")));
     }
 
     @Test
