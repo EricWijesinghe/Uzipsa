@@ -57,6 +57,16 @@ async fn complete_today(app: &Router, pool: &PgPool, id: Uuid, pro: &str) {
     assert_eq!(st, StatusCode::OK, "{b}");
 }
 
+/// Scan state with no grace: a visit at 00:00 KST today is overdue at any hour, so the tests do not
+/// fail between 00:00 and 00:30 KST (the default 30-minute grace has not passed then).
+fn noshow_state(pool: &PgPool) -> api::state::AppState {
+    let cfg = api::config::Config {
+        noshow_grace_minutes: 0,
+        ..common::test_config()
+    };
+    api::build_state(pool.clone(), cfg).expect("state")
+}
+
 async fn audit_count(pool: &PgPool, action: &str) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM audit_log WHERE action = $1")
         .bind(action)
@@ -394,7 +404,7 @@ async fn member_check_in_keeps_the_no_show_scan_off_the_job(pool: PgPool) {
     let (st, b) = call(&app, "POST", &format!("/v1/member/jobs/{id}/check-in"), Some(member.as_str()), None).await;
     assert_eq!(st, StatusCode::OK, "{b}");
 
-    let s = api::build_state(pool.clone(), common::test_config()).expect("state");
+    let s = noshow_state(&pool);
     assert_eq!(api::noshow::scan(&s).await.expect("scan"), 0, "a checked-in member is not a no-show");
 }
 
@@ -637,7 +647,7 @@ async fn missed_check_in_opens_one_no_show_case_and_reassigns_to_a_matching_part
         .await
         .expect("window");
 
-    let s = api::build_state(pool.clone(), common::test_config()).expect("state");
+    let s = noshow_state(&pool);
     assert_eq!(api::noshow::scan(&s).await.expect("scan"), 1);
     assert_eq!(api::noshow::scan(&s).await.expect("scan"), 0, "one case per job");
     let consultant = staff(&pool, Role::StaffConsultant).await;
@@ -716,7 +726,7 @@ async fn manual_no_show_after_an_auto_case_is_a_conflict(pool: PgPool) {
         .execute(&pool)
         .await
         .expect("window");
-    let s = api::build_state(pool.clone(), common::test_config()).expect("state");
+    let s = noshow_state(&pool);
     assert_eq!(api::noshow::scan(&s).await.expect("scan"), 1);
 
     let (st, b) = call(
