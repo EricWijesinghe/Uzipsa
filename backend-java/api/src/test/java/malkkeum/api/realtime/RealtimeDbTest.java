@@ -194,6 +194,20 @@ class RealtimeDbTest {
         assertEquals(0, s.texts().pass(), "a dead text is not tried again");
     }
 
+    @Test
+    void reviveSendsRecentDeadTextsAgainButNotOldOnes() {
+        Node s = node(false, Map.of());
+        long recent = insertSms(8);
+        long old = insertSms(8);
+        Sql.on(db, "UPDATE notification_outbox SET dead_at = now(), last_error = 'sms_failed', next_attempt_at = now() + interval '1 day' WHERE id IN ($1, $2)", recent, old).update();
+        Sql.on(db, "UPDATE notification_outbox SET created_at = now() - interval '4 days' WHERE id = $1", old).update();
+
+        assertEquals(1, SmsOutbox.revive(db));
+        assertEquals(java.util.Arrays.asList(0, null, false), java.util.Arrays.asList(stateOf(recent)), "fresh attempts, due now");
+        assertEquals(List.of(8, "sms_failed", true), List.of(stateOf(old)), "a days-old text stays dead");
+        assertEquals(1, s.texts().pass(), "the job tries the revived text");
+    }
+
     private static final Map<String, String> SOLAPI = Map.of("SOLAPI_API_KEY", "key", "SOLAPI_API_SECRET", "secret", "SMS_SENDER", "0212345678", "ALIMTALK_PF_ID", "PF1");
 
     @Test

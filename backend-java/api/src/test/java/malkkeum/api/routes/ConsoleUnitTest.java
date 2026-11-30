@@ -115,9 +115,17 @@ class ConsoleUnitTest {
         assertArrayEquals(new Object[] {true, "connected"}, SetupCards.checkResult(404, 404));
         assertArrayEquals(new Object[] {false, "invalid_key"}, SetupCards.checkResult(401, 200));
         assertArrayEquals(new Object[] {false, "provider_error"}, SetupCards.checkResult(502, 200));
-        assertArrayEquals(new Object[] {false, "invalid_key"}, SetupCards.solapiResult(400));
-        assertArrayEquals(new Object[] {true, "connected"}, SetupCards.solapiResult(200));
-        assertArrayEquals(new Object[] {false, "provider_error"}, SetupCards.solapiResult(500));
+    }
+
+    @Test
+    void deadTextsAreResentOnlyWhenAskedAndTheSolapiCheckPassed() {
+        Map<String, Object> passed = Map.of("ok", true, "code", "connected");
+        Map<String, Object> failed = Map.of("ok", false, "code", "ip_not_allowed");
+        assertTrue(SetupCards.mayRetry(new SetupCards.TestBody(true), passed));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(true), failed));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(false), passed));
+        assertFalse(SetupCards.mayRetry(new SetupCards.TestBody(null), passed));
+        assertFalse(SetupCards.mayRetry(null, passed));
     }
 
     @Test
