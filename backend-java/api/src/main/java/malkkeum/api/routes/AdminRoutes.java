@@ -265,13 +265,30 @@ public class AdminRoutes {
         Body.denyUnknown(p, CancelRequest.class);
         CancelRequest c = Body.bind(p.node(), CancelRequest.class);
         p.end();
-        Auth.liveStaffRole(db, st.id());
+        Auth.Role live = Auth.liveStaffRole(db, st.id());
         BookingRow b = BookingRow.load(db, id);
         b.statusEnum().transition(BookingStatus.CANCELLED);
         if (c.refundAmount() != null && c.refundAmount() < 0) throw ApiError.badRequest("invalid_amount");
+        if (live != Auth.Role.STAFF_ADMIN && guard.guarded()) return cancelQueuingRefund(st, b, c.refundAmount());
         bookings.applyCancel(b, c.refundAmount(), new BookingMoney.Actor("staff", st.id()));
         Ops.audit(db, "staff", st.id(), "booking.cancel", id.toString(), Json.obj("refund_amount", c.refundAmount()));
         return Http.json(200, BookingRow.load(db, id).json());
+    }
+
+    /**
+     * A consultant's cancel under the developer guard: the booking is cancelled with nothing refunded, and what is still
+     * paid waits as one pending refund request until an admin approves it (RefundRequestRoutes). The answer is the booking
+     * plus {@code refund_request_id} (null when nothing was paid).
+     */
+    private ResponseEntity<byte[]> cancelQueuingRefund(Auth.Caller st, BookingRow b, Long refundAmount) {
+        bookings.applyCancel(b, 0L, new BookingMoney.Actor("staff", st.id()));
+        UUID request = RefundRequestRoutes.queue(db, b.id(), refundAmount, st.id());
+        Ops.audit(db, "staff", st.id(), "booking.cancel", b.id().toString(),
+                Json.obj("refund_amount", refundAmount, "refund_request", request == null ? null : request.toString()));
+        if (request != null) notify.send(Recipient.STAFF, "refund_request.created", Json.obj("booking_id", b.id().toString(), "id", request.toString()));
+        Map<String, Object> out = BookingRow.load(db, b.id()).json();
+        out.put("refund_request_id", request == null ? null : request.toString());
+        return Http.json(200, out);
     }
 
     @GetMapping("/v1/admin/bookings/{id}/quotes")

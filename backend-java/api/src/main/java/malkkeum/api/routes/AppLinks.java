@@ -14,7 +14,6 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
-import malkkeum.api.security.StepUp;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -219,7 +218,7 @@ public class AppLinks {
     public ResponseEntity<byte[]> putLinks(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         Links links = input(req);
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()",
                 SETTINGS_KEY, Sql.jsonb(linksJson(links))).update();
         Ops.audit(db, "staff", a.id(), "app_links.update", "app_links", linksJson(links));

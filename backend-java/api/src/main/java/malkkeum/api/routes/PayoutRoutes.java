@@ -251,6 +251,7 @@ public class PayoutRoutes {
             String account = Crypto.decrypt(cfg.dataKey(), Crypto.Aad.PAYOUT_ACCOUNT, (String) r[2])
                     .orElseThrow(() -> ApiError.internal("cannot decrypt payout account", null));
             Ops.audit(db, "staff", a.id(), "payout.reveal", id.toString(), Json.obj());
+            Ops.piiReveal(db, "staff", a.id(), id.toString(), "payout_account", "manual_transfer");
             long gross = (Long) r[3];
             // `amount` is what to transfer (net of withholding); `gross` and the taxes are shown for the record.
             Tax.Withholding split = Tax.payoutWithholding((String) r[4], new Won(gross));
@@ -558,7 +559,7 @@ public class PayoutRoutes {
         Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         Auth.liveAdmin(db, a.id());
-        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        guard.developer(req, a);
         Owner.requireOwnerSms(db, a.id());
         State checked = tx.execute(s -> {
             Row row = lock(id);

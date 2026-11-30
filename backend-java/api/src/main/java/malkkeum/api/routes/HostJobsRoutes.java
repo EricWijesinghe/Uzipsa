@@ -29,7 +29,6 @@ import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.Replayable;
-import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -105,11 +104,13 @@ public class HostJobsRoutes {
             throw ApiError.badRequest(e.code());
         }
         Path dir = jobsDir();
-        if (spec.kind().needsOwner()) owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+        // Under the developer guard every job but a status refresh is the developer's; admins keep reading the status.
+        boolean developerJob = spec.kind().needsOwner() || (spec.kind() != Kind.STATUS_REFRESH && guard.guarded());
+        if (developerJob) guard.developer(req, a);
         UUID id = RequestId.uuidV7();
         String token = HostJobs.newProgressToken();
         Instant createdAt = queue(dir, id, spec, token, key, a.id());
-        if (spec.kind().needsOwner()) owner.notify(a.id(), "host_job.enqueue", "서버 작업이 요청됐어요: " + spec.kind().label());
+        if (developerJob) owner.notify(a.id(), "host_job.enqueue", "서버 작업이 요청됐어요: " + spec.kind().label());
         JobRow r = new JobRow(id, spec.kind().wire(), storedArg(spec), token, createdAt);
         return Http.json(202, jobJson(HostJobs.readStatus(cfg.hostJobsDir(), id), r));
     }

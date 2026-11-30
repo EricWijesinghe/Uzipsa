@@ -139,6 +139,7 @@ public class ProVerificationRoutes {
                 contact = Crypto.decrypt(cfg.dataKey(), Crypto.Aad.PRO_EMERGENCY_CONTACT, (String) r[3])
                         .orElseThrow(() -> ApiError.internal("cannot decrypt emergency contact", null));
                 Ops.audit(db, "staff", a.id(), "pro.profile.reveal", id.toString(), Map.of());
+                Ops.piiReveal(db, "staff", a.id(), id.toString(), "emergency_contact", "profile_view");
             }
             profile = Json.obj("photo_url", r[0], "bio", r[1], "employment_type", r[2], "emergency_contact", contact,
                     "hired_on", r[4] == null ? null : r[4].toString(), "payee_identifier", payeeView((String) r[5], (String) r[6]));
@@ -192,6 +193,7 @@ public class ProVerificationRoutes {
                     .query((rs, n) -> Optional.ofNullable(rs.getString(1))).optional().flatMap(o -> o).orElseThrow(ApiError::notFound);
             String plain = Crypto.decrypt(cfg.dataKey(), Crypto.Aad.PRO_PAYEE_IDENTIFIER, enc).orElseThrow(() -> ApiError.internal("cannot decrypt payee identifier", null));
             Ops.audit(db, "staff", a.id(), "pro.payee_identifier.reveal", id.toString(), Map.of());
+            Ops.piiReveal(db, "staff", a.id(), id.toString(), "payee_identifier", "tax_statement");
             return plain;
         });
         return ResponseEntity.ok().header("cache-control", "no-store").contentType(MediaType.APPLICATION_JSON).body(SerdeJson.bytes(Json.obj("identifier", digits)));

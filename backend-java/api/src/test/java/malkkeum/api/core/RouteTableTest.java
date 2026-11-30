@@ -37,6 +37,11 @@ import org.springframework.web.bind.annotation.RestController;
 class RouteTableTest {
     private static final Path RUST_SRC = Path.of(System.getProperty("rust.backend", "../backend"), "crates/api/src");
     private static final Set<String> HTTP = Set.of("get", "put", "post", "delete", "patch");
+    /** Routes of the company-merge work, which lands on the Java server only (the Rust tree is files only from here on). */
+    private static final Set<String> JAVA_ONLY = Set.of(
+            RustRoutes.key("GET", "/v1/admin/features"), RustRoutes.key("PUT", "/v1/admin/features/{name}"),
+            RustRoutes.key("GET", "/v1/admin/refund-requests"), RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/approve"),
+            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
@@ -94,8 +99,12 @@ class RouteTableTest {
         missing.removeAll(java);
         Set<String> extra = new TreeSet<>(java);
         extra.removeAll(rust);
+        extra.removeAll(JAVA_ONLY);
         assertEquals(Set.of(), missing, "Rust routes not mounted here");
-        assertEquals(Set.of(), extra, "routes mounted here that Rust does not mount");
+        assertEquals(Set.of(), extra, "routes mounted here that Rust does not mount (nor JAVA_ONLY lists)");
+        Set<String> stale = new TreeSet<>(JAVA_ONLY);
+        stale.removeAll(java);
+        assertEquals(Set.of(), stale, "JAVA_ONLY routes not mounted here");
     }
 
     /** HEAD comes only from GET mappings: no @RequestMapping (any method, or an explicit HEAD/OPTIONS) anywhere. */
