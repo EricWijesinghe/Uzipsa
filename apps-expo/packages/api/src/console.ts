@@ -173,8 +173,11 @@ export const saveBusiness = (api: Api, body: Json) => call(api, 'PUT', '/v1/admi
 /** Integration cards (V1 payments: `tosspayments` only). Owner gate for the payment card unless unlocked. */
 export const saveIntegration = (api: Api, code: string, fields: Json) =>
   call(api, 'PUT', `/v1/admin/setup/${id(code)}`, { body: fields });
-export const testIntegration = (api: Api, code: string) =>
-  call<{ ok: boolean; code?: string; last_test?: string }>(api, 'POST', `/v1/admin/setup/${id(code)}/test`);
+/** Connection test. Solapi also answers the cause details; `retry_dead_letters` resends recent failed texts once it passes. */
+export const testIntegration = (api: Api, code: string, body?: { retry_dead_letters: boolean }) =>
+  call<Json & { ok: boolean; code?: string; last_test?: string }>(api, 'POST', `/v1/admin/setup/${id(code)}/test`, {
+    body,
+  });
 /** Owner gate: opens a short edit window (`unlock_expires_at`). */
 export const unlockIntegration = (api: Api, code: string) =>
   call<Json>(api, 'POST', `/v1/admin/setup/${id(code)}/unlock`);

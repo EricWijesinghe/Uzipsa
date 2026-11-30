@@ -94,9 +94,24 @@ public class SmsOutbox {
         return run(null);
     }
 
-    /** Dead-lettered texts, for the status page. */
-    public static long deadCount(JdbcClient db) {
-        return db.sql("SELECT count(*) FROM notification_outbox WHERE dead_at IS NOT NULL").query(Long.class).single();
+    /** Dead texts older than this are not sent again: a days-old booking text would confuse more than help. */
+    static final int REVIVE_MAX_AGE_HOURS = 72;
+
+    /** Dead texts a resend would pick up: texts only, under {@link #REVIVE_MAX_AGE_HOURS} old. Binds the age as $1. */
+    private static final String REVIVABLE = "dead_at IS NOT NULL AND channel <> 'push' AND created_at > now() - make_interval(hours => $1)";
+
+    /** How many dead texts {@link #revive} would send again. */
+    public static long revivableCount(JdbcClient db) {
+        return Sql.on(db, "SELECT count(*) FROM notification_outbox WHERE " + REVIVABLE, REVIVE_MAX_AGE_HOURS).query(Long.class).single();
+    }
+
+    /**
+     * Makes the recent dead-lettered texts due again with fresh attempts, once the cause is fixed; the outbox job sends
+     * them within its next pass. Returns how many were revived.
+     */
+    public static int revive(JdbcClient db) {
+        return Sql.on(db, "UPDATE notification_outbox SET dead_at = NULL, attempts = 0, last_error = NULL, next_attempt_at = now() WHERE " + REVIVABLE,
+                REVIVE_MAX_AGE_HOURS).update();
     }
 
     private record Due(long id, String channel, String phone, String kind, String title, String body, Object data, int attempts) {}

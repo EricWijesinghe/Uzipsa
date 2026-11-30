@@ -211,5 +211,21 @@
   "cRefundRejected": "반려했어요",
   "cRefundPendingTitle": "환불 요청 {count}건",
   "cRefundPendingLine": "{number} · {name} 님 요청 · {amount}",
-  "err_developer_guard_on": "개발자 보호가 켜져 있어 소유자를 새로 정할 수 없어요."
+  "err_developer_guard_on": "개발자 보호가 켜져 있어 소유자를 새로 정할 수 없어요.",
+  "cSetupSmsBalance": "Solapi 잔액 {amount}",
+  "cSetupSmsDeadLetters": "보내지 못한 문자가 {count}건 있어요. 원인을 고쳐 연결 확인이 통과하면 다시 보낼 수 있어요. 최근 3일 안의 문자만 다시 보내고, 그사이 취소된 예약의 안내도 그대로 나가요.",
+  "cSetupSmsEgressIp": "이 서버의 IP: {ip}. Solapi 콘솔 › API Key › 허용 IP에 이 주소가 있어야 문자가 나가요.",
+  "cSetupSmsIpNotAllowed": "Solapi가 이 서버의 IP를 막고 있어요. 아래 IP를 Solapi 콘솔 › API Key › 허용 IP에 추가해 주세요.",
+  "cSetupSmsLastFail": "마지막 발송 실패: {reason}",
+  "cSetupSmsLowBalance": "Solapi 잔액이 부족해요. Solapi 콘솔에서 충전해 주세요.",
+  "cSetupSmsProviderSays": "Solapi 안내: {message}",
+  "cSetupSmsRetried": "문자 {count}건을 다시 보내요. 1분 안에 나가요.",
+  "cSetupSmsRetry": "다시 보내기",
+  "cSetupSmsSenderCheckFailed": "발신번호 목록을 읽지 못했어요. Solapi 콘솔 › API Key 권한에 발신번호 조회가 있는지 확인해 주세요.",
+  "cSetupSmsSenderMissing": "발신번호가 이 Solapi 계정에 등록돼 있지 않아요. Solapi 콘솔 › 발신번호 관리에서 등록해 주세요. 다른 계정(예: 쿨에스엠에스)에 등록된 번호라면 이 계정에도 따로 등록해야 해요.",
+  "cSetupSmsSenderPending": "발신번호가 아직 승인 전이에요. Solapi 콘솔 › 발신번호 관리에서 심사 상태를 확인해 주세요.",
+  "cSetupSmsEgressIpUnknown": "서버 IP를 확인하지 못했어요. 서버 관리 화면에서 공인 IP를 확인해 주세요.",
+  "cSetupSmsIpHint": "마지막 발송이 IP 허용 목록 때문에 거부됐어요. 아래 IP를 Solapi 콘솔 › API Key › 허용 IP에 추가했다면 다시 보내 주세요.",
+  "cSetupSmsProviderCode": "Solapi 오류 코드 {code}",
+  "cSetupSmsSenderUnusable": "발신번호를 지금 쓸 수 없어요(상태: {status}). Solapi 콘솔 › 발신번호 관리에서 확인해 주세요."
 }
