@@ -21,6 +21,7 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Replayable;
@@ -124,7 +125,7 @@ public class PointsRoutes {
     /** Cashback and the one-time welcome grant once a booking is completed and paid in full; repeats are no-ops. */
     public static void onCompleted(JdbcClient conn, UUID booking) {
         PointsPolicy policy = loadPolicy(conn);
-        if (!policy.enabled()) return;
+        if (!policy.enabled() || !Automation.rewards(conn, booking)) return; // app orders only, never imported or pre-cutover ones
         record B(UUID user, long paid, Long finalPrice, Long listPrice, long discount, boolean completed) {}
         B b = Sql.on(conn, "SELECT user_id, paid_amount, final_price, list_price, discount, status = 3 FROM bookings WHERE id = $1", booking)
                 .query((rs, n) -> new B(rs.getObject(1, UUID.class), rs.getLong(2), (Long) rs.getObject(3), (Long) rs.getObject(4), rs.getLong(5), rs.getBoolean(6)))
