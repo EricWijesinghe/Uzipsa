@@ -8,6 +8,8 @@ export interface ConsoleSection {
   label: MessageKey;
   hint?: MessageKey;
   adminOnly?: boolean;
+  /** Listed only while this server switch (`feature.<name>`) is on; the route itself answers 404 while it is off. */
+  feature?: string;
 }
 
 export interface ConsoleGroup {
@@ -26,6 +28,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     sections: [
       { slug: 'inbox', icon: 'c_chat', label: 'cInbox', hint: 'navHintChat' },
       { slug: 'schedule', icon: 'c_bookings', label: 'navSchedule', hint: 'navHintBookings' },
+      { slug: 'assign', icon: 'c_partners', label: 'asgTitle', hint: 'navHintAssign', feature: 'team_app' },
       { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
       { slug: 'banners', icon: 'c_banner', label: 'navBanners', hint: 'navHintBanner', adminOnly: true },
     ],
@@ -58,16 +61,19 @@ export const LANDING = 'inbox';
 
 export const isAdmin = (role: string | null) => role === 'staff_admin';
 
-/** Groups as one role sees them: consultants do not get admin-only rows. */
-export function groupsFor(role: string | null): ConsoleGroup[] {
+/** Groups as one role sees them: consultants do not get admin-only rows; switched rows show only when their switch is on. */
+export function groupsFor(role: string | null, features?: Record<string, boolean>): ConsoleGroup[] {
   return CONSOLE_GROUPS.map((g) => ({
     ...g,
-    sections: g.sections.filter((sct) => !sct.adminOnly || isAdmin(role)),
+    sections: g.sections.filter(
+      (sct) => (!sct.adminOnly || isAdmin(role)) && (!sct.feature || features?.[sct.feature] === true),
+    ),
   })).filter((g) => g.sections.length > 0);
 }
 
+/** A switched section stays reachable by its link (the server decides; the screen says when the switch is off). */
 export function findSection(slug: string | undefined, role: string | null): ConsoleSection | undefined {
-  return groupsFor(role)
-    .flatMap((g) => g.sections)
-    .find((sct) => sct.slug === slug);
+  return CONSOLE_GROUPS.flatMap((g) => g.sections).find(
+    (sct) => sct.slug === slug && (!sct.adminOnly || isAdmin(role)),
+  );
 }
