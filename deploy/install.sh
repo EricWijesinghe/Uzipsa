@@ -416,6 +416,9 @@ services:
       # App Links for Naver login (/.well-known/*). Set with `dahae applinks`; empty = not served.
       ANDROID_CERT_SHA256: "${ANDROID_CERT_SHA256:-}"
       APPLE_TEAM_ID: "${APPLE_TEAM_ID:-}"
+      # Console and staff host and its split (security/Edge.java). Set with `dahae workhost` / `dahae edge`; empty = off.
+      WORK_HOST: ${WORK_HOST:-}
+      EDGE_SPLIT: ${EDGE_SPLIT:-}
       LOG_FORMAT: json
     # Job spool for the root agent (install.sh install_agent): the API writes jobs to inbox, reads status and out.
     volumes: [uploads:/data/uploads, /opt/malkkeum/jobs/inbox:/jobs/inbox, /opt/malkkeum/jobs/status:/jobs/status:ro, /opt/malkkeum/jobs/out:/jobs/out:ro]
@@ -441,6 +444,9 @@ services:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:-}
       TLS_MODE: ${TLS_MODE:-}
+      # The work site's address: WORK_HOST, else an unpublished placeholder (same default in the Caddyfile).
+      WORK_SITE: ${WORK_HOST:-http://work.invalid:2021}
+      EDGE_SPLIT: ${EDGE_SPLIT:-}
     volumes: [caddydata:/data, caddyconfig:/config, caddylogs:/var/log/caddy, /opt/malkkeum/jobs/public:/srv/ops-progress:ro]
     healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"], interval: 30s, retries: 5 }
 
@@ -507,6 +513,8 @@ USAGE='사용법: dahae <명령>
   load 파일.tar               미리 받아 둔 이미지 불러오기 (인터넷 없이 업데이트)
   heartbeat <https 주소>|off  외부 가동 확인 핑 주소 설정
   domain <새 도메인> [--yes]  서비스 주소 바꾸기 (예전 주소도 계속 응답해요. 새 주소가 응답하지 않으면 되돌려요)
+  workhost <직원용 주소>|off  콘솔·직원 전용 주소 정하기 (예: work.도메인. DNS A 레코드 먼저)
+  edge console|all|off [--yes]  콘솔·직원 경로를 직원용 주소에서만 열기 (all: 파트너 앱 API 까지, off: 예전처럼)
   owner-reset                 사장님 비밀번호를 잊었을 때: 1시간 동안 한 번 쓰는 재설정 코드 (콘솔 로그인 화면에 입력)
   applinks --android-sha256 지문[,지문] --apple-team-id 팀ID   앱 링크 설정
   demo load [--force] | demo clear   체험용 데이터
@@ -1317,6 +1325,61 @@ cmd_domain() { # dahae domain <새 도메인> [--yes] : .env 를 백업하고 DO
   die_rolled_back "도메인을 바꾸지 못해서 $old 로 되돌렸어요. DNS 와 방화벽(80·443)을 확인하고 다시 해 주세요."
 }
 
+env_up() { # env_up 키 값 : .env 의 값 하나를 바꾸고 api·web 을 다시 띄워요. 응답하지 않으면 예전 값으로 되돌리고 실패해요
+  local old; old=$(env_get "$1")
+  env_set "$1" "$2"
+  if dc up -d api web >/dev/null 2>&1 && wait_healthy; then return 0; fi
+  env_set "$1" "$old"
+  { dc up -d api web >/dev/null 2>&1 && wait_healthy; } || warn "예전 값으로 되돌렸지만 서비스가 응답하지 않아요. 'dahae status' 를 확인하세요."
+  return 1
+}
+
+work_https_ok() { # work_https_ok 주소 : 이 서버의 443 에서 https://<주소>/health 가 올바른 인증서로 한 번에 응답해요
+  local k=()
+  [ "$(env_get TLS_MODE)" != internal ] || k=(-k)
+  curl -fsS ${k[@]+"${k[@]}"} --max-time 10 --resolve "$1:443:127.0.0.1" -o /dev/null "https://$1/health" 2>/dev/null
+}
+
+cmd_workhost() { # dahae workhost <직원용 주소>|off : 콘솔·직원 전용 주소(WORK_HOST). 공개 주소에서 닫는 건 dahae edge 로 따로 해요
+  local new; new=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  [ -z "$(env_get EDGE_SPLIT)" ] || die "주소 분리가 켜져 있어서 바꾸지 않았어요. 먼저 'dahae edge off' 를 하세요."
+  case "$new" in
+    "") die "사용법: dahae workhost work.$(env_get DOMAIN) (지우려면: dahae workhost off)" ;;
+    off)
+      env_up WORK_HOST "" || die "직원용 주소를 지우지 못하고 되돌렸어요. 'dahae logs' 를 확인하세요."
+      ok "직원용 주소를 지웠어요"; return 0 ;;
+  esac
+  new_domain_ok "$new" || die "도메인 형식이 올바르지 않아요: $new (예: work.$(env_get DOMAIN))"
+  [ "$new" != "$(env_get DOMAIN)" ] || die "서비스 주소와 다른 주소를 쓰세요 (예: work.$new)"
+  domain_dns_ok "$new" || die "$new 이 아직 이 서버를 가리키지 않아요. A 레코드를 이 서버의 IP 로 맞추고 AAAA(IPv6) 레코드는 지운 뒤 다시 해 주세요. 지금 서비스는 그대로예요."
+  env_up WORK_HOST "$new" || die "설정 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
+  if domain_https_ok "$new"; then ok "직원용 주소 https://$new/admin/ 이 응답해요. 직원이 이 주소로 들어오게 한 뒤 'dahae edge console' 로 분리하세요."
+  else warn "주소는 저장했어요. 인증서를 아직 받지 못했어요: DNS 와 방화벽(80·443)을 확인하고 https://$new/admin/ 을 열어 보세요."; fi
+}
+
+cmd_edge() { # dahae edge console|all|off [--yes] : 콘솔·직원 경로(all 은 파트너 앱 API 까지)를 직원용 주소에서만 열어요
+  local mode="${1:-}" host; host=$(env_get WORK_HOST)
+  [ "${2:-}" != --yes ] || YES=1
+  case "$mode" in
+    off)
+      env_up EDGE_SPLIT "" || die "분리를 끄지 못하고 되돌렸어요. 'dahae logs' 를 확인하세요."
+      ok "주소 분리를 껐어요: 콘솔이 https://$(env_get DOMAIN)/admin/ 에서도 다시 열려요"; return 0 ;;
+    console|all) ;;
+    *) die "사용법: dahae edge console|all|off (console: 콘솔·직원만, all: 파트너 앱 API 까지)" ;;
+  esac
+  [ -n "$host" ] || die "먼저 'dahae workhost <주소>' 로 직원용 주소를 정하세요."
+  # 잠기지 않게: 직원용 주소가 이 서버를 가리키고 올바른 인증서로 응답할 때만 공개 주소를 닫아요
+  domain_dns_ok "$host" || die "$host 이 이 서버를 가리키지 않아요. 분리하지 않았어요 (지금 그대로예요)."
+  work_https_ok "$host" || die "https://$host 이 응답하지 않아요 (인증서·DNS·방화벽 확인). 분리하지 않았어요 (지금 그대로예요)."
+  confirm "콘솔을 https://$host/admin/ 에서만 열까요? 직원은 새 주소에서 다시 로그인해요." "$mode"
+  env_up EDGE_SPLIT "$mode" || die "분리 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
+  if ! work_https_ok "$host"; then
+    env_up EDGE_SPLIT "" || true
+    die "분리 뒤 https://$host 이 응답하지 않아 분리를 껐어요. 지금 콘솔은 예전 주소에서도 열려요."
+  fi
+  ok "분리했어요: 콘솔은 https://$host/admin/ 에서만 열려요 (예전 주소의 /admin 은 그리로 보내요). 되돌리기: dahae edge off"
+}
+
 cmd_applinks() { # dahae applinks --android-sha256 지문[,지문] --apple-team-id 팀ID
   local sha="" team="" changed=0
   while [ $# -gt 0 ]; do
@@ -1506,6 +1569,8 @@ main() {
     restore-offsite) shift; cmd_restore_offsite "$@" ;;
     heartbeat) shift; cmd_heartbeat "$@" ;;
     domain) shift; cmd_domain "$@" ;;
+    workhost) shift; cmd_workhost "$@" ;;
+    edge) shift; cmd_edge "$@" ;;
     owner-reset) shift; cmd_owner_reset "$@" ;;
     keys-backup) cmd_keys_backup ;;
     keys-confirm) cmd_keys_confirm ;;
