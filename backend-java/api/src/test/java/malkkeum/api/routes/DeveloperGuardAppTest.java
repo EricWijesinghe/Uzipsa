@@ -254,7 +254,9 @@ class DeveloperGuardAppTest {
         // A domain check is a host job: the developer's under the guard.
         Map<String, Object> job = Json.obj("kind", "domain-check", "arg", "example.com");
         assertEquals(403, post("/v1/admin/host/jobs", admin.token(), job, "x-step-up", admin.stepup(), "idempotency-key", "dg-" + UUID.randomUUID()).status());
-        assertEquals("stepup_required", post("/v1/admin/host/jobs", owner.token(), job, "idempotency-key", "dg-" + UUID.randomUUID()).code());
+        // A replayable route drops the body of a 403 (as Rust does), so the step-up refusal shows as the status alone.
+        assertEquals(403, post("/v1/admin/host/jobs", owner.token(), job, "idempotency-key", "dg-" + UUID.randomUUID()).status());
+        assertEquals(202, post("/v1/admin/host/jobs", owner.token(), job, "x-step-up", owner.stepup(), "idempotency-key", "dg-" + UUID.randomUUID()).status());
     }
 
     @Test
