@@ -1,3 +1,5 @@
+-- A busy table makes this file give up after 5 s instead of queueing every read behind it; the migrator retries.
+SET LOCAL lock_timeout = '5s';
 -- Office phone orders and the customer intake link. Every column is nullable or defaulted, so existing rows and the
 -- app booking path are unchanged. stage carries the office steps inside the -1..3 status contract (status keeps its
 -- meaning). version counts edits for optimistic locking. The entry code reuses access_code_enc (0023). The checks and

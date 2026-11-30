@@ -1,3 +1,5 @@
+-- A busy table makes this file give up after 5 s instead of queueing every read behind it; the migrator retries.
+SET LOCAL lock_timeout = '5s';
 -- How a settlement's money was collected. toss and office_collected rows are paid out as today. Cash the team leader
 -- kept (leader_collected) is a receivable, never a payout: such a row is written in the new state offset, and the check
 -- below keeps it out of pending, the only state a payout run takes. office_due is what the leader owes the office.
@@ -12,6 +14,8 @@ ALTER TABLE settlements ADD CONSTRAINT settlements_settle_kind_check
     CHECK (settle_kind IN ('toss', 'office_collected', 'leader_collected')) NOT VALID;
 ALTER TABLE settlements ADD CONSTRAINT settlements_office_money_check CHECK (expense_amount >= 0 AND office_due >= 0) NOT VALID;
 ALTER TABLE settlements ADD CONSTRAINT settlements_leader_cash_check CHECK (settle_kind <> 'leader_collected' OR state <> 'pending') NOT VALID;
+-- Only cash the leader kept can leave the office owed money (net below zero).
+ALTER TABLE settlements ADD CONSTRAINT settlements_net_check CHECK (net >= 0 OR settle_kind = 'leader_collected') NOT VALID;
 ALTER TABLE settlements DROP CONSTRAINT settlements_state_check;
 ALTER TABLE settlements ADD CONSTRAINT settlements_state_check
     CHECK (state IN ('waiting_balance', 'pending', 'paid', 'held', 'offset')) NOT VALID;
