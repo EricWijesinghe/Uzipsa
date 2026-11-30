@@ -32,7 +32,7 @@ class OpsConsoleParityTest {
      * (`dahae workhost`) that the Rust reference lacks. Exactly that item is taken out of the Java answer; the rest of the
      * body is compared byte for byte.
      */
-    private static final Pattern WORK_HOST_ITEM = Pattern.compile(Pattern.quote("{\"id\":\"work_host_dns\",\"value\":\"work.") + "[^\"]*\",\"done\":(true|false)},");
+    private static final Pattern WORK_HOST_ITEM = Pattern.compile("\\{\"done\":(true|false),\"id\":\"work_host_dns\",\"value\":\"work\\.[^\"]*\"},"); // the JSON writers sort keys
 
     record Case(String method, String path, String body, String token, String stepup) {
         @Override public String toString() { return method + " " + path + (body == null ? "" : " " + body) + (token == null ? " (anonymous)" : ""); }
