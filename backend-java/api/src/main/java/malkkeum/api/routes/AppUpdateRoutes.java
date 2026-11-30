@@ -81,7 +81,7 @@ public class AppUpdateRoutes {
                 .query((rs, i) -> new Row(rs.getString(1), rs.getBytes(2))).optional().orElseThrow(ApiError::notFound);
         // The URL names the content's hash, so the bytes behind it never change. shortcut: every download reads the
         // bytes from Postgres; put a cache in front at the edge if update traffic ever matters.
-        return ResponseEntity.ok().header("cache-control", "public, max-age=31536000, immutable")
+        return ResponseEntity.ok().header("cache-control", "public, max-age=31536000, immutable").header("x-content-type-options", "nosniff")
                 .contentType(MediaType.parseMediaType(r.type())).body(r.bytes());
     }
 

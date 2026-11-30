@@ -10,8 +10,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
@@ -143,6 +145,57 @@ class AppUpdateAppTest {
         assertEquals("app_update_not_staged", act(third, "publish").code());
         assertEquals(2, app.count("SELECT count(*) FROM audit_log WHERE action = 'app_update.publish' AND target IN ($1, $2)",
                 second.toString(), third.toString()));
+    }
+
+    @Test
+    void aDeviceOnASupersededOlderUpdateIsAlsoRolledBack() throws Exception {
+        UUID first = uploaded("android", T0, "rv1");
+        UUID second = uploaded("android", T0.plusSeconds(60), "rv1");
+        assertEquals(200, act(first, "publish").status());
+        assertEquals(200, act(second, "publish").status());
+        assertEquals("superseded", Sql.on(app.db, "SELECT state FROM app_updates WHERE id = $1", first).query(String.class).single());
+        assertEquals(200, act(second, "rollback").status());
+        HttpResponse<byte[]> got = check("android", "rv1", null, first.toString());
+        assertEquals(200, got.statusCode());
+        assertTrue(text(got).contains("name=\"directive\"") && text(got).contains("rollBackToEmbedded"), text(got));
+    }
+
+    @Test
+    void twoPublishesAtOnceLeaveOnlyTheNewerLive() throws Exception {
+        UUID older = uploaded("ios", T0, "rv1");
+        UUID newer = uploaded("ios", T0.plusSeconds(60), "rv1");
+        String path = "/v1/admin/app-updates/";
+        String s1 = dev.stepup();
+        String s2 = dev.stepup();
+        CompletableFuture<MoneyApp.Res> a = CompletableFuture.supplyAsync(() -> call(path + older + "/publish", s1));
+        CompletableFuture<MoneyApp.Res> b = CompletableFuture.supplyAsync(() -> call(path + newer + "/publish", s2));
+        assertEquals(200, b.join().status(), "the newer one always passes");
+        MoneyApp.Res r = a.join();
+        assertTrue(r.status() == 200 || "app_update_not_newer".equals(r.code()), r.toString());
+        assertEquals(List.of(newer), Sql.on(app.db, "SELECT id FROM app_updates WHERE state = 'live'").query(UUID.class).list());
+    }
+
+    private MoneyApp.Res call(String path, String stepUp) {
+        try {
+            return app.call("POST", path, dev.token(), null, "x-step-up", stepUp);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void onlyTheSteppedUpDeveloperPublishesOrRollsBack() throws Exception {
+        UUID id = uploaded("android", T0, "rv1");
+        Staff other = app.staff("admin");
+        for (String what : List.of("publish", "rollback")) {
+            String path = "/v1/admin/app-updates/" + id + "/" + what;
+            assertEquals(403, app.call("POST", path, other.token(), null, "x-step-up", other.stepup()).status(), "an admin who is not the developer");
+            assertEquals(403, app.call("POST", path, dev.token(), null).status(), "the developer without a step-up");
+        }
+        assertEquals("staged", Sql.on(app.db, "SELECT state FROM app_updates WHERE id = $1", id).query(String.class).single());
+        assertEquals(200, act(id, "publish").status());
+        assertEquals(403, app.call("POST", "/v1/admin/app-updates/" + id + "/rollback", dev.token(), null).status());
+        assertEquals("live", Sql.on(app.db, "SELECT state FROM app_updates WHERE id = $1", id).query(String.class).single());
     }
 
     @Test

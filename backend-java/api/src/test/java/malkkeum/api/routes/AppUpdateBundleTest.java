@@ -120,6 +120,8 @@ class AppUpdateBundleTest {
         Map<String, byte[]> f = valid();
         String manifest = Json.str(SerdeJson.parse(new String(f.get("update.json"), StandardCharsets.UTF_8)), "manifest");
         assertEquals("app_update_invalid_asset", refusal(withUpdate("manifest", manifest.replace(BASE + AppUpdateBundle.ASSET_PATH, "https://evil.example/x/"))));
+        for (String type : List.of("image/svg+xml", "text/html", "application/xhtml+xml"))
+            assertEquals("app_update_invalid_asset", refusal(withUpdate("manifest", manifest.replace("image/png", type))), type);
         String same = SerdeJson.write(Json.obj("type", "rollBackToEmbedded", "parameters", Json.obj("commitTime", "2026-12-01T00:00:00Z")));
         assertEquals("app_update_invalid_rollback", refusal(withUpdate("rollback", same)));
         String other = SerdeJson.write(Json.obj("type", "noUpdateAvailable"));

@@ -25,11 +25,18 @@ public final class RateLimit {
     static final int INGEST_PER_MIN = 120;
     static final int ADDRESS_SEARCH_PER_MIN = 120;
     static final int WEBHOOK_PER_MIN = 120;
+    /**
+     * OTA asset downloads (Java only, M1.5): right after a publish every app behind one carrier NAT address fetches
+     * the new bundle, which must not 429 their normal calls in GENERAL. The filter's in-flight cap still applies.
+     */
+    static final int APP_UPDATE_ASSET_PER_MIN = 1200;
+    static final String APP_UPDATE_ASSET_PREFIX = "/v1/app-updates/assets/";
 
     private RateLimit() {}
 
     public enum Bucket {
-        AUTH("auth"), UPLOAD("upload"), INGEST("ingest"), ADDRESS_SEARCH("address_search"), WEBHOOK("webhook"), GENERAL("general");
+        AUTH("auth"), UPLOAD("upload"), INGEST("ingest"), ADDRESS_SEARCH("address_search"), WEBHOOK("webhook"), GENERAL("general"),
+        APP_UPDATE_ASSET("app_update_asset");
 
         private final String text;
 
@@ -48,7 +55,8 @@ public final class RateLimit {
             case "/v1/client-errors", "/v1/events" -> Bucket.INGEST;
             case "/v1/address/search" -> Bucket.ADDRESS_SEARCH;
             case "/v1/webhooks/toss", "/v1/webhooks/tosspayments" -> Bucket.WEBHOOK;
-            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH : Bucket.GENERAL;
+            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH
+                    : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
         };
     }
 
@@ -62,6 +70,7 @@ public final class RateLimit {
                 case ADDRESS_SEARCH -> addressSearch;
                 case WEBHOOK -> webhook;
                 case GENERAL -> general;
+                case APP_UPDATE_ASSET -> APP_UPDATE_ASSET_PER_MIN;
             };
         }
     }
