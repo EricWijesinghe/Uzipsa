@@ -64,6 +64,9 @@ export function useStepUp(): RunSensitive {
 export const stepUpMode = (m: Pick<MfaStatus, 'totp' | 'passkeys'> | null) =>
   m && (m.totp || m.passkeys.length > 0) ? 'factor' : 'password';
 
+/** A passkey answers only on the host it was made on: the server lists `passkey` in `methods` only for this host. */
+export const stepUpPasskeyHere = (m: Pick<MfaStatus, 'methods'> | null) => m?.methods.includes('passkey') ?? false;
+
 function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const { t, error } = useT();
   const api = useApi();
@@ -83,7 +86,8 @@ function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () =
     };
   }, [api]);
   const mode = stepUpMode(status ?? null);
-  const passkey = mode === 'factor' && (status?.passkeys.length ?? 0) > 0 && passkeysSupported();
+  const here = stepUpPasskeyHere(status ?? null);
+  const passkey = mode === 'factor' && here && passkeysSupported();
 
   const attempt = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -123,6 +127,7 @@ function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () =
                 />
               ) : null}
               {status?.totp ? <CodeField value={value} onChange={setValue} onSubmit={confirm} /> : null}
+              {!here && !status?.totp ? <Txt color={light.inkSoft}>{t('err_passkey_none')}</Txt> : null}
             </>
           ) : (
             <Field

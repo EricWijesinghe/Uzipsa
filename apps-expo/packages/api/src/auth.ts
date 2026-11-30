@@ -59,7 +59,15 @@ export async function staffLogin(api: Api, email: string, password: string): Pro
   return null;
 }
 
-/** Finishes a sign-in with an authenticator code, a recovery code or a passkey assertion. */
+const stepUpAnswer = z.object({
+  stepup_token: z.string().min(1),
+  valid_minutes: z.number().positive().optional(),
+});
+
+/**
+ * Finishes a sign-in with an authenticator code, a recovery code or a passkey assertion. A recovery code also brings a
+ * step-up for the account's own sign-in factors, so a lost authenticator can be replaced right away.
+ */
 export async function staffLoginVerify(api: Api, mfaToken: string, proof: MfaProof): Promise<void> {
   const body = await postJson(
     api,
@@ -68,6 +76,8 @@ export async function staffLoginVerify(api: Api, mfaToken: string, proof: MfaPro
     api.tokenHeaders(),
   );
   await api.session.save(api.parseTokens(body, 200));
+  const stepUp = stepUpAnswer.safeParse(body);
+  if (stepUp.success) api.setStepUp(stepUp.data.stepup_token, stepUp.data.valid_minutes ?? 5);
 }
 
 /** Finishes a sign-in with a passkey on this browser. */
@@ -100,11 +110,6 @@ export async function staffLoginTotpEnrol(
     },
   };
 }
-
-const stepUpAnswer = z.object({
-  stepup_token: z.string().min(1),
-  valid_minutes: z.number().positive().optional(),
-});
 
 /**
  * Proves the caller again for sensitive actions: `POST /auth/staff/step-up` with the password (a string), or with the
