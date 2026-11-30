@@ -7,10 +7,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import malkkeum.api.backup.AuditExport;
+import malkkeum.api.backup.S3;
 import malkkeum.api.core.AuditChain;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
+import malkkeum.api.integrations.Providers;
 import malkkeum.api.privacy.PartnerDeletion;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import malkkeum.domain.booking.Booking.BookingStatus;
@@ -51,11 +54,13 @@ public class Retention {
     private final JdbcClient db;
     private final Config cfg;
     private final PartnerDeletion partners;
+    private final Providers providers;
 
-    public Retention(JdbcClient db, Config cfg, PartnerDeletion partners) {
+    public Retention(JdbcClient db, Config cfg, PartnerDeletion partners, Providers providers) {
         this.db = db;
         this.cfg = cfg;
         this.partners = partners;
+        this.providers = providers;
     }
 
     /** Every step always runs and logs its own outcome. The pass fails when any did. */
@@ -70,10 +75,12 @@ public class Retention {
         boolean sealed = true;
         try {
             int n = AuditChain.seal(db);
-            if (n > 0) LOG.info("audit rows sealed n={}", n);
-        } catch (RuntimeException e) {
+            // The tip goes to the log as well, so the newest hash also exists outside the database.
+            if (n > 0) AuditChain.tip(db).ifPresent(t -> LOG.info("audit rows sealed n={} tip_id={} tip_hash={}", n, t.id(), t.hash()));
+            AuditExport.daily(db, providers.integ().backup(), cfg.dataKey());
+        } catch (S3.Fail | RuntimeException e) {
             sealed = false;
-            LOG.warn("audit chain seal failed error={}", e.toString());
+            LOG.warn("audit chain step failed error={}", e.toString());
         }
         boolean deleted = true;
         try {
@@ -130,7 +137,7 @@ public class Retention {
     }
 
     /**
-     * Strips the personal fields of a deleted customer's completed or cancelled bookings and their archived messages. Idempotent: a row is matched
+     * Strips the personal fields of a deleted customer's completed or cancelled bookings, their archived messages and their message events. Idempotent: a row is matched
      * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
      */
     public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
@@ -142,10 +149,10 @@ public class Retention {
                 UPDATE bookings SET
                            address = jsonb_build_object('district_code', district_code, 'size_pyeong', address -> 'size_pyeong', 'kind', address -> 'kind'),
                            answers = CASE WHEN answers IS NULL THEN NULL ELSE '{}'::jsonb END,
-                           visit_notes = '{}'::jsonb, household = '{}'::jsonb, team_memo = ''
+                           visit_notes = '{}'::jsonb, household = '{}'::jsonb, team_memo = '', depositor_name = NULL
                          WHERE status IN ($1, $2)
                            AND (answers IS NOT NULL AND answers <> '{}'::jsonb OR address ->> 'road_address' IS NOT NULL
-                                OR visit_notes <> '{}'::jsonb OR household <> '{}'::jsonb OR team_memo <> '')
+                                OR visit_notes <> '{}'::jsonb OR household <> '{}'::jsonb OR team_memo <> '' OR depositor_name IS NOT NULL)
                            AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                            AND ($3::uuid IS NULL OR user_id = $3)""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
@@ -157,7 +164,15 @@ public class Retention {
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
-        return bookings + archived;
+        // Uzipsa only: team and office messages in the booking event log (9070) carry free text.
+        long events = Sql.on(db, """
+                UPDATE booking_events SET data = '{}'::jsonb, from_value = NULL, to_value = NULL
+                         WHERE kind = 'message' AND (data <> '{}'::jsonb OR from_value IS NOT NULL OR to_value IS NOT NULL)
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        return bookings + archived + events;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */
