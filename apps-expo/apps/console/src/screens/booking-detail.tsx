@@ -1,16 +1,39 @@
 // 예약 상세 (k07): facts, payments, visit notes, and in V1 only two status actions: 완료 처리 (paid, no partner) and
 // 취소 · 환불 (status 0..2, idempotent; an empty refund box refunds everything paid, a typed amount at most that). Done or cancelled bookings get no action block.
+// Under the developer guard a consultant's cancel leaves the refund as a request; admins approve (password again) or reject it here.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { adminBooking, adminCancelBooking, completeBooking, useApi, type Booking, type Json } from '@uzipsa/api';
+import {
+  adminBooking,
+  adminCancelBooking,
+  approveRefundRequest,
+  completeBooking,
+  refundRequests,
+  rejectRefundRequest,
+  useApi,
+  useSession,
+  type Booking,
+  type Json,
+} from '@uzipsa/api';
 import { v1Stage, visitLabel, STAGE_KEYS } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { ConfirmDialog, InfoRow, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
+import {
+  ConfirmDialog,
+  InfoRow,
+  SecondaryButton,
+  StatusPill,
+  TextButton,
+  Txt,
+  light,
+  space,
+  useToast,
+} from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
+import { isAdmin } from '../nav';
 import { customerLine } from './inbox';
 
 export type BookingAction = 'complete' | 'cancel';
@@ -112,6 +135,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
       ) : null}
       {stage === 'consult' || stage === 'requested' ? <Muted>{t('cPayInChatHint')}</Muted> : null}
       <Actions b={b} paid={refundable(d.payments)} />
+      <RefundRequests bookingId={b.id} />
       {b.thread_id ? (
         <TextButton
           label={t('cInbox')}
@@ -125,6 +149,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
 function Actions({ b, paid }: { b: Booking; paid: number }) {
   const { t, won } = useT();
   const api = useApi();
+  const toast = useToast();
   const { run, busy } = useRun();
   const [ask, setAsk] = useState<BookingAction | null>(null);
   const [refund, setRefund] = useState('');
@@ -137,8 +162,13 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
         ? await run(() => completeBooking(api, b.id), { done: 'cDone' })
         : refundCheck.error
           ? undefined
-          : await run(() => adminCancelBooking(api, b.id, refundCheck.amount), { done: 'cDone' });
+          : await cancel();
     if (ok !== undefined) setAsk(null);
+  };
+  const cancel = async () => {
+    const out = await run(() => adminCancelBooking(api, b.id, refundCheck.amount));
+    if (out !== undefined) toast(t(out?.refund_request_id ? 'cRefundQueued' : 'cDone'));
+    return out;
   };
   return (
     <Card title={t('cChangeStatus')}>
@@ -185,6 +215,43 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
           </>
         ) : null}
       </ConfirmDialog>
+    </Card>
+  );
+}
+
+/** Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject. */
+function RefundRequests({ bookingId }: { bookingId: string }) {
+  const { t, won } = useT();
+  const api = useApi();
+  const { role } = useSession();
+  const { run, busy } = useRun();
+  const q = useAdmin(['refund-requests', bookingId], (a) => refundRequests(a, bookingId), isAdmin(role));
+  const pending = (q.data?.items ?? []).filter((r) => r.state === 'pending');
+  if (pending.length === 0) return null;
+  return (
+    <Card title={t('cRefundRequestTitle')}>
+      {pending.map((r) => (
+        <View key={str(r.id)} style={s.facts}>
+          <Txt>
+            {t('cRefundRequestLine', {
+              name: str(r.requested_by_name) || '-',
+              amount: r.amount == null ? t('cRefundRequestAll') : won(Number(r.amount)),
+            })}
+          </Txt>
+          <View style={s.actions}>
+            <SecondaryButton
+              label={t('cRefundApprove')}
+              onPress={() => void run(() => approveRefundRequest(api, str(r.id)), { done: 'cRefundApproved' })}
+              disabled={busy}
+            />
+            <TextButton
+              label={t('cRefundReject')}
+              color={light.danger}
+              onPress={() => void run(() => rejectRefundRequest(api, str(r.id)), { done: 'cDone' })}
+            />
+          </View>
+        </View>
+      ))}
     </Card>
   );
 }

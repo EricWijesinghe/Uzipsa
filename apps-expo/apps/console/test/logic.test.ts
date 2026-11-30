@@ -6,7 +6,7 @@ import { i18next, initI18n, labels, type T } from '@uzipsa/i18n';
 
 import { firstRunError } from '../app/first-run';
 import { pickFile, saveBlob } from '../src/files';
-import { localized, str, toInt } from '../src/kit';
+import { devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/audit';
 import { bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
@@ -43,7 +43,7 @@ import {
   isHexColor,
   tossFormatError,
 } from '../src/screens/settings';
-import { inviteBody, staffLine } from '../src/screens/staff';
+import { inviteBody, staffActionsOpen, staffLine } from '../src/screens/staff';
 
 initI18n('ko');
 const t: T = (key, params) => i18next.t(key, params ?? {});
@@ -370,6 +370,21 @@ describe('content and coupons', () => {
     expect(couponBody({ ...f, phones: '' })).toBeNull();
     expect(couponBody({ ...f, amount: '0' })).toBeNull();
     expect(couponBody({ ...f, name: '' })).toBeNull();
+  });
+});
+
+describe('developer guard', () => {
+  it('closes developer settings only to a viewer who is not the developer, and only while the guard is on', () => {
+    expect(devLocked(undefined)).toBe(false);
+    expect(devLocked({ features: { developer_guard: false }, viewer_is_developer: false })).toBe(false);
+    expect(devLocked({ features: { developer_guard: true }, viewer_is_developer: false })).toBe(true);
+    expect(devLocked({ features: { developer_guard: true }, viewer_is_developer: true })).toBe(false);
+  });
+
+  it("leaves admin rows' codes and switches to the developer", () => {
+    expect(staffActionsOpen({ role: 'admin' }, true)).toBe(false);
+    expect(staffActionsOpen({ role: 'admin' }, false)).toBe(true);
+    expect(staffActionsOpen({ role: 'consultant' }, true)).toBe(true);
   });
 });
 

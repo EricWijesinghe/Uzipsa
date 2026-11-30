@@ -214,5 +214,17 @@
   "navHintPrivacy": "Handle customers' account deletion and personal data requests.",
   "navHintRenewals": "Record renewal dates for the domain, hosting and other accounts and get reminders.",
   "cgGroupsHelp": "The four big tiles on the app's home screen. Change titles, order and member services here.",
-  "cSetup": "Settings"
+  "cSetup": "Settings",
+  "cDevOnly": "Only the developer can change this. You can view it.",
+  "devGuardTitle": "Developer guard",
+  "devGuardSwitch": "Turn on the developer guard",
+  "devGuardHint": "On: integration keys, feature switches, maintenance mode, demo data and server jobs are the developer's only. A staff cancel waits for an admin to approve the refund, and switching off an admin or resetting an admin's password needs the developer.",
+  "cRefundQueued": "Booking cancelled. The refund goes out once an admin approves it.",
+  "cRefundRequestTitle": "Refund requests",
+  "cRefundRequestLine": "Asked by {name} · {amount}",
+  "cRefundRequestAll": "everything paid",
+  "cRefundApprove": "Approve and refund",
+  "cRefundReject": "Reject",
+  "cRefundApproved": "Refunded",
+  "err_refund_request_closed": "This refund request was already handled."
 }

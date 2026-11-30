@@ -9,7 +9,7 @@ import BannersScreen from '../src/screens/content';
 import InboxScreen from '../src/screens/inbox';
 import PricingScreen from '../src/screens/pricing';
 import ScheduleScreen from '../src/screens/schedule';
-import { fail, mount, sent, t } from './harness';
+import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
 const mockParams: Record<string, string> = {};
 const mockPush = jest.fn();
@@ -336,6 +336,36 @@ describe('예약 일정', () => {
     expect(mockPush).toHaveBeenCalledWith('/inbox?thread=t1');
     await fireEvent.press(screen.getByRole('button', { name: t('cCalBack') }));
     expect(await screen.findByText(/^U-300/)).toBeTruthy();
+  });
+
+  it("a consultant's cancel leaves the refund to an admin", async () => {
+    const asked = { ...scheduleRoutes(), 'POST /v1/admin/bookings/b2/cancel': { id: 'b2', refund_request_id: 'r1' } };
+    const desk = await mount(<ScheduleScreen />, asked, 'staff_consultant');
+    await fireEvent.press(await screen.findByText(/^U-200/));
+    await fireEvent.press(await screen.findByRole('button', { name: t('cCancelRefund') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cCancelRefund') }).at(-1)!);
+    expect(await screen.findByText(t('cRefundQueued'))).toBeTruthy();
+    expect(sent(desk.calls, 'GET /v1/admin/refund-requests')).toHaveLength(0);
+  });
+
+  it('an admin approves a pending refund request with the password', async () => {
+    const pending = { id: 'r1', state: 'pending', amount: null, requested_by_name: '김상담' };
+    const { calls } = await mount(<ScheduleScreen />, {
+      ...scheduleRoutes(),
+      ...STEP_UP,
+      'GET /v1/admin/refund-requests': { items: [pending] },
+      'POST /v1/admin/refund-requests/r1/approve': needsStepUp({ ...pending, state: 'approved' }),
+    });
+    await fireEvent.press(await screen.findByText(/^U-200/));
+    expect(
+      await screen.findByText(t('cRefundRequestLine', { name: '김상담', amount: t('cRefundRequestAll') })),
+    ).toBeTruthy();
+    expect(sent(calls, 'GET /v1/admin/refund-requests')[0]?.query).toBe('?booking_id=b2');
+    await fireEvent.press(screen.getByRole('button', { name: t('cRefundApprove') }));
+    await fireEvent.changeText(await screen.findByLabelText(t('cPassword')), 'right');
+    await fireEvent.press(screen.getByRole('button', { name: t('cStepUpConfirm') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/refund-requests/r1/approve')).toHaveLength(2));
+    expect(await screen.findByText(t('cRefundApproved'))).toBeTruthy();
   });
 
   it('wide: the calendar sits beside the list and a linked booking opens in its place', async () => {
