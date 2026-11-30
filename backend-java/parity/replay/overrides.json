@@ -188,5 +188,7 @@
    }
   }
  },
- "explained": {}
+ "explained": {
+  "GET /v1/admin/domains #happy": "Uzipsa only: the checklist has a work_host_dns item (dahae workhost) that Rust lacks; the rest is compared in OpsConsoleParityTest"
+ }
 }
