@@ -8,7 +8,7 @@ import { adminServiceGroups, adminServices, isApiError, updateServiceGroup, useA
 import type { ServiceGroup } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { FilterChips, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
-import { GlassDialog } from '@uzipsa/ui/src/glass';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
 
@@ -116,6 +116,7 @@ export function GroupsTab() {
   const { t } = useT();
   const groups = useAdmin(['service-groups'], adminServiceGroups);
   const [editing, setEditing] = useState<ServiceGroup | null>(null);
+  const held = useHeld(editing);
   return (
     <Screen>
       <Muted>{t('cgGroupsHelp')}</Muted>
@@ -134,12 +135,14 @@ export function GroupsTab() {
           </Card>
         )}
       </Loaded>
-      {editing ? <GroupDialog group={editing} onClose={() => setEditing(null)} /> : null}
+      {held ? (
+        <GroupDialog key={held.code} visible={editing !== null} group={held} onClose={() => setEditing(null)} />
+      ) : null}
     </Screen>
   );
 }
 
-function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => void }) {
+function GroupDialog({ visible, group, onClose }: { visible: boolean; group: ServiceGroup; onClose: () => void }) {
   const { t, service } = useT();
   const api = useApi();
   const toast = useToast();
@@ -170,7 +173,7 @@ function GroupDialog({ group, onClose }: { group: ServiceGroup; onClose: () => v
   );
   return (
     <GlassDialog
-      visible
+      visible={visible}
       title={d.titleKo || d.code}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}

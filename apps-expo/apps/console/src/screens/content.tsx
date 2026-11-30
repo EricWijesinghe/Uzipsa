@@ -30,7 +30,7 @@ import {
   space,
   useToast,
 } from '@uzipsa/ui';
-import { GlassDialog } from '@uzipsa/ui/src/glass';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { pickFile } from '../files';
 import {
@@ -128,6 +128,8 @@ export function ContentList({ only }: { only?: string }) {
   const [kind, setKind] = useState<string>(only ?? 'all');
   const [editing, setEditing] = useState<ContentItem | 'new' | null>(null);
   const [removing, setRemoving] = useState<ContentItem | null>(null);
+  const editingHeld = useHeld(editing);
+  const removingHeld = useHeld(removing);
   return (
     <Screen>
       {only ? null : (
@@ -179,26 +181,30 @@ export function ContentList({ only }: { only?: string }) {
           );
         }}
       </Loaded>
-      {editing ? (
+      {editingHeld ? (
         <ContentForm
-          item={editing === 'new' ? null : editing}
+          key={editingHeld === 'new' ? 'new' : editingHeld.id}
+          visible={editing !== null}
+          item={editingHeld === 'new' ? null : editingHeld}
           kind={only ?? (kind === 'all' ? 'notice' : kind)}
           pickKind={!only}
           onClose={() => setEditing(null)}
         />
       ) : null}
-      {removing ? <DeleteDialog item={removing} onClose={() => setRemoving(null)} /> : null}
+      {removingHeld ? (
+        <DeleteDialog visible={removing !== null} item={removingHeld} onClose={() => setRemoving(null)} />
+      ) : null}
     </Screen>
   );
 }
 
-function DeleteDialog({ item, onClose }: { item: ContentItem; onClose: () => void }) {
+function DeleteDialog({ visible, item, onClose }: { visible: boolean; item: ContentItem; onClose: () => void }) {
   const { t, lang } = useT();
   const api = useApi();
   const { run, busy } = useRun();
   return (
     <GlassDialog
-      visible
+      visible={visible}
       title={t('delete')}
       body={localized(item.title, lang)}
       confirmLabel={t('delete')}
@@ -214,11 +220,13 @@ function DeleteDialog({ item, onClose }: { item: ContentItem; onClose: () => voi
 }
 
 function ContentForm({
+  visible,
   item,
   kind,
   pickKind,
   onClose,
 }: {
+  visible: boolean;
   item: ContentItem | null;
   kind: string;
   pickKind: boolean;
@@ -248,7 +256,7 @@ function ContentForm({
   };
   return (
     <GlassDialog
-      visible
+      visible={visible}
       title={t(d.kind === 'banner' ? 'cNewBanner' : 'cNewContent')}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}

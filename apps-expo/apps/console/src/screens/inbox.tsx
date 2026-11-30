@@ -48,6 +48,7 @@ import {
   radii,
   space,
 } from '@uzipsa/ui';
+import { useHeld } from '@uzipsa/ui/src/glass';
 
 import {
   adminKey,
@@ -271,6 +272,7 @@ function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBook
   const { t, service, won, lang } = useT();
   const [open, setOpen] = useState(true);
   const [form, setForm] = useState(false);
+  const formHeld = useHeld(form || null);
   if (query.isError)
     return (
       <Txt color={light.inkMuted} style={s.summary}>
@@ -315,7 +317,7 @@ function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBook
           ) : null}
         </>
       ) : null}
-      {form ? <PaymentRequestDialog detail={d} onClose={() => setForm(false)} /> : null}
+      {formHeld ? <PaymentRequestDialog visible={form} detail={d} onClose={() => setForm(false)} /> : null}
     </View>
   );
 }

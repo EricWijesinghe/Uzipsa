@@ -22,7 +22,9 @@ const rules = [
 ];
 
 // Live glass (BlurView, GlassView) only inside the kit, which picks the tier and keeps the layer budget (plan §11).
-const LIVE_GLASS = /from ['"](expo-blur|expo-glass-effect)['"]|require\(['"](expo-blur|expo-glass-effect)['"]\)/;
+// Any import form: `from`, side-effect `import '…'`, `import('…')`, `require('…')`, `jest.mock('…')`.
+const LIVE_GLASS = /['"](expo-blur|expo-glass-effect)['"]/;
+const IMPORTING = /\b(import|require|mock)\b/;
 const GLASS_KIT = 'packages/ui/src/glass/';
 // Its size budget, 30 KB min+gz; measured on the unminified source, which is larger, so the bundle stays under it.
 const GLASS_BUDGET = 30 * 1024;
@@ -56,7 +58,7 @@ for (const top of ['apps', 'packages']) {
         const text = r.name === 'old brand' ? line.replaceAll(CHANNEL_ID, '') : line;
         if (r.pattern.test(text)) problems.push(`${rel}:${i + 1} ${r.name}`);
       }
-      if (LIVE_GLASS.test(line) && !rel.startsWith(GLASS_KIT))
+      if (LIVE_GLASS.test(line) && IMPORTING.test(line) && !rel.startsWith(GLASS_KIT))
         problems.push(`${rel}:${i + 1} live glass outside the kit`);
     });
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
-import { duration, easing, transition } from './motion';
+import { easing, transition } from './motion';
 
 export type Phase = 'entering' | 'shown' | 'exiting';
 
@@ -9,10 +9,11 @@ export type Phase = 'entering' | 'shown' | 'exiting';
  * Keeps UI mounted through its exit. It mounts `entering`, turns `shown` two frames later (so the first frame paints
  * the start values and the transition runs from them), turns `exiting` at once when `visible` goes false (hidden from
  * focus and screen readers from then on) and unmounts after `exitMs`. Re-showing mid-exit retargets from where it is.
+ * `appear` false: UI visible on the first render is `shown` at once (page chrome is there when the page loads).
  */
-export function usePresence(visible: boolean, exitMs: number): { mounted: boolean; phase: Phase } {
-  const [shown, setShown] = useState(false);
-  const [gone, setGone] = useState(true);
+export function usePresence(visible: boolean, exitMs: number, appear = true): { mounted: boolean; phase: Phase } {
+  const [shown, setShown] = useState(visible && !appear);
+  const [gone, setGone] = useState(!shown);
   useEffect(() => {
     if (visible) {
       let inner = 0;
@@ -42,8 +43,8 @@ export const phaseOpacity = (p: Phase) => (p === 'shown' ? 1 : p === 'entering' 
 
 export type Enter = { translateX?: number | string; translateY?: number | string; scale?: number };
 
-/** Opacity plus a move from `from`; under reduce motion a short crossfade only, never a cut. */
-export function enterStyle(phase: Phase, from: Enter, reduced: boolean, ms: number): ViewStyle {
+/** Opacity plus a move from `from` over `ms`; under reduce motion a crossfade only, never a cut. */
+export function enterStyle(phase: Phase, from: Enter, reduced: boolean, ms: number, os = Platform.OS): ViewStyle {
   const shown = phase === 'shown';
   const props = reduced ? ['opacity'] : ['opacity', 'transform'];
   // Shown = identity values, so CSS interpolates the same transform list both ways.
@@ -51,6 +52,6 @@ export function enterStyle(phase: Phase, from: Enter, reduced: boolean, ms: numb
   return {
     opacity: phaseOpacity(phase),
     ...(move.length ? { transform: move as ViewStyle['transform'] } : null),
-    ...transition(props, reduced ? duration.reduced : ms, shown ? easing.enter : easing.exit),
+    ...transition(props, ms, shown ? easing.enter : easing.exit, os),
   };
 }
