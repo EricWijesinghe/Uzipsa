@@ -118,6 +118,7 @@ export default function AddressForm() {
               onPress={() => {
                 setRoad(str(r.road_address));
                 if (isDistrict(str(r.district_code))) setDistrict(str(r.district_code));
+                setResults(null); // collapse the list so the pick is obvious (shown in bold below)
               }}
             />
           ))}
