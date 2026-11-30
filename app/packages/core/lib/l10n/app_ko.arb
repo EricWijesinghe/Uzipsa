@@ -3165,7 +3165,43 @@
  "cRbCheck_github_store_vars": "GitHub store 환경 변수, 그다음 스토어 빌드",
  "cRbCheck_alimtalk_links": "웹 링크 버튼이 있는 알림톡 템플릿 (다시 승인 받아야 해요)",
  "cRbCheck_dns_keep_old": "예전 A/AAAA 레코드는 닫을 때까지 두고, www.새도메인 추가",
+ "cRbCheck_work_host_dns": "직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기",
  "cRbCheck_version_floor": "새 스토어 앱이 나온 뒤: 사업자 정보에서 최소 앱 버전 올리기",
+ "cRbWorkTitle": "직원용 주소",
+ "cRbWorkNone": "아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.{domain}). DNS에 A 레코드를 먼저 추가하세요.",
+ "@cRbWorkNone": {
+  "placeholders": {
+   "domain": {
+    "type": "String"
+   }
+  }
+ },
+ "cRbWorkCurrent": "직원용 주소: {host}",
+ "@cRbWorkCurrent": {
+  "placeholders": {
+   "host": {
+    "type": "String"
+   }
+  }
+ },
+ "cRbWorkSplitOn": "분리 켜짐: 콘솔은 직원용 주소에서만 열려요",
+ "cRbWorkSplitOff": "분리 꺼짐: 콘솔이 서비스 주소에서도 열려요",
+ "cRbWorkInvalid": "도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.{domain}",
+ "@cRbWorkInvalid": {
+  "placeholders": {
+   "domain": {
+    "type": "String"
+   }
+  }
+ },
+ "cRbWorkSplit": "콘솔을 직원용 주소에서만 열기",
+ "cRbWorkSplitWarn": "켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.",
+ "cRbWorkSplitQueued": "분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.",
+ "cRbWorkUnsplit": "분리 끄기",
+ "cRbWorkClear": "직원용 주소 지우기",
+ "cRbWorkRunning": "서버에서 바꾸는 중이에요",
+ "cRbWorkDone": "바꿨어요",
+ "cRbWorkOpen": "직원용 주소로 열기",
  "cRbServerMoved": "서버 주소가 {base}(으)로 바뀌었어요. 이 앱의 서버 주소도 바꿔 주세요.",
  "@cRbServerMoved": {
   "placeholders": {
@@ -3202,6 +3238,8 @@
  "cRbKindHeartbeat": "하트비트",
  "cRbKindDomainCheck": "DNS 확인",
  "cRbKindDomainSet": "도메인 바꾸기",
+ "cRbKindWorkhostSet": "직원용 주소 정하기",
+ "cRbKindEdgeSplit": "직원용 주소 분리",
  "cRbStateRejected": "거절됨",
  "cRbPayoutSwitch": "토스 지급대행 켜기",
  "cRbPayoutSwitchHint": "켜면 정산금이 토스 지급대행으로 파트너 계좌에 나가요. 바꿀 때 비밀번호를 한 번 더 확인해요.",
