@@ -76,7 +76,9 @@ wait_until() { # wait_until 초 명령... : 명령이 성공할 때까지 기다
 
 api_healthy() { get /health | grep -q '"ok":true'; }
 api_version_is_test() { get /health | grep -q "\"version\":\"$TAG\""; }
-website_served() { [ "$(code /)" = 200 ] && get / | grep -qi '<html'; }
+# Pages are read whole before grep: grep -q quits at the first match, and under pipefail the curl still writing
+# into the closed pipe (exit 23) would fail the check at random.
+website_served() { [ "$(code /)" = 200 ] && grep -qi '<html' <<<"$(get /)"; }
 # Every page's fragments reach the API from Caddy's own address (about 22 per home page view, 300 a minute for one
 # address): a busy minute must not turn the site into the maintenance page.
 pages_survive_a_burst() { for _ in $(seq 40); do [ "$(code /)" = 200 ] || return 1; done; }
@@ -86,7 +88,7 @@ approved_domain_served() { [ "$(get /.well-known/dahae-domain)" = "$DOMAIN" ]; }
 maintenance_page_when_api_down() {
   dc stop api >/dev/null 2>&1 || return 1
   local shown=1
-  case "$(code /)" in 502|503) get / | grep -q '점검 중이에요' && shown=0 ;; esac
+  case "$(code /)" in 502|503) grep -q '점검 중이에요' <<<"$(get /)" && shown=0 ;; esac
   [ "$(code /health)" = 200 ] && shown=1 # a dead API must not look healthy to probes
   dc up -d api >/dev/null 2>&1
   wait_until 180 api_healthy || return 1
@@ -97,7 +99,7 @@ console_served() { # Expo console: its bundle under /admin/_expo/, the shell tem
     && echo "$page" | grep -q 'src="/admin/_expo/static/js/web/entry-' && ! echo "$page" | grep -q 'httpInclude' \
     && [ "$(code "$(echo "$page" | grep -o '/admin/_expo/static/js/web/entry-[^"]*' | head -n1)")" = 200 ]
 }
-console_legacy_served() { [ "$(code /admin-legacy/)" = 200 ] && get /admin-legacy/ | grep -q 'base href="/admin-legacy/"'; }
+console_legacy_served() { [ "$(code /admin-legacy/)" = 200 ] && grep -q 'base href="/admin-legacy/"' <<<"$(get /admin-legacy/)"; }
 csp_of() { curl_d -D - -o /dev/null "https://$DOMAIN$1" | grep -i '^content-security-policy:'; }
 console_csp_strict() { # console: its scripts and calls on this origin only (the staff token is in its localStorage)
   local csp; csp="$(csp_of /admin/)"
