@@ -30,7 +30,9 @@ public final class SetupProbe {
     static final String TOSS_API = "https://api.tosspayments.com";
     /** An order that cannot exist: 404 means the secret key was accepted. */
     static final String SETUP_CHECK_ORDER = "dahae-setup-check";
-    static final String SOLAPI_BALANCE_URL = "https://api.solapi.com/cash/v1/balance";
+    public static final String SOLAPI_BALANCE_URL = "https://api.solapi.com/cash/v1/balance";
+    public static final String SOLAPI_SENDERS_URL = "https://api.solapi.com/senderid/v1/numbers";
+    static final String EGRESS_IP_URL = "https://api.ipify.org";
     static final String FCM_TOKEN_URL = "https://oauth2.googleapis.com/token";
     static final String FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
     static final String FCM_GRANT_TYPE = "urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer";
@@ -82,11 +84,33 @@ public final class SetupProbe {
         return status(HttpRequest.newBuilder(URI.create(TOSS_API + "/v2/balances")).header("authorization", basic(secret)).GET());
     }
 
-    /** Solapi: the account balance, which needs valid keys and sends nothing. */
-    public static OptionalInt solapiCheck(malkkeum.api.core.Config.Solapi cfg) {
+    /** One answer: its status and body. */
+    public record Reply(int status, String body) {}
+
+    /** A GET answered with its body, or empty when it could not be sent or answered. */
+    private static java.util.Optional<Reply> fetch(HttpRequest.Builder b) {
+        try {
+            HttpResponse<String> r = HTTP.send(b.timeout(HTTP_TIMEOUT).GET().build(), HttpResponse.BodyHandlers.ofString());
+            return java.util.Optional.of(new Reply(r.statusCode(), r.body()));
+        } catch (IOException | IllegalArgumentException e) {
+            return java.util.Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** Solapi: one signed read ({@link #SOLAPI_BALANCE_URL}, {@link #SOLAPI_SENDERS_URL}); reads send nothing. */
+    public static java.util.Optional<Reply> solapiGet(malkkeum.api.core.Config.Solapi cfg, String url) {
         String date = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
         String auth = Sms.authHeader(cfg.apiKey(), cfg.apiSecret(), date, Codec.hex(Codec.random(SALT_BYTES)));
-        return status(HttpRequest.newBuilder(URI.create(SOLAPI_BALANCE_URL)).header("authorization", auth).GET());
+        return fetch(HttpRequest.newBuilder(URI.create(url)).header("authorization", auth));
+    }
+
+    /** This server's public (egress) address as outside services see it, or empty. Solapi sends only from allow-listed IPs. */
+    public static java.util.Optional<String> egressIp() {
+        return fetch(HttpRequest.newBuilder(URI.create(EGRESS_IP_URL))).filter(r -> r.status() / 100 == 2).map(r -> r.body().strip())
+                .filter(ip -> ip.matches("[0-9.]{7,15}|[0-9a-fA-F:]{2,39}"));
     }
 
     /** FCM: trade a signed assertion for an access token; true on a 2xx answer with an access token. */

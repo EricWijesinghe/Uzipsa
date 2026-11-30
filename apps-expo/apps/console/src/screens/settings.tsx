@@ -278,7 +278,47 @@ export const SETUP_RESULTS: Record<string, MessageKey> = {
   unreachable: 'cSetupUnreachable',
   provider_error: 'cSetupUnreachable',
   not_configured: 'cSetupNotConnected',
+  ip_not_allowed: 'cSetupSmsIpNotAllowed',
+  sender_not_registered: 'cSetupSmsSenderMissing',
+  sender_pending: 'cSetupSmsSenderPending',
+  sender_unusable: 'cSetupSmsSenderUnusable',
+  sender_check_failed: 'cSetupSmsSenderCheckFailed',
+  low_balance: 'cSetupSmsLowBalance',
 };
+
+/** What the Solapi test found: the server IP for the allow-list, the balance, Solapi's own words, failed texts to resend. */
+function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; busy: boolean }) {
+  const { t, won } = useT();
+  const last = (r.last_send_error ?? null) as Json | null;
+  const dead = Number(r.dead_letters ?? 0);
+  const ipCause = r.code === 'ip_not_allowed' || r.hint === 'ip_not_allowed';
+  const reason = !last
+    ? ''
+    : last.message
+      ? str(last.message)
+      : last.code === 'unreachable'
+        ? t('cSetupUnreachable')
+        : t('cSetupSmsProviderCode', { code: str(last.code) });
+  return (
+    <View style={s.preview}>
+      {r.hint === 'ip_not_allowed' ? <Txt color={light.danger}>{t('cSetupSmsIpHint')}</Txt> : null}
+      {r.egress_ip ? (
+        <Txt selectable>{t('cSetupSmsEgressIp', { ip: str(r.egress_ip) })}</Txt>
+      ) : ipCause ? (
+        <Muted>{t('cSetupSmsEgressIpUnknown')}</Muted>
+      ) : null}
+      {typeof r.balance === 'number' ? <Muted>{t('cSetupSmsBalance', { amount: won(r.balance) })}</Muted> : null}
+      {r.provider_message ? <Muted>{t('cSetupSmsProviderSays', { message: str(r.provider_message) })}</Muted> : null}
+      {last ? <Txt color={light.danger}>{t('cSetupSmsLastFail', { reason })}</Txt> : null}
+      {dead > 0 ? (
+        <>
+          <Muted>{t('cSetupSmsDeadLetters', { count: dead })}</Muted>
+          <SecondaryButton label={t('cSetupSmsRetry')} onPress={onRetry} disabled={busy || r.ok !== true} />
+        </>
+      ) : null}
+    </View>
+  );
+}
 
 function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const { t, error } = useT();
@@ -289,7 +329,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const fields = ((card.fields ?? []) as CardField[]).filter((f) => !HIDDEN_FIELDS.has(f.name));
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
-  const [result, setResult] = useState<{ ok: boolean; code?: string } | null>(null);
+  const [result, setResult] = useState<Json | null>(null);
   const [ask, setAsk] = useState(false);
   const configured = card.configured === true;
   // Keys are the developer's under the developer guard: other admins see the card read-only.
@@ -319,6 +359,11 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const test = async () => {
     const r = await run(() => testIntegration(api, code));
     if (r) setResult(r);
+  };
+  const retry = async () => {
+    const r = await run(() => testIntegration(api, code, { retry_dead_letters: true }));
+    if (r) setResult(r);
+    if (r && typeof r.retried === 'number' && r.retried > 0) toast(t('cSetupSmsRetried', { count: r.retried }));
   };
   const status = !configured
     ? { tone: 'cancelled' as const, label: t('cSetupNotConnected') }
@@ -371,9 +416,12 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
       {devLock ? <Muted>{t('cDevOnly')}</Muted> : card.locked === true ? <Muted>{t('cSetupLocked')}</Muted> : null}
       {result ? (
         <Txt color={result.ok ? light.brand : light.danger} accessibilityLiveRegion="polite">
-          {result.ok ? t('cSetupConnected') : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue')}
+          {result.ok
+            ? t('cSetupConnected')
+            : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue', { status: str(result.sender_status) })}
         </Txt>
       ) : null}
+      {result && code === 'solapi' ? <SmsCheckDetail r={result} onRetry={() => void retry()} busy={busy} /> : null}
       <View style={s.buttons}>
         {devLock ? null : (
           <PrimaryButton compact label={t('cSetupSave')} onPress={() => void save()} busy={busy} disabled={locked} />

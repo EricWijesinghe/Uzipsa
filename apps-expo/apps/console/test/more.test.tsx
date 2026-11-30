@@ -11,7 +11,7 @@ import NotifyScreen from '../src/screens/notify';
 import OpsScreen from '../src/screens/ops';
 import PrivacyScreen from '../src/screens/privacy';
 import RulesScreen from '../src/screens/rules';
-import SettingsScreen from '../src/screens/settings';
+import SettingsScreen, { SETUP_RESULTS } from '../src/screens/settings';
 import StaffScreen from '../src/screens/staff';
 import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
@@ -359,6 +359,100 @@ describe('설정', () => {
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[0]!);
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[1]!);
     await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/setup/tosspayments')).toHaveLength(1));
+  });
+
+  it('Solapi card: names the cause, shows the server IP for the allow-list and resends failed texts once it passes', async () => {
+    const base = routes();
+    const solapi = {
+      code: 'solapi',
+      configured: true,
+      locked: true,
+      fields: [{ name: 'sender', kind: 'text', required: true, set: true, preview: '…5678' }],
+    };
+    const answer = {
+      ok: true,
+      code: 'connected',
+      egress_ip: '203.0.113.7',
+      balance: 12000,
+      dead_letters: 2,
+      retried: 2,
+      last_send_error: { code: 'Forbidden', message: '발송은 API Key 에 직접 지정한 IP 에서만 할 수 있습니다.' },
+    };
+    const { calls } = await mount(<SettingsScreen />, {
+      ...base,
+      'GET /v1/admin/setup': { ...base['GET /v1/admin/setup'], integrations: [solapi] },
+      'POST /v1/admin/setup/solapi/test': answer,
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupSmsEgressIp', { ip: '203.0.113.7' }))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsLastFail', { reason: answer.last_send_error.message }))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsDeadLetters', { count: 2 }))).toBeTruthy();
+    expect(sent(calls, 'POST /v1/admin/setup/solapi/test')[0]?.body).toBeUndefined();
+    await fireEvent.press(screen.getByRole('button', { name: t('cSetupSmsRetry') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/setup/solapi/test')).toHaveLength(2));
+    expect(sent(calls, 'POST /v1/admin/setup/solapi/test')[1]?.body).toEqual({ retry_dead_letters: true });
+    expect(await screen.findByText(t('cSetupSmsRetried', { count: 2 }))).toBeTruthy();
+  });
+
+  const solapiCard = {
+    code: 'solapi',
+    configured: true,
+    locked: true,
+    fields: [{ name: 'sender', kind: 'text', required: true, set: true, preview: '…5678' }],
+  };
+  const mountSolapi = (answer: object) => {
+    const base = routes();
+    return mount(<SettingsScreen />, {
+      ...base,
+      'GET /v1/admin/setup': { ...base['GET /v1/admin/setup'], integrations: [solapiCard] },
+      'POST /v1/admin/setup/solapi/test': answer,
+    });
+  };
+
+  it('Solapi card: an old IP refusal only hints, a missing IP and a bare code read in Korean, and nothing resent toasts nothing', async () => {
+    const { calls } = await mountSolapi({
+      ok: true,
+      code: 'connected',
+      hint: 'ip_not_allowed',
+      egress_ip: null,
+      dead_letters: 1,
+      retried: 0,
+      last_send_error: { code: 'unreachable', message: null },
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupSmsIpHint'))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsEgressIpUnknown'))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsLastFail', { reason: t('cSetupUnreachable') }))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cSetupSmsRetry') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/setup/solapi/test')).toHaveLength(2));
+    expect(screen.queryByText(t('cSetupSmsRetried', { count: 0 }))).toBeNull();
+  });
+
+  it('Solapi card: a blocked sender number names its status and a bare provider code is labelled', async () => {
+    await mountSolapi({
+      ok: false,
+      code: 'sender_unusable',
+      sender_status: 'BLOCKED',
+      egress_ip: '203.0.113.7',
+      last_send_error: { code: 'http_502', message: null },
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupSmsSenderUnusable', { status: 'BLOCKED' }))).toBeTruthy();
+    expect(
+      screen.getByText(t('cSetupSmsLastFail', { reason: t('cSetupSmsProviderCode', { code: 'http_502' }) })),
+    ).toBeTruthy();
+  });
+
+  it('words each Solapi cause in Korean', () => {
+    for (const c of [
+      'ip_not_allowed',
+      'sender_not_registered',
+      'sender_pending',
+      'sender_unusable',
+      'sender_check_failed',
+      'low_balance',
+    ])
+      expect(SETUP_RESULTS[c]).toMatch(/^cSetupSms/);
   });
 
   it('switches payment methods (no saved cards in V1) and words a review phone already in use', async () => {
