@@ -155,11 +155,14 @@ class RetentionDbTest {
     void aDeletedCustomersOpenBookingIsPseudonymisedOnceFinished() throws Exception {
         UUID c = user("01081000012");
         UUID open = booking(c, 1);
+        Sql.on(db, "INSERT INTO message_archive (source, booking_id, phone_masked, body, sent_at, account_snapshot)"
+                + " VALUES ('brain', $1, '010-****-0012', '홍길동님 방문 안내', now(), '{\"bank\": \"x\"}'::jsonb)", open).update();
         db.sql("UPDATE users SET deleted_at = now()").update();
         assertEquals(0, purge().closedBookings(), "an open booking keeps its address for the visit");
         Sql.on(db, "UPDATE bookings SET status = 3 WHERE id = $1", open).update();
-        assertEquals(1, purge().closedBookings(), "the finished booking is pseudonymised by the purge");
+        assertEquals(2, purge().closedBookings(), "the finished booking and its archived message are pseudonymised by the purge");
         assertNull(text("SELECT address->>'road_address' FROM bookings WHERE id = $1", open));
+        assertEquals("|true|true", text("SELECT body || '|' || (phone_masked IS NULL) || '|' || (account_snapshot IS NULL) FROM message_archive WHERE booking_id = $1", open));
         assertEquals("11680", Sql.on(db, "SELECT address->>'district_code' FROM bookings WHERE id = $1", open).query(String.class).single());
         assertEquals(0, purge().closedBookings(), "a second purge changes nothing");
     }

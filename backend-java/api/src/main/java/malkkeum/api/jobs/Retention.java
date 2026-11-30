@@ -121,11 +121,11 @@ public class Retention {
     }
 
     /**
-     * Strips the personal fields of a deleted customer's completed or cancelled bookings. Idempotent: a row is matched
+     * Strips the personal fields of a deleted customer's completed or cancelled bookings and their archived messages. Idempotent: a row is matched
      * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
      */
     public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
-        return Sql.on(db, """
+        long bookings = Sql.on(db, """
                 UPDATE bookings SET
                            address = jsonb_build_object('district_code', district_code, 'size_pyeong', address -> 'size_pyeong', 'kind', address -> 'kind'),
                            answers = CASE WHEN answers IS NULL THEN NULL ELSE '{}'::jsonb END,
@@ -136,6 +136,15 @@ public class Retention {
                            AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                            AND ($3::uuid IS NULL OR user_id = $3)""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        // The same bookings' imported message logs (9031) hold names, addresses and amounts in the text.
+        long archived = Sql.on(db, """
+                UPDATE message_archive SET body = '', phone_masked = NULL, account_snapshot = NULL
+                         WHERE (body <> '' OR phone_masked IS NOT NULL OR account_snapshot IS NOT NULL)
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        return bookings + archived;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */
