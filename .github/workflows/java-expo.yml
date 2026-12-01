@@ -326,7 +326,7 @@ jobs:
   # debug keystore, for testing only (no store submission). The API address is a CI placeholder.
   team-android-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -362,11 +362,21 @@ jobs:
           path: apps-expo/apps/team/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 7
+      # Console desk app (M5.1): its native side (react-native-passkey, minimum SDK) compiles here and not first on EAS.
+      # The JS bundle is checked by console-native-bundles; nothing is signed or uploaded.
+      - name: Generate the console desk app's Android project
+        working-directory: apps-expo/apps/console
+        env: { APP_VARIANT: staff }
+        run: npx expo prebuild -p android --no-install
+      - name: Compile the console desk app
+        working-directory: apps-expo/apps/console/android
+        env: { APP_VARIANT: staff }
+        run: chmod +x gradlew && ./gradlew assembleDebug
 
   # Proves the native iOS code (incl. the legacy-session module) compiles for the simulator; no signing, no upload.
   ios-prebuild:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -406,5 +416,19 @@ jobs:
           ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
           scheme=$(basename "$ws" .xcworkspace)
           # One arm64 slice: the generic destination also compiles x86_64, doubling the pods build on a slow runner.
+          xcodebuild -workspace "$ws" -scheme "$scheme" -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+      # Console desk app (M5.1): the passkey module and the associated-domains entitlement compile for the simulator.
+      - name: Generate the console desk app's iOS project and install pods
+        working-directory: apps-expo/apps/console
+        env: { APP_VARIANT: staff, EXPO_PUBLIC_API_BASE: "https://work.ci-placeholder.invalid" }
+        run: npx expo prebuild -p ios --no-install && (cd ios && pod install)
+      - name: Build the console desk app for the iOS simulator
+        working-directory: apps-expo/apps/console/ios
+        env: { APP_VARIANT: staff, EXPO_PUBLIC_API_BASE: "https://work.ci-placeholder.invalid" }
+        run: |
+          set -euo pipefail
+          ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(basename "$ws" .xcworkspace)
           xcodebuild -workspace "$ws" -scheme "$scheme" -sdk iphonesimulator -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build

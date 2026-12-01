@@ -9,6 +9,7 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import { PrimaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, Screen, useAdmin, useRun } from '../kit';
+import { SMS_LABELS } from './booking-sms';
 
 /** Save refusals with their own copy; the rest (literal_account) come from `err_<code>`. */
 export const SMS_ERRORS: Record<string, MessageKey> = {
@@ -17,17 +18,6 @@ export const SMS_ERRORS: Record<string, MessageKey> = {
   text_empty: 'ntErrEmpty',
   text_too_long: 'smsErrLong',
   invalid_text: 'smsErrChars',
-};
-
-export const SMS_LABELS: Record<string, MessageKey> = {
-  deposit_guide: 'smsKindDepositGuide',
-  intake_request: 'smsKindIntakeRequest',
-  visit_guide: 'smsKindVisitGuide',
-  clean_info: 'smsKindCleanInfo',
-  inspection_request: 'smsKindInspectionRequest',
-  balance_request: 'smsKindBalanceRequest',
-  complete: 'smsKindComplete',
-  addon_promo: 'smsKindAddonPromo',
 };
 
 /** The text with each known `{값}` replaced by its sample; unknown names stay as typed, so a typo shows. */

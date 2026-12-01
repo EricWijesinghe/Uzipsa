@@ -25,6 +25,25 @@ import { useStepUp } from './stepup';
 export const WIDE = 900;
 export const useWide = () => useWindowDimensions().width >= WIDE;
 
+/** "2026.11.26 14:05" / "Nov 26, 2026, 2:05 PM" in Seoul time; the raw text when it does not parse. */
+export function auditStamp(iso: string, lang: 'ko' | 'en' = 'ko'): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const seoul = ms + 9 * 3_600_000;
+  if (lang === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }).format(seoul);
+  }
+  const k = new Date(seoul).toISOString();
+  return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`;
+}
+
 /** Every console query lives under `['admin', …]`: one realtime event refetches them all, as the Flutter console did. */
 export const adminKey = (...parts: unknown[]) => [...queryKeys.admin, ...parts];
 

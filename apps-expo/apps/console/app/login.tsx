@@ -22,6 +22,7 @@ import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } 
 import { BrandMark } from '../src/brand';
 import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING, isAdmin } from '../src/nav';
+import { ADMIN_BUILD } from '../src/sections/admin/build';
 
 /**
  * Staff sign-in (k01): email and password, then a second factor when the account has one (authenticator code,
@@ -165,10 +166,12 @@ function SecondStep({
   const { t, error } = useT();
   const api = useApi();
   const passkey = challenge.methods.includes('passkey') && passkeysSupported();
-  const [recovery, setRecovery] = useState(!challenge.methods.includes('totp') && !passkey);
+  // The desk app has no 내 계정 to replace a lost factor in, so a single-use recovery code would be spent for nothing.
+  const onlyRecovery = !challenge.methods.includes('totp') && !passkey;
+  const [recovery, setRecovery] = useState(ADMIN_BUILD && onlyRecovery);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(ADMIN_BUILD || !onlyRecovery ? null : t('err_web_only'));
   const attempt = async (action: () => Promise<void>) => {
     setBusy(true);
     setFailure(null);
@@ -228,8 +231,9 @@ function SecondStep({
           <TextButton
             label={t(recovery ? 'mfUseCode' : 'mfUseRecovery')}
             onPress={() => {
-              setRecovery(!recovery);
               setValue('');
+              if (!ADMIN_BUILD) return setFailure(t('err_web_only'));
+              setRecovery(!recovery);
               setFailure(null);
             }}
           />

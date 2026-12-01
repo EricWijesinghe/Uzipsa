@@ -10,7 +10,7 @@ import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { EmptyState, FilterChips, Txt, light, space, MIN_TOUCH } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
-import { Card, Loaded, MoreButton, Muted, Screen, str, useAdminPages } from '../kit';
+import { Card, Loaded, MoreButton, Muted, Screen, auditStamp, str, useAdminPages } from '../kit';
 
 export type AuditPeriod = 'today' | 'week' | 'month' | 'all';
 const BACK: Record<AuditPeriod, number> = { today: 0, week: 6, month: 29, all: -1 };
@@ -21,25 +21,6 @@ export function periodQuery(p: AuditPeriod, now: Date = new Date()): { from?: st
   if (back < 0) return {};
   const today = seoulDate(now);
   return { from: addDays(today, -back), to: today };
-}
-
-/** "2026.11.26 14:05" / "Nov 26, 2026, 2:05 PM" in Seoul time; the raw text when it does not parse. */
-export function auditStamp(iso: string, lang: 'ko' | 'en' = 'ko'): string {
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return iso;
-  const seoul = ms + 9 * 3_600_000;
-  if (lang === 'en') {
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'UTC',
-    }).format(seoul);
-  }
-  const k = new Date(seoul).toISOString();
-  return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`;
 }
 
 const ACTIONS: Record<string, MessageKey> = {
