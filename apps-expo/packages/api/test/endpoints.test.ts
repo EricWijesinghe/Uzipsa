@@ -371,6 +371,29 @@ const consoleRows: Row[] = [
     '/v1/admin/payout-accounts/p1/approve',
     { changed_at: '2026-12-01T00:00:00Z' },
   ],
+  [
+    'officeTeamStats',
+    (a) => v1.officeTeamStats(a, '2026-12-01', '2026-12-31'),
+    'GET',
+    '/v1/admin/team-stats?from=2026-12-01&to=2026-12-31',
+  ],
+  ['crewThreads', (a) => v1.crewThreads(a), 'GET', '/v1/admin/crew-threads'],
+  ['crewNotices', (a) => v1.crewNotices(a), 'GET', '/v1/admin/crew-notices'],
+  [
+    'createCrewNotice',
+    (a) => v1.createCrewNotice(a, { audience: 'leaders', title: 't', body: 'b', pinned: true }),
+    'POST',
+    '/v1/admin/crew-notices',
+    { audience: 'leaders', title: 't', body: 'b', pinned: true },
+  ],
+  [
+    'updateCrewNotice',
+    (a) => v1.updateCrewNotice(a, 7, { audience: 'all', title: 't', body: 'b', pinned: false, active: false }),
+    'PUT',
+    '/v1/admin/crew-notices/7',
+    { audience: 'all', title: 't', body: 'b', pinned: false, active: false },
+  ],
+  ['deleteCrewNotice', (a) => v1.deleteCrewNotice(a, 7), 'DELETE', '/v1/admin/crew-notices/7'],
 ];
 
 const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);
