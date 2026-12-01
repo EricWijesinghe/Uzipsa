@@ -112,7 +112,7 @@ describe('team stats, chat and notices (M3.5)', () => {
     await sendTeamChat(api, '도착했어요');
     await readTeamChat(api);
     await teamNotices(api);
-    expect(calls.map((c) => `${c.method} ${c.path}${c.query ? `?${c.query}` : ''}`)).toEqual([
+    expect(calls.map((c) => `${c.method} ${c.path}${c.query}`)).toEqual([
       'GET /v1/team/stats?from=2026-12-01&to=2026-12-07',
       'GET /v1/team/worker/stats?from=2026-12-01&to=2026-12-31',
       'GET /v1/team/chat',
