@@ -282,6 +282,7 @@ function AppLinksCard({ initial }: { initial: Json }) {
       <View style={s.row}>
         <SecondaryButton label={t('cAppLinkCheck')} onPress={() => void check()} />
         <PrimaryButton
+          compact
           label={t('save')}
           onPress={() => void run(() => putAppLinks(api, appLinksBody(form)), { done: 'cSaved' })}
           disabled={busy}

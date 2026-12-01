@@ -265,15 +265,15 @@ describe('설정 마법사', () => {
       build_url: 'https://builds.example/1',
     });
 
+    // The fake server takes the same token again (the real one burns it and asks once more): no second prompt here.
     await fireEvent(screen.getByLabelText(t('cRbPayoutSwitch')), 'valueChange', true);
-    await stepUp();
-    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/payout/switch')).toHaveLength(2));
-    expect(sent(calls, 'PUT /v1/admin/setup/payout/switch')[1]?.body).toEqual({ on: true });
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/payout/switch')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/setup/payout/switch')[0]?.body).toEqual({ on: true });
+    expect(sent(calls, 'PUT /v1/admin/setup/payout/switch')[0]?.headers.get('X-Step-Up')).toBe('su1');
 
     await fireEvent.press(screen.getByRole('checkbox', { name: t('cRbCheck_pg_site_url') }));
-    await stepUp();
-    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/domains/checklist/pg_site_url')).toHaveLength(2));
-    expect(sent(calls, 'PUT /v1/admin/domains/checklist/pg_site_url')[1]?.body).toEqual({ done: true });
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/domains/checklist/pg_site_url')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/domains/checklist/pg_site_url')[0]?.body).toEqual({ done: true });
   });
 
   it('sets a heartbeat through a server job and refuses a URL the agent would drop', async () => {
