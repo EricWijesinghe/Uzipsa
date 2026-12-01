@@ -8,6 +8,7 @@ import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Edge;
 import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
@@ -56,8 +57,16 @@ public class FeatureRoutes {
         // The developer keeps an authenticator app before the rule goes on: it answers on every host, a passkey only on its own
         // (plan 7.5: passkey + TOTP recovery).
         if (name.equals(Features.STAFF_MFA) && t.on() && !StaffMfa.factors(db, a.id()).totp()) throw ApiError.conflict("mfa_not_enrolled");
+        // Closing the former console is the developer host's self-test: only a request that came through it may do so.
+        if (name.equals(Features.LEGACY_ADMIN_OFF) && t.on() && !Edge.throughDevHost(req.getHeader(Edge.HEADER))) throw ApiError.conflict("dev_host_required");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));
+    }
+
+    /** Caddy's forward_auth for /admin-legacy/* (deploy/Caddyfile): 204 serves the former console, 404 once it is switched off. */
+    @GetMapping("/internal/legacy-admin")
+    public ResponseEntity<Void> legacyAdmin() {
+        return ResponseEntity.status(Features.on(db, Features.LEGACY_ADMIN_OFF) ? 404 : 204).build();
     }
 }

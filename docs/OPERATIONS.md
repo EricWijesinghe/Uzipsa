@@ -123,6 +123,7 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/
 | `dahae domain <새 도메인> [--yes]` | 서비스 주소 바꾸기: 먼저 새 주소로 `/health` 확인 (인증서 발급, 5분까지) → `.env` 백업 → `DOMAIN` 변경 → api·web 다시 시작 → 한 번 더 확인 | 먼저 확인할 때 실패하면 아무것도 바꾸지 않아요. 바꾼 뒤 실패하면 `.env` 를 되돌리고 종료 코드 3. 예전 주소는 계속 응답해요 |
 | `dahae workhost <직원용 주소>\|off` | 콘솔·직원 전용 주소(`WORK_HOST`) 정하기: DNS 확인 → api·web 다시 시작 → https 확인 | 주소 분리가 켜져 있으면 바꾸지 않아요. 서비스 주소나 `www.`서비스 주소는 거절해요 (Caddy 가 같은 이름의 사이트 둘을 거부해요). 공개 주소가 응답하지 않으면 되돌려요 |
 | `dahae edge console\|off [--yes]` | 주소 분리(`EDGE_SPLIT`): 콘솔·직원 경로를 직원용 주소에서만 열기 (`all` 은 파트너·팀 앱이 직원용 주소를 따라갈 때까지 거절해요) | 직원용 주소가 이 서버를 가리키고 올바른 인증서로 응답할 때만 켜요. 켠 뒤 응답하지 않으면 다시 꺼요. 확인 문구 = 단계 이름 |
+| `dahae devhost <개발자 주소> [CIDR…]\|off` | 개발자 주소(`DEV_HOST`, 예: `dev.도메인`): 개발자 콘솔 `https://주소/dev/` 을 이 주소에서만 열어요. `DEV_ALLOW` 대역(기본: Tailscale 테일넷 `100.64.0.0/10`, `fd7a:115c:a1e0::/48`) 밖에서는 모든 경로가 404 | 서비스·`www.`·직원용 주소와 겹치면 거절, CIDR 형식이 아니면 거절. 응답하지 않으면 두 값을 되돌려요 |
 | `dahae owner-reset` | 사장님 재설정 코드 만들기 | 확인 문구 `초기화` |
 | `dahae applinks --android-sha256 …  --apple-team-id …` | 네이버 로그인 앱 링크 설정 | 개발자가 값을 알려 줘요 |
 | `dahae demo load [--force]` / `dahae demo clear` | 체험용 데이터 넣기 / 지우기 (실제 고객 데이터는 지우지 않아요) | `demo clear` 는 확인 문구 `yes` |
@@ -219,6 +220,14 @@ base64 로 `out/<토큰>` 에 남기고, 그 결과는 **요청한 사장님만,
 - `.env` 를 손으로 고쳐 `EDGE_SPLIT` 만 남거나 모르는 값이면, 또는 `WORK_HOST` 가 서비스 주소와 겹치면 `dahae update`·설치 프로그램이 분리를 꺼요 (콘솔이 잠기거나 Caddy 가 뜨지 못하는 일을 막아요).
 - 새로 고친 토큰(refresh)은 사이트를 따로 기록하지 않아요: 웹 콘솔은 주소마다 저장소가 달라 새 주소에서 다시 로그인하고, 분리 경계는 Caddy 와 API 의 경로 차단이에요.
 - 잠겼을 때: 서버에서 `sudo dahae edge off` 하면 바로 예전처럼 돌아가요.
+
+### 개발자 주소와 이전 콘솔 끄기 · Developer host and closing the former console (M5.3)
+개발자 콘솔(서버 업데이트, 설정 카드, 기능 스위치 같은 개발자 화면)은 개발자 주소(`DEV_HOST`)의 `/dev/` 에서만 열려요. 관리자 콘솔(`/admin/`)에는 개발자 화면이 없어요.
+1. DNS 에 `dev.도메인` A 레코드를 이 서버의 공인 IP 로 추가해요 (인증서 발급용). 테일넷에서 열려면 개발자 PC 의 hosts 에 `<서버의 테일넷 IP> dev.도메인` 을 넣거나, 테일넷 없이 쓰려면 사무실 고정 IP 를 CIDR 로 줘요.
+2. `sudo dahae devhost dev.도메인` (또는 `sudo dahae devhost dev.도메인 203.0.113.7/32`).
+3. 개발자 주소에서 개발자 계정으로 로그인해 화면이 모두 열리는지 확인해요 (자체 시험).
+4. 그 화면에서 `이전 콘솔 끄기`(`feature.legacy_admin_off`)를 켜요. 서버는 개발자 주소를 거친 요청에서만 켜기를 받아요 (`409 dev_host_required`); 그때부터 `/admin-legacy/` 는 모든 주소에서 404 예요. 기본은 꺼짐이라 자동 업데이트로 잠기는 일은 없어요.
+- 개발자 주소가 안 열려 이전 콘솔이 필요하면: 끄기는 어느 주소에서든 돼요 (`PUT /v1/admin/features/legacy_admin_off {"on":false}`, 개발자 토큰과 비밀번호 확인). 개발자 주소를 고치려면 `sudo dahae devhost …`, 지우려면 `sudo dahae devhost off`.
 
 ### 도메인 바꾸기 · Domain move
 콘솔 설정 > 도메인에서 해요 (DNS 확인 → 사장님 비밀번호 재인증). 터미널에서는 `sudo dahae domain 새도메인`.

@@ -299,6 +299,29 @@ class DeveloperGuardAppTest {
     }
 
     @Test
+    void theFormerConsoleClosesOnlyFromTheDeveloperHostAndReopensFromAny() throws Exception {
+        String path = "/v1/admin/features/" + Features.LEGACY_ADMIN_OFF;
+        Features.set(app.db, Features.LEGACY_ADMIN_OFF, false);
+        try {
+            assertEquals(204, app.call("GET", "/internal/legacy-admin", null, null).status(), "served while the switch is off");
+            Res elsewhere = app.call("PUT", path, owner.token(), Json.obj("on", true), "x-step-up", owner.stepup(), "x-edge-site", "work");
+            assertEquals("dev_host_required", elsewhere.code(), "the developer host is the self-test: " + elsewhere);
+            assertFalse(Features.on(app.db, Features.LEGACY_ADMIN_OFF));
+            assertEquals(403, app.call("PUT", path, admin.token(), Json.obj("on", true), "x-step-up", admin.stepup(), "x-edge-site", "dev").status(),
+                    "an admin never closes it, not even on the developer host");
+            Res dev = app.call("PUT", path, owner.token(), Json.obj("on", true), "x-step-up", owner.stepup(), "x-edge-site", "dev");
+            assertEquals(200, dev.status(), dev.toString());
+            assertEquals(true, dev.at("features", Features.LEGACY_ADMIN_OFF));
+            assertEquals(404, app.call("GET", "/internal/legacy-admin", null, null).status(), "closed on every host");
+            Res reopen = app.call("PUT", path, owner.token(), Json.obj("on", false), "x-step-up", owner.stepup());
+            assertEquals(200, reopen.status(), "reopening needs no developer host: " + reopen);
+            assertEquals(204, app.call("GET", "/internal/legacy-admin", null, null).status());
+        } finally {
+            Features.set(app.db, Features.LEGACY_ADMIN_OFF, false);
+        }
+    }
+
+    @Test
     void adminAccountsStayWithTheDeveloper() throws Exception {
         Staff other = app.staff("admin");
         String path = "/v1/admin/staff/" + other.id() + "/active";
