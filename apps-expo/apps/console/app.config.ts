@@ -5,7 +5,7 @@ import { variantOf, type Variant } from './variants';
 type Env = Record<string, string | undefined>;
 
 /** Store ids per native variant. The server names the same ids in its passkey files (AppLinks.CONSOLE_*_IDS). */
-export const APP_IDS: Record<Exclude<Variant, 'web'>, string> = {
+export const APP_IDS: Record<Exclude<Variant, 'web' | 'developer'>, string> = {
   staff: 'kr.co.uzipsa.console',
   admin: 'kr.co.uzipsa.admin',
 };
@@ -28,6 +28,14 @@ const WEB: ExpoConfig = {
     baseUrl: '/admin',
     typedRoutes: false,
   },
+};
+
+/** The developer console: the same web build under /dev/, served only on the developer host (deploy/Caddyfile). */
+const DEVELOPER: ExpoConfig = {
+  ...WEB,
+  name: '우집사 개발자 콘솔',
+  slug: 'uzipsa-dev-console',
+  experiments: { ...WEB.experiments, baseUrl: '/dev' },
 };
 
 /**
@@ -53,6 +61,7 @@ const NAMES = {
 export function buildConfig(env: Env): ExpoConfig {
   const variant = variantOf(env);
   if (variant === 'web') return WEB;
+  if (variant === 'developer') return DEVELOPER;
   const id = APP_IDS[variant];
   const host = workHost(env);
   const name = NAMES[variant];

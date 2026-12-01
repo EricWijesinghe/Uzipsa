@@ -1,6 +1,6 @@
 // After `expo export` of a console variant: the bundle holds exactly the sections the variant may ship (plan §7.8).
-// web: admin and developer code (both markers, which proves the markers survive minifying); admin: no developer code;
-// staff: neither. Usage: node scripts/check-console-bundles.mjs <variant> <export dir>...
+// developer: admin and developer code (both markers, which proves the markers survive minifying); web and admin: no
+// developer code; staff: neither. Usage: node scripts/check-console-bundles.mjs <variant> <export dir>...
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const ADMIN = '__ADMIN_ONLY__';
 const DEV = '__DEV_ONLY__';
 const WANT = {
-  web: { [ADMIN]: true, [DEV]: true },
+  developer: { [ADMIN]: true, [DEV]: true },
+  web: { [ADMIN]: true, [DEV]: false },
   admin: { [ADMIN]: true, [DEV]: false },
   staff: { [ADMIN]: false, [DEV]: false },
 };

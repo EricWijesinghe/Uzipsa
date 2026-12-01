@@ -49,9 +49,14 @@ FROM --platform=$BUILDPLATFORM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef6
 ENV CI=1 EXPO_NO_TELEMETRY=1
 WORKDIR /src/apps-expo
 COPY apps-expo/ .
+# The developer console (variant developer, base /dev) is served only on the developer host (Caddyfile, M5.3); the
+# bundle checks keep the developer sections out of /admin/.
 RUN npm ci --no-audit --no-fund \
  && npm run build:console \
- && node scripts/check-web-base.mjs console
+ && npm run build:console:dev \
+ && node scripts/check-web-base.mjs console console-dev \
+ && node scripts/check-console-bundles.mjs web apps/console/dist \
+ && node scripts/check-console-bundles.mjs developer apps/console/dist-dev
 
 FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:345264d8c6b50f44f4a4d507d4e6b6bcae40eef2f210d70f76e717fd8cc31baf AS caddy
 # The stock 2.11.9 binary ships golang.org/x/net and klauspost/compress with fixed HIGH advisories
@@ -84,6 +89,7 @@ LABEL org.opencontainers.image.source=https://github.com/EricWijesinghe/Uzipsa o
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY website/ /srv/website/
 COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/
+COPY --from=expo /src/apps-expo/apps/console/dist-dev/ /srv/console-dev/
 COPY --from=flutter /src/app/apps/console/build/web/ /srv/console-legacy/
 COPY --from=flutter /src/app/apps/customer/build/web/ /srv/app/
 COPY --from=flutter /webfonts/ /srv/webfonts/

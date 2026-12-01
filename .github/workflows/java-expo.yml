@@ -234,11 +234,13 @@ jobs:
       # The public intake page (website/intake.html) loads no staff code and calls only the public intake routes.
       - run: node --test ../website/tests/intake.test.mjs
       - run: npm run check:banned
-      # check:web reads the exported web bundles, so both builds run first.
-      - run: npm run build:customer && npm run build:console
+      # check:web reads the exported web bundles, so every build runs first.
+      - run: npm run build:customer && npm run build:console && npm run build:console:dev
       - run: npm run check:web
-      # The served console carries the admin and developer sections (and so proves both markers survive the build).
+      # The admin console at /admin/ carries no developer section (M5.3); the developer console at /dev/ carries both
+      # (and so proves both markers survive the build).
       - run: node scripts/check-console-bundles.mjs web apps/console/dist
+      - run: node scripts/check-console-bundles.mjs developer apps/console/dist-dev
 
   # Console store apps (M5.1, plan §5 and §7.8): the staff (iOS, Android) and admin (Android) variants bundle with the
   # left-out sections and browser-only modules resolved to their stand-ins, and the check fails a bundle that still

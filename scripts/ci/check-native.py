@@ -643,6 +643,9 @@ def check_console_web(caddy):
           "deploy/web.Dockerfile: the Expo stage needs a Node image pinned by digest")
     check("npm ci " in docker and "npm run build:console" in docker and "check-web-base.mjs console" in docker,
           "deploy/web.Dockerfile: the Expo console is built with npm ci, build:console and the /admin base check")
+    check("npm run build:console:dev" in docker and "check-console-bundles.mjs web apps/console/dist" in docker
+          and "COPY --from=expo /src/apps-expo/apps/console/dist-dev/ /srv/console-dev/" in docker,
+          "deploy/web.Dockerfile: the developer console is built (build:console:dev) into /srv/console-dev and /admin carries no developer code")
     check("COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/" in docker
           and "COPY --from=flutter /src/app/apps/console/build/web/ /srv/console-legacy/" in docker
           and "--base-href /admin-legacy/" in docker,

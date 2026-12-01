@@ -1,12 +1,13 @@
-// The console's build variants (plan §5): one codebase, three builds. `web` (default) is the served console with
-// every section; `staff` (iOS, Android) and `admin` (Android, Managed Google Play) are the store apps. Read by
-// app.config.ts and metro.config.js, so the app config and the bundle always agree. CommonJS: Metro loads it as is.
+// The console's build variants (plan §5): one codebase, four builds. `web` (default) is the served admin console at
+// /admin/ without the developer sections; `developer` is the served developer console at /dev/ with every section (the
+// developer host only, M5.3); `staff` (iOS, Android) and `admin` (Android, Managed Google Play) are the store apps.
+// Read by app.config.ts and metro.config.js, so the app config and the bundle always agree. CommonJS: Metro loads it.
 const path = require('node:path');
 
-const VARIANTS = ['web', 'staff', 'admin'];
+const VARIANTS = ['web', 'developer', 'staff', 'admin'];
 
 /** Folders under src/sections that a variant leaves out: each resolves to the same path under src/stubs. */
-const STUBBED = { web: [], staff: ['admin', 'dev'], admin: ['dev'] };
+const STUBBED = { web: ['dev'], developer: [], staff: ['admin', 'dev'], admin: ['dev'] };
 
 /** Browser-only modules (DOM file picker, download link) with a native stand-in under src/stubs/web. */
 const WEB_ONLY = ['files'];
