@@ -56,7 +56,10 @@ class PopularServices extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        KeepAllText(t.service(s.code), style: context.text.titleSmall),
+                        KeepAllText(
+                          t.service(s.code),
+                          style: context.text.titleSmall,
+                        ),
                         KeepAllText(
                           context.priceLine(s),
                           style: context.text.bodySmall?.copyWith(
