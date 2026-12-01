@@ -320,7 +320,10 @@ class CallDeskAppTest {
         assertEquals("keyphone-pass-1", Crypto.decrypt(app.cfg.dataKey(), Crypto.Aad.DESK_PHONE_PASSWORD, stored).orElseThrow());
         Res list = app.call("GET", "/v1/admin/call-desk/phones", admin.token(), null);
         assertFalse(list.toString().contains("keyphone-pass-1") || list.toString().contains("callback_token"), list.toString());
-        assertEquals(403, app.call("GET", "/v1/admin/call-desk/phones", consultant.token(), null).status());
+        // M4.2: a staff member sees the keyphone of their own desk (this one), never its password
+        Res own = app.call("GET", "/v1/admin/call-desk/phones", consultant.token(), null);
+        assertEquals(1, ((List<?>) own.at("items")).size(), own.toString());
+        assertFalse(own.toString().contains("keyphone-pass-1"));
     }
 
     @Test

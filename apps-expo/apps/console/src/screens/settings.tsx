@@ -253,6 +253,10 @@ const CARD_TITLES: Record<string, MessageKey> = {
   push: 'cIntPush',
   juso: 'cIntJuso',
   backup: 'cIntBackup',
+  // M4.2: the call desk cards, shown on the 키폰·050 screen.
+  delphicom: 'cdCardDelphicom',
+  centrex: 'cdCardCentrex',
+  cleanus_bridge: 'cdCardCleanus',
 };
 
 interface CardField {
@@ -332,7 +336,7 @@ function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; bu
   );
 }
 
-function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
+export function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const { t, error } = useT();
   const api = useApi();
   const toast = useToast();
