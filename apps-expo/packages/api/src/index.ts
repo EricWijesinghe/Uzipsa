@@ -1,6 +1,7 @@
 export * from './auth';
 export * from './client';
 export * from './console';
+export * from './crew';
 export * from './customer';
 export * from './errors';
 export * from './http';
