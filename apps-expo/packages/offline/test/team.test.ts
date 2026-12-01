@@ -108,6 +108,7 @@ describe('syncJobs', () => {
 describe('TeamOffline', () => {
   it('queues offline, shows what waits, and sends in order once back, then syncs', async () => {
     let online = false;
+    let officeFirst = false;
     const sent: string[] = [];
     let syncs = 0;
     const { api } = fakeApi(() => undefined);
@@ -117,6 +118,7 @@ describe('TeamOffline', () => {
       files: noFiles,
       send: async (op) => {
         if (!online) return { status: 0 };
+        if (officeFirst) return { status: 409 };
         sent.push(op.opId);
         return { status: 200 };
       },
@@ -132,14 +134,20 @@ describe('TeamOffline', () => {
     await team.act(stepOp('j1', 'arrive', AT, () => 'o1'));
     await team.act(stepOp('j1', 'start', AT, () => 'o2'));
     const offline = await team.run();
-    expect(offline).toEqual({ queued: 2, photos: 0, blocked: false, online: false });
+    expect(offline).toEqual({ queued: 2, photos: 0, blocked: false, online: false, conflicts: 0 });
     expect(states.length).toBeGreaterThan(0);
 
     online = true;
     await team.outbox.unblock(); // the app's "retry now" also resets the backoff
-    expect(await team.run()).toEqual({ queued: 0, photos: 0, blocked: false, online: true });
+    expect(await team.run()).toEqual({ queued: 0, photos: 0, blocked: false, online: true, conflicts: 0 });
     expect(sent).toEqual(['o1', 'o2']);
     expect(syncs).toBeGreaterThan(1);
+
+    // The office moved the job first: the server refuses (409), the op leaves the queue and the run reports it once.
+    officeFirst = true;
+    await team.outbox.enqueue(memoOp('j1', 'late memo', 0, () => 'o4'));
+    expect((await team.run()).conflicts).toBe(1);
+    expect((await team.run()).conflicts).toBe(0);
 
     await team.act(stepOp('j2', 'arrive', AT, () => 'o3'));
     online = false;

@@ -39,6 +39,8 @@ export interface OutboxOptions {
   random?: () => number;
   /** Fills in what the op needs at send time (uploaded photo URLs); null means not ready yet. */
   resolve?: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
+  /** An op the server refused with 409: the office changed the job first, so the leader's change was not applied. */
+  onConflict?: (op: OutboxOp) => void;
 }
 
 interface Row {
@@ -169,6 +171,7 @@ export class Outbox {
       }
       // ack, conflict (the server's state wins) or gone: the op is done either way; the next sync shows the result.
       await this.sql.run('DELETE FROM outbox WHERE seq = ?', row.seq);
+      if (outcome === 'conflict') this.opts.onConflict?.(op);
     }
   }
 }

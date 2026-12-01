@@ -1,19 +1,24 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { teamEntryCode, teamJob, useApi } from '@uzipsa/api';
+import { teamEntryCode, teamJob, useApi, type TeamJob } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { ErrorRetry, light, SecondaryButton, space, StatusPill } from '@uzipsa/ui';
+import { memoOp, stepOp, type OutboxOp } from '@uzipsa/offline';
+import { ErrorRetry, Field, light, SecondaryButton, space, StatusPill } from '@uzipsa/ui';
 import { GlassButton, GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { addressLine, dialUrl, notesLines, statusKey, statusTone } from '../../src/jobs';
 import { BigButton, Busy, Card, FadeIn, T, TeamScreen } from '../../src/kit';
+import { OfflineBanner, orStored, useOffline } from '../../src/offline';
+import { nextStep, progressKey, shownProgress } from '../../src/progress';
 
 type Code = { open: boolean; value: string | null; problem: string | null };
+/** The server's memo limit (PartnerJobsRoutes.MAX_MEMO_CHARS). */
+const MEMO_MAX = 1000;
 const CLOSED: Code = { open: false, value: null, problem: null };
 
 /**
@@ -25,7 +30,34 @@ export default function JobDetail() {
   const router = useRouter();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { t, service, duration, error } = useT();
-  const q = useQuery({ queryKey: teamKeys.job(id), queryFn: () => teamJob(api, id) });
+  const { team } = useOffline();
+  const queryClient = useQueryClient();
+  const q = useQuery({
+    queryKey: teamKeys.job(id),
+    queryFn: () =>
+      orStored(
+        () => teamJob(api, id),
+        async () => ((await team?.jobs.get(id)) as TeamJob | null) ?? null,
+      ),
+  });
+  const queued = useQuery({
+    queryKey: [...teamKeys.job(id), 'queued'],
+    queryFn: (): Promise<OutboxOp[]> => team?.outbox.ops(id) ?? Promise.resolve([]),
+    enabled: team !== null,
+  });
+  // A draft belongs to the version it was typed on: an office edit (new version) shows the office's memo again.
+  const [draft, setDraft] = useState<{ version: number; text: string } | null>(null);
+  /** Queues the action (sent at once when there is signal) and shows it as pending until the server acks it. */
+  const [queueing, setQueueing] = useState(false);
+  const act = async (op: OutboxOp) => {
+    setQueueing(true); // one tap, one op: a second tap before the queue shows it would be a stale repeat
+    try {
+      await team?.act(op);
+      await queryClient.invalidateQueries({ queryKey: teamKeys.job(id) });
+    } finally {
+      setQueueing(false);
+    }
+  };
   const [code, setCode] = useState<Code>(CLOSED);
   const [busy, setBusy] = useState(false);
 
@@ -50,6 +82,11 @@ export default function JobDetail() {
   const address = job ? addressLine(job) : null;
   const notes = job ? notesLines(job) : [];
   const dial = (scheme: 'tel' | 'sms') => () => void Linking.openURL(dialUrl(scheme, job?.customer_phone ?? ''));
+  const ops = queued.data ?? [];
+  const shown = job ? shownProgress(job, ops) : { step: null, pending: false };
+  const step = job && team ? nextStep(job, ops) : null;
+  const saved = job?.team_memo ?? '';
+  const memoText = draft && draft.version === (job?.version ?? 0) ? draft.text : saved;
   return (
     <TeamScreen title={job?.number ?? ''} left={back} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       {q.isPending ? (
@@ -58,6 +95,7 @@ export default function JobDetail() {
         <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
       ) : (
         <FadeIn style={s.stack}>
+          <OfflineBanner />
           <Card>
             <View style={s.row}>
               <T variant="title">{service(job.service_code)}</T>
@@ -100,6 +138,41 @@ export default function JobDetail() {
               {notes.map((line, i) => (
                 <T key={i}>{line}</T>
               ))}
+            </Card>
+          ) : null}
+          {shown.step ? (
+            <Card>
+              <T variant="label" color={light.inkMuted}>
+                {t('tmProgress')}
+              </T>
+              <T variant="titleSmall">{t(progressKey(shown.step))}</T>
+              {shown.pending ? <T color={light.inkMuted}>{t('tmPending')}</T> : null}
+            </Card>
+          ) : null}
+          {step ? (
+            <BigButton
+              label={t(step === 'arrive' ? 'tmArrive' : 'tmStart')}
+              onPress={() => void act(stepOp(job.id, step))}
+              busy={queueing}
+            />
+          ) : null}
+          {team ? (
+            <Card>
+              <T variant="label" color={light.inkMuted}>
+                {t('tmMemo')}
+              </T>
+              <Field
+                accessibilityLabel={t('tmMemo')}
+                value={memoText}
+                onChangeText={(text) => setDraft({ version: job.version ?? 0, text })}
+                multiline
+                maxLength={MEMO_MAX}
+              />
+              <SecondaryButton
+                label={t('tmMemoSave')}
+                disabled={memoText === saved || queueing}
+                onPress={() => void act(memoOp(job.id, memoText, job.version ?? 0))}
+              />
             </Card>
           ) : null}
           {job.customer_open && job.entry_code_set ? (

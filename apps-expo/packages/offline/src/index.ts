@@ -31,6 +31,8 @@ export interface OfflineState {
   photos: number;
   blocked: boolean;
   online: boolean;
+  /** Actions the server refused since the last run because the office changed the job first (409). */
+  conflicts: number;
 }
 
 export class TeamOffline {
@@ -39,6 +41,7 @@ export class TeamOffline {
   readonly outbox: Outbox;
   private running: Promise<OfflineState> | null = null;
   private again = false;
+  private conflicts = 0;
   private readonly listeners = new Set<(s: OfflineState) => void>();
   private readonly sync: () => Promise<void>;
   private readonly now: () => Date;
@@ -51,6 +54,9 @@ export class TeamOffline {
     // Each pass syncs after the flush, so acked ops and 409s (the server won) come back as fresh job views.
     this.outbox = new Outbox(deps.sql, deps.send ?? apiSender(deps.api), {
       resolve: (body) => this.photos.resolve(body),
+      onConflict: () => {
+        this.conflicts += 1;
+      },
     });
     this.sync = deps.sync ?? (() => syncJobs(deps.api, this.jobs, this.now()));
   }
@@ -81,7 +87,9 @@ export class TeamOffline {
       do {
         this.again = false;
         state = await this.pass();
-      } while (this.again && state.online);
+      } while (this.again); // set only by calls made during a pass, so this ends
+      state = { ...state, conflicts: this.conflicts };
+      this.conflicts = 0;
       this.listeners.forEach((l) => l(state));
       return state;
     })().finally(() => (this.running = null));
@@ -103,6 +111,7 @@ export class TeamOffline {
       photos: (await this.photos.waiting()).length,
       blocked: flushed === 'blocked',
       online,
+      conflicts: 0,
     };
   }
 
