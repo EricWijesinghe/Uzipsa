@@ -64,10 +64,13 @@ export function numberLine(
 
 export default function CallDeskScreen() {
   const { t } = useT();
-  const features = useAdmin(['features'], adminFeatures).data;
+  const switches = useAdmin(['features'], adminFeatures);
+  const features = switches.data;
   const [token, setToken] = useState<string | null>(null);
   const cards = useAdmin(['call-desk', 'cards'], callDeskCards, features?.features?.call_desk === true);
-  if (features && features.features?.call_desk !== true) return <EmptyState art message={t('clOff')} />;
+  // Nothing loads before the switch is known: off, every call desk route answers 404.
+  if (features === undefined) return <Loaded query={switches}>{() => null}</Loaded>;
+  if (features.features?.call_desk !== true) return <EmptyState art message={t('clOff')} />;
   const ring = cards.data?.webhooks.centrex_ring ?? '';
   return (
     <Screen>

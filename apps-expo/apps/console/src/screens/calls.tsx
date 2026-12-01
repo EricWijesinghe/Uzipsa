@@ -76,9 +76,12 @@ export const ringLine = (rings: readonly CallRing[]) =>
 
 export default function CallsScreen() {
   const { t } = useT();
-  const features = useAdmin(['features'], adminFeatures).data;
+  const switches = useAdmin(['features'], adminFeatures);
+  const features = switches.data;
   const [tab, setTab] = useState<Tab>('live');
-  if (features && features.features?.call_desk !== true) return <EmptyState art message={t('clOff')} />;
+  // Nothing loads before the switch is known: off, every call desk route answers 404.
+  if (features === undefined) return <Loaded query={switches}>{() => null}</Loaded>;
+  if (features.features?.call_desk !== true) return <EmptyState art message={t('clOff')} />;
   return (
     <View style={s.page}>
       <FilterChips
