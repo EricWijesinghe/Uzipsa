@@ -50,6 +50,7 @@ public class Retention {
     static final int LEAD_RETENTION_DAYS = 365;
     /** Call desk (plan §10 Q9): raw vendor signals 90 days; calls with their rings and memos 3 years. */
     static final int CALL_EVENT_RETENTION_DAYS = 90;
+    static final int PASSWORD_DELIVERY_RETENTION_DAYS = 365;
     static final int CALL_RETENTION_DAYS = 3 * 365;
     /**
      * A call still ringing this long after its last signal never got its end CDR (counselor's 2 h): unknown, or answered
@@ -155,7 +156,12 @@ public class Retention {
                 STALE_RING_HOURS).update();
         long events = Sql.on(db, "DELETE FROM call_events WHERE received_at < now() - make_interval(days => $1)", CALL_EVENT_RETENTION_DAYS).update();
         long calls = Sql.on(db, "DELETE FROM calls WHERE started_at < now() - make_interval(days => $1)", CALL_RETENTION_DAYS).update();
-        if (stale + events + calls > 0) LOG.info("call desk retention stale_rings={} events={} calls={}", stale, events, calls);
+        // The Centrex password hand-out log carries staff PC addresses and user agents: a year, like leads.
+        long deliveries = Sql.on(db, "DELETE FROM desk_password_deliveries WHERE delivered_at < now() - make_interval(days => $1)",
+                PASSWORD_DELIVERY_RETENTION_DAYS).update();
+        if (stale + events + calls + deliveries > 0) {
+            LOG.info("call desk retention stale_rings={} events={} calls={} password_deliveries={}", stale, events, calls, deliveries);
+        }
     }
 
     /**

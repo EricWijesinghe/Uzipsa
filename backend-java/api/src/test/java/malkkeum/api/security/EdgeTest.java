@@ -73,11 +73,13 @@ class EdgeTest {
     @Test
     void consoleSplitClosesStaffPathsOnThePublicSite() {
         Edge e = edge("work.shop.co.kr", "console");
-        for (String p : List.of("/v1/admin", "/v1/admin/setup", "/v1/auth/staff/login", "/v1/openapi.json", "/v1/dev/x", "/v1/staff/x", "/v1/team/jobs")) {
+        for (String p : List.of("/v1/admin", "/v1/admin/setup", "/v1/auth/staff/login", "/v1/openapi.json", "/v1/dev/x", "/v1/staff/x", "/v1/team/jobs", "/v1/desk/calls", "/v1/desk/updates")) {
             assertEquals(404, refused(e, "public", p, null), p);
             assertNull(refused(e, "work", p, null), p + " on the work site");
         }
-        for (String p : List.of("/v1/config", "/v1/bookings", "/v1/partner/jobs", "/v1/member/jobs", "/v1/administrator", "/health")) {
+        // the signed desk update feed stays reachable for desks built with the public address
+        for (String p : List.of("/v1/config", "/v1/bookings", "/v1/partner/jobs", "/v1/member/jobs", "/v1/administrator", "/health",
+                "/v1/desk/update/manifest", "/v1/desk/update/latest.yml", "/v1/desk;x/update/manifest")) {
             assertNull(refused(e, "public", p, null), p);
         }
     }

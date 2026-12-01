@@ -120,8 +120,24 @@ class DeskAppTest {
         assertEquals(1, ((List<?>) log.at("items")).size());
         assertFalse(SerdeJson.write(log.body()).contains("pw-0001"), "the log never carries the password");
         assertEquals(403, as(deskA, "GET", "/v1/admin/call-desk/password-deliveries", null).status());
+        malkkeum.api.jobs.Retention.purgeCalls(app.db);
+        assertEquals(1, app.count("SELECT count(*) FROM desk_password_deliveries WHERE phone_id = $1", a.id()), "kept for a year");
+        Sql.on(app.db, "UPDATE desk_password_deliveries SET delivered_at = now() - interval '366 days'").update();
+        malkkeum.api.jobs.Retention.purgeCalls(app.db);
+        assertEquals(0, app.count("SELECT count(*) FROM desk_password_deliveries WHERE phone_id = $1", a.id()), "then purged");
         Features.set(app.db, Features.CALL_DESK, false);
         assertEquals(404, as(deskA, "GET", "/v1/desk/phones/" + a.id() + "/centrex-login", null).status(), "switch off");
+    }
+
+    @Test
+    void anAdminWhoAssignsAPhoneToThemselvesStillCannotReadItsPassword() throws Exception {
+        Phone own = phone("07022220019", admin);
+        Sql.on(app.db, "UPDATE desk_phones SET centrex_pass_enc = $2 WHERE id = $1", own.id(),
+                Crypto.encrypt(app.cfg.dataKey(), Crypto.Aad.DESK_PHONE_PASSWORD, "pw-0009")).update();
+        Res r = as(admin, "GET", "/v1/desk/phones/" + own.id() + "/centrex-login", null);
+        assertEquals(404, r.status(), "admins only ever write the Centrex password");
+        assertFalse(SerdeJson.write(r.body()).contains("pw-0009"));
+        assertEquals(0, app.count("SELECT count(*) FROM desk_password_deliveries WHERE phone_id = $1", own.id()));
     }
 
     // ------------------------------------------------------------------ ring, answer, end
@@ -210,10 +226,31 @@ class DeskAppTest {
         assertEquals("견적만 문의", as(deskA, "PUT", "/v1/desk/calls/" + call + "/memo", Json.obj("content", "견적만 문의")).at("content"));
         assertEquals("예약 확정", as(deskB, "PUT", "/v1/desk/calls/" + call + "/memo", Json.obj("content", "예약 확정")).at("content"));
         assertEquals(2, app.count("SELECT count(*) FROM call_memo_revisions WHERE call_id = $1", call));
+        assertEquals("예약 확정 오전", as(deskB, "PUT", "/v1/desk/calls/" + call + "/memo", Json.obj("content", "예약 확정 오전")).at("content"));
+        assertEquals(2, app.count("SELECT count(*) FROM call_memo_revisions WHERE call_id = $1", call), "the same author within a minute keeps one revision");
+        assertEquals(2, app.count("SELECT count(*) FROM audit_log WHERE action = 'call.memo' AND target = $1", Long.toString(call)));
+        assertEquals("예약 확정 오전", Sql.on(app.db, "SELECT body FROM call_memo_revisions WHERE call_id = $1 AND revision = 2", call).query(String.class).single());
+        Sql.on(app.db, "UPDATE call_memo_revisions SET written_at = now() - interval '2 minutes' WHERE call_id = $1", call).update();
+        assertEquals("예약 확정", as(deskB, "PUT", "/v1/desk/calls/" + call + "/memo", Json.obj("content", "예약 확정")).at("content"));
+        assertEquals(3, app.count("SELECT count(*) FROM call_memo_revisions WHERE call_id = $1", call), "a minute later it is a new revision");
         Res detail = as(deskA, "GET", "/v1/desk/calls/" + call, null);
         assertEquals("예약 확정", detail.at("memo", "content"));
         assertEquals(deskB.id().toString(), detail.at("memo", "updated_by_user_id"));
         assertEquals(1, ((List<?>) detail.at("rings")).size());
+    }
+
+    @Test
+    void aConsultantSeesOnlyTheirOwnDesksRecordingNames() throws Exception {
+        Phone a = phone("07022220011", deskA);
+        Phone b = phone("07022220012", deskB);
+        assertEquals(200, ring(a, "01033334444"));
+        long call = callId();
+        assertEquals(200, as(deskA, "POST", "/v1/desk/calls/" + call + "/recordings", Json.obj("phone_id", a.id(), "file_name", "a-01033334444.wav")).status());
+        assertEquals(200, as(deskB, "POST", "/v1/desk/calls/" + call + "/recordings", Json.obj("phone_id", b.id(), "file_name", "b-01033334444.wav")).status());
+        List<?> mine = (List<?>) as(deskA, "GET", "/v1/desk/calls/" + call, null).at("recordings");
+        assertEquals(1, mine.size());
+        assertEquals("a-01033334444.wav", ((Map<?, ?>) mine.get(0)).get("file_name"));
+        assertEquals(2, ((List<?>) as(admin, "GET", "/v1/desk/calls/" + call, null).at("recordings")).size(), "admins see every desk's");
     }
 
     @Test

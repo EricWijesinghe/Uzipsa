@@ -59,7 +59,7 @@ public class DeskCallRoutes {
 
     private Object json(String sql, Object... args) { return SerdeJson.parse(Sql.on(db, sql, args).query(String.class).single()); }
 
-    private Object detail(long id) { return DeskViews.detail(db, id).orElseThrow(ApiError::notFound); }
+    private Object detail(Auth.Caller a, long id) { return DeskViews.detail(db, id, a).orElseThrow(ApiError::notFound); }
 
     private long existingCall(String idText) {
         long id = DeskRoutes.pathId(idText);
@@ -205,8 +205,8 @@ public class DeskCallRoutes {
 
     @GetMapping("/v1/desk/calls/{id}")
     public ResponseEntity<byte[]> call(HttpServletRequest req, @PathVariable("id") String idText) {
-        desk.staff(req);
-        return Http.json(200, detail(DeskRoutes.pathId(idText)));
+        Auth.Caller a = desk.staff(req);
+        return Http.json(200, detail(a, DeskRoutes.pathId(idText)));
     }
 
     // ------------------------------------------------------------------ edits
@@ -215,8 +215,10 @@ public class DeskCallRoutes {
     record MemoInput(@Req String content) {}
 
     /**
-     * The desk's memo save: the last save wins, as on the desk (it saves while the counselor types), but each text is a
-     * new revision of M4.1's memo history, audited. A blank memo on a call without one stays none (answers null).
+     * The desk's memo save: the last save wins, as on the desk (it saves while the counselor types), and each text is a
+     * new revision of M4.1's memo history, audited. Saves by the author of the latest revision within
+     * {@link #MEMO_MERGE_SECONDS} of it rewrite that revision in place, unaudited: one typed memo is one revision, not
+     * one per pause. A blank memo on a call without one stays none (answers null).
      */
     @PutMapping("/v1/desk/calls/{id}/memo")
     public ResponseEntity<byte[]> memo(HttpServletRequest req, @PathVariable("id") String idText) {
@@ -226,18 +228,34 @@ public class DeskCallRoutes {
         if (body.codePointCount(0, body.length()) > CallDeskRoutes.MEMO_MAX) throw ApiError.badRequest("call_memo_too_long");
         Integer current = Sql.on(db, "SELECT revision FROM call_memos WHERE call_id = $1", id).query(Integer.class).list().stream().findFirst().orElse(null);
         if (current == null && body.isEmpty()) return Http.json(200, null);
-        // Two desks saving at once: the loser rereads the revision and saves over it (last write wins).
-        boolean saved = false;
-        for (int attempt = 0; attempt < 3 && !saved; attempt++) {
-            int base = Sql.on(db, "SELECT revision FROM call_memos WHERE call_id = $1", id).query(Integer.class).list().stream().findFirst().orElse(0);
-            saved = CallDeskRoutes.writeMemo(db, id, body, base, a.id());
+        if (!continueRevision(id, body, a.id())) {
+            // Two desks saving at once: the loser rereads the revision and saves over it (last write wins).
+            boolean saved = false;
+            for (int attempt = 0; attempt < 3 && !saved; attempt++) {
+                int base = Sql.on(db, "SELECT revision FROM call_memos WHERE call_id = $1", id).query(Integer.class).list().stream().findFirst().orElse(0);
+                saved = CallDeskRoutes.writeMemo(db, id, body, base, a.id());
+            }
+            if (!saved) throw ApiError.conflict("memo_changed");
+            Ops.audit(db, a.role().asStr(), a.id(), "call.memo", Long.toString(id), Json.obj("via", "desk"));
         }
-        if (!saved) throw ApiError.conflict("memo_changed");
-        Ops.audit(db, a.role().asStr(), a.id(), "call.memo", Long.toString(id), Json.obj("via", "desk"));
         events.updated(id);
         return Http.json(200, json("""
                 SELECT jsonb_build_object('content', m.body, 'updated_by_user_id', COALESCE(m.updated_by::text, ''), 'updated_by_name', COALESCE(s.name, ''),
                          'updated_at', m.updated_at)::text FROM call_memos m LEFT JOIN staff s ON s.id = m.updated_by WHERE m.call_id = $1""", id));
+    }
+
+    static final int MEMO_MERGE_SECONDS = 60;
+
+    /** Rewrites the latest revision when {@code by} wrote it less than {@link #MEMO_MERGE_SECONDS} ago; false otherwise. */
+    private boolean continueRevision(long id, String body, UUID by) {
+        return Sql.on(db, """
+                WITH latest AS (UPDATE call_memo_revisions r SET body = $2
+                                 WHERE r.call_id = $1 AND r.written_by = $3 AND r.written_at > now() - $4 * interval '1 second'
+                                   AND r.revision = (SELECT revision FROM call_memos WHERE call_id = $1)
+                                RETURNING r.call_id, r.revision)
+                UPDATE call_memos m SET body = $2, updated_by = $3, updated_at = now() FROM latest
+                 WHERE m.call_id = latest.call_id AND m.revision = latest.revision""",
+                id, body, by, MEMO_MERGE_SECONDS).update() > 0;
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
@@ -255,7 +273,7 @@ public class DeskCallRoutes {
         if (n == 0) throw ApiError.badRequest("brand_not_found");
         Ops.audit(db, a.role().asStr(), a.id(), "call.brand", Long.toString(id), Json.obj("brand_id", brand));
         events.updated(id);
-        return Http.json(200, detail(id));
+        return Http.json(200, detail(a, id));
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
@@ -270,7 +288,7 @@ public class DeskCallRoutes {
         Sql.on(db, "UPDATE calls SET answered_by = $2, answered_by_source = 'manual' WHERE id = $1", id, staff).update();
         Ops.audit(db, a.role().asStr(), a.id(), "call.answered_by", Long.toString(id), Json.obj("staff_id", staff.toString()));
         events.updated(id);
-        return Http.json(200, detail(id));
+        return Http.json(200, detail(a, id));
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
