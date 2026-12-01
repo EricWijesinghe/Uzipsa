@@ -343,6 +343,8 @@ class DeveloperGuardAppTest {
         try {
             assertEquals(404, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "work").status());
             assertEquals(404, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup()).status(), "no stamp is no developer host");
+            assertEquals(403, app.call("PUT", leads, admin.token(), Json.obj("on", was), "x-step-up", admin.stepup(), "x-edge-site", "work").status(),
+                    "a lower rank keeps its refusal off the developer host");
             assertEquals(200, app.call("GET", "/v1/admin/features", owner.token(), null, "x-edge-site", "work").status(), "the admin rank stays on every host");
             assertEquals(200, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "dev").status());
             Res reopen = app.call("PUT", "/v1/admin/features/" + Features.LEGACY_ADMIN_OFF, owner.token(), Json.obj("on", false), "x-step-up", owner.stepup(),
