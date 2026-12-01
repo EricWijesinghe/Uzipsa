@@ -53,7 +53,8 @@ public final class RateLimit {
         return switch (path) {
             case "/v1/uploads" -> Bucket.UPLOAD;
             case "/v1/client-errors", "/v1/events" -> Bucket.INGEST;
-            case "/v1/address/search" -> Bucket.ADDRESS_SEARCH;
+            // The intake page searches through the same provider budget (Java only, M2.2).
+            case "/v1/address/search", "/v1/public/intake/address-search" -> Bucket.ADDRESS_SEARCH;
             case "/v1/webhooks/toss", "/v1/webhooks/tosspayments" -> Bucket.WEBHOOK;
             default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
