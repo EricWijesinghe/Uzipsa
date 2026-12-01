@@ -29,6 +29,7 @@ const CATALOG = [
   { code: 'disinfection', pricing: counts([['pest', 80000], ['mite_bedbug', 90000], ['sanitize', 100000], ['sick_house', 300000]]) },
 ];
 const SOLD = CATALOG.filter((s) => s.pricing.type !== 'quote');
+const NO_EXTRA = { ko: '결제 후 추가 금액이 발생하지 않습니다.', en: 'No additional charges after payment.' };
 
 // Just enough DOM for site.js to load and draw the grid.
 function fakeElement() {
@@ -90,6 +91,8 @@ for (const lang of ['ko', 'en']) {
       assert.ok(name && name !== code, `${code}: shows "${name}"`);
       const price = card.querySelector('.price');
       assert.ok(price.textContent || price.children.length, `${code}: no price line`);
+      const note = card.children.find((c) => c.className === 'no-extra');
+      assert.equal(note?.textContent, NO_EXTRA[lang], `${code}: no charge note`);
       const src = run(`art(${JSON.stringify(code)})`);
       assert.notEqual(src, '/assets/icons3d/svc_whole_home.webp', `${code}: generic art`);
       assert.ok(existsSync(new URL(`.${src}`, site)), `${code}: ${src} missing`);
@@ -103,4 +106,35 @@ test('a service the site does not know yet gets a plain label and the generic ar
   run('services = catalog; renderServices()');
   assert.equal(grid.children[0].querySelector('h3').textContent, '청소 서비스');
   assert.equal(run("art('balcony_x')"), '/assets/icons3d/svc_whole_home.webp');
+});
+
+test('the services section says once, under its subtitle, that nothing more is charged after payment', () => {
+  const head = read(site, 'index.html').split('id="services"')[1].split('id="services-grid"')[0];
+  assert.equal(head.split(NO_EXTRA.ko).length - 1, 1);
+  assert.ok(head.indexOf('data-t="svc_sub"') < head.indexOf(NO_EXTRA.ko));
+});
+
+// Toss merchant review: the pay button is large, high-contrast and fixed to the bottom, with the note right above it.
+test('pay pages keep a large, high-contrast pay button fixed to the bottom with the charge note above it', () => {
+  const css = read(site, 'pay/pay.css');
+  const rule = (sel) => css.split(`
+${sel} {`)[1].split('}')[0];
+  assert.match(rule('.paybar'), /position: fixed;[^]*bottom: 0;[^]*safe-area-inset-bottom/);
+  assert.match(rule('.pay'), /width: 100%; min-height: 56px;/);
+  assert.match(rule('.pay'), /font-size: 18px; font-weight: 800/);
+  const pay = css.match(/--pay: (#[0-9A-F]{6})/)[1];
+  assert.match(rule('.pay'), /background: var\(--pay\); color: #FFFFFF/);
+  const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  assert.ok(1.05 / (lum(pay) + 0.05) >= 4.5, `white on ${pay} is under WCAG AA`);
+  for (const page of ['pay/deposit.html', 'pay/toss.html', 'pay/toss-billing.html']) {
+    const html = read(site, page);
+    assert.ok(html.includes('href="/pay/pay.css"'), `${page}: no pay.css`);
+    assert.match(html, /<div class="paybar"[^>]*>[^]*class="pay" id="pay"/, `${page}: no fixed pay button`);
+    assert.ok(!html.includes('class="primary"'), `${page}: light cyan primary button`);
+  }
+  for (const page of ['pay/deposit.html', 'pay/toss.html']) {
+    assert.match(read(site, page), new RegExp(`<p class="no-extra">${NO_EXTRA.ko}</p>\\s*<button type="button" class="pay"`), page);
+  }
 });

@@ -12,7 +12,7 @@ const COPY = {
     eyebrow: '오늘 예약하면 내일 방문', h1a: '집안일은 맡기고,', h1b: '반짝이는 하루를.',
     lead: '검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격 확인하고 1분 만에 예약하세요.',
     cta_book: '앱으로 예약하기', cta_prices: '가격 보기', chip_a: '✨ 검증된 전문가', chip_b: '💳 간편 결제',
-    svc_title: '필요한 청소만, 투명한 가격으로', svc_sub: '아래 가격은 실시간으로 반영돼요.',
+    svc_title: '필요한 청소만, 투명한 가격으로', svc_sub: '아래 가격은 실시간으로 반영돼요.', no_extra: '결제 후 추가 금액이 발생하지 않습니다.',
     how_title: '예약은 1분, 나머지는 저희가', how_1t: '서비스 선택', how_1: '필요한 청소와 집 크기를 고르면 가격이 바로 나와요.',
     how_2t: '날짜 선택', how_2: '내일 이후 60일 안의 원하는 시간으로.', how_3t: '간편 결제', how_3: '카드, 카카오페이, 네이버페이, 토스페이 등 원하는 방법으로.',
     how_4t: '방문 · 완료', how_4: '전문가가 방문해 청소하고, 전후 사진으로 확인해요.',
@@ -35,7 +35,7 @@ const COPY = {
     eyebrow: 'Book today, cleaned tomorrow', h1a: 'Hand over the chores,', h1b: 'keep the sparkle.',
     lead: 'Verified cleaning pros for bathrooms, kitchens, aircon and mattresses. See the price in the app and book in a minute.',
     cta_book: 'Book in the app', cta_prices: 'See prices', chip_a: '✨ Verified pros', chip_b: '💳 Easy payment',
-    svc_title: 'Only the cleaning you need, clear prices', svc_sub: 'Prices below are live.',
+    svc_title: 'Only the cleaning you need, clear prices', svc_sub: 'Prices below are live.', no_extra: 'No additional charges after payment.',
     how_title: 'One minute to book. We handle the rest.', how_1t: 'Pick a service', how_1: 'Choose the job and home size; the price appears instantly.',
     how_2t: 'Pick a date', how_2: 'Any time between tomorrow and 60 days ahead.', how_3t: 'Pay your way', how_3: 'Card, KakaoPay, Naver Pay, Toss Pay and more.',
     how_4t: 'Visit & done', how_4: 'A pro cleans and you check the before/after photos.',
@@ -163,6 +163,12 @@ function renderServices() {
         ul.append(li);
       }
       priceEl.append(ul);
+    }
+    if (rows.length) {
+      const note = document.createElement('p');
+      note.className = 'no-extra';
+      note.textContent = text('no_extra');
+      card.append(note);
     }
     tilt(card);
     grid.append(card);
