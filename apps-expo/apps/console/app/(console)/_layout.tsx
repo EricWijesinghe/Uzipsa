@@ -110,8 +110,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const api = useApi();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  // Rows behind a switch (기재사항) stay out until the switches load and say it is on.
-  const groups = groupsFor(role, useAdmin(['features'], adminFeatures).data?.features ?? {});
+  // Rows behind a switch stay out until the switches load and say it is on.
+  const groups = groupsFor(role, useAdmin(['features'], adminFeatures).data?.features);
   // 상담함's red badge: refetched with every realtime event like the other admin queries.
   const dashboard = useAdmin(['dashboard'], getDashboard);
   const unread = dashboard.data?.unread_threads ?? 0;

@@ -77,7 +77,10 @@ class RouteTableTest {
             // M2.3 office texts
             RustRoutes.key("GET", "/v1/admin/sms-templates"), RustRoutes.key("PUT", "/v1/admin/sms-templates/{kind}"),
             RustRoutes.key("GET", "/v1/admin/bookings/{id}/sms"), RustRoutes.key("GET", "/v1/admin/bookings/{id}/sms/{kind}"),
-            RustRoutes.key("POST", "/v1/admin/bookings/{id}/sms/{kind}"));
+            RustRoutes.key("POST", "/v1/admin/bookings/{id}/sms/{kind}"),
+            // M2.5 assignment board
+            RustRoutes.key("GET", "/v1/admin/assign/board"), RustRoutes.key("POST", "/v1/admin/assign"),
+            RustRoutes.key("POST", "/v1/admin/assign/swap"), RustRoutes.key("PUT", "/v1/admin/assign/crew-days"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
