@@ -161,10 +161,10 @@ public class AssignRoutes {
                         rs.getBoolean(6), rs.getString(7), rs.getObject(8, LocalDate.class))).list();
     }
 
-    /** Moves one locked booking to {@code to} (null: no leader), bumps its version and logs the change. */
+    /** Moves one locked booking to {@code to} (null: no leader) and logs the change; the version bump is the 9141 trigger's. */
     private Moved move(Locked b, UUID to, UUID staff, Map<String, Object> data) {
         short status = statusAfter(b.status(), to, b.teamName());
-        Sql.on(db, "UPDATE bookings SET pro_id = $2, status = $3, version = version + 1, updated_at = now() WHERE id = $1", b.id(), to, status).update();
+        Sql.on(db, "UPDATE bookings SET pro_id = $2, status = $3, updated_at = now() WHERE id = $1", b.id(), to, status).update();
         BookingEvents.append(db, b.id(), "assign", b.proId() == null ? null : b.proId().toString(), to == null ? null : to.toString(), "staff", staff, null, data);
         if (status != b.status()) BookingEvents.append(db, b.id(), "status", Short.toString(b.status()), Short.toString(status), "staff", staff, null, data);
         return new Moved(b.id(), b.proId(), to, b.visit());
@@ -217,7 +217,7 @@ public class AssignRoutes {
 
     /**
      * Exchanges two leaders' day: every job of one that has not started goes to the other and back, and so do the
-     * workers given to them that day. With nothing on one side it is a plain hand-over.
+     * workers given to them that day. With nothing on one side it is a plain hand-over. Past days are history: 409 day_past.
      */
     @PostMapping("/v1/admin/assign/swap")
     public ResponseEntity<byte[]> swap(HttpServletRequest req) {
@@ -228,6 +228,7 @@ public class AssignRoutes {
         UUID a = body.leaderA();
         UUID b = body.leaderB();
         if (a.equals(b)) throw ApiError.badRequest("same_leader");
+        if (day.isBefore(RustTime.todayKst())) throw ApiError.conflict("day_past");
         requireLeader(a);
         requireLeader(b);
         Object[] out = tx.execute(s -> {
@@ -236,17 +237,21 @@ public class AssignRoutes {
                 if (!movable(row.status(), row.started())) continue;
                 moved.add(move(row, row.proId().equals(a) ? b : a, st.id(), Json.obj("via", "swap")));
             }
-            int workers = Sql.on(db, """
+            List<UUID> workers = Sql.on(db, """
                     UPDATE crew_days SET pro_id = CASE WHEN pro_id = $2 THEN $3 ELSE $2 END, updated_at = now()
-                     WHERE work_date = $1 AND pro_id IN ($2, $3)""", day, a, b).update();
+                     WHERE work_date = $1 AND pro_id IN ($2, $3) RETURNING member_id""", day, a, b).query(UUID.class).list();
             Ops.audit(db, "staff", st.id(), "booking.assign_swap", day.toString(),
-                    Json.obj("leaders", List.of(a.toString(), b.toString()), "jobs", (long) moved.size(), "workers", (long) workers));
+                    Json.obj("leaders", List.of(a.toString(), b.toString()), "jobs", (long) moved.size(), "workers", (long) workers.size()));
             return new Object[] {moved, workers};
         });
         @SuppressWarnings("unchecked")
         List<Moved> moved = (List<Moved>) out[0];
+        @SuppressWarnings("unchecked")
+        List<UUID> workers = (List<UUID>) out[1];
         announce(moved, Set.of(day));
-        return Http.json(200, Json.obj("jobs", (long) moved.size(), "workers", (long) (int) out[1]));
+        // Same event as a leader change on the crew-days route: the worker's answer stands, the leader is new.
+        for (UUID m : workers) notify.send(Recipient.member(m), "crew.day.offered", Json.obj("date", day.toString()));
+        return Http.json(200, Json.obj("jobs", (long) moved.size(), "workers", (long) workers.size()));
     }
 
     /**
@@ -265,8 +270,10 @@ public class AssignRoutes {
                                 WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status = 'active')""", body.memberId()).query(Boolean.class).single();
         if (!poolWorker) throw ApiError.badRequest("worker_unknown");
         UUID leader = body.leaderId();
+        Map<String, Object> answer = Json.obj("date", day.toString(), "member_id", body.memberId().toString(), "leader_id", leader == null ? null : leader.toString());
         if (leader == null) {
-            Sql.on(db, "DELETE FROM crew_days WHERE member_id = $1 AND work_date = $2", body.memberId(), day).update();
+            int gone = Sql.on(db, "DELETE FROM crew_days WHERE member_id = $1 AND work_date = $2", body.memberId(), day).update();
+            if (gone == 0) return Http.json(200, answer); // no day to cancel: no audit row, no message to the worker
         } else {
             requireLeader(leader);
             Sql.on(db, """
@@ -281,6 +288,6 @@ public class AssignRoutes {
                 Json.obj("date", day.toString(), "leader", leader == null ? null : leader.toString()));
         notify.send(Recipient.member(body.memberId()), leader == null ? "crew.day.cancelled" : "crew.day.offered", Json.obj("date", day.toString()));
         notify.send(Recipient.STAFF, "assign.changed", Json.obj("date", day.toString()));
-        return Http.json(200, Json.obj("date", day.toString(), "member_id", body.memberId().toString(), "leader_id", leader == null ? null : leader.toString()));
+        return Http.json(200, answer);
     }
 }
