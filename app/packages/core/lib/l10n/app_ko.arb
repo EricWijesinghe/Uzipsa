@@ -945,6 +945,7 @@
   }
  },
  "payDeposit": "결제하기",
+ "payNoExtraCharge": "결제 후 추가 금액이 발생하지 않습니다.",
  "waitingQuote": "상담팀이 견적을 준비하고 있어요",
  "estimate": "예상 금액",
  "finalPrice": "최종 견적",
