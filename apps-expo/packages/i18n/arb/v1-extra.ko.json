@@ -501,6 +501,7 @@
   "asgDayAccepted": "수락",
   "asgDayPending": "응답 대기",
   "asgDayRejected": "거절",
+  "asgArrived": "도착",
   "asgDone": "완료",
   "asgJobCount": "{count}건",
   "asgNextDay": "다음 날",

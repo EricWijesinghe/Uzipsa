@@ -486,6 +486,8 @@ export interface BoardJob {
   movable: boolean;
   area: string;
   customer_name: string;
+  /** The team app's field step, live over `job.progress`; null before the crew arrives (or on an older server). */
+  progress?: 'arrived' | 'started' | 'done' | null;
 }
 export interface BoardWorker {
   id: string;

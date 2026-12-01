@@ -126,7 +126,7 @@ public class AssignRoutes {
                         "team_name", rs.getString(3), "live", rs.getBoolean(4))).list();
         List<Object> jobs = Sql.on(db, """
                 SELECT b.id, b.number, b.service_code, b.start_hour, b.minutes, b.status, b.pro_id, b.team_name, b.version,
-                       b.checked_in_at IS NOT NULL, b.address->>'road_address', COALESCE(u.name, '')
+                       b.checked_in_at IS NOT NULL, b.address->>'road_address', COALESCE(u.name, ''), b.progress
                   FROM bookings b LEFT JOIN users u ON u.id = b.user_id LEFT JOIN pros p ON p.id = b.pro_id
                  WHERE b.visit_date = $1 AND b.status >= 1 AND (b.pro_id IS NULL OR p.kind = 'crew')
                  ORDER BY b.start_hour, b.number""", day)
@@ -138,7 +138,7 @@ public class AssignRoutes {
                             "start_hour", (long) rs.getShort(4), "minutes", rs.getObject(5) == null ? null : rs.getLong(5), "status", (long) status,
                             "leader_id", pro == null ? null : pro.toString(), "team_name", rs.getString(8), "version", (long) rs.getInt(9),
                             "started", started, "movable", movable(status, started), "area", area(rs.getString(11)),
-                            "customer_name", Auth.maskName(rs.getString(12)));
+                            "customer_name", Auth.maskName(rs.getString(12)), "progress", rs.getString(13));
                 }).list();
         List<Object> workers = Sql.on(db, """
                 SELECT m.id, m.name, c.pro_id, c.status FROM team_members m JOIN pros p ON p.id = m.pro_id AND p.kind = 'pool'

@@ -523,6 +523,7 @@
   "asgDayAccepted": "Accepted",
   "asgDayPending": "Awaiting reply",
   "asgDayRejected": "Declined",
+  "asgArrived": "Arrived",
   "asgDone": "Done",
   "asgJobCount": "{count} jobs",
   "asgNextDay": "Next day",
