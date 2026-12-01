@@ -152,10 +152,32 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     body: AsyncView<Booking>(
       key: _view,
       load: _load,
-      builder: (context, b, reload) =>
-          RefreshIndicator(onRefresh: reload, child: _body(b)),
+      builder: (context, b, reload) => Column(
+        children: [
+          Expanded(
+            child: RefreshIndicator(onRefresh: reload, child: _body(b)),
+          ),
+          ?_payBar(b),
+        ],
+      ),
     ),
   );
+
+  /// The open payment (deposit or full price, else the balance), pinned under the scrolling detail.
+  Widget? _payBar(Booking b) {
+    final t = context.t;
+    final (int, String)? due = b.status == 0 && b.finalPrice != null
+        ? (b.deposit!, 'deposit')
+        : b.balanceDue
+        ? (b.finalPrice! - b.deposit!, 'balance')
+        : null;
+    if (due == null) return null;
+    return PayBar(
+      label: t.payAmount(context.won(due.$1)),
+      note: t.payNoExtraCharge,
+      onPressed: () => _pay(b, due.$2),
+    );
+  }
 
   /// "벽걸이 1 · 스탠드 2" for a counts booking; null when the booking carries no counts.
   String? _countsLabel(T t, Service service, Booking b) {
@@ -223,8 +245,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 ? '${t.payDueAmount} ${context.won(b.deposit!)}'
                 : t.depositDue(context.won(b.deposit!)),
             '${t.finalPrice} ${context.won(b.finalPrice!)}',
-            _paysInFull(b) ? t.quotePayFull : t.payDeposit,
-            () => _pay(b, 'deposit'),
           ),
         if (b.reschedule case final r? when b.isActive)
           _info(
@@ -237,8 +257,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           _actionCard(
             t.balanceDue(context.won(b.finalPrice! - b.deposit!)),
             null,
-            t.payBalance,
-            () => _pay(b, 'balance'),
           ),
         if (b.status >= 0) ...[
           const SizedBox(height: Space.sm),
@@ -439,12 +457,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         ),
       );
 
-  Widget _actionCard(
-    String title,
-    String? body,
-    String cta,
-    VoidCallback onTap,
-  ) => Padding(
+  /// What is due; its pay button is the pinned [PayBar].
+  Widget _actionCard(String title, String? body) => Padding(
     padding: const EdgeInsets.only(bottom: Space.sm),
     child: AppCard(
       color: context.colors.primaryTint,
@@ -453,8 +467,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         children: [
           KeepAllText(title, style: context.text.titleSmall),
           if (body != null) KeepAllText(body, style: context.text.bodySmall),
-          const SizedBox(height: Space.md),
-          FilledButton(onPressed: onTap, child: KeepAllText(cta)),
         ],
       ),
     ),
