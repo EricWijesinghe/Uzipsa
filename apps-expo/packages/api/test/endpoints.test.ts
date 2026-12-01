@@ -333,6 +333,28 @@ const consoleRows: Row[] = [
     { amount: 1, bank: '국민', account_number: '110', holder: '홍' },
   ],
   ['manualRefundAccount', (a) => v1.manualRefundAccount(a, 'r1'), 'GET', '/v1/admin/refund-requests/r1/account'],
+  [
+    'markRefundTransferred',
+    (a) => v1.markRefundTransferred(a, 'r1'),
+    'POST',
+    '/v1/admin/refund-requests/r1/transferred',
+  ],
+  ['adminPros', (a) => v1.adminPros(a), 'GET', '/v1/admin/pros'],
+  ['payoutAccounts', (a) => v1.payoutAccounts(a), 'GET', '/v1/admin/payout-accounts?state=pending'],
+  [
+    'changePayoutAccount',
+    (a) => v1.changePayoutAccount(a, 'p1', { bank: '신한', account_number: '110', holder: '이' }),
+    'PUT',
+    '/v1/admin/payout-accounts/p1',
+    { bank: '신한', account_number: '110', holder: '이' },
+  ],
+  [
+    'approvePayoutAccount',
+    (a) => v1.approvePayoutAccount(a, 'p1', '2026-12-01T00:00:00Z'),
+    'POST',
+    '/v1/admin/payout-accounts/p1/approve',
+    { changed_at: '2026-12-01T00:00:00Z' },
+  ],
 ];
 
 const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);
