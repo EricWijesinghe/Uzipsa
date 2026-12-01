@@ -191,6 +191,7 @@
  "explained": {
   "POST /v1/admin/setup/{section}/test #happy": "the Solapi card test also answers dead_letters (and the check details once keys are saved) so the console can show the cause and resend failed texts; Rust is not run and keeps the old shape",
   "GET /v1/admin/domains #happy": "Uzipsa only: the checklist has a work_host_dns item (dahae workhost) that Rust lacks; the rest is compared in OpsConsoleParityTest",
+  "GET /metrics #happy": "Uzipsa only: the job gauges also list crew_days, the M3.3 worker-pool job (23:00 auto-accept, 19:00 reminder) Rust does not have; that job list is the only intended difference here",
   "GET /v1/admin/pros #happy": "Uzipsa only: each row also carries pros.kind (partner, crew or pool) so the console tells DODA team leaders and the pool row from partners; Rust has no kind column",
   "GET /v1/admin/bookings/{id} #happy": "Uzipsa only: the admin booking detail also carries an office object (payment_mode, stage, depositor_name, channel, enabled) for the console 예약금 · 입금 card (M2.4); Rust has none, the rest is compared in ConsoleParityTest",
   "GET /v1/me/export #happy": "Uzipsa only: each exported booking also carries depositor_name, visit_notes, contract_snapshot and intake_answers (intake link consent record, M2.2), and the export also lists the lead forms left with the customer's phone number (leads, migration 9151); Rust keeps the shorter booking row and has no leads table",
