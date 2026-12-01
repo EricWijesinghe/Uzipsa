@@ -16,12 +16,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { light, radii, space, Txt, type, useFill, type TxtProps, type Variant } from '@uzipsa/ui';
-import { distance, duration, easing, GlassHeader, toneScale, useGlass } from '@uzipsa/ui/src/glass';
+import {
+  distance,
+  duration,
+  easing,
+  EXIT_FACTOR,
+  GlassHeader,
+  indicator,
+  toneScale,
+  useGlass,
+} from '@uzipsa/ui/src/glass';
 
 /** Text one step up from the shared scale: +2 pt, same line rhythm. */
 export const FIELD_STEP = 2;
 /** Primary buttons: a thumb in a work glove hits them without looking. */
 export const BIG_BUTTON = 72;
+/** Every other team-leader target (design spec §7). */
+export const LEADER_TOUCH = 56;
 
 /** Size of a variant in the team app. */
 export const fieldType = (v: Variant) => ({
@@ -67,20 +78,64 @@ export function FadeIn({
   return <Animated.View style={[style, { opacity: t, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
+/**
+ * Conditional UI (design spec §9.1 #1): fades and rises in when `when` turns true, fades out with what it last showed
+ * before it unmounts, and turns back mid-exit from where it is. Children are only read while `when` is true.
+ * shortcut: the space it takes appears and goes after the fade, not animated; layout transitions come with Reanimated.
+ */
+export function Show({ when, children }: { when: boolean; children: ReactNode }) {
+  const { reduceMotion } = useGlass();
+  const [t] = useState(() => new Animated.Value(when ? 1 : 0));
+  const [gone, setGone] = useState(!when);
+  const [last, setLast] = useState(children);
+  if (when && gone) setGone(false);
+  if (when && children !== last) setLast(children);
+  useEffect(() => {
+    const ms = fieldMs(duration.short, reduceMotion);
+    const anim = Animated.timing(t, {
+      toValue: when ? 1 : 0,
+      duration: when ? ms : Math.round(ms * EXIT_FACTOR),
+      easing: bezier(when ? easing.enter : easing.exit),
+      useNativeDriver: true,
+    });
+    anim.start(({ finished }) => {
+      if (finished && !when) setGone(true);
+    });
+    return () => anim.stop();
+  }, [t, when, reduceMotion]);
+  if (gone && !when) return null;
+  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : distance.nudge, 0] });
+  return (
+    <Animated.View
+      style={{ opacity: t, transform: [{ translateY }] }}
+      accessibilityElementsHidden={!when}
+      importantForAccessibility={when ? 'auto' : 'no-hide-descendants'}
+      pointerEvents={when ? 'auto' : 'none'}
+    >
+      {when ? children : last}
+    </Animated.View>
+  );
+}
+
 /** The one filled button of a screen, 72 px tall; the press darkens smoothly instead of snapping. */
 export function BigButton({
   label,
   onPress,
   disabled = false,
   busy = false,
+  outline = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  /** A 56 pt bordered button for a leader's other actions; the screen keeps one filled button. */
+  outline?: boolean;
 }) {
   const off = disabled || busy;
-  const { fill, label: ink } = useFill();
+  const filled = useFill();
+  const fill = outline ? light.surface : filled.fill;
+  const ink = outline ? light.ink : filled.label;
   const { reduceMotion } = useGlass();
   const [press] = useState(() => new Animated.Value(0));
   const to = (v: number) =>
@@ -101,7 +156,9 @@ export function BigButton({
       onPressIn={() => to(1)}
       onPressOut={() => to(0)}
     >
-      <Animated.View style={[s.big, { backgroundColor: off ? light.surfaceHigh : fill, opacity }]}>
+      <Animated.View
+        style={[s.big, outline ? s.outline : null, { backgroundColor: off ? light.surfaceHigh : fill, opacity }]}
+      >
         {busy ? (
           <ActivityIndicator color={ink} />
         ) : (
@@ -152,11 +209,46 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[s.card, style]}>{children}</View>;
 }
 
+const SKELETON_ROWS = [28, 20, 20] as const;
+const SKELETON_LOOP_MS = 1200;
+
+/**
+ * First load (design spec §9.1 #3): a card-sized placeholder that fades in only after 200 ms (fast loads show
+ * nothing) and breathes 0.55 to 0.85; under reduce motion it holds still. The content then fades in over its place.
+ */
 export function Busy() {
+  const { reduceMotion } = useGlass();
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const show = Animated.timing(t, {
+      toValue: 0.85,
+      duration: fieldMs(duration.short, reduceMotion),
+      delay: indicator.showAfter,
+      easing: bezier(easing.enter),
+      useNativeDriver: true,
+    });
+    const breathe = Animated.loop(
+      Animated.sequence(
+        [0.55, 0.85].map((v) =>
+          Animated.timing(t, {
+            toValue: v,
+            duration: SKELETON_LOOP_MS / 2,
+            easing: bezier(easing.move),
+            useNativeDriver: true,
+          }),
+        ),
+      ),
+    );
+    const anim = reduceMotion ? show : Animated.sequence([show, breathe]);
+    anim.start();
+    return () => anim.stop();
+  }, [t, reduceMotion]);
   return (
-    <View style={s.busy}>
-      <ActivityIndicator color={light.brand} />
-    </View>
+    <Animated.View style={[s.card, { opacity: t }]} accessibilityRole="progressbar" accessibilityState={{ busy: true }}>
+      {SKELETON_ROWS.map((h, i) => (
+        <View key={i} style={[s.bone, { height: h, width: i === 0 ? '60%' : '100%' }]} />
+      ))}
+    </Animated.View>
   );
 }
 
@@ -187,5 +279,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.xl,
   },
-  busy: { paddingVertical: space.huge, alignItems: 'center' },
+  outline: { minHeight: LEADER_TOUCH, borderWidth: 1, borderColor: light.line },
+  bone: { backgroundColor: light.surfaceHigh, borderRadius: radii.tile },
 });
