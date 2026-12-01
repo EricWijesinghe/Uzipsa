@@ -76,6 +76,14 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
       // Switch-gated rows go last: appearing once the switches load, they push no row down.
       { slug: 'phone-orders', icon: 'c_phone_orders', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
+      {
+        slug: 'workers',
+        icon: 'c_partners',
+        label: 'wkTitle',
+        hint: 'navHintWorkers',
+        feature: 'team_app',
+        routeOpen: true,
+      },
     ],
   },
 ];
