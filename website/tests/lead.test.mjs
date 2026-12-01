@@ -16,12 +16,19 @@ const q = (s) => new URLSearchParams(s);
 
 test('the body keeps only filled fields, a whole size and the utm source', () => {
   const body = leadBody(
-    { kind: 'blind', phone: ' 010-1234-5678 ', name: '', address: ' 광주 ', area_pyeong: '24', preferred_date: '', message: '거실', consent: true },
-    q('utm_source=naver'),
+    { kind: 'blind', phone: ' 010-1234-5678 ', name: '', address: ' 광주 ', area_pyeong: '24', preferred_date: '', message: '거실', consent: true, third_party_consent: true },
+    q('utm_source=naver&region=Gwangju'),
   );
   assert.deepEqual(JSON.parse(JSON.stringify(body)), {
-    kind: 'blind', phone: '010-1234-5678', consent: true, address: '광주', message: '거실', area_pyeong: 24, source: 'naver',
+    kind: 'blind', phone: '010-1234-5678', consent: true, third_party_consent: true, address: '광주', message: '거실', area_pyeong: 24,
+    source: 'naver', region_code: 'gwangju',
   });
+});
+
+test('only partner hand-off kinds carry the third-party consent, an unticked box goes as false', () => {
+  assert.equal('third_party_consent' in leadBody({ kind: 'callback', phone: '01012345678', consent: true, third_party_consent: true }, q('')), false);
+  assert.equal(leadBody({ kind: 'internet', phone: '01012345678', consent: true, third_party_consent: false }, q('')).third_party_consent, false);
+  assert.equal(leadBody({ kind: 'blind', phone: '01012345678', consent: true }, q('')).third_party_consent, false);
 });
 
 test('an unknown kind falls back to a call-back and a blank size is left out', () => {
@@ -41,5 +48,6 @@ test('a switched-off form, a busy address and a bad phone each get their own tex
   assert.match(errorText(404, 'not_found'), /받지 않아요/);
   assert.match(errorText(429, 'rate_limited'), /잠시 뒤/);
   assert.match(errorText(400, 'invalid_phone'), /휴대폰/);
+  assert.match(errorText(400, 'third_party_consent_required'), /협력 업체/);
   assert.match(errorText(500, 'internal'), /보내지 못했어요/);
 });
