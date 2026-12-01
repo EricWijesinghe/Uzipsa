@@ -43,7 +43,7 @@ const SCREENS: Record<string, ComponentType> = {
   intake: IntakeScreen,
   staff: StaffScreen,
   settlements: SettlementsScreen,
-  // 재무: payee account approvals (M2.4); payouts themselves are still in the previous console.
+  // 재무: payee account approvals (M2.4); settlements and payouts are their own row (settlements).
   finance: PayoutAccountsScreen,
   account: AccountScreen,
   settings: SettingsScreen,

@@ -184,6 +184,120 @@ describe('정산 · 지급', () => {
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/settlements/payouts/po2/not-sent')).toHaveLength(2));
   });
 
+  it('releases a held line and offers nothing on a leader-kept offset line', async () => {
+    const { calls } = await mount(<SettlementsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: false },
+      'GET /v1/admin/settlements': [
+        { ...line, state: 'held' },
+        { ...line, id: 's2', state: 'offset', settle_kind: 'leader_collected', number: 'B-101' },
+      ],
+      'POST /v1/admin/settlements/s1/hold': { ok: true },
+    });
+    expect(await screen.findByText('김팀장 팀 · B-101')).toBeTruthy();
+    // Only the held line has a button; the 보류 state chip is the only other match for the word.
+    expect(screen.getAllByRole('button', { name: t('cRelease') })).toHaveLength(1);
+    expect(screen.queryAllByRole('button', { name: t('cHold') })).toHaveLength(t('pS_held') === t('cHold') ? 1 : 0);
+    await fireEvent.press(screen.getByRole('button', { name: t('cRelease') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/settlements/s1/hold')[0]?.body).toEqual({ hold: false }));
+  });
+
+  it('confirms a manual transfer, retries a failed send and syncs a sent one', async () => {
+    const { calls } = await mount(<SettlementsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: false },
+      'GET /v1/admin/settlements': [],
+      'GET /v1/admin/settlements/payouts': [
+        { ...tossPayout, provider: 'manual' },
+        { ...tossPayout, id: 'po3', state: 'failed' },
+        { ...tossPayout, id: 'po4', state: 'sent' },
+      ],
+      'POST /v1/admin/settlements/payouts/po1/confirm': needsStepUp({ id: 'po1', state: 'paid' }),
+      'POST /v1/admin/settlements/payouts/po3/retry': needsStepUp({ id: 'po3', state: 'requested' }),
+      'POST /v1/admin/settlements/payouts/po4/sync': { id: 'po4', state: 'paid' },
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('poConfirmPaid') }));
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/settlements/payouts/po1/confirm')).toHaveLength(2));
+    await fireEvent.press(screen.getByRole('button', { name: t('poRetry') }));
+    // The password given for the confirm still holds, so the retry goes through at once.
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/settlements/payouts/po3/retry')).toHaveLength(1));
+    await fireEvent.press(screen.getByRole('button', { name: t('poSync') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/settlements/payouts/po4/sync')).toHaveLength(1));
+  });
+
+  it('saves the payee tax type only when it changes, and registers the payee as a Toss seller', async () => {
+    const { calls } = await mount(<SettlementsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: false },
+      'GET /v1/admin/settlements': [],
+      'GET /v1/admin/settlements/payouts': [tossPayout],
+      'POST /v1/admin/settlements/partners/p1/tax-type': needsStepUp({ ok: true }),
+      'POST /v1/admin/settlements/toss-sellers/p1': needsStepUp({ seller_status: 'APPROVAL_REQUIRED', rev: 1 }),
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxType') }));
+    expect((await screen.findByRole('button', { name: t('save') })).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: t('tTaxBusiness') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await stepUp();
+    await waitFor(() =>
+      expect(sent(calls, 'POST /v1/admin/settlements/partners/p1/tax-type').at(-1)?.body).toEqual({
+        tax_type: 'business',
+      }),
+    );
+
+    await fireEvent.press(await screen.findByRole('button', { name: t('poSellerAction') }));
+    await fireEvent.changeText(await screen.findByLabelText(t('poSellerName')), '김팀장');
+    await fireEvent.changeText(screen.getByLabelText(t('poSellerEmail')), 'a@b.kr');
+    await fireEvent.changeText(screen.getByLabelText(t('poSellerPhone')), '010-1234-5678');
+    await fireEvent.press(screen.getByRole('button', { name: t('poSellerSubmit') }));
+    expect(await screen.findByText(t('poSellerDone', { status: 'APPROVAL_REQUIRED' }))).toBeTruthy();
+    expect(sent(calls, 'POST /v1/admin/settlements/toss-sellers/p1').at(-1)?.body).toEqual({
+      business_type: 'individual',
+      name: '김팀장',
+      email: 'a@b.kr',
+      phone: '01012345678',
+    });
+  });
+
+  it('offers not-sent to the developer when Toss has no record, and shows the owner-phone refusal', async () => {
+    const { calls } = await mount(<SettlementsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: true },
+      'GET /v1/admin/settlements': [],
+      'GET /v1/admin/settlements/payouts': [ambiguous],
+      'POST /v1/admin/settlements/payouts/po2/sync': ambiguous,
+      'POST /v1/admin/settlements/payouts/po2/not-sent': fail(409, 'owner_phone_required'),
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('poCheckToss') }));
+    expect(await screen.findByText(t('poCheckPending'))).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: t('poNotSent') }));
+    await fireEvent.press(await screen.findByRole('checkbox', { name: t('poNotSentChecked') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('poNotSentConfirm') }));
+    expect(await screen.findByText(t('err_owner_phone_required'))).toBeTruthy();
+    expect(sent(calls, 'POST /v1/admin/settlements/payouts/po2/not-sent')).toHaveLength(1);
+  });
+
+  it('never offers not-sent to an admin who is not the developer, even once Toss cannot answer', async () => {
+    await mount(<SettlementsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: false },
+      'GET /v1/admin/settlements': [],
+      'GET /v1/admin/settlements/payouts': [ambiguous],
+      'POST /v1/admin/settlements/payouts/po2/sync': fail(503, 'provider_unreachable'),
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('poCheckToss') }));
+    expect(await screen.findByRole('button', { name: t('poCheckToss') })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('poNotSent') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('poMarkFailed') })).toBeNull();
+  });
+
   it('reveals a manual payout account only on request', async () => {
     const { calls } = await mount(<SettlementsScreen />, {
       ...STEP_UP,
