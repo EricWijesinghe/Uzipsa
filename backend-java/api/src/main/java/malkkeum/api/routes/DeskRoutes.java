@@ -264,12 +264,14 @@ public class DeskRoutes {
 
     /**
      * The Centrex web password of the caller's own keyphone, for the desk program to log the keyphone in (the vendor
-     * OCX needs it in plain text). Only the staff member the phone is assigned to gets it, whatever their role; each
-     * hand-out is logged with the asking PC's address and audited. No password set: 409 centrex_password_unset.
+     * OCX needs it in plain text). Only the consultant the phone is assigned to gets it: admins and the developer
+     * only ever write it (plan 2.3), even on a phone they assigned to themselves. Each hand-out is logged with the
+     * asking PC's address and audited. No password set: 409 centrex_password_unset.
      */
     @GetMapping("/v1/desk/phones/{id}/centrex-login")
     public ResponseEntity<byte[]> centrexLogin(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = staff(req);
+        if (a.role() != Auth.Role.STAFF_CONSULTANT) throw ApiError.notFound();
         long id = ownPhone(db, a, idText);
         Object[] row = Sql.on(db, "SELECT number, centrex_pass_enc FROM desk_phones WHERE id = $1", id)
                 .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2)}).single();

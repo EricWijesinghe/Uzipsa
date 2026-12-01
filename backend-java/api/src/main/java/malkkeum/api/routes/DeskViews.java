@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.security.Auth;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -119,15 +120,21 @@ final class DeskViews {
                           FROM call_rings r JOIN desk_phones p ON p.id = r.phone_id LEFT JOIN staff s ON s.id = r.staff_id WHERE r.call_id = c.id),
               'recordings', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', g.id, 'phone', %s, 'file_name', g.file_name, 'reported_at', g.reported_at)
                                       ORDER BY g.id), '[]'::jsonb)
-                               FROM call_recordings g JOIN desk_phones p ON p.id = g.phone_id WHERE g.call_id = c.id),
+                               FROM call_recordings g JOIN desk_phones p ON p.id = g.phone_id
+                              WHERE g.call_id = c.id AND ($2::uuid IS NULL OR p.staff_id = $2::uuid)),
               'memo', (SELECT jsonb_build_object('content', m.body, 'updated_by_user_id', COALESCE(m.updated_by::text, ''),
                                                  'updated_by_name', COALESCE(s.name, ''), 'updated_at', m.updated_at)
                          FROM call_memos m LEFT JOIN staff s ON s.id = m.updated_by WHERE m.call_id = c.id),
               'same_caller_count', CASE WHEN c.caller IS NULL THEN 0 ELSE (SELECT count(*) FROM calls x WHERE x.caller = c.caller) END)"""
             .formatted(ANSWERED_PHONE, ANSWERED_NAME, phoneRef("p"), phoneRef("p"));
 
-    static Optional<Object> detail(JdbcClient db, long id) {
-        return Sql.on(db, "SELECT " + DETAIL + "::text FROM calls c WHERE c.id = $1", id).query(String.class).optional().map(SerdeJson::parse);
+    /**
+     * The full call for {@code viewer}: a consultant sees only their own desk's recording names (plan 2.3; a name can
+     * carry the caller's number), admins and the developer every desk's.
+     */
+    static Optional<Object> detail(JdbcClient db, long id, Auth.Caller viewer) {
+        UUID own = viewer.role() == Auth.Role.STAFF_CONSULTANT ? viewer.id() : null;
+        return Sql.on(db, "SELECT " + DETAIL + "::text FROM calls c WHERE c.id = $1", id, own).query(String.class).optional().map(SerdeJson::parse);
     }
 
     /** The card SQL with the staff member's id read from parameter {@code param} (e.g. "$2"). */
