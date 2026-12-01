@@ -185,7 +185,7 @@ v1.6.0 이하로 설치한 서버는 이 기능이 없으니 설치 줄을 한 �
 ### 서버 작업 요청 (API)
 사장님 인증을 거친 요청은 `POST /v1/admin/host/jobs` 로 들어가 작업 파일이 되고, 작업 실행기가 root 로 실행해요.
 허용된 종류는 다음뿐이에요: `backup-now`, `update`, `update-skip`, `channel stable|beta`, `restart api|web|db|all`, `schedule`,
-`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `workhost-set <도메인>|off`, `edge-split console|all|off` (all 은 dahae 가 거절), `rollback`, `keys-backup`
+`heartbeat <https 주소>|off`, `domain-check <도메인>`, `domain-set <도메인>`, `workhost-set <도메인>|off`, `devhost-set <도메인>|off` (허용 대역은 기본값만), `edge-split console|all|off` (all 은 dahae 가 거절), `rollback`, `keys-backup`
 (근거: [backend/crates/api/src/host_jobs.rs](../backend/crates/api/src/host_jobs.rs), [deploy/agent.sh](../deploy/agent.sh) `job_args_ok`).
 상태 확인(`status-refresh`)과 DNS 확인(`domain-check`)을 빼면 모든 종류에 사장님의 재인증(비밀번호)이 필요해요 (`needs_owner`).
 결과(DNS 확인 JSON)는 `GET /v1/admin/host/jobs/{id}/output` 으로 10분 동안 읽을 수 있어요.

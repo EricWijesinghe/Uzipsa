@@ -185,7 +185,7 @@ job_args_ok() { # 종류와 값의 짝이 맞아야 해요. 목록에 없는 종
     update-tag) tag_ok "$JOB_ARG" && tag_newer "$JOB_ARG" ;;
     logs) log_arg_ok ;;
     domain-check|domain-set) printf '%s' "$JOB_ARG" | grep -Eq "$DOMAIN_RE" ;;
-    workhost-set) [ "$JOB_ARG" = off ] || printf '%s' "$JOB_ARG" | grep -Eq "$DOMAIN_RE" ;;
+    workhost-set|devhost-set) [ "$JOB_ARG" = off ] || printf '%s' "$JOB_ARG" | grep -Eq "$DOMAIN_RE" ;;
     edge-split) case "$JOB_ARG" in off|console|all) ;; *) return 1 ;; esac ;;
     heartbeat) [ "$JOB_ARG" = off ] || heartbeat_url_ok "$JOB_ARG" ;;
     channel) case "$JOB_ARG" in stable|beta) ;; *) return 1 ;; esac ;;
@@ -423,6 +423,7 @@ dispatch() { # 종류에 맞는 명령 하나만 실행해요. 종료 코드를 
     domain-check) domain_check ;;
     domain-set) run_cli domain "$JOB_ARG" ;; # DNS 를 다시 보고, 새 주소가 응답하지 않으면 .env 를 되돌려요 (종료 코드 3)
     workhost-set) run_cli workhost "$JOB_ARG" ;;
+    devhost-set) run_cli devhost "$JOB_ARG" ;; # 콘솔에서는 기본 허용(테일넷)만: 다른 대역은 서버에서 dahae devhost 로
     edge-split) run_cli edge "$JOB_ARG" ;; # 직원용 주소가 인증서로 응답할 때만 켜고, 켠 뒤 응답하지 않으면 다시 꺼요
     keys-backup) keys_backup_job ;;
     keys-confirm) run_cli keys-confirm ;; # API 가 사장님의 한 번뿐인 내려받기 뒤에 넣어요
@@ -440,6 +441,7 @@ fail_reason() { # fail_reason 종료코드 : 도메인 바꾸기가 끝나지 �
     rollback:"$RC_NO_PREVIOUS") echo "되돌릴 이전 버전이 없어요 (업데이트를 한 번 한 뒤에 쓸 수 있어요). 지금 버전 그대로예요" ;;
     rollback:*) echo "되돌리지 못했어요. 시스템 상태를 확인하고 'dahae logs' 를 개발자에게 보여 주세요" ;;
     workhost-set:*) echo "직원용 주소를 정하지 못했어요: A 레코드가 이 서버를 가리키는지 확인하세요. 주소 분리가 켜져 있으면 먼저 꺼야 해요. 지금 서비스는 그대로예요" ;;
+    devhost-set:*) echo "개발자 주소를 정하지 못했어요: A 레코드가 이 서버를 가리키는지, 서비스·직원용 주소와 겹치지 않는지 확인하세요. 지금 서비스는 그대로예요" ;;
     edge-split:*) echo "주소 분리를 바꾸지 못했어요: 직원용 주소가 이 서버를 가리키고 https 로 응답해야 해요. 지금 그대로예요" ;;
     domain-set:*) echo "도메인을 바꾸지 못했어요: 새 도메인 A 레코드가 이 서버를 가리키는지, 방화벽(80·443)이 열려 있는지 확인하세요. 지금 서비스는 그대로예요" ;;
   esac

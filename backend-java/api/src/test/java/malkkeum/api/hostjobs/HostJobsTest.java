@@ -63,6 +63,10 @@ class HostJobsTest {
         for (String good : new String[] {"off", "console", "all"}) assertEquals("ok", err("edge-split", good), good);
         for (String bad : new String[] {"", "on", "ALL", "console all"}) assertEquals("invalid_job_arg", err("edge-split", bad), bad);
         assertTrue(HostJobs.Kind.WORKHOST_SET.needsOwner() && HostJobs.Kind.EDGE_SPLIT.needsOwner(), "owner with step-up");
+        assertEquals("ok", err("devhost-set", "dev.myshop.co.kr"));
+        assertEquals("ok", err("devhost-set", "off"));
+        for (String bad : new String[] {"", "localhost", "Dev.shop.kr", "a.com;id", "dev.shop.kr 100.64.0.0/10"}) assertEquals("invalid_job_arg", err("devhost-set", bad), bad);
+        assertTrue(HostJobs.Kind.DEVHOST_SET.needsOwner(), "developer with step-up");
     }
 
     @Test
