@@ -78,7 +78,8 @@ mod tests {
         let Ok(url) = std::env::var("DATABASE_URL") else { return };
         let settings = DbSettings {
             max_connections: 2,
-            statement_timeout_ms: 1234,
+            // The marker is also this query's real timeout: keep it far above a loaded CI runner's latency.
+            statement_timeout_ms: 61_234,
             idle_tx_timeout_ms: 5678,
             slow_query_ms: 1,
         };
@@ -88,6 +89,6 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("settings readable");
-        assert_eq!((stmt.as_str(), idle.as_str()), ("1234ms", "5678ms"));
+        assert_eq!((stmt.as_str(), idle.as_str()), ("61234ms", "5678ms"));
     }
 }

@@ -24,7 +24,12 @@ public final class Features {
     public static final String STAFF_MFA = "staff_mfa";
     /** M2.1: staff book a phone call (guest customer by phone), office notes, tags, brand and source; off, those routes answer 404. */
     public static final String PHONE_ORDERS = "phone_orders";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS);
+    /**
+     * M2.4: office money for phone orders: the 예약금 Toss payment link texted to the customer, the admin's manual
+     * deposit confirm and the two-person manual refund to a typed bank account. Off, those routes answer 404.
+     */
+    public static final String OFFICE_MONEY = "office_money";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY);
 
     private Features() {}
 

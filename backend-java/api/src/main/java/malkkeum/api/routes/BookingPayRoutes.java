@@ -85,6 +85,7 @@ public class BookingPayRoutes {
         SeenBody seenBody = Body.bind(p.node(), SeenBody.class);
         p.end();
         BookingRow b = BookingRow.owned(db, a.id(), id);
+        BookingCore.requireTossPayable(db, id);
         long deposit = BookingCore.depositDue(b);
         BookingCore.SeenQuote seen = new BookingCore.SeenQuote(seenBody.expectedDeposit(), seenBody.expectedFinalPrice(), seenBody.expectedQuoteMessageId());
         seen.validate();
@@ -116,6 +117,7 @@ public class BookingPayRoutes {
         PayRequest r = Body.bind(p.node(), PayRequest.class);
         p.end();
         BookingRow b = BookingRow.owned(db, a.id(), id);
+        BookingCore.requireTossPayable(db, id);
         long balance = BookingCore.balanceDue(b);
         BookingMoney.Charged[] charged = new BookingMoney.Charged[1];
         try {

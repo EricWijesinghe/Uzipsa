@@ -224,6 +224,7 @@ public class CheckoutRoutes {
             case DepositVariant v -> depositIntent(a.id(), v);
             case BalanceVariant v -> {
                 BookingRow b = BookingRow.owned(db, a.id(), v.bookingId());
+                BookingCore.requireTossPayable(db, b.id());
                 yield new Intent("balance", orderName("balance", false), b.id(), null, BookingCore.balanceDue(b));
             }
             default -> throw new IllegalStateException();
@@ -235,6 +236,24 @@ public class CheckoutRoutes {
             if (split.pg().value() <= 0) throw ApiError.badRequest("points_cover_total"); // the PG cannot charge zero won
             applied = split.points();
         }
+        return Http.json(200, open(a.id(), intent, method, gw, applied));
+    }
+
+    /**
+     * A deposit checkout for a booking the office texted a deposit link for ({@link DepositRoutes}): the booking's own
+     * customer pays exactly the link's amount, bound to the quote as it stands now (the settle re-checks it under lock).
+     */
+    Map<String, Object> openLinkDeposit(BookingRow b, long amount, String method) {
+        String gw = PaymentRoutes.ensureEnabled(db, providers, method);
+        BookingCore.requireTossPayable(db, b.id());
+        if (BookingCore.depositDue(b) != amount) throw ApiError.conflict("price_changed");
+        BookingCore.checkDepositPro(db, cfg, b.id());
+        SeenQuote card = BookingCore.currentQuote(db, b.id());
+        return open(b.userId(), new Intent("deposit", orderName("deposit", BookingCore.paysInFull(b)), b.id(), Json.obj("seen", card.json()), amount),
+                method, gw, 0);
+    }
+
+    private Map<String, Object> open(UUID user, Intent intent, String method, String gw, long applied) {
         // Checked before the row exists: a gateway that lost its key since ensureEnabled must not leave a pending checkout.
         Optional<Integrations.TossPayments> toss = providers.integ().tossPayments();
         String key;
@@ -244,15 +263,16 @@ public class CheckoutRoutes {
         UUID id = RequestId.uuidV7();
         OffsetDateTime expires = OffsetDateTime.ofInstant(Instant.now().plus(Duration.ofMinutes(CHECKOUT_TTL_MIN)), ZoneOffset.UTC);
         Sql.on(db, "INSERT INTO checkouts (id, user_id, kind, booking_id, draft, method, amount, points, status, expires_at, gateway) VALUES ($1,$2,$3,$4,$5,$6,$7,$9,'pending',$8,$10)",
-                id, a.id(), intent.kind(), intent.bookingId(), Sql.jsonb(intent.draft()), method, intent.amount(), expires, applied, gw).update();
-        return Http.json(200, Json.obj("id", id.toString(), "amount", intent.amount() - applied, "total", intent.amount(), "points", applied,
-                "order_name", intent.orderName(), "method", method, "gateway", gw, "channel_key", key));
+                id, user, intent.kind(), intent.bookingId(), Sql.jsonb(intent.draft()), method, intent.amount(), expires, applied, gw).update();
+        return Json.obj("id", id.toString(), "amount", intent.amount() - applied, "total", intent.amount(), "points", applied,
+                "order_name", intent.orderName(), "method", method, "gateway", gw, "channel_key", key);
     }
 
     private Intent depositIntent(UUID user, DepositVariant v) {
         SeenQuote seen = new SeenQuote(v.expectedDeposit(), v.expectedFinalPrice(), v.expectedQuoteMessageId());
         seen.validate();
         BookingRow b = BookingRow.owned(db, user, v.bookingId());
+        BookingCore.requireTossPayable(db, b.id());
         BookingCore.depositDue(b);
         // Early answer for the app. The card stored is the server's locked read, so settlement binds create->settle.
         SeenQuote card = BookingCore.checkSeenQuote(db, b.id(), seen);

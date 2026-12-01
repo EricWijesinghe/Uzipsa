@@ -18,7 +18,11 @@
     (function () {
       var back = null;
       try { back = sessionStorage.getItem('mk.payBack'); sessionStorage.removeItem('mk.payBack'); } catch (e) { /* private mode */ }
-      if (back && back.indexOf('/app/') === 0) location.replace(back + location.search);
+      if (back && back.indexOf('/app/') === 0) return location.replace(back + location.search);
+      // A deposit link paid in the browser (deposit.html keeps its token in this tab): show the result there.
+      var link = null;
+      try { link = sessionStorage.getItem('mk.payLink'); } catch (e) { /* private mode */ }
+      if (link) location.replace('/pay/deposit.html' + location.search);
     })();
   </script>
 </body>
