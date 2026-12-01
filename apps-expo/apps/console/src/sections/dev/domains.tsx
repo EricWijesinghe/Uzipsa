@@ -214,11 +214,11 @@ function MoveSection({ current }: { current: string }) {
   const going = moving !== null && note?.lost !== true && note?.done === undefined && !note?.bad;
   return (
     <View style={s.block}>
-      {!editing ? (
+      <Reveal show={!editing}>
         <View style={s.row}>
           <SecondaryButton label={t('cRbDomainChange')} onPress={() => setEditing(true)} />
         </View>
-      ) : null}
+      </Reveal>
       <Reveal show={editing}>
         <View style={s.block}>
           <LabeledField
@@ -272,15 +272,17 @@ function MoveSection({ current }: { current: string }) {
         {note ? (
           <View style={s.block}>
             <Txt color={note.bad ? light.danger : light.inkSoft}>{note.text}</Txt>
-            {note.lost && moving ? (
-              <TextButton label={t('cRbDomainFollow')} onPress={() => void follow(moving.id, moving.domain)} />
-            ) : null}
-            {note.done ? (
+            <Reveal show={!!(note.lost && moving)}>
+              {moving ? (
+                <TextButton label={t('cRbDomainFollow')} onPress={() => void follow(moving.id, moving.domain)} />
+              ) : null}
+            </Reveal>
+            <Reveal show={!!note.done}>
               <TextButton
                 label={t('cRbDomainOpenNew')}
-                onPress={() => void Linking.openURL(`https://${note.done}/admin/`)}
+                onPress={() => note.done && void Linking.openURL(`https://${note.done}/admin/`)}
               />
-            ) : null}
+            </Reveal>
           </View>
         ) : null}
       </Reveal>
@@ -445,12 +447,14 @@ function WorkHostSection({ edge, domain }: { edge: Json | null; domain: string }
         {t('cRbWorkTitle')}
       </Txt>
       <Txt>{host === null ? t('cRbWorkNone', { domain }) : t('cRbWorkCurrent', { host })}</Txt>
-      {host !== null ? <Muted>{split ? t('cRbWorkSplitOn') : t('cRbWorkSplitOff')}</Muted> : null}
-      {host === null && !editing ? (
+      <Reveal show={host !== null}>
+        <Muted>{split ? t('cRbWorkSplitOn') : t('cRbWorkSplitOff')}</Muted>
+      </Reveal>
+      <Reveal show={host === null && !editing}>
         <View style={s.row}>
           <SecondaryButton label={t('cRbKindWorkhostSet')} onPress={() => setEditing(true)} disabled={off} />
         </View>
-      ) : null}
+      </Reveal>
       <Reveal show={host === null && editing}>
         <View style={s.block}>
           <LabeledField
@@ -468,17 +472,17 @@ function WorkHostSection({ edge, domain }: { edge: Json | null; domain: string }
           </View>
         </View>
       </Reveal>
-      {host !== null && split ? (
+      <Reveal show={host !== null && split}>
         <View style={s.row}>
           <SecondaryButton
             label={t('cRbWorkUnsplit')}
             onPress={() => void runJob('edge-split', 'off')}
             disabled={off}
           />
-          <TextButton label={t('cRbWorkOpen')} onPress={() => void Linking.openURL(`https://${host}/admin/`)} />
+          <TextButton label={t('cRbWorkOpen')} onPress={() => host && void Linking.openURL(`https://${host}/admin/`)} />
         </View>
-      ) : null}
-      {host !== null && !split ? (
+      </Reveal>
+      <Reveal show={host !== null && !split}>
         <View style={s.block}>
           <Muted>{t('cRbWorkSplitWarn')}</Muted>
           <View style={s.row}>
@@ -491,7 +495,7 @@ function WorkHostSection({ edge, domain }: { edge: Json | null; domain: string }
             <TextButton label={t('cRbWorkClear')} onPress={() => void runJob('workhost-set', 'off')} disabled={off} />
           </View>
         </View>
-      ) : null}
+      </Reveal>
       <Reveal show={status !== null}>{status ? <Txt color={light.inkSoft}>{status}</Txt> : null}</Reveal>
     </View>
   );

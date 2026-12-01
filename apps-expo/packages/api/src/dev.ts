@@ -1,7 +1,9 @@
 // Developer calls (plan §5: `packages/api/dev.ts`): server jobs (update, channel, schedule, skip, backup, restart,
 // rollback, key copy, heartbeat, domains, work host), domain aliases and their checklist, app links, the store-build
 // baseline and the Toss payout switch. Imported only from the developer sections (apps/console/src/sections/dev),
-// never re-exported from the package index, so the staff and admin bundles do not carry them.
+// never re-exported from the package index. Until the variant stub lands, every console bundle carries them; the
+// server's developer guard is what refuses a non-developer.
+// shortcut: dev sections in all bundles, stub them per APP_VARIANT in M5.1 (plan §5, §7.8 bundle check).
 // Every write is the developer's (owner + single-use step-up); admins only read the job states.
 
 import type { Api } from './client';

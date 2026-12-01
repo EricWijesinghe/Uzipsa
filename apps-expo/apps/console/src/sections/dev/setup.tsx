@@ -45,7 +45,9 @@ export default function SetupWizardScreen() {
         {(d) => (
           <>
             <Progress d={d} />
-            {d.store_build ? <StoreBuildCard data={d.store_build as Json} /> : null}
+            <Reveal show={!!d.store_build}>
+              {d.store_build ? <StoreBuildCard data={d.store_build as Json} /> : null}
+            </Reveal>
             <HeartbeatCard configured={d.heartbeat_configured === true} />
             <AppLinksSection />
             <DomainCard business={(d.business ?? {}) as Json} />
@@ -74,16 +76,18 @@ function Progress({ d }: { d: Json }) {
   const { t } = useT();
   const { fill } = useFill();
   const { done, total } = setupProgress(d);
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  const part = total === 0 ? 0 : done / total;
   return (
     <Card
       title={done === total ? t('cSetupAllDone') : t('cSetupTitle')}
       right={<Txt variant="label">{t('cSetupProgress', { done: String(done), total: String(total) })}</Txt>}
     >
       <View style={s.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: done }}>
-        <View style={[s.bar, BAR_MOVE, { width: `${pct}%`, backgroundColor: fill }]} />
+        <View style={[s.bar, BAR_MOVE, { transform: [{ scaleX: part }], backgroundColor: fill }]} />
       </View>
-      {d.dev_mode === true ? <Txt color={light.danger}>{t('cSetupDevMode')}</Txt> : null}
+      <Reveal show={d.dev_mode === true}>
+        <Txt color={light.danger}>{t('cSetupDevMode')}</Txt>
+      </Reveal>
       <Muted>{t('devSetupMore')}</Muted>
     </Card>
   );
@@ -188,7 +192,9 @@ function HeartbeatCard({ configured }: { configured: boolean }) {
       />
       <View style={s.row}>
         <SecondaryButton label={t('save')} onPress={() => void save(url)} disabled={busy} />
-        {configured ? <TextButton label={t('cRbOff')} onPress={() => void save('off')} /> : null}
+        <Reveal show={configured}>
+          <TextButton label={t('cRbOff')} onPress={() => void save('off')} disabled={busy} />
+        </Reveal>
       </View>
     </Card>
   );
@@ -312,11 +318,12 @@ function PayoutSwitchCard({ on }: { on: boolean }) {
   );
 }
 
-const BAR_MOVE = transition(['width'], duration.long);
+// Scaled, not resized: the bar's growth never lays the page out again (design spec §0 rule 4).
+const BAR_MOVE = transition(['transform'], duration.long);
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   block: { gap: space.xs },
   track: { height: 10, borderRadius: radii.pill, backgroundColor: light.line, overflow: 'hidden' },
-  bar: { height: 10, borderRadius: radii.pill },
+  bar: { height: 10, width: '100%', borderRadius: radii.pill, transformOrigin: 'left' },
 });
