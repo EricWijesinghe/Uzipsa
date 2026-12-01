@@ -2,24 +2,26 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { groupTitle } from '@uzipsa/domain';
+import { groupTitle, isListed } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Icon, ListRow, light } from '@uzipsa/ui';
 
-import { useServiceGroups } from '../../src/api';
+import { useServiceGroups, useServices } from '../../src/api';
 import { BackHeader } from '../../src/header';
 
-/** Services of one home category (c06). */
+/** Services of one home category (c06); quote services stay out of the customer catalogue. */
 export default function GroupScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const router = useRouter();
   const { lang, service } = useT();
   const group = useServiceGroups().data?.find((g) => g.code === code);
+  const quoted = new Set((useServices().data ?? []).filter((sv) => !isListed(sv)).map((sv) => sv.code));
+  const rows = (group?.services ?? []).filter((sv) => !quoted.has(sv));
   return (
     <SafeAreaView edges={['top']} style={s.screen}>
       <BackHeader title={group ? groupTitle(group, lang) : ''} />
       <ScrollView>
-        {(group?.services ?? []).map((sv) => (
+        {rows.map((sv) => (
           <ListRow
             key={sv}
             leading={<Icon id={`svc_${sv}`} size={36} />}

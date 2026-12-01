@@ -27,7 +27,7 @@ const catalogue = (call: FakeCall) => {
               chooser: 'list',
               icon: 'svc_living',
               badge: 'HOT',
-              services: ['kitchen', 'bathroom'],
+              services: ['kitchen', 'bathroom', 'window'],
             },
           ],
         },
@@ -37,6 +37,7 @@ const catalogue = (call: FakeCall) => {
         body: [
           { code: 'kitchen', pricing: { type: 'fixed', price: 45000, minutes: 120 } },
           { code: 'bathroom', pricing: { type: 'fixed', price: 59000, minutes: 90 } },
+          { code: 'window', pricing: { type: 'quote' } },
         ],
       };
     case 'GET /v1/content':
@@ -103,6 +104,8 @@ describe('browse', () => {
     await setup('/');
     expect(await screen.findByText('HOT')).toBeTruthy();
     await fireEvent.press(screen.getByText('거주 청소'));
+    expect(await screen.findByText('화장실 청소')).toBeTruthy();
+    expect(screen.queryByText('창문 청소')).toBeNull(); // quote services stay out of the catalogue
     await fireEvent.press(await screen.findByText('주방 청소'));
     expect((await screen.findAllByText('45,000원')).length).toBe(2); // fact card and bottom bar (c07)
     expect(screen.getByText('2시간')).toBeTruthy();

@@ -612,7 +612,6 @@
  "durHM": "{h} h {m} min",
  "durM": "{m} min",
  "about": "about {value}",
- "fromPrice": "from {price}",
  "quoteBadge": "Quote",
  "status0": "In consultation",
  "status1": "Confirmed",
