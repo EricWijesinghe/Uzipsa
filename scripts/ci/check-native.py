@@ -662,8 +662,13 @@ def check_console_web(caddy):
     # and the former console behind the developer's switch (the API answers Caddy's forward_auth).
     dev = re.search(r"^\{\$DEV_SITE:[^}]*\} \{\n(.*?)^\}", caddy, re.S | re.M)
     body = dev.group(1) if dev else ""
-    check(dev is not None and "import site dev" in body and re.search(r"handle_path /dev/\* \{\s+root \* /srv/console-dev\n", body) is not None,
-          "deploy/Caddyfile: the developer host site serves /dev/* from /srv/console-dev and imports `site dev`")
+    check(dev is not None and "import site dev" in body and "import dev-console-{args[0]}-{$DEV_ONLY}" in caddy
+          and re.search(r"^\(dev-console\) \{\n\thandle_path /dev/\* \{\n\t\troot \* /srv/console-dev\n", caddy, re.M) is not None,
+          "deploy/Caddyfile: the shared site imports dev-console-<site>-{$DEV_ONLY} and the developer host imports `site dev`")
+    for site_name, served in [("public", False), ("work", False), ("dev", True)]:
+        snip = re.search(rf"^\(dev-console-{site_name}-on\) \{{\n(.*?)^\}}", caddy, re.S | re.M)
+        check(snip is not None and ("import dev-console" in snip.group(1)) == served,
+              f"deploy/Caddyfile: with a developer host, /dev/ is {'served' if served else 'not served'} on the {site_name} site")
     check("@outside not remote_ip {$DEV_ALLOW:" in body and "rewrite @outside /internal/" in body,
           "deploy/Caddyfile: the developer host rewrites clients outside DEV_ALLOW to the 404 /internal path")
     check(caddy.count("/srv/console-dev") == 1, "deploy/Caddyfile: /srv/console-dev is served on the developer host only")

@@ -16,7 +16,8 @@
 #                            apps keep working), only website pages get a 302 to DOMAIN. The API decides which hosts
 #                            (crates/api/src/domains.rs); nothing about them is in compose or .env.
 #   https://DEV_HOST/dev/    the developer console (DEV_HOST in .env, `dahae devhost`), on that host only and only for the
-#                            addresses in DEV_ALLOW (default: the Tailscale tailnet). Without DEV_HOST it is a placeholder.
+#                            addresses in DEV_ALLOW (default: the Tailscale tailnet). Until a DEV_HOST is set, /dev/ is
+#                            served like /admin/ (the developer keeps the developer screens across the auto-update).
 #   https://WORK_HOST/*      the console and staff host (WORK_HOST in .env, `dahae workhost`): served like DOMAIN. Once
 #                            EDGE_SPLIT is set (`dahae edge console|all`), the console and staff paths answer only there
 #                            (the main and former domains send /admin to it and 404 the rest). Both unset = as before.
@@ -103,6 +104,39 @@
 (gate-dev-console) {
 }
 (gate-dev-all) {
+}
+
+# The developer console (/dev/, the developer variant built with base /dev): on the developer host always, elsewhere
+# only until a developer host is set (DEV_ONLY is `on` once DEV_HOST is, compose), picked like the gates above.
+(dev-console) {
+	handle_path /dev/* {
+		root * /srv/console-dev
+		@dev_console_route {
+			not path /_expo/* /assets/* /icons/*
+			file {path} /index.html
+		}
+		rewrite @dev_console_route {file_match.relative}
+		header Cache-Control "no-cache"
+		@dev_console_shell path / /index.html
+		templates @dev_console_shell
+		file_server
+	}
+}
+(dev-console-public-) {
+	import dev-console
+}
+(dev-console-work-) {
+	import dev-console
+}
+(dev-console-dev-) {
+	import dev-console
+}
+(dev-console-public-on) {
+}
+(dev-console-work-on) {
+}
+(dev-console-dev-on) {
+	import dev-console
 }
 
 # Edge rate limits for sign-in, on with the split (any EDGE_SPLIT value), by client address. Signed-in calls are
@@ -301,6 +335,8 @@
 	# Expo console: file names under _expo/ and assets/ carry content hashes, but the shell revalidates like the rest.
 	# Only the shell page (index.html) is templated, as for the Flutter shells below. A hashed file that is gone (a tab
 	# left open across an update) is a 404, not the shell with 200, so the bundle loader fails cleanly and reloads.
+	import dev-console-{args[0]}-{$DEV_ONLY}
+
 	redir /admin /admin/
 	handle_path /admin/* {
 		root * /srv/console
@@ -414,8 +450,8 @@
 }
 
 # The developer host. DEV_SITE is DEV_HOST (compose); without one it is this placeholder, plain HTTP on a port the
-# container does not publish. Only the developer console lives here (/dev/, the developer variant built with base /dev);
-# the rest is the shared site stamped `dev` (security/Edge.java). Anyone outside DEV_ALLOW (CIDRs; compose defaults it
+# container does not publish. The developer console lives here (/dev/, snippet dev-console); the rest is the shared site
+# stamped `dev` (security/Edge.java). Anyone outside DEV_ALLOW (CIDRs; compose defaults it
 # to the tailnet, 100.64.0.0/10 and fd7a:115c:a1e0::/48) gets 404 for every path: rewrite runs before every handle.
 {$DEV_SITE:http://dev.invalid:2022} {
 	import tls-{$TLS_MODE}
@@ -426,19 +462,6 @@
 		remote_ip {$DEV_ALLOW:100.64.0.0/10 fd7a:115c:a1e0::/48}
 	}
 	redir @dev_root /dev/
-	# The developer console, served like /admin/ (hashed bundle files, templated shell).
-	handle_path /dev/* {
-		root * /srv/console-dev
-		@dev_console_route {
-			not path /_expo/* /assets/* /icons/*
-			file {path} /index.html
-		}
-		rewrite @dev_console_route {file_match.relative}
-		header Cache-Control "no-cache"
-		@dev_console_shell path / /index.html
-		templates @dev_console_shell
-		file_server
-	}
 	import site dev
 }
 

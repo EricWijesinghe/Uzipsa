@@ -58,7 +58,7 @@ cat /var/log/caddy/access.log'
 # The developer host here admits only 192.0.2.1, so this loopback client is outside: every path is 404.
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host dev.shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
-    -e DEV_SITE=dev.shop.example.com -e DEV_ALLOW=192.0.2.1/32 \
+    -e DEV_SITE=dev.shop.example.com -e DEV_ONLY=on -e DEV_ALLOW=192.0.2.1/32 \
     -e "TICKET=$ticket" -e "TOKEN=$token" -e "SIG=$sig" -e "PROGRESS=$progress" -e "PHONE=$phone" -e "NAME=$name" \
     -e "STEPUP=$stepup" -e "BEARER=$bearer" -e "COOKIE=$cookie" -e "REFERER=$referer" \
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$probe"); then
@@ -98,7 +98,7 @@ echo "LEGACY=$(st https://work.shop.example.com/admin-legacy/)"'
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host work.shop.example.com:127.0.0.1 \
     --add-host dev.shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
-    -e WORK_SITE=work.shop.example.com -e EDGE_SPLIT=all -e DEV_SITE=dev.shop.example.com -e DEV_ALLOW=127.0.0.0/8 \
+    -e WORK_SITE=work.shop.example.com -e EDGE_SPLIT=all -e DEV_SITE=dev.shop.example.com -e DEV_ONLY=on -e DEV_ALLOW=127.0.0.0/8 \
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$split_probe"); then
   echo "::error::host split check could not run Caddy"; exit 1
 fi
