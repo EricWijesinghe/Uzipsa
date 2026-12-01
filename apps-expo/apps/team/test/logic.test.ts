@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { allowsCleartext, appId, buildConfig, buildNumber, DEFAULT_APP_ID } from '../app.config';
 import { apiBase } from '../src/api';
 import { addressLine, dialUrl, kstDate, notesLines, spanRange, statusKey, statusTone } from '../src/jobs';
-import { BIG_BUTTON, fieldMs, fieldType } from '../src/kit';
+import { BIG_BUTTON, fieldMs, fieldType, MIN_TOUCH_FIELD } from '../src/kit';
 
 // 2030-01-10 23:30 KST = 14:30 UTC.
 const NOW = Date.UTC(2030, 0, 10, 14, 30);
@@ -44,8 +44,9 @@ describe('job labels', () => {
 
 describe('field sizes and motion', () => {
   it('steps text up 2 pt and keeps primary buttons 72 px', () => {
-    expect(fieldType('body')).toEqual({ fontSize: 17, lineHeight: 24 });
+    expect(fieldType('body')).toEqual({ fontSize: 17, lineHeight: 26 });
     expect(BIG_BUTTON).toBe(72);
+    expect(MIN_TOUCH_FIELD).toBe(56);
     expect(fieldMs(280, false)).toBe(210);
     expect(fieldMs(280, true)).toBe(150);
   });
@@ -61,6 +62,14 @@ describe('app config', () => {
     expect(cfg.android?.package).toBe('kr.co.uzipsa.partner');
     expect(cfg.userInterfaceStyle).toBe('light');
     expect(cfg.platforms).toEqual(['ios', 'android']);
+  });
+
+  it('ships its own icons and launch image, never the Expo default', () => {
+    const cfg = buildConfig({});
+    expect(cfg.ios?.icon).toBe('./assets/icon.png');
+    expect(cfg.android?.icon).toBe('./assets/icon.png');
+    expect(cfg.android?.adaptiveIcon?.foregroundImage).toBe('./assets/android-icon-foreground.png');
+    expect(cfg.plugins).toContain('../customer/plugins/ios-splash');
   });
 
   it('checks build numbers', () => {

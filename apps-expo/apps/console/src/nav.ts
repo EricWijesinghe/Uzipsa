@@ -76,6 +76,15 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
       // Switch-gated rows go last: appearing once the switches load, they push no row down.
       { slug: 'phone-orders', icon: 'c_phone_orders', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
+      // M3.1: team leaders' and workers' phones; the office approves a new one or cuts off a lost one.
+      {
+        slug: 'team-devices',
+        icon: 'c_staff',
+        label: 'navTeamDevices',
+        hint: 'navHintTeamDevices',
+        adminOnly: true,
+        feature: 'team_app',
+      },
     ],
   },
 ];

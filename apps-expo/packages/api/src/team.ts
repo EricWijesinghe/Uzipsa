@@ -13,10 +13,14 @@ const id = encodeURIComponent;
 
 /** Where the install id lives (secure storage); it names this phone in the office's approval list. */
 export const TEAM_DEVICE_KEY = 'team.device';
+/** Where the device key lives (secure storage): the server's secret that proves this phone is the bound one. */
+export const TEAM_DEVICE_SECRET = 'team.device_key';
+/** Header the bound phone sends its device key in when it hands the sign-in to another phone. */
+export const TEAM_KEY_HEADER = 'x-team-device-key';
 
 /**
- * The install id, made once. Not a secret (sessions are bound to it on the server through the refresh family), so
- * randomKey's fallback is enough where the runtime has no WebCrypto.
+ * The install id, made once. A label only, never proof: the server gives the bound phone a device key for that
+ * (TEAM_DEVICE_SECRET), so randomKey's fallback is enough where the runtime has no WebCrypto.
  */
 export async function teamDeviceId(store: KeyStore): Promise<string> {
   const known = await store.get(TEAM_DEVICE_KEY);
@@ -34,33 +38,49 @@ const pendingAnswer = z.object({
   request_id: z.string().min(1),
 });
 
-/** Checks a sign-in answer: tokens are stored (signed in), or the new phone waits for approval. */
-async function settle(api: Api, res: Response): Promise<TeamSignIn | 'waiting'> {
+const deviceKeyAnswer = z.object({ device_key: z.string().min(1) });
+
+/**
+ * Checks a sign-in answer: tokens are stored (signed in), with the device key when the server bound this phone, or
+ * the new phone waits for approval.
+ */
+async function settle(api: Api, store: KeyStore, res: Response): Promise<TeamSignIn | 'waiting'> {
   const body: unknown = await res.json().catch(() => undefined);
   if (!res.ok) throw ApiError.from(res.status, body);
   if (res.status === 202) {
     const p = pendingAnswer.safeParse(body);
     return p.success ? { status: 'pending', claimToken: p.data.claim_token, requestId: p.data.request_id } : 'waiting';
   }
-  await api.session.save(api.parseTokens(body, res.status));
+  const tokens = api.parseTokens(body, res.status);
+  const key = deviceKeyAnswer.safeParse(body);
+  // The key first: a session without it would ask the office again at the next sign-in.
+  if (key.success) await store.set(TEAM_DEVICE_SECRET, key.data.device_key);
+  await api.session.save(tokens);
   return { status: 'signed_in' };
 }
 
 const post = (api: Api, path: string, body: unknown) =>
   api.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-/** Exchanges the SMS code for a session on this phone, or a claim token while another phone holds the sign-in. */
+/**
+ * Exchanges the SMS code for a session on this phone, or a claim token while another phone holds the sign-in. The
+ * device key from `store` (if this phone was bound before) proves it is the bound one.
+ */
 export async function teamVerify(
   api: Api,
   input: { phone: string; code: string; deviceId: string; deviceLabel: string },
+  store: KeyStore,
 ): Promise<TeamSignIn> {
+  const key = await store.get(TEAM_DEVICE_SECRET);
   const r = await settle(
     api,
+    store,
     await post(api, '/v1/team/auth/verify', {
       phone: input.phone,
       code: input.code,
       device_id: input.deviceId,
       device_label: input.deviceLabel,
+      ...(key ? { device_key: key } : {}),
     }),
   );
   if (r === 'waiting') throw new ApiError(202, 'bad_response');
@@ -68,8 +88,8 @@ export async function teamVerify(
 }
 
 /** Asks whether the waiting phone was approved: true once signed in, false while it still waits. */
-export async function teamClaim(api: Api, claimToken: string): Promise<boolean> {
-  const r = await settle(api, await post(api, '/v1/team/auth/claim', { claim_token: claimToken }));
+export async function teamClaim(api: Api, claimToken: string, store: KeyStore): Promise<boolean> {
+  const r = await settle(api, store, await post(api, '/v1/team/auth/claim', { claim_token: claimToken }));
   return r !== 'waiting' && r.status === 'signed_in';
 }
 
@@ -122,6 +142,16 @@ export interface TeamDevice {
   approved_at: string | null;
 }
 export const teamDevices = (api: Api) => call<TeamDevice[]>(api, 'GET', '/v1/team/devices');
-/** Moves the sign-in to the waiting phone; this phone is signed out at its next refresh. */
-export const approveTeamDevice = (api: Api, requestId: string) =>
-  call(api, 'POST', `/v1/team/devices/${id(requestId)}/approve`, { body: {} });
+/**
+ * Moves the sign-in to the waiting phone, proven by this phone's device key; this phone is signed out at its next
+ * refresh. A phone without the key gets 403 (the office approves instead).
+ */
+export async function approveTeamDevice(api: Api, requestId: string, store: KeyStore): Promise<void> {
+  const key = await store.get(TEAM_DEVICE_SECRET);
+  const res = await api.request(`/v1/team/devices/${id(requestId)}/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(key ? { [TEAM_KEY_HEADER]: key } : {}) },
+    body: '{}',
+  });
+  if (!res.ok) throw ApiError.from(res.status, await res.json().catch(() => undefined));
+}

@@ -54,6 +54,7 @@ export function buildConfig(env: Env): ExpoConfig {
       appleTeamId: '283BFNU8GR',
       buildNumber: build === undefined ? undefined : String(build),
       deploymentTarget: '16.4',
+      icon: './assets/icon.png', // 1024 px, no alpha (App Store rule); the Uzipsa mark, as the customer app
       supportsTablet: false,
       infoPlist: {
         CFBundleDisplayName: '우집사 팀',
@@ -64,7 +65,8 @@ export function buildConfig(env: Env): ExpoConfig {
     android: {
       package: id,
       versionCode: build,
-      adaptiveIcon: { backgroundColor: '#27A2BD' },
+      icon: './assets/icon.png',
+      adaptiveIcon: { foregroundImage: './assets/android-icon-foreground.png', backgroundColor: '#27A2BD' },
       permissions: [],
     },
     locales: {
@@ -74,6 +76,8 @@ export function buildConfig(env: Env): ExpoConfig {
     plugins: [
       'expo-router',
       ['expo-secure-store', { faceIDPermission: false }],
+      // The customer app's brand launch screen (wordmark on brand colour) from ./assets/splash-logo.png.
+      '../customer/plugins/ios-splash',
       ['expo-build-properties', { android: { usesCleartextTraffic: allowsCleartext(env) } }],
     ],
     experiments: { typedRoutes: false },
