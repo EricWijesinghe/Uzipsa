@@ -85,6 +85,14 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         adminOnly: true,
         feature: 'team_app',
       },
+      {
+        slug: 'workers',
+        icon: 'c_partners',
+        label: 'wkTitle',
+        hint: 'navHintWorkers',
+        feature: 'team_app',
+        routeOpen: true,
+      },
     ],
   },
 ];

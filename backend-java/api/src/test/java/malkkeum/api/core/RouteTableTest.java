@@ -94,7 +94,15 @@ class RouteTableTest {
             // M3.2 team progress and sync
             RustRoutes.key("POST", "/v1/team/jobs/{id}/arrive"), RustRoutes.key("POST", "/v1/team/jobs/{id}/start"),
             RustRoutes.key("POST", "/v1/team/jobs/{id}/complete"), RustRoutes.key("POST", "/v1/team/jobs/{id}/notes"),
-            RustRoutes.key("GET", "/v1/team/sync"));
+            RustRoutes.key("GET", "/v1/team/sync"),
+            // M3.3 worker pool
+            RustRoutes.key("GET", "/v1/team/crew"), RustRoutes.key("GET", "/v1/team/crew/available"), RustRoutes.key("POST", "/v1/team/crew/requests"),
+            RustRoutes.key("POST", "/v1/team/crew/requests/{id}/cancel"), RustRoutes.key("DELETE", "/v1/team/crew/days/{id}"),
+            RustRoutes.key("GET", "/v1/team/worker/days"), RustRoutes.key("POST", "/v1/team/worker/days/{id}/accept"),
+            RustRoutes.key("POST", "/v1/team/worker/days/{id}/reject"), RustRoutes.key("PUT", "/v1/team/worker/days-off"),
+            RustRoutes.key("GET", "/v1/admin/workers"), RustRoutes.key("POST", "/v1/admin/workers"), RustRoutes.key("PUT", "/v1/admin/workers/{id}/wage"),
+            RustRoutes.key("POST", "/v1/admin/workers/{id}/remove"), RustRoutes.key("GET", "/v1/admin/crew-requests"),
+            RustRoutes.key("POST", "/v1/admin/crew-requests/{id}/decide"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

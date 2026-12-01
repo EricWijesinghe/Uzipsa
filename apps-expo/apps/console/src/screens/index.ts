@@ -25,6 +25,7 @@ import SettingsScreen from './settings';
 import SmsScreen from './sms';
 import StaffScreen from './staff';
 import TeamDevicesScreen from './team-devices';
+import WorkersScreen from './workers';
 
 const SCREENS: Record<string, ComponentType> = {
   inbox: InboxScreen,
@@ -50,6 +51,7 @@ const SCREENS: Record<string, ComponentType> = {
   leads: LeadsScreen,
   'price-matrix': PriceMatrixScreen,
   'team-devices': TeamDevicesScreen,
+  workers: WorkersScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */
