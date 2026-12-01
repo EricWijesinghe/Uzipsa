@@ -18,6 +18,7 @@ export interface Office {
   enabled?: boolean;
   payment_mode?: string | null;
   depositor_name?: string | null;
+  channel?: string | null;
 }
 
 type Ask = 'link' | 'confirm' | 'refund' | null;
@@ -28,8 +29,10 @@ export function officeActions(b: Pick<Booking, 'status' | 'deposit'>, office: Of
   const offline = office?.payment_mode === 'offline';
   return {
     link: !!office?.enabled && open && !offline,
-    confirm: !!office?.enabled && open && admin,
-    refund: !!office?.enabled && offline && admin && b.status >= 0,
+    // An app booking pays in the app (the server answers 409 app_booking).
+    confirm: !!office?.enabled && open && admin && office?.channel !== 'app',
+    // A refund usually follows the cancel, so a cancelled booking keeps it.
+    refund: !!office?.enabled && offline && admin,
   };
 }
 

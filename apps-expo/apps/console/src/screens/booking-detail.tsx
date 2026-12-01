@@ -13,6 +13,7 @@ import {
   approveRefundRequest,
   completeBooking,
   manualRefundAccount,
+  markRefundTransferred,
   refundRequests,
   rejectRefundRequest,
   useApi,
@@ -220,6 +221,10 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
   );
 }
 
+/** An approved bank refund the office has not recorded as sent yet. */
+export const awaitsTransfer = (r: Record<string, unknown>) =>
+  r.manual === true && r.state === 'approved' && r.transferred_at == null;
+
 /**
  * Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject
  * (confirmed, the password again). A bank refund (`manual`) is approved by an admin other than the one who asked;
@@ -235,7 +240,7 @@ function RefundRequests({ bookingId }: { bookingId: string }) {
   const q = useAdmin(['refund-requests', bookingId], (a) => refundRequests(a, bookingId), isAdmin(role));
   const items = q.data?.items ?? [];
   const pending = items.filter((r) => r.state === 'pending');
-  const toTransfer = items.filter((r) => r.state === 'approved' && r.manual === true);
+  const toTransfer = items.filter(awaitsTransfer);
   if (pending.length === 0 && toTransfer.length === 0) return null;
   const line = (r: Record<string, unknown>) =>
     t(r.manual === true ? 'cManualRefundLine' : 'cRefundRequestLine', {
@@ -251,7 +256,14 @@ function RefundRequests({ bookingId }: { bookingId: string }) {
       {toTransfer.map((r) => (
         <View key={str(r.id)} style={s.facts}>
           <Txt>{line(r)}</Txt>
-          <SecondaryButton label={t('cManualRefundAccount')} onPress={() => void reveal(str(r.id))} disabled={busy} />
+          <View style={s.actions}>
+            <SecondaryButton label={t('cManualRefundAccount')} onPress={() => void reveal(str(r.id))} disabled={busy} />
+            <SecondaryButton
+              label={t('cRefundTransferred')}
+              onPress={() => void run(() => markRefundTransferred(api, str(r.id)), { done: 'cRefundTransferredDone' })}
+              disabled={busy}
+            />
+          </View>
         </View>
       ))}
       <GlassDialog
