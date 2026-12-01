@@ -1689,11 +1689,6 @@ class TEn extends T {
   }
 
   @override
-  String fromPrice(String price) {
-    return 'from $price';
-  }
-
-  @override
   String get quoteBadge => 'Quote';
 
   @override

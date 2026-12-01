@@ -8,9 +8,18 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-01
+
+### Changed
+- The customer apps (iPhone, Android and the web app at /app/) show each service's options at fixed prices instead of a "~" starting price, and on-site quote services are not listed.
+- The search pages for each service and district, and the home page's data for search engines, show fixed option prices with no "부터", no price ranges and no quote wording.
+
 ## [3.3.0] - 2026-12-02
 
 3.3.0 brings DODA's office work into the console: phone orders, deposits and bank refunds, the customer intake link, office texts to customers, the assignment board for team leaders, and the consult request pool with a price list for phone quotes. Each part has its own switch under 시스템 상태 and stays off until the developer turns it on. Payout account approvals work right after the update: from then on a new or changed payout account waits for a second admin before payouts use it.
+
+### Changed
+- Website prices are fixed: each service lists every option at its own price (for example 욕실 1곳 39,000원 · 2곳 52,000원), with no "부터" and no on-site quote products. The quote FAQ is gone and the terms say every service is sold at its listed price.
 
 ### Added
 - Phone orders (전화 주문): staff book a phone call as a booking. The customer is found by phone number (+82 010 numbers work too) or added as a guest who has not signed up yet; when that guest later signs in, the account opens as a new sign-up. Every booking gets an office panel with a brand, where the customer came from, tags and staff-only notes. Two staff saving the same booking at once cannot overwrite each other: the second is asked to check the fresh details first. Admins keep the brand, source and tag lists; switched-off items stay on old bookings. Office notes are erased with the customer's other personal data.
