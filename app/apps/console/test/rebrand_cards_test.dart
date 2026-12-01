@@ -106,9 +106,7 @@ void main() {
     await enterStepUpPassword(tester);
     final ack = fake.lastCall('POST', '/admin/setup/store-build/ack')!;
     expect(ack.headers['x-step-up'], testStepUp);
-    expect(ack.body, {
-      'build_url': 'https://github.com/acme/app/actions',
-    });
+    expect(ack.body, {'build_url': 'https://github.com/acme/app/actions'});
     expect(acked, 1);
     await unmount(tester);
   });
