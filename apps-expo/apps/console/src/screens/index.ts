@@ -8,6 +8,7 @@ import AssignScreen from './assign';
 import AuditScreen from './audit';
 import BannersScreen from './content';
 import CustomersScreen from './customers';
+import FieldSettleScreen from './field-settle';
 import InboxScreen from './inbox';
 import IntakeScreen from './intake';
 import LeadsScreen from './leads';
@@ -29,6 +30,7 @@ const SCREENS: Record<string, ComponentType> = {
   inbox: InboxScreen,
   schedule: ScheduleScreen,
   assign: AssignScreen,
+  'field-settle': FieldSettleScreen,
   'phone-orders': PhoneOrdersScreen,
   pricing: PricingScreen,
   banners: BannersScreen,
