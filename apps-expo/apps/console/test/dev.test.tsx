@@ -13,6 +13,12 @@ import { mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
 jest.setTimeout(30_000);
 
+const mockSaveBlob = jest.fn();
+jest.mock('../src/files', () => ({
+  pickFile: async () => null,
+  saveBlob: (blob: Blob, name: string) => mockSaveBlob(blob, name),
+}));
+
 const job = (over: Partial<HostJob> = {}): HostJob => ({
   id: 'j1',
   kind: 'update',
@@ -171,6 +177,99 @@ describe('서버 업데이트', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('srKeysButton') }));
     expect(await screen.findByText(t('srKeysPassMismatch'))).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(0);
+  });
+});
+
+describe('서버 업데이트: rollback, key copy and a failed job list', () => {
+  /** The rollback button and the one in its confirm dialog share a name; the dialog's comes last. */
+  const lastButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
+  const disabled = (name: string) => screen.getAllByRole('button', { name })[0]!.props.accessibilityState?.disabled;
+
+  it('confirms a rollback, queues it after the password and waits for its end', async () => {
+    const { calls } = await mount(<ServerScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/host/jobs': { jobs: [] },
+      'POST /v1/admin/host/jobs': jobRoute,
+      'GET /v1/admin/host/jobs/new': job({ id: 'new', kind: 'rollback', state: 'ok' }),
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('srRollbackButton') }));
+    await fireEvent.press(lastButton(t('srRollbackButton')));
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(1));
+    expect(sent(calls, 'POST /v1/admin/host/jobs')[0]?.body).toEqual({ kind: 'rollback', arg: '' });
+    expect(await screen.findByText(t('srRollbackDone'))).toBeTruthy();
+  });
+
+  it('keeps the cards and turns rollback off while a rollback runs, through a failed job list', async () => {
+    let gets = 0;
+    await mount(<ServerScreen />, {
+      'GET /v1/admin/host/jobs': () => {
+        gets += 1;
+        if (gets === 2) return { status: 503, body: { error: { code: 'unavailable' } } };
+        return { body: { jobs: [job({ id: 'r1', kind: 'rollback', state: gets === 1 ? 'running' : 'ok' })] } };
+      },
+    });
+    await waitFor(() => expect(disabled(t('srRollbackButton'))).toBe(true));
+    // The running job polls again; that answer fails while the API restarts.
+    await waitFor(() => expect(gets).toBe(2), { timeout: 6_000 });
+    expect(await screen.findByRole('button', { name: t('retry') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('srKeysButton') })).toBeTruthy();
+    expect(disabled(t('srRollbackButton'))).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: t('retry') }));
+    await waitFor(() => expect(disabled(t('srRollbackButton'))).toBe(false));
+  });
+
+  const keyRoutes = (output: unknown) => ({
+    ...STEP_UP,
+    'GET /v1/admin/host/jobs': { jobs: [] },
+    'POST /v1/admin/host/jobs': jobRoute,
+    'GET /v1/admin/host/jobs/new': job({ id: 'new', kind: 'keys-backup', state: 'ok' }),
+    'GET /v1/admin/host/jobs/new/output': output,
+    'POST /v1/admin/host/jobs/new/kept': {},
+  });
+
+  async function askKeyCopy() {
+    await fireEvent.changeText(await screen.findByLabelText(t('srKeysPass')), 'long enough pass');
+    await fireEvent.changeText(screen.getByLabelText(t('srKeysPassAgain')), 'long enough pass');
+    await fireEvent.press(screen.getByRole('button', { name: t('srKeysButton') }));
+    await stepUp();
+  }
+
+  it('downloads the key copy once and records it as kept on the developer word', async () => {
+    mockSaveBlob.mockClear();
+    const { calls } = await mount(<ServerScreen />, keyRoutes({ text: 'cGFzcw==' }));
+    await askKeyCopy();
+    await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledTimes(1));
+    expect(sent(calls, 'POST /v1/admin/host/jobs')[0]?.body).toEqual({
+      kind: 'keys-backup',
+      arg: passphraseHex('long enough pass'),
+    });
+    expect(String(mockSaveBlob.mock.calls[0]?.[1])).toMatch(/^uzipsa-keys-\d+\.env\.enc$/);
+    await fireEvent.press(await screen.findByRole('button', { name: t('srKeysKept') }));
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs/new/kept')).toHaveLength(1));
+    // The toast and the card note both say it.
+    expect((await screen.findAllByText(t('srKeysDone'))).length).toBeGreaterThan(0);
+  });
+
+  it('records nothing when the developer cancels after the download', async () => {
+    mockSaveBlob.mockClear();
+    const { calls } = await mount(<ServerScreen />, keyRoutes({ text: 'cGFzcw==' }));
+    await askKeyCopy();
+    await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledTimes(1));
+    await fireEvent.press(await screen.findByRole('button', { name: t('cancel') }));
+    expect(await screen.findByText(t('srKeysNotKept'))).toBeTruthy();
+    expect(sent(calls, 'POST /v1/admin/host/jobs/new/kept')).toHaveLength(0);
+  });
+
+  it('says the copy failed when its output is gone, and saves nothing', async () => {
+    mockSaveBlob.mockClear();
+    await mount(
+      <ServerScreen />,
+      keyRoutes(() => ({ status: 404, body: { error: { code: 'not_found' } } })),
+    );
+    await askKeyCopy();
+    expect(await screen.findByText(t('srKeysFailed', { reason: t('cRbDomainNoReason') }))).toBeTruthy();
+    expect(mockSaveBlob).not.toHaveBeenCalled();
   });
 });
 

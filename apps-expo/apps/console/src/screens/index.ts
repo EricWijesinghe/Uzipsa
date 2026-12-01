@@ -3,6 +3,7 @@
 
 import { createElement, type ComponentType, type ReactElement } from 'react';
 
+// shortcut: dev sections in all bundles, stub them per APP_VARIANT in M5.1 (the server guard holds meanwhile).
 import ServerScreen from '../sections/dev/server';
 import SetupWizardScreen from '../sections/dev/setup';
 

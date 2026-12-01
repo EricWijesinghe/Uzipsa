@@ -15,12 +15,15 @@ export function pickFile(accept: string): Promise<File> {
   });
 }
 
-/** Saves bytes as a file download (CSV exports). */
+/** A revoke right after the click can cancel the download in some browsers; the key copy downloads only once. */
+const REVOKE_AFTER_MS = 60_000;
+
+/** Saves bytes as a file download (CSV exports, the key copy). */
 export function saveBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

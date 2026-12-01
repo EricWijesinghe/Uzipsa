@@ -36,18 +36,14 @@ const SEOUL_MS = 9 * 3_600_000;
 
 export default function ServerScreen() {
   const jobs = useHostJobs();
+  // Update, rollback and restart restart the API: a failed poll must not unmount the cards, nor a wait or the key copy.
+  const list = jobs.data?.jobs ?? [];
   return (
     <Screen>
-      <Loaded query={jobs}>
-        {(d) => (
-          <>
-            <UpdateCard jobs={d.jobs} />
-            <HostSettingsCard />
-            <RecoveryCard />
-            <UpdateLog jobs={d.jobs} />
-          </>
-        )}
-      </Loaded>
+      <UpdateCard jobs={list} />
+      <HostSettingsCard />
+      <RecoveryCard jobs={list} />
+      <Loaded query={jobs}>{(d) => <UpdateLog jobs={d.jobs} />}</Loaded>
     </Screen>
   );
 }
@@ -180,7 +176,6 @@ function HostSettingsCard() {
             value={time}
             onChangeText={setTime}
             hint={badTime ? t('cRbInvalidTime') : undefined}
-            inputMode="numeric"
           />
         </Reveal>
         <View style={s.row}>
@@ -212,7 +207,7 @@ function HostSettingsCard() {
 
 // ---- 복구: 이전 버전으로 되돌리기, 비밀 키 사본 ----
 
-function RecoveryCard() {
+function RecoveryCard({ jobs }: { jobs: HostJob[] }) {
   const { t, error } = useT();
   const api = useApi();
   const alive = useAlive();
@@ -259,12 +254,17 @@ function RecoveryCard() {
       if (end.state !== 'ok') return setNote(endNote(t, end, '', (why) => t('srKeysFailed', { reason: why })));
       // The sealed copy is handed out once; the read itself is a developer step-up.
       const text = await run(() => hostJobOutput(api, job.id));
-      if (!alive() || text === undefined) return;
-      if (text === null) return setNote({ text: t('srKeysFailed', { reason: t('cRbDomainNoReason') }), bad: true });
+      if (text === undefined) return;
+      if (text === null) {
+        if (alive()) setNote({ text: t('srKeysFailed', { reason: t('cRbDomainNoReason') }), bad: true });
+        return;
+      }
+      // The server has handed the only copy out: save it even when the screen is already gone.
       saveBlob(
         new Blob([base64Bytes(text) as BlobPart]),
         `uzipsa-keys-${seoulStamp(new Date().toISOString()).replace(/\D/g, '')}.env.enc`,
       );
+      if (!alive()) return;
       // A browser can report a save that never happened: only the developer's word records the copy as kept.
       setKeyJob(job.id);
       setAsking('kept');
@@ -285,12 +285,18 @@ function RecoveryCard() {
     if (ok !== undefined) setNote({ text: t('srKeysDone'), bad: false });
   };
 
+  // A rollback still going (this press or an earlier one) turns the button off, as 지금 업데이트 does.
+  const rollingBack = jobs.some((j) => j.kind === 'rollback' && isGoing(j));
   const off = busy || waiting;
   return (
     <Card title={t('srTitle')}>
       <Muted>{t('srRollbackBody')}</Muted>
       <View style={s.row}>
-        <SecondaryButton label={t('srRollbackButton')} onPress={() => setAsking('rollback')} disabled={off} />
+        <SecondaryButton
+          label={t('srRollbackButton')}
+          onPress={() => setAsking('rollback')}
+          disabled={off || rollingBack}
+        />
       </View>
       <View style={s.block}>
         <Txt variant="label" color={light.inkSoft}>
@@ -338,7 +344,8 @@ function RecoveryCard() {
 function UpdateLog({ jobs }: { jobs: HostJob[] }) {
   const { t } = useT();
   const [view, setView] = useState<'updates' | 'all'>('updates');
-  const rows = view === 'all' ? jobs : jobs.filter((j) => UPDATE_KINDS.has(j.kind));
+  const listed = (j: HostJob) => view === 'all' || UPDATE_KINDS.has(j.kind);
+  const empty = !jobs.some(listed);
   return (
     <Card title={t('devUpdateLog')}>
       <Muted>{t('devUpdateLogHint')}</Muted>
@@ -352,9 +359,15 @@ function UpdateLog({ jobs }: { jobs: HostJob[] }) {
           { key: 'all', label: t('devUpdateLogAll') },
         ]}
       />
-      {rows.length === 0 ? <Muted>{t('hjEmpty')}</Muted> : null}
-      {rows.map((j) => (
-        <LogRow key={j.id} t={t} job={j} />
+      <Reveal show={empty}>
+        <Muted>{t('hjEmpty')}</Muted>
+      </Reveal>
+      {/* Every row stays mounted so the filter fades rows in and out; a new job fades in on its poll.
+          shortcut: a job pushed past the newest 50 leaves without a fade, rare enough to wait for a list component */}
+      {jobs.map((j) => (
+        <Reveal key={j.id} show={listed(j)}>
+          <LogRow t={t} job={j} />
+        </Reveal>
       ))}
     </Card>
   );
