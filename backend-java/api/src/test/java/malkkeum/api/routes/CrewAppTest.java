@@ -224,6 +224,18 @@ class CrewAppTest {
     }
 
     @Test
+    void theStoreReviewDemoCrewNeverSeesThePool() throws Exception {
+        worker(100_000L);
+        UUID demo = Sql.on(app.db, "INSERT INTO pros (phone, kind, status, name, demo) VALUES ($1, 'crew', 'verified', '데모', true) RETURNING id", phone())
+                .query(UUID.class).single();
+        String lead = token(demo, Auth.Role.PRO);
+        Res free = app.call("GET", "/v1/team/crew/available?date=" + day, lead, null);
+        assertEquals(200, free.status(), free.toString());
+        assertEquals(List.of(), free.at("workers"));
+        assertEquals(403, app.call("POST", "/v1/team/crew/requests", lead, Json.obj("date", day.toString())).status());
+    }
+
+    @Test
     void removingAWorkerEndsSignInAndTheirComingDays() throws Exception {
         UUID w = worker(100_000L);
         UUID l = leader();

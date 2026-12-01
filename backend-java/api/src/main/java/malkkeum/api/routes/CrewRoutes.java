@@ -93,6 +93,11 @@ public class CrewRoutes {
 
     private static String str(Object o) { return o == null ? null : o.toString(); }
 
+    /** The store-review demo crew (pros.demo, M3.1) never sees the real pool or asks the office for workers. */
+    private boolean demo(UUID leader) {
+        return Sql.on(db, "SELECT demo FROM pros WHERE id = $1", leader).query(Boolean.class).optional().orElse(false);
+    }
+
     // ---- team leader ----
 
     /** {@code ?from&to}: the leader's crew days (a worker who rejected shows without a phone) and asks to the office. */
@@ -123,9 +128,10 @@ public class CrewRoutes {
     /** {@code ?date}: pool workers free that day (no day off, not given to a leader), names only, to propose one. */
     @GetMapping("/v1/team/crew/available")
     public ResponseEntity<byte[]> available(HttpServletRequest req) {
-        guard.teamLeader(req);
+        Auth.Caller a = guard.teamLeader(req);
         enabled();
         LocalDate day = RustTime.parseNaiveDate(Query.parse(req.getQueryString()).req("date")).orElseThrow(Query::bad);
+        if (demo(a.id())) return Http.json(200, Json.obj("date", day.toString(), "workers", List.of()));
         List<Object> out = Sql.on(db, """
                 SELECT m.id, m.name FROM team_members m JOIN pros p ON p.id = m.pro_id AND p.kind = 'pool'
                  WHERE m.invite_status = 'active'
@@ -142,6 +148,7 @@ public class CrewRoutes {
         Auth.Caller a = guard.teamLeader(req);
         enabled();
         Ask body = StaffRoutes.strict(req, Ask.class);
+        if (demo(a.id())) throw ApiError.forbidden();
         LocalDate day = date(body.date());
         if (day.isBefore(RustTime.todayKst())) throw ApiError.conflict("day_past");
         UUID member = body.memberId();
