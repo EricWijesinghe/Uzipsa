@@ -212,8 +212,12 @@ public class AuthRoutes {
             boolean guest = role == Auth.Role.CUSTOMER
                     && Sql.on(db, "UPDATE users SET guest = false WHERE phone = $1 AND guest RETURNING id", phone).query(UUID.class).optional().isPresent();
             Object[] row = role == Auth.Role.CUSTOMER
-                    ? Sql.on(db, "INSERT INTO users (phone, acquisition) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING id, (xmax = 0)",
-                            phone, Sql.jsonb(Acquisition.clean(r.attribution()))).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).single()
+                    // A guest's first sign-in is its sign-up, so it records where the customer came from; other accounts keep the first touch.
+                    ? Sql.on(db, """
+                            INSERT INTO users (phone, acquisition) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone,
+                                       acquisition = CASE WHEN $3::boolean THEN COALESCE(users.acquisition, EXCLUDED.acquisition) ELSE users.acquisition END
+                                     RETURNING id, (xmax = 0)""",
+                            phone, Sql.jsonb(Acquisition.clean(r.attribution())), guest).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).single()
                     : Sql.on(db, "INSERT INTO pros (phone) VALUES ($1) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING id, (xmax = 0)", phone)
                             .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).single();
             if (guest) row[1] = true;

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
@@ -204,12 +205,21 @@ public class PhoneOrderRoutes {
 
     // ------------------------------------------------------------------ phone order
 
+    /**
+     * A number as staff type it off a call. "+82 010 ..." keeps its leading zero, which sign-in's normalizer (Rust parity:
+     * 8201... is invalid) refuses, so that zero is dropped first; the stored number is still what sign-in produces.
+     */
+    static Optional<String> typedPhone(String raw) {
+        String digits = raw.replaceAll("[^0-9]", "");
+        return Auth.normalizePhone(digits.startsWith("820") ? digits.substring(2) : raw);
+    }
+
     @PostMapping("/v1/admin/phone-orders")
     public ResponseEntity<byte[]> create(HttpServletRequest req) {
         Auth.Caller st = guard.staff(req);
         enabled();
         PhoneOrder o = StaffRoutes.strict(req, PhoneOrder.class);
-        String phone = Auth.normalizePhone(o.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
+        String phone = typedPhone(o.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
         String name = text(o.name(), MAX_NAME, false, "invalid_name");
         String road = text(o.roadAddress(), MAX_ROAD, true, "address_required");
         String detail = text(o.detail(), MAX_DETAIL, false, "invalid_address");
