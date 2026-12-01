@@ -33,7 +33,9 @@ public final class Features {
     public static final String INTAKE_LINK = "intake_link";
     /** M2.3: the office sends template texts to a booking's customer through Solapi; off, the send answers 409. */
     public static final String SMS_CUSTOMER = "sms.customer";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER);
+    /** M2.6: public lead forms (POST /v1/leads), the console lead pool and the phone-quote price matrix; off, they answer 404. */
+    public static final String LEADS = "leads";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS);
 
     private Features() {}
 

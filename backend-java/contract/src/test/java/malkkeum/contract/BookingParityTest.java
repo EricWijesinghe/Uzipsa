@@ -2,6 +2,7 @@ package malkkeum.contract;
 
 import static malkkeum.contract.Common.call;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
@@ -76,7 +77,19 @@ class BookingParityTest {
         if (!ha.equals(hb)) return c + ": headers " + ha + " vs " + hb;
         String na = normalised(a, drop);
         String nb = normalised(b, drop);
+        if (a.status() == 200 && c.path().equals("/v1/me/export")) na = withoutLeads(na);
         return na.equals(nb) ? null : c + ": body\n  " + na + "\n vs\n  " + nb;
+    }
+
+    /**
+     * Uzipsa only (parity/replay/README.md, intentional differences): the export lists the customer's consult requests
+     * (leads, M2.6), which Rust has not got. Exactly that section is taken out of the Java answer; the rest is compared.
+     */
+    private static String withoutLeads(String body) {
+        ObjectNode doc = (ObjectNode) Common.JSON.readTree(body);
+        assertTrue(doc.path("leads").isArray(), "leads in the export: " + body);
+        doc.remove("leads");
+        return doc.toString();
     }
 
     private void same(List<Case> cases, List<String> drop) {

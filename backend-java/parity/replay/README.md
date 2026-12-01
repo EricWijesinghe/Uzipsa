@@ -34,7 +34,7 @@ marked `last` (they end an identity or the data the rest uses: sign-out-all, own
 
 ## Intentional differences (Rust-only behaviour kept out of the Java server, with the reason)
 
-In the replay, `explained` holds six: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had, `GET /v1/admin/domains #happy`, `GET /v1/admin/pros #happy` and `GET /v1/admin/bookings/{id} #happy` (the work host, pro kind and office rows below), and the two export `#happy` cases (the intake record row below). The others differ by design and are outside the corpus:
+In the replay, `explained` holds six: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had, `GET /v1/admin/domains #happy`, `GET /v1/admin/pros #happy` and `GET /v1/admin/bookings/{id} #happy` (the work host, pro kind and office rows below), and the two customer exports `GET /v1/me/export #happy` and `GET /v1/admin/privacy/customers/{id}/export #happy` (the intake record and leads rows below). The others differ by design and are outside the corpus:
 
 | Where | Rust | Java | Why |
 |---|---|---|---|
@@ -45,6 +45,7 @@ In the replay, `explained` holds six: the Solapi card test answers extra fields 
 | `GET /v1/me/export`, `GET /v1/admin/privacy/customers/{id}/export` | booking rows without the intake record | each booking row also has `depositor_name`, `visit_notes`, `contract_snapshot`, `intake_answers` | Uzipsa only: the intake link's consent record and answers belong in the 열람 export (M2.2). `BookingParityTest` takes exactly those fields out of each booking row and compares the rest |
 | `GET /v1/admin/pros` | no `kind` | each row has `kind` (`partner`, `crew`, `pool`) | Uzipsa only: DODA crews and the pool row (M1.3). `ConsoleParityTest` takes exactly that field out of each Java row and compares the rest |
 | `GET /v1/admin/bookings/{id}` | no `office` | an `office` object (`payment_mode`, `stage`, `depositor_name`, `channel`, `enabled`) | Uzipsa only: office money for phone orders (M2.4), the console's 예약금 · 입금 card. `ConsoleParityTest` takes exactly that key out of the Java body and compares the rest |
+| `GET /v1/me/export` and `GET /v1/admin/privacy/customers/{id}/export` | no `leads` section | a `leads` section (the customer's consult requests, matched on the phone) | Uzipsa only: the lead pool (M2.6). `BookingParityTest` takes exactly that section out of the Java answer and compares the rest |
 | `Connection: close` on 400, 408, 411, 413, 414, 500, 501, 503 | connection kept | Tomcat closes it | Not configurable in Tomcat; Caddy sits in front, clients keep their own connection (`Target.knownConnectionClose`) |
 | Request heads between 64 KiB and ~0.5 MB | accepted | 400 envelope | Tomcat allocates the head buffer per processor; the 512 MB budget gets 64 KiB |
 | A live socket reaching the 15 min token lifetime | empty close frame (clients read 1005) | close frame with 1000 | Tomcat cannot send an empty close frame and writes 1005 into the frame, which clients fail as a protocol error; both clients just reconnect (`docs/soak-and-performance.md`) |
