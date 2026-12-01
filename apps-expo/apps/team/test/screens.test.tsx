@@ -10,11 +10,13 @@ import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
 
 import TabsLayout from '../app/(tabs)/_layout';
+import Crew from '../app/(tabs)/crew';
 import Jobs from '../app/(tabs)/jobs';
 import Me from '../app/(tabs)/me';
 import Index from '../app/index';
 import JobDetail from '../app/job/[id]';
 import SignIn from '../app/sign-in';
+import { kstDate } from '../src/jobs';
 import { GLASS_KEY, GlassPrefProvider, setAppStore } from '../src/store';
 
 initI18n('ko');
@@ -72,6 +74,7 @@ async function setup(server: (c: FakeCall) => Answer, initialUrl: string, role: 
       'sign-in': SignIn,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/jobs': Jobs,
+      '(tabs)/crew': Crew,
       '(tabs)/me': Me,
       'job/[id]': JobDetail,
     },
@@ -246,5 +249,68 @@ describe('worker and devices', () => {
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
     expect(calls.some((c) => c.path === '/v1/auth/logout')).toBe(true);
     expect(await screen.findByText('팀장·팀원 로그인')).toBeTruthy();
+  });
+});
+
+describe('worker pool (근무)', () => {
+  const offered = {
+    id: 5,
+    date: '2099-01-02',
+    leader_name: '한빛',
+    team_name: '',
+    leader_phone: '01011112222',
+    status: 'pending',
+    reject_reason: null,
+    wage: 130000,
+  };
+
+  it('lets a worker accept a pending offer', async () => {
+    const { calls } = await setup(
+      (c) => {
+        switch (route(c)) {
+          case 'GET /v1/me/capabilities':
+            return { body: { actor: 'worker', capabilities: {} } };
+          case 'GET /v1/team/worker/days':
+            return { body: { days: [offered], days_off: [] } };
+          case 'POST /v1/team/worker/days/5/accept':
+            return { body: { id: 5, status: 'accepted' } };
+          default:
+            return undefined;
+        }
+      },
+      '/crew',
+      'member',
+    );
+    expect(await screen.findByText('01.02 한빛 팀장')).toBeTruthy();
+    expect(screen.getByText('전날 23시까지 응답이 없으면 수락으로 처리돼요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '수락' }));
+    await waitFor(() => expect(calls.some((c) => route(c) === 'POST /v1/team/worker/days/5/accept')).toBe(true));
+  });
+
+  it('lets a leader propose a free worker for tomorrow', async () => {
+    const { calls } = await setup(
+      (c) => {
+        switch (route(c)) {
+          case 'GET /v1/me/capabilities':
+            return { body: { actor: 'team_leader', capabilities: {} } };
+          case 'GET /v1/team/crew':
+            return { body: { days: [], requests: [] } };
+          case 'GET /v1/team/crew/available':
+            return { body: { date: 'x', workers: [{ id: 'm2', name: '박작업' }] } };
+          case 'POST /v1/team/crew/requests':
+            return { status: 201, body: { id: 1, status: 'open' } };
+          default:
+            return undefined;
+        }
+      },
+      '/crew',
+      'pro',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: '인력 요청' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '박작업' }));
+    await fireEvent.press(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(calls.some((c) => route(c) === 'POST /v1/team/crew/requests')).toBe(true));
+    const sent = calls.find((c) => route(c) === 'POST /v1/team/crew/requests');
+    expect(sent?.body).toEqual({ date: kstDate(Date.now(), 1), member_id: 'm2' });
   });
 });
