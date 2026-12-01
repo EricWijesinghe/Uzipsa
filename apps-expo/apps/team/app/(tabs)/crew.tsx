@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Linking, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import {
   answerWorkDay,
@@ -30,7 +30,7 @@ import {
   TextButton,
   useToast,
 } from '@uzipsa/ui';
-import { GlassDialog, stagger } from '@uzipsa/ui/src/glass';
+import { GlassDialog, stagger, useHeld } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import {
@@ -46,7 +46,7 @@ import {
   WORKER_DAYS_AHEAD,
 } from '../../src/crew';
 import { dialUrl } from '../../src/jobs';
-import { BigButton, Busy, Card, FadeIn, T, TeamScreen } from '../../src/kit';
+import { BigButton, Busy, Card, FadeIn, LEADER_TOUCH, Show, T, TeamScreen } from '../../src/kit';
 
 const crewKey = ['team', 'crew'] as const;
 
@@ -93,7 +93,9 @@ function WorkerDays() {
         <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
       ) : (
         <>
-          {q.data.days.length === 0 ? <EmptyState message={t('crNoDays')} /> : null}
+          <Show when={q.data.days.length === 0}>
+            <EmptyState message={t('crNoDays')} />
+          </Show>
           {q.data.days.map((d, i) => (
             <FadeIn key={d.id} delay={Math.min(i, stagger.max) * stagger.step}>
               <Card style={s.stack}>
@@ -103,14 +105,16 @@ function WorkerDays() {
                   </T>
                   <StatusPill tone={dayTone(d.status)} label={t(DAY_KEYS[d.status])} />
                 </View>
-                {d.wage !== null ? <T color={light.inkSoft}>{t('crWage', { amount: won(d.wage) })}</T> : null}
-                {d.leader_phone ? (
+                <Show when={d.wage !== null}>
+                  <T color={light.inkSoft}>{t('crWage', { amount: won(d.wage ?? 0) })}</T>
+                </Show>
+                <Show when={!!d.leader_phone}>
                   <TextButton
                     label={t('crCallLeader')}
                     onPress={() => void Linking.openURL(dialUrl('tel', d.leader_phone ?? ''))}
                   />
-                ) : null}
-                {canAnswer(d, from) ? (
+                </Show>
+                <Show when={canAnswer(d, from)}>
                   <View style={s.row}>
                     <SecondaryButton
                       label={t('crAccept')}
@@ -119,12 +123,12 @@ function WorkerDays() {
                     />
                     <TextButton label={t('crReject')} onPress={() => setRejecting(d)} disabled={answer.isPending} />
                   </View>
-                ) : null}
-                {d.status === 'pending' ? (
+                </Show>
+                <Show when={d.status === 'pending'}>
                   <T variant="small" color={light.inkMuted}>
                     {t('crAutoHint')}
                   </T>
-                ) : null}
+                </Show>
               </Card>
             </FadeIn>
           ))}
@@ -132,17 +136,31 @@ function WorkerDays() {
             <T variant="label" color={light.inkMuted}>
               {t('crDaysOff')}
             </T>
-            {offDays(q.data.days).map(({ date, locked }) => (
-              <View key={date} style={s.row}>
-                <T color={locked ? light.inkMuted : light.ink}>{shortDate(date)}</T>
-                <Switch
+            {offDays(q.data.days).map(({ date, locked }) => {
+              const isOff = q.data.days_off.includes(date);
+              const disabled = locked || off.isPending;
+              // The whole row is the target (56 pt, design spec §7); the switch shows the state.
+              return (
+                <Pressable
+                  key={date}
+                  style={[s.row, s.offRow]}
+                  accessibilityRole="switch"
                   accessibilityLabel={t('crDayOffA11y', { date: shortDate(date) })}
-                  value={q.data.days_off.includes(date)}
-                  disabled={locked || off.isPending}
-                  onValueChange={(v) => off.mutate({ date, off: v })}
-                />
-              </View>
-            ))}
+                  accessibilityState={{ checked: isOff, disabled }}
+                  disabled={disabled}
+                  onPress={() => off.mutate({ date, off: !isOff })}
+                >
+                  <T color={locked ? light.inkMuted : light.ink}>{shortDate(date)}</T>
+                  <Switch
+                    accessible={false}
+                    importantForAccessibility="no-hide-descendants"
+                    value={isOff}
+                    disabled={disabled}
+                    onValueChange={(v) => off.mutate({ date, off: v })}
+                  />
+                </Pressable>
+              );
+            })}
           </Card>
         </>
       )}
@@ -154,12 +172,20 @@ function WorkerDays() {
         cancelLabel={t('tmCancel')}
         danger
         busy={answer.isPending}
-        onCancel={() => setRejecting(null)}
+        onCancel={() => {
+          setRejecting(null);
+          setReason('');
+        }}
         onConfirm={() => {
           if (!rejecting) return;
           answer.mutate(
             { id: rejecting.id, accept: false, reason: reason.trim() || undefined },
-            { onSettled: () => setRejecting(null) },
+            {
+              onSettled: () => {
+                setRejecting(null);
+                setReason('');
+              },
+            },
           );
         }}
       >
@@ -183,7 +209,10 @@ function LeaderCrew() {
   const release = useChange((d: CrewDay) => releaseCrewDay(api, d.id), 'crReleased');
   const cancel = useChange((a: CrewAsk) => cancelAsk(api, a.id), 'crAskCancelled');
   const [asking, setAsking] = useState(false);
+  const askHeld = useHeld(asking ? true : null);
   const [releasing, setReleasing] = useState<CrewDay | null>(null);
+  // The dialog keeps the worker's name while it fades out.
+  const releaseHeld = useHeld(releasing);
   return (
     <TeamScreen title={t('crTab')} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <BigButton label={t('crAsk')} onPress={() => setAsking(true)} />
@@ -193,7 +222,9 @@ function LeaderCrew() {
         <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
       ) : (
         <>
-          {q.data.days.length === 0 ? <EmptyState message={t('crNoCrew')} /> : null}
+          <Show when={q.data.days.length === 0}>
+            <EmptyState message={t('crNoCrew')} />
+          </Show>
           {q.data.days.map((d, i) => (
             <FadeIn key={d.id} delay={Math.min(i, stagger.max) * stagger.step}>
               <Card style={s.stack}>
@@ -201,46 +232,56 @@ function LeaderCrew() {
                   <T variant="titleSmall" weight="700">{`${shortDate(d.date)} · ${d.name}`}</T>
                   <StatusPill tone={dayTone(d.status)} label={t(DAY_KEYS[d.status])} />
                 </View>
-                {d.wage !== null ? <T color={light.inkSoft}>{t('crWage', { amount: won(d.wage) })}</T> : null}
-                {d.reject_reason ? <T color={light.inkMuted}>{d.reject_reason}</T> : null}
-                <View style={s.row}>
-                  {d.phone ? (
-                    <TextButton
-                      label={t('crCallWorker')}
-                      onPress={() => void Linking.openURL(dialUrl('tel', d.phone ?? ''))}
-                    />
-                  ) : null}
-                  <TextButton label={t('crRelease')} onPress={() => setReleasing(d)} />
-                </View>
+                <Show when={d.wage !== null}>
+                  <T color={light.inkSoft}>{t('crWage', { amount: won(d.wage ?? 0) })}</T>
+                </Show>
+                <Show when={!!d.reject_reason}>
+                  <T color={light.inkMuted}>{d.reject_reason ?? ''}</T>
+                </Show>
+                <Show when={!!d.phone}>
+                  <BigButton
+                    outline
+                    label={t('crCallWorker')}
+                    onPress={() => void Linking.openURL(dialUrl('tel', d.phone ?? ''))}
+                  />
+                </Show>
+                <BigButton outline label={t('crRelease')} onPress={() => setReleasing(d)} />
               </Card>
             </FadeIn>
           ))}
-          {q.data.requests.map((a) => (
-            <Card key={`ask-${a.id}`} style={s.stack}>
-              <View style={s.row}>
-                <T weight="700">
-                  {t('crAskLine', {
-                    date: shortDate(a.date),
-                    who: a.name ? a.name : t('crAskCount', { count: a.headcount }),
-                  })}
-                </T>
-                <StatusPill
-                  tone={a.status === 'approved' ? 'paid' : a.status === 'open' ? 'requested' : 'cancelled'}
-                  label={t(ASK_KEYS[a.status])}
-                />
-              </View>
-              {a.status === 'open' ? (
-                <TextButton label={t('crAskCancel')} onPress={() => cancel.mutate(a)} disabled={cancel.isPending} />
-              ) : null}
-            </Card>
+          {q.data.requests.map((a, i) => (
+            <FadeIn key={`ask-${a.id}`} delay={Math.min(q.data.days.length + i, stagger.max) * stagger.step}>
+              <Card style={s.stack}>
+                <View style={s.row}>
+                  <T weight="700">
+                    {t('crAskLine', {
+                      date: shortDate(a.date),
+                      who: a.name ? a.name : t('crAskCount', { count: a.headcount }),
+                    })}
+                  </T>
+                  <StatusPill
+                    tone={a.status === 'approved' ? 'paid' : a.status === 'open' ? 'requested' : 'cancelled'}
+                    label={t(ASK_KEYS[a.status])}
+                  />
+                </View>
+                <Show when={a.status === 'open'}>
+                  <BigButton
+                    outline
+                    label={t('crAskCancel')}
+                    onPress={() => cancel.mutate(a)}
+                    disabled={cancel.isPending}
+                  />
+                </Show>
+              </Card>
+            </FadeIn>
           ))}
         </>
       )}
-      {asking ? <AskDialog onClose={() => setAsking(false)} /> : null}
+      {askHeld ? <AskDialog visible={asking} onClose={() => setAsking(false)} /> : null}
       <GlassDialog
         visible={releasing !== null}
         title={t('crRelease')}
-        body={t('crReleaseAsk', { name: releasing?.name ?? '' })}
+        body={t('crReleaseAsk', { name: releaseHeld?.name ?? '' })}
         confirmLabel={t('crRelease')}
         cancelLabel={t('tmCancel')}
         danger
@@ -262,7 +303,7 @@ const ASK_KEYS = {
 } as const;
 
 /** 인력 요청: a day this week, how many workers or one named worker, and a note for the office. */
-function AskDialog({ onClose }: { onClose: () => void }) {
+function AskDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const api = useApi();
   const { t } = useT();
   const days = dates(0, LEADER_DAYS_AHEAD + 1);
@@ -287,7 +328,7 @@ function AskDialog({ onClose }: { onClose: () => void }) {
   );
   return (
     <GlassDialog
-      visible
+      visible={visible}
       title={t('crAsk')}
       confirmLabel={t('crAskSend')}
       cancelLabel={t('tmCancel')}
@@ -315,7 +356,7 @@ function AskDialog({ onClose }: { onClose: () => void }) {
           ...(free.data?.workers ?? []).map((w) => ({ key: w.id, label: w.name })),
         ]}
       />
-      {who ? null : (
+      <Show when={!who}>
         <FilterChips
           wrap
           inset={0}
@@ -326,7 +367,7 @@ function AskDialog({ onClose }: { onClose: () => void }) {
             label: t('crAskCount', { count: i + 1 }),
           }))}
         />
-      )}
+      </Show>
       <Field
         accessibilityLabel={t('crNote')}
         placeholder={t('crNote')}
@@ -341,4 +382,5 @@ function AskDialog({ onClose }: { onClose: () => void }) {
 const s = StyleSheet.create({
   stack: { gap: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  offRow: { minHeight: LEADER_TOUCH },
 });

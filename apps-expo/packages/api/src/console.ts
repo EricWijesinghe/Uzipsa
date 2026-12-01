@@ -537,7 +537,7 @@ export interface CrewRequest {
   created_at: string;
 }
 export const poolWorkers = (api: Api) => call<{ workers: PoolWorker[] }>(api, 'GET', '/v1/admin/workers');
-/** Admin only; 409 `worker_exists` for a phone already in the pool. */
+/** Admin only; 409 `worker_exists` for a phone already in the pool (a removed worker's phone brings them back). */
 export const addPoolWorker = (api: Api, name: string, phone: string, baseDayWage: number | null) =>
   call<{ id: string }>(api, 'POST', '/v1/admin/workers', {
     body: { name, phone, base_day_wage: baseDayWage },
