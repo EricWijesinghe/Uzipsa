@@ -225,7 +225,7 @@ You should now see: the text message note, or for an invite handed over, the **S
 
 ## 20.6 Handing over the owner role
 
-Your account is the **owner**. There is only one owner. Handing it to another admin (**Hand over the owner role**), or an admin taking it when there is no owner (**Make me the owner**), is done in **[My account]**. See [8.5 My account](08-console-tour.md#85-my-account).
+Your account is the **owner**. There is only one owner. Handing it to another admin (**Hand over the owner role**) is done in **[My account]**; nobody can take it from the console. See [8.5 My account](08-console-tour.md#85-my-account).
 
 ## If something goes wrong
 

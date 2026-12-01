@@ -30,7 +30,8 @@ class ConsoleMiscContractTest extends OpsConsoleSuite {
         UUID booking = Common.one("INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status) "
                 + "VALUES ('MK-REAL-1', $1::uuid, 'studio', '{}'::jsonb, '11680', $2, 9, 1) RETURNING id", user, LocalDate.now(ZoneOffset.ofHours(9)).plusDays(3));
         try {
-            Common.Res b = call(app, "POST", "/v1/admin/demo/load", staff("staff_admin"), null);
+            assertEquals(403, call(app, "POST", "/v1/admin/demo/load", staff("staff_admin"), null).status(), "demo data is the developer's");
+            Common.Res b = Common.callOwner(app, "POST", "/v1/admin/demo/load", o, stepupOf(o), null);
             assertEquals("409 demo_real_data", b.status() + " " + b.code(), b.toString());
         } finally {
             Common.exec("SET session_replication_role = replica");

@@ -118,6 +118,14 @@ public final class SettingsRegistry {
         {"backup_late_hours", "backup_stale_hours"}, {"disk_low_pct", "disk_warn_pct"}, {"visit_hour_start", "visit_hour_end"},
     };
 
+    /**
+     * Keys only the developer writes (with a step-up): maintenance mode, the backup and disk alerts, and every feature
+     * switch (the cutover group). The rest are business settings an admin keeps.
+     */
+    public static boolean critical(String key) {
+        return key.startsWith("maintenance_") || key.startsWith("backup_") || key.startsWith("disk_") || key.startsWith("feature.");
+    }
+
     public static Spec find(String key) {
         for (Spec s : SPECS) if (s.key().equals(key)) return s;
         return null;

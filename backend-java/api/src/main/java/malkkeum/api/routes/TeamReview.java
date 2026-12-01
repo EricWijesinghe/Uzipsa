@@ -106,7 +106,7 @@ public class TeamReview {
     /** Developer only (step-up): the team app's fixed-code login for app reviewers. */
     @PutMapping("/v1/admin/setup/team-review")
     public ResponseEntity<byte[]> put(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         SetupConsole.ReviewAccount r = StaffRoutes.strict(req, SetupConsole.ReviewAccount.class);
         guard.developer(req, a);
         String phone = Auth.normalizePhone(r.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));

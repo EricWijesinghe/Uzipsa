@@ -86,6 +86,9 @@ export const BUSINESS_FIELDS: [string, MessageKey][] = [
   ['play_store_url', 'cSetupPlayStoreUrl'],
 ];
 
+/** Store links: where the forced-update button sends people, so only the developer changes them (as the server does). */
+export const DEV_ONLY_FIELDS = new Set(['app_store_url', 'play_store_url']);
+
 export const COMPANY_FIELDS: [string, MessageKey][] = [
   ['legal_name', 'cSetupLegalName'],
   ['ceo', 'cSetupCeo'],
@@ -146,6 +149,8 @@ function BusinessCard({ business }: { business: Json }) {
   const { run, busy } = useRun();
   const [f, setF] = useState(() => businessForm(business));
   const [uploading, setUploading] = useState(false);
+  // The update floor forces every installed app to update: the developer's, like the store links and site verification.
+  const devLock = useDevLock();
   const color = isHexColor(f.color) ? f.color.trim() : DEFAULT_FILL;
   const pickLogo = async () => {
     const file = await pickFile('image/png,image/jpeg');
@@ -159,14 +164,19 @@ function BusinessCard({ business }: { business: Json }) {
     if (!body) return toast(t('cInvalidValue'));
     void run(() => saveBusiness(api, body), { done: 'cSetupSaved' });
   };
-  const field = (k: string, label: MessageKey, group: 'top' | 'company') => (
-    <LabeledField
-      key={`${group}.${k}`}
-      label={t(label)}
-      value={f[group][k] ?? ''}
-      onChangeText={(v) => setF({ ...f, [group]: { ...f[group], [k]: v } })}
-    />
-  );
+  const field = (k: string, label: MessageKey, group: 'top' | 'company') => {
+    const locked = devLock && DEV_ONLY_FIELDS.has(k);
+    return (
+      <LabeledField
+        key={`${group}.${k}`}
+        label={t(label)}
+        value={f[group][k] ?? ''}
+        onChangeText={(v) => setF({ ...f, [group]: { ...f[group], [k]: v } })}
+        editable={!locked}
+        hint={locked ? t('cDevOnly') : undefined}
+      />
+    );
+  };
   return (
     <Card title={t('cSetupBusiness')}>
       <View style={s.logoRow}>
@@ -214,6 +224,8 @@ function BusinessCard({ business }: { business: Json }) {
         value={f.minVersion}
         onChangeText={(minVersion) => setF({ ...f, minVersion })}
         placeholder="2.0.0"
+        editable={!devLock}
+        hint={devLock ? t('cDevOnly') : undefined}
       />
       <LabeledField
         label={t('uLatestVersion')}
@@ -332,7 +344,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const [result, setResult] = useState<Json | null>(null);
   const [ask, setAsk] = useState(false);
   const configured = card.configured === true;
-  // Keys are the developer's under the developer guard: other admins see the card read-only.
+  // Keys are the developer's: every other admin sees the card read-only.
   const devLock = useDevLock();
   const locked = card.locked === true || devLock;
   const unlocked = card.unlock_expires_at != null;

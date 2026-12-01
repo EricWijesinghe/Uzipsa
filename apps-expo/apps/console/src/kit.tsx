@@ -33,9 +33,8 @@ export function useAdmin<T>(parts: unknown[], load: (api: Api) => Promise<T>, en
   return useQuery({ queryKey: adminKey(...parts), queryFn: () => load(api), enabled });
 }
 
-/** Developer settings are closed to this viewer: the developer guard is on and the viewer is not the developer. */
-export const devLocked = (f: AdminFeatures | undefined) =>
-  f?.features?.developer_guard === true && f.viewer_is_developer !== true;
+/** Developer settings are closed to this viewer: anyone but the developer (the lock is permanent, not a switch). */
+export const devLocked = (f: AdminFeatures | undefined) => f !== undefined && f.viewer_is_developer !== true;
 
 /** {@link devLocked} for the signed-in viewer. Until the switches load (or if they fail) nothing is hidden: the server decides. */
 export function useDevLock(): boolean {

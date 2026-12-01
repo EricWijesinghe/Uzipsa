@@ -350,12 +350,11 @@ class StaffMfaAppTest {
     }
 
     @Test
-    void aFactorStepUpHonoursTheAccountLock() throws Exception {
+    void aFactorStepUpIgnoresAnAccountRowLock() throws Exception {
+        // Guesses by someone else must not keep the account out: only the address-keyed lockout refuses.
         Account a = account("admin");
         Map.Entry<String, List<?>> t = enrolTotp(a);
-        Sql.on(app.db, "UPDATE staff SET locked_until = now() + interval '15 minutes' WHERE id = $1", a.staff().id()).update();
-        assertEquals(429, post("/v1/auth/staff/step-up", a.staff().token(), Json.obj("code", code(t.getKey(), step()))).status());
-        Sql.on(app.db, "UPDATE staff SET locked_until = NULL, failed_logins = 2 WHERE id = $1", a.staff().id()).update();
+        Sql.on(app.db, "UPDATE staff SET locked_until = now() + interval '15 minutes', failed_logins = 2 WHERE id = $1", a.staff().id()).update();
         assertEquals(200, post("/v1/auth/staff/step-up", a.staff().token(), Json.obj("code", code(t.getKey(), step()))).status());
         assertEquals(0, app.count("SELECT failed_logins::bigint FROM staff WHERE id = $1", a.staff().id()), "success clears the failures");
     }

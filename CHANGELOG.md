@@ -10,7 +10,7 @@ from the release branches; no tags existed for them.
 
 ## [3.4.0] - 2026-12-03
 
-3.4.0 brings the team app (우집사 팀) for DODA's team leaders and workers, and the console screens that go with it. Everything here stays off until the developer turns on the team app switch under 시스템 상태. The team app is ready for store review but not yet submitted.
+3.4.0 brings the team app (우집사 팀) for DODA's team leaders and workers, and the console screens that go with it. The team app parts stay off until the developer turns on the team app switch under 시스템 상태. It also fixes one order of power across every app (developer, admin, staff, team, customer) and makes the critical settings the developer's alone. The team app is ready for store review but not yet submitted.
 
 ### Added
 - Team app sign-in: a team leader or worker signs in with their phone number on one phone at a time. A sign-in on a new phone waits until the office (console, 팀 앱 기기) or the old phone approves it, and the old phone is then signed out. A lost phone can be cut off from the console; after that only the office can let the person sign in again. App reviewers get a demo team leader who sees demo jobs only.
@@ -18,6 +18,21 @@ from the release branches; no tags existed for them.
 - Worker pool (작업자, in the console and the 근무 tab): admins add workers with a base day wage. Team leaders see their crew for each day, ask the office for workers or propose a free one, and take a worker off a day; the office approves or declines. Workers accept or turn down offered days (an unanswered offer is accepted at 23:00), mark days off for the next two weeks and get a reminder at 19:00 by push, or by text when they have no app notifications.
 - On-site work for team leaders (현장 진행 and the 정산 tab): before and after photos, the customer's inspection signature, extra charges (추가금), the visit guide text and the balance request (잔금) to the leader's own verified account, and a daily settle that an admin confirms or reopens under 팀장 정산 in the console. With the team app on, a crew job is paid out only after the admin confirmed that day's settle; a changed extra charge reopens the leader's settle. Job photos and signatures are kept like other booking records, and a deleted customer's signer name and extra charge reasons are erased.
 - Team stats, chat and notices (통계 · 채팅 · 공지 tabs, and 팀 in the console): a team leader sees their own jobs, revenue, ratings and on-time arrivals, and a worker sees their own days and pay; the office sees the same per leader with totals for 7 days, this month or last month. Each team leader and worker has one chat with the office, and admins post notices for leaders, workers or both, sent as a push.
+
+### Changed
+- One fixed order of power everywhere: developer, then admin, then staff (consultants), then team (team leaders and workers), then customers. Nobody can act on an account of their own level or higher: an admin cannot create, switch off, reset or change another admin or the developer, and nobody can grant a role equal to or above their own. Changing your own password and sign-in factors is still yours.
+- The developer lock is permanent. It used to be a switch (개발자 보호); now it is always on and no screen, setting or server value can turn it off.
+- Only the developer, with the password asked again, can change the critical settings: every connection key (payments, texts, push, Apple, Kakao and other sign-ins, address search, backups), domains and app links, server updates, rollbacks, backups and other server jobs, feature switches, maintenance mode, the backup and disk alerts, demo data and data imports. Admins still see their status, with the note 개발자만 바꿀 수 있어요. Prices, services and other business settings stay with the admins.
+- The developer role cannot be claimed from the console any more. It moves only when the developer hands it to another admin, with the password and that admin's email typed out; a lost developer account is recovered on the server with `sudo dahae owner-reset`, which also names the first admin the developer on an install that has none.
+- The team and customer apps cannot open any office (console) address, including the console's chat view.
+- The alert settings (alert phone, quiet hours and which alerts are on) are the developer's too, so nobody else can silence the backup, disk or security alerts. Admins still see them.
+- The lowest app version people must update to, the App Store and Google Play links, and the Google and Naver site ownership codes are the developer's. Admins still edit the rest of the business profile.
+- Taking the sealed key copy and confirming it is kept off the server now ask for the developer's password again.
+
+### Fixed
+- Saving a phone-quote price row with a broken address no longer answers with a server error before the sign-in check.
+- Wrong passwords typed by someone else for a staff email no longer lock that account for 15 minutes. Only the address the guesses come from is held back, so nobody can keep the developer or an admin out of sign-in or the password check, and the sign-in answer no longer shows whether an email belongs to staff.
+- The server reset code from `sudo dahae owner-reset` now works for a developer with no phone number on file.
 
 ## [3.3.2] - 2026-12-01
 

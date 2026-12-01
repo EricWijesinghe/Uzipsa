@@ -133,7 +133,7 @@ class RouteTableTest {
         }
     }
 
-    private static List<Class<?>> controllers() throws ClassNotFoundException {
+    static List<Class<?>> controllers() throws ClassNotFoundException {
         var scan = new ClassPathScanningCandidateComponentProvider(false);
         scan.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         List<Class<?>> out = new ArrayList<>();

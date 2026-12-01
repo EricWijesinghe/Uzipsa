@@ -8,7 +8,7 @@
 | Demo load/clear, migration import jobs | ✓ⓢ | – | – | – | – | – |
 | Audit log | ✓ | ✓ minus secret diffs | – | – | – | – |
 | Staff accounts: create/deactivate; password reset (code sent only to the staff phone, forces TOTP re-enrolment, audited) | ✓ | ✓ⓢ | – | – | – | – |
-| Admin accounts: create/revive/reset/**deactivate** | ✓ⓢ | deactivate another admin ②ⓢ | – | – | – | – |
+| Admin accounts: create/revive/reset/**deactivate** | ✓ⓢ | – | – | – | – | – |
 | Team leaders: approve, suspend, fee/settlement terms | ✓ | ✓ⓢ | read | – | – | – |
 | Payee bank account change (leader/worker) | ✓ | approve ⓢ; 24 h cooldown; `Owner.notify` | – | request own | request own | – |
 | Workers (pool): invite, approve, remove, base day wage | ✓ | ✓ | read | propose wage change, approve sign-ups referred by self | – | – |

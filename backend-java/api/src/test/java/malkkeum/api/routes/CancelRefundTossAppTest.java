@@ -85,12 +85,17 @@ class CancelRefundTossAppTest {
         return app.call("POST", "/v1/admin/bookings/" + booking + "/cancel", token, Map.of());
     }
 
+    /** An admin's refunding cancel asks for the password again (a step-up). */
+    private static Res adminCancel(MoneyApp.Staff admin, UUID booking) throws Exception {
+        return app.call("POST", "/v1/admin/bookings/" + booking + "/cancel", admin.token(), Map.of(), "x-step-up", admin.stepup());
+    }
+
     @Test
     void staffCancelRefundNamesTheStaffMember() throws Exception {
         Customer c = app.customer();
         UUID id = (UUID) book(c, 10)[0];
         MoneyApp.Staff admin = app.staff("admin");
-        Res r = staffCancel(admin.token(), id);
+        Res r = adminCancel(admin, id);
         assertEquals(200, r.status(), r.toString());
         List<List<Object>> actors = Sql.on(app.db, "SELECT actor_role, actor_id FROM audit_log WHERE action = 'payment.refund' AND data->>'booking' = $1 ORDER BY created_at, id",
                 id.toString()).query((rs, n) -> List.<Object>of(rs.getString(1), rs.getObject(2, UUID.class))).list();
@@ -158,7 +163,7 @@ class CancelRefundTossAppTest {
         String tx = (String) b[1];
         app.db.sql("UPDATE payments SET provider = 'portone' WHERE booking_id = ?").params(id).update();
         app.db.sql("DELETE FROM ops_failures WHERE integration = 'payment_stuck' AND code = 'retired_gateway'").update();
-        Res r = staffCancel(app.staffToken("admin"), id);
+        Res r = adminCancel(app.staff("admin"), id);
         assertEquals(200, r.status(), r.toString());
         assertEquals(-1, status(id), "the booking is cancelled");
         assertTrue(toss.callsOf("cancel").isEmpty(), "nothing is sent to Toss for a PortOne payment");

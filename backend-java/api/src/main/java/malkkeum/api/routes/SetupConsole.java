@@ -100,8 +100,8 @@ public class SetupConsole {
         List<String[]> tests = db.sql("SELECT section, last_test::text, last_check::text FROM integration_settings")
                 .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
         boolean viewerIsOwner = owner.isOwner(a.id());
-        // Under the developer guard only the developer may run a test at all.
-        boolean mayRunTests = viewerIsOwner || !guard.guarded();
+        // Only the developer may run a test at all.
+        boolean mayRunTests = viewerIsOwner;
         List<Object> list = new ArrayList<>();
         for (Integrations.Section sec : Integrations.ALL) {
             String[] row = tests.stream().filter(t -> t[0].equals(sec.code())).findFirst().orElse(new String[3]);
@@ -148,11 +148,14 @@ public class SetupConsole {
     public ResponseEntity<byte[]> putBusiness(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         Object input = Body.value(req);
-        Map<String, Object> value = BusinessProfile.keepAbsent(business(), input, BusinessProfile.cleanBusiness(cfg.publicBaseUrl(), input));
+        Object stored = business();
+        Map<String, Object> value = BusinessProfile.keepAbsent(stored, input, BusinessProfile.cleanBusiness(cfg.publicBaseUrl(), input));
         if (value.get("logo_url") instanceof String logo && logo.startsWith("/files/") && !Uploads.owned(db, null, List.of(logo))) {
             throw ApiError.badRequest("invalid_logo");
         }
         BusinessProfile.checkAssets(db, cfg.uploadDir(), value);
+        // Admins keep the rest of the profile; the app-version floor, store links and site verification are the developer's.
+        if (BusinessProfile.changesDeveloperField(stored, value)) guard.developer(req, a);
         save(BUSINESS_KEY, value);
         ConfigRoutes.invalidate();
         Business.invalidate();
@@ -212,7 +215,7 @@ public class SetupConsole {
     /** Owner only, with a password step-up: the fixed-code login signs in without an SMS. */
     @PutMapping("/v1/admin/setup/review")
     public ResponseEntity<byte[]> putReview(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         ReviewAccount r = StaffRoutes.strict(req, ReviewAccount.class);
         guard.developer(req, a);
         String phone = Auth.normalizePhone(r.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
@@ -325,7 +328,7 @@ public class SetupConsole {
     /** The owner says the store build is done; today's values become the new baseline. */
     @PostMapping("/v1/admin/setup/store-build/ack")
     public ResponseEntity<byte[]> ackStoreBuild(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         Body.Parsed p = Body.struct(req, AckInput.class);
         AckInput i = Body.bind(p.node(), AckInput.class);
         p.end();

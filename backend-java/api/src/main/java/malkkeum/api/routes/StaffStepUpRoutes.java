@@ -49,7 +49,7 @@ public class StaffStepUpRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record StepUpAny(String password, String code, String recoveryCode, StaffMfa.PasskeyProof passkey) {}
 
-    private record Row(String email, String hash, boolean locked, int epoch) {}
+    private record Row(String email, String hash, int epoch) {}
 
     @PostMapping("/v1/auth/staff/step-up")
     public ResponseEntity<byte[]> stepUp(HttpServletRequest req) {
@@ -65,13 +65,12 @@ public class StaffStepUpRoutes {
         StepUpInput in = Body.bind(p.node(), StepUpInput.class);
         p.end();
         UUID id = st.id();
-        Row row = Sql.on(db, "SELECT email, password_hash, COALESCE(locked_until > now(), FALSE), session_epoch FROM staff WHERE id = $1 AND active", id)
-                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getInt(4))).optional()
+        Row row = Sql.on(db, "SELECT email, password_hash, session_epoch FROM staff WHERE id = $1 AND active", id)
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getInt(3))).optional()
                 .orElseThrow(ApiError::unauthorized);
         List<Lockout.Key> keys = Lockout.keys("staff", guard.ip(req), row.email());
         lockout.delay(keys);
         lockout.check(keys);
-        if (row.locked()) throw ApiError.rateLimited();
         boolean ok = Codec.utf8(in.password()).length <= Passwords.MAX_PASSWORD_BYTES && Passwords.verifyPasswordBlocking(in.password(), row.hash());
         if (!ok) {
             if (lockout.failure(keys)) Ops.authAbuse(db, "staff_lockout");
@@ -95,8 +94,7 @@ public class StaffStepUpRoutes {
         List<Lockout.Key> keys = Lockout.keys("mfa", guard.ip(req), id.toString());
         lockout.delay(keys);
         lockout.check(keys);
-        if (Sql.on(db, "SELECT COALESCE(locked_until > now(), FALSE) FROM staff WHERE id = $1 AND active", id).query(Boolean.class).optional()
-                .orElseThrow(ApiError::unauthorized)) throw ApiError.rateLimited();
+        if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 AND active", id).query(Integer.class).optional().isEmpty()) throw ApiError.unauthorized();
         if (!StaffMfa.check(db, cfg, req, id, "stepup", in.code(), null, in.passkey())) {
             if (lockout.failure(keys)) Ops.authAbuse(db, "staff_lockout");
             AuthRoutes.recordStaffFailure(db, id, "staff.stepup_failed");

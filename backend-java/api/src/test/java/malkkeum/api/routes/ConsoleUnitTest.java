@@ -111,6 +111,22 @@ class ConsoleUnitTest {
     }
 
     @Test
+    void onlyTheUpdateFloorStoreLinksAndVerificationAreTheDevelopers() {
+        Object stored = j("{'name':'a','app_store_url':'https://apps.example/1','app_versions':{'customer':{'min_app_version':'1.0.0','latest_app_version':'1.1.0'}}}");
+        java.util.function.Function<String, Boolean> dev = json -> BusinessProfile.changesDeveloperField(stored,
+                BusinessProfile.cleanBusiness(BASE, j(json)));
+        assertFalse(dev.apply("{'name':'b','app_store_url':'https://apps.example/1','app_versions':{'customer':{'min_app_version':'1.0.0','latest_app_version':'1.3.0'}}}"),
+                "name and the latest version stay with admins");
+        assertTrue(dev.apply("{'name':'a','app_store_url':'https://apps.example/1','app_versions':{'customer':{'min_app_version':'99.0.0'}}}"), "update floor");
+        assertTrue(dev.apply("{'name':'a','app_store_url':'https://evil.example/','app_versions':{'customer':{'min_app_version':'1.0.0'}}}"), "store link");
+        assertTrue(dev.apply("{'name':'a','app_versions':{'customer':{'min_app_version':'1.0.0'}}}"), "a cleared store link");
+        assertTrue(dev.apply("{'name':'a','app_store_url':'https://apps.example/1','google_site_verification':'abc','app_versions':{'customer':{'min_app_version':'1.0.0'}}}"),
+                "site verification");
+        assertTrue(dev.apply("{'name':'a','app_store_url':'https://apps.example/1','app_versions':{'partner':{'min_app_version':'2.0.0'},'customer':{'min_app_version':'1.0.0'}}}"),
+                "partner update floor");
+    }
+
+    @Test
     void providerStatusMapsToWizardResult() {
         assertArrayEquals(new Object[] {true, "connected"}, SetupCards.checkResult(404, 404));
         assertArrayEquals(new Object[] {false, "invalid_key"}, SetupCards.checkResult(401, 200));

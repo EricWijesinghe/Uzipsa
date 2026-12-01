@@ -20,8 +20,7 @@ class DomainsContractTest extends OpsConsoleSuite {
         Common.exec("INSERT INTO settings (key, value) VALUES ('domains', CAST($1 AS jsonb)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
                 "{\"current\":\"new.co.kr\",\"aliases\":[{\"host\":\"old.co.kr\",\"since\":\"2026-11-01T00:00:00Z\"}],\"retired\":[],\"checklist\":{}}");
         // A write through the API drops the cached alias list the way a restart would.
-        String admin = staff("staff_admin");
-        assertEquals(200, call(app, "PUT", "/v1/admin/domains/checklist/pg_site_url", admin, Map.of("done", false)).status());
+        assertEquals(200, call(app, "PUT", "/v1/admin/domains/checklist/pg_site_url", owner(), Map.of("done", false)).status());
     }
 
     private int ask(String host) { return call(app, "GET", "/internal/tls-ask?domain=" + host, null, null).status(); }
@@ -70,10 +69,13 @@ class DomainsContractTest extends OpsConsoleSuite {
         assertEquals("old.co.kr", doc.body().path("aliases").path(0).path("host").asString(null));
         assertEquals("https://new.co.kr/v1/webhooks/tosspayments", item(doc.body(), "toss_payments_webhook").path("value").asString(null));
         assertEquals(false, item(doc.body(), "toss_payments_webhook").path("done").asBoolean(true));
-        doc = call(app, "PUT", "/v1/admin/domains/checklist/toss_payments_webhook", admin, Map.of("done", true));
+        assertEquals(403, call(app, "PUT", "/v1/admin/domains/checklist/toss_payments_webhook", admin, Map.of("done", true)).status(),
+                "an admin reads the checklist, the developer ticks it");
+        String owner = owner();
+        doc = call(app, "PUT", "/v1/admin/domains/checklist/toss_payments_webhook", owner, Map.of("done", true));
         assertEquals(200, doc.status());
         assertEquals(true, item(doc.body(), "toss_payments_webhook").path("done").asBoolean(false));
-        assertEquals(404, call(app, "PUT", "/v1/admin/domains/checklist/made_up", admin, Map.of("done", true)).status());
+        assertEquals(404, call(app, "PUT", "/v1/admin/domains/checklist/made_up", owner, Map.of("done", true)).status());
         assertEquals(403, call(app, "GET", "/v1/admin/domains", staff("staff_consultant"), null).status());
     }
 

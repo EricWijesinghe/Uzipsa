@@ -6,15 +6,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Switches for the company-merge work, stored as {@code settings} rows {@code feature.<name>} holding a JSON boolean.
- * Every switch ships off; the developer turns it on from the console (FeatureRoutes). A missing row is off.
+ * Every switch ships off; the developer turns it on from the console (FeatureRoutes). A missing row is off. The
+ * developer lock is not a switch: developer settings are the developer's always ({@link Rank}, {@link Guard#developer}).
  */
 public final class Features {
-    /**
-     * M0.2: integration keys, feature flags and maintenance, demo data and host jobs need the developer; an admin's cancel
-     * asks for the password again; admin deactivation and admin password codes need the developer. (A consultant's
-     * refund always waits for an admin, switch or not: that rule can lock nobody out.)
-     */
-    public static final String DEVELOPER_GUARD = "developer_guard";
     /** M1.3: the team app reads (/v1/team/**) for DODA team leaders and workers; off, they answer 404. */
     public static final String TEAM_APP = "team_app";
     /**
@@ -40,7 +35,7 @@ public final class Features {
      * A worker whose phone has no push token gets the SMS with this switch off too.
      */
     public static final String SMS_WORKER = "sms.worker";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
+    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
 
     private Features() {}
 

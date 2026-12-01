@@ -194,8 +194,22 @@ public class Owner {
         } catch (RuntimeException e) {
             return fail(err, "database: " + e.getMessage());
         }
-        if (owner.isEmpty()) return fail(err, "no owner is set; the owner claims it from the console while no owner exists");
+        boolean named = false;
+        if (owner.isEmpty()) {
+            // Nobody claims the developer role through the API, so an install without one gets it here, on the server
+            // shell: the first admin account becomes the developer.
+            try {
+                owner = db.sql("""
+                        UPDATE staff SET is_owner = TRUE WHERE id = (SELECT id FROM staff WHERE role = 'admin' ORDER BY active DESC, created_at, id LIMIT 1)
+                        RETURNING id, email, active""").query((rs, n) -> new OwnerRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3))).optional();
+            } catch (RuntimeException e) {
+                return fail(err, "database: " + e.getMessage());
+            }
+            if (owner.isEmpty()) return fail(err, "no admin account exists yet; finish the console setup first");
+            named = true;
+        }
         OwnerRow o = owner.get();
+        if (named) out.println("no developer was set; " + o.email() + " is now the developer");
         try {
             // The reset sign-in only accepts an active account. Reactivating here is the server operator's call, not an API route.
             if (!o.active()) Sql.on(db, "UPDATE staff SET active = TRUE WHERE id = $1", o.id()).update();

@@ -330,7 +330,7 @@ public class AdminRoutes {
         b.statusEnum().transition(BookingStatus.CANCELLED);
         if (c.refundAmount() != null && c.refundAmount() < 0) throw ApiError.badRequest("invalid_amount");
         if (live != Auth.Role.STAFF_ADMIN) return cancelQueuingRefund(st, b, c.refundAmount());
-        if (guard.guarded()) StepUp.requireRecentStepup(db, cfg, st, req.getHeader(StepUp.STEP_UP_HEADER));
+        StepUp.requireRecentStepup(db, cfg, st, req.getHeader(StepUp.STEP_UP_HEADER));
         bookings.applyCancel(b, c.refundAmount(), new BookingMoney.Actor("staff", st.id()));
         Ops.audit(db, "staff", st.id(), "booking.cancel", id.toString(), Json.obj("refund_amount", c.refundAmount()));
         return Http.json(200, BookingRow.load(db, id).json());

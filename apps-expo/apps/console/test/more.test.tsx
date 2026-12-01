@@ -153,8 +153,8 @@ describe('직원', () => {
   });
 });
 
-describe('개발자 보호', () => {
-  const locked = { features: { developer_guard: true }, viewer_is_developer: false };
+describe('개발자만', () => {
+  const locked = { features: {}, viewer_is_developer: false };
 
   it('shows admin rows without codes or switches to an admin who is not the developer', async () => {
     await mount(<StaffScreen />, {
@@ -185,22 +185,46 @@ describe('개발자 보호', () => {
       },
       'GET /v1/admin/payment-methods': [],
     });
-    expect(await screen.findByText(t('cDevOnly'))).toBeTruthy();
+    expect((await screen.findAllByText(t('cDevOnly'))).length).toBeGreaterThan(1);
     expect(screen.queryByRole('button', { name: t('cSetupTest') })).toBeNull();
     expect(screen.queryByRole('button', { name: t('cSetupClear') })).toBeNull();
   });
 
-  it('lets the developer turn the guard off', async () => {
+  it('keeps alert settings read-only for an admin who is not the developer', async () => {
+    const { calls } = await mount(<OpsScreen />, {
+      'GET /v1/admin/features': locked,
+      'GET /v1/admin/ops/alerts': {
+        prefs: { rules: {}, quiet_start: 22, quiet_end: 8, alert_phone: '' },
+        default_phone: '0212345678',
+      },
+    });
+    expect(await screen.findByLabelText(t('oQuietFrom'))).toBeTruthy();
+    expect(screen.getAllByText(t('cDevOnly')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: t('oSave') })).toBeNull();
+    expect(sent(calls, 'PUT /v1/admin/ops/alerts')).toHaveLength(0);
+  });
+
+  it('lets the developer switch features with the password, and offers no switch for the lock itself', async () => {
     const { calls } = await mount(<OpsScreen />, {
       ...STEP_UP,
-      'GET /v1/admin/features': { features: { developer_guard: true }, viewer_is_developer: true },
-      'PUT /v1/admin/features/developer_guard': needsStepUp({ features: { developer_guard: false } }),
+      'GET /v1/admin/features': { features: { staff_mfa: false }, viewer_is_developer: true },
+      'PUT /v1/admin/features/staff_mfa': needsStepUp({ features: { staff_mfa: true } }),
       'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
     });
-    await fireEvent(await screen.findByLabelText(t('devGuardSwitch')), 'valueChange', false);
+    await fireEvent(await screen.findByLabelText(t('mfDevSwitch')), 'valueChange', true);
     await stepUp();
-    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/features/developer_guard')).toHaveLength(2));
-    expect(sent(calls, 'PUT /v1/admin/features/developer_guard')[1]?.body).toEqual({ on: false });
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/features/staff_mfa')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/features/staff_mfa')[1]?.body).toEqual({ on: true });
+    expect(screen.queryByText('개발자 보호')).toBeNull();
+  });
+
+  it('keeps feature switches and maintenance read-only for an admin', async () => {
+    await mount(<OpsScreen />, {
+      'GET /v1/admin/features': locked,
+      'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
+    });
+    expect(await screen.findByText(t('cDevOnly'))).toBeTruthy();
+    expect(screen.queryByText(t('devGuardTitle'))).toBeNull();
   });
 });
 
@@ -216,7 +240,6 @@ describe('내 계정', () => {
     'PUT /v1/admin/me/alert-phone': needsStepUp(),
     'POST /v1/admin/me/sign-out-all': needsStepUp(),
     'POST /v1/admin/owner/transfer': needsStepUp(),
-    'POST /v1/admin/owner/claim': {},
     'POST /v1/auth/logout': {},
   });
 
@@ -246,9 +269,12 @@ describe('내 계정', () => {
     expect(sent(calls, 'PUT /v1/admin/me/alert-phone')[1]?.body).toEqual({ phone: '01022223333' });
 
     await fireEvent.press(await screen.findByRole('button', { name: /관리자 · m@u\.kr/ }));
+    await fireEvent.changeText(screen.getByLabelText(t('oaTransferConfirm')), ' M@u.kr ');
     await fireEvent.press(screen.getAllByRole('button', { name: t('oaTransfer') })[0]!);
     await fireEvent.press(screen.getByRole('button', { name: t('oaContinue') }));
-    await waitFor(() => expect(sent(calls, 'POST /v1/admin/owner/transfer').at(-1)?.body).toEqual({ to: 'a2' }));
+    await waitFor(() =>
+      expect(sent(calls, 'POST /v1/admin/owner/transfer').at(-1)?.body).toEqual({ to: 'a2', confirm: 'M@u.kr' }),
+    );
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('oaSignOutAll') })[0]!);
     await fireEvent.press(screen.getAllByRole('button', { name: t('oaSignOutAll') }).at(-1)!);
@@ -256,11 +282,11 @@ describe('내 계정', () => {
     expect(sent(calls, 'POST /v1/admin/me/sign-out-all').at(-1)?.headers.get('X-Step-Up')).toBe('su1');
   });
 
-  it('with no owner yet, an admin claims the role', async () => {
-    const { calls } = await mount(<AccountScreen />, routes({ id: 'me', is_owner: false, owner_exists: false }));
-    await fireEvent.press(await screen.findByRole('button', { name: t('oaClaim') }));
-    await waitFor(() => expect(sent(calls, 'POST /v1/admin/owner/claim')).toHaveLength(1));
-    expect(await screen.findByText(t('oaClaimDone'))).toBeTruthy();
+  it('offers no way to claim the developer role, even with no developer yet', async () => {
+    await mount(<AccountScreen />, routes({ id: 'me', is_owner: false, owner_exists: false }));
+    expect((await screen.findAllByText(t('oaPassword'))).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: t('oaClaim') })).toBeNull();
+    expect(screen.queryByText(t('oaTransfer'))).toBeNull();
   });
 });
 
