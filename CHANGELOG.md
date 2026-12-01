@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-01
+
+### Changed
+- The 결제하기 (Pay) button is larger, dark with white text for strong contrast, and stays fixed at the bottom of every checkout screen: the website pay pages, the web app at /app/ and the phone apps.
+- "결제 후 추가 금액이 발생하지 않습니다." (No additional charges after payment.) shows next to the prices and directly above the pay button.
+
 ## [3.3.1] - 2026-12-01
 
 ### Changed
