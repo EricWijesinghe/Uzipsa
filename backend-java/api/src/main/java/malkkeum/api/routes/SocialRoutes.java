@@ -20,6 +20,8 @@ import malkkeum.api.integrations.Social;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Crypto;
+import malkkeum.api.security.Features;
+import malkkeum.api.security.Guard;
 import malkkeum.domain.Req;
 import malkkeum.domain.Serde;
 import org.springframework.http.ResponseEntity;
@@ -82,6 +84,8 @@ public class SocialRoutes {
         Object[] found = findOrCreateIdentity(r.provider(), user, role, attribution, r.consents());
         UUID id = (UUID) found[0];
         auth.ensureActive(id, role);
+        // As the phone sign-in (AuthRoutes.verify): with the team app on, a team leader signs in only there, bound to a device.
+        if (role == Auth.Role.PRO && Features.on(db, Features.TEAM_APP) && Guard.isTeamLeader(db, id)) throw ApiError.conflict("use_team_app");
         String code = r.authorizationCode();
         boolean codeOk = code != null && !code.isEmpty() && Codec.utf8(code).length <= MAX_SOCIAL_TOKEN;
         String refresh = r.provider().equals("apple") && codeOk ? apple.exchangeCode(user.audience(), code, user.providerUserId()) : user.refreshToken();

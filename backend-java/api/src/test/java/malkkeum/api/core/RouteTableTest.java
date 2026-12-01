@@ -85,7 +85,12 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/leads"), RustRoutes.key("GET", "/v1/admin/leads"), RustRoutes.key("PUT", "/v1/admin/leads/{id}"),
             RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
             RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
-            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"));
+            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"),
+            // M3.1 team app sign-in, device bindings and the team store-review login
+            RustRoutes.key("POST", "/v1/team/auth/verify"), RustRoutes.key("POST", "/v1/team/auth/claim"), RustRoutes.key("GET", "/v1/team/devices"),
+            RustRoutes.key("POST", "/v1/team/devices/{id}/approve"), RustRoutes.key("GET", "/v1/admin/team/devices"),
+            RustRoutes.key("POST", "/v1/admin/team/devices/{id}/approve"), RustRoutes.key("POST", "/v1/admin/team/devices/{id}/revoke"),
+            RustRoutes.key("PUT", "/v1/admin/setup/team-review"), RustRoutes.key("DELETE", "/v1/admin/setup/team-review"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
