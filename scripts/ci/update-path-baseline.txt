@@ -27,3 +27,6 @@ envref WAL_ARCHIVE_MODE
 envref WEB_IMAGE
 # Added after 1.6.6, optional with empty defaults (host split, M0.3): an older .env without them runs as before.
 envref WORK_HOST
+# Added after 1.6.6, optional with defaults (developer host, M5.3): an older .env without them keeps /dev/ where it was.
+envref DEV_ALLOW
+envref DEV_HOST
