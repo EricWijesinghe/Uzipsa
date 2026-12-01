@@ -118,24 +118,26 @@ public class Guard {
 
     /** The developer gate for a caller a handler already has (a condition decided inside the handler). */
     public void developer(HttpServletRequest req, Auth.Caller a) {
-        requireDevHost(req);
+        requireDevHost(req, a);
         owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
     }
 
     /** The same refusals as {@link #developer(HttpServletRequest, Auth.Caller)} without spending the step-up. */
     public void checkDeveloper(HttpServletRequest req, Auth.Caller a) {
-        requireDevHost(req);
+        requireDevHost(req, a);
         owner.checkOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
     }
 
     /**
      * M5.3: once the developer host's self-test has passed (feature.legacy_admin_off, switched on only through that host),
      * developer requests come only through it (404 elsewhere, before the step-up is spent). Switching the former console
-     * back on stays open on every host, the documented way back when the developer host stops answering.
+     * back on stays open on every host, the documented way back when the developer host stops answering. Every lower
+     * rank keeps its 403 on every host; only the developer sees the 404.
      */
-    private void requireDevHost(HttpServletRequest req) {
+    private void requireDevHost(HttpServletRequest req, Auth.Caller a) {
         if (Edge.throughDevHost(req.getHeader(Edge.HEADER)) || !Features.on(db, Features.LEGACY_ADMIN_OFF)) return;
         if (req.getRequestURI().equals("/v1/admin/features/" + Features.LEGACY_ADMIN_OFF)) return;
+        if (a.role() != Auth.Role.STAFF_ADMIN || !owner.isOwner(a.id())) throw ApiError.forbidden();
         throw ApiError.notFound();
     }
 
