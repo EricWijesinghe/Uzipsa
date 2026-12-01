@@ -1,3 +1,5 @@
+-- A busy table makes this file give up after 5 s instead of queueing every read behind it; the migrator retries.
+SET LOCAL lock_timeout = '5s';
 -- M3.1 team app sign-in (TeamAuthRoutes, behind feature.team_app). A team leader (pros kind crew) or a pool worker
 -- (team_members) signs in on one phone at a time: the first sign-in binds that device; a sign-in on another device waits
 -- (pending) until the office or the bound device approves it, which revokes the old binding. claim_hash is the SHA-256

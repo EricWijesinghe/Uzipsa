@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -148,6 +150,40 @@ class TeamProgressAppTest {
     }
 
     @Test
+    void theCheckInTimeIsTheServersNotThePhones() throws Exception {
+        UUID leader = leader();
+        UUID job = job(leader, today());
+        Instant tapped = Instant.now().minus(Duration.ofHours(2));
+        assumeTrue(LocalDate.ofInstant(tapped, SEOUL).equals(today()), "two hours ago is still the visit day");
+        Instant before = Instant.now().minusSeconds(5);
+
+        assertEquals(200, post(token(leader), job, "arrive", Json.obj("client_op_id", newOp(), "at", tapped.toString())).status());
+        Instant checkedIn = Sql.on(app.db, "SELECT checked_in_at FROM bookings WHERE id = $1", job)
+                .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
+        assertFalse(checkedIn.isBefore(before), "an arrival sent late cannot backdate the on-time score or the no-show scan");
+        assertEquals(tapped.toString(), Sql.on(app.db, "SELECT data->>'client_at' FROM booking_events WHERE booking_id = $1 AND kind = 'progress'", job)
+                .query(String.class).single(), "the leader's own time stays in the event");
+    }
+
+    @Test
+    void aDemoCrewNeverReachesARealJob() throws Exception {
+        UUID demo = Sql.on(app.db, "INSERT INTO pros (phone, kind, status, demo) VALUES ($1, 'crew', 'verified', true) RETURNING id", phone())
+                .query(UUID.class).single();
+        String t = token(demo);
+        long cursor = ((Number) app.call("GET", "/v1/team/sync", t, null).at("cursor")).longValue();
+        UUID real = job(demo, today()); // a real booking wrongly pointing at the demo crew
+
+        assertEquals(404, post(t, real, "arrive", op(newOp())).status());
+        assertEquals(404, post(t, real, "notes", Json.obj("client_op_id", newOp(), "base_version", 0, "memo", "x")).status());
+        assertEquals(0, events(real, "progress"));
+        BookingEvents.append(app.db, real, "status", "1", "2", "staff", null, null, Json.obj());
+        Res sync = app.call("GET", "/v1/team/sync?since=" + cursor, t, null);
+        assertEquals(200, sync.status(), sync.toString());
+        assertEquals(List.of(), sync.at("events"));
+        assertEquals(List.of(), sync.at("jobs"));
+    }
+
+    @Test
     void parallelRepeatsOfOneStepWriteOneEvent() throws Exception {
         UUID leader = leader();
         String t = token(leader);
@@ -284,6 +320,21 @@ class TeamProgressAppTest {
     }
 
     @Test
+    void syncMovesTheCursorToTheHeadWhenNoneOfTheEventsAreTheLeaders() throws Exception {
+        UUID leader = leader();
+        String t = token(leader);
+        long cursor = ((Number) app.call("GET", "/v1/team/sync", t, null).at("cursor")).longValue();
+        UUID others = job(leader(), today());
+        long last = BookingEvents.append(app.db, others, "status", "1", "2", "staff", null, null, Json.obj());
+
+        Res quiet = app.call("GET", "/v1/team/sync?since=" + cursor, t, null);
+        assertEquals(200, quiet.status(), quiet.toString());
+        assertEquals(false, quiet.at("reset"));
+        assertEquals(List.of(), quiet.at("events"));
+        assertTrue(((Number) quiet.at("cursor")).longValue() >= last, "the next tick starts after the install's events, not before them");
+    }
+
+    @Test
     void syncReplaysAfterTheCursorAndResetsPastTheWindow() throws Exception {
         UUID leader = leader();
         String t = token(leader);
@@ -320,6 +371,9 @@ class TeamProgressAppTest {
         long firstOwn = Sql.on(app.db, "SELECT min(id) FROM booking_events WHERE booking_id = $1", job).query(Long.class).single();
         Res expired = app.call("GET", "/v1/team/sync?since=" + (firstOwn - 1), t, null);
         assertEquals(true, expired.at("reset"));
+        // A cursor ahead of every event (a restored database) resets instead of stalling.
+        long head = ((Number) expired.at("cursor")).longValue();
+        assertEquals(true, app.call("GET", "/v1/team/sync?since=" + (head + 1_000), t, null).at("reset"));
         assertEquals(400, app.call("GET", "/v1/team/sync?since=-1", t, null).status());
     }
 }
