@@ -8,6 +8,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Codec;
 import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +25,8 @@ final class TeamDevices {
     static final int DEVICE_MIN = 16;
     static final int DEVICE_MAX = 64;
     static final int LABEL_MAX = 80;
+    /** The bound phone's proof for approving another phone: the device key it was given when it bound. */
+    static final String KEY_HEADER = "x-team-device-key";
 
     private TeamDevices() {}
 
@@ -69,13 +72,15 @@ final class TeamDevices {
                     role == Auth.Role.PRO ? "pro" : "member", subject, device).query(Boolean.class).single();
         }
         if (role != Auth.Role.PRO && role != Auth.Role.MEMBER) return true;
+        // The demo crew's sessions last only while the team review login is on, whatever the switch.
+        if (role == Auth.Role.PRO && Sql.on(db, "SELECT demo FROM pros WHERE id = $1", subject).query(Boolean.class).optional().orElse(false))
+            return Review.active(db, Review.TEAM_KEY) != null;
         if (!Features.on(db, Features.TEAM_APP)) return true;
         if (role == Auth.Role.MEMBER) {
             String kind = Guard.memberTeamKind(db, subject);
             return kind == null || Guard.PARTNER.equals(kind);
         }
-        // The demo crew signs in without a binding (TeamAuthRoutes.verify).
-        return Sql.on(db, "SELECT kind = 'partner' OR demo FROM pros WHERE id = $1", subject).query(Boolean.class).optional().orElse(true);
+        return Sql.on(db, "SELECT kind = 'partner' FROM pros WHERE id = $1", subject).query(Boolean.class).optional().orElse(true);
     }
 
     /** The app's install id: 16 to 64 letters, digits, '-' or '_'; anything else is 400 invalid_device. */
@@ -100,12 +105,25 @@ final class TeamDevices {
                 .query(String.class).optional().orElse(null);
     }
 
-    /** Binds the first device; false when another sign-in bound one first. */
-    static boolean bindFirst(JdbcClient db, Actor a, String device, String label) {
+    /** Whether the person ever had a bound device (revoked counts): only a person who never had one binds without approval. */
+    static boolean everBound(JdbcClient db, Actor a) {
+        return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM device_bindings WHERE actor_kind = $1 AND actor_id = $2 AND status <> 'pending')", a.kind(), a.id())
+                .query(Boolean.class).single();
+    }
+
+    /** The active device whose key is {@code key}, or null (no key, a wrong key, or no active binding). */
+    static String boundDevice(JdbcClient db, Actor a, String key) {
+        if (key == null || key.isBlank()) return null;
+        return Sql.on(db, "SELECT device_id FROM device_bindings WHERE actor_kind = $1 AND actor_id = $2 AND status = 'active' AND key_hash = $3",
+                a.kind(), a.id(), Auth.sha256Hex(Codec.utf8(key))).query(String.class).optional().orElse(null);
+    }
+
+    /** Binds the first device with its key's hash; false when another sign-in bound one first. */
+    static boolean bindFirst(JdbcClient db, Actor a, String device, String label, String keyHash) {
         return Sql.on(db, """
-                INSERT INTO device_bindings (actor_kind, actor_id, device_id, label, status, approved_via, approved_at)
-                VALUES ($1, $2, $3, $4, 'active', 'first', now())
-                ON CONFLICT (actor_kind, actor_id) WHERE status = 'active' DO NOTHING""", a.kind(), a.id(), device, label).update() == 1;
+                INSERT INTO device_bindings (actor_kind, actor_id, device_id, label, status, approved_via, approved_at, key_hash)
+                VALUES ($1, $2, $3, $4, 'active', 'first', now(), $5)
+                ON CONFLICT (actor_kind, actor_id) WHERE status = 'active' DO NOTHING""", a.kind(), a.id(), device, label, keyHash).update() == 1;
     }
 
     /** A waiting request for {@code device} (a repeat replaces the earlier one); returns its id. */
@@ -121,9 +139,14 @@ final class TeamDevices {
      * the office. 404 when there is no such fresh request.
      */
     static Actor approve(JdbcClient db, UUID binding, Actor owner, String via, UUID by) {
+        Actor who = Sql.on(db, "SELECT actor_kind, actor_id FROM device_bindings WHERE id = $1", binding)
+                .query((rs, n) -> new Actor(rs.getString(1), rs.getObject(2, UUID.class), false)).optional().orElseThrow(ApiError::notFound);
+        if (owner != null && !(owner.kind().equals(who.kind()) && owner.id().equals(who.id()))) throw ApiError.notFound();
+        // One approval per person at a time: a second one waits here, then finds its request still pending or 404s,
+        // instead of both making a row active (the one-active index would answer 500).
+        Sql.on(db, "SELECT 1 FROM " + ("pro".equals(who.kind()) ? "pros" : "team_members") + " WHERE id = $1 FOR UPDATE", who.id()).query(Integer.class).optional();
         Actor a = Sql.on(db, "SELECT actor_kind, actor_id FROM device_bindings WHERE id = $1 AND status = 'pending' AND " + PENDING_FRESH + " FOR UPDATE", binding)
                 .query((rs, n) -> new Actor(rs.getString(1), rs.getObject(2, UUID.class), false)).optional().orElseThrow(ApiError::notFound);
-        if (owner != null && !(owner.kind().equals(a.kind()) && owner.id().equals(a.id()))) throw ApiError.notFound();
         Sql.on(db, "UPDATE device_bindings SET status = 'revoked', revoked_at = now() WHERE actor_kind = $1 AND actor_id = $2 AND status = 'active' RETURNING device_id",
                 a.kind(), a.id()).query(String.class).list().forEach(old -> endSessions(db, a.id(), old));
         Sql.on(db, "UPDATE device_bindings SET status = 'active', approved_via = $2, approved_by = $3, approved_at = now() WHERE id = $1", binding, via, by).update();

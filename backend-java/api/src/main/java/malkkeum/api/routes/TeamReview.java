@@ -61,6 +61,20 @@ public class TeamReview {
                     OR EXISTS (SELECT 1 FROM staff WHERE phone = $1)""", phone).query(Boolean.class).single();
     }
 
+    /**
+     * The demo jobs' customer: created once, reused while it is still ours (the demo name and demo bookings only). A
+     * real customer who holds the number is never renamed or shown demo jobs: 409 phone_in_use, nothing is written.
+     */
+    private UUID demoCustomer() {
+        Optional<UUID> made = Sql.on(db, "INSERT INTO users (phone, name) VALUES ($1, $2) ON CONFLICT (phone) DO NOTHING RETURNING id",
+                DEMO_CUSTOMER_PHONE, DEMO_CUSTOMER_NAME).query(UUID.class).optional();
+        if (made.isPresent()) return made.get();
+        return Sql.on(db, """
+                SELECT u.id FROM users u WHERE u.phone = $1 AND u.name = $2
+                   AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.user_id = u.id AND NOT b.demo)""", DEMO_CUSTOMER_PHONE, DEMO_CUSTOMER_NAME)
+                .query(UUID.class).optional().orElseThrow(() -> ApiError.conflict("phone_in_use"));
+    }
+
     /** The demo crew row for {@code phone} and, while it has none, two demo jobs (today and tomorrow). Returns jobs written. */
     private long seed(String phone) {
         Long n = tx.execute(s -> {
@@ -71,8 +85,7 @@ public class TeamReview {
             boolean has = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM bookings WHERE pro_id = $1 AND demo)", crew).query(Boolean.class).single();
             Optional<String> service = db.sql("SELECT code FROM services WHERE active ORDER BY sort_order LIMIT 1").query(String.class).optional();
             if (has || service.isEmpty()) return 0L;
-            UUID user = Sql.on(db, "INSERT INTO users (phone, name) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name RETURNING id",
-                    DEMO_CUSTOMER_PHONE, DEMO_CUSTOMER_NAME).query(UUID.class).single();
+            UUID user = demoCustomer();
             LocalDate today = RustTime.todayKst();
             Map<String, Object> address = Json.obj("road_address", "서울특별시 강남구 테헤란로 1", "detail", "101동 101호", "size_pyeong", 24L);
             for (int day = 0; day < 2; day++) {

@@ -2,6 +2,8 @@
 -- (team_members) signs in on one phone at a time: the first sign-in binds that device; a sign-in on another device waits
 -- (pending) until the office or the bound device approves it, which revokes the old binding. claim_hash is the SHA-256
 -- of the one-time token the waiting device collects its tokens with. A pending row older than a day is dead.
+-- key_hash is the SHA-256 of the device key the server hands the phone when it binds (first sign-in or claim); the
+-- phone proves it is the bound one with that key, never with device_id, which is only a label.
 CREATE TABLE device_bindings (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     actor_kind   TEXT NOT NULL CHECK (actor_kind IN ('pro', 'member')),
@@ -10,6 +12,7 @@ CREATE TABLE device_bindings (
     label        TEXT NOT NULL DEFAULT '' CHECK (length(label) <= 80),
     status       TEXT NOT NULL CHECK (status IN ('pending', 'active', 'revoked')),
     claim_hash   TEXT,
+    key_hash     TEXT,
     approved_by  UUID,
     approved_via TEXT CHECK (approved_via IN ('first', 'office', 'device')),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
