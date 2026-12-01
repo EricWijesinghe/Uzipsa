@@ -31,8 +31,10 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Team app sign-in (M3.1, feature.team_app; off, every route here answers 404): phone code, then the device. The first
- * device binds; another device gets a one-time claim token and waits until the bound device or an admin (step-up)
- * approves it. Only live team leaders (crew) and pool workers sign in here; any other phone is 409 not_team_member.
+ * device of a person who never had one binds and gets a device key; the bound phone proves itself with that key. Any
+ * other device (and every device after an office revoke) gets a one-time claim token and waits until the bound device
+ * or an admin (step-up) approves it. Only live team leaders (crew) and pool workers sign in here; any other phone is
+ * 409 not_team_member.
  */
 @RestController
 public class TeamAuthRoutes {
@@ -51,7 +53,7 @@ public class TeamAuthRoutes {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record Verify(@Req String phone, @Req String code, @Req String deviceId, @Body.Default String deviceLabel) {}
+    record Verify(@Req String phone, @Req String code, @Req String deviceId, @Body.Default String deviceLabel, @Body.Default String deviceKey) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     record Claim(@Req String claimToken) {}
@@ -67,6 +69,13 @@ public class TeamAuthRoutes {
         return t;
     }
 
+    /** Tokens plus the device key the phone keeps in secure storage; only its hash is stored. */
+    private Map<String, Object> tokens(TeamDevices.Actor a, String device, Auth.OpaqueToken key) {
+        Map<String, Object> t = tokens(a, device);
+        t.put("device_key", key.token());
+        return t;
+    }
+
     @PostMapping("/v1/team/auth/verify")
     public ResponseEntity<byte[]> verify(HttpServletRequest req) {
         enabled();
@@ -79,10 +88,14 @@ public class TeamAuthRoutes {
         TeamDevices.Actor a = TeamDevices.actorForPhone(db, phone).orElseThrow(() -> ApiError.conflict("not_team_member"));
         // The store-review demo crew is shared by reviewers on several phones: no binding, demo rows only (TeamRoutes).
         if (a.demo()) return Http.json(200, tokens(a, null));
-        String active = TeamDevices.activeDevice(db, a);
-        if (active == null && TeamDevices.bindFirst(db, a, device, label)) return Http.json(200, tokens(a, device));
-        if (active == null) active = TeamDevices.activeDevice(db, a);
-        if (device.equals(active)) return Http.json(200, tokens(a, device));
+        String bound = TeamDevices.boundDevice(db, a, r.deviceKey());
+        if (bound != null) return Http.json(200, tokens(a, bound));
+        // Only a person who never had a phone binds without approval: after an office revoke (a lost or stolen phone,
+        // a SIM swap) the next phone waits for the office like any other (plan §7.5).
+        if (TeamDevices.activeDevice(db, a) == null && !TeamDevices.everBound(db, a)) {
+            Auth.OpaqueToken key = Auth.newRefreshToken();
+            if (TeamDevices.bindFirst(db, a, device, label, key.hash())) return Http.json(200, tokens(a, device, key));
+        }
         Auth.OpaqueToken claim = Auth.newRefreshToken();
         UUID id = tx.execute(s -> TeamDevices.requestPending(db, a, device, label, claim.hash()));
         TeamDevices.audit(db, a.auditRole(), a.id(), "team.device_requested", id, Json.obj("label", label));
@@ -94,12 +107,13 @@ public class TeamAuthRoutes {
     public ResponseEntity<byte[]> claim(HttpServletRequest req) {
         enabled();
         String hash = Auth.sha256Hex(Codec.utf8(AuthRoutes.body(req, Claim.class).claimToken()));
-        Optional<Object[]> done = Sql.on(db, "UPDATE device_bindings SET claim_hash = NULL WHERE claim_hash = $1 AND status = 'active' RETURNING actor_kind, actor_id, device_id", hash)
-                .query((rs, n) -> new Object[] {new TeamDevices.Actor(rs.getString(1), rs.getObject(2, UUID.class), false), rs.getString(3)}).optional();
+        Auth.OpaqueToken key = Auth.newRefreshToken();
+        Optional<Object[]> done = Sql.on(db, "UPDATE device_bindings SET claim_hash = NULL, key_hash = $2 WHERE claim_hash = $1 AND status = 'active' RETURNING actor_kind, actor_id, device_id",
+                hash, key.hash()).query((rs, n) -> new Object[] {new TeamDevices.Actor(rs.getString(1), rs.getObject(2, UUID.class), false), rs.getString(3)}).optional();
         if (done.isPresent()) {
             TeamDevices.Actor a = (TeamDevices.Actor) done.get()[0];
             if (!TeamDevices.live(db, a)) throw ApiError.notFound();
-            return Http.json(200, tokens(a, (String) done.get()[1]));
+            return Http.json(200, tokens(a, (String) done.get()[1], key));
         }
         boolean waiting = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM device_bindings WHERE claim_hash = $1 AND status = 'pending' AND " + TeamDevices.PENDING_FRESH + ")", hash)
                 .query(Boolean.class).single();
@@ -123,11 +137,15 @@ public class TeamAuthRoutes {
         return Http.json(200, out);
     }
 
-    /** The bound device moves the sign-in to the new phone: it signs itself out by doing so. */
+    /**
+     * The bound device moves the sign-in to the new phone: it signs itself out by doing so. It proves it is the bound
+     * device with its device key ({@link TeamDevices#KEY_HEADER}); a token alone (another sign-in route) is 403.
+     */
     @PostMapping("/v1/team/devices/{id}/approve")
     public ResponseEntity<byte[]> approveOwn(HttpServletRequest req, @PathVariable("id") String idText) {
         TeamDevices.Actor a = TeamDevices.caller(db, guard.auth(req));
         enabled();
+        if (TeamDevices.boundDevice(db, a, req.getHeader(TeamDevices.KEY_HEADER)) == null) throw ApiError.forbidden();
         UUID id = AuthRoutes.pathUuid(idText);
         tx.executeWithoutResult(s -> TeamDevices.approve(db, id, a, "device", a.id()));
         TeamDevices.audit(db, a.auditRole(), a.id(), "team.device_approved", id, Json.obj("via", "device"));

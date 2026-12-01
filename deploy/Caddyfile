@@ -105,10 +105,20 @@
 	rate_limit {
 		zone sign_in_ip {
 			match {
-				path /v1/auth/otp /v1/auth/verify /v1/auth/social /v1/auth/staff/* /v1/setup/admin /v1/team/auth/*
+				path /v1/auth/otp /v1/auth/verify /v1/auth/social /v1/auth/staff/* /v1/setup/admin /v1/team/auth/verify
 			}
 			key {remote_host}
 			events 30
+			window 1m
+		}
+		# A waiting team phone asks every 10 s: its own bucket, so phones on the office Wi-Fi never use up staff sign-in.
+		# The claim token is 256-bit, so this limit is for load only.
+		zone team_claim_ip {
+			match {
+				path /v1/team/auth/claim
+			}
+			key {remote_host}
+			events 120
 			window 1m
 		}
 		zone otp_ip {
@@ -142,7 +152,7 @@
 	# JSON access log in the caddylogs volume: 10 MB per file, 14 files kept, 3 months at most (the retention rule in docs/privacy-retention.md). Every query string is
 	# dropped before anything is written (admin lookups carry phone numbers, names and addresses, and secrets such as
 	# the websocket ticket or signed links), and the ops-progress path's token too. One regexp covers both.
-	# Credential headers (bearer token, cookies, the step-up token) and Referer (a page URL with its
+	# Credential headers (bearer token, cookies, the step-up token, the team device key) and Referer (a page URL with its
 	# query) are never written.
 	log {
 		output file /var/log/caddy/access.log {
@@ -156,6 +166,7 @@
 				request>headers>Authorization delete
 				request>headers>Cookie delete
 				request>headers>X-Step-Up delete
+				request>headers>X-Team-Device-Key delete
 				request>headers>Referer delete
 				request>uri regexp "(ops-progress/|[?]).*" "${1}REDACTED"
 			}
