@@ -71,16 +71,30 @@ public class PayoutRoutes {
     private static final int SIMPLE_ID_PREFIX = 12;
 
     /**
-     * Settlements due by the date that no payout covers yet, grouped per verified pro. Runs under an advisory lock, so
-     * two clicks cannot create two payouts for the same settlements. A pro who already has a requested or sent payout
-     * for the date is skipped (the partial unique index), not an error.
+     * Settlements a payout may carry: pending and collected by Toss or the office. Cash a team leader kept
+     * (leader_collected, state offset) is what the leader owes, never a payout; the schema also keeps such rows out of
+     * pending, and this repeats it wherever money is summed or marked paid.
+     */
+    static final String PAYABLE = "state = 'pending' AND settle_kind IN ('toss', 'office_collected')";
+    /**
+     * A payee account change is paid to only this long after an admin approved it (M2.4 maker-checker).
+     * shortcut: plan §7.9's second approver for a payee's first payout or an account changed under 7 days ago is not
+     * here (run and send stay one admin); add it with a needs_second payout state when payouts move to the new console.
+     */
+    static final int ACCOUNT_COOLDOWN_HOURS = 24;
+
+    /**
+     * Settlements due by the date that no payout covers yet, grouped per verified pro whose account is out of its
+     * cooldown. Runs under an advisory lock, so two clicks cannot create two payouts for the same settlements. A pro who
+     * already has a requested or sent payout for the date is skipped (the partial unique index), not an error.
      */
     static final String CREATE_SQL = """
 
             WITH due AS (
               SELECT st.id AS settlement_id, st.pro_id, st.net FROM settlements st
-              WHERE st.state = 'pending' AND st.payout_date <= $1 AND st.payout_id IS NULL
-                AND st.pro_id IN (SELECT pro_id FROM payout_accounts WHERE verified_at IS NOT NULL)
+              WHERE st.state = 'pending' AND st.settle_kind IN ('toss', 'office_collected') AND st.payout_date <= $1 AND st.payout_id IS NULL
+                AND st.pro_id IN (SELECT pro_id FROM payout_accounts WHERE verified_at IS NOT NULL
+                                    AND (approved_at IS NULL OR approved_at <= now() - make_interval(hours => %d)))
             ),
             sums AS (
               SELECT d.pro_id, pr.tax_type, sum(d.net)::bigint AS amount, count(*)::int AS items
@@ -98,7 +112,7 @@ public class PayoutRoutes {
               WHERE st.id = d.settlement_id AND st.payout_id IS NULL
               RETURNING st.id
             )
-            SELECT id FROM ins""";
+            SELECT id FROM ins""".formatted(ACCOUNT_COOLDOWN_HOURS);
 
     /** Payout rows for the console. Account numbers are never included here (see revealAccount). */
     static final String LIST_SQL = """
@@ -381,7 +395,7 @@ public class PayoutRoutes {
 
     /** Money may only move for the amount the settlements still add up to. */
     void checkAmount(UUID id, long amount) {
-        long sum = Sql.on(db, "SELECT COALESCE(sum(net), 0)::bigint FROM settlements WHERE payout_id = $1 AND state = 'pending'", id).query(Long.class).single();
+        long sum = Sql.on(db, "SELECT COALESCE(sum(net), 0)::bigint FROM settlements WHERE payout_id = $1 AND " + PAYABLE, id).query(Long.class).single();
         if (sum != amount) throw ApiError.conflict("payout_amount_changed");
     }
 
@@ -389,7 +403,7 @@ public class PayoutRoutes {
     void write(UUID id, State to, String failure) {
         int r = switch (to) {
             case PAID -> {
-                Sql.on(db, "UPDATE settlements SET state = 'paid', paid_at = now() WHERE payout_id = $1 AND state = 'pending'", id).update();
+                Sql.on(db, "UPDATE settlements SET state = 'paid', paid_at = now() WHERE payout_id = $1 AND " + PAYABLE, id).update();
                 yield Sql.on(db, "UPDATE payouts SET state = 'paid', paid_at = now(), updated_at = now(), failure_reason = NULL WHERE id = $1 AND state IN ('requested', 'sent')", id).update();
             }
             case FAILED -> Sql.on(db, "UPDATE payouts SET state = 'failed', failure_reason = $2, updated_at = now() WHERE id = $1 AND state IN ('requested', 'sent')", id, failure).update();

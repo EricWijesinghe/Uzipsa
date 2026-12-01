@@ -9,9 +9,11 @@ import { pickFile, saveBlob } from '../src/files';
 import { devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/audit';
-import { bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
+import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
+import { manualRefundBody, officeActions } from '../src/screens/office-money';
+import { canApprove, crewPros, payeeAccountBody, payeeBy } from '../src/screens/payout-accounts';
 import { customerLine, previewText, sendsOnEnter, topicIcon } from '../src/screens/inbox';
 import { couponBody, parsePhones } from '../src/screens/marketing';
 import { shownText } from '../src/screens/notify';
@@ -182,6 +184,56 @@ describe('schedule', () => {
     }
     expect(refundInput('70001', 70000)).toEqual({ error: 'over' });
     expect(refundInput('1', 0)).toEqual({ error: 'over' });
+  });
+});
+
+describe('office money (M2.4)', () => {
+  const open = { status: 0, deposit: 50000 };
+  it('offers nothing while the server switch is off', () => {
+    expect(officeActions(open, { enabled: false }, true)).toEqual({ link: false, confirm: false, refund: false });
+    expect(officeActions(open, undefined, true)).toEqual({ link: false, confirm: false, refund: false });
+  });
+  it('lets anyone text the link but only an admin confirm a transfer or ask for a bank refund', () => {
+    expect(officeActions(open, { enabled: true, payment_mode: 'toss' }, false)).toEqual({
+      link: true,
+      confirm: false,
+      refund: false,
+    });
+    expect(officeActions(open, { enabled: true, payment_mode: 'toss' }, true)).toEqual({
+      link: true,
+      confirm: true,
+      refund: false,
+    });
+    const paidByTransfer = { status: 1, deposit: 50000 };
+    expect(officeActions(paidByTransfer, { enabled: true, payment_mode: 'offline' }, true)).toEqual({
+      link: false,
+      confirm: false,
+      refund: true,
+    });
+    expect(officeActions(paidByTransfer, { enabled: true, payment_mode: 'offline' }, false).refund).toBe(false);
+    // The refund follows the cancel: a cancelled booking paid by transfer still gets it.
+    expect(officeActions({ status: -1, deposit: 50000 }, { enabled: true, payment_mode: 'offline' }, true).refund).toBe(
+      true,
+    );
+    expect(officeActions(open, { enabled: true, payment_mode: 'toss', channel: 'app' }, true).confirm).toBe(false);
+  });
+  it('keeps an approved bank refund on the to-transfer list until it is recorded as sent', () => {
+    expect(awaitsTransfer({ manual: true, state: 'approved', transferred_at: null })).toBe(true);
+    expect(awaitsTransfer({ manual: true, state: 'approved', transferred_at: '2026-12-01T00:00:00Z' })).toBe(false);
+    expect(awaitsTransfer({ manual: true, state: 'pending' })).toBe(false);
+    expect(awaitsTransfer({ manual: false, state: 'approved' })).toBe(false);
+  });
+  it('sends a bank refund only with a positive whole amount and every field', () => {
+    expect(manualRefundBody('20,000', ' 국민은행 ', '110-123-456789', '홍길동')).toEqual({
+      amount: 20000,
+      bank: '국민은행',
+      account_number: '110-123-456789',
+      holder: '홍길동',
+    });
+    expect(manualRefundBody('0', '국민', '110', '홍')).toBeNull();
+    expect(manualRefundBody('2만', '국민', '110', '홍')).toBeNull();
+    expect(manualRefundBody('100', '', '110', '홍')).toBeNull();
+    expect(manualRefundBody('100', '국민', '110', ' ')).toBeNull();
   });
 });
 
@@ -615,5 +667,43 @@ describe('sendsOnEnter', () => {
     expect(sendsOnEnter({ key: 'Enter', isComposing: true })).toBe(false);
     expect(sendsOnEnter({ key: 'Enter', keyCode: 229 })).toBe(false);
     expect(sendsOnEnter({ key: 'a' })).toBe(false);
+  });
+});
+
+describe('payout accounts (M2.4 maker-checker)', () => {
+  const t = ((key: string, args?: Record<string, unknown>) => (args ? `${key}:${JSON.stringify(args)}` : key)) as never;
+  const row = {
+    pro_id: 'p1',
+    verified_at: null,
+    changed_at: '2026-12-01T00:00:00Z',
+    changed_by: 'a1',
+    changed_by_name: '김',
+  };
+  it('never offers the approval to the admin who typed the change', () => {
+    expect(canApprove(row, 'a1')).toBe(false);
+    expect(canApprove(row, 'a2')).toBe(true);
+    expect(canApprove({ ...row, changed_by: null }, 'a1')).toBe(true);
+    expect(canApprove({ ...row, verified_at: '2026-12-01T01:00:00Z' }, 'a2')).toBe(false);
+    expect(canApprove({ ...row, changed_at: null }, 'a2')).toBe(false);
+  });
+  it('says who typed it', () => {
+    expect(payeeBy(t, { ...row, changed_by: null }, 'a1')).toBe('cPayeeBySelf');
+    expect(payeeBy(t, row, 'a1')).toBe('cPayeeByMe');
+    expect(payeeBy(t, row, 'a2')).toBe('cPayeeByStaff:{"name":"김"}');
+  });
+  it('types accounts only for team leaders, workers and the pool', () => {
+    expect(
+      crewPros([
+        { id: 'a', kind: 'partner' },
+        { id: 'b', kind: 'crew' },
+        { id: 'c', kind: 'pool' },
+      ]).map((p) => p.id),
+    ).toEqual(['b', 'c']);
+    expect(payeeAccountBody(' 신한 ', '110-555-123456', '이영희')).toEqual({
+      bank: '신한',
+      account_number: '110-555-123456',
+      holder: '이영희',
+    });
+    expect(payeeAccountBody('신한', ' ', '이영희')).toBeNull();
   });
 });

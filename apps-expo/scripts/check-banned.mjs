@@ -66,22 +66,30 @@ for (const top of ['apps', 'packages']) {
     });
   }
 }
-// Copy the apps show: a locale value whose key is written as a string literal in the app code. V1 pays the full amount
-// through Toss only, so no copy in use may name another gateway or a deposit.
-const V1_COPY = /PortOne|포트원|예약금/i;
+// Copy the apps show: a locale value whose key is written as a string literal in the app code. The customer app pays
+// through Toss only, so no copy in use may name another gateway, and copy the customer app or the shared packages use
+// may not name a deposit. The staff console may (owner decision: 예약금 by Toss payment link for phone orders, M2.4).
+const GATEWAY = /PortOne|포트원/i;
+const DEPOSIT = /예약금/;
+const CONSOLE = 'apps/console/';
 let source = '';
+let consoleSource = '';
 for (const top of ['apps', 'packages']) {
   for (const path of files(join(root, top))) {
     const rel = relative(root, path).replace(/\\/g, '/');
-    if (/\.tsx?$/.test(path) && !rel.includes('/locales/') && !rel.includes('/gen/'))
-      source += readFileSync(path, 'utf8');
+    if (!/\.tsx?$/.test(path) || rel.includes('/locales/') || rel.includes('/gen/')) continue;
+    if (rel.startsWith(CONSOLE)) consoleSource += readFileSync(path, 'utf8');
+    else source += readFileSync(path, 'utf8');
   }
 }
+const usedIn = (text, key) => text.includes(`'${key}'`) || text.includes(`"${key}"`);
 for (const lang of ['ko', 'en']) {
   const copy = JSON.parse(readFileSync(join(root, 'packages', 'i18n', 'src', 'locales', `${lang}.json`), 'utf8'));
   for (const [key, value] of Object.entries(copy)) {
-    const used = source.includes(`'${key}'`) || source.includes(`"${key}"`);
-    if (used && V1_COPY.test(value)) problems.push(`locales/${lang}.json ${key}: out-of-scope payment wording`);
+    const outside = usedIn(source, key);
+    const used = outside || usedIn(consoleSource, key);
+    if ((used && GATEWAY.test(value)) || (outside && DEPOSIT.test(value)))
+      problems.push(`locales/${lang}.json ${key}: out-of-scope payment wording`);
   }
 }
 

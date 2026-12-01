@@ -61,6 +61,7 @@ class ConsoleParityTest extends ConsoleSuite {
         String na = normalised(a);
         String nb = normalised(b);
         if (a.status() == 200 && c.method().equals("GET") && c.path().equals("/v1/admin/pros")) na = withoutKind(na);
+        if (a.status() == 200 && c.method().equals("GET") && c.path().matches("/v1/admin/bookings/[0-9a-f-]{36}")) na = withoutOffice(na);
         if (!na.isEmpty() && !nb.isEmpty() && a.header("content-type") != null && a.header("content-type").startsWith(JSON)) {
             // Same JSON value: object key order is not part of the contract for these bodies.
             if (Common.JSON.readTree(na).equals(Common.JSON.readTree(nb))) return null;
@@ -85,6 +86,18 @@ class ConsoleParityTest extends ConsoleSuite {
             ((ObjectNode) row).remove("kind");
         }
         return rows.toString();
+    }
+
+    /**
+     * Uzipsa only (parity/replay/README.md, intentional differences): the admin booking detail carries an {@code office}
+     * object (payment_mode, stage, depositor, the office money switch, M2.4) that Rust has not got. Exactly that key is
+     * taken out of the Java body (it must be there); the rest is compared as usual.
+     */
+    private static String withoutOffice(String body) {
+        JsonNode detail = Common.JSON.readTree(body);
+        assertTrue(detail.has("office"), "office on the admin booking detail: " + body);
+        ((ObjectNode) detail).remove("office");
+        return detail.toString();
     }
 
     private static String normalised(Target.Response r) {

@@ -286,6 +286,54 @@ export const setBookingOffice = (
 ) => call<BookingOffice>(api, 'PUT', `/v1/admin/bookings/${id(bookingId)}/office`, { body });
 export const addBookingNote = (api: Api, bookingId: string, body: string) =>
   call<BookingOffice>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/notes`, { body: { body } });
+// ---- 예약금 링크, 입금 확인, 수동 환불 (M2.4, feature.office_money) ----
+/** Texts the customer the 예약금 Toss link. `sent: false` when the text failed: the desk can pass `url` on. */
+export const sendDepositLink = (api: Api, bookingId: string) =>
+  call<{ url: string; amount: number; expires_at: string; sent: boolean }>(
+    api,
+    'POST',
+    `/v1/admin/bookings/${id(bookingId)}/deposit-link`,
+  );
+/** Admin + step-up: a transfer to the office account counts as the deposit; the booking becomes offline-paid. */
+export const confirmDeposit = (api: Api, bookingId: string, depositorName: string) =>
+  call<Json>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/deposit-confirm`, {
+    body: { depositor_name: depositorName },
+  });
+export interface ManualRefund {
+  amount: number;
+  bank: string;
+  account_number: string;
+  holder: string;
+}
+/** Admin + step-up: a manual refund request on an offline-paid booking; another admin approves it. */
+export const requestManualRefund = (api: Api, bookingId: string, body: ManualRefund) =>
+  call<Json>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/manual-refund`, { body });
+/** Admin + step-up, audited: where to transfer an approved manual refund. */
+export const manualRefundAccount = (api: Api, requestId: string) =>
+  call<{ bank: string; account: string; holder: string }>(
+    api,
+    'GET',
+    `/v1/admin/refund-requests/${id(requestId)}/account`,
+  );
+/** Admin + step-up, once: the office sent an approved bank refund; its account is never shown again. */
+export const markRefundTransferred = (api: Api, requestId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/transferred`);
+
+// ---- 지급 계좌 (M2.4 maker-checker): who typed a change never approves it ----
+/** Partners, team leaders, workers and the pool row (each with `kind`), at most 200. */
+export const adminPros = (api: Api) => call<Json[]>(api, 'GET', '/v1/admin/pros');
+/** `{items: [{pro_id, pro_name, kind, bank, account_last4, holder, changed_at, changed_by, changed_by_name, ...}]}`. */
+export const payoutAccounts = (api: Api, state: 'pending' | 'all' = 'pending') =>
+  call<{ items: Json[] }>(api, 'GET', '/v1/admin/payout-accounts', { query: { state } });
+/** Admin + step-up: types a payee's account (team leaders and workers have no partner app); it waits for approval. */
+export const changePayoutAccount = (
+  api: Api,
+  proId: string,
+  body: { bank: string; account_number: string; holder: string },
+) => call<Json>(api, 'PUT', `/v1/admin/payout-accounts/${id(proId)}`, { body });
+/** Admin + step-up: approves the change listed with `changedAt` (409 account_changed when another replaced it). */
+export const approvePayoutAccount = (api: Api, proId: string, changedAt: string) =>
+  call<Json>(api, 'POST', `/v1/admin/payout-accounts/${id(proId)}/approve`, { body: { changed_at: changedAt } });
 
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
 export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';

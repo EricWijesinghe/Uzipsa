@@ -79,6 +79,23 @@ public class Owner {
     public void recordFailure(UUID staff, Ip ip) { lockout.failure(Lockout.keys("owner", ip, staff.toString())); }
 
     /**
+     * The office-money watch (manual deposit confirms, bank refunds, payee approvals): texts every other active admin,
+     * never the actor and never the owner row, which is the developer and outside DODA's business. Nothing when the
+     * actor is the only admin.
+     * shortcut: every other admin, not one business_owner; switch to that flag once it can be set from the console.
+     */
+    public void notifyAdmins(UUID actor, String kind, String what) {
+        List<UUID> ids;
+        try {
+            ids = Sql.on(db, "SELECT id FROM staff WHERE role = 'admin' AND active AND NOT is_owner AND id <> $1 ORDER BY id", actor).query(UUID.class).list();
+        } catch (RuntimeException e) {
+            LOG.warn("admin rows not read; office text skipped: {}", e.toString());
+            return;
+        }
+        ids.forEach(o -> notify(o, kind, what));
+    }
+
+    /**
      * Texts the owner about an owner-power change, on the sign-in phone and on the alert phone when it is set and
      * different. Best effort: the change is already made, so a failure is only logged.
      */

@@ -1,6 +1,7 @@
 // 예약 상세 (k07): facts, payments, visit notes, and in V1 only two status actions: 완료 처리 (paid, no partner) and
 // 취소 · 환불 (status 0..2, idempotent; an empty refund box refunds everything paid, a typed amount at most that). Done or cancelled bookings get no action block.
 // A consultant's cancel leaves the refund as a request; admins approve or reject it here (each with the password again).
+// 예약금 · 입금 (office-money.tsx) and approved bank refunds waiting for the office's transfer show here too (M2.4).
 
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -11,6 +12,8 @@ import {
   adminCancelBooking,
   approveRefundRequest,
   completeBooking,
+  manualRefundAccount,
+  markRefundTransferred,
   refundRequests,
   rejectRefundRequest,
   useApi,
@@ -27,6 +30,7 @@ import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from 
 import { isAdmin } from '../nav';
 import { OfficePanel } from './booking-office';
 import { customerLine } from './inbox';
+import { OfficeMoney, type Office } from './office-money';
 
 export type BookingAction = 'complete' | 'cancel';
 
@@ -127,6 +131,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
       ) : null}
       {stage === 'consult' || stage === 'requested' ? <Muted>{t('cPayInChatHint')}</Muted> : null}
       <Actions b={b} paid={refundable(d.payments)} />
+      <OfficeMoney b={b} office={d.office as Office | undefined} />
       <RefundRequests bookingId={b.id} />
       {b.thread_id ? (
         <TextButton
@@ -219,26 +224,64 @@ function Actions({ b, paid }: { b: Booking; paid: number }) {
   );
 }
 
-/** Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject (confirmed, the password again). */
+/** An approved bank refund the office has not recorded as sent yet. */
+export const awaitsTransfer = (r: Record<string, unknown>) =>
+  r.manual === true && r.state === 'approved' && r.transferred_at == null;
+
+/**
+ * Pending refund requests on this booking, for admins: approve (the password again, then the refund) or reject
+ * (confirmed, the password again). A bank refund (`manual`) is approved by an admin other than the one who asked;
+ * once approved, its account is shown (the password again, audited) for the office's transfer.
+ */
 function RefundRequests({ bookingId }: { bookingId: string }) {
   const { t, won } = useT();
   const api = useApi();
   const { role } = useSession();
   const { run, busy } = useRun();
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
   const q = useAdmin(['refund-requests', bookingId], (a) => refundRequests(a, bookingId), isAdmin(role));
-  const pending = (q.data?.items ?? []).filter((r) => r.state === 'pending');
-  if (pending.length === 0) return null;
+  const items = q.data?.items ?? [];
+  const pending = items.filter((r) => r.state === 'pending');
+  const toTransfer = items.filter(awaitsTransfer);
+  if (pending.length === 0 && toTransfer.length === 0) return null;
+  const line = (r: Record<string, unknown>) =>
+    t(r.manual === true ? 'cManualRefundLine' : 'cRefundRequestLine', {
+      name: str(r.requested_by_name) || '-',
+      amount: r.amount == null ? t('cRefundRequestAll') : won(Number(r.amount)),
+    });
+  const reveal = async (requestId: string) => {
+    const out = await run(() => manualRefundAccount(api, requestId));
+    if (out) setAccount(t('cManualRefundAccountLine', { bank: out.bank, account: out.account, holder: out.holder }));
+  };
   return (
     <Card title={t('cRefundRequestTitle')}>
+      {toTransfer.map((r) => (
+        <View key={str(r.id)} style={s.facts}>
+          <Txt>{line(r)}</Txt>
+          <View style={s.actions}>
+            <SecondaryButton label={t('cManualRefundAccount')} onPress={() => void reveal(str(r.id))} disabled={busy} />
+            <SecondaryButton
+              label={t('cRefundTransferred')}
+              onPress={() => void run(() => markRefundTransferred(api, str(r.id)), { done: 'cRefundTransferredDone' })}
+              disabled={busy}
+            />
+          </View>
+        </View>
+      ))}
+      <GlassDialog
+        visible={account !== null}
+        title={t('cManualRefundAccount')}
+        confirmLabel={t('ok')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setAccount(null)}
+        onConfirm={() => setAccount(null)}
+      >
+        <Txt selectable>{account ?? ''}</Txt>
+      </GlassDialog>
       {pending.map((r) => (
         <View key={str(r.id)} style={s.facts}>
-          <Txt>
-            {t('cRefundRequestLine', {
-              name: str(r.requested_by_name) || '-',
-              amount: r.amount == null ? t('cRefundRequestAll') : won(Number(r.amount)),
-            })}
-          </Txt>
+          <Txt>{line(r)}</Txt>
           <View style={s.actions}>
             <SecondaryButton
               label={t('cRefundApprove')}
