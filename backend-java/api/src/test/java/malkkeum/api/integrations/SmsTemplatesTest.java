@@ -2,6 +2,7 @@ package malkkeum.api.integrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -63,6 +64,23 @@ class SmsTemplatesTest {
     void theLogKeepsOnlyTheLastFourAccountDigits() {
         assertEquals("계좌 ****5678 (예금주 김)", SmsTemplates.mask("계좌 1234-56-785678 (예금주 김)", "1234-56-785678"));
         assertEquals("변화 없음", SmsTemplates.mask("변화 없음", null));
+    }
+
+    @Test
+    void theOutboxHoldsTheMaskAndDeliveryPutsTheNumberBack() {
+        byte[] key = new byte[32];
+        String enc = malkkeum.api.security.Crypto.encrypt(key, malkkeum.api.security.Crypto.Aad.PAYOUT_ACCOUNT, "110-222-345678");
+        Map<String, Object> data = Map.of(SmsOutbox.ACCOUNT_ENC, enc, SmsOutbox.ACCOUNT_MASK, SmsTemplates.maskOf("110-222-345678"));
+        assertEquals("국민 110-222-345678 (예금주 김)", SmsOutbox.outgoing(key, "국민 ****5678 (예금주 김)", data));
+        assertEquals("그대로 ****5678", SmsOutbox.outgoing(key, "그대로 ****5678", Map.of()), "a text without the ciphertext goes as stored");
+        assertThrows(Sms.SmsError.class, () -> SmsOutbox.outgoing(other(), "x ****5678", data),
+                "an unreadable number fails the attempt instead of sending the mask");
+    }
+
+    private static byte[] other() {
+        byte[] k = new byte[32];
+        k[0] = 1;
+        return k;
     }
 
     @Test

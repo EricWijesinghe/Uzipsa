@@ -262,7 +262,11 @@ public class PartnerRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record Account(@Req String bank, @Req String accountNumber, @Req String holder) {}
 
-    /** Changing the account clears verification until staff (or a bank API) re-verify it; dev mode verifies at once. */
+    /**
+     * Changing the account clears verification until staff (or a bank API) re-verify it; dev mode verifies at once. Uzipsa
+     * only: a change also starts the maker-checker cooldown (changed_at, approval cleared), so customer texts stop naming
+     * the account until it is approved and 24 h have passed.
+     */
     @PutMapping("/v1/partner/payout-account")
     public ResponseEntity<byte[]> putAccount(HttpServletRequest req) {
         Auth.Caller a = guard.pro(req);
@@ -276,7 +280,8 @@ public class PartnerRoutes {
         Instant verified = cfg.devMode() ? Instant.now() : null;
         Sql.on(db, """
                 INSERT INTO payout_accounts (pro_id, bank, account_enc, account_last4, holder, verified_at) VALUES ($1,$2,$3,$4,$5,$6)
-                                 ON CONFLICT (pro_id) DO UPDATE SET bank=$2, account_enc=$3, account_last4=$4, holder=$5, verified_at=$6""",
+                                 ON CONFLICT (pro_id) DO UPDATE SET bank=$2, account_enc=$3, account_last4=$4, holder=$5, verified_at=$6,
+                                                                    changed_at=now(), approved_at=NULL, approved_by=NULL""",
                 a.id(), RustStr.trim(x.bank()), Crypto.encrypt(cfg.dataKey(), Crypto.Aad.PAYOUT_ACCOUNT, digits), last4, RustStr.trim(x.holder()),
                 Bookings.odt(verified)).update();
         return accountOf(a.id());

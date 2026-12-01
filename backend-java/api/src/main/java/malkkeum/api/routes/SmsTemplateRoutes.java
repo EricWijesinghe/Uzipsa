@@ -83,7 +83,7 @@ public class SmsTemplateRoutes {
         UUID id = BookingRoutes.path(idText);
         List<Object> items = Sql.on(db, """
                 SELECT s.id, s.kind, s.rendered_body, s.account_snapshot::text, st.name, s.created_at,
-                       CASE WHEN o.id IS NULL THEN 'sent' WHEN o.dead_at IS NOT NULL THEN 'failed' ELSE 'pending' END
+                       CASE WHEN s.delivered_at IS NOT NULL THEN 'sent' WHEN o.id IS NULL OR o.dead_at IS NOT NULL THEN 'failed' ELSE 'pending' END
                   FROM sms_sends s LEFT JOIN notification_outbox o ON o.id = s.outbox_id LEFT JOIN staff st ON st.id = s.sent_by
                  WHERE s.booking_id = $1 ORDER BY s.created_at DESC, s.id DESC LIMIT 50""", id)
                 .query((rs, n) -> (Object) Json.obj("id", rs.getLong(1), "kind", rs.getString(2), "body", rs.getString(3),
@@ -93,13 +93,17 @@ public class SmsTemplateRoutes {
         return Http.json(200, Json.obj("enabled", Features.on(db, Features.SMS_CUSTOMER), "items", items));
     }
 
-    /** The text as it would go now, with live values, and until when the throttle holds it; 409 with the reason it cannot go. */
+    /**
+     * The text as it would go now, with live values (the account number masked as in the log: any staff member may look,
+     * and the full number stays behind the admin step-up reveal), and until when the throttle holds it; 409 with the
+     * reason it cannot go.
+     */
     @GetMapping("/v1/admin/bookings/{id}/sms/{kind}")
     public ResponseEntity<byte[]> preview(HttpServletRequest req, @PathVariable("id") String idText, @PathVariable("kind") String kind) {
         guard.staff(req);
         UUID id = BookingRoutes.path(idText);
         SmsTemplates.Rendered r = SmsTemplates.render(db, cfg.dataKey(), id, kind, Map.of());
-        return Http.json(200, Json.obj("body", r.text(), "throttled_until", SmsTemplates.throttledUntil(db, r.userId(), kind).map(t -> t.toInstant().toString()).orElse(null)));
+        return Http.json(200, Json.obj("body", r.logged(), "throttled_until", SmsTemplates.throttledUntil(db, r.userId(), kind).map(t -> t.toInstant().toString()).orElse(null)));
     }
 
     @PostMapping("/v1/admin/bookings/{id}/sms/{kind}")

@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,6 +17,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
 import malkkeum.api.routes.MoneyApp.Res;
 import malkkeum.api.routes.MoneyApp.Staff;
+import malkkeum.api.security.Auth;
 import malkkeum.api.security.Crypto;
 import malkkeum.api.security.Features;
 import org.junit.jupiter.api.AfterAll;
@@ -55,9 +58,11 @@ class SmsTemplateAppTest {
         consultant = app.staff("consultant");
     }
 
-    private static UUID leader() {
-        return Sql.on(app.db, "INSERT INTO pros (phone, name, kind, status) VALUES ($1, '김팀장', 'crew', 'verified') RETURNING id",
-                "010" + ThreadLocalRandom.current().nextLong(10_000_000L, 99_999_999L)).query(UUID.class).single();
+    private static UUID leader() { return leader("김팀장"); }
+
+    private static UUID leader(String name) {
+        return Sql.on(app.db, "INSERT INTO pros (phone, name, kind, status) VALUES ($1, $2, 'crew', 'verified') RETURNING id",
+                "010" + ThreadLocalRandom.current().nextLong(10_000_000L, 99_999_999L), name).query(UUID.class).single();
     }
 
     private static UUID booking(UUID pro, String channel) {
@@ -130,12 +135,82 @@ class SmsTemplateAppTest {
         account(ok, "now()", "NULL", "NULL");
         UUID b = booking(ok, "phone");
         Res preview = app.call("GET", "/v1/admin/bookings/" + b + "/sms/balance_request", admin.token(), null);
-        assertTrue(String.valueOf(preview.at("body")).contains("국민은행 " + ACCOUNT + " (예금주 김팀장)"), preview.toString());
+        assertTrue(String.valueOf(preview.at("body")).contains("국민은행 ****5678 (예금주 김팀장)"), preview.toString());
         assertTrue(String.valueOf(preview.at("body")).contains("합계 280,000원"), "balance 250,000 plus extra 30,000");
+        Res seen = app.call("GET", "/v1/admin/bookings/" + b + "/sms/balance_request", consultant.token(), null);
+        assertFalse(seen.toString().contains(ACCOUNT), "a consultant's preview never shows the full number");
         assertEquals(200, send(admin, b, "balance_request").status());
+        assertEquals(0, app.count("SELECT count(*) FROM notification_outbox WHERE body LIKE '%345678%'"), "the queued text holds the mask, not the number");
         String logged = Sql.on(app.db, "SELECT rendered_body || '|' || (account_snapshot ->> 'account_last4') FROM sms_sends WHERE booking_id = $1", b).query(String.class).single();
         assertFalse(logged.contains(ACCOUNT), "the full number is not logged");
         assertTrue(logged.contains("****5678") && logged.endsWith("|5678"), logged);
+    }
+
+    @Test
+    void anAccountNumberInALeadersNameIsRefused() throws Exception {
+        UUID b = booking(leader("김팀장 국민 110-222-345678"), "phone");
+        assertEquals("value_invalid", send(admin, b, "visit_guide").code());
+        assertEquals("value_invalid", app.call("GET", "/v1/admin/bookings/" + b + "/sms/visit_guide", admin.token(), null).code());
+        assertEquals(0, sends(b));
+    }
+
+    @Test
+    void changingAPayoutAccountStartsItsCooldown() throws Exception {
+        UUID pro = Sql.on(app.db, "INSERT INTO pros (phone, name, kind, status) VALUES ($1, '박파트너', 'partner', 'verified') RETURNING id",
+                "010" + ThreadLocalRandom.current().nextLong(10_000_000L, 99_999_999L)).query(UUID.class).single();
+        String token = Auth.issueAccess(MoneyApp.JWT_SECRET.getBytes(StandardCharsets.UTF_8), pro, Auth.Role.PRO);
+        String path = "/v1/partner/payout-account";
+        Res first = app.call("PUT", path, token, Json.obj("bank", "신한", "account_number", "110-999-888777", "holder", "박파트너"));
+        assertEquals(200, first.status(), first.toString());
+        String state = "SELECT (changed_at IS NOT NULL) || '|' || (approved_at IS NOT NULL) || '|' || (approved_by IS NOT NULL) FROM payout_accounts WHERE pro_id = $1";
+        assertEquals("false|false|false", Sql.on(app.db, state, pro).query(String.class).single(), "a first account is no change");
+        Sql.on(app.db, "UPDATE payout_accounts SET approved_at = now(), approved_by = $2 WHERE pro_id = $1", pro, admin.id()).update();
+        assertEquals(200, app.call("PUT", path, token, Json.obj("bank", "신한", "account_number", "110-999-111222", "holder", "박파트너")).status());
+        assertEquals("true|false|false", Sql.on(app.db, state, pro).query(String.class).single(), "a change clears the approval and starts the cooldown");
+    }
+
+    @Test
+    void aFilledTextLongerThanAnLmsIsRefused() throws Exception {
+        String original = Sql.on(app.db, "SELECT body FROM notify_templates WHERE kind = 'complete' AND locale = 'ko'").query(String.class).single();
+        try {
+            Sql.on(app.db, "UPDATE notify_templates SET body = $1 WHERE kind = 'complete' AND locale = 'ko'", "{팀장명}" + "가".repeat(995)).update();
+            assertEquals("text_too_long", send(admin, booking(leader("김팀장김팀장김팀장"), "phone"), "complete").code());
+        } finally {
+            Sql.on(app.db, "UPDATE notify_templates SET body = $1 WHERE kind = 'complete' AND locale = 'ko'", original).update();
+        }
+    }
+
+    @Test
+    void theLogTellsSentFromFailedAfterTheOutboxRowIsGone() throws Exception {
+        UUID b = booking(leader(), "phone");
+        assertEquals(200, send(admin, b, "visit_guide").status());
+        long until = System.currentTimeMillis() + 10_000;
+        while (app.count("SELECT count(*) FROM sms_sends WHERE booking_id = $1 AND delivered_at IS NOT NULL", b) == 0 && System.currentTimeMillis() < until)
+            Thread.onSpinWait();
+        assertEquals("sent", log(b));
+        Sql.on(app.db, "UPDATE sms_sends SET delivered_at = NULL WHERE booking_id = $1", b).update();
+        assertEquals("failed", log(b), "no delivery and no outbox row left: a dropped dead letter");
+    }
+
+    private Object log(UUID b) throws Exception {
+        return ((Map<?, ?>) ((java.util.List<?>) app.call("GET", "/v1/admin/bookings/" + b + "/sms", admin.token(), null).at("items")).get(0)).get("status");
+    }
+
+    @Test
+    void theDeveloperSwitchesCustomerTextsByItsDottedName() throws Exception {
+        app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
+        Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", admin.id()).update();
+        try {
+            String path = "/v1/admin/features/" + Features.SMS_CUSTOMER;
+            Res off = app.call("PUT", path, admin.token(), Json.obj("on", false), "x-step-up", admin.stepup());
+            assertEquals(200, off.status(), off.toString());
+            assertFalse(Features.on(app.db, Features.SMS_CUSTOMER));
+            assertEquals(false, ((Map<?, ?>) off.at("features")).get(Features.SMS_CUSTOMER));
+            assertEquals(200, app.call("PUT", path, admin.token(), Json.obj("on", true), "x-step-up", admin.stepup()).status());
+            assertTrue(Features.on(app.db, Features.SMS_CUSTOMER));
+        } finally {
+            app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
+        }
     }
 
     @Test
