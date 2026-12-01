@@ -132,7 +132,7 @@ public class WebAuthnTest {
     void androidAppOriginsCountOnlyForListedSigningKeys() {
         String fp = String.join(":", java.util.Collections.nCopies(32, "AB"));
         String hash = WebAuthn.apkKeyHash(fp);
-        assertEquals("Q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s", hash);
+        assertEquals("q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s", hash);
         WebAuthn.Origin apps = new WebAuthn.Origin("work.example.com", false, java.util.List.of(hash));
         assertTrue(WebAuthn.originOk(apps, "android:apk-key-hash:" + hash));
         assertTrue(WebAuthn.originOk(apps, "https://work.example.com"));
