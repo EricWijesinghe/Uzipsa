@@ -86,7 +86,10 @@ CREATE TABLE sms_sends (
     account_snapshot JSONB,
     outbox_id        BIGINT,
     sent_by          UUID,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Set when Solapi took the text; the outbox row is gone by then, so the log alone tells sent from failed.
+    delivered_at     TIMESTAMPTZ
 );
 CREATE INDEX sms_sends_booking_idx ON sms_sends (booking_id, created_at);
 CREATE INDEX sms_sends_recipient_idx ON sms_sends (user_id, kind, created_at);
+CREATE INDEX sms_sends_outbox_idx ON sms_sends (outbox_id) WHERE outbox_id IS NOT NULL;

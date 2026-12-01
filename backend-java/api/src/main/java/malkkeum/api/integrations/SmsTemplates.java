@@ -143,8 +143,11 @@ public final class SmsTemplates {
         }
     }
 
-    /** A text ready to queue: who gets it, the text, the text as logged (account masked) and the account used. */
-    public record Rendered(UUID userId, String phone, String text, String logged, Map<String, Object> account) {}
+    /**
+     * A text ready to queue: who gets it, the text, the text as logged (account masked), the account used, and the outbox
+     * data that lets delivery put the number back ({@link SmsOutbox#ACCOUNT_ENC}).
+     */
+    public record Rendered(UUID userId, String phone, String text, String logged, Map<String, Object> account, Map<String, Object> outboxData) {}
 
     private record Facts(UUID userId, String phone, String name, boolean deleted, String number, LocalDate visitDate, int startHour, Long deposit,
             Long total, long extra, UUID proId, String balanceCollect, String brand, String leader, boolean allowed) {}
@@ -170,17 +173,22 @@ public final class SmsTemplates {
         Map<String, String> values = values(db, f, links);
         Map<String, Object> account = null;
         String fullNumber = null;
+        Map<String, Object> outboxData = Map.of();
         if (used.stream().anyMatch(ACCOUNT_VARS::contains)) {
             String[] a = account(db, kind, f).orElseThrow(() -> ApiError.conflict("account_unverified"));
             fullNumber = Crypto.decrypt(dataKey, Crypto.Aad.PAYOUT_ACCOUNT, a[1]).orElseThrow(() -> ApiError.internal("cannot decrypt payout account", null));
             values.put(BANK, a[0]);
             values.put(ACCOUNT, fullNumber);
             values.put(HOLDER, a[3]);
+            outboxData = Json.obj(SmsOutbox.ACCOUNT_ENC, a[1], SmsOutbox.ACCOUNT_MASK, maskOf(fullNumber));
             account = Json.obj("pro_id", f.proId().toString(), "bank", a[0], "account_last4", a[2], "holder", a[3]);
         }
         for (String v : used) {
             if (!allowed.contains(v)) throw ApiError.conflict("template_invalid");
             if (!values.containsKey(v)) throw ApiError.conflict(missing(v));
+            // A leader's own profile name (or any other filled value) must not smuggle in an unchecked account number.
+            if (!ACCOUNT_VARS.contains(v) && !v.equals(INTAKE_LINK) && LITERAL_ACCOUNT.matcher(values.get(v)).find())
+                throw ApiError.conflict("value_invalid");
         }
         String text;
         try {
@@ -188,7 +196,9 @@ public final class SmsTemplates {
         } catch (I18n.TemplateError e) {
             throw ApiError.conflict("template_invalid");
         }
-        return new Rendered(f.userId(), f.phone(), text, mask(text, fullNumber), account);
+        // LMS holds 2000 bytes (1000 Korean characters); a longer text would only dead-letter at Solapi.
+        if (text.codePointCount(0, text.length()) > MAX_BODY_CHARS) throw ApiError.conflict("text_too_long");
+        return new Rendered(f.userId(), f.phone(), text, mask(text, fullNumber), account, outboxData);
     }
 
     /** The conflict code for a used variable with no value. */
@@ -202,9 +212,13 @@ public final class SmsTemplates {
     /** The text with the account number cut to its last four digits, for the log. */
     static String mask(String text, String account) {
         if (account == null || account.isEmpty()) return text;
+        return text.replace(account, maskOf(account));
+    }
+
+    /** "****" and the account's last four digits. */
+    static String maskOf(String account) {
         String digits = account.replaceAll("\\D", "");
-        String tail = digits.length() <= 4 ? digits : digits.substring(digits.length() - 4);
-        return text.replace(account, "****" + tail);
+        return "****" + (digits.length() <= 4 ? digits : digits.substring(digits.length() - 4));
     }
 
     private static Facts facts(JdbcClient db, UUID booking) {
@@ -263,7 +277,8 @@ public final class SmsTemplates {
             if (throttledUntil(db, r.userId(), kind).isPresent()) throw ApiError.quota("sms_throttled");
             long outboxId;
             try {
-                outboxId = outbox.enqueue(Optional.of(r.userId()), r.phone(), OUTBOX_PREFIX + kind, new SmsOutbox.Message.Text(r.text()));
+                // The outbox keeps the masked text and the number's ciphertext; the number is filled in only at delivery.
+                outboxId = outbox.enqueue(Optional.of(r.userId()), r.phone(), OUTBOX_PREFIX + kind, new SmsOutbox.Message.Text(r.logged(), r.outboxData()));
             } catch (Sms.SmsError e) {
                 throw ApiError.unavailable("sms_unconfigured");
             }
