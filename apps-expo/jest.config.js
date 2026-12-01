@@ -19,6 +19,9 @@ module.exports = {
     '!packages/*/src/icons.ts',
     // Platform entry points: native storage and the root layouts are exercised by the native smoke run, not jest.
     '!packages/api/src/storage.ts',
+    // The team app's SQLCipher store and photo folder are native-only (their logic is tested through the Sql seam).
+    '!packages/offline/src/secure-db.ts',
+    '!packages/offline/src/files.ts',
     '!apps/*/app/_layout.tsx',
   ],
   // The plan's floor, over packages and apps alike.

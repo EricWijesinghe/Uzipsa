@@ -5,7 +5,7 @@ import type { AssignBoard } from '@uzipsa/api';
 import { hourLabel } from '@uzipsa/domain';
 
 import { findSection, groupsFor } from '../src/nav';
-import AssignScreen, { columns, picked } from '../src/screens/assign';
+import AssignScreen, { columns, picked, progressPill } from '../src/screens/assign';
 import OpsScreen from '../src/screens/ops';
 import { fail, mount, sent, t } from './harness';
 
@@ -74,6 +74,13 @@ describe('배정 board helpers', () => {
   });
   it('sends only selected jobs that can still move', () => {
     expect(picked(BOARD, new Set(['a', 'd', 'gone'])).map((j) => j.id)).toEqual(['a']);
+  });
+  it('shows the team app step live: arrived, then started, then done', () => {
+    expect(progressPill(job('x', { status: 2 }))).toBeNull();
+    expect(progressPill(job('x', { status: 2, progress: 'arrived', started: true }))?.key).toBe('asgArrived');
+    expect(progressPill(job('x', { status: 2, progress: 'started', started: true }))?.key).toBe('asgStarted');
+    expect(progressPill(job('x', { status: 2, started: true }))?.key).toBe('asgStarted');
+    expect(progressPill(job('x', { status: 3, progress: 'done' }))).toEqual({ tone: 'done', key: 'asgDone' });
   });
 });
 
