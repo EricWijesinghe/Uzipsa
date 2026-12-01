@@ -365,6 +365,12 @@ function DeveloperGuardSection() {
         value={f.features?.team_app === true}
         onChange={(v) => void run(() => setFeature(api, 'team_app', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('ldDevSwitch')}
+        hint={t('ldDevHint')}
+        value={f.features?.leads === true}
+        onChange={(v) => void run(() => setFeature(api, 'leads', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

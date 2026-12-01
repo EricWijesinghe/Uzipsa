@@ -103,7 +103,8 @@ class MeTest {
         assertEquals(1, doc.body().get("addresses").size());
         assertEquals("test card", doc.body().path("payment_methods").path(0).path("display_name").asString());
         assertTrue(!doc.body().toString().contains("bk_test_"), "billing keys never leave the server");
-        assertEquals(24, doc.body().size(), "every section: " + doc.body().propertyNames());
+        assertTrue(doc.body().path("leads").isArray(), "the customer's consult requests (Uzipsa only, M2.6)");
+        assertEquals(25, doc.body().size(), "every section: " + doc.body().propertyNames());
     }
 
     @Test

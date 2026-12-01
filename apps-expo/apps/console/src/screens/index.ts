@@ -10,11 +10,13 @@ import BannersScreen from './content';
 import CustomersScreen from './customers';
 import InboxScreen from './inbox';
 import IntakeScreen from './intake';
+import LeadsScreen from './leads';
 import MarketingScreen from './marketing';
 import NotifyScreen from './notify';
 import OpsScreen from './ops';
 import PayoutAccountsScreen from './payout-accounts';
 import PhoneOrdersScreen from './phone-orders';
+import PriceMatrixScreen from './price-matrix';
 import PricingScreen from './pricing';
 import PrivacyScreen from './privacy';
 import RulesScreen from './rules';
@@ -44,6 +46,8 @@ const SCREENS: Record<string, ComponentType> = {
   ops: OpsScreen,
   audit: AuditScreen,
   privacy: PrivacyScreen,
+  leads: LeadsScreen,
+  'price-matrix': PriceMatrixScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */

@@ -145,6 +145,7 @@ public class Privacy {
                       'refunds', (SELECT COALESCE(jsonb_agg(jsonb_build_object('amount', r.amount, 'requested_at', r.created_at, 'done_at', r.done_at) ORDER BY r.created_at), '[]'::jsonb) FROM refund_queue r JOIN checkouts k ON k.id = r.checkout_id WHERE k.user_id = $1),
                       'reports', (SELECT COALESCE(jsonb_agg(jsonb_build_object('kind', c.kind, 'booking', (SELECT b.number FROM bookings b WHERE b.id = c.booking_id), 'summary', c.summary, 'photos', c.photos, 'status', c.status, 'created_at', c.created_at, 'resolved_at', c.resolved_at) ORDER BY c.created_at), '[]'::jsonb) FROM cases c WHERE c.reporter_role = 'customer' AND c.reporter_id = $1),
                       'marketing_sends', (SELECT COALESCE(jsonb_agg(jsonb_build_object('campaign', (SELECT g.name FROM campaigns g WHERE g.id = m.campaign_id), 'channel', m.channel, 'status', m.status, 'created_at', m.created_at) ORDER BY m.created_at), '[]'::jsonb) FROM marketing_sends m WHERE m.user_id = $1),
+                      'leads', (SELECT COALESCE(jsonb_agg(jsonb_build_object('kind', l.kind, 'name', l.name, 'payload', l.payload, 'status', l.status, 'created_at', l.created_at) ORDER BY l.created_at), '[]'::jsonb) FROM leads l WHERE l.phone = (SELECT phone FROM users WHERE id = $1)),
                       'chat_replies', (SELECT COALESCE(jsonb_agg(jsonb_build_object('thread_id', m.thread_id, 'sender', m.sender, 'kind', m.kind, 'body', m.body, 'created_at', m.created_at) ORDER BY m.created_at), '[]'::jsonb) FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id WHERE t.audience = 'customer' AND t.user_id = $1 AND m.sender <> 'customer')
                     )""";
 
@@ -188,6 +189,8 @@ public class Privacy {
     /** Clears the login codes and the contact data on the user row. False when the row was already anonymised. */
     boolean anonymiseUserRow(UUID user) {
         Sql.on(db, "DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
+        // Lead forms left with the same number (migration 9151) go with the account.
+        Sql.on(db, "DELETE FROM leads WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
         return Sql.on(db, """
                 UPDATE users SET deleted_at = now(), name = '', email = NULL, phone = 'deleted:' || id::text, ci_hash = NULL,
                          identity_verified_at = NULL, referral_code = NULL, acquisition = NULL WHERE id = $1 AND deleted_at IS NULL""", user).update() > 0;

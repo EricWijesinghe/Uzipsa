@@ -39,6 +39,8 @@ describe('nav', () => {
     // 더보기 keeps every folded row of the V1 spec, in its order
     expect(admin.slice(4)).toEqual([
       'quotes',
+      'leads',
+      'price-matrix',
       'marketing',
       'partners',
       'customers',
