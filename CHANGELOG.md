@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-01
+
+### Changed
+- The customer apps (iPhone, Android and the web app at /app/) show each service's options at fixed prices instead of a "~" starting price, and on-site quote services are not listed.
+- The search pages for each service and district, and the home page's data for search engines, show fixed option prices with no "부터", no price ranges and no quote wording.
+
 ## [3.3.0] - 2026-12-02
 
 3.3.0 brings DODA's office work into the console: phone orders, deposits and bank refunds, the customer intake link, office texts to customers, the assignment board for team leaders, and the consult request pool with a price list for phone quotes. Each part has its own switch under 시스템 상태 and stays off until the developer turns it on. Payout account approvals work right after the update: from then on a new or changed payout account waits for a second admin before payouts use it.
