@@ -85,7 +85,13 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/leads"), RustRoutes.key("GET", "/v1/admin/leads"), RustRoutes.key("PUT", "/v1/admin/leads/{id}"),
             RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
             RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
-            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"));
+            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"),
+            // M3.5 crew stats, crew chat and office notices
+            RustRoutes.key("GET", "/v1/team/stats"), RustRoutes.key("GET", "/v1/team/worker/stats"), RustRoutes.key("GET", "/v1/admin/team-stats"),
+            RustRoutes.key("GET", "/v1/team/chat"), RustRoutes.key("GET", "/v1/team/chat/messages"), RustRoutes.key("POST", "/v1/team/chat/messages"),
+            RustRoutes.key("POST", "/v1/team/chat/read"), RustRoutes.key("GET", "/v1/admin/crew-threads"), RustRoutes.key("GET", "/v1/team/notices"),
+            RustRoutes.key("GET", "/v1/admin/crew-notices"), RustRoutes.key("POST", "/v1/admin/crew-notices"),
+            RustRoutes.key("PUT", "/v1/admin/crew-notices/{id}"), RustRoutes.key("DELETE", "/v1/admin/crew-notices/{id}"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
