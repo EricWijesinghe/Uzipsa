@@ -1,0 +1,17 @@
+{
+  "name": "@uzipsa/offline",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@uzipsa/api": "*",
+    "@uzipsa/domain": "*"
+  },
+  "peerDependencies": {
+    "expo-crypto": "*",
+    "expo-file-system": "*",
+    "expo-secure-store": "*",
+    "expo-sqlite": "*"
+  }
+}

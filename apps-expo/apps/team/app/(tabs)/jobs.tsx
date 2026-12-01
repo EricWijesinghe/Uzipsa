@@ -11,6 +11,8 @@ import { stagger } from '@uzipsa/ui/src/glass';
 import { teamKeys } from '../../src/api';
 import { addressLine, spanRange, statusKey, statusTone, type Span } from '../../src/jobs';
 import { Busy, Card, Chips, FadeIn, T, TeamScreen } from '../../src/kit';
+import { OfflineBanner, orStored, useOffline } from '../../src/offline';
+import { progressKey } from '../../src/progress';
 
 /** One job: time, service and status; the customer and address only while the server opens them. */
 export function JobRow({ job, onPress }: { job: TeamJob; onPress: () => void }) {
@@ -23,7 +25,10 @@ export function JobRow({ job, onPress }: { job: TeamJob; onPress: () => void }) 
           <T variant="titleSmall" weight="700">
             {t('tmJobAt', { date: job.visit_date.slice(5).replace('-', '.'), hour: job.start_hour })}
           </T>
-          <StatusPill tone={statusTone(job.status)} label={t(statusKey(job.status))} />
+          <StatusPill
+            tone={statusTone(job.status)}
+            label={t(job.progress && job.status === 2 ? progressKey(job.progress) : statusKey(job.status))}
+          />
         </View>
         <T>{`${service(job.service_code)} · ${job.number}`}</T>
         <T color={light.inkSoft}>{job.customer_name}</T>
@@ -46,11 +51,21 @@ export default function Jobs() {
   const { t, error } = useT();
   const [span, setSpan] = useState<Span>('today');
   const [from, to] = spanRange(span);
+  const { team } = useOffline();
   // A new span keeps the jobs on screen until its own answer arrives (no flash to the placeholder); rows keep their
   // keys, so a job in both spans stays put and only new rows fade in.
   const q = useQuery({
     queryKey: teamKeys.jobs(from, to),
-    queryFn: () => teamJobs(api, from, to),
+    queryFn: () =>
+      orStored(
+        () => teamJobs(api, from, to),
+        async () =>
+          team
+            ? ((await team.jobs.list()).filter(
+                (j) => j.visit_date >= from && j.visit_date <= to,
+              ) as unknown as TeamJob[])
+            : null,
+      ),
     placeholderData: keepPreviousData,
   });
   const spans = [
@@ -61,6 +76,7 @@ export default function Jobs() {
   return (
     <TeamScreen title={t('tmTabJobs')} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <Chips options={spans} value={span} onChange={setSpan} />
+      <OfflineBanner />
       {q.isPending ? (
         <Busy />
       ) : q.isError ? (

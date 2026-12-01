@@ -68,6 +68,9 @@ export function buildConfig(env: Env): ExpoConfig {
       icon: './assets/icon.png',
       adaptiveIcon: { foregroundImage: './assets/android-icon-foreground.png', backgroundColor: '#27A2BD' },
       permissions: [],
+      // No Auto Backup: it would copy the queued job photos (plain files) to the cloud and restore a job store whose
+      // Keystore key never comes back.
+      allowBackup: false,
     },
     locales: {
       ko: { ios: { CFBundleDisplayName: '우집사 팀' }, android: { app_name: '우집사 팀' } },
@@ -78,6 +81,8 @@ export function buildConfig(env: Env): ExpoConfig {
       ['expo-secure-store', { faceIDPermission: false }],
       // The customer app's brand launch screen (wordmark on brand colour) from ./assets/splash-logo.png.
       '../customer/plugins/ios-splash',
+      // The offline job store is encrypted (plan §6): SQLCipher, keyed from the Keychain / Keystore.
+      ['expo-sqlite', { useSQLCipher: true }],
       ['expo-build-properties', { android: { usesCleartextTraffic: allowsCleartext(env) } }],
     ],
     experiments: { typedRoutes: false },

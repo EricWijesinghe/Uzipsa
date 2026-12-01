@@ -29,6 +29,8 @@ public final class ApiError extends RuntimeException {
     public static ApiError forbidden() { return of(403, "forbidden"); }
     public static ApiError notFound() { return of(404, "not_found"); }
     public static ApiError conflict(String code) { return of(409, code); }
+    /** A 409 that also carries the current state (team progress), so an offline client can reconcile without a refetch. */
+    public static ApiError conflict(String code, Map<String, Object> current) { return new ApiError(409, code, current, code, null); }
     public static ApiError priceChanged(Map<String, Object> current) { return new ApiError(409, "price_changed", current, "price changed", null); }
     public static ApiError badRequest(String code) { return of(400, code); }
     public static ApiError rateLimited() { return of(429, "rate_limited"); }

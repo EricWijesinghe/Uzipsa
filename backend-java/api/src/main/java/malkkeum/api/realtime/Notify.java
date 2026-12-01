@@ -125,6 +125,15 @@ public class Notify {
     /** A live event only (Hub::send), as the booking routes send staff and partner refreshes. */
     public void send(Recipient to, String kind, Object data) { hub.send(to, kind, data); }
 
+    /**
+     * The live event alone while the recipient has a socket open on this node (the app refreshes from it), else the full
+     * notice with inbox row and push. Team app pushes go out only when the socket is closed.
+     */
+    public void liveOrPush(Recipient to, String kind, String title, String body, Object data) {
+        if (hub.online(to)) hub.send(to, kind, data);
+        else notify(to, kind, title, body, data);
+    }
+
     /** Stores, emits and pushes. Never fails the caller: what could not be done stays in the outbox. */
     public void notify(Recipient to, String kind, String title, String body, Object data) { notifyAt(to, kind, title, body, data, Instant.now()); }
 

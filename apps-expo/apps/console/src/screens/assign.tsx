@@ -26,6 +26,7 @@ import {
   GlassHeader,
   SmoothList,
   duration,
+  easing,
   elevation,
   enterStyle,
   transition,
@@ -278,10 +279,21 @@ function JobColumn({
 export const jobLine = (j: BoardJob, service: (c: string) => string, lang: 'ko' | 'en') =>
   `${hourLabel(j.start_hour, lang)} · ${service(j.service_code)}`;
 
+/** The card's field-progress pill: done, arrived (team app) or started (check-in), else none. */
+export const progressPill = (
+  j: BoardJob,
+): { tone: 'done' | 'requested'; key: 'asgDone' | 'asgArrived' | 'asgStarted' } | null => {
+  if (j.status === 3 || j.progress === 'done') return { tone: 'done', key: 'asgDone' };
+  if (j.progress === 'arrived') return { tone: 'requested', key: 'asgArrived' };
+  if (j.progress === 'started' || j.started) return { tone: 'requested', key: 'asgStarted' };
+  return null;
+};
+
 function JobCard({ j, on, onPress }: { j: BoardJob; on: boolean; onPress: () => void }) {
   const { t, service, lang } = useT();
   const line = jobLine(j, service, lang);
   const note = j.team_name ? t('asgTeamText', { name: j.team_name }) : '';
+  const pill = progressPill(j);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -300,8 +312,10 @@ function JobCard({ j, on, onPress }: { j: BoardJob; on: boolean; onPress: () => 
         <Txt weight="700" numberOfLines={1} style={s.grow}>
           {line}
         </Txt>
-        {j.status === 3 ? <StatusPill tone="done" label={t('asgDone')} /> : null}
-        {j.started && j.status !== 3 ? <StatusPill tone="requested" label={t('asgStarted')} /> : null}
+        {/* Mounted before the pill exists, so a live step fades in instead of popping. */}
+        <View style={[PILL_FADE, { opacity: pill ? 1 : 0 }]}>
+          {pill ? <StatusPill tone={pill.tone} label={t(pill.key)} /> : null}
+        </View>
       </View>
       <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
         {[j.number, j.area, j.customer_name, note].filter(Boolean).join(' · ')}
@@ -417,6 +431,7 @@ function LeaderDialog({
 }
 
 const FADE = transition(['background-color', 'border-color', 'opacity'], duration.micro);
+const PILL_FADE = transition(['opacity'], duration.short, easing.enter);
 
 /** Stays in the layout and fades, so showing or hiding it never moves its neighbours. Hidden: no taps, no reader. */
 function Fade({ on, children }: { on: boolean; children: ReactNode }) {

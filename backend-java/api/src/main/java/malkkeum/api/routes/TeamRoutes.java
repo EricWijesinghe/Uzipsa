@@ -85,8 +85,25 @@ public class TeamRoutes {
         return view;
     }
 
-    private String[] customer(UUID user) {
-        return Sql.on(db, "SELECT name, phone FROM users WHERE id = $1", user).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single();
+    /** The team columns of a job: field progress, the edit version a memo change must name, and the crew's memo. */
+    static final String TEAM_COLS = "b.progress, b.version, b.team_memo";
+
+    static Map<String, Object> teamState(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return Json.obj("progress", rs.getString("progress"), "version", (long) rs.getInt("version"), "team_memo", rs.getString("team_memo"));
+    }
+
+    /** The leader's view with the team columns; one query, used by the job detail and the sync. */
+    Optional<Map<String, Object>> view(UUID id, Instant now) {
+        return Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + ", u.name AS customer_name, u.phone AS customer_phone, " + TEAM_COLS
+                        + " FROM bookings b LEFT JOIN users u ON u.id = b.user_id WHERE b.id = $1", id)
+                .query((rs, n) -> row(rs, n, now)).optional();
+    }
+
+    Map<String, Object> row(java.sql.ResultSet rs, int n, Instant now) throws java.sql.SQLException {
+        Map<String, Object> v = leaderView(BookingRow.map(rs, n), new String[] {rs.getString("customer_name"), rs.getString("customer_phone")}, now);
+        v.putAll(teamState(rs));
+        v.put("pro_id", rs.getObject("pro_id", UUID.class));
+        return v;
     }
 
     /** The team app is off until the developer switches feature.team_app on. */
@@ -94,15 +111,21 @@ public class TeamRoutes {
         if (!Features.on(db, Features.TEAM_APP)) throw ApiError.notFound();
     }
 
+    /** The view as the leader gets it: the owner id was only for the ownership check. */
+    static Map<String, Object> withoutPro(Map<String, Object> v) {
+        v.remove("pro_id");
+        return v;
+    }
+
     /** The leader's own job, or 404: other crews' jobs are invisible, not forbidden. */
     private BookingRow ownJob(UUID leader, UUID id) {
         BookingRow b = BookingRow.find(db, id).orElseThrow(ApiError::notFound);
-        if (!leader.equals(b.proId()) || !sameScope(id, leader)) throw ApiError.notFound();
+        if (!leader.equals(b.proId()) || !sameScope(db, id, leader)) throw ApiError.notFound();
         return b;
     }
 
     /** Demo scope (M3.1): the store-review demo crew sees only demo bookings, a real crew never sees one. */
-    private boolean sameScope(UUID booking, UUID leader) {
+    static boolean sameScope(JdbcClient db, UUID booking, UUID leader) {
         return Sql.on(db, "SELECT b.demo = p.demo FROM bookings b, pros p WHERE b.id = $1 AND p.id = $2", booking, leader).query(Boolean.class).optional().orElse(false);
     }
 
@@ -113,11 +136,11 @@ public class TeamRoutes {
         LocalDate[] r = PartnerJobsRoutes.range(Query.parse(req.getQueryString()));
         if (ChronoUnit.DAYS.between(r[0], r[1]) > MAX_RANGE_DAYS) throw ApiError.badRequest("range_too_large");
         Instant now = Instant.now();
-        List<Map<String, Object>> out = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + ", u.name AS customer_name, u.phone AS customer_phone"
+        List<Map<String, Object>> out = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + ", u.name AS customer_name, u.phone AS customer_phone, " + TEAM_COLS
                         + " FROM bookings b LEFT JOIN users u ON u.id = b.user_id WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3"
                         + " AND b.demo = (SELECT demo FROM pros WHERE id = $1) ORDER BY b.visit_date, b.start_hour",
                         a.id(), r[0], r[1])
-                .query((rs, n) -> leaderView(BookingRow.map(rs, n), new String[] {rs.getString("customer_name"), rs.getString("customer_phone")}, now)).list();
+                .query((rs, n) -> withoutPro(row(rs, n, now))).list();
         return Http.json(200, out);
     }
 
@@ -125,8 +148,10 @@ public class TeamRoutes {
     public ResponseEntity<byte[]> job(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.teamLeader(req);
         enabled();
-        BookingRow b = ownJob(a.id(), AuthRoutes.pathUuid(idText));
-        return Http.json(200, leaderView(b, customer(b.userId()), Instant.now()));
+        UUID id = AuthRoutes.pathUuid(idText);
+        Map<String, Object> v = view(id, Instant.now()).orElseThrow(ApiError::notFound);
+        if (!a.id().equals(v.get("pro_id")) || !sameScope(db, id, a.id())) throw ApiError.notFound();
+        return Http.json(200, withoutPro(v));
     }
 
     /** The door code on the visit day only, audited; never part of a job view, so the app never caches it. */

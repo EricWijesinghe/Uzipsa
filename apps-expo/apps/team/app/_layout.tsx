@@ -9,13 +9,14 @@ import { initI18n, pickLang } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createQueryClient, createTeamApi } from '../src/api';
+import { OfflineProvider } from '../src/offline';
 import { GlassPrefProvider } from '../src/store';
 
 initI18n(pickLang(null, Intl.DateTimeFormat().resolvedOptions().locale));
 const api = createTeamApi();
 const queryClient = createQueryClient();
 
-/** Restores the session, then the stack: sign-in, the tabs and job detail. White theme only. */
+/** Restores the session, then the stack: sign-in, the tabs and job detail, over the leader's offline store. White theme only. */
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -39,10 +40,16 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <GlassPrefProvider>
           <ToastProvider>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas }, animation: 'fade' }}
-            />
+            <OfflineProvider>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: light.canvas },
+                  animation: 'fade',
+                }}
+              />
+            </OfflineProvider>
           </ToastProvider>
         </GlassPrefProvider>
       </QueryClientProvider>
