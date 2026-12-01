@@ -53,6 +53,10 @@ st "/v1/admin/customers?q=$NAME" >/dev/null
 wget -q -O /dev/null --no-check-certificate --header "X-Step-Up: $STEPUP" --header "Authorization: Bearer $BEARER" \
   --header "Cookie: s=$COOKIE" --header "Referer: https://shop.example.com/admin/$REFERER" "https://shop.example.com/v1/admin/setup" 2>/dev/null
 echo "READY=$(st /ready)"
+hst() { wget -S -O /dev/null "http://shop.example.com$1" 2>&1 | sed -n "s/^ *HTTP\/[0-9.]* \([0-9]*\).*/\1/p" | head -1; }
+echo "RING=$(hst "/v1/webhooks/centrex/ring.html?t=$TOKEN")"
+# busybox wget follows the redirect and fails on the internal CA; the first status is the redirect.
+echo "PLAIN=$(hst /v1/admin/setup)"
 cat /var/log/caddy/access.log'
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
@@ -70,7 +74,10 @@ done
 # The header probe must have reached Caddy, or the secret-absence loop above passed without exercising its headers.
 grep -qF '/v1/admin/setup' <<< "$out" || { echo "::error::header probe request missing from the access log"; fail=1; }
 grep -qxF 'READY=404' <<< "$out" || { echo "::error::/ready is not 404 at the edge"; fail=1; }
-[ "$fail" = 0 ] && echo "ok: edge access log redacts secrets, /ready is 404"
+# The Centrex ring path reaches the API over plain HTTP (502 here: no API behind it); anything else goes to HTTPS.
+grep -qxF 'RING=502' <<< "$out" || { echo "::error::the Centrex ring callback does not reach the API over HTTP"; fail=1; }
+grep -qxF 'PLAIN=308' <<< "$out" || { echo "::error::plain HTTP is not redirected to HTTPS"; fail=1; }
+[ "$fail" = 0 ] && echo "ok: edge access log redacts secrets, /ready is 404, plain HTTP serves only the Centrex ring"
 
 # Host split (EDGE_SPLIT=all): the public host sends the console to WORK_HOST and 404s the staff and partner API, the
 # work host serves them (502 here: no API behind it), and the edge limit answers 429 after 30 sign-ins a minute.

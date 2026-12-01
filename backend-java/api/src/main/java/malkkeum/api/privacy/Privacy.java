@@ -191,6 +191,13 @@ public class Privacy {
         Sql.on(db, "DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
         // Lead forms left with the same number (migration 9151) go with the account.
         Sql.on(db, "DELETE FROM leads WHERE phone = (SELECT phone FROM users WHERE id = $1)", user).update();
+        // Their calls (migration 9301) stay counted as withheld calls but lose the number, the memos and the raw signals.
+        Sql.on(db, """
+                WITH c AS (SELECT id FROM calls WHERE caller = (SELECT phone FROM users WHERE id = $1)),
+                     e AS (DELETE FROM call_events WHERE call_id IN (SELECT id FROM c)),
+                     r AS (DELETE FROM call_memo_revisions WHERE call_id IN (SELECT id FROM c)),
+                     m AS (DELETE FROM call_memos WHERE call_id IN (SELECT id FROM c))
+                UPDATE calls SET caller = NULL WHERE id IN (SELECT id FROM c)""", user).update();
         return Sql.on(db, """
                 UPDATE users SET deleted_at = now(), name = '', email = NULL, phone = 'deleted:' || id::text, ci_hash = NULL,
                          identity_verified_at = NULL, referral_code = NULL, acquisition = NULL WHERE id = $1 AND deleted_at IS NULL""", user).update() > 0;

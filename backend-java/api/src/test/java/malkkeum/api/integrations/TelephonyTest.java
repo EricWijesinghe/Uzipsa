@@ -72,6 +72,13 @@ class TelephonyTest {
         assertTrue(Telephony.cleanusOrder(new String(order(""), StandardCharsets.UTF_8).replace("a".repeat(64), "A".repeat(64))
                 .getBytes(StandardCharsets.UTF_8)).isEmpty(), "phone hash not lower hex");
         assertTrue(Telephony.cleanusOrder("not json".getBytes(StandardCharsets.UTF_8)).isEmpty());
+        assertEquals(350000L, Telephony.cleanusOrder(withQuote("350000.0")).orElseThrow().quoteAmount(), "a whole float is the same amount");
+        assertNull(Telephony.cleanusOrder(withQuote("350000.5")).orElseThrow().quoteAmount(), "an unreadable quote is dropped, not the order");
+        assertNull(Telephony.cleanusOrder(withQuote("\"35만\"")).orElseThrow().quoteAmount());
+    }
+
+    private static byte[] withQuote(String amount) {
+        return new String(order(""), StandardCharsets.UTF_8).replace("350000", amount).getBytes(StandardCharsets.UTF_8);
     }
 
     @Test

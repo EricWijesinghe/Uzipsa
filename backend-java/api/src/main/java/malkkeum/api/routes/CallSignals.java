@@ -61,7 +61,14 @@ public class CallSignals {
         Long call;
         try {
             call = tx.execute(s -> {
-                Sql.on(db, "SELECT pg_advisory_xact_lock(hashtext($1))", "call:" + (caller == null ? "" : caller)).query((rs, n) -> 0).single();
+                lock("call:" + (caller == null ? "" : caller));
+                // An end CDR whose caller differs from its start's (withheld on one, known on the other) takes another
+                // caller lock; the CDR id lock keeps that pair apart too. Always taken second, so no lock-order cycle.
+                switch (signal) {
+                    case CallStart st -> lock("cdr:" + st.callid());
+                    case CallEnd e -> lock("cdr:" + e.seq());
+                    default -> { }
+                }
                 Long id = switch (signal) {
                     case CallStart st -> onStart(st);
                     case Ring r -> onRing(r);
@@ -79,6 +86,8 @@ public class CallSignals {
         notify.send(Recipient.STAFF, "call.updated", Json.obj("call_id", call, "signal", source.code));
         return Optional.of(call);
     }
+
+    private void lock(String key) { Sql.on(db, "SELECT pg_advisory_xact_lock(hashtext($1))", key).query((rs, n) -> 0).single(); }
 
     /** An accepted request whose content was refused (a missing field, a switched-off keyphone): kept for the log. */
     public void rejected(Source source, Map<String, String> raw, String ip, Long phoneId, String why) {
@@ -154,7 +163,9 @@ public class CallSignals {
 
     /** The caller's ringing call whose last signal is inside the window; a withheld number only when exactly one is. */
     private Optional<Long> openCall(String caller, boolean withoutCallidOnly) {
-        var ids = Sql.on(db, "SELECT c.id FROM calls c WHERE c.caller IS NOT DISTINCT FROM $1::text AND c.status = 'ringing'"
+        // Split by case so calls_ringing_idx serves both (IS NOT DISTINCT FROM cannot use an index).
+        String who = caller == null ? "c.caller IS NULL AND $1::text IS NULL" : "c.caller = $1::text";
+        var ids = Sql.on(db, "SELECT c.id FROM calls c WHERE " + who + " AND c.status = 'ringing'"
                 + " AND (NOT $2 OR c.delphicom_callid IS NULL) AND " + LAST_SIGNAL + " >= now() - make_interval(secs => $3)"
                 + " ORDER BY c.id DESC LIMIT 2", caller, withoutCallidOnly, MATCH_WINDOW_SECS).query(Long.class).list();
         if (caller == null && ids.size() != 1) return Optional.empty();
