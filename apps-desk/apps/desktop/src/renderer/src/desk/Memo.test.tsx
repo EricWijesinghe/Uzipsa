@@ -7,10 +7,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MY_CALLS } from '../live/test-live-store';
 import { QUICK_TAGS } from '../test-app';
 
+import { MEMO_SAVE_DELAY_MS } from './memo-store';
 import { bodyField, callView, DETAIL_101, receive, settle, setUpCallDesk } from './test-call-view';
 
 import type { TestApp } from '../test-app';
 import type { UserEvent } from '@testing-library/user-event';
+
+// 저장은 입력을 쉰 뒤에 간다.
+const MEMO_SAVE_WAIT_MS = MEMO_SAVE_DELAY_MS + 1_000;
 
 const MEMO_101 = '/v1/desk/calls/101/memo';
 const EXISTING = '32평 견적 안내';
@@ -127,9 +131,12 @@ describe('메모', () => {
       expect(memoState()).toHaveTextContent(/^저장 중$/);
       expect(memoState()).not.toHaveAttribute('data-state');
 
-      await waitFor(() => {
-        expect(memoState()?.textContent).toBe(`저장됨 ${SAVED_NOW}`);
-      });
+      await waitFor(
+        () => {
+          expect(memoState()?.textContent).toBe(`저장됨 ${SAVED_NOW}`);
+        },
+        { timeout: MEMO_SAVE_WAIT_MS },
+      );
 
       expect(saved(app)).toStrictEqual([`${EXISTING}, 24일 오전 희망`]);
       expect(within(callView()).queryByRole('button', { name: /저장/ })).toBeNull();
@@ -141,7 +148,9 @@ describe('메모', () => {
 
       await user.type(memoBox(), '!');
 
-      expect(await within(callView()).findByRole('alert')).toHaveTextContent('저장하지 못했어요');
+      expect(
+        await within(callView()).findByRole('alert', {}, { timeout: MEMO_SAVE_WAIT_MS }),
+      ).toHaveTextContent('저장하지 못했어요');
       expect(memoState()).toHaveAttribute('data-state', 'failed');
       expect(memoBox()).toHaveValue(`${EXISTING}!`);
     });
@@ -191,9 +200,12 @@ describe('메모', () => {
       expect(memoBox()).toHaveValue(`${EXISTING} [예약 확정] `);
       expect(memoBox()).toHaveFocus();
       expect(memoBox().selectionStart).toBe(`${EXISTING} [예약 확정] `.length);
-      await waitFor(() => {
-        expect(saved(app)).toStrictEqual([`${EXISTING} [예약 확정] `]);
-      });
+      await waitFor(
+        () => {
+          expect(saved(app)).toStrictEqual([`${EXISTING} [예약 확정] `]);
+        },
+        { timeout: MEMO_SAVE_WAIT_MS },
+      );
     });
 
     it('글 맨 앞에 넣을 때는 띄지 않는다. 고른 글이 있으면 그 자리를 바꾼다', async () => {

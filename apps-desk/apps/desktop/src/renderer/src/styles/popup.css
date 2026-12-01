@@ -277,6 +277,23 @@ body {
   .popup[data-status='RINGING']::after {
     animation: none;
   }
+  /* 미끄러지지 않고 흐려지며 들고 난다. */
+  .popup {
+    animation-name: popup-fade-in;
+  }
+  .popup[data-leaving='true'] {
+    animation-name: popup-fade-out;
+  }
+}
+@keyframes popup-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes popup-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 .popup[data-status='PASSED'] .popup__body {
   opacity: 0.6;

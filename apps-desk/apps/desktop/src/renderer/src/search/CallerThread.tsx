@@ -86,6 +86,7 @@ function MemoEditor({ callId, onDone }: MemoEditorProps): ReactElement {
           memos.edit(callId, event.target.value);
         }}
         onBlur={() => {
+          memos.flush(callId);
           onDone(memo.text);
         }}
         onKeyDown={(event) => {

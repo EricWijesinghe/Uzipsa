@@ -90,10 +90,10 @@ const config: Configuration = {
     ...(publisherName === '' ? {} : { signtoolOptions: { publisherName: [publisherName] } }),
   },
   nsis: {
-    // 묻는 화면 없이 바로 깐다. PC 전체에 깔므로 설치할 때 관리자 권한을 한 번 묻는다.
-    // PC 전체 설치는 새 버전을 깔 때도 관리자 권한을 묻는다.
+    // 묻는 화면 없이 바로 깐다. 쓰는 사람 폴더에 깔아 관리자 권한을 묻지 않는다: PC 전체 설치는 새 버전을 깔 때도
+    // 관리자 권한을 물어, 관리자가 아닌 상담원 자리에서는 프로그램이 꺼진 채로 설치가 멈춘다(전화가 와도 모른다).
     oneClick: true,
-    perMachine: true,
+    perMachine: false,
     // eslint-disable-next-line no-template-curly-in-string -- 꾸리는 도구가 버전과 확장자를 채워 넣는 자리 표시다(자바스크립트의 템플릿이 아니다)
     artifactName: 'uzipsa-desk-setup-${version}.${ext}',
     shortcutName: '우집사 상담 데스크',

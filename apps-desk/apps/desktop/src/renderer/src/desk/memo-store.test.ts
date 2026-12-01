@@ -183,6 +183,21 @@ describe('메모', () => {
       });
     });
 
+    it('입력 칸을 떠나면 쉼을 기다리지 않고 바로 저장한다', async () => {
+      const fixture = await withPastTab();
+
+      fixture.memos.edit(101, '오후 방문 희망');
+      fixture.memos.flush(101);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(saves(fixture)).toStrictEqual(['오후 방문 희망']);
+
+      fixture.memos.flush(101);
+      await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+
+      expect(saves(fixture)).toStrictEqual(['오후 방문 희망']);
+    });
+
     it('연달아 쓰는 동안에는 보내지 않고, 쉬었을 때의 글만 보낸다', async () => {
       const fixture = await withPastTab();
 
