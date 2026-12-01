@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Team app reads for DODA crews (feature.team_app, off by default): a team leader sees the jobs assigned to the crew,
  * with the customer's name, phone and full address only from 18:00 KST the day before the visit until two hours after
  * the job is done, and the door code only on the visit day (audited, never in a list). A worker sees their own record.
+ * The store-review demo crew (pros.demo) sees demo bookings only.
  */
 @RestController
 public class TeamRoutes {
@@ -96,8 +97,13 @@ public class TeamRoutes {
     /** The leader's own job, or 404: other crews' jobs are invisible, not forbidden. */
     private BookingRow ownJob(UUID leader, UUID id) {
         BookingRow b = BookingRow.find(db, id).orElseThrow(ApiError::notFound);
-        if (!leader.equals(b.proId())) throw ApiError.notFound();
+        if (!leader.equals(b.proId()) || !sameScope(id, leader)) throw ApiError.notFound();
         return b;
+    }
+
+    /** Demo scope (M3.1): the store-review demo crew sees only demo bookings, a real crew never sees one. */
+    private boolean sameScope(UUID booking, UUID leader) {
+        return Sql.on(db, "SELECT b.demo = p.demo FROM bookings b, pros p WHERE b.id = $1 AND p.id = $2", booking, leader).query(Boolean.class).optional().orElse(false);
     }
 
     @GetMapping("/v1/team/jobs")
@@ -108,7 +114,8 @@ public class TeamRoutes {
         if (ChronoUnit.DAYS.between(r[0], r[1]) > MAX_RANGE_DAYS) throw ApiError.badRequest("range_too_large");
         Instant now = Instant.now();
         List<Map<String, Object>> out = Sql.on(db, "SELECT " + BookingRow.BOOKING_COLS + ", u.name AS customer_name, u.phone AS customer_phone"
-                        + " FROM bookings b LEFT JOIN users u ON u.id = b.user_id WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3 ORDER BY b.visit_date, b.start_hour",
+                        + " FROM bookings b LEFT JOIN users u ON u.id = b.user_id WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3"
+                        + " AND b.demo = (SELECT demo FROM pros WHERE id = $1) ORDER BY b.visit_date, b.start_hour",
                         a.id(), r[0], r[1])
                 .query((rs, n) -> leaderView(BookingRow.map(rs, n), new String[] {rs.getString("customer_name"), rs.getString("customer_phone")}, now)).list();
         return Http.json(200, out);
