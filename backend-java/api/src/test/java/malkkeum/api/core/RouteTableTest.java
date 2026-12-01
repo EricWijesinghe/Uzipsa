@@ -86,6 +86,11 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
             RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
             RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"),
+            // M3.1 team app sign-in, device bindings and the team store-review login
+            RustRoutes.key("POST", "/v1/team/auth/verify"), RustRoutes.key("POST", "/v1/team/auth/claim"), RustRoutes.key("GET", "/v1/team/devices"),
+            RustRoutes.key("POST", "/v1/team/devices/{id}/approve"), RustRoutes.key("GET", "/v1/admin/team/devices"),
+            RustRoutes.key("POST", "/v1/admin/team/devices/{id}/approve"), RustRoutes.key("POST", "/v1/admin/team/devices/{id}/revoke"),
+            RustRoutes.key("PUT", "/v1/admin/setup/team-review"), RustRoutes.key("DELETE", "/v1/admin/setup/team-review"),
             // M3.4 field flow (visit guide, extra, balance request, photos, inspection signature, daily settle)
             RustRoutes.key("GET", "/v1/team/jobs/{id}/field"), RustRoutes.key("POST", "/v1/team/jobs/{id}/photos"),
             RustRoutes.key("DELETE", "/v1/team/jobs/{id}/photos/{name}"), RustRoutes.key("PUT", "/v1/team/jobs/{id}/inspection"),
