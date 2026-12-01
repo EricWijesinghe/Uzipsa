@@ -59,6 +59,12 @@ class NetTest {
     }
 
     @Test
+    void intakeAddressSearchSharesTheAddressBucket() {
+        assertEquals(RateLimit.Bucket.ADDRESS_SEARCH, RateLimit.bucketFor("/v1/public/intake/address-search"));
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/public/intake/submit"));
+    }
+
+    @Test
     void otaAssetDownloadsHaveTheirOwnBucketNotTheManifest() {
         assertEquals(RateLimit.Bucket.APP_UPDATE_ASSET, RateLimit.bucketFor("/v1/app-updates/assets/" + "A".repeat(43)));
         assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/app-updates/manifest"));

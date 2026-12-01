@@ -22,7 +22,9 @@ public final class Features {
      * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
      */
     public static final String STAFF_MFA = "staff_mfa";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
+    /** M2.2: staff may send a customer the 기재사항 link (website/intake.html); off, the link routes answer 404. */
+    public static final String INTAKE_LINK = "intake_link";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, INTAKE_LINK);
 
     private Features() {}
 
