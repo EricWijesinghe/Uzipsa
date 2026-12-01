@@ -349,6 +349,7 @@
  "payQuoteAmount": "Agreed price",
  "payCouponDiscount": "Coupon",
  "payDueAmount": "Amount to pay",
+ "payNoExtraCharge": "No additional charges after payment.",
  "cPartnersListTitle": "Partners",
  "cMemberApprovalsTitle": "Team members awaiting approval",
  "navHintBookings": "See visits by day. Paid bookings show on the calendar.",
