@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { ApiProvider } from '@uzipsa/api';
@@ -23,7 +24,9 @@ async function secondStep(methods: string[]) {
   );
   await render(
     <ApiProvider api={api}>
-      <Login />
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Login />
+      </QueryClientProvider>
     </ApiProvider>,
   );
   await fireEvent.changeText(screen.getByLabelText(t('cEmail')), 'a@b.kr');
