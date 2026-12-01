@@ -1938,6 +1938,9 @@ class TEn extends T {
   }
 
   @override
+  String get payNoExtraCharge => 'No additional charges after payment.';
+
+  @override
   String get needMethod => 'Add a payment method first';
 
   @override
@@ -6469,8 +6472,64 @@ class TEn extends T {
       'Keep the old A/AAAA records until retiring; add www.<new>';
 
   @override
+  String get cRbCheck_work_host_dns =>
+      'Work host (work.<new>): add an A record to this server\'s IP, then set it under Work host below';
+
+  @override
   String get cRbCheck_version_floor =>
       'After the new store builds are live: raise the minimum app version in Business profile';
+
+  @override
+  String get cRbWorkTitle => 'Work host';
+
+  @override
+  String cRbWorkNone(String domain) {
+    return 'Not set. An address only for the console and staff screens (for example work.$domain). Add its DNS A record first.';
+  }
+
+  @override
+  String cRbWorkCurrent(String host) {
+    return 'Work host: $host';
+  }
+
+  @override
+  String get cRbWorkSplitOn =>
+      'Split on: the console opens only on the work host';
+
+  @override
+  String get cRbWorkSplitOff =>
+      'Split off: the console also opens on the service address';
+
+  @override
+  String cRbWorkInvalid(String domain) {
+    return 'Not a domain name, or it overlaps the service address. For example: work.$domain';
+  }
+
+  @override
+  String get cRbWorkSplit => 'Open the console only on the work host';
+
+  @override
+  String get cRbWorkSplitWarn =>
+      'Once on, the console on the service address sends people to the work host, and staff sign in again there. Native console apps must be a version that uses the new address. Customer and partner apps are unchanged.';
+
+  @override
+  String get cRbWorkSplitQueued =>
+      'The split has started. In a moment, sign in again on the work host.';
+
+  @override
+  String get cRbWorkUnsplit => 'Turn the split off';
+
+  @override
+  String get cRbWorkClear => 'Clear the work host';
+
+  @override
+  String get cRbWorkRunning => 'Changing it on the server';
+
+  @override
+  String get cRbWorkDone => 'Done';
+
+  @override
+  String get cRbWorkOpen => 'Open the work host';
 
   @override
   String cRbServerMoved(String base) {
@@ -6563,57 +6622,6 @@ class TEn extends T {
 
   @override
   String get cRbKindDomainSet => 'Domain change';
-
-  @override
-  String get cRbCheck_work_host_dns => 'Work host (work.<new>): add an A record to this server\'s IP, then set it under Work host below';
-
-  @override
-  String get cRbWorkTitle => 'Work host';
-
-  @override
-  String cRbWorkNone(String domain) {
-    return 'Not set. An address only for the console and staff screens (for example work.$domain). Add its DNS A record first.';
-  }
-
-  @override
-  String cRbWorkCurrent(String host) {
-    return 'Work host: $host';
-  }
-
-  @override
-  String get cRbWorkSplitOn => 'Split on: the console opens only on the work host';
-
-  @override
-  String get cRbWorkSplitOff => 'Split off: the console also opens on the service address';
-
-  @override
-  String cRbWorkInvalid(String domain) {
-    return 'Not a domain name, or it overlaps the service address. For example: work.$domain';
-  }
-
-  @override
-  String get cRbWorkSplit => 'Open the console only on the work host';
-
-  @override
-  String get cRbWorkSplitWarn => 'Once on, the console on the service address sends people to the work host, and staff sign in again there. Native console apps must be a version that uses the new address. Customer and partner apps are unchanged.';
-
-  @override
-  String get cRbWorkSplitQueued => 'The split has started. In a moment, sign in again on the work host.';
-
-  @override
-  String get cRbWorkUnsplit => 'Turn the split off';
-
-  @override
-  String get cRbWorkClear => 'Clear the work host';
-
-  @override
-  String get cRbWorkRunning => 'Changing it on the server';
-
-  @override
-  String get cRbWorkDone => 'Done';
-
-  @override
-  String get cRbWorkOpen => 'Open the work host';
 
   @override
   String get cRbKindWorkhostSet => 'Set the work host';

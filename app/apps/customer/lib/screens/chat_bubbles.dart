@@ -522,10 +522,20 @@ class _QuoteCardState extends State<_QuoteCard>
             const SizedBox(height: Space.xs),
             KeepAllText(note!, style: context.text.bodySmall),
           ],
+          if (payable) ...[
+            const SizedBox(height: Space.sm),
+            PayNote(t.payNoExtraCharge),
+          ],
           const SizedBox(height: Space.sm),
           FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(56),
+              backgroundColor: payFill(context),
+              foregroundColor: payFill(context) == null ? null : Colors.white,
+              textStyle: context.text.labelLarge?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(Radii.chip),
               ),

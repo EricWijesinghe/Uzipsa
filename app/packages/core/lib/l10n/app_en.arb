@@ -603,6 +603,7 @@
  "total": "Total",
  "vatIncluded": "VAT included",
  "payAmount": "Pay {amount}",
+ "payNoExtraCharge": "No additional charges after payment.",
  "needMethod": "Add a payment method first",
  "dfCancelNote": "Free cancellation up to 2 days before the visit. Paying means you agree to the terms and the cancellation policy.",
  "doneTitle": "You're booked!",
