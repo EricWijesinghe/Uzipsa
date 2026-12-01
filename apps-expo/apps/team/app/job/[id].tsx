@@ -102,6 +102,12 @@ export default function JobDetail() {
               ))}
             </Card>
           ) : null}
+          {job.status === 2 || job.status === 3 ? (
+            <SecondaryButton
+              label={t('tmFieldOpen')}
+              onPress={() => router.push({ pathname: '/job/field/[id]', params: { id } })}
+            />
+          ) : null}
           {job.customer_open && job.entry_code_set ? (
             <BigButton label={t('tmEntryCode')} onPress={() => void showCode()} busy={busy} />
           ) : null}

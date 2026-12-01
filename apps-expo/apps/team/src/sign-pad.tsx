@@ -1,7 +1,7 @@
 // The 검수 사인 pad: the customer signs with a finger on the leader's phone. Strokes are kept as points (signature.ts
 // turns them into the stored PNG) and drawn here as short rounded segments, so no drawing module is needed.
-import { useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 import { light, radii } from '@uzipsa/ui';
 
@@ -38,44 +38,34 @@ export function SignPad({
   label: string;
 }) {
   const [live, setLive] = useState<Stroke | null>(null);
-  const current = useRef<Stroke | null>(null);
-  const latest = useRef({ strokes, onChange, onDrawing });
-  latest.current = { strokes, onChange, onDrawing };
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => {
-          current.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }];
-          setLive(current.current);
-          latest.current.onDrawing?.(true);
-        },
-        onPanResponderMove: (e) => {
-          const stroke = current.current;
-          if (!stroke) return;
-          const p = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY };
-          const last = stroke[stroke.length - 1];
-          if (last && Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP) return;
-          current.current = [...stroke, p];
-          setLive(current.current);
-        },
-        onPanResponderRelease: () => {
-          const stroke = current.current;
-          current.current = null;
-          setLive(null);
-          latest.current.onDrawing?.(false);
-          if (stroke) latest.current.onChange([...latest.current.strokes, stroke]);
-        },
-        onPanResponderTerminate: () => {
-          current.current = null;
-          setLive(null);
-          latest.current.onDrawing?.(false);
-        },
-      }),
-    [],
-  );
+  const at = (e: GestureResponderEvent): Point => ({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+  // The plain responder props: the pad claims every touch that starts on it and never hands it to the scroll view.
+  const responder = {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e: GestureResponderEvent) => {
+      setLive([at(e)]);
+      onDrawing?.(true);
+    },
+    onResponderMove: (e: GestureResponderEvent) => {
+      const p = at(e);
+      setLive((stroke) => {
+        const last = stroke?.[stroke.length - 1];
+        if (!stroke || (last && Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP)) return stroke;
+        return [...stroke, p];
+      });
+    },
+    onResponderRelease: () => {
+      if (live) onChange([...strokes, live]);
+      setLive(null);
+      onDrawing?.(false);
+    },
+    onResponderTerminate: () => {
+      setLive(null);
+      onDrawing?.(false);
+    },
+  };
   const layout = (e: LayoutChangeEvent) => onSize(e.nativeEvent.layout.width, e.nativeEvent.layout.height);
   const all = live ? [...strokes, live] : strokes;
   return (
@@ -85,7 +75,7 @@ export function SignPad({
       accessible
       accessibilityLabel={label}
       accessibilityHint={label}
-      {...pan.panHandlers}
+      {...responder}
     >
       {all.flatMap((stroke, i) =>
         stroke.map((p, j) => (

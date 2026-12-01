@@ -121,12 +121,15 @@ export function TeamScreen({
   children,
   onRefresh,
   refreshing = false,
+  scrollEnabled = true,
 }: {
   title: string;
   left?: ReactNode;
   children: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Off while a finger draws on the screen (the signature pad). */
+  scrollEnabled?: boolean;
 }) {
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -138,6 +141,7 @@ export function TeamScreen({
       </GlassHeader>
       <ScrollView
         contentContainerStyle={s.body}
+        scrollEnabled={scrollEnabled}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
       >
