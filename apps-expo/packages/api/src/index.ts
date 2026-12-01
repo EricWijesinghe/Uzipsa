@@ -5,6 +5,7 @@ export * from './crew';
 export * from './customer';
 export * from './errors';
 export * from './field';
+export * from './finance';
 export * from './http';
 export * from './idempotency';
 export * from './mfa';
