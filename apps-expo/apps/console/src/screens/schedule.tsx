@@ -252,7 +252,7 @@ function BookingList({
   );
 }
 
-function BookingRow({ b, selected, onPress }: { b: Booking; selected: boolean; onPress: () => void }) {
+export function BookingRow({ b, selected, onPress }: { b: Booking; selected: boolean; onPress: () => void }) {
   const { t, service, won, lang } = useT();
   const stage = v1Stage(b);
   const amount = b.final_price ?? b.estimate;

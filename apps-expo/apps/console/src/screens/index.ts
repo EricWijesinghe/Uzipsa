@@ -1,5 +1,5 @@
-// Section slug -> screen. Slugs without a screen (견적 데스크, 파트너, 정산, 정기 청소 구독, 갱신 일정) open the
-// "준비 중이에요" page, as 04_화면_명세_관리자 asks for the rows V1 keeps folded.
+// Section slug -> screen. Slugs without a screen (파트너, 정산) open the "준비 중이에요" page, as
+// 04_화면_명세_관리자 asks for the rows V1 keeps folded.
 
 import { createElement, type ComponentType, type ReactElement } from 'react';
 
@@ -21,11 +21,14 @@ import PhoneOrdersScreen from './phone-orders';
 import PriceMatrixScreen from './price-matrix';
 import PricingScreen from './pricing';
 import PrivacyScreen from './privacy';
+import QuotesScreen from './quotes';
+import RenewalsScreen from './renewals';
 import RulesScreen from './rules';
 import ScheduleScreen from './schedule';
 import SettingsScreen from './settings';
 import SmsScreen from './sms';
 import StaffScreen from './staff';
+import SubscriptionsScreen from './subscriptions';
 import TeamDevicesScreen from './team-devices';
 import WorkersScreen from './workers';
 
@@ -56,6 +59,10 @@ const SCREENS: Record<string, ComponentType> = {
   'team-devices': TeamDevicesScreen,
   workers: WorkersScreen,
   crew: CrewScreen,
+  // M5.2c: ported from the previous console.
+  quotes: QuotesScreen,
+  subscriptions: SubscriptionsScreen,
+  renewals: RenewalsScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */

@@ -1,8 +1,8 @@
 // Console calls for Version 1 (expo-port 02 §6): P0 front screens and the P1 operating screens.
 // Calls marked "step-up" may answer 403 `stepup_required`: wrap them in `withStepUp` (auth.ts). Owner calls need
 // admin + is_owner first (403 `forbidden`, no prompt), then the same step-up.
-// Not here on purpose (02 §1.2 P2, 00-plan §11): partners, settlements, finance, subscriptions, renewals, growth,
-// campaigns, analytics, host jobs, domains, app links.
+// Not here on purpose (02 §1.2 P2, 00-plan §11): partners, settlements, finance, growth,
+// campaigns, analytics, host jobs, domains, app links. Subscriptions and renewals are in desk.ts.
 
 import { sendQuoteBody, type PaymentRequestInput, type Service, type ServiceGroup } from '@uzipsa/domain';
 

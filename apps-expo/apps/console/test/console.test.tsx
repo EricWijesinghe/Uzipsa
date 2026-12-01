@@ -148,13 +148,13 @@ describe('shell', () => {
       { initialUrl: '/inbox' },
     );
     await fireEvent.press(await screen.findByRole('button', { name: '주요 메뉴' }));
-    expect(screen.queryByText('견적 데스크')).toBeNull();
+    expect(screen.queryByText('파트너')).toBeNull();
     // The in-app transparency switch sits in the rail and turns glass off; the whole row is the control.
     await fireEvent.press(screen.getByRole('switch', { name: '투명 효과 끄기', checked: false }));
     expect(screen.getByRole('switch', { name: '투명 효과 끄기', checked: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: /더보기/ }));
-    await fireEvent.press(await screen.findByText('견적 데스크'));
-    expect(await screen.findByText('견적이 필요한 요청을 확인하고 최종 금액을 보냅니다.')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('파트너'));
+    expect(await screen.findByText('다음 버전에서 열려요.')).toBeTruthy();
     expect(screen.getByText('준비 중이에요.')).toBeTruthy();
     // Folded rows point at the previous console, which still has 정산, 서버 업데이트·되돌리기 and the setup wizard.
     expect(screen.getByRole('button', { name: '이전 콘솔 열기' })).toBeTruthy();

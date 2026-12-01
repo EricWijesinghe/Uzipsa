@@ -49,7 +49,7 @@ export default function SectionPage() {
           </DetailOpenContext.Provider>
         </SectionBoundary>
       ) : (
-        // Rows V1 keeps folded without a screen (견적 데스크, 파트너, 정산, 재무, 정기 청소 구독, 갱신 일정): the
+        // Rows V1 keeps folded without a screen (파트너, 정산): the
         // previous console still has them.
         <EmptyState art message={t('sectionSoon')} action={<LegacyConsoleLink centered />} />
       )}
