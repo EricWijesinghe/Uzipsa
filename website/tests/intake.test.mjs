@@ -87,3 +87,18 @@ test('payload: juso codes only for the picked road, door code only when typed or
   assert.equal(b.contract_id, 7);
   assert.equal(b.contract_agreed, true);
 });
+
+test('nothing shifts or pops: one live region, reserved slots and a crossfade under reduced motion', () => {
+  const css = read('assets/intake.css');
+  assert.deepEqual([...html.matchAll(/<(\w+)[^>]*\baria-live=/g)].length, 1, 'only the status card is a live region');
+  assert.match(html, /<section id="state"[^>]*aria-live="polite"/);
+  assert.match(html, /class="outcome">\s*<p id="saved"[^>]*role="status"[^>]*><\/p>\s*<p id="error"[^>]*role="alert"/);
+  assert.match(css, /\.outcome \{[^}]*min-height:/, 'the saved note and errors have a reserved slot');
+  assert.match(css, /\.pop \{[^}]*position: absolute/, 'search results float outside the flow');
+  assert.match(css, /\.sheet \{[^}]*aspect-ratio:/, 'the contract image has its box before it loads');
+  assert.match(css, /\.results button:focus-visible \{ outline: 2px solid var\(--brand\)/);
+  const reduce = css.slice(css.indexOf('prefers-reduced-motion'));
+  assert.doesNotMatch(reduce, /transition:\s*none|animation:\s*none/, 'reduced motion is a short fade, never a hard cut');
+  assert.match(reduce, /--slow: 150ms/);
+  assert.doesNotMatch(html, /id="(error|entry-clear-row)"[^>]*\bhidden\b/);
+});

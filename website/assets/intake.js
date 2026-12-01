@@ -12,6 +12,9 @@ var IntakePage = (function () {
   var TOKEN = /^[A-Za-z0-9_-]{43}$/;
   var DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var KST_MS = 9 * 3600 * 1000;
+  // The .fade transition in intake.css: 360 ms, or 150 ms under reduced motion.
+  var FADE_MS = 360;
+  var QUIET_FADE_MS = 150;
   var ERRORS = {
     not_found: '링크를 찾을 수 없어요. 문자로 받은 주소를 다시 확인하거나 담당자에게 새 링크를 요청해 주세요.',
     intake_expired: '링크 사용 기간이 지났어요. 담당자에게 새 링크를 요청해 주세요.',
@@ -121,42 +124,73 @@ var IntakePage = (function () {
     var view = null;
     var picked = null;
 
-    // Fades the old block out, then the new one in on the next frame: content glides, never pops.
-    function swap(hide, show) {
-      if (hide && !hide.hidden) {
-        hide.classList.add('out');
-        win.setTimeout(function () {
-          hide.hidden = true;
-        }, 360);
-      }
-      if (show) {
-        show.classList.add('out');
-        show.hidden = false;
-        win.requestAnimationFrame(function () {
-          win.requestAnimationFrame(function () {
-            show.classList.remove('out');
-          });
-        });
-      }
+    function quiet() {
+      return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
-    function say(text, done) {
+    function fadeMs() {
+      return quiet() ? QUIET_FADE_MS : FADE_MS;
+    }
+
+    // Shows a hidden block faded out, then lets it fade in on the frame after: content glides, never pops.
+    function reveal(el) {
+      el.classList.add('out');
+      el.hidden = false;
+      win.requestAnimationFrame(function () {
+        win.requestAnimationFrame(function () {
+          el.classList.remove('out');
+        });
+      });
+    }
+
+    // Fades a block out and takes it out of the layout only once it is invisible.
+    function conceal(el, then) {
+      if (el.hidden) return then && then();
+      el.classList.add('out');
+      win.setTimeout(function () {
+        if (el.classList.contains('out')) el.hidden = true;
+        if (then) then();
+      }, fadeMs());
+    }
+
+    // The old block leaves first, then the new one fades in where it stood, so nothing below jumps while either shows.
+    function swap(hide, show, between) {
+      conceal(hide, function () {
+        if (between) between();
+        reveal(show);
+      });
+    }
+
+    function say(text) {
       stateCard.textContent = '';
       var p = doc.createElement('p');
       p.textContent = text;
       stateCard.appendChild(p);
-      stateCard.classList.toggle('done', !!done);
     }
 
     function stop(code, v) {
-      say((v ? summary(v) + '\n' : '') + errorText(code));
-      swap(form, stateCard);
+      var text = (v ? summary(v) + '\n' : '') + errorText(code);
+      swap(form.hidden ? stateCard : form, stateCard, function () {
+        say(text);
+      });
+    }
+
+    // The saved note and errors share a reserved slot under the button and crossfade there.
+    function note(el, text) {
+      if (text) {
+        el.textContent = text;
+        el.classList.remove('out');
+        return;
+      }
+      el.classList.add('out');
+      win.setTimeout(function () {
+        if (el.classList.contains('out')) el.textContent = '';
+      }, fadeMs());
     }
 
     function showError(code) {
-      var e = $('error');
-      e.textContent = errorText(code);
-      e.hidden = false;
+      note($('saved'), '');
+      note($('error'), errorText(code));
     }
 
     function radio(name, value) {
@@ -188,57 +222,91 @@ var IntakePage = (function () {
       $('entry_code').value = '';
       $('entry_code').placeholder = v.entry_code_set ? '저장되어 있어요 · 바꿀 때만 입력' : '';
       $('entry_clear').checked = false;
-      $('entry-clear-row').hidden = !v.entry_code_set;
-      var c = v.contract;
-      $('contract-card').hidden = !c;
+      // The row stays in place (disabled when nothing is stored), so saving a code never moves the form.
+      $('entry_clear').disabled = !v.entry_code_set;
+      showContract(v.contract, false);
+    }
+
+    function showContract(c, live) {
+      var card = $('contract-card');
+      var img = $('contract-image');
       $('contract_agreed').checked = false;
       if (c) {
         $('contract-title').textContent = c.title;
-        $('contract-image').hidden = !c.image_url;
-        if (c.image_url) $('contract-image').src = c.image_url;
+        $('contract-sheet').hidden = !c.image_url;
+        if (c.image_url && img.getAttribute('src') !== c.image_url) {
+          img.classList.remove('loaded');
+          img.onload = function () {
+            img.classList.add('loaded');
+          };
+          img.src = c.image_url;
+        }
+      }
+      if (!live) {
+        card.hidden = !c;
+      } else if (c && card.hidden) {
+        reveal(card);
+        card.scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth', block: 'center' });
+      } else if (!c) {
+        conceal(card);
       }
     }
 
-    function load(after) {
+    // The booking as the page sees it, or null after showing why the page cannot be used.
+    function read() {
       return post('', { token: token }).then(function (r) {
-        if (r.status !== 200) return stop(r.code || 'not_found');
-        if (!r.body.editable) return stop('intake_closed', r.body);
-        fill(r.body);
-        if (after) after();
-        if (form.hidden) {
-          say('');
-          swap(stateCard, form);
-        }
+        if (r.status !== 200) return stop(r.code || 'not_found') || null;
+        if (!r.body.editable) return stop('intake_closed', r.body) || null;
+        return r.body;
       });
+    }
+
+    function load() {
+      read().then(function (v) {
+        if (!v) return;
+        fill(v);
+        swap(stateCard, form);
+      });
+    }
+
+    // A newer contract applies: only the contract changes, so nothing the customer typed is lost.
+    function refreshContract() {
+      read().then(function (v) {
+        if (!v) return;
+        view = Object.assign({}, view, { contract: v.contract });
+        showContract(view.contract, true);
+        showError('contract_changed');
+      });
+    }
+
+    function closeSearch() {
+      conceal($('search-pop'));
     }
 
     function search() {
       var q = $('q').value.trim();
       var list = $('results');
-      var note = $('search-note');
-      note.hidden = true;
-      if (q.length < 2) {
-        note.textContent = errorText('invalid_query');
-        note.hidden = false;
-        return;
+      var hint = $('search-note');
+      var pop = $('search-pop');
+      function open() {
+        if (pop.hidden || pop.classList.contains('out')) reveal(pop);
       }
+      function tell(text) {
+        list.hidden = true;
+        list.textContent = '';
+        hint.textContent = text;
+        hint.hidden = false;
+        open();
+      }
+      if (q.length < 2) return tell(errorText('invalid_query'));
       $('search').disabled = true;
       post('/address-search', { token: token, q: q, page: 1 }).then(function (r) {
         $('search').disabled = false;
-        list.textContent = '';
-        if (r.status !== 200) {
-          list.hidden = true;
-          note.textContent = errorText(r.code);
-          note.hidden = false;
-          return;
-        }
+        if (r.status !== 200) return tell(errorText(r.code));
         var hits = r.body.results || [];
-        if (hits.length === 0) {
-          list.hidden = true;
-          note.textContent = '검색 결과가 없어요. 다른 검색어로 찾거나 직접 적어 주세요.';
-          note.hidden = false;
-          return;
-        }
+        if (hits.length === 0) return tell('검색 결과가 없어요. 다른 검색어로 찾거나 직접 적어 주세요.');
+        list.textContent = '';
+        hint.hidden = true;
         hits.forEach(function (h) {
           var li = doc.createElement('li');
           var b = doc.createElement('button');
@@ -250,13 +318,14 @@ var IntakePage = (function () {
           b.addEventListener('click', function () {
             picked = h;
             $('road_address').value = h.road_address;
-            list.hidden = true;
+            closeSearch();
             $('detail').focus();
           });
           li.appendChild(b);
           list.appendChild(li);
         });
         list.hidden = false;
+        open();
       });
     }
 
@@ -281,7 +350,7 @@ var IntakePage = (function () {
 
     function save(ev) {
       ev.preventDefault();
-      $('error').hidden = true;
+      note($('error'), '');
       var f = fields();
       if (!f.road_address) return showError('invalid_address');
       if (!f.pipa_agreed) return showError('pipa_consent_required');
@@ -292,13 +361,11 @@ var IntakePage = (function () {
         if (r.status === 200) {
           fill(r.body);
           $('pipa_agreed').checked = false;
-          say('저장했어요. 방문 팀이 배정되기 전까지 이 링크로 다시 고칠 수 있어요.', true);
-          swap(null, stateCard);
-          stateCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          note($('saved'), '저장했어요. 방문 팀이 배정되기 전까지 이 링크로 다시 고칠 수 있어요.');
           return;
         }
         if (r.code === 'intake_closed' || r.code === 'intake_expired' || r.status === 404) return stop(r.code || 'not_found');
-        if (r.code === 'contract_changed') return load(function () { showError('contract_changed'); });
+        if (r.code === 'contract_changed') return refreshContract();
         showError(r.code);
       });
     }
@@ -310,6 +377,15 @@ var IntakePage = (function () {
         e.preventDefault();
         search();
       }
+    });
+    // The floating results close on Escape and when focus or a tap lands outside the search.
+    $('addr-search').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeSearch();
+    });
+    ['focusin', 'pointerdown'].forEach(function (type) {
+      doc.addEventListener(type, function (e) {
+        if (!$('addr-search').contains(e.target)) closeSearch();
+      });
     });
     $('entry_code').addEventListener('input', function () {
       if ($('entry_code').value) $('entry_clear').checked = false;
