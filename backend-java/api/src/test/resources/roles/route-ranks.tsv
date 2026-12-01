@@ -47,7 +47,6 @@ ADMIN	GET /v1/admin/audit
 ADMIN	POST /v1/admin/bookings/{id}/deposit-confirm
 ADMIN	PUT /v1/admin/bookings/{id}/extra
 ADMIN	POST /v1/admin/bookings/{id}/manual-refund
-ADMIN	GET /v1/admin/call-desk/numbers
 ADMIN	PUT /v1/admin/call-desk/numbers/{number}
 ADMIN	GET /v1/admin/call-desk/phones
 ADMIN	POST /v1/admin/call-desk/phones
@@ -203,8 +202,10 @@ STAFF	GET /v1/admin/bookings/{id}/sms
 STAFF	GET /v1/admin/bookings/{id}/sms/{kind}
 STAFF	POST /v1/admin/bookings/{id}/sms/{kind}
 STAFF	POST /v1/admin/bookings/{id}/status
+STAFF	GET /v1/admin/call-desk/numbers
 STAFF	GET /v1/admin/calls
 STAFF	GET /v1/admin/calls/{id}
+STAFF	PUT /v1/admin/calls/{id}/attribution
 STAFF	PUT /v1/admin/calls/{id}/memo
 STAFF	GET /v1/admin/cases
 STAFF	GET /v1/admin/cases/{id}

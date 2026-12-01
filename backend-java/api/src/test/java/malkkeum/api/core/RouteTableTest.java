@@ -127,7 +127,8 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/admin/call-desk/phones/{id}/callback-token"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}/centrex-password"), RustRoutes.key("GET", "/v1/admin/call-desk/numbers"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/numbers/{number}"), RustRoutes.key("GET", "/v1/admin/calls"),
-            RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"));
+            RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"),
+            RustRoutes.key("PUT", "/v1/admin/calls/{id}/attribution"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

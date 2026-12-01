@@ -62,6 +62,9 @@ public final class RateLimit {
             // The intake page searches through the same provider budget (Java only, M2.2).
             case "/v1/address/search", "/v1/public/intake/address-search" -> Bucket.ADDRESS_SEARCH;
             case "/v1/webhooks/toss", "/v1/webhooks/tosspayments" -> Bucket.WEBHOOK;
+            // The call desk vendors send from a few addresses each (Java only, M4.1): their own budget per source.
+            case "/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
+                 "/v1/webhooks/cleanus/orders" -> Bucket.WEBHOOK;
             case "/v1/public/intake", "/v1/public/intake/submit" -> Bucket.INTAKE;
             default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
