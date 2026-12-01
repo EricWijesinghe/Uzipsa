@@ -35,7 +35,12 @@ public final class Features {
      * A worker whose phone has no push token gets the SMS with this switch off too.
      */
     public static final String SMS_WORKER = "sms.worker";
-    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
+    /**
+     * M5.1: the staff and admin console apps (kr.co.uzipsa.console, kr.co.uzipsa.admin) sign in with this host's passkeys:
+     * the well-known files name them and Android app-signed assertions are accepted. Off, both files and passkeys stay web-only.
+     */
+    public static final String NATIVE_PASSKEYS = "native_passkeys";
+    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, NATIVE_PASSKEYS);
 
     private Features() {}
 
