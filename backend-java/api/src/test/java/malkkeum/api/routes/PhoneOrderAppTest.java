@@ -2,7 +2,6 @@ package malkkeum.api.routes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -296,7 +295,7 @@ class PhoneOrderAppTest {
         assertEquals("team_required", status(b, Json.obj("status", 2L)).code());
         Res ok = status(b, Json.obj("status", 2L, "team_name", "1팀"));
         assertEquals(200, ok.status(), ok.toString());
-        assertNull(Sql.on(app.db, "SELECT pro_id FROM bookings WHERE id = $1", b).query(UUID.class).single());
+        assertEquals(1, count("SELECT count(*) FROM bookings WHERE id = $1 AND pro_id IS NULL", b), "no crew leader is stored");
         assertFalse(count("SELECT count(*) FROM booking_events WHERE booking_id = $1", b) > 0);
     }
 }
