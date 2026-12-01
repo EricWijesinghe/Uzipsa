@@ -259,7 +259,7 @@ public class CallDeskRoutes {
         java.time.LocalDate to = q.opt("to").map(d -> malkkeum.api.core.RustTime.parseNaiveDate(d).orElseThrow(Query::bad)).orElse(null);
         long before = q.opt("before").map(CallDeskRoutes::pathId).orElse(Long.MAX_VALUE);
         boolean mine = q.opt("mine").map("true"::equals).orElse(false);
-        Object items = json("SELECT COALESCE(jsonb_agg(x.j ORDER BY x.id DESC), '[]')::text FROM (SELECT c.id, " + CALL_JSON + " AS j" + CALL_FROM + """
+        Object items = json("SELECT COALESCE(jsonb_agg(x.j ORDER BY x.id DESC), '[]')::text FROM (SELECT c.id, " + CALL_JSON + " AS j" + CALL_FROM + " " + """
                  WHERE c.id < $1 AND ($2::text IS NULL OR c.caller LIKE '%' || $2 || '%') AND ($3::text IS NULL OR c.status = $3)
                    AND ($4::text IS NULL OR m.body ILIKE '%' || replace(replace(replace($4, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%')
                    AND ($5::date IS NULL OR c.started_at >= ($5::date)::timestamp AT TIME ZONE 'Asia/Seoul')
