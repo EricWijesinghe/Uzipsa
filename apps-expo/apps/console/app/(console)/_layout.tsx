@@ -67,8 +67,8 @@ export default function ConsoleLayout() {
   const { t } = useT();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  const features = useAdmin(['features'], adminFeatures, signedIn).data?.features;
-  const current = findSection(section, role, features);
+  const switches = useAdmin(['features'], adminFeatures, signedIn).data;
+  const current = findSection(section, role, switches?.features, switches?.viewer_is_developer === true);
   const wide = width >= WIDE;
   const rail = useSlot(wide, 'width', RAIL);
   const bar = useSlot(!wide, 'height', TOP_BAR);
@@ -111,7 +111,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
   // Rows behind a switch stay out until the switches load and say it is on.
-  const groups = groupsFor(role, useAdmin(['features'], adminFeatures).data?.features);
+  const switches = useAdmin(['features'], adminFeatures).data;
+  const groups = groupsFor(role, switches?.features, switches?.viewer_is_developer === true);
   // 상담함's red badge: refetched with every realtime event like the other admin queries.
   const dashboard = useAdmin(['dashboard'], getDashboard);
   const unread = dashboard.data?.unread_threads ?? 0;
