@@ -290,7 +290,10 @@ public class PartnerRoutes {
                 pro, t.bank(), Crypto.encrypt(cfg.dataKey(), Crypto.Aad.PAYOUT_ACCOUNT, t.digits()), t.last4(), t.holder(), Bookings.odt(verified), changedBy).update();
     }
 
-    /** Changing the account clears verification until an admin approves it (maker-checker); dev mode verifies at once. */
+    /**
+     * Changing the account clears verification until an admin approves it (maker-checker); dev mode verifies at once.
+     * Uzipsa only: the cleared approval also stops customer texts naming the account until it is approved and 24 h have passed.
+     */
     @PutMapping("/v1/partner/payout-account")
     public ResponseEntity<byte[]> putAccount(HttpServletRequest req) {
         Auth.Caller a = guard.pro(req);

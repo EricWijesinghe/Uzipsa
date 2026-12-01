@@ -353,6 +353,12 @@ function DeveloperGuardSection() {
         value={f.features?.intake_link === true}
         onChange={(v) => void run(() => setFeature(api, 'intake_link', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('smsDevSwitch')}
+        hint={t('smsDevHint')}
+        value={f.features?.['sms.customer'] === true}
+        onChange={(v) => void run(() => setFeature(api, 'sms.customer', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

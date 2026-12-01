@@ -171,11 +171,14 @@ class RetentionDbTest {
         Sql.on(db, "INSERT INTO booking_events (booking_id, kind, to_value, actor_role, data) VALUES ($1, 'message', '홍길동님 입금 확인', 'staff', '{\"to\":\"010\"}'::jsonb)", open).update();
         Sql.on(db, "INSERT INTO booking_events (booking_id, kind, from_value, to_value, actor_role) VALUES ($1, 'stage', 'received', 'deposit_guided', 'staff')", open).update();
         Sql.on(db, "INSERT INTO booking_notes (booking_id, staff_id, body) VALUES ($1, $2, '홍길동님 오후 통화 원함')", open, UUID.randomUUID()).update();
+        Sql.on(db, "INSERT INTO sms_sends (booking_id, user_id, kind, rendered_body, account_snapshot) VALUES ($1, $2, 'balance_request', '잔금 안내 ****5678', '{\"bank\": \"x\"}'::jsonb)",
+                open, c).update();
         db.sql("UPDATE users SET deleted_at = now()").update();
         assertEquals(0, purge().closedBookings(), "an open booking keeps its address for the visit");
         Sql.on(db, "UPDATE bookings SET status = 3 WHERE id = $1", open).update();
-        assertEquals(4, purge().closedBookings(), "the finished booking, its archived message, its message event and its office note are cleared by the purge");
+        assertEquals(5, purge().closedBookings(), "the finished booking, its archived message, its message event, its office note and its office text are cleared by the purge");
         assertEquals("0", text("SELECT count(*)::text FROM booking_notes WHERE booking_id = $1", open));
+        assertEquals("|true", text("SELECT rendered_body || '|' || (account_snapshot IS NULL) FROM sms_sends WHERE booking_id = $1", open));
         assertNull(text("SELECT depositor_name FROM bookings WHERE id = $1", open));
         assertEquals("{}||", text("SELECT data::text || '|' || coalesce(from_value, '') || '|' || coalesce(to_value, '') FROM booking_events WHERE booking_id = $1 AND kind = 'message'", open));
         assertEquals("deposit_guided", text("SELECT to_value FROM booking_events WHERE booking_id = $1 AND kind = 'stage'", open), "other events keep their values");

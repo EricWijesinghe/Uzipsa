@@ -383,6 +383,27 @@ export const previewNotifyTemplate = (api: Api, body: { kind: string; locale: st
 export const resetNotifyTemplate = (api: Api, kind: string, lang: string) =>
   call(api, 'DELETE', `/v1/admin/notify-templates/${id(kind)}/${id(lang)}`);
 
+// ---- 문자 문안 (feature.sms.customer): office texts to a booking's customer ----
+export interface SmsTemplates {
+  enabled?: boolean;
+  throttle_minutes?: number;
+  items?: { kind: string; title: string | null; body: string | null; variables: string[] }[];
+  samples?: Record<string, string>;
+}
+/** Every staff member reads; admins save. */
+export const smsTemplates = (api: Api) => call<SmsTemplates>(api, 'GET', '/v1/admin/sms-templates');
+/** Answers `{ok, preview}` (the text with sample values), or 400 with the reason it cannot be saved. */
+export const putSmsTemplate = (api: Api, kind: string, text: { title: string; body: string }) =>
+  call<Json>(api, 'PUT', `/v1/admin/sms-templates/${id(kind)}`, { body: text });
+/** `{enabled, items: [{id, kind, body (account masked), account, sent_by_name, at, status: sent|pending|failed}]}`. */
+export const bookingSms = (api: Api, bookingId: string) =>
+  call<{ enabled?: boolean; items?: Json[] }>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/sms`);
+/** `{body, throttled_until}` with live values, or 409 with why it cannot go. */
+export const previewBookingSms = (api: Api, bookingId: string, kind: string) =>
+  call<Json>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/sms/${id(kind)}`);
+export const sendBookingSms = (api: Api, bookingId: string, kind: string) =>
+  call<Json>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/sms/${id(kind)}`);
+
 export const opsStatus = (api: Api) => call<Json>(api, 'GET', '/v1/admin/ops/status');
 export const getOpsAlerts = (api: Api) => call<Json>(api, 'GET', '/v1/admin/ops/alerts');
 export const putOpsAlerts = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/ops/alerts', { body });
