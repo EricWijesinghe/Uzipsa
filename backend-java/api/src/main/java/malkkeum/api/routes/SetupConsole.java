@@ -148,11 +148,14 @@ public class SetupConsole {
     public ResponseEntity<byte[]> putBusiness(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         Object input = Body.value(req);
-        Map<String, Object> value = BusinessProfile.keepAbsent(business(), input, BusinessProfile.cleanBusiness(cfg.publicBaseUrl(), input));
+        Object stored = business();
+        Map<String, Object> value = BusinessProfile.keepAbsent(stored, input, BusinessProfile.cleanBusiness(cfg.publicBaseUrl(), input));
         if (value.get("logo_url") instanceof String logo && logo.startsWith("/files/") && !Uploads.owned(db, null, List.of(logo))) {
             throw ApiError.badRequest("invalid_logo");
         }
         BusinessProfile.checkAssets(db, cfg.uploadDir(), value);
+        // Admins keep the rest of the profile; the app-version floor, store links and site verification are the developer's.
+        if (BusinessProfile.changesDeveloperField(stored, value)) guard.developer(req, a);
         save(BUSINESS_KEY, value);
         ConfigRoutes.invalidate();
         Business.invalidate();

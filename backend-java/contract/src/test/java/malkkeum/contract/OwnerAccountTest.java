@@ -528,14 +528,13 @@ class OwnerAccountTest extends AuthSuite {
     }
 
     @Test
-    void ownerResetIsRefusedUntilTheOwnerHasAPhone() {
+    void ownerResetWorksWithoutAPhoneAndDoesNotNameTheOwner() {
         Staff owner = enrolled("reset-no-phone@test.local", true);
+        Common.exec("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = $1", owner.id());
+        Common.Res wrong = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("reset-no-phone@test.local", "AAAA-BBBB-CCCC", NEW_PASSWORD));
+        assertEquals("400 reset_code_invalid", wrong.status() + " " + wrong.code(), "the same answer as an unknown email: " + wrong);
         String code = issueResetCode(owner.id());
-        Map<String, Object> body = reset("reset-no-phone@test.local", code, NEW_PASSWORD);
-        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
-        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), b.toString());
-        withPhone(owner.id());
-        b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
-        assertEquals(200, b.status(), "the code was not spent by the refusal: " + b);
+        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("reset-no-phone@test.local", code, NEW_PASSWORD));
+        assertEquals(200, b.status(), "the server-shell code alone recovers a developer with no phone: " + b);
     }
 }

@@ -101,11 +101,28 @@ class StaffStepUpTest extends AuthSuite {
         UUID id = insert("guess@test.local", "admin");
         String token = signedIn("guess@test.local");
         for (int i = 0; i < 5; i++) assertEquals(400, stepUp(token, "wrong-password-123").status());
-        assertEquals(Boolean.TRUE, Common.one("SELECT locked_until > now() FROM staff WHERE id = $1", id), "five wrong step-ups lock the account like five wrong sign-ins");
-        assertEquals(429, stepUp(token, PASSWORD).status(), "the right password waits out the lock");
+        assertEquals(429, stepUp(token, PASSWORD).status(), "the right password waits out the lock from this address");
         assertEquals(429, login("guess@test.local", PASSWORD).status(), "sign-in shares the lock");
         assertEquals(5, Common.count("SELECT count(*) FROM audit_log WHERE action = 'staff.stepup_failed' AND actor_id = $1", id));
         assertEquals(1, Common.count("SELECT count(*) FROM ops_failures WHERE integration = 'auth_abuse' AND code = 'staff_lockout'"), "the guessing raises the alert");
+        assertEquals(Boolean.FALSE, Common.one("SELECT locked_until IS NOT NULL FROM staff WHERE id = $1", id), "the account row itself is never locked");
+    }
+
+    /** Anyone can send wrong passwords for the developer's email; that must not keep the developer out from elsewhere. */
+    @Test
+    void wrongSignInsByAnOutsiderNeverLockTheDeveloperOut() {
+        UUID id = insert("dev-target@test.local", "admin");
+        Common.exec("UPDATE staff SET is_owner = FALSE WHERE is_owner");
+        Common.makeOwner(id);
+        for (int i = 0; i < 5; i++) assertEquals(401, login("dev-target@test.local", "wrong-password-123").status());
+        assertEquals(429, login("dev-target@test.local", PASSWORD).status(), "the guessing address is held back");
+        assertEquals(Boolean.FALSE, Common.one("SELECT locked_until IS NOT NULL FROM staff WHERE id = $1", id), "no lock on the account row");
+        // The developer's own address has its own pair key; the account key only delays.
+        Common.exec("DELETE FROM auth_lockouts WHERE starts_with(key, 'staff-ip:')");
+        Common.Res b = login("dev-target@test.local", PASSWORD);
+        assertEquals(200, b.status(), "the developer still signs in: " + b);
+        String token = signedIn("dev-target@test.local");
+        assertEquals(200, stepUp(token, PASSWORD).status(), "and still steps up");
     }
 
     @Test

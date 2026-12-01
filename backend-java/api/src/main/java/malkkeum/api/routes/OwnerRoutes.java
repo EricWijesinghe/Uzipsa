@@ -227,7 +227,7 @@ public class OwnerRoutes {
         lockout.check(keys);
         Optional<UUID> ownerId = Sql.on(db, "SELECT id FROM staff WHERE lower(email) = lower($1) AND active AND is_owner", RustStr.trim(in.email()))
                 .query(UUID.class).list().stream().findFirst();
-        ownerId.ifPresent(id -> Owner.requireOwnerSms(db, id));
+        // No SMS route needed: the code from the server shell already proves server access (and a 409 would name the email).
         boolean done = ownerId.isPresent() && resetPassword(ownerId.get(), in.code(), in.newPassword());
         if (!done) {
             lockout.failure(keys);
