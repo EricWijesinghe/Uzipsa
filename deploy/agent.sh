@@ -423,7 +423,7 @@ dispatch() { # 종류에 맞는 명령 하나만 실행해요. 종료 코드를 
     domain-check) domain_check ;;
     domain-set) run_cli domain "$JOB_ARG" ;; # DNS 를 다시 보고, 새 주소가 응답하지 않으면 .env 를 되돌려요 (종료 코드 3)
     workhost-set) run_cli workhost "$JOB_ARG" ;;
-    devhost-set) run_cli devhost "$JOB_ARG" ;; # 콘솔에서는 기본 허용(테일넷)만: 다른 대역은 서버에서 dahae devhost 로
+    devhost-set) run_cli devhost "$JOB_ARG" ;; # 콘솔은 대역을 넘기지 않아요: 서버에서 dahae devhost 로 정한 대역이 그대로 남아요
     edge-split) run_cli edge "$JOB_ARG" ;; # 직원용 주소가 인증서로 응답할 때만 켜고, 켠 뒤 응답하지 않으면 다시 꺼요
     keys-backup) keys_backup_job ;;
     keys-confirm) run_cli keys-confirm ;; # API 가 사장님의 한 번뿐인 내려받기 뒤에 넣어요

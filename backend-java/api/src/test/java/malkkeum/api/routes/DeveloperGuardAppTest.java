@@ -334,6 +334,27 @@ class DeveloperGuardAppTest {
     }
 
     @Test
+    void afterTheSelfTestDeveloperCallsComeOnlyThroughTheDeveloperHost() throws Exception {
+        String leads = "/v1/admin/features/" + Features.LEADS;
+        boolean was = Features.on(app.db, Features.LEADS);
+        assertEquals(200, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "work").status(),
+                "before the self-test every host takes developer calls");
+        Features.set(app.db, Features.LEGACY_ADMIN_OFF, true);
+        try {
+            assertEquals(404, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "work").status());
+            assertEquals(404, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup()).status(), "no stamp is no developer host");
+            assertEquals(200, app.call("GET", "/v1/admin/features", owner.token(), null, "x-edge-site", "work").status(), "the admin rank stays on every host");
+            assertEquals(200, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "dev").status());
+            Res reopen = app.call("PUT", "/v1/admin/features/" + Features.LEGACY_ADMIN_OFF, owner.token(), Json.obj("on", false), "x-step-up", owner.stepup(),
+                    "x-edge-site", "work");
+            assertEquals(200, reopen.status(), "reopening the former console is the way back from any host: " + reopen);
+            assertEquals(200, app.call("PUT", leads, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup(), "x-edge-site", "work").status());
+        } finally {
+            Features.set(app.db, Features.LEGACY_ADMIN_OFF, false);
+        }
+    }
+
+    @Test
     void adminAccountsStayWithTheDeveloper() throws Exception {
         Staff other = app.staff("admin");
         String path = "/v1/admin/staff/" + other.id() + "/active";

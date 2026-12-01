@@ -5,23 +5,24 @@ One codebase (`apps-expo/apps/console`) builds two store apps besides the web co
 
 | 빌드 / Build | `APP_VARIANT` | 앱 ID / App id | 플랫폼 / Platforms | 배포 / Distribution | 들어 있는 화면 / Sections |
 |---|---|---|---|---|---|
-| 웹 콘솔 / web console | `web` (기본 / default) | — | web (`/admin/` on `WORK_HOST`) | 서버가 내줘요 / served by the API | 전부 / all |
+| 웹 콘솔 / web console | `web` (기본 / default) | — | web (`/admin/` on `WORK_HOST`) | 서버가 내줘요 / served by the API | 상담원 + 관리자 화면 / staff + admin screens |
+| 개발자 콘솔 / developer console | `developer` | — | web (`/dev/` on `DEV_HOST`; 자체 시험 전까지는 서비스·직원용 주소에도 / also the main and work hosts until the self-test) | 서버가 내줘요 / served by the API | 전부 / all |
 | 상담 앱 / desk app | `staff` | `kr.co.uzipsa.console` | iOS, Android | 공개 스토어, 로그인 필요 / public stores, login wall | 상담원 화면 / staff screens |
 | 관리 앱 / admin app | `admin` | `kr.co.uzipsa.admin` | Android | **Managed Google Play 비공개 앱** (DODA 조직만) / private app for DODA's organisation | 상담원 + 관리자 화면 / staff + admin screens |
 
-개발자 화면(기능 스위치, 심사용 로그인)은 어떤 앱에도 들어가지 않아요. Developer sections ship in no app.
+개발자 화면(기능 스위치, 심사용 로그인)은 개발자 콘솔(`/dev/`)에만 있고 어떤 앱에도 웹 콘솔(`/admin/`)에도 들어가지 않아요. Developer sections ship only in the developer console, in no app and not in `/admin/`.
 
 ## 1. 어떻게 나뉘나 / How the variants are cut
 
 - `app.config.ts` 가 `APP_VARIANT` 로 앱 ID, 플랫폼, 이름, associated domains 를 정해요. `web` 은 지금 웹 콘솔 설정 그대로예요.
 - `metro.config.js` + `variants.js`: 빼는 폴더(`src/sections/admin`, `src/sections/dev`)의 파일은 `src/stubs/<같은 경로>` 로 바뀌어요. 대체 파일이 없으면 빌드가 실패해요. 브라우저 전용 모듈(`src/files.ts`: 파일 선택, CSV 저장)은 폰에서 `src/stubs/web/files.ts` 로 바뀌고 "웹 콘솔에서 써 주세요" 오류를 내요.
-- CI (`java-expo` → `console-native-bundles`): staff·admin 번들을 만들고 `scripts/check-console-bundles.mjs` 가 표식 `__ADMIN_ONLY__`, `__DEV_ONLY__` 과 개발자 전용 경로(`packages/api/src/developer.ts`: 기능 스위치 변경, 팀 앱 심사 로그인, 콘솔 앱 서명 키)를 찾아요. staff 번들에 관리자 표식이나 개발자 것, admin 번들에 개발자 것이 있으면 실패해요. 웹 번들에는 전부 있어야 해요 (빌드에서 살아남는다는 확인). 상담원 경로도 `/v1/admin/` 아래라서 그 접두어 자체는 막을 수 없어요.
+- CI (`java-expo` → `console-native-bundles`): staff·admin 번들을 만들고 `scripts/check-console-bundles.mjs` 가 표식 `__ADMIN_ONLY__`, `__DEV_ONLY__` 과 개발자 전용 경로(`packages/api/src/developer.ts`: 기능 스위치 변경, 팀 앱 심사 로그인, 콘솔 앱 서명 키)를 찾아요. staff 번들에 관리자 표식이나 개발자 것, admin·웹(`/admin/`) 번들에 개발자 것이 있으면 실패해요. 개발자(`/dev/`) 번들에는 전부 있어야 해요 (빌드에서 살아남는다는 확인). 상담원 경로도 `/v1/admin/` 아래라서 그 접두어 자체는 막을 수 없어요.
 - 같은 CI 의 `team-android-apk`, `ios-prebuild` 가 상담 앱(`APP_VARIANT=staff`)도 prebuild 하고 컴파일해요 (패스키 모듈, associated domains).
 - 상담 앱에 관리자가 로그인하면 상담원 화면만 보여요. 권한은 언제나 서버가 다시 확인해요.
 
 - `app.config.ts` picks id, platforms, names and associated domains from `APP_VARIANT`; `web` is the served console unchanged.
 - `metro.config.js` + `variants.js`: files in a left-out folder resolve to `src/stubs/<same path>`; a missing stand-in fails the build. Browser-only modules (`src/files.ts`) resolve to `src/stubs/web/files.ts` on phones and answer "use the web console".
-- CI bundles both apps and fails on a marker that must not be there (see above). An admin signing in to the desk app sees staff screens; the server checks every call anyway.
+- CI bundles every variant and fails on a marker that must not be there (see above): the web (`/admin/`) bundle carries no developer code, the developer (`/dev/`) bundle carries everything. An admin signing in to the desk app sees staff screens; the server checks every call anyway.
 
 ## 2. 패스키 / Passkeys
 
