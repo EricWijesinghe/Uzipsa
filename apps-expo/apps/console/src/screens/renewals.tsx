@@ -17,7 +17,7 @@ import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
-import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, useAdmin, useRun } from '../kit';
+import { Card, DialogScroll, LabeledField, Loaded, Muted, Reveal, Screen, useAdmin, useRun } from '../kit';
 
 export const KEYS_TEST_ID = 'keys_test';
 const KIND_KEYS: Record<string, MessageKey> = {
@@ -29,6 +29,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
   storage: 'rnwKindStorage',
   other: 'rnwKindOther',
 };
+// Until the list loads; then the server's own `kinds` list.
 const KINDS = Object.keys(KIND_KEYS);
 const NAME_MAX = 80;
 
@@ -48,7 +49,8 @@ export function isDay(text: string): boolean {
 /** The request body, or the message key of the first problem (the server checks the same). */
 export function renewalDraft(kind: string, name: string, due: string): RenewalInput | MessageKey {
   const n = name.trim();
-  if (n === '' || n.length > NAME_MAX) return 'rnwNameError';
+  // Code points, as the server counts (an emoji is one character, two UTF-16 units).
+  if (n === '' || [...n].length > NAME_MAX) return 'rnwNameError';
   if (!isDay(due.trim())) return 'rnwDateError';
   return { kind, name: n, due_on: due.trim() };
 }
@@ -77,7 +79,9 @@ export default function RenewalsScreen() {
       <Loaded query={list}>
         {(body) => (
           <Card>
-            {body.items.length === 0 ? <Muted>{t('rnwEmpty')}</Muted> : null}
+            <Reveal show={body.items.length === 0}>
+              <Muted>{t('rnwEmpty')}</Muted>
+            </Reveal>
             {body.items.map((item) => (
               <RenewalRow key={item.id} item={item} onEdit={() => edit(item)} onDelete={() => setRemoving(item)} />
             ))}
@@ -88,6 +92,7 @@ export default function RenewalsScreen() {
         <RenewalForm
           key={form.n}
           item={form.item}
+          kinds={list.data?.kinds ?? KINDS}
           visible={form.open}
           onClose={() => setForm({ ...form, open: false })}
         />
@@ -130,18 +135,31 @@ function RenewalRow({ item, onEdit, onDelete }: { item: Renewal; onEdit: () => v
   );
 }
 
-function RenewalForm({ item, visible, onClose }: { item: Renewal | null; visible: boolean; onClose: () => void }) {
+function RenewalForm({
+  item,
+  kinds,
+  visible,
+  onClose,
+}: {
+  item: Renewal | null;
+  kinds: readonly string[];
+  visible: boolean;
+  onClose: () => void;
+}) {
   const { t } = useT();
   const api = useApi();
   const { run, busy } = useRun();
-  const [kind, setKind] = useState(item && KIND_KEYS[item.kind] ? item.kind : 'domain');
+  // An item keeps its kind on edit, even one this console has no label for yet.
+  const [kind, setKind] = useState(item?.kind ?? kinds[0] ?? 'domain');
   const [name, setName] = useState(item?.name ?? '');
   const [due, setDue] = useState(item?.due_on ?? '');
+  // The last problem stays set so its line fades out with its text.
   const [problem, setProblem] = useState<MessageKey | null>(null);
+  const [showProblem, setShowProblem] = useState(false);
   const save = async () => {
     const draft = renewalDraft(kind, name, due);
+    setShowProblem(typeof draft === 'string');
     if (typeof draft === 'string') return setProblem(draft);
-    setProblem(null);
     const ok = await run(() => (item ? adminRenewalUpdate(api, item.id, draft) : adminRenewalCreate(api, draft)), {
       done: 'rnwSaved',
       failure: () => t('rnwFailed'),
@@ -159,12 +177,12 @@ function RenewalForm({ item, visible, onClose }: { item: Renewal | null; visible
       onConfirm={() => void save()}
     >
       <DialogScroll>
-        <LabeledField label={t('rnwName')} value={name} onChangeText={setName} maxLength={NAME_MAX} />
+        <LabeledField label={t('rnwName')} value={name} onChangeText={setName} />
         <Txt weight="700">{t('rnwKind')}</Txt>
         <FilterChips
           inset={0}
           wrap
-          options={KINDS.map((k) => ({ key: k, label: kindLabel(t, k) }))}
+          options={(kinds.includes(kind) ? kinds : [...kinds, kind]).map((k) => ({ key: k, label: kindLabel(t, k) }))}
           value={kind}
           onChange={setKind}
         />
@@ -176,11 +194,13 @@ function RenewalForm({ item, visible, onClose }: { item: Renewal | null; visible
           placeholder="2027-01-31"
         />
         <Muted>{t('rnwSmsNote')}</Muted>
-        {problem ? (
-          <Txt variant="small" color={light.danger} accessibilityRole="alert">
-            {t(problem)}
-          </Txt>
-        ) : null}
+        <Reveal show={showProblem}>
+          {problem ? (
+            <Txt variant="small" color={light.danger} accessibilityRole="alert">
+              {t(problem)}
+            </Txt>
+          ) : null}
+        </Reveal>
       </DialogScroll>
     </GlassDialog>
   );

@@ -63,6 +63,13 @@ describe('desk helpers', () => {
     });
     expect(renewalDraft('domain', ' ', '2027-01-31')).toBe('rnwNameError');
     expect(renewalDraft('domain', 'x'.repeat(81), '2027-01-31')).toBe('rnwNameError');
+    // the server counts code points: 80 emoji fit, 81 do not
+    expect(renewalDraft('domain', '😀'.repeat(80), '2027-01-31')).toEqual({
+      kind: 'domain',
+      name: '😀'.repeat(80),
+      due_on: '2027-01-31',
+    });
+    expect(renewalDraft('domain', '😀'.repeat(81), '2027-01-31')).toBe('rnwNameError');
     expect(renewalDraft('domain', 'a', '31/01/2027')).toBe('rnwDateError');
     expect(daysText(t, -1)).toBe(t('rnwOverdue'));
     expect(daysText(t, 0)).toBe(t('rnwToday'));
@@ -92,6 +99,7 @@ describe('정기 청소 구독', () => {
     expect(sent(calls, 'GET /v1/admin/subscriptions')[0]?.query).toBe('');
     // a cancelled one has no buttons: two of each for three rows
     expect(screen.getAllByRole('button', { name: t('cgSubEdit') })).toHaveLength(2);
+    expect(screen.queryByText(t('subListCapped'))).toBeNull();
 
     // the paused filter chip reads the same as the pause button: the row's button comes last
     await fireEvent.press(screen.getAllByRole('button', { name: t('subPause') }).at(-1)!);
@@ -115,7 +123,34 @@ describe('정기 청소 구독', () => {
   });
 });
 
+describe('정기 청소 구독 상한', () => {
+  it('says when the list stops at the server limit', async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ ...CANCELLED, id: `c${i}` }));
+    await mount(<SubscriptionsScreen />, { 'GET /v1/admin/subscriptions': full });
+    expect(await screen.findByText(t('subListCapped'))).toBeTruthy();
+  });
+});
+
 describe('갱신 일정', () => {
+  it('keeps a kind only the server knows when the item is edited', async () => {
+    const { calls } = await mount(<RenewalsScreen />, {
+      'GET /v1/admin/renewals': {
+        today: '2026-12-01',
+        kinds: ['domain', 'cdn'],
+        items: [{ id: 'r9', kind: 'cdn', name: 'edge', due_on: '2027-03-01', days_left: 90 }],
+      },
+      'PUT /v1/admin/renewals/r9': { id: 'r9' },
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('rnwEdit') }));
+    await fireEvent.press((await screen.findAllByRole('button', { name: t('rnwSave') })).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/renewals/r9')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/renewals/r9')[0]?.body).toEqual({
+      kind: 'cdn',
+      name: 'edge',
+      due_on: '2027-03-01',
+    });
+  });
+
   it('lists dates, keeps the keys row read-only, adds, edits and deletes', async () => {
     const { calls } = await mount(<RenewalsScreen />, {
       'GET /v1/admin/renewals': RENEWALS,

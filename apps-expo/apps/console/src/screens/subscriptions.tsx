@@ -19,7 +19,7 @@ import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, TextButton, Txt, light, space } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
-import { Card, DialogScroll, Loaded, Muted, Screen, useAdmin, useRun } from '../kit';
+import { Card, DialogScroll, Loaded, Muted, Reveal, Screen, useAdmin, useRun } from '../kit';
 
 const STATUS_KEYS: Record<SubStatus, MessageKey> = {
   active: 'subStatusActive',
@@ -38,6 +38,8 @@ const WEEKDAY_KEYS: readonly MessageKey[] = [
 ];
 /** The start hours the server takes for standard visits (`STANDARD_SLOTS`). */
 export const SUB_HOURS = [8, 9, 13, 14] as const;
+/** The server returns at most this many rows (`ADMIN_LIST_LIMIT`), newest first. */
+const SUB_LIST_CAP = 200;
 
 export const cadenceLabel = (t: T, weeks: number) => t(CADENCE_KEYS[weeks] ?? 'subEvery4Weeks');
 
@@ -79,10 +81,15 @@ export default function SubscriptionsScreen() {
       <Loaded query={rows}>
         {(list) => (
           <Card>
-            {list.length === 0 ? <Muted>{t('subListEmpty')}</Muted> : null}
+            <Reveal show={list.length === 0}>
+              <Muted>{t('subListEmpty')}</Muted>
+            </Reveal>
             {list.map((sub) => (
               <SubRow key={sub.id} sub={sub} lines={subLines(t, service, sub, lang)} onEdit={() => edit(sub)} />
             ))}
+            <Reveal show={list.length >= SUB_LIST_CAP}>
+              <Muted>{t('subListCapped')}</Muted>
+            </Reveal>
           </Card>
         )}
       </Loaded>
@@ -102,7 +109,7 @@ function SubRow({ sub, lines, onEdit }: { sub: AdminSubscription; lines: string[
         <Txt weight="700">{lines[0]}</Txt>
         <Muted>{lines[1] ?? ''}</Muted>
       </View>
-      {sub.status === 'cancelled' ? null : (
+      <Reveal show={sub.status !== 'cancelled'}>
         <View style={s.buttons}>
           <TextButton label={t('cgSubEdit')} onPress={onEdit} />
           <TextButton
@@ -111,7 +118,7 @@ function SubRow({ sub, lines, onEdit }: { sub: AdminSubscription; lines: string[
             onPress={() => void run(() => adminSubscriptionToggle(api, sub.id, action))}
           />
         </View>
-      )}
+      </Reveal>
     </View>
   );
 }

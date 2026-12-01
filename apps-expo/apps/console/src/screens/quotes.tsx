@@ -9,7 +9,7 @@ import { seoulDate } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, Field, FilterChips, Txt, light, space } from '@uzipsa/ui';
 
-import { Loaded, MoreButton, useAdminPages, useDetailOpen, useWide } from '../kit';
+import { Loaded, MoreButton, Reveal, useAdminPages, useDetailOpen, useWide } from '../kit';
 import { BookingDetail } from './booking-detail';
 import { BookingRow, byDay, dayHeader } from './schedule';
 
@@ -71,7 +71,9 @@ function QuoteList({ selected, onSelect }: { selected: string | null; onSelect: 
       <Loaded query={pages}>
         {() => (
           <>
-            {pages.rows.length === 0 ? <EmptyState message={t('cNoResults')} /> : null}
+            <Reveal show={pages.rows.length === 0}>
+              <EmptyState message={t('cNoResults')} />
+            </Reveal>
             {byDay(pages.rows).map((day) => (
               <View key={day.date}>
                 <Txt variant="label" color={light.inkSoft} style={s.dayHead} accessibilityRole="header">
