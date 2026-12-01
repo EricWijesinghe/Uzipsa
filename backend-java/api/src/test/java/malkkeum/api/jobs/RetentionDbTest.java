@@ -151,6 +151,37 @@ class RetentionDbTest {
     }
 
     @Test
+    void fieldPhotosAndInspectionSignaturesSurviveTheOrphanPurge() throws Exception {
+        UUID c = user("01050000703");
+        UUID booking = booking(c, 3);
+        String photo = "%032x.jpg".formatted(201), sign = "%032x.png".formatted(202), orphan = "%032x.jpg".formatted(203);
+        for (String n : List.of(photo, sign, orphan)) upload(c, n, daysAgo(60));
+        Sql.on(db, "INSERT INTO job_photos (booking_id, side, file, taken_by) VALUES ($1, 'before', $2, $3)", booking, "/files/" + photo, c).update();
+        Sql.on(db, "INSERT INTO inspection_signs (booking_id, file, notice, signed_by) VALUES ($1, $2, '검수 확인', $3)", booking, "/files/" + sign, c).update();
+        assertEquals(1, purge().uploads(), "only the unreferenced upload");
+        assertEquals(List.of(photo, sign), db.sql("SELECT file FROM uploads ORDER BY file").query(String.class).list());
+        assertTrue(Files.exists(dir.resolve(photo)) && Files.exists(dir.resolve(sign)));
+    }
+
+    @Test
+    void aDeletedCustomersFieldRecordsLoseTheirFreeText() throws Exception {
+        UUID c = user("01081000014");
+        UUID done = booking(c, 3);
+        Sql.on(db, "UPDATE bookings SET extra_amount = 30000, extra_note = '홍길동님 베란다' WHERE id = $1", done).update();
+        Sql.on(db, "INSERT INTO booking_events (booking_id, kind, from_value, to_value, actor_role, data) VALUES ($1, 'money', '0', '30000', 'pro', '{\"extra\": 30000, \"note\": \"홍길동님 베란다\"}'::jsonb)",
+                done).update();
+        Sql.on(db, "INSERT INTO inspection_signs (booking_id, file, notice, signer_name, signed_by) VALUES ($1, $2, '검수 확인', '홍길동', $3)",
+                done, "/files/" + "%032x.png".formatted(204), c).update();
+        db.sql("UPDATE users SET deleted_at = now()").update();
+        purge();
+        assertNull(text("SELECT extra_note FROM bookings WHERE id = $1", done));
+        assertNull(text("SELECT signer_name FROM inspection_signs WHERE booking_id = $1", done));
+        assertEquals("{\"extra\": 30000}|0|30000", text("SELECT data::text || '|' || from_value || '|' || to_value FROM booking_events WHERE booking_id = $1 AND kind = 'money'", done),
+                "the amounts stay, the reason goes");
+        assertEquals(0, purge().closedBookings(), "a second purge changes nothing");
+    }
+
+    @Test
     void entryCodesAreErasedADayAfterCompletion() throws Exception {
         UUID c = user("01054000002");
         UUID id = booking(c, 3);

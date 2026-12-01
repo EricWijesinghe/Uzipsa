@@ -22,7 +22,7 @@ function icon(name: Glyph) {
 
 const TabBack = () => <GlassTabBar style={StyleSheet.absoluteFill} />;
 
-/** 작업 (team leaders only, from /v1/me/capabilities) · 근무 (worker pool, M3.3) · 내 정보. The server still checks every call. */
+/** 작업 and 정산 (team leaders only, from /v1/me/capabilities) · 근무 (worker pool, M3.3) · 내 정보. The server still checks every call. */
 export default function TabsLayout() {
   const api = useApi();
   const { t } = useT();
@@ -45,6 +45,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="jobs"
         options={{ title: t('tmTabJobs'), tabBarIcon: icon('event-note'), href: leader ? undefined : null }}
+      />
+      <Tabs.Screen
+        name="settle"
+        options={{ title: t('tmTabSettle'), tabBarIcon: icon('payments'), href: leader ? undefined : null }}
       />
       <Tabs.Screen name="crew" options={{ title: t('crTab'), tabBarIcon: icon('groups') }} />
       <Tabs.Screen name="me" options={{ title: t('tmTabMe'), tabBarIcon: icon('person-outline') }} />

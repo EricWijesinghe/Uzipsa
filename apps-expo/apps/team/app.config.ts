@@ -83,6 +83,15 @@ export function buildConfig(env: Env): ExpoConfig {
       '../customer/plugins/ios-splash',
       // The offline job store is encrypted (plan §6): SQLCipher, keyed from the Keychain / Keystore.
       ['expo-sqlite', { useSQLCipher: true }],
+      // Job photos (M3.4): the camera and the photo library, no microphone.
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: '작업 전후 사진을 찍어 사무실에 보내려면 카메라가 필요해요.',
+          photosPermission: '찍어 둔 작업 사진을 골라 보내려면 사진 접근이 필요해요.',
+          microphonePermission: false,
+        },
+      ],
       ['expo-build-properties', { android: { usesCleartextTraffic: allowsCleartext(env) } }],
     ],
     experiments: { typedRoutes: false },

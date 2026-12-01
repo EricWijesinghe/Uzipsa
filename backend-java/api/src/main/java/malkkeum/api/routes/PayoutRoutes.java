@@ -73,9 +73,13 @@ public class PayoutRoutes {
     /**
      * Settlements a payout may carry: pending and collected by Toss or the office. Cash a team leader kept
      * (leader_collected, state offset) is what the leader owes, never a payout; the schema also keeps such rows out of
-     * pending, and this repeats it wherever money is summed or marked paid.
+     * pending, and this repeats it wherever money is summed or marked paid. With feature.team_app on, a crew leader's job
+     * is paid only once an admin confirmed the leader's settle of that day: until then the leader may have kept the cash.
+     * Off, crews are paid as before (no one settles or confirms there).
      */
-    static final String PAYABLE = "state = 'pending' AND settle_kind IN ('toss', 'office_collected')";
+    static final String PAYABLE = "state = 'pending' AND settle_kind IN ('toss', 'office_collected')"
+            + " AND (settle_approved_at IS NOT NULL OR pro_id NOT IN (SELECT id FROM pros WHERE kind = 'crew')"
+            + " OR NOT EXISTS (SELECT 1 FROM settings WHERE key = 'feature.team_app' AND value = 'true'::jsonb))";
     /**
      * A payee account change is paid to only this long after an admin approved it (M2.4 maker-checker).
      * shortcut: plan §7.9's second approver for a payee's first payout or an account changed under 7 days ago is not
@@ -92,7 +96,7 @@ public class PayoutRoutes {
 
             WITH due AS (
               SELECT st.id AS settlement_id, st.pro_id, st.net FROM settlements st
-              WHERE st.state = 'pending' AND st.settle_kind IN ('toss', 'office_collected') AND st.payout_date <= $1 AND st.payout_id IS NULL
+              WHERE %s AND st.payout_date <= $1 AND st.payout_id IS NULL
                 AND st.pro_id IN (SELECT pro_id FROM payout_accounts WHERE verified_at IS NOT NULL
                                     AND (approved_at IS NULL OR approved_at <= now() - make_interval(hours => %d)))
             ),
@@ -112,7 +116,7 @@ public class PayoutRoutes {
               WHERE st.id = d.settlement_id AND st.payout_id IS NULL
               RETURNING st.id
             )
-            SELECT id FROM ins""".formatted(ACCOUNT_COOLDOWN_HOURS);
+            SELECT id FROM ins""".formatted(PAYABLE, ACCOUNT_COOLDOWN_HOURS);
 
     /** Payout rows for the console. Account numbers are never included here (see revealAccount). */
     static final String LIST_SQL = """
