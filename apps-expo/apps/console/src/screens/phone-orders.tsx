@@ -63,8 +63,8 @@ export const emptyForm = (date: string): PhoneOrderForm => ({
 /** The request body, or the message key of the first field to fix. The server checks everything again. */
 export function phoneOrderBody(f: PhoneOrderForm): { body: PhoneOrderInput } | { error: MessageKey } {
   const digits = phoneDigits(f.phone);
-  // A +82 number is the same mobile number the customer signs in with.
-  const phone = digits.startsWith('82') ? `0${digits.slice(2)}` : digits;
+  // A +82 number is the same mobile number the customer signs in with; "+82 010 ..." keeps its own leading zero.
+  const phone = digits.startsWith('82') ? `0${digits.slice(2).replace(/^0/, '')}` : digits;
   if (!isMobile(phone)) return { error: 'phnErrPhone' };
   if (f.service === '') return { error: 'phnErrService' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date.trim())) return { error: 'phnErrDate' };
