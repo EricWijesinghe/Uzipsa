@@ -27,6 +27,7 @@ import malkkeum.api.realtime.Hub;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.RateLimit;
 import malkkeum.api.settingsregistry.SettingsRegistry;
@@ -288,7 +289,14 @@ public class ChatRoutes {
 
     /** Members may only touch their own threads; staff may touch any. */
     public static void authorizeThread(JdbcClient db, Auth.Caller a, UUID thread) {
-        if (a.role().isStaff()) return;
+        if (a.role().isStaff()) {
+            // Crew threads follow feature.team_app on the office side too (404, as /v1/admin/crew-threads).
+            if (!Features.on(db, Features.TEAM_APP)
+                    && Sql.on(db, "SELECT EXISTS (SELECT 1 FROM chat_threads WHERE id = $1 AND audience = 'crew')", thread).query(Boolean.class).single()) {
+                throw ApiError.notFound();
+            }
+            return;
+        }
         String[] f = memberFilter(a);
         // Audience too: a team leader's crew thread goes through /v1/team/chat, never the partner chat routes.
         boolean ok = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM chat_threads WHERE id = $1 AND " + f[1] + " = $2 AND audience = $3)", thread, a.id(), f[0])

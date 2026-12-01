@@ -68,9 +68,22 @@ class TeamCommsStatsAppTest {
         return Sql.on(app.db, "SELECT id FROM pros WHERE kind = 'pool'").query(UUID.class).optional().orElseGet(() -> pro("pool"));
     }
 
-    private static UUID worker() {
-        return Sql.on(app.db, "INSERT INTO team_members (pro_id, name, phone, role, invite_status) VALUES ($1, '이민수', $2, 'member', 'active') RETURNING id",
-                pool(), phone()).query(UUID.class).single();
+    private static UUID worker() { return worker("active"); }
+
+    private static UUID worker(String inviteStatus) {
+        return Sql.on(app.db, "INSERT INTO team_members (pro_id, name, phone, role, invite_status) VALUES ($1, '이민수', $2, 'member', $3) RETURNING id",
+                pool(), phone(), inviteStatus).query(UUID.class).single();
+    }
+
+    /** The row version of a crew thread: unchanged means nothing wrote it. */
+    private static String version(String thread) {
+        return Sql.on(app.db, "SELECT xmin::text FROM chat_threads WHERE id = $1", UUID.fromString(thread)).query(String.class).single();
+    }
+
+    /** How many notice pushes were queued for one person and one notice. */
+    private static long pushes(UUID owner, long notice) {
+        return Sql.on(app.db, "SELECT count(*) FROM notification_outbox WHERE owner_id = $1 AND kind = 'crew.notice' AND (data->>'notice_id')::bigint = $2",
+                owner, notice).query(Long.class).single();
     }
 
     /** A job at 09:00 KST on {@code visit}; {@code lateMin} minutes after the start the crew checked in (null: never). */
@@ -181,9 +194,16 @@ class TeamCommsStatsAppTest {
         assertEquals(1L, ((Number) app.call("GET", "/v1/team/chat", t, null).at("unread_member")).longValue());
         assertEquals(200, app.call("POST", "/v1/team/chat/read", t, "{}").status());
         assertEquals(0L, ((Number) app.call("GET", "/v1/team/chat", t, null).at("unread_member")).longValue());
+        // The app polls: reading the thread and marking an already-read thread write nothing (and tell no console).
+        String v = version(id);
+        assertEquals(200, app.call("POST", "/v1/team/chat/read", t, "{}").status());
+        assertEquals(200, app.call("GET", "/v1/team/chat", t, null).status());
+        assertEquals(v, version(id));
 
         // The crew thread is not reachable through the partner/customer chat routes.
         assertEquals(404, app.call("GET", "/v1/chat/threads/" + id + "/messages", t, null).status());
+        assertEquals(404, app.call("POST", "/v1/chat/threads/" + id + "/messages", t, "{\"kind\":\"text\",\"text\":\"우회\"}").status());
+        assertEquals(404, app.call("POST", "/v1/chat/threads/" + id + "/read", t, "{}").status());
         assertEquals(400, app.call("POST", "/v1/team/chat/messages", t, "{\"kind\":\"text\",\"text\":\"   \"}").status());
     }
 
@@ -212,6 +232,10 @@ class TeamCommsStatsAppTest {
         assertEquals(403, app.call("GET", "/v1/admin/crew-threads", t, null).status());
         Features.set(app.db, Features.TEAM_APP, false);
         assertEquals(404, app.call("GET", "/v1/team/chat", t, null).status());
+        // The office side of a crew thread follows the switch too.
+        assertEquals(404, app.call("GET", "/v1/admin/threads/" + id + "/messages", staff, null).status());
+        assertEquals(404, app.call("POST", "/v1/admin/threads/" + id + "/messages", staff, "{\"kind\":\"text\",\"text\":\"네\"}").status());
+        assertEquals(404, app.call("POST", "/v1/admin/threads/" + id + "/read", staff, "{}").status());
     }
 
     private static boolean lists(Res r, String title) {
@@ -266,6 +290,41 @@ class TeamCommsStatsAppTest {
 
         Res office = app.call("GET", "/v1/admin/team-stats" + range(), app.staffToken("consultant"), null);
         assertTrue(((List<?>) office.at("leaders")).stream().noneMatch(o -> demo.toString().equals(((Map<?, ?>) o).get("id"))));
+    }
+
+    @Test
+    void noticePushesGoToLiveCrewOnlyAndAgainWhenAHiddenNoticeComesBack() throws Exception {
+        UUID live = pro("crew");
+        UUID demo = pro("crew");
+        Sql.on(app.db, "UPDATE pros SET demo = true WHERE id = $1", demo).update();
+        UUID gone = pro("crew");
+        Sql.on(app.db, "UPDATE pros SET deleted_at = now() WHERE id = $1", gone).update();
+        UUID active = worker();
+        UUID pending = worker("pending_approval");
+        UUID removed = worker("removed");
+        String admin = app.staffToken("admin");
+        String title = "전체 공지 " + UUID.randomUUID();
+
+        Res made = app.call("POST", "/v1/admin/crew-notices", admin, notice("all", title, false));
+        assertEquals(200, made.status(), made.toString());
+        long id = ((Number) made.at("id")).longValue();
+        assertEquals(1, pushes(live, id));
+        assertEquals(0, pushes(demo, id), "the store-review demo crew gets no company notice");
+        assertEquals(0, pushes(gone, id));
+        assertEquals(1, pushes(active, id));
+        assertEquals(1, pushes(pending, id), "a worker the guard admits (invite pending) reads notices, so gets the push");
+        assertEquals(0, pushes(removed, id));
+        // A pending worker can read it, as the push says.
+        assertTrue(lists(app.call("GET", "/v1/team/notices", token(pending, Auth.Role.MEMBER), null), title));
+
+        String put = "{\"audience\":\"all\",\"title\":\"" + title + "\",\"body\":\"본문\",\"pinned\":false,\"active\":%s}";
+        assertEquals(200, app.call("PUT", "/v1/admin/crew-notices/" + id, admin, put.formatted("true")).status());
+        assertEquals(1, pushes(live, id), "editing a live notice pushes nothing");
+        assertEquals(200, app.call("PUT", "/v1/admin/crew-notices/" + id, admin, put.formatted("false")).status());
+        assertEquals(1, pushes(live, id), "hiding pushes nothing");
+        assertEquals(200, app.call("PUT", "/v1/admin/crew-notices/" + id, admin, put.formatted("true")).status());
+        assertEquals(2, pushes(live, id), "a hidden notice turned back on is announced");
+        assertEquals(0, pushes(demo, id));
     }
 
     private static Map<String, Object> notice(String audience, String title, boolean pinned) {
