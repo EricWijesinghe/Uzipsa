@@ -127,6 +127,63 @@ describe('sign-in', () => {
     expect(await screen.findByText('배정된 작업이 없어요')).toBeTruthy();
   });
 
+  it('stops waiting and says so when the request was turned down or expired', async () => {
+    let claims = 0;
+    await setup(
+      (c) => {
+        switch (route(c)) {
+          case 'POST /v1/auth/otp':
+            return { body: { dev_code: '123456' } };
+          case 'POST /v1/team/auth/verify':
+            return { status: 202, body: { status: 'pending', claim_token: 'ct', request_id: 'req1' } };
+          case 'POST /v1/team/auth/claim':
+            claims += 1;
+            return { status: 404, body: { error: { code: 'not_found' } } };
+          default:
+            return undefined;
+        }
+      },
+      '/sign-in',
+      null,
+    );
+    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호'), '01012345678');
+    await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '승인됐는지 확인' }));
+    expect(
+      await screen.findByText('승인 요청이 거절됐거나 하루가 지났어요. 처음부터 다시 로그인해 주세요.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: '인증번호 받기' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '승인됐는지 확인' })).toBeNull();
+    expect(claims).toBe(1);
+  });
+
+  it('keeps the device key the server binds the phone with', async () => {
+    await setup(
+      (c) => {
+        switch (route(c)) {
+          case 'POST /v1/auth/otp':
+            return { body: { dev_code: '123456' } };
+          case 'POST /v1/team/auth/verify':
+            return { body: { ...tokens('pro'), device_key: 'dk1' } };
+          case 'GET /v1/me/capabilities':
+            return { body: { actor: 'team_leader', capabilities: {} } };
+          case 'GET /v1/team/jobs':
+            return { body: [] };
+          default:
+            return undefined;
+        }
+      },
+      '/sign-in',
+      null,
+    );
+    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호'), '01012345678');
+    await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
+    expect(await screen.findByText('배정된 작업이 없어요')).toBeTruthy();
+    expect(store.data.get('team.device_key')).toBe('dk1');
+  });
+
   it('shows why a phone cannot sign in', async () => {
     await setup(
       (c) => {
@@ -232,6 +289,7 @@ describe('worker and devices', () => {
       '/',
       'member',
     );
+    await store.set('team.device_key', 'dk-old');
     expect(await screen.findByText('박작업')).toBeTruthy();
     expect(screen.queryByText('작업')).toBeNull();
     expect(screen.getByText('android 34')).toBeTruthy();
@@ -243,6 +301,9 @@ describe('worker and devices', () => {
     const buttons = await screen.findAllByRole('button', { name: '새 휴대폰으로 옮기기' });
     await fireEvent.press(buttons[buttons.length - 1]!);
     await waitFor(() => expect(moved).toBe(true));
+    expect(calls.find((c) => c.path === '/v1/team/devices/d2/approve')?.headers.get('x-team-device-key')).toBe(
+      'dk-old',
+    );
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
     expect(calls.some((c) => c.path === '/v1/auth/logout')).toBe(true);
     expect(await screen.findByText('팀장·팀원 로그인')).toBeTruthy();

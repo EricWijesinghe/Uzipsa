@@ -12,12 +12,12 @@ import {
   type TeamDevice,
 } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { light, SecondaryButton, space, StatusPill, useToast } from '@uzipsa/ui';
+import { light, space, StatusPill, useToast } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
-import { BigButton, Card, FadeIn, T, TeamScreen } from '../../src/kit';
-import { useGlassPref } from '../../src/store';
+import { BigButton, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
+import { appStore, useGlassPref } from '../../src/store';
 
 /** Who is signed in, the bound phone and any phone waiting to take over, the glass switch and sign-out. */
 export default function Me() {
@@ -36,7 +36,7 @@ export default function Me() {
     queryClient.clear();
   };
   const move = useMutation({
-    mutationFn: (d: TeamDevice) => approveTeamDevice(api, d.id),
+    mutationFn: (d: TeamDevice) => approveTeamDevice(api, d.id, appStore()),
     // The sign-in moved to the new phone and the server ended this one's session: sign out here too.
     onSuccess: async () => {
       setAsking(null);
@@ -53,12 +53,18 @@ export default function Me() {
           <T variant="title">{record.data?.name || role}</T>
           <T color={light.inkSoft}>{role}</T>
           {record.data ? (
-            <StatusPill
-              tone={record.data.approved ? 'paid' : 'consult'}
-              label={record.data.approved ? t('tmApproved') : t('tmNotApproved')}
-            />
+            <FadeIn>
+              <StatusPill
+                tone={record.data.approved ? 'paid' : 'consult'}
+                label={record.data.approved ? t('tmApproved') : t('tmNotApproved')}
+              />
+            </FadeIn>
           ) : null}
-          {worker ? <T color={light.inkMuted}>{t('tmWorkerJobsSoon')}</T> : null}
+          {worker ? (
+            <FadeIn>
+              <T color={light.inkMuted}>{t('tmWorkerJobsSoon')}</T>
+            </FadeIn>
+          ) : null}
         </Card>
         <Card>
           <T variant="label" color={light.inkMuted}>
@@ -66,18 +72,22 @@ export default function Me() {
           </T>
           {(devices.data ?? []).map((d) =>
             d.status === 'active' ? (
-              <View key={d.id} style={s.row}>
+              <FadeIn key={d.id} style={s.row}>
                 <T>{d.label || '-'}</T>
                 <StatusPill tone="paid" label={t('tmDeviceInUse')} />
-              </View>
+              </FadeIn>
             ) : (
-              <View key={d.id} style={s.stack}>
+              <FadeIn key={d.id} style={s.stack}>
                 <T weight="700">{`${t('tmDeviceWaiting')} · ${d.label || '-'}`}</T>
                 <BigButton label={t('tmDeviceMove')} onPress={() => setAsking(d)} />
-              </View>
+              </FadeIn>
             ),
           )}
-          {devices.isError ? <T color={light.danger}>{error(devices.error)}</T> : null}
+          {devices.isError ? (
+            <FadeIn>
+              <T color={light.danger}>{error(devices.error)}</T>
+            </FadeIn>
+          ) : null}
         </Card>
         <Card>
           <View style={s.row}>
@@ -90,7 +100,7 @@ export default function Me() {
             <Switch value={glass} onValueChange={setGlass} accessibilityLabel={t('tmGlass')} />
           </View>
         </Card>
-        <SecondaryButton label={t('tmSignOut')} onPress={() => void signOut()} />
+        <SoftButton label={t('tmSignOut')} onPress={() => void signOut()} />
       </FadeIn>
       <GlassDialog
         visible={asking !== null}

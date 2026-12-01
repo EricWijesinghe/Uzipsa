@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { ApiProvider } from '@uzipsa/api';
 import { initI18n, pickLang } from '@uzipsa/i18n';
@@ -30,7 +31,9 @@ export default function RootLayout() {
       subject = next;
     });
   }, []);
-  if (!ready) return null;
+  // While the stored session is read (a few ms): paper of the screens' colour, not an empty frame.
+  // shortcut: no launch-screen hold, this binary has no expo-splash-screen; hold it once R2 adds the module.
+  if (!ready) return <View style={{ flex: 1, backgroundColor: light.canvas }} />;
   return (
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>

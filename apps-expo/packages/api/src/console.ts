@@ -335,6 +335,25 @@ export const changePayoutAccount = (
 export const approvePayoutAccount = (api: Api, proId: string, changedAt: string) =>
   call<Json>(api, 'POST', `/v1/admin/payout-accounts/${id(proId)}/approve`, { body: { changed_at: changedAt } });
 
+// ---- 팀 앱 기기 (M3.1, feature.team_app): one bound phone per team leader or worker ----
+/**
+ * `pending` (default): fresh requests from a new phone; `all`: also the bound phones. Rows: `{id, actor_kind, actor_id,
+ * name, phone, label, status, approved_via, created_at, approved_at}`.
+ */
+export const adminTeamDevices = (api: Api, state: 'pending' | 'all' = 'pending') =>
+  call<Json[]>(api, 'GET', '/v1/admin/team/devices', { query: { state } });
+/** Admin + step-up: the waiting phone takes over; the old phone's session ends. */
+export const approveTeamDeviceOffice = (api: Api, deviceId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/team/devices/${id(deviceId)}/approve`, { body: {} });
+/** Admin + step-up: ends a bound phone (lost, stolen) or turns a request down; that phone signs in again from scratch. */
+export const revokeTeamDevice = (api: Api, deviceId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/team/devices/${id(deviceId)}/revoke`, { body: {} });
+/** Developer + step-up: the team app's fixed-code login for store reviewers (`{phone, code, days?}`); 409 phone_in_use. */
+export const putTeamReview = (api: Api, body: { phone: string; code: string; days?: number }) =>
+  call<Json>(api, 'PUT', '/v1/admin/setup/team-review', { body });
+/** Developer + step-up: the fixed code stops working and the demo crew's sessions end. */
+export const deleteTeamReview = (api: Api) => call<Json>(api, 'DELETE', '/v1/admin/setup/team-review');
+
 // ---- 기재사항 링크 (M2.2, feature.intake_link) ----
 /** The link state and the customer's submission for one booking; `enabled` false: the switch is off, show nothing. */
 export interface IntakeState {

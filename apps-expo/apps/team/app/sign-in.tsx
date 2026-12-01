@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+// shortcut: React Native's KeyboardAvoidingView until keyboard-controller ships in the R2 native release (spec §10).
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { requestOtp, teamClaim, teamDeviceId, teamVerify, useApi } from '@uzipsa/api';
+import { ApiError, requestOtp, teamClaim, teamDeviceId, teamVerify, useApi } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { Field, light, space, TextButton, useToast } from '@uzipsa/ui';
+import { Field, light, space, useToast } from '@uzipsa/ui';
 
 import { deviceLabel } from '../src/api';
-import { BigButton, FadeIn, fieldType, T } from '../src/kit';
+import { BigButton, FadeIn, fieldType, SoftButton, T } from '../src/kit';
 import { appStore } from '../src/store';
 
 /** While another phone holds the sign-in, ask again this often. */
@@ -53,12 +54,11 @@ export default function SignIn() {
   const verify = () =>
     run(async () => {
       const device = await teamDeviceId(appStore());
-      const r = await teamVerify(api, {
-        phone: phone.trim(),
-        code: code.trim(),
-        deviceId: device,
-        deviceLabel: deviceLabel(),
-      });
+      const r = await teamVerify(
+        api,
+        { phone: phone.trim(), code: code.trim(), deviceId: device, deviceLabel: deviceLabel() },
+        appStore(),
+      );
       if (r.status === 'signed_in') router.replace('/');
       else setStep({ at: 'pending', claimToken: r.claimToken });
     });
@@ -67,10 +67,14 @@ export default function SignIn() {
   const check = async (quiet: boolean) => {
     if (!claimToken) return;
     try {
-      if (await teamClaim(api, claimToken)) router.replace('/');
+      if (await teamClaim(api, claimToken, appStore())) router.replace('/');
       else if (!quiet) showToast(t('tmPendingStill'));
     } catch (e) {
-      if (!quiet) setProblem(error(e));
+      // Turned down, or older than a day: stop asking (leaving the step ends the timer) and say so.
+      if (e instanceof ApiError && e.status === 404) {
+        setStep({ at: 'phone' });
+        setProblem(t('tmPendingGone'));
+      } else if (!quiet) setProblem(error(e));
     }
   };
 
@@ -92,7 +96,7 @@ export default function SignIn() {
               <T variant="title">{t('tmPendingTitle')}</T>
               <T color={light.inkSoft}>{t('tmPendingBody')}</T>
               <BigButton label={t('tmPendingCheck')} onPress={() => void check(false)} />
-              <TextButton label={t('tmStartOver')} onPress={() => setStep({ at: 'phone' })} />
+              <SoftButton plain label={t('tmStartOver')} onPress={() => setStep({ at: 'phone' })} />
             </>
           ) : (
             <>
@@ -126,15 +130,17 @@ export default function SignIn() {
               ) : (
                 <View style={s.stack}>
                   <BigButton label={t('tmSignIn')} onPress={verify} busy={busy} disabled={code.trim().length !== 6} />
-                  <TextButton label={t('tmResend')} onPress={send} disabled={busy} />
+                  <SoftButton plain label={t('tmResend')} onPress={send} disabled={busy} />
                 </View>
               )}
             </>
           )}
           {problem ? (
-            <T color={light.danger} accessibilityLiveRegion="polite">
-              {problem}
-            </T>
+            <FadeIn key={problem}>
+              <T color={light.danger} accessibilityLiveRegion="polite">
+                {problem}
+              </T>
+            </FadeIn>
           ) : null}
         </FadeIn>
       </KeyboardAvoidingView>

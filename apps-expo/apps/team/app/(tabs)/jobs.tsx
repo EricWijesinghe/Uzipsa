@@ -1,16 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { teamJobs, useApi, type TeamJob } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { EmptyState, ErrorRetry, FilterChips, light, space, StatusPill } from '@uzipsa/ui';
+import { EmptyState, ErrorRetry, light, space, StatusPill } from '@uzipsa/ui';
 import { stagger } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { addressLine, spanRange, statusKey, statusTone, type Span } from '../../src/jobs';
-import { Busy, Card, FadeIn, T, TeamScreen } from '../../src/kit';
+import { Busy, Card, Chips, FadeIn, T, TeamScreen } from '../../src/kit';
 
 /** One job: time, service and status; the customer and address only while the server opens them. */
 export function JobRow({ job, onPress }: { job: TeamJob; onPress: () => void }) {
@@ -46,7 +46,13 @@ export default function Jobs() {
   const { t, error } = useT();
   const [span, setSpan] = useState<Span>('today');
   const [from, to] = spanRange(span);
-  const q = useQuery({ queryKey: teamKeys.jobs(from, to), queryFn: () => teamJobs(api, from, to) });
+  // A new span keeps the jobs on screen until its own answer arrives (no flash to the placeholder); rows keep their
+  // keys, so a job in both spans stays put and only new rows fade in.
+  const q = useQuery({
+    queryKey: teamKeys.jobs(from, to),
+    queryFn: () => teamJobs(api, from, to),
+    placeholderData: keepPreviousData,
+  });
   const spans = [
     { key: 'today' as const, label: t('tmToday') },
     { key: 'tomorrow' as const, label: t('tmTomorrow') },
@@ -54,13 +60,17 @@ export default function Jobs() {
   ];
   return (
     <TeamScreen title={t('tmTabJobs')} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
-      <FilterChips options={spans} value={span} onChange={setSpan} inset={0} />
+      <Chips options={spans} value={span} onChange={setSpan} />
       {q.isPending ? (
         <Busy />
       ) : q.isError ? (
-        <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
+        <FadeIn>
+          <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
+        </FadeIn>
       ) : q.data.length === 0 ? (
-        <EmptyState message={t('tmNoJobs')} />
+        <FadeIn key={span}>
+          <EmptyState message={t('tmNoJobs')} />
+        </FadeIn>
       ) : (
         q.data.map((job, i) => (
           <FadeIn key={job.id} delay={Math.min(i, stagger.max) * stagger.step}>
