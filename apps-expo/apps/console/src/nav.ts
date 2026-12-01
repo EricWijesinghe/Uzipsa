@@ -10,6 +10,8 @@ export interface ConsoleSection {
   adminOnly?: boolean;
   /** Shown only while this company-merge switch (GET /v1/admin/features) is on. */
   feature?: string;
+  /** The route stays reachable while `feature` is off: the screen shows its own off notice. */
+  routeOpen?: boolean;
 }
 
 export interface ConsoleGroup {
@@ -40,6 +42,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
       { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
       { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
+      // M2.2: the row shows once feature.intake_link is on; the route shows an off notice until then.
+      { slug: 'intake', icon: 'c_bookings', label: 'navIntake', hint: 'navHintIntake', feature: 'intake_link', routeOpen: true },
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
       { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments' },
       { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
@@ -65,12 +69,17 @@ export const isAdmin = (role: string | null) => role === 'staff_admin';
 /** The switches as GET /v1/admin/features answers them; missing means off. */
 export type Features = Record<string, boolean> | undefined;
 
-/** Groups as one role sees them: consultants do not get admin-only rows; a switched-off feature's rows stay hidden. */
+/**
+ * Groups as one role sees them: consultants do not get admin-only rows; a switched-off feature's rows stay hidden.
+ * Without `features` (not loaded, or a route lookup) a `routeOpen` row still counts; the sidebar passes `{}` meanwhile.
+ */
 export function groupsFor(role: string | null, features?: Features): ConsoleGroup[] {
   return CONSOLE_GROUPS.map((g) => ({
     ...g,
     sections: g.sections.filter(
-      (sct) => (!sct.adminOnly || isAdmin(role)) && (!sct.feature || features?.[sct.feature] === true),
+      (sct) =>
+        (!sct.adminOnly || isAdmin(role)) &&
+        (!sct.feature || features?.[sct.feature] === true || (sct.routeOpen === true && features === undefined)),
     ),
   })).filter((g) => g.sections.length > 0);
 }
@@ -84,7 +93,10 @@ export function findSection(
   role: string | null,
   features?: Features,
 ): ConsoleSection | undefined {
-  return groupsFor(role, features)
-    .flatMap((g) => g.sections)
-    .find((sct) => sct.slug === slug);
+  return CONSOLE_GROUPS.flatMap((g) => g.sections).find(
+    (sct) =>
+      sct.slug === slug &&
+      (!sct.adminOnly || isAdmin(role)) &&
+      (!sct.feature || sct.routeOpen === true || features?.[sct.feature] === true),
+  );
 }

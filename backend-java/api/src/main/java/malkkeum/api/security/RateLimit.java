@@ -31,12 +31,15 @@ public final class RateLimit {
      */
     static final int APP_UPDATE_ASSET_PER_MIN = 1200;
     static final String APP_UPDATE_ASSET_PREFIX = "/v1/app-updates/assets/";
+    /** Public intake page reads and submits (Java only, M2.2, plan 7.2): 20 per hour per address, in its own hourly window. */
+    static final int INTAKE_PER_HOUR = 20;
+    static final long INTAKE_WINDOW_NANOS = Duration.ofHours(1).toNanos();
 
     private RateLimit() {}
 
     public enum Bucket {
         AUTH("auth"), UPLOAD("upload"), INGEST("ingest"), ADDRESS_SEARCH("address_search"), WEBHOOK("webhook"), GENERAL("general"),
-        APP_UPDATE_ASSET("app_update_asset");
+        APP_UPDATE_ASSET("app_update_asset"), INTAKE("intake");
 
         private final String text;
 
@@ -46,6 +49,9 @@ public final class RateLimit {
 
         /** Auth and upload budgets are also counted in Postgres. */
         public boolean isDurable() { return this == AUTH || this == UPLOAD; }
+
+        /** The sliding window the in-memory limit counts over: an hour for intake, a minute for the rest. */
+        long windowNanos() { return this == INTAKE ? INTAKE_WINDOW_NANOS : WINDOW_NANOS; }
     }
 
     /** Which bucket a request path counts against (the raw path, as axum's uri().path()). */
@@ -53,14 +59,16 @@ public final class RateLimit {
         return switch (path) {
             case "/v1/uploads" -> Bucket.UPLOAD;
             case "/v1/client-errors", "/v1/events" -> Bucket.INGEST;
-            case "/v1/address/search" -> Bucket.ADDRESS_SEARCH;
+            // The intake page searches through the same provider budget (Java only, M2.2).
+            case "/v1/address/search", "/v1/public/intake/address-search" -> Bucket.ADDRESS_SEARCH;
             case "/v1/webhooks/toss", "/v1/webhooks/tosspayments" -> Bucket.WEBHOOK;
+            case "/v1/public/intake", "/v1/public/intake/submit" -> Bucket.INTAKE;
             default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
         };
     }
 
-    /** Requests per minute for each bucket. */
+    /** Requests per window for each bucket (a minute; intake counts per hour). */
     public record Limits(long auth, long upload, long ingest, long addressSearch, long webhook, long general) {
         long of(Bucket b) {
             return switch (b) {
@@ -71,6 +79,7 @@ public final class RateLimit {
                 case WEBHOOK -> webhook;
                 case GENERAL -> general;
                 case APP_UPDATE_ASSET -> APP_UPDATE_ASSET_PER_MIN;
+                case INTAKE -> INTAKE_PER_HOUR;
             };
         }
     }
@@ -78,6 +87,9 @@ public final class RateLimit {
     /** Hit times for one key, pruned to the last window. */
     static final class Log {
         private final ArrayDeque<Long> hits = new ArrayDeque<>();
+        private final long window;
+
+        Log(long window) { this.window = window; }
 
         boolean admit(long now, long limit) {
             prune(now);
@@ -87,10 +99,10 @@ public final class RateLimit {
         }
 
         private void prune(long now) {
-            while (!hits.isEmpty() && sat(now - hits.peekFirst()) >= WINDOW_NANOS) hits.removeFirst();
+            while (!hits.isEmpty() && sat(now - hits.peekFirst()) >= window) hits.removeFirst();
         }
 
-        boolean isIdle(long now) { return hits.isEmpty() || sat(now - hits.peekLast()) >= WINDOW_NANOS; }
+        boolean isIdle(long now) { return hits.isEmpty() || sat(now - hits.peekLast()) >= window; }
     }
 
     /** saturating_duration_since: a clock that went backwards reads as zero elapsed. */
@@ -115,7 +127,7 @@ public final class RateLimit {
                 logs.values().removeIf(l -> l.isIdle(now));
                 lastSweep = now;
             }
-            return logs.computeIfAbsent(new Key(bucket, ip), k -> new Log()).admit(now, limits.of(bucket));
+            return logs.computeIfAbsent(new Key(bucket, ip), k -> new Log(bucket.windowNanos())).admit(now, limits.of(bucket));
         }
 
         int trackedKeys() { return logs.size(); }
@@ -127,7 +139,7 @@ public final class RateLimit {
 
         public synchronized boolean admit(UUID user, long limit, long now) {
             logs.values().removeIf(l -> l.isIdle(now));
-            return logs.computeIfAbsent(user, k -> new Log()).admit(now, limit);
+            return logs.computeIfAbsent(user, k -> new Log(WINDOW_NANOS)).admit(now, limit);
         }
     }
 

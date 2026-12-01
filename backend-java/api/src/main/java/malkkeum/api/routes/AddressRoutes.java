@@ -119,8 +119,11 @@ public class AddressRoutes {
 
     private static String text(Object v) { return v instanceof String s ? RustStr.trim(s) : ""; }
 
-    /** The provider's JSON as hits; any errorCode other than "0" is an upstream failure (null). */
-    static List<Object> parse(Object v) {
+    /**
+     * The provider's JSON as hits; any errorCode other than "0" is an upstream failure (null). {@code legalDong} adds the
+     * full 10-digit admCd as {@code legal_dong_code} (intake page only; the customer search keeps the Rust shape).
+     */
+    static List<Object> parse(Object v, boolean legalDong) {
         Object root = Json.at(v, "results") instanceof Map<?, ?> ? Json.at(v, "results") : v;
         Object code = Json.at(root, "common", "errorCode");
         if (!"0".equals(code)) return null;
@@ -128,9 +131,11 @@ public class AddressRoutes {
         if (Json.at(root, "juso") instanceof List<?> items) {
             for (Object j : items) {
                 String adm = text(Json.at(j, "admCd"));
-                out.add(Json.obj("road_address", text(Json.at(j, "roadAddr")), "jibun_address", text(Json.at(j, "jibunAddr")),
+                Map<String, Object> hit = Json.obj("road_address", text(Json.at(j, "roadAddr")), "jibun_address", text(Json.at(j, "jibunAddr")),
                         "zip_code", text(Json.at(j, "zipNo")), "building_name", text(Json.at(j, "bdNm")),
-                        "district_code", adm.codePoints().limit(5).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString()));
+                        "district_code", adm.codePoints().limit(5).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString());
+                if (legalDong) hit.put("legal_dong_code", adm);
+                out.add(hit);
             }
         }
         return out;
@@ -138,7 +143,7 @@ public class AddressRoutes {
 
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
-    List<Object> search(String key, String keyword, long page) {
+    List<Object> search(String key, String keyword, long page, boolean legalDong) {
         URI uri = URI.create(base + "?confmKey=" + enc(key) + "&currentPage=" + page + "&countPerPage=" + PAGE_SIZE + "&keyword=" + enc(keyword) + "&resultType=json");
         HttpResponse<String> resp;
         try {
@@ -152,7 +157,7 @@ public class AddressRoutes {
         if (resp.statusCode() / 100 != 2) throw ApiError.unavailable("provider_unreachable");
         List<Object> hits;
         try {
-            hits = parse(SerdeJson.parse(resp.body()));
+            hits = parse(SerdeJson.parse(resp.body()), legalDong);
         } catch (RuntimeException e) {
             hits = null;
         }
@@ -181,23 +186,31 @@ public class AddressRoutes {
         Long pageArg = query.optI64("page").orElse(null);
         if (pageArg != null && (pageArg < 0 || pageArg > 0xFFFF_FFFFL || query.opt("page").get().startsWith("-"))) throw Query.bad();
         if (a.role() != Auth.Role.CUSTOMER && a.role() != Auth.Role.PRO) throw ApiError.forbidden();
+        return Http.json(200, lookup(a.id(), q, pageArg, false));
+    }
+
+    /**
+     * Limit, key, keyword and page checks, then the cached provider call. {@code limiter} is the signed-in user, or the
+     * booking behind an intake link (no account there); {@code legalDong} is the intake page's variant (cached apart).
+     */
+    Object lookup(UUID limiter, String q, Long pageArg, boolean legalDong) {
         long now = System.nanoTime();
-        if (!admit(a.id(), SEARCH_PER_MIN, now)) throw ApiError.rateLimited();
+        if (!admit(limiter, SEARCH_PER_MIN, now)) throw ApiError.rateLimited();
         String key = providers.integ().jusoConfmKey().orElseThrow(() -> ApiError.unavailable("provider_not_configured"));
         String keyword = cleanKeyword(q);
         if (keyword == null) throw ApiError.badRequest("invalid_query");
         long page = pageArg == null ? 1 : pageArg;
         if (page < 1 || page > MAX_PAGE) throw ApiError.badRequest("invalid_page");
-        String cacheKey = keyword + "\u0000" + page;
+        String cacheKey = (legalDong ? "intake\u0000" : "") + keyword + "\u0000" + page;
         synchronized (cache) {
             Object[] hit = cache.get(cacheKey);
-            if (hit != null && now - (Long) hit[0] < CACHE_TTL_NANOS) return Http.json(200, hit[1]);
+            if (hit != null && now - (Long) hit[0] < CACHE_TTL_NANOS) return hit[1];
         }
-        Map<String, Object> body = Json.obj("results", search(key, keyword, page), "page", page);
+        Map<String, Object> body = Json.obj("results", search(key, keyword, page, legalDong), "page", page);
         synchronized (cache) {
             cache.values().removeIf(v -> now - (Long) v[0] >= CACHE_TTL_NANOS);
             if (cache.size() < CACHE_MAX) cache.put(cacheKey, new Object[] {now, body});
         }
-        return Http.json(200, body);
+        return body;
     }
 }

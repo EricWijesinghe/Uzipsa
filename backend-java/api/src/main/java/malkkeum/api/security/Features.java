@@ -29,7 +29,9 @@ public final class Features {
      * deposit confirm and the two-person manual refund to a typed bank account. Off, those routes answer 404.
      */
     public static final String OFFICE_MONEY = "office_money";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY);
+    /** M2.2: staff may send a customer the 기재사항 link (website/intake.html); off, the link routes answer 404. */
+    public static final String INTAKE_LINK = "intake_link";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK);
 
     private Features() {}
 

@@ -68,7 +68,12 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/transferred"),
             RustRoutes.key("GET", "/v1/pay-links/{token}"), RustRoutes.key("POST", "/v1/pay-links/{token}/checkout"),
             RustRoutes.key("GET", "/v1/admin/payout-accounts"), RustRoutes.key("PUT", "/v1/admin/payout-accounts/{proId}"),
-            RustRoutes.key("POST", "/v1/admin/payout-accounts/{proId}/approve"));
+            RustRoutes.key("POST", "/v1/admin/payout-accounts/{proId}/approve"),
+            // M2.2 customer intake link
+            RustRoutes.key("POST", "/v1/public/intake"), RustRoutes.key("POST", "/v1/public/intake/address-search"),
+            RustRoutes.key("POST", "/v1/public/intake/submit"), RustRoutes.key("POST", "/v1/admin/bookings/{id}/intake-link"),
+            RustRoutes.key("DELETE", "/v1/admin/bookings/{id}/intake-link"), RustRoutes.key("GET", "/v1/admin/bookings/{id}/intake"),
+            RustRoutes.key("GET", "/v1/admin/intake"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

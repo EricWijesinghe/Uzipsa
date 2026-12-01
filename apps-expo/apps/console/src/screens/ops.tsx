@@ -347,6 +347,12 @@ function DeveloperGuardSection() {
         value={f.features?.phone_orders === true}
         onChange={(v) => void run(() => setFeature(api, 'phone_orders', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('itkSwitch')}
+        hint={t('itkSwitchHint')}
+        value={f.features?.intake_link === true}
+        onChange={(v) => void run(() => setFeature(api, 'intake_link', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

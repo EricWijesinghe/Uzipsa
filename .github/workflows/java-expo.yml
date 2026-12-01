@@ -230,6 +230,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node --test scripts/ota-bundle.test.mjs
+      # The public intake page (website/intake.html) loads no staff code and calls only the public intake routes.
+      - run: node --test ../website/tests/intake.test.mjs
       - run: npm run check:banned
       # check:web reads the exported web bundles, so both builds run first.
       - run: npm run build:customer && npm run build:console

@@ -30,6 +30,7 @@ import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from 
 import { isAdmin } from '../nav';
 import { OfficePanel } from './booking-office';
 import { customerLine } from './inbox';
+import { IntakeCard } from './intake-card';
 import { OfficeMoney, type Office } from './office-money';
 
 export type BookingAction = 'complete' | 'cancel';
@@ -133,6 +134,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
       <Actions b={b} paid={refundable(d.payments)} />
       <OfficeMoney b={b} office={d.office as Office | undefined} />
       <RefundRequests bookingId={b.id} />
+      <IntakeCard bookingId={b.id} />
       {b.thread_id ? (
         <TextButton
           label={t('cInbox')}
