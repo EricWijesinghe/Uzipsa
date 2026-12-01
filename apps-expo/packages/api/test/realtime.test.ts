@@ -125,6 +125,14 @@ describe('bindRealtime', () => {
     expect(staleKeys({ type: 'booking.cancelled', data: {} }, 'customer')).toEqual([queryKeys.bookings]);
     expect(staleKeys({ type: 'other' }, 'customer')).toEqual([]);
     expect(staleKeys({ type: 'chat.message', data: {} }, 'console')).toEqual([queryKeys.admin]);
+    expect(staleKeys({ type: 'call.updated', data: { call_id: 7 } }, 'console')).toEqual([
+      ['admin', 'calls', 'live'],
+      ['admin', 'calls', 'detail', 7],
+    ]);
+    expect(staleKeys({ type: 'call.updated' }, 'console')).toEqual([
+      ['admin', 'calls', 'live'],
+      ['admin', 'calls', 'detail'],
+    ]);
   });
 
   it('invalidates the queries for each event', async () => {

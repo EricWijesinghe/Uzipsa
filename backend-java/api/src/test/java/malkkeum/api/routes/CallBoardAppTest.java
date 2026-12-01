@@ -126,6 +126,10 @@ class CallBoardAppTest {
         assertEquals(403, app.call("GET", "/v1/admin/calls/live", app.customer().token(), null).status());
         Features.set(app.db, Features.CALL_DESK, false);
         assertEquals(404, app.call("GET", "/v1/admin/calls/live", consultant.token(), null).status());
+        for (String path : List.of("/v1/admin/calls/stats?from=2026-01-01&to=2026-01-07", "/v1/admin/calls/attribution?from=2026-01-01&to=2026-01-07")) {
+            assertEquals(404, app.call("GET", path, consultant.token(), null).status(), path);
+        }
+        assertEquals(404, app.call("GET", "/v1/admin/call-desk/cards", admin.token(), null).status());
     }
 
     @Test

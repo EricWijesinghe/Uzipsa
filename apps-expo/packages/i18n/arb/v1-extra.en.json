@@ -947,7 +947,7 @@
   "clTabLog": "Call log",
   "clTabStats": "Numbers",
   "clTabAttribution": "Orders",
-  "clRinging": "Ringing",
+  "clRinging": "In progress",
   "clAnswered": "Answered",
   "clMissed": "Missed",
   "clUnknown": "Unknown",
@@ -956,7 +956,6 @@
   "clMyDesk": "My keyphone: {phones}",
   "clLiveTitle": "Calls right now",
   "clLiveEmpty": "No call is ringing or in progress.",
-  "clTalkingWith": "Talking with {name}",
   "clEarlier": "{count} earlier calls",
   "clOpen": "Open",
   "clSearchCaller": "Phone number (3+ digits)",
@@ -1050,5 +1049,12 @@
   "err_memo_too_long": "The memo is too long.",
   "err_invalid_staff": "Pick the staff member again.",
   "err_district_too_long": "District can be up to 30 characters.",
-  "err_invalid_password": "Check the password."
+  "err_invalid_password": "Check the password.",
+  "clMemoNewer": "Saved now: {memo}",
+  "clFix": "Correct brand or who answered",
+  "clFixBrand": "Brand",
+  "clFixAnswered": "Answered by",
+  "clMe": "Me",
+  "clAllDates": "Any date",
+  "clNobody": "No one"
 }

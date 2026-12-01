@@ -1,10 +1,13 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+
+import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { findSection, groupsFor } from '../src/nav';
 import CallDeskScreen, { numberLine, ringUrl } from '../src/screens/call-desk';
 import { CallStatsView, percent, talkTime } from '../src/screens/call-stats';
-import CallsScreen, { callLine, callerText, ringLine } from '../src/screens/calls';
+import CallsScreen, { LIVE_ROW, callLine, callerText, liveRowHeight, ringLine } from '../src/screens/calls';
 import { fail, mount, sent, t } from './harness';
 
 jest.setTimeout(30_000);
@@ -71,6 +74,12 @@ describe('call desk helpers', () => {
     expect(callerText(t, '01022223333')).toBe('010-2222-3333');
   });
 
+  it('grow board rows with the font scale, never below the base height', () => {
+    expect(liveRowHeight(1)).toBe(LIVE_ROW);
+    expect(liveRowHeight(0.85)).toBe(LIVE_ROW);
+    expect(liveRowHeight(2)).toBe(LIVE_ROW * 2);
+  });
+
   it('read rates, talk time and 050 mappings', () => {
     expect(percent(0.625)).toBe('63%');
     expect(talkTime(t, 65)).toBe(t('clMinSec', { m: 1, s: 5 }));
@@ -109,13 +118,14 @@ describe('call desk screens', () => {
 
   it('show a live call and save its memo against the revision it was opened at', async () => {
     let conflict = false;
+    const newer = { ...DETAIL, memo: '다른 분 메모', memo_revision: 3 };
     const { calls } = await mount(
       <CallsScreen />,
       {
         'GET /v1/admin/features': ON,
         'GET /v1/admin/calls/live': { items: [CALL] },
         'GET /v1/admin/call-desk/phones': { items: [{ id: 1, number: '07012345678', label: '1번', staff_id: 'me' }] },
-        'GET /v1/admin/calls/7': DETAIL,
+        'GET /v1/admin/calls/7': () => ({ body: conflict ? newer : DETAIL }),
         'PUT /v1/admin/calls/7/memo': () => (conflict ? fail(409, 'memo_changed')() : { body: DETAIL }),
       },
       'staff_consultant',
@@ -137,6 +147,72 @@ describe('call desk screens', () => {
     await waitFor(() => expect(sent(calls, 'PUT /v1/admin/calls/7/memo')).toHaveLength(2));
     expect(sent(calls, 'PUT /v1/admin/calls/7/memo')[1]?.body).toEqual({ body: '내 메모', revision: 2 });
     expect(await screen.findByText(t('clMemoChanged'))).toBeTruthy();
+    // Their text shows, the draft stays, and the next save starts from their revision instead of failing again.
+    expect(await screen.findByText(t('clMemoNewer', { memo: '다른 분 메모' }))).toBeTruthy();
+    expect(screen.getByLabelText(t('clMemo')).props.value).toBe('내 메모');
+    conflict = false;
+    await fireEvent.press(await screen.findByRole('button', { name: t('clMemoSave') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/calls/7/memo')).toHaveLength(3));
+    expect(sent(calls, 'PUT /v1/admin/calls/7/memo')[2]?.body).toEqual({ body: '내 메모', revision: 3 });
+    expect(await screen.findByText(t('clMemoSaved'))).toBeTruthy();
+  });
+
+  it('correct the brand and who answered a call', async () => {
+    const { calls } = await mount(
+      <CallsScreen />,
+      {
+        'GET /v1/admin/features': ON,
+        'GET /v1/admin/calls/live': { items: [CALL] },
+        'GET /v1/admin/call-desk/phones': { items: [] },
+        'GET /v1/admin/calls/7': { ...DETAIL, rings: [{ ...CALL.rings[0], staff_id: 's1' }] },
+        'GET /v1/admin/call-desk/numbers': {
+          items: [],
+          brands: [
+            { id: 1, name: '도다청소' },
+            { id: 2, name: '우집사' },
+          ],
+          sources: [],
+          regions: [],
+        },
+        'PUT /v1/admin/calls/7/attribution': DETAIL,
+      },
+      'staff_consultant',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: t('clOpen') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('clFix') }));
+    await fireEvent.press(await screen.findByRole('button', { name: '우집사' }));
+    await fireEvent.press(screen.getByRole('button', { name: '김상담' }));
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/calls/7/attribution')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/calls/7/attribution')[0]?.body).toEqual({ brand_id: 2, answered_by: 's1' });
+  });
+
+  it('fade the call panel and the tab body out under reduce motion instead of cutting them', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await mount(
+      <GlassProvider>
+        <CallsScreen />
+      </GlassProvider>,
+      {
+        'GET /v1/admin/features': ON,
+        'GET /v1/admin/calls/live': { items: [CALL] },
+        'GET /v1/admin/call-desk/phones': { items: [] },
+        'GET /v1/admin/calls/7': DETAIL,
+        'GET /v1/admin/calls': { items: [], next: null },
+      },
+      'staff_consultant',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: t('clOpen') }));
+    expect(await screen.findByText('첫 메모')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('close') }));
+    // Still there while it fades, then gone.
+    expect(screen.getByText('첫 메모')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('첫 메모')).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: t('clTabLog') }));
+    expect(screen.getByText(t('clLiveTitle'))).toBeTruthy();
+    expect(await screen.findByText(t('clLogEmpty'))).toBeTruthy();
+    expect(screen.queryByText(t('clLiveTitle'))).toBeNull();
+    jest.restoreAllMocks();
   });
 
   it('filter the call log by result', async () => {
@@ -191,6 +267,8 @@ describe('call desk screens', () => {
       },
     });
     expect(await screen.findByText(t('cdNoPhones'))).toBeTruthy();
+    // Adding waits for the ring address, so the one-time token is never shown without it.
+    expect(await screen.findByText('centrex_ring · https://x.kr/v1/webhooks/centrex/ring.html')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('cdPhoneNumber')), '070-1234-5678');
     await fireEvent.changeText(screen.getAllByLabelText(t('cdPhoneLabel'))[0]!, '1번');
     await fireEvent.press(screen.getByRole('button', { name: t('cdPhoneAdd') }));

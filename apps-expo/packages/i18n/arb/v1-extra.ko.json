@@ -925,7 +925,7 @@
   "clTabLog": "통화 기록",
   "clTabStats": "통계",
   "clTabAttribution": "예약 연결",
-  "clRinging": "울리는 중",
+  "clRinging": "통화 진행 중",
   "clAnswered": "받음",
   "clMissed": "부재",
   "clUnknown": "확인 안 됨",
@@ -934,7 +934,6 @@
   "clMyDesk": "내 키폰: {phones}",
   "clLiveTitle": "지금 걸려 온 전화",
   "clLiveEmpty": "지금 울리거나 통화 중인 전화가 없어요.",
-  "clTalkingWith": "{name} 님 통화 중",
   "clEarlier": "이전 통화 {count}건",
   "clOpen": "열기",
   "clSearchCaller": "전화번호 (3자리 이상)",
@@ -1028,5 +1027,12 @@
   "err_memo_too_long": "메모가 너무 길어요.",
   "err_invalid_staff": "직원을 다시 골라 주세요.",
   "err_district_too_long": "구·동은 30자까지 적을 수 있어요.",
-  "err_invalid_password": "비밀번호를 확인해 주세요."
+  "err_invalid_password": "비밀번호를 확인해 주세요.",
+  "clMemoNewer": "지금 저장된 메모: {memo}",
+  "clFix": "브랜드·받은 사람 고치기",
+  "clFixBrand": "브랜드",
+  "clFixAnswered": "받은 사람",
+  "clMe": "나",
+  "clAllDates": "전체 기간",
+  "clNobody": "없음"
 }

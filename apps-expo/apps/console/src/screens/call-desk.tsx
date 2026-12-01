@@ -24,7 +24,7 @@ import {
 import { formatKoreanPhone } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, FilterChips, SecondaryButton, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
-import { GlassDialog } from '@uzipsa/ui/src/glass';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import {
   Card,
@@ -37,6 +37,7 @@ import {
   ToggleRow,
   useAdmin,
   useDevLock,
+  useLast,
   useRun,
 } from '../kit';
 import { IntegrationCard } from './settings';
@@ -67,6 +68,7 @@ export default function CallDeskScreen() {
   const switches = useAdmin(['features'], adminFeatures);
   const features = switches.data;
   const [token, setToken] = useState<string | null>(null);
+  const heldToken = useHeld(token);
   const cards = useAdmin(['call-desk', 'cards'], callDeskCards, features?.features?.call_desk === true);
   // Nothing loads before the switch is known: off, every call desk route answers 404.
   if (features === undefined) return <Loaded query={switches}>{() => null}</Loaded>;
@@ -74,7 +76,8 @@ export default function CallDeskScreen() {
   const ring = cards.data?.webhooks.centrex_ring ?? '';
   return (
     <Screen>
-      <Phones onToken={setToken} />
+      {/* A new token is shown once, inside its ring address: no adding or rotating before that address is known. */}
+      <Phones onToken={ring ? setToken : null} />
       <Numbers />
       <Loaded query={cards}>
         {(d) => (
@@ -100,13 +103,13 @@ export default function CallDeskScreen() {
         onConfirm={() => setToken(null)}
         onCancel={() => setToken(null)}
       >
-        {token ? <Txt selectable>{ringUrl(ring, token)}</Txt> : null}
+        {heldToken ? <Txt selectable>{ringUrl(ring, heldToken)}</Txt> : null}
       </GlassDialog>
     </Screen>
   );
 }
 
-function Phones({ onToken }: { onToken: (token: string) => void }) {
+function Phones({ onToken }: { onToken: ((token: string) => void) | null }) {
   const { t } = useT();
   const api = useApi();
   const { run, busy } = useRun();
@@ -119,7 +122,7 @@ function Phones({ onToken }: { onToken: (token: string) => void }) {
     if (r) {
       setNumber('');
       setLabel('');
-      onToken(r.callback_token);
+      onToken?.(r.callback_token);
     }
   };
   const people = [
@@ -150,7 +153,11 @@ function Phones({ onToken }: { onToken: (token: string) => void }) {
         </View>
       </View>
       <View style={s.row}>
-        <SecondaryButton label={t('cdPhoneAdd')} onPress={() => void add()} disabled={busy || number.trim() === ''} />
+        <SecondaryButton
+          label={t('cdPhoneAdd')}
+          onPress={() => void add()}
+          disabled={busy || onToken === null || number.trim() === ''}
+        />
       </View>
     </Card>
   );
@@ -163,7 +170,7 @@ function PhoneRow({
 }: {
   phone: DeskPhone;
   people: { key: string; label: string }[];
-  onToken: (token: string) => void;
+  onToken: ((token: string) => void) | null;
 }) {
   const { t } = useT();
   const api = useApi();
@@ -177,7 +184,7 @@ function PhoneRow({
     void run(() => updateDeskPhone(api, p.id, body), { done: 'cSaved' });
   const rotate = async () => {
     const r = await run(() => rotateDeskCallback(api, p.id));
-    if (r) onToken(r.callback_token);
+    if (r) onToken?.(r.callback_token);
   };
   return (
     <View style={s.item}>
@@ -215,7 +222,7 @@ function PhoneRow({
           <ToggleRow label={t('cdActive')} value={p.active} onChange={(active) => save({ active })} />
           <View style={s.row}>
             <SecondaryButton label={t('cdSave')} onPress={() => save({ label, exten })} disabled={busy} />
-            <TextButton label={t('cdRotate')} onPress={() => void rotate()} disabled={busy} />
+            <TextButton label={t('cdRotate')} onPress={() => void rotate()} disabled={busy || onToken === null} />
           </View>
           {devLock ? (
             <Muted>{t('cdPasswordDevOnly')}</Muted>
@@ -252,6 +259,7 @@ function Numbers() {
   const { t } = useT();
   const nums = useAdmin(['call-desk', 'numbers'], virtualNumbers);
   const [editing, setEditing] = useState<string | null>(null);
+  const shownEditing = useLast(editing);
   const [fresh, setFresh] = useState('');
   return (
     <Card title={t('cdNumbers')}>
@@ -263,7 +271,7 @@ function Numbers() {
             regions: new Map(d.regions.map((r) => [r.code, r.name])),
           };
           const blank: VirtualNumber = {
-            number: fresh.replace(/\D/g, ''),
+            number: shownEditing ?? '',
             brand_id: null,
             region_code: null,
             district: null,
@@ -272,7 +280,8 @@ function Numbers() {
             active: true,
             mapped: false,
           };
-          const current = editing === null ? null : (d.items.find((v) => v.number === editing) ?? blank);
+          // The last number edited stays in the editor while it fades out.
+          const current = shownEditing === null ? null : (d.items.find((v) => v.number === shownEditing) ?? blank);
           return (
             <>
               {d.items.length === 0 ? <Muted>{t('cdNoNumbers')}</Muted> : null}
@@ -303,7 +312,7 @@ function Numbers() {
                   disabled={fresh.replace(/\D/g, '').length < 8}
                 />
               </View>
-              <Reveal show={current !== null}>
+              <Reveal show={editing !== null}>
                 {current ? (
                   <NumberEditor
                     key={current.number}

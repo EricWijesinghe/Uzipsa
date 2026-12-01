@@ -199,7 +199,7 @@ public class CallBoardRoutes {
         List<CallStats.Call> firsts = List.of();
         if (secret != null && !rows.isEmpty()) {
             // Earlier orders of the same customers end their chains, so they are matched alongside.
-            List<CallStats.Order> orders = new ArrayList<>(orders(from.minus(LOOK_BACK), from));
+            List<CallStats.Order> orders = new ArrayList<>(orders(from.minus(LOOK_BACK).minus(LOOK_AHEAD), from));
             int earlier = orders.size();
             rows.forEach(o -> orders.add(new CallStats.Order((String) o[7], (Instant) o[2], 0, true)));
             List<CallStats.Call> all = calls(from.minus(LOOK_BACK).minus(LOOK_AHEAD), to);
