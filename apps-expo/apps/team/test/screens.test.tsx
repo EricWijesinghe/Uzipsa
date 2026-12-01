@@ -10,8 +10,11 @@ import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
 
 import TabsLayout from '../app/(tabs)/_layout';
+import Chat from '../app/(tabs)/chat';
 import Jobs from '../app/(tabs)/jobs';
 import Me from '../app/(tabs)/me';
+import Notices from '../app/(tabs)/notices';
+import Stats from '../app/(tabs)/stats';
 import Index from '../app/index';
 import JobDetail from '../app/job/[id]';
 import SignIn from '../app/sign-in';
@@ -73,6 +76,9 @@ async function setup(server: (c: FakeCall) => Answer, initialUrl: string, role: 
       '(tabs)/_layout': TabsLayout,
       '(tabs)/jobs': Jobs,
       '(tabs)/me': Me,
+      '(tabs)/stats': Stats,
+      '(tabs)/chat': Chat,
+      '(tabs)/notices': Notices,
       'job/[id]': JobDetail,
     },
     { initialUrl },

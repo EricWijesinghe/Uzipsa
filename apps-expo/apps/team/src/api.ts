@@ -26,4 +26,8 @@ export const teamKeys = {
   job: (id: string) => ['team', 'job', id] as const,
   devices: ['team', 'devices'] as const,
   worker: ['team', 'worker'] as const,
+  stats: (from: string, to: string) => ['team', 'stats', from, to] as const,
+  chat: ['team', 'chat'] as const,
+  chatMessages: ['team', 'chat', 'messages'] as const,
+  notices: ['team', 'notices'] as const,
 };
