@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="color-scheme" content="light">
+  <title>{{httpInclude "/v1/public/seller-info?field=name"}} · 예약 기재사항</title>
+  <link rel="icon" href="{{httpInclude "/v1/public/seller-info?field=favicon"}}">
+  <link rel="stylesheet" href="assets/intake.css">
+  <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; }</style>
+  <script defer src="assets/intake.js"></script>
+</head>
+<body>
+  <!-- 기재사항 (M2.2): the office texts a link /intake#<token>. The token stays in the fragment (never sent in a URL);
+       intake.js posts it to /v1/public/intake*. This page loads no other script and no staff code (website/tests/intake.test.mjs). -->
+  <header class="top"><div class="wrap"><span class="brand">{{httpInclude "/v1/public/seller-info?field=name"}}</span></div></header>
+  <main id="intake" class="wrap" aria-live="polite">
+    <section id="state" class="card fade">
+      <p class="muted">예약 정보를 불러오는 중이에요…</p>
+    </section>
+
+    <form id="form" class="fade" hidden novalidate>
+      <section class="card">
+        <h1>예약 기재사항</h1>
+        <p class="muted" id="summary"></p>
+        <p class="muted small">방문 팀이 배정되기 전까지 언제든 다시 열어 고칠 수 있어요.</p>
+      </section>
+
+      <section class="card">
+        <h2>방문 주소</h2>
+        <div class="row">
+          <label class="grow"><span class="sr">주소 검색</span><input id="q" type="search" placeholder="도로명, 건물명 또는 지번으로 검색" autocomplete="off" maxlength="100"></label>
+          <button type="button" id="search" class="ghost">검색</button>
+        </div>
+        <ul id="results" class="results" hidden></ul>
+        <p id="search-note" class="muted small" hidden></p>
+        <label>도로명주소 <input id="road_address" name="road_address" required maxlength="200" autocomplete="street-address"></label>
+        <label>상세주소 <input id="detail" name="detail" maxlength="100" placeholder="동, 호수"></label>
+      </section>
+
+      <section class="card">
+        <h2>집 정보</h2>
+        <label>평수 (공급면적 기준) <input id="area_pyeong" name="area_pyeong" type="number" inputmode="decimal" min="1" max="1000" step="0.1"></label>
+        <fieldset><legend>집 상태</legend>
+          <div class="chips" data-name="house_state">
+            <label><input type="radio" name="house_state" value="new"><span>신축 (입주 전)</span></label>
+            <label><input type="radio" name="house_state" value="old"><span>구축 (빈집)</span></label>
+            <label><input type="radio" name="house_state" value="occupied"><span>거주 중</span></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card">
+        <h2>방문 희망</h2>
+        <label>희망 날짜 <input id="preferred_date" name="preferred_date" type="date"></label>
+        <fieldset><legend>시간대</legend>
+          <div class="chips">
+            <label><input type="radio" name="time_slot" value="morning"><span>오전</span></label>
+            <label><input type="radio" name="time_slot" value="afternoon"><span>오후</span></label>
+            <label><input type="radio" name="time_slot" value="between"><span>오전·오후 사이</span></label>
+            <label><input type="radio" name="time_slot" value="any"><span>상관없음</span></label>
+          </div>
+        </fieldset>
+        <p class="muted small">확정된 방문 일시는 담당자가 따로 안내해 드려요.</p>
+      </section>
+
+      <section class="card">
+        <h2>입금과 요청사항</h2>
+        <label>입금자명 <input id="depositor_name" name="depositor_name" maxlength="50" autocomplete="name"></label>
+        <label>주차 안내 <textarea id="parking" name="parking" maxlength="300" rows="2" placeholder="예: 지하 2층 방문자 주차"></textarea></label>
+        <label>요청사항 <textarea id="request" name="request" maxlength="300" rows="3"></textarea></label>
+        <label>공동현관 비밀번호
+          <input id="entry_code" name="entry_code" type="password" maxlength="50" autocomplete="off" inputmode="text">
+        </label>
+        <p class="muted small" id="entry-note">암호화해서 보관하고, 방문 당일 배정된 팀에게만 보여요. 방문이 끝나면 자동으로 지워져요.</p>
+        <label class="check" id="entry-clear-row" hidden><input type="checkbox" id="entry_clear"><span>저장된 비밀번호 지우기</span></label>
+      </section>
+
+      <section class="card">
+        <h2>개인정보 수집·이용 안내</h2>
+        <dl class="notice">
+          <dt>수집 항목</dt><dd>방문 주소, 집 정보(평수·상태), 방문 희망 일시, 입금자명, 주차 안내·요청사항, 공동현관 비밀번호</dd>
+          <dt>이용 목적</dt><dd>청소 예약 확인, 방문 일정 조율, 입금 확인, 현장 방문</dd>
+          <dt>보유 기간</dt><dd>서비스 완료 후 관계 법령이 정한 기간(전자상거래법: 계약·대금 기록 5년). 공동현관 비밀번호는 방문이 끝나면 자동으로 파기해요.</dd>
+          <dt>동의 거부</dt><dd>동의하지 않을 수 있어요. 다만 이 경우 예약 내용을 이 페이지로 받을 수 없으니 담당자에게 전화로 알려 주세요.</dd>
+        </dl>
+        <p class="muted small">자세한 내용은 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에서 볼 수 있어요.</p>
+        <label class="check"><input type="checkbox" id="pipa_agreed" required><span>개인정보 수집·이용에 동의해요 (필수)</span></label>
+      </section>
+
+      <section class="card" id="contract-card" hidden>
+        <h2>계약서</h2>
+        <p id="contract-title"></p>
+        <img id="contract-image" alt="계약서" hidden>
+        <label class="check"><input type="checkbox" id="contract_agreed"><span>계약 내용을 확인했고 동의해요 (필수)</span></label>
+      </section>
+
+      <p id="error" class="error" role="alert" hidden></p>
+      <button type="submit" id="submit" class="primary">저장하기</button>
+    </form>
+  </main>
+  <footer><div class="wrap">
+    <p class="company">{{httpInclude "/v1/public/seller-info"}}</p>
+    <p class="credit">Powered by Dahae · 소프트웨어 © 2026 Eric Wijesinghe</p>
+  </div></footer>
+</body>
+</html>
