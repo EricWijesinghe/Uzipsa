@@ -172,9 +172,9 @@ public class Scheduler implements SmartLifecycle {
         });
         // Not leader-locked, as in Rust (reconciler.rs::spawn): it records its own job_pass.
         loop(Reconciler.JOB, cfg.reconcileIntervalSecs(), false, reconciler::tick);
-        // Not leader-locked, as in Rust (payout_sync.rs::spawn); dev mode never starts it.
         // Leader-locked: a day must be auto-accepted and reminded once, whatever the replica count.
         loop(CrewJobs.JOB, CrewJobs.EVERY_SECS, false, () -> jobs.run(CrewJobs.JOB, () -> crew.pass(java.time.Instant.now())));
+        // Not leader-locked, as in Rust (payout_sync.rs::spawn); dev mode never starts it.
         if (!providers.dev()) loop(PayoutSync.JOB, PayoutSync.SYNC_EVERY_SECS, false, payoutSync::scheduledPass);
         running = true;
     }

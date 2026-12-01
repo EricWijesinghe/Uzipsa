@@ -20,7 +20,6 @@ import malkkeum.api.security.Auth;
 import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.domain.Req;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -119,15 +118,12 @@ public class WorkerRoutes {
         if (name == null) throw ApiError.badRequest("name_required");
         String phone = AuthRoutes.phone(body.phone());
         Long w = wage(body.baseDayWage());
-        UUID id = tx.execute(s -> {
-            try {
-                return Sql.on(db, """
-                        INSERT INTO team_members (pro_id, name, phone, role, invite_status, base_day_wage) VALUES ($1, $2, $3, 'member', 'active', $4)
-                        RETURNING id""", pool(), name, phone, w).query(UUID.class).single();
-            } catch (DuplicateKeyException e) {
-                throw ApiError.conflict("worker_exists");
-            }
-        });
+        // A worker taken out of the pool comes back on the same row (UNIQUE (pro_id, phone)) with the new name and wage.
+        UUID id = tx.execute(s -> Sql.on(db, """
+                INSERT INTO team_members (pro_id, name, phone, role, invite_status, base_day_wage) VALUES ($1, $2, $3, 'member', 'active', $4)
+                ON CONFLICT (pro_id, phone) DO UPDATE SET name = EXCLUDED.name, invite_status = 'active', base_day_wage = EXCLUDED.base_day_wage
+                 WHERE team_members.invite_status = 'removed'
+                RETURNING id""", pool(), name, phone, w).query(UUID.class).optional().orElseThrow(() -> ApiError.conflict("worker_exists")));
         Ops.audit(db, "staff", st.id(), "worker.add", id.toString(), Json.obj("base_day_wage", w));
         return Http.json(201, Json.obj("id", id.toString()));
     }

@@ -28,7 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The crew_days job (M3.3, while feature.team_app is on), every 5 minutes, one replica at a time: a pending day offer
  * made before 23:00 KST the evening before is auto-accepted from then on, and from 19:00 the worker gets tomorrow's
- * reminder once (inbox and push; an SMS too while feature.sms.worker is on). The reminder names the leader's first job
+ * reminder once (inbox and push; an SMS too while feature.sms.worker is on, or when the worker's phone has no push
+ * token, so a worker without the app's push still hears before 23:00). The reminder names the leader's first job
  * only when {@link Automation#allowed} lets automation touch that booking. Both steps are idempotent, so a missed tick
  * catches up on the next one (a reminder only until 23:00).
  */
@@ -55,7 +56,7 @@ public class CrewJobs {
     record Accepted(long id, UUID member, UUID leader, LocalDate day) {}
 
     /** A day whose reminder this pass claimed. */
-    record Due(long id, UUID member, LocalDate day, String status, String phone, String leaderName, UUID leader) {}
+    record Due(long id, UUID member, LocalDate day, String status, String phone, String leaderName, UUID leader, boolean pushable) {}
 
     /** One pass at {@code now}: [days auto-accepted, reminders sent]. */
     public long[] pass(Instant now) {
@@ -63,7 +64,8 @@ public class CrewJobs {
         return new long[] {autoAccept(now), remind(now)};
     }
 
-    long autoAccept(Instant now) {
+    /** Also run by a worker's answer, so an answer after 23:00 never beats an auto-accept this job has not made yet. */
+    public long autoAccept(Instant now) {
         OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
         List<Accepted> rows = Sql.on(db, "UPDATE crew_days SET status = 'auto_accepted', decided_at = $1, updated_at = now()"
                         + " WHERE status = 'pending' AND $1 >= " + CrewDays.deadlineSql("work_date") + " AND offered_at < " + CrewDays.deadlineSql("work_date")
@@ -89,14 +91,15 @@ public class CrewJobs {
             List<Due> due = Sql.on(db, "UPDATE crew_days c SET reminded_at = now() FROM team_members m, pros p"
                             + " WHERE m.id = c.member_id AND p.id = c.pro_id AND c.status IN ('pending', 'accepted') AND c.reminded_at IS NULL"
                             + " AND $1 >= " + CrewDays.remindFromSql("c.work_date") + " AND $1 < " + CrewDays.deadlineSql("c.work_date")
-                            + " RETURNING c.id, c.member_id, c.work_date, c.status, m.phone, COALESCE(NULLIF(p.team_name, ''), p.name), c.pro_id", at)
+                            + " RETURNING c.id, c.member_id, c.work_date, c.status, m.phone, COALESCE(NULLIF(p.team_name, ''), p.name), c.pro_id,"
+                            + " EXISTS (SELECT 1 FROM push_tokens t WHERE t.owner_role = 'member' AND t.owner_id = c.member_id)", at)
                     .query((rs, n) -> new Due(rs.getLong(1), rs.getObject(2, UUID.class), rs.getObject(3, LocalDate.class), rs.getString(4), rs.getString(5),
-                            rs.getString(6), rs.getObject(7, UUID.class))).list();
+                            rs.getString(6), rs.getObject(7, UUID.class), rs.getBoolean(8))).list();
             for (Due d : due) {
                 Object[] first = firstJob(d.leader(), d.day());
                 String body = CrewDays.reminderBody(d.day(), d.leaderName(), (Integer) first[0], (String) first[1], "pending".equals(d.status()));
                 pushes.add(notify.enqueue(Recipient.member(d.member()), "crew.day.reminder", REMINDER_TITLE, body, Json.obj("id", d.id(), "date", d.day().toString())));
-                if (sms && d.phone() != null && !d.phone().isBlank()) text(d.phone(), body).ifPresent(smsIds::add);
+                if ((sms || !d.pushable()) && d.phone() != null && !d.phone().isBlank()) text(d.phone(), body).ifPresent(smsIds::add);
             }
             return due.size();
         });
