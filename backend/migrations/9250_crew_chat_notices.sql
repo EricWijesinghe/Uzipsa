@@ -1,13 +1,15 @@
 -- M3.5 crew comms. A crew thread is one team leader's (pro_id) or one pool worker's (member_id) chat with the office:
 -- one per person, never tied to a booking. Crew members write as sender 'crew'. Office notices for crews live in their
--- own table so no public content route can ever list them. CHECKs are swapped NOT VALID then VALIDATE (house rule).
+-- own table so no public content route can ever list them. CHECKs are swapped NOT VALID here; 9253 VALIDATEs them in
+-- its own transaction, so the full scan never runs under this file's ACCESS EXCLUSIVE lock.
 -- The one-thread-per-person unique indexes are 9251 and 9252 (CONCURRENTLY, one per file).
+-- A busy table makes this file give up after 5 s instead of queueing every chat read behind it; the migrator retries.
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE chat_threads ADD COLUMN member_id UUID REFERENCES team_members (id) ON DELETE CASCADE;
 
 ALTER TABLE chat_threads DROP CONSTRAINT chat_threads_audience_check;
 ALTER TABLE chat_threads
     ADD CONSTRAINT chat_threads_audience_check CHECK (audience IN ('customer', 'partner', 'crew')) NOT VALID;
-ALTER TABLE chat_threads VALIDATE CONSTRAINT chat_threads_audience_check;
 
 ALTER TABLE chat_threads DROP CONSTRAINT chat_threads_check;
 ALTER TABLE chat_threads
@@ -16,12 +18,10 @@ ALTER TABLE chat_threads
         OR (audience = 'partner' AND pro_id IS NOT NULL)
         OR (audience = 'crew' AND user_id IS NULL AND booking_id IS NULL AND ((pro_id IS NULL) <> (member_id IS NULL)))
     ) NOT VALID;
-ALTER TABLE chat_threads VALIDATE CONSTRAINT chat_threads_check;
 
 ALTER TABLE chat_messages DROP CONSTRAINT chat_messages_sender_check;
 ALTER TABLE chat_messages
     ADD CONSTRAINT chat_messages_sender_check CHECK (sender IN ('customer', 'partner', 'staff', 'system', 'crew')) NOT VALID;
-ALTER TABLE chat_messages VALIDATE CONSTRAINT chat_messages_sender_check;
 
 CREATE TABLE crew_notices (
     id          BIGSERIAL PRIMARY KEY,

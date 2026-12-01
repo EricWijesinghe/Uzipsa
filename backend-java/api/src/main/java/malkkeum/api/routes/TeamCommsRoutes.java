@@ -88,6 +88,9 @@ public class TeamCommsRoutes {
 
     /** The caller's crew thread, made on first use (one per leader or worker; the partial unique index settles races). */
     private UUID thread(Crew c) {
+        // Read first: the app polls, and the upsert below writes a row version on every call.
+        Optional<UUID> found = Sql.on(db, "SELECT id FROM chat_threads WHERE audience = 'crew' AND " + c.col() + " = $1", c.id()).query(UUID.class).optional();
+        if (found.isPresent()) return found.get();
         return Sql.on(db, "INSERT INTO chat_threads (audience, " + c.col() + ", topic) VALUES ('crew', $1, $2) ON CONFLICT (" + c.col()
                 + ") WHERE audience = 'crew' AND " + c.col() + " IS NOT NULL DO UPDATE SET topic = chat_threads.topic RETURNING id", c.id(), TOPIC)
                 .query(UUID.class).single();
@@ -133,8 +136,9 @@ public class TeamCommsRoutes {
     @PostMapping("/v1/team/chat/read")
     public ResponseEntity<byte[]> markRead(HttpServletRequest req) {
         UUID id = thread(crew(req));
-        Sql.on(db, "UPDATE chat_threads SET unread_member = 0 WHERE id = $1", id).update();
-        notify.send(Recipient.STAFF, "chat.read", Json.obj("thread_id", id.toString()));
+        // Only a real change tells the consoles: every console event refetches its admin queries.
+        long n = Sql.on(db, "UPDATE chat_threads SET unread_member = 0 WHERE id = $1 AND unread_member > 0", id).update();
+        if (n > 0) notify.send(Recipient.STAFF, "chat.read", Json.obj("thread_id", id.toString()));
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -144,10 +148,9 @@ public class TeamCommsRoutes {
         guard.staff(req);
         enabled();
         List<Object> rows = Sql.on(db, "SELECT " + ChatRoutes.THREAD_COLS + """
-                , t.member_id, COALESCE(p.name, m.name) AS person_name, COALESCE(p.team_name, lp.team_name) AS team_name FROM chat_threads t
+                , t.member_id, COALESCE(p.name, m.name) AS person_name, p.team_name FROM chat_threads t
                            LEFT JOIN pros p ON p.id = t.pro_id
                            LEFT JOIN team_members m ON m.id = t.member_id
-                           LEFT JOIN pros lp ON lp.id = m.pro_id AND lp.kind = 'crew'
                           WHERE t.audience = 'crew' ORDER BY (t.unread_staff > 0) DESC, t.last_message_at DESC LIMIT $1""", AdminRoutes.LIST_LIMIT)
                 .query((rs, n) -> {
                     Map<String, Object> m = ChatRoutes.ThreadRow.read(rs, n).json();
@@ -181,6 +184,7 @@ public class TeamCommsRoutes {
         Crew c = crew(req);
         // The store-review demo crew sees no company notice (demo scope, M3.1).
         if (c.leader() && Sql.on(db, "SELECT demo FROM pros WHERE id = $1", c.id()).query(Boolean.class).single()) return Http.json(200, List.of());
+        // Workers have no demo scope: the store review gets a demo leader only (docs/store/team-app.md).
         List<String> aud = audiencesFor(c.leader());
         List<Object> rows = Sql.on(db, "SELECT " + NOTICE_COLS + " FROM crew_notices WHERE active AND audience IN ($1, $2) ORDER BY pinned DESC, created_at DESC LIMIT $3",
                 aud.get(0), aud.get(1), (long) NOTICE_LIMIT).query((rs, n) -> (Object) notice(rs)).list();
@@ -238,10 +242,14 @@ public class TeamCommsRoutes {
         long id = noticeId(idText);
         NoticeInput in = noticeBody(req);
         String[] v = validNotice(in);
-        long n = Sql.on(db, "UPDATE crew_notices SET audience = $2, title = $3, body = $4, pinned = $5, active = COALESCE($6, active), updated_at = now() WHERE id = $1",
-                id, v[0], v[1], v[2], in.pinned(), in.active()).update();
-        if (n == 0) throw ApiError.notFound();
+        // The self-join reads the row as it was before the update: a hidden notice turned back on is announced.
+        Optional<Boolean> wasActive = Sql.on(db, """
+                UPDATE crew_notices n SET audience = $2, title = $3, body = $4, pinned = $5, active = COALESCE($6, n.active), updated_at = now()
+                  FROM crew_notices o WHERE n.id = $1 AND o.id = n.id RETURNING o.active""",
+                id, v[0], v[1], v[2], in.pinned(), in.active()).query(Boolean.class).optional();
+        if (wasActive.isEmpty()) throw ApiError.notFound();
         Ops.audit(db, "staff", st.id(), "crew_notice.update", Long.toString(id), Json.obj("audience", v[0]));
+        if (Boolean.TRUE.equals(in.active()) && !wasActive.get()) announce(id, v[0], v[1]);
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -266,7 +274,7 @@ public class TeamCommsRoutes {
     }
 
     /**
-     * One push per live leader and/or pool worker in the audience.
+     * One push per live leader and/or pool worker in the audience (the workers Guard.isWorker admits, pending invites too).
      * shortcut: one notify call per person, fine for DODA's tens of crew; batch through the outbox if crews reach thousands.
      */
     private void announce(long id, String audience, String title) {
@@ -278,7 +286,7 @@ public class TeamCommsRoutes {
         }
         if (!audience.equals("leaders")) {
             for (UUID m : Sql.on(db, """
-                    SELECT m.id FROM team_members m JOIN pros p ON p.id = m.pro_id WHERE p.kind = 'pool' AND m.invite_status = 'active'""").query(UUID.class).list()) {
+                    SELECT m.id FROM team_members m JOIN pros p ON p.id = m.pro_id WHERE p.kind = 'pool' AND m.invite_status <> 'removed'""").query(UUID.class).list()) {
                 notify.notify(Recipient.member(m), "crew.notice", "사무실 공지", title, data);
             }
         }
