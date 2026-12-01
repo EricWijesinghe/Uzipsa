@@ -100,6 +100,15 @@ console_served() { # Expo console: its bundle under /admin/_expo/, the shell tem
     && [ "$(code "$(echo "$page" | grep -o '/admin/_expo/static/js/web/entry-[^"]*' | head -n1)")" = 200 ]
 }
 console_legacy_served() { [ "$(code /admin-legacy/)" = 200 ] && grep -q 'base href="/admin-legacy/"' <<<"$(get /admin-legacy/)"; }
+dev_console_served() { # developer console (M5.3): its own bundle under /dev/, here too while no developer host is set
+  local page; [ "$(code /dev/)" = 200 ] && page="$(get /dev/)" && echo "$page" | grep -q 'src="/dev/_expo/static/js/web/entry-'
+}
+legacy_closes_with_the_switch() { # feature.legacy_admin_off: Caddy asks the API before each file; off again, it is back
+  dbq "INSERT INTO settings (key, value) VALUES ('feature.legacy_admin_off', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value" >/dev/null
+  local closed; closed=$(code /admin-legacy/)
+  dbq "UPDATE settings SET value = 'false'::jsonb WHERE key = 'feature.legacy_admin_off'" >/dev/null
+  [ "$closed" = 404 ] && console_legacy_served
+}
 csp_of() { curl_d -D - -o /dev/null "https://$DOMAIN$1" | grep -i '^content-security-policy:'; }
 console_csp_strict() { # console: its scripts and calls on this origin only (the staff token is in its localStorage)
   local csp; csp="$(csp_of /admin/)"
@@ -260,6 +269,8 @@ expect "40 home page views in a row all answer 200" pages_survive_a_burst
 expect "the approved domain is served for the apps" approved_domain_served
 expect "console served at /admin/" console_served
 expect "former console served at /admin-legacy/" console_legacy_served
+expect "developer console served at /dev/" dev_console_served
+expect "former console closes with feature.legacy_admin_off and comes back" legacy_closes_with_the_switch
 expect "console CSP keeps scripts and calls on the origin" console_csp_strict
 expect "app CSP limits connect-src to the payment gateways and forbids eval" csp_tight
 expect "website CSP allows inline scripts by hash only" site_csp_strict
