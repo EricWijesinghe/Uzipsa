@@ -194,9 +194,7 @@ export interface AdminFeatures {
 }
 /** Every staff member may read the switches; the console hides what the viewer cannot change. */
 export const adminFeatures = (api: Api) => call<AdminFeatures>(api, 'GET', '/v1/admin/features');
-/** Developer gate (owner + step-up). */
-export const setFeature = (api: Api, name: string, on: boolean) =>
-  call<AdminFeatures>(api, 'PUT', `/v1/admin/features/${id(name)}`, { body: { on } });
+// setFeature: developer.ts (developer-only calls, kept out of the store apps' bundles).
 /** `{items: [{id, booking_id, amount (null = all), state, requested_by_name, refunded, created_at}]}`, pending first. */
 export const refundRequests = (api: Api, bookingId: string) =>
   call<{ items: Json[] }>(api, 'GET', '/v1/admin/refund-requests', { query: { booking_id: bookingId } });
@@ -346,11 +344,7 @@ export const approveTeamDeviceOffice = (api: Api, deviceId: string) =>
 /** Admin + step-up: ends a bound phone (lost, stolen) or turns a request down; that phone signs in again from scratch. */
 export const revokeTeamDevice = (api: Api, deviceId: string) =>
   call<Json>(api, 'POST', `/v1/admin/team/devices/${id(deviceId)}/revoke`, { body: {} });
-/** Developer + step-up: the team app's fixed-code login for store reviewers (`{phone, code, days?}`); 409 phone_in_use. */
-export const putTeamReview = (api: Api, body: { phone: string; code: string; days?: number }) =>
-  call<Json>(api, 'PUT', '/v1/admin/setup/team-review', { body });
-/** Developer + step-up: the fixed code stops working and the demo crew's sessions end. */
-export const deleteTeamReview = (api: Api) => call<Json>(api, 'DELETE', '/v1/admin/setup/team-review');
+// putTeamReview, deleteTeamReview: developer.ts.
 
 // ---- 기재사항 링크 (M2.2, feature.intake_link) ----
 /** The link state and the customer's submission for one booking; `enabled` false: the switch is off, show nothing. */

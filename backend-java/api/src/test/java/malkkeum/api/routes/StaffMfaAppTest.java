@@ -56,7 +56,7 @@ class StaffMfaAppTest {
     void switchesOff() {
         Features.set(app.db, Features.STAFF_MFA, false);
         Features.set(app.db, Features.NATIVE_PASSKEYS, false);
-        app.db.sql("DELETE FROM settings WHERE key = 'app_links'").update();
+        app.db.sql("DELETE FROM settings WHERE key IN ('app_links', 'console_app_keys')").update();
         app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
     }
 
@@ -276,8 +276,9 @@ class StaffMfaAppTest {
     }
 
     @Test
-    void theAndroidConsoleAppSignsInOnlyWhileTheSwitchIsOnAndItsKeyIsListed() throws Exception {
+    void theAndroidConsoleAppSignsInOnlyWhileTheSwitchIsOnAndItsKeyIsAConsoleKey() throws Exception {
         Account a = account("admin");
+        Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", a.staff().id()).update();
         String host = "127.0.0.1";
         byte[] cred = Codec.random(16);
         Authenticator key = Authenticator.es256(cred);
@@ -286,10 +287,28 @@ class StaffMfaAppTest {
                 VALUES ($1, $2, $3, $4, -7, 0, '{}', 'Phone')""", a.staff().id(), host, Codec.b64url(cred), Codec.b64url(key.spki())).update();
         String fp = String.join(":", java.util.Collections.nCopies(32, "CD"));
         String app1 = "android:apk-key-hash:" + WebAuthn.apkKeyHash(fp);
+        // The customer and partner apps' certificates are no console key, whatever app id an APK signed with them claims.
         Sql.on(app.db, "INSERT INTO settings (key, value) VALUES ('app_links', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
                 Sql.jsonb(Json.obj("android_cert_sha256", List.of(fp)))).update();
-
+        Features.set(app.db, Features.NATIVE_PASSKEYS, true);
         String mfa = (String) login(a).at("mfa_token");
+        Res appCert = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa,
+                "passkey", assertion(key, cred, post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", mfa)), host, app1, 0)));
+        assertEquals(401, appCert.status(), "an app-links certificate signs no console passkey");
+
+        Res tooMany = app.call("PUT", "/v1/admin/console-app-keys", a.staff().token(), Json.obj("android_cert_sha256", List.of(fp, fp, fp, fp, fp)),
+                "x-step-up", a.staff().stepup());
+        assertEquals(400, tooMany.status(), tooMany.toString());
+        assertEquals(403, app.call("PUT", "/v1/admin/console-app-keys", a.staff().token(), Json.obj("android_cert_sha256", List.of(fp))).status(),
+                "developer step-up");
+        Res saved = app.call("PUT", "/v1/admin/console-app-keys", a.staff().token(), Json.obj("android_cert_sha256", List.of(fp.toLowerCase())),
+                "x-step-up", a.staff().stepup());
+        assertEquals(200, saved.status(), saved.toString());
+        assertEquals(List.of(fp), saved.at("android_cert_sha256"));
+        assertEquals(List.of(fp), app.call("GET", "/v1/admin/console-app-keys", a.staff().token(), null).at("android_cert_sha256"));
+
+        Features.set(app.db, Features.NATIVE_PASSKEYS, false);
+        mfa = (String) login(a).at("mfa_token");
         Res off = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa,
                 "passkey", assertion(key, cred, post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", mfa)), host, app1, 0)));
         assertEquals(401, off.status(), "switch off: an app-signed assertion is not a factor");

@@ -147,7 +147,11 @@ describe('Metro stand-ins', () => {
   });
 
   it('reaches admin-only screens only through sections/admin', () => {
-    const adminOnly = /from '(\.\.?\/)+(screens\/)?(staff|payout-accounts|settings|rules|notify|team-devices)'/;
+    // Every module the admin screen map imports, so a screen added there is covered without editing this test.
+    const index = readFileSync(join(SRC, 'sections', 'admin', 'index.ts'), 'utf8');
+    const names = [...index.matchAll(/from '\.\.\/\.\.\/screens\/([\w-]+)'/g)].map((m) => m[1]);
+    expect(names).toEqual(expect.arrayContaining(['account', 'audit', 'banners', 'sms', 'staff', 'team-devices']));
+    const adminOnly = new RegExp(`from '(\\.\\.?/)+(screens/)?(${names.join('|')})'`);
     const outside = [...files(SRC), ...files(join(ROOT, 'app'))].filter(
       // Developer sections ship only in the developer console, which carries every admin screen too.
       (p) =>

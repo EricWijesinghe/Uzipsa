@@ -119,7 +119,9 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/team/chat"), RustRoutes.key("GET", "/v1/team/chat/messages"), RustRoutes.key("POST", "/v1/team/chat/messages"),
             RustRoutes.key("POST", "/v1/team/chat/read"), RustRoutes.key("GET", "/v1/admin/crew-threads"), RustRoutes.key("GET", "/v1/team/notices"),
             RustRoutes.key("GET", "/v1/admin/crew-notices"), RustRoutes.key("POST", "/v1/admin/crew-notices"),
-            RustRoutes.key("PUT", "/v1/admin/crew-notices/{id}"), RustRoutes.key("DELETE", "/v1/admin/crew-notices/{id}"));
+            RustRoutes.key("PUT", "/v1/admin/crew-notices/{id}"), RustRoutes.key("DELETE", "/v1/admin/crew-notices/{id}"),
+            // M5.1 console app signing keys (native passkeys)
+            RustRoutes.key("GET", "/v1/admin/console-app-keys"), RustRoutes.key("PUT", "/v1/admin/console-app-keys"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
