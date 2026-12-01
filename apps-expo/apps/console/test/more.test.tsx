@@ -231,6 +231,27 @@ describe('개발자만', () => {
     expect(sent(calls, 'PUT /v1/admin/features/native_passkeys')[1]?.body).toEqual({ on: true });
   });
 
+  it("keeps the console apps' signing keys apart from app links, one fingerprint per line", async () => {
+    const a = Array(32).fill('AB').join(':');
+    const b = Array(32).fill('CD').join(':');
+    const { calls } = await mount(<OpsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: true },
+      'GET /v1/admin/console-app-keys': { android_cert_sha256: [a] },
+      'PUT /v1/admin/console-app-keys': needsStepUp({ android_cert_sha256: [a, b] }),
+      'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
+    });
+    const field = await screen.findByLabelText(t('npkKeysTitle'));
+    expect(field.props.value).toBe(a);
+    await fireEvent.changeText(field, `${a}\n ${b.toLowerCase()},\n`);
+    await fireEvent.press(screen.getByRole('button', { name: t('npkKeysSave') }));
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/console-app-keys')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/console-app-keys')[1]?.body).toEqual({
+      android_cert_sha256: [a, b.toLowerCase()],
+    });
+  });
+
   it('keeps feature switches and maintenance read-only for an admin', async () => {
     await mount(<OpsScreen />, {
       'GET /v1/admin/features': locked,

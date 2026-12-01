@@ -6,9 +6,9 @@ import { i18next, initI18n, labels, type T } from '@uzipsa/i18n';
 
 import { firstRunError } from '../app/first-run';
 import { pickFile, saveBlob } from '../src/files';
-import { devLocked, localized, str, toInt } from '../src/kit';
+import { auditStamp, devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferConfirmed, transferTargets } from '../src/screens/account';
-import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/audit';
+import { actionLabel, actorName, periodQuery } from '../src/screens/audit';
 import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';

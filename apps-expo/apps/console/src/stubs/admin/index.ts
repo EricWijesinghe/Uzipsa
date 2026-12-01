@@ -2,4 +2,5 @@
 
 import type { ComponentType } from 'react';
 
+export const ADMIN_MARK = '';
 export const ADMIN_SCREENS: Record<string, ComponentType> = {};

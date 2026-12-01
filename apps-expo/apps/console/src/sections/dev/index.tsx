@@ -4,12 +4,19 @@
 import { useState, type ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { adminFeatures, deleteTeamReview, isApiError, putTeamReview, setFeature, useApi } from '@uzipsa/api';
+import { adminFeatures, isApiError, useApi } from '@uzipsa/api';
+import {
+  consoleAppKeys,
+  deleteTeamReview,
+  putConsoleAppKeys,
+  putTeamReview,
+  setFeature,
+} from '@uzipsa/api/src/developer';
 import { phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { SecondaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Muted, ToggleRow, useAdmin, useRun } from '../../kit';
+import { Card, LabeledField, Loaded, Muted, ToggleRow, useAdmin, useRun } from '../../kit';
 import ServerScreen from './server';
 import SetupWizardScreen from './setup';
 
@@ -43,22 +50,65 @@ export function DeveloperGuardSection() {
   const f = useAdmin(['features'], adminFeatures).data;
   if (f?.viewer_is_developer !== true) return null;
   return (
-    <Card title={t('devGuardTitle')}>
-      {SWITCHES.map(([name, label, hint]) => (
-        <ToggleRow
-          key={name}
-          label={t(label)}
-          hint={t(hint)}
-          value={f.features?.[name] === true}
-          onChange={(v) =>
-            void run(() => setFeature(api, name, v), {
-              done: 'cSaved',
-              // The former console closes only through the developer host (its self-test).
-              failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
+    <>
+      <Card title={t('devGuardTitle')}>
+        {SWITCHES.map(([name, label, hint]) => (
+          <ToggleRow
+            key={name}
+            label={t(label)}
+            hint={t(hint)}
+            value={f.features?.[name] === true}
+            onChange={(v) =>
+              void run(() => setFeature(api, name, v), {
+                done: 'cSaved',
+                // The former console closes only through the developer host (its self-test).
+                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
+              })
+            }
+          />
+        ))}
+      </Card>
+      <ConsoleKeys />
+    </>
+  );
+}
+
+/** Fingerprints typed one per line (commas and spaces work too). */
+const fingerprintLines = (text: string) => text.split(/[\s,]+/).filter((l) => l !== '');
+
+/** The console apps' Play app-signing keys: the only certificates their passkeys trust (feature.native_passkeys). */
+function ConsoleKeys() {
+  const keys = useAdmin(['console-app-keys'], consoleAppKeys);
+  return <Loaded query={keys}>{(k) => <ConsoleKeysForm saved={k.android_cert_sha256} />}</Loaded>;
+}
+
+function ConsoleKeysForm({ saved }: { saved: string[] }) {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const [text, setText] = useState(saved.join('\n'));
+  return (
+    <Card title={t('npkKeysTitle')}>
+      <LabeledField
+        label={t('npkKeysTitle')}
+        hint={t('npkKeysHint')}
+        value={text}
+        onChangeText={setText}
+        multiline
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      <View style={s.buttons}>
+        <SecondaryButton
+          label={t('npkKeysSave')}
+          disabled={busy}
+          onPress={() =>
+            void run(() => putConsoleAppKeys(api, { android_cert_sha256: fingerprintLines(text) }), {
+              done: 'cSetupSaved',
             })
           }
         />
-      ))}
+      </View>
     </Card>
   );
 }

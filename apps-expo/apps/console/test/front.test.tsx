@@ -5,7 +5,7 @@ import * as RN from 'react-native';
 import type { FakeCall } from '@uzipsa/api/src/testing';
 import { addDays, dateLabel, seoulDate } from '@uzipsa/domain';
 
-import BannersScreen from '../src/screens/content';
+import BannersScreen from '../src/screens/banners';
 import InboxScreen from '../src/screens/inbox';
 import PricingScreen from '../src/screens/pricing';
 import ScheduleScreen from '../src/screens/schedule';
