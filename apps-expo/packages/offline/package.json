@@ -6,12 +6,12 @@
   "types": "src/index.ts",
   "dependencies": {
     "@uzipsa/api": "*",
-    "@uzipsa/domain": "*",
-    "expo-crypto": "58.0.8",
-    "expo-sqlite": "58.0.17"
+    "@uzipsa/domain": "*"
   },
   "peerDependencies": {
+    "expo-crypto": "*",
     "expo-file-system": "*",
-    "expo-secure-store": "*"
+    "expo-secure-store": "*",
+    "expo-sqlite": "*"
   }
 }

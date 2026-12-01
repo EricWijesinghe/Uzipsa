@@ -92,6 +92,11 @@ export interface TeamJob {
   customer_phone: string | null;
   address: { road_address?: string; detail?: string; size_pyeong?: number } | null;
   visit_notes: Record<string, unknown> | null;
+  /** The crew's field step (M3.2): arrived, started, done; null before arrival. */
+  progress?: 'arrived' | 'started' | 'done' | null;
+  /** Edit version a memo change names; an office edit moves it (409 booking_changed). */
+  version?: number;
+  team_memo?: string | null;
 }
 
 export const teamJobs = (api: Api, from: string, to: string) =>

@@ -74,6 +74,8 @@ export function buildConfig(env: Env): ExpoConfig {
     plugins: [
       'expo-router',
       ['expo-secure-store', { faceIDPermission: false }],
+      // The offline job store is encrypted (plan §6): SQLCipher, keyed from the Keychain / Keystore.
+      ['expo-sqlite', { useSQLCipher: true }],
       ['expo-build-properties', { android: { usesCleartextTraffic: allowsCleartext(env) } }],
     ],
     experiments: { typedRoutes: false },
