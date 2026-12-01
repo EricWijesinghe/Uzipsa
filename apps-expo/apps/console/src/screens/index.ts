@@ -6,6 +6,8 @@ import { createElement, type ComponentType, type ReactElement } from 'react';
 import AccountScreen from './account';
 import AssignScreen from './assign';
 import AuditScreen from './audit';
+import CallDeskScreen from './call-desk';
+import CallsScreen from './calls';
 import BannersScreen from './content';
 import CrewScreen from './crew';
 import CustomersScreen from './customers';
@@ -56,6 +58,8 @@ const SCREENS: Record<string, ComponentType> = {
   'team-devices': TeamDevicesScreen,
   workers: WorkersScreen,
   crew: CrewScreen,
+  calls: CallsScreen,
+  'call-desk': CallDeskScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */
