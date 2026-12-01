@@ -917,5 +917,9 @@
   "tmPinned": "고정",
   "tmPhoto": "사진",
   "err_owner_confirm_mismatch": "입력한 이메일이 넘겨받을 관리자의 이메일과 달라요.",
-  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요"
+  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요",
+  "npkSwitch": "앱 패스키 (상담·관리 앱)",
+  "npkHint": "켜면 상담 앱과 관리 앱이 이 주소의 패스키로 로그인해요. 먼저 앱 링크 설정에 두 앱의 서명 인증서 지문과 Apple 팀 ID를 넣어 주세요.",
+  "err_passkey_add_on_web": "이 기기에서는 패스키를 웹 콘솔에서 추가해 주세요. 추가한 패스키로 앱에서도 로그인할 수 있어요.",
+  "err_web_only": "이 기능은 웹 콘솔에서 써 주세요."
 }

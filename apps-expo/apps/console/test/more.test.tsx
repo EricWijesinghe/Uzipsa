@@ -218,6 +218,19 @@ describe('개발자만', () => {
     expect(screen.queryByText('개발자 보호')).toBeNull();
   });
 
+  it("offers the developer the console apps' passkey switch", async () => {
+    const { calls } = await mount(<OpsScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/features': { features: {}, viewer_is_developer: true },
+      'PUT /v1/admin/features/native_passkeys': needsStepUp({ features: { native_passkeys: true } }),
+      'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
+    });
+    await fireEvent(await screen.findByLabelText(t('npkSwitch')), 'valueChange', true);
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/features/native_passkeys')).toHaveLength(2));
+    expect(sent(calls, 'PUT /v1/admin/features/native_passkeys')[1]?.body).toEqual({ on: true });
+  });
+
   it('keeps feature switches and maintenance read-only for an admin', async () => {
     await mount(<OpsScreen />, {
       'GET /v1/admin/features': locked,

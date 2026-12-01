@@ -939,5 +939,9 @@
   "tmPinned": "Pinned",
   "tmPhoto": "Photo",
   "err_owner_confirm_mismatch": "The email you typed is not the new admin's email.",
-  "oaTransferConfirm": "To confirm, type the email of the admin who takes over"
+  "oaTransferConfirm": "To confirm, type the email of the admin who takes over",
+  "npkSwitch": "Passkeys in the console apps",
+  "npkHint": "On: the desk and admin apps sign in with this address's passkeys. First add both apps' signing certificate fingerprints and the Apple Team ID under app links.",
+  "err_passkey_add_on_web": "On this device, add the passkey in the web console. The app can then sign in with it.",
+  "err_web_only": "Please use this in the web console."
 }

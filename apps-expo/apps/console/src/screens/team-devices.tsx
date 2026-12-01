@@ -9,18 +9,15 @@ import {
   adminFeatures,
   adminTeamDevices,
   approveTeamDeviceOffice,
-  deleteTeamReview,
-  isApiError,
-  putTeamReview,
   revokeTeamDevice,
   useApi,
   type Json,
 } from '@uzipsa/api';
-import { phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { FilterChips, light, SecondaryButton, space, StatusPill, TextButton, Txt, useToast } from '@uzipsa/ui';
+import { FilterChips, light, SecondaryButton, space, StatusPill, TextButton, Txt } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { Card, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { TeamReviewCard } from '../sections/dev';
 
 type Show = 'pending' | 'all';
 
@@ -103,45 +100,6 @@ function DeviceRow({ row }: { row: Json }) {
         />
       </View>
     </View>
-  );
-}
-
-/** Developer only: a fixed phone and code that sign app reviewers in as the demo crew (demo jobs only). */
-function TeamReviewCard() {
-  const { t } = useT();
-  const api = useApi();
-  const toast = useToast();
-  const { run, busy } = useRun();
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const save = () => {
-    if (!/^\d{6}$/.test(code) || phoneDigits(phone).length < 9) return toast(t('cInvalidValue'));
-    void run(() => putTeamReview(api, { phone: phoneDigits(phone), code }), {
-      done: 'cSetupSaved',
-      failure: (e) => (isApiError(e, 'phone_in_use') ? t('cReviewPhoneInUse') : null),
-    });
-  };
-  return (
-    <Card title={t('tdReviewTitle')}>
-      <Muted>{t('tdReviewHint')}</Muted>
-      <LabeledField label={t('cReviewPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-      <LabeledField
-        label={t('cReviewCode')}
-        value={code}
-        onChangeText={setCode}
-        keyboardType="number-pad"
-        maxLength={6}
-      />
-      <View style={s.buttons}>
-        <SecondaryButton label={t('cReviewEnable')} onPress={save} disabled={busy} />
-        <TextButton
-          label={t('cSetupClear')}
-          color={light.danger}
-          disabled={busy}
-          onPress={() => void run(() => deleteTeamReview(api), { done: 'cSetupSaved' })}
-        />
-      </View>
-    </Card>
   );
 }
 

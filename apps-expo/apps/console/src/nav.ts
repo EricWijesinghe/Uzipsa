@@ -1,5 +1,7 @@
 import type { MessageKey } from '@uzipsa/i18n';
 
+import { ADMIN_BUILD } from './sections/admin/build';
+
 export interface ConsoleSection {
   /** URL segment: /admin/<slug> */
   slug: string;
@@ -116,7 +118,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
 
 export const LANDING = 'inbox';
 
-export const isAdmin = (role: string | null) => role === 'staff_admin';
+/** An admin, in a build that has the admin screens (the staff native app has none: admins sign in as staff there). */
+export const isAdmin = (role: string | null) => ADMIN_BUILD && role === 'staff_admin';
 
 /** The switches as GET /v1/admin/features answers them; missing means off. */
 export type Features = Record<string, boolean> | undefined;
