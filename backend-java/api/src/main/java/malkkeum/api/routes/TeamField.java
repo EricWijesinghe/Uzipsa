@@ -39,10 +39,12 @@ public final class TeamField {
         if (!Features.on(db, Features.TEAM_APP)) throw ApiError.notFound();
     }
 
-    /** The leader's own job, or 404: other crews' jobs are invisible, not forbidden. */
+    /** The leader's own job in the leader's scope (the store-review demo crew sees demo bookings only), else 404. */
     static BookingRow ownJob(JdbcClient db, UUID leader, UUID id) {
         BookingRow b = BookingRow.find(db, id).orElseThrow(ApiError::notFound);
-        if (!leader.equals(b.proId())) throw ApiError.notFound();
+        boolean sameScope = Sql.on(db, "SELECT b.demo = p.demo FROM bookings b, pros p WHERE b.id = $1 AND p.id = $2", id, leader)
+                .query(Boolean.class).optional().orElse(false);
+        if (!leader.equals(b.proId()) || !sameScope) throw ApiError.notFound();
         return b;
     }
 
