@@ -41,7 +41,8 @@ class CrewAppTest {
 
     @BeforeAll
     static void boot() throws Exception {
-        Optional<MoneyApp> m = MoneyApp.boot(false);
+        // dev mode: without a Solapi sender only a dev app queues texts, and the reminder test counts them
+        Optional<MoneyApp> m = MoneyApp.boot(true);
         assumeTrue(m.isPresent(), "TEST_DATABASE_URL not set");
         app = m.get();
     }
@@ -150,8 +151,11 @@ class CrewAppTest {
         // days off: not today, not while a day stands, and an offer on a day off is refused
         String today = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
         assertEquals("day_too_soon", app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", today, "off", true)).code());
-        assertEquals("day_offered", app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", day.toString(), "off", true)).code());
-        LocalDate next = day.plusDays(1);
+        // days off only reach MAX_RANGE_DAYS ahead, so this part uses a near day rather than the far random one
+        LocalDate soon = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(ThreadLocalRandom.current().nextLong(2, TeamRoutes.MAX_RANGE_DAYS));
+        Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date) VALUES ($1, $2, $3)", w, l, soon).update();
+        assertEquals("day_offered", app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", soon.toString(), "off", true)).code());
+        LocalDate next = soon.plusDays(1);
         assertEquals(200, app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", next.toString(), "off", true)).status());
         Res offOffer = app.call("PUT", "/v1/admin/assign/crew-days", staff, Json.obj("date", next.toString(), "member_id", w.toString(), "leader_id", l.toString()));
         assertEquals("worker_day_off", offOffer.code());
@@ -307,6 +311,19 @@ class CrewAppTest {
         UUID l = leader();
         Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, status) VALUES ($1, $3, $4, 'accepted'), ($2, $3, $4, 'accepted')", noPush, withPush, l, day).update();
         Sql.on(app.db, "INSERT INTO push_tokens (token, owner_role, owner_id, platform) VALUES ($1, 'member', $2, 'android')", "crew-test-" + withPush, withPush).update();
+        // the dev app's fake send deletes a sent text at once; keep reminder rows so the counts below do not race it
+        app.db.sql("CREATE FUNCTION test_keep_crew_texts() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$").update();
+        app.db.sql("CREATE TRIGGER test_keep_crew_texts BEFORE DELETE ON notification_outbox FOR EACH ROW WHEN (OLD.kind = 'crew.day.reminder')"
+                + " EXECUTE FUNCTION test_keep_crew_texts()").update();
+        try {
+            remindAndCount(job, noPush, withPush, l);
+        } finally {
+            app.db.sql("DROP TRIGGER test_keep_crew_texts ON notification_outbox").update();
+            app.db.sql("DROP FUNCTION test_keep_crew_texts()").update();
+        }
+    }
+
+    private void remindAndCount(CrewJobs job, UUID noPush, UUID withPush, UUID l) {
         job.pass(CrewDays.remindFrom(day).plusSeconds(60));
         assertEquals(1L, texts(noPush), "no push token: the reminder goes by SMS with sms.worker off");
         assertEquals(0L, texts(withPush), "a phone with push gets the push only");
