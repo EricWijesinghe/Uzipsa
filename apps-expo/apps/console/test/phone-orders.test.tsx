@@ -31,6 +31,9 @@ describe('phone order form', () => {
     expect(phoneOrderBody({ ...filled, phone: '+82 10-1234-5678' })).toEqual({
       body: expect.objectContaining({ phone: '01012345678' }),
     });
+    expect(phoneOrderBody({ ...filled, phone: '+82 010 1234 5678' })).toEqual({
+      body: expect.objectContaining({ phone: '01012345678' }),
+    });
     expect(phoneOrderBody({ ...filled, service: '' })).toEqual({ error: 'phnErrService' });
     expect(phoneOrderBody({ ...filled, date: '24/12/2026' })).toEqual({ error: 'phnErrDate' });
     expect(phoneOrderBody({ ...filled, hour: '24' })).toEqual({ error: 'phnErrHour' });
@@ -79,7 +82,8 @@ describe('nav', () => {
       groupsFor('staff_consultant', f).flatMap((g) => g.sections.map((s) => s.slug));
     expect(slugs()).not.toContain('phone-orders');
     expect(slugs({ phone_orders: false })).not.toContain('phone-orders');
-    expect(slugs({ phone_orders: true })).toContain('phone-orders');
+    // last, so its arrival once the switches load pushes no row down
+    expect(slugs({ phone_orders: true }).at(-1)).toBe('phone-orders');
     expect(findSection('phone-orders', 'staff_consultant', { phone_orders: true })?.label).toBe('phnTitle');
     expect(isGated('phone-orders')).toBe(true);
     expect(isGated('inbox')).toBe(false);
@@ -202,5 +206,29 @@ describe('사무실 정보', () => {
     await waitFor(() =>
       expect(sent(calls, 'POST /v1/admin/bookings/b1/notes')[0]?.body).toEqual({ body: '현관 비밀번호 문자로 받기' }),
     );
+  });
+
+  it('keeps a half-typed note through a save and takes the stored choices from the new version', async () => {
+    let stored = office;
+    const { calls } = await mount(<OfficePanel bookingId="b1" />, {
+      'GET /v1/admin/features': { features: { phone_orders: true } },
+      'GET /v1/admin/bookings/b1/office': () => ({ body: stored }),
+      'GET /v1/admin/office/lists': LISTS,
+      'PUT /v1/admin/bookings/b1/office': () => {
+        stored = { ...office, inflow_source_id: 5, version: 4 };
+        return { body: stored };
+      },
+    });
+    expect(await screen.findByText('오후 통화 원함')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('phnNoteAdd')), '반쯤 쓴 메모');
+    await fireEvent.press(screen.getByRole('button', { name: '네이버' }));
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings/b1/office').length).toBeGreaterThan(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: t('save') }).props.accessibilityState).toMatchObject({
+        disabled: true,
+      }),
+    );
+    expect(screen.getByLabelText(t('phnNoteAdd')).props.value).toBe('반쯤 쓴 메모');
   });
 });

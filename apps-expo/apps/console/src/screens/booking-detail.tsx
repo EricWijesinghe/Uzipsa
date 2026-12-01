@@ -126,7 +126,6 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
         </Card>
       ) : null}
       {stage === 'consult' || stage === 'requested' ? <Muted>{t('cPayInChatHint')}</Muted> : null}
-      <OfficePanel bookingId={b.id} />
       <Actions b={b} paid={refundable(d.payments)} />
       <RefundRequests bookingId={b.id} />
       {b.thread_id ? (
@@ -135,6 +134,8 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
           onPress={() => router.push(`/inbox?thread=${encodeURIComponent(b.thread_id as string)}`)}
         />
       ) : null}
+      {/* Last on the page: it loads after the booking, so nothing below it can be pushed down. */}
+      <OfficePanel bookingId={b.id} />
     </View>
   );
 }

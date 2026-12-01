@@ -14,6 +14,7 @@ const ALIAS: Record<string, IconId> = {
   c_rules: 'c_staff',
   c_notify: 'c_chat',
   c_renewals: 'c_bookings',
+  c_phone_orders: 'c_customers',
 };
 
 export function iconSource(id: string): number | null {

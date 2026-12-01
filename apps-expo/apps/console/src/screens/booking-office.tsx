@@ -18,6 +18,7 @@ import {
 import { dateLabel } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { FilterChips, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import { duration, enterStyle, useGlass, usePresence } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, str, useAdmin, useRun, useWide } from '../kit';
 import { TagChecks } from './phone-orders';
@@ -39,19 +40,31 @@ export function OfficePanel({ bookingId }: { bookingId: string }) {
   const office = useAdmin(['booking-office', bookingId], (api) => bookingOffice(api, bookingId), on);
   const lists = useAdmin(['office-lists'], officeLists, on);
   const { t } = useT();
+  const { reduceMotion } = useGlass();
+  const ms = reduceMotion ? duration.reduced : duration.medium;
+  const { phase } = usePresence(on, ms);
   if (!on) return null;
   return (
-    <Card title={t('phnOfficeTitle')}>
-      <Loaded query={office}>
-        {(o) => (
-          <Loaded query={lists}>
-            {(l) => (
-              <Fields key={o.version} o={o} brands={l.brands} sources={l.sources} tags={l.tags} bookingId={bookingId} />
-            )}
-          </Loaded>
-        )}
-      </Loaded>
-    </Card>
+    <View style={enterStyle(phase, { translateY: space.sm }, reduceMotion, ms)}>
+      <Card title={t('phnOfficeTitle')}>
+        <Loaded query={office}>
+          {(o) => (
+            <Loaded query={lists}>
+              {(l) => (
+                <Fields
+                  key={bookingId}
+                  o={o}
+                  brands={l.brands}
+                  sources={l.sources}
+                  tags={l.tags}
+                  bookingId={bookingId}
+                />
+              )}
+            </Loaded>
+          )}
+        </Loaded>
+      </Card>
+    </View>
   );
 }
 
@@ -102,6 +115,14 @@ function Fields({
   const [source, setSource] = useState(o.inflow_source_id);
   const [chosen, setChosen] = useState(o.tag_ids);
   const [note, setNote] = useState('');
+  // A save raises the version: take the stored choices then, without remounting (a half-typed note stays).
+  const [seen, setSeen] = useState(o.version);
+  if (seen !== o.version) {
+    setSeen(o.version);
+    setBrand(o.brand_id);
+    setSource(o.inflow_source_id);
+    setChosen(o.tag_ids);
+  }
   const save = () =>
     void run(
       () =>

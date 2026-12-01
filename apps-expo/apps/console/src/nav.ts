@@ -28,7 +28,6 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     sections: [
       { slug: 'inbox', icon: 'c_chat', label: 'cInbox', hint: 'navHintChat' },
       { slug: 'schedule', icon: 'c_bookings', label: 'navSchedule', hint: 'navHintBookings' },
-      { slug: 'phone-orders', icon: 'c_quotes', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
       { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
       { slug: 'banners', icon: 'c_banner', label: 'navBanners', hint: 'navHintBanner', adminOnly: true },
     ],
@@ -53,6 +52,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'audit', icon: 'c_audit', label: 'cAudit', hint: 'navHintAudit', adminOnly: true },
       { slug: 'privacy', icon: 'c_privacy', label: 'prqTitle', hint: 'navHintPrivacy' },
       { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
+      // Switch-gated rows go last: appearing once the switches load, they push no row down.
+      { slug: 'phone-orders', icon: 'c_phone_orders', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
     ],
   },
 ];
