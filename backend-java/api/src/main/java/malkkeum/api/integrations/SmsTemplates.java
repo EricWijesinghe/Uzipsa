@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -24,6 +25,7 @@ import malkkeum.api.routes.Brand;
 import malkkeum.api.security.Crypto;
 import malkkeum.api.security.Features;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -150,7 +152,12 @@ public final class SmsTemplates {
     public record Rendered(UUID userId, String phone, String text, String logged, Map<String, Object> account, Map<String, Object> outboxData) {}
 
     private record Facts(UUID userId, String phone, String name, boolean deleted, String number, LocalDate visitDate, int startHour, Long deposit,
-            Long total, long extra, UUID proId, String balanceCollect, String brand, String leader, boolean allowed) {}
+            Long total, long extra, long discount, long paid, UUID proId, String balanceCollect, String brand, String leader, boolean allowed) {
+        Facts collecting(String collect) {
+            return collect == null ? this : new Facts(userId, phone, name, deleted, number, visitDate, startHour, deposit, total, extra, discount, paid,
+                    proId, collect, brand, leader, allowed);
+        }
+    }
 
     /** The verified account a balance request may name: the assigned team leader's, approved and out of its cooldown. */
     static final String VERIFIED_LEADER_ACCOUNT = """
@@ -163,8 +170,13 @@ public final class SmsTemplates {
      * with a conflict code when the booking may not get it or a used value is missing.
      */
     public static Rendered render(JdbcClient db, byte[] dataKey, UUID booking, String kind, Map<String, String> links) {
+        return render(db, dataKey, booking, kind, links, null);
+    }
+
+    /** As above, rendered as if {@code collect} (leader or office) collected the balance; null keeps the booking's own. */
+    public static Rendered render(JdbcClient db, byte[] dataKey, UUID booking, String kind, Map<String, String> links, String collect) {
         List<String> allowed = Optional.ofNullable(KINDS.get(kind)).orElseThrow(() -> ApiError.badRequest("unknown_kind"));
-        Facts f = facts(db, booking);
+        Facts f = facts(db, booking).collecting(collect);
         if (!f.allowed()) throw ApiError.conflict("automation_blocked");
         if (f.deleted()) throw ApiError.conflict("customer_deleted");
         String body = Sql.on(db, "SELECT body FROM notify_templates WHERE kind = $1 AND locale = $2", kind, LOCALE).query(String.class).optional()
@@ -223,14 +235,14 @@ public final class SmsTemplates {
 
     private static Facts facts(JdbcClient db, UUID booking) {
         return Sql.on(db, """
-                SELECT b.user_id, u.phone, u.name, u.deleted_at IS NOT NULL, b.number, b.visit_date, b.start_hour, b.deposit, COALESCE(b.final_price, b.estimate),
-                       b.extra_amount, b.pro_id, b.balance_collect, br.name, COALESCE(NULLIF(btrim(p.name), ''), NULLIF(btrim(p.team_name), '')),"""
+                SELECT b.user_id, u.phone, u.name, u.deleted_at IS NOT NULL, b.number, b.visit_date, b.start_hour, b.deposit, COALESCE(b.final_price, b.list_price, b.estimate),
+                       b.extra_amount, b.discount, b.paid_amount, b.pro_id, b.balance_collect, br.name, COALESCE(NULLIF(btrim(p.name), ''), NULLIF(btrim(p.team_name), '')),"""
                 + Automation.allowed("b") + """
                   FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN brands br ON br.id = b.brand_id LEFT JOIN pros p ON p.id = b.pro_id
                  WHERE b.id = $1""", booking)
                 .query((rs, n) -> new Facts(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getString(5),
                         rs.getObject(6, LocalDate.class), rs.getInt(7), rs.getObject(8, Long.class), rs.getObject(9, Long.class), rs.getLong(10),
-                        rs.getObject(11, UUID.class), rs.getString(12), rs.getString(13), rs.getString(14), rs.getBoolean(15)))
+                        rs.getLong(11), rs.getLong(12), rs.getObject(13, UUID.class), rs.getString(14), rs.getString(15), rs.getString(16), rs.getBoolean(17)))
                 .optional().orElseThrow(ApiError::notFound);
     }
 
@@ -243,9 +255,10 @@ public final class SmsTemplates {
         if (f.leader() != null) v.put(LEADER, f.leader());
         if (f.deposit() != null) v.put(DEPOSIT, won(f.deposit()));
         if (f.total() != null) {
-            long balance = Math.max(0, f.total() - (f.deposit() == null ? 0 : f.deposit()));
-            v.put(BALANCE, won(balance));
-            v.put(TOTAL, won(balance + f.extra()));
+            // What is still owed, as the daily settle counts it; a deposit not paid yet already counts as asked for.
+            long credited = f.discount() + Math.max(f.paid(), f.deposit() == null ? 0 : f.deposit());
+            v.put(BALANCE, won(Math.max(0, f.total() - credited)));
+            v.put(TOTAL, won(Math.max(0, f.total() + f.extra() - credited)));
         }
         v.put(EXTRA, won(f.extra()));
         String link = links.get(INTAKE_LINK);
@@ -270,9 +283,19 @@ public final class SmsTemplates {
      */
     public static long send(JdbcClient db, TransactionTemplate tx, byte[] dataKey, SmsOutbox outbox, UUID booking, String kind, UUID sentBy,
             Map<String, String> links) {
+        return send(db, tx, dataKey, outbox, booking, kind, sentBy, links, null, s -> {});
+    }
+
+    /**
+     * As above, rendered for {@code collect} (see render), with {@code inTx} run first in the send's transaction: what it
+     * writes commits only with the queued text, and what it throws sends nothing.
+     */
+    public static long send(JdbcClient db, TransactionTemplate tx, byte[] dataKey, SmsOutbox outbox, UUID booking, String kind, UUID sentBy,
+            Map<String, String> links, String collect, Consumer<TransactionStatus> inTx) {
         if (!Features.on(db, Features.SMS_CUSTOMER)) throw ApiError.conflict("sms_customer_off");
-        Rendered r = render(db, dataKey, booking, kind, links);
+        Rendered r = render(db, dataKey, booking, kind, links, collect);
         long[] ids = tx.execute(s -> {
+            inTx.accept(s);
             Sql.on(db, "SELECT pg_advisory_xact_lock(hashtext($1))", "sms_send:" + r.userId() + ":" + kind).query((rs, n) -> 0).single();
             if (throttledUntil(db, r.userId(), kind).isPresent()) throw ApiError.quota("sms_throttled");
             long outboxId;

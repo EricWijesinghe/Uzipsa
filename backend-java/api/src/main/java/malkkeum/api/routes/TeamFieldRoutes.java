@@ -11,6 +11,7 @@ import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
+import malkkeum.api.core.Query;
 import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.SmsOutbox;
 import malkkeum.api.integrations.SmsTemplates;
@@ -177,6 +178,7 @@ public class TeamFieldRoutes {
             Long before = Sql.on(db, "SELECT extra_amount FROM bookings WHERE id = $1 AND balance_requested_at IS NULL FOR UPDATE", id)
                     .query(Long.class).optional().orElseThrow(() -> ApiError.conflict("balance_already_requested"));
             Sql.on(db, "UPDATE bookings SET extra_amount = $2, extra_note = $3, updated_at = now() WHERE id = $1", id, in.amount(), note).update();
+            TeamField.unsettle(db, id);
             BookingEvents.append(db, id, "money", String.valueOf(before), String.valueOf(in.amount()), "pro", j.leader().id(), null,
                     Json.obj("extra", in.amount(), "note", note));
         });
@@ -218,7 +220,8 @@ public class TeamFieldRoutes {
     @GetMapping("/v1/team/jobs/{id}/balance-request")
     public ResponseEntity<byte[]> balancePreview(HttpServletRequest req, @PathVariable("id") String idText) {
         Job j = job(req, idText);
-        SmsTemplates.Rendered r = SmsTemplates.render(db, cfg.dataKey(), j.b().id(), "balance_request", Map.of());
+        String collect = collect(Query.parse(req.getQueryString()).opt("collect").orElse(null));
+        SmsTemplates.Rendered r = SmsTemplates.render(db, cfg.dataKey(), j.b().id(), "balance_request", Map.of(), collect);
         return Http.json(200, Json.obj("body", r.logged(), "account", r.account(),
                 "throttled_until", SmsTemplates.throttledUntil(db, r.userId(), "balance_request").map(t -> t.toInstant().toString()).orElse(null)));
     }
@@ -231,24 +234,28 @@ public class TeamFieldRoutes {
     public ResponseEntity<byte[]> requestBalance(HttpServletRequest req, @PathVariable("id") String idText) {
         Job j = job(req, idText);
         BalanceIn in = Body.optional(req, BalanceIn.class);
-        String collect = in == null || in.collect() == null ? TeamField.LEADER : in.collect();
-        if (!collect.equals(TeamField.LEADER) && !collect.equals(TeamField.OFFICE)) throw ApiError.badRequest("invalid_collect");
+        String collect = collect(in == null ? null : in.collect());
         TeamField.fieldOpen(db, j.b());
         UUID id = j.b().id();
-        String before = Sql.on(db, "SELECT balance_collect FROM bookings WHERE id = $1", id).query(String.class).optional().orElse(null);
-        Sql.on(db, "UPDATE bookings SET balance_collect = $2 WHERE id = $1", id, collect).update();
-        long logId;
-        try {
-            logId = SmsTemplates.send(db, tx, cfg.dataKey(), outbox, id, "balance_request", j.leader().id(), Map.of());
-        } catch (RuntimeException e) {
-            Sql.on(db, "UPDATE bookings SET balance_collect = $2 WHERE id = $1", id, before).update();
-            throw e;
-        }
-        tx.executeWithoutResult(s -> {
-            Sql.on(db, "UPDATE bookings SET balance_requested_at = now(), stage = 'balance_requested', updated_at = now() WHERE id = $1", id).update();
-            BookingEvents.append(db, id, "message", null, "balance_request", "pro", j.leader().id(), null, Json.obj("collect", collect, "log_id", logId));
+        if (TeamField.owed(db, id) == 0) throw ApiError.conflict("nothing_to_collect");
+        long extra = Sql.on(db, "SELECT extra_amount FROM bookings WHERE id = $1", id).query(Long.class).single();
+        // Who collects, the lock against a later 추가금 and the queued text commit together, and only for the 추가금 read here,
+        // so the amount texted is the one locked.
+        long logId = SmsTemplates.send(db, tx, cfg.dataKey(), outbox, id, "balance_request", j.leader().id(), Map.of(), collect, s -> {
+            int locked = Sql.on(db, """
+                    UPDATE bookings SET balance_collect = $2, balance_requested_at = now(), stage = 'balance_requested', updated_at = now()
+                     WHERE id = $1 AND extra_amount = $3""", id, collect, extra).update();
+            if (locked == 0) throw ApiError.conflict("extra_changed");
         });
+        BookingEvents.append(db, id, "message", null, "balance_request", "pro", j.leader().id(), null, Json.obj("collect", collect, "log_id", logId));
         Ops.audit(db, "pro", j.leader().id(), "sms.send", id.toString(), Json.obj("kind", "balance_request", "collect", collect, "log_id", logId));
         return changed(j.b());
+    }
+
+    /** leader (the default) or office. */
+    private static String collect(String text) {
+        String collect = text == null ? TeamField.LEADER : text;
+        if (!collect.equals(TeamField.LEADER) && !collect.equals(TeamField.OFFICE)) throw ApiError.badRequest("invalid_collect");
+        return collect;
     }
 }
