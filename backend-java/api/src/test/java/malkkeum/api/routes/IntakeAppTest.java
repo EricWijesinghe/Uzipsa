@@ -89,7 +89,7 @@ class IntakeAppTest {
 
     private static Res submit(Map<String, Object> f) throws Exception { return app.call("POST", "/v1/public/intake/submit", null, f); }
 
-    private static Object col(UUID id, String sql) { return Sql.on(app.db, "SELECT " + sql + " FROM bookings WHERE id = $1", id).query((rs, n) -> rs.getObject(1)).single(); }
+    private static Object col(UUID id, String sql) { return Sql.on(app.db, "SELECT " + sql + " FROM bookings WHERE id = $1", id).query((rs, n) -> rs.getObject(1)).list().get(0); }
 
     @Test
     void everyRouteIsClosedWhileTheSwitchIsOff() throws Exception {
