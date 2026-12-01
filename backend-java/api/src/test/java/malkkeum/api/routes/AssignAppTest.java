@@ -13,9 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
+import malkkeum.api.realtime.Hub;
+import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.MoneyApp.Res;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Features;
@@ -99,6 +103,30 @@ class AssignAppTest {
 
     private Res assign(UUID leader, Map<?, ?>... items) throws Exception {
         return app.call("POST", "/v1/admin/assign", staff, Json.obj("items", List.of(items), "leader_id", leader == null ? null : leader.toString()));
+    }
+
+    interface ThrowingRun { void run() throws Exception; }
+
+    private static String to(Recipient r) { return r.id() == null ? "staff" : r.kind().name().toLowerCase() + ":" + r.id(); }
+
+    /** Live events sent while {@code run} runs, as "kind>recipient" (the hub delivers on this node synchronously). */
+    private static List<String> live(ThrowingRun run) throws Exception {
+        List<String> got = new CopyOnWriteArrayList<>();
+        Consumer<Hub.Event> s = e -> {
+            if (e != Hub.RESYNC && e != Hub.DRAIN) got.add(e.kind() + ">" + to(e.to()));
+        };
+        Hub hub = app.bean(Hub.class);
+        hub.subscribe(s);
+        try {
+            run.run();
+        } finally {
+            hub.unsubscribe(s);
+        }
+        return got;
+    }
+
+    private static long audits(UUID member) {
+        return Sql.on(app.db, "SELECT count(*) FROM audit_log WHERE action = 'crew_day.assign' AND target = $1", member.toString()).query(Long.class).single();
     }
 
     private Res board() throws Exception { return app.call("GET", "/v1/admin/assign/board?date=" + day, staff, null); }
@@ -264,5 +292,105 @@ class AssignAppTest {
         UUID partnerMember = member(pro("partner", "verified"));
         assertEquals("worker_unknown", app.call("PUT", path, staff, Json.obj("date", day.toString(), "member_id", partnerMember.toString(), "leader_id", a.toString())).code());
         assertEquals("leader_unknown", app.call("PUT", path, staff, Json.obj("date", day.toString(), "member_id", w.toString(), "leader_id", pro("crew", "pending").toString())).code());
+    }
+
+    @Test
+    void assignAndUnassignTellTheLeadersAndRefreshTheBoards() throws Exception {
+        UUID lead = leader();
+        UUID other = leader();
+        UUID a = job(null, 1);
+        String refresh = "assign.changed>staff";
+        assertEquals(List.of("job.assigned>" + to(Recipient.pro(lead)), refresh), live(() -> assertEquals(200, assign(lead, item(a, 0)).status())));
+        assertEquals(List.of("job.unassigned>" + to(Recipient.pro(lead)), "job.assigned>" + to(Recipient.pro(other)), refresh),
+                live(() -> assertEquals(200, assign(other, item(a, 1)).status())));
+        assertEquals(List.of("job.unassigned>" + to(Recipient.pro(other)), refresh), live(() -> assertEquals(200, assign(null, item(a, 2)).status())));
+        // Nothing changed: no leader hears anything.
+        assertTrue(live(() -> assertEquals(200, assign(null, item(a, 3)).status())).isEmpty());
+    }
+
+    @Test
+    void twoBoardsOnTheSameVersionTheSecondGets409() throws Exception {
+        UUID a = job(null, 1);
+        assertEquals(200, assign(leader(), item(a, 0)).status());
+        Res second = assign(leader(), item(a, 0));
+        assertEquals(409, second.status(), second.toString());
+        assertEquals("booking_changed", second.code());
+    }
+
+    @Test
+    void anyWriterThatMovesABookingBumpsItsVersion() throws Exception {
+        UUID a = job(null, 1);
+        // A customer reschedule (another code path) after the board loaded: the board's version is stale.
+        Sql.on(app.db, "UPDATE bookings SET visit_date = visit_date + 1 WHERE id = $1", a).update();
+        assertEquals(1, row(a)[2]);
+        assertEquals("booking_changed", assign(leader(), item(a, 0)).code());
+        Sql.on(app.db, "UPDATE bookings SET start_hour = 10 WHERE id = $1", a).update();
+        assertEquals(2, row(a)[2]);
+        // Edits that do not move the job leave the version alone.
+        Sql.on(app.db, "UPDATE bookings SET updated_at = now() WHERE id = $1", a).update();
+        assertEquals(2, row(a)[2]);
+    }
+
+    @Test
+    void aStatusResetToPaidUnassignsTheLeaderWithEventsAndTellsThem() throws Exception {
+        UUID lead = leader();
+        UUID a = job(lead, 2);
+        List<String> got = live(() -> {
+            Res r = app.call("POST", "/v1/admin/bookings/" + a + "/status", staff, Json.obj("status", 1L));
+            assertEquals(200, r.status(), r.toString());
+        });
+        assertTrue(got.contains("job.unassigned>" + to(Recipient.pro(lead))), got.toString());
+        assertTrue(got.contains("assign.changed>staff"), got.toString());
+        assertEquals(List.of("assign:" + lead + ">-:staff", "status:2>1:staff"), events(a));
+        assertNull(row(a)[1]);
+        assertEquals(1, row(a)[2]);
+
+        // A marketplace partner's job is left as before: no booking events.
+        UUID partnerJob = job(pro("partner", "verified"), 2);
+        assertEquals(200, app.call("POST", "/v1/admin/bookings/" + partnerJob + "/status", staff, Json.obj("status", 1L)).status());
+        assertTrue(events(partnerJob).isEmpty());
+    }
+
+    @Test
+    void swapRefusesPastDaysAndTellsEveryMovedWorker() throws Exception {
+        UUID a = leader();
+        UUID b = leader();
+        String yesterday = LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(1).toString();
+        Res past = app.call("POST", "/v1/admin/assign/swap", staff, Json.obj("date", yesterday, "leader_a", a.toString(), "leader_b", b.toString()));
+        assertEquals(409, past.status(), past.toString());
+        assertEquals("day_past", past.code());
+
+        UUID wa = member(pool());
+        UUID wb = member(pool());
+        String path = "/v1/admin/assign/crew-days";
+        assertEquals(200, app.call("PUT", path, staff, Json.obj("date", day.toString(), "member_id", wa.toString(), "leader_id", a.toString())).status());
+        assertEquals(200, app.call("PUT", path, staff, Json.obj("date", day.toString(), "member_id", wb.toString(), "leader_id", b.toString())).status());
+        List<String> got = live(() -> assertEquals(200, app.call("POST", "/v1/admin/assign/swap", staff,
+                Json.obj("date", day.toString(), "leader_a", a.toString(), "leader_b", b.toString())).status()));
+        assertTrue(got.contains("crew.day.offered>" + to(Recipient.member(wa))), got.toString());
+        assertTrue(got.contains("crew.day.offered>" + to(Recipient.member(wb))), got.toString());
+        assertTrue(got.contains("assign.changed>staff"), got.toString());
+    }
+
+    @Test
+    void workerDayEventsAndNoCancelWhenThereWasNoDay() throws Exception {
+        UUID a = leader();
+        UUID w = member(pool());
+        String path = "/v1/admin/assign/crew-days";
+        Map<String, Object> give = Json.obj("date", day.toString(), "member_id", w.toString(), "leader_id", a.toString());
+        Map<String, Object> take = Json.obj("date", day.toString(), "member_id", w.toString(), "leader_id", null);
+        assertEquals(List.of("crew.day.offered>" + to(Recipient.member(w)), "assign.changed>staff"),
+                live(() -> assertEquals(200, app.call("PUT", path, staff, give).status())));
+        assertEquals(List.of("crew.day.cancelled>" + to(Recipient.member(w)), "assign.changed>staff"),
+                live(() -> assertEquals(200, app.call("PUT", path, staff, take).status())));
+
+        long before = audits(w);
+        List<String> again = live(() -> {
+            Res r = app.call("PUT", path, staff, take);
+            assertEquals(200, r.status(), r.toString());
+            assertNull(r.at("leader_id"));
+        });
+        assertTrue(again.isEmpty(), again.toString());
+        assertEquals(before, audits(w));
     }
 }
