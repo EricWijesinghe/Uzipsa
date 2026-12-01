@@ -93,6 +93,8 @@ export interface RunOptions {
   done?: MessageKey;
   /** Own message for some failures; null falls back to the error copy, '' shows nothing (the screen handles it). */
   failure?: (e: unknown) => string | null;
+  /** Ask for the password before the call (developer server jobs), not only after a `stepup_required`. */
+  stepUpFirst?: boolean;
 }
 
 /**
@@ -108,7 +110,7 @@ export function useRun() {
   const run = async <T,>(action: () => Promise<T>, opts: RunOptions = {}): Promise<T | undefined> => {
     setBusy(true);
     try {
-      const out = await stepUp(action);
+      const out = await stepUp(action, opts.stepUpFirst);
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin });
       if (opts.done) toast(t(opts.done));
       return out;
@@ -210,8 +212,7 @@ export function Reveal({ show, children }: { show: boolean; children: ReactNode 
   return <View style={enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)}>{children}</View>;
 }
 
-/** The previous (Flutter) console, same origin and sign-in: 정산, 재무, 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until
- * this console has them. */
+/** The previous (Flutter) console, same origin and sign-in: 정산, 재무, 구독, 갱신 until this console has them. */
 export const LEGACY_CONSOLE = '/admin-legacy/';
 export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);
 
