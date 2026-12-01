@@ -76,6 +76,15 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
       // Switch-gated rows go last: appearing once the switches load, they push no row down.
       { slug: 'phone-orders', icon: 'c_phone_orders', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
+      // M3.5: crew stats, crew chat and crew notices, while feature.team_app is on (the screen says so while off).
+      {
+        slug: 'crew',
+        icon: 'c_partners',
+        label: 'crwTitle',
+        hint: 'navHintCrew',
+        feature: 'team_app',
+        routeOpen: true,
+      },
     ],
   },
 ];
