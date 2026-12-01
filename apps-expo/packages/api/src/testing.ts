@@ -15,7 +15,7 @@ type Route = (call: FakeCall) => { status?: number; body?: unknown; headers?: Re
  * An API over a fake server for screen tests: `route` answers each call (undefined -> 404), every call is recorded.
  * No network, no mocking library.
  */
-export function fakeApi(route: Route, namespace: 'customer' | 'console' = 'customer') {
+export function fakeApi(route: Route, namespace: 'customer' | 'console' | 'team' = 'customer') {
   const calls: FakeCall[] = [];
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(input, init);
