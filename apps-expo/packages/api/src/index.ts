@@ -11,6 +11,7 @@ export * from './query';
 export * from './react';
 export * from './realtime';
 export * from './session';
+export * from './team';
 export * from './v1';
 export { secureKeyStore, secureStorageReady } from './storage';
 export type { paths } from './gen/openapi';
