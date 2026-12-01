@@ -32,7 +32,8 @@ List<Service> groupMembers(ServiceGroup group, List<Service> services) => [
       if (s.code == code) s,
 ];
 
-/// Member picker for a `list` group (CR-7.4): one row per service, each opening its own screen.
+/// Member picker for a `list` group (CR-7.4): one row per bookable service (quote services stay out of the
+/// customer catalogue), each opening its own screen.
 class ServiceGroupScreen extends StatelessWidget {
   const ServiceGroupScreen({super.key, required this.group});
   final ServiceGroup group;
@@ -43,7 +44,7 @@ class ServiceGroupScreen extends StatelessWidget {
     final c = context.colors;
     final lang = Localizations.localeOf(context).languageCode;
     final services = context.app.services;
-    final members = groupMembers(group, services);
+    final members = groupMembers(group, services).where((s) => !s.isQuote);
     return Scaffold(
       backgroundColor: c.surface,
       appBar: AppBar(
