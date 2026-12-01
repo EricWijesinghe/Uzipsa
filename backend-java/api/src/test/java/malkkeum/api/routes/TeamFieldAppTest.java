@@ -198,6 +198,22 @@ class TeamFieldAppTest {
     }
 
     @Test
+    void theBalanceTextAsksOnlyForWhatIsStillOwedAndAPaidJobGetsNone() throws Exception {
+        UUID me = leader();
+        verifiedAccount(me);
+        UUID b = job(me, 2);
+        Sql.on(app.db, "UPDATE bookings SET discount = 20000, paid_amount = 80000, extra_amount = 30000, extra_note = 'x' WHERE id = $1", b).update();
+        String body = String.valueOf(call("GET", "/v1/team/jobs/" + b + "/balance-request", token(me), null).at("body"));
+        assertTrue(body.contains("잔금 200,000원") && body.contains("합계 230,000원"), body);
+
+        UUID paid = job(me, 2);
+        Sql.on(app.db, "UPDATE bookings SET paid_amount = 300000, deposit = NULL WHERE id = $1", paid).update();
+        assertEquals("nothing_to_collect", call("POST", "/v1/team/jobs/" + paid + "/balance-request", token(me), null).code());
+        assertEquals(0, n("SELECT count(*) FROM sms_sends WHERE booking_id = $1", paid), "nothing is texted");
+        assertEquals(0, n("SELECT count(*) FROM bookings WHERE id = $1 AND (balance_collect IS NOT NULL OR balance_requested_at IS NOT NULL)", paid));
+    }
+
+    @Test
     void aBalanceRequestThatCannotGoChangesNothing() throws Exception {
         UUID me = leader();
         UUID b = job(me, 2);
@@ -270,10 +286,32 @@ class TeamFieldAppTest {
         assertEquals(true, call("GET", "/v1/team/settle?date=" + today, token(me), null).at("approved"));
         assertEquals("settle_locked", call("POST", "/v1/team/settle", token(me), Json.obj("date", today.toString(), "items", List.of(leaderItem))).code());
         assertEquals("settle_locked", call("PUT", "/v1/team/jobs/" + cash + "/extra", token(me), Json.obj("amount", 0)).code());
+        assertEquals("settle_locked", call("PUT", "/v1/admin/bookings/" + cash + "/extra", admin.token(), Json.obj("amount", 0)).code());
         assertEquals("nothing_to_approve", app.call("POST", "/v1/admin/field-settles/approve", admin.token(), day, StepUp.STEP_UP_HEADER, admin.stepup()).code());
         Sql.on(app.db, "UPDATE settlements SET state = 'paid' WHERE booking_id = $1", paid).update();
         Res undo = app.call("POST", "/v1/admin/field-settles/undo", admin.token(), day, StepUp.STEP_UP_HEADER, admin.stepup());
         assertEquals(1L, undo.at("rows"), "a paid row stays confirmed");
         assertEquals(200, call("POST", "/v1/team/settle", token(me), Json.obj("date", today.toString(), "items", List.of(leaderItem))).status());
+    }
+
+    @Test
+    void anExtraChangedAfterTheSettleNeedsANewSettleBeforeTheAdminConfirms() throws Exception {
+        UUID me = leader();
+        UUID cash = job(me, 3);
+        settlement(me, cash, "pending");
+        Map<String, Object> item = Json.obj("booking_id", cash.toString(), "collect", "leader");
+        assertEquals(200, call("POST", "/v1/team/settle", token(me), Json.obj("date", today.toString(), "items", List.of(item))).status());
+        Map<String, Object> day = Json.obj("pro_id", me.toString(), "date", today.toString());
+
+        assertEquals(200, call("PUT", "/v1/team/jobs/" + cash + "/extra", token(me), Json.obj("amount", 40000, "note", "곰팡이")).status());
+        assertEquals("nothing_to_approve", app.call("POST", "/v1/admin/field-settles/approve", admin.token(), day, StepUp.STEP_UP_HEADER, admin.stepup()).code(),
+                "the leader's settle counted the old extra");
+        assertEquals(200, call("POST", "/v1/team/settle", token(me), Json.obj("date", today.toString(), "items", List.of(item))).status());
+        assertEquals(290000L, Sql.on(app.db, "SELECT collected_amount FROM settlements WHERE booking_id = $1", cash).query(Long.class).single(),
+                "the new settle counts the new extra");
+
+        assertEquals(200, call("PUT", "/v1/admin/bookings/" + cash + "/extra", admin.token(), Json.obj("amount", 10000, "note", "사무실 정정")).status());
+        assertEquals("nothing_to_approve", app.call("POST", "/v1/admin/field-settles/approve", admin.token(), day, StepUp.STEP_UP_HEADER, admin.stepup()).code(),
+                "the admin's correction voids the settle too");
     }
 }

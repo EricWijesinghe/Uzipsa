@@ -56,6 +56,17 @@ public final class TeamField {
         if (approved(db, b.id())) throw ApiError.conflict("settle_locked");
     }
 
+    /** What the customer still owes on the job, as the daily settle counts it. */
+    static long owed(JdbcClient db, UUID booking) {
+        return Sql.on(db, "SELECT GREATEST(0, COALESCE(final_price, list_price, 0) + extra_amount - discount - paid_amount) FROM bookings WHERE id = $1", booking)
+                .query(Long.class).single();
+    }
+
+    /** A changed 추가금 voids the leader's settle of the job until it is settled again; a confirmed row is never touched. */
+    static void unsettle(JdbcClient db, UUID booking) {
+        Sql.on(db, "UPDATE settlements SET settled_at = NULL WHERE booking_id = $1 AND settle_approved_at IS NULL", booking).update();
+    }
+
     static boolean approved(JdbcClient db, UUID booking) {
         return Sql.on(db, "SELECT EXISTS (SELECT 1 FROM settlements WHERE booking_id = $1 AND settle_approved_at IS NOT NULL)", booking)
                 .query(Boolean.class).single();

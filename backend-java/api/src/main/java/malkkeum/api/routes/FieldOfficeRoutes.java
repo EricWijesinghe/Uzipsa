@@ -81,6 +81,7 @@ public class FieldOfficeRoutes {
             Object[] b = Sql.on(db, "SELECT extra_amount, pro_id FROM bookings WHERE id = $1 FOR UPDATE", id)
                     .query((rs, n) -> new Object[] {rs.getLong(1), rs.getObject(2, UUID.class)}).optional().orElseThrow(ApiError::notFound);
             Sql.on(db, "UPDATE bookings SET extra_amount = $2, extra_note = $3, updated_at = now() WHERE id = $1", id, in.amount(), note).update();
+            TeamField.unsettle(db, id);
             BookingEvents.append(db, id, "money", String.valueOf(b[0]), String.valueOf(in.amount()), "staff", a.id(), null,
                     Json.obj("extra", in.amount(), "note", note));
             Ops.audit(db, "staff", a.id(), "booking.extra_correct", id.toString(), Json.obj("from", b[0], "to", in.amount()));

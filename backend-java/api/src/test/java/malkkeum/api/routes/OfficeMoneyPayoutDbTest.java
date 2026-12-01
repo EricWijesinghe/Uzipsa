@@ -14,6 +14,7 @@ import malkkeum.api.TestDb;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Sql;
 import malkkeum.api.routes.Payout.State;
+import malkkeum.api.security.Features;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class OfficeMoneyPayoutDbTest {
     @BeforeEach
     void clean() {
         TestDb.truncate(db, t.tx(), "payouts, settlements, payout_accounts, bookings, users, pros");
+        Features.set(db, Features.TEAM_APP, false);
         db.sql("INSERT INTO services (code, pricing) VALUES ('svc-test', '{}'::jsonb) ON CONFLICT DO NOTHING").update();
     }
 
@@ -121,5 +123,40 @@ class OfficeMoneyPayoutDbTest {
         List<UUID> made = run();
         assertEquals(1, made.size(), "only the approved account past its cooldown");
         assertEquals(cooled, Sql.on(db, "SELECT pro_id FROM payouts WHERE id = $1", made.get(0)).query(UUID.class).single());
+    }
+
+    @Test
+    void withTheTeamAppOnACrewJobIsPaidOnlyOnceTheAdminConfirmedTheLeadersSettle() {
+        UUID pro = leader();
+        account(pro, "now()", "NULL");
+        UUID unsettled = settlement(pro, 90, "pending", "toss");
+        UUID settled = settlement(pro, 70, "pending", "office_collected");
+        Sql.on(db, "UPDATE settlements SET settled_at = now() WHERE id = $1", settled).update();
+        UUID partner = db.sql("INSERT INTO pros (name) VALUES ('Partner') RETURNING id").query(UUID.class).single();
+        account(partner, "now()", "NULL");
+        settlement(partner, 50, "pending", "toss");
+        Features.set(db, Features.TEAM_APP, true);
+
+        List<UUID> made = run();
+        assertEquals(1, made.size(), "the partner is paid; neither the unsettled nor the unconfirmed crew job is");
+        assertEquals(partner, Sql.on(db, "SELECT pro_id FROM payouts WHERE id = $1", made.get(0)).query(UUID.class).single());
+        assertNull(Sql.on(db, "SELECT payout_id FROM settlements WHERE id = $1", unsettled).query(UUID.class).optional().orElse(null));
+
+        Sql.on(db, "UPDATE settlements SET settle_approved_at = now() WHERE id = $1", settled).update();
+        List<UUID> confirmed = run();
+        assertEquals(1, confirmed.size());
+        UUID payout = confirmed.get(0);
+        assertEquals(70L, Sql.on(db, "SELECT amount FROM payouts WHERE id = $1", payout).query(Long.class).single(), "only the confirmed job");
+        // A confirm undone after the run: the payout no longer adds up, so no money moves.
+        Sql.on(db, "UPDATE settlements SET settle_approved_at = NULL WHERE id = $1", settled).update();
+        assertEquals("payout_amount_changed", assertThrows(ApiError.class, () -> routes.checkAmount(payout, 70)).code());
+    }
+
+    @Test
+    void withTheTeamAppOffCrewJobsArePaidAsBefore() {
+        UUID pro = leader();
+        account(pro, "now()", "NULL");
+        settlement(pro, 90, "pending", "toss");
+        assertEquals(1, run().size());
     }
 }
