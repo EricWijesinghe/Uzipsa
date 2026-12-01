@@ -80,9 +80,12 @@ class TeamCommsStatsAppTest {
         return Sql.on(app.db, "SELECT xmin::text FROM chat_threads WHERE id = $1", UUID.fromString(thread)).query(String.class).single();
     }
 
-    /** How many notice pushes were queued for one person and one notice. */
+    /**
+     * How many notice notifications one person got for one notice. Counts the inbox rows, stored before the call
+     * returns: the outbox row is deleted on a background thread once the push is done, so counting it races.
+     */
     private static long pushes(UUID owner, long notice) {
-        return Sql.on(app.db, "SELECT count(*) FROM notification_outbox WHERE owner_id = $1 AND kind = 'crew.notice' AND (data->>'notice_id')::bigint = $2",
+        return Sql.on(app.db, "SELECT count(*) FROM notifications WHERE owner_id = $1 AND kind = 'crew.notice' AND (data->'data'->>'notice_id')::bigint = $2",
                 owner, notice).query(Long.class).single();
     }
 
