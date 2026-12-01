@@ -238,7 +238,7 @@ public class StaffMfaRoutes {
         Auth.Caller a = guard.admin(req);
         StaffMfa.PasskeyRegistration in = StaffRoutes.strict(req, StaffMfa.PasskeyRegistration.class);
         Map<String, Object> added = tx.execute(s -> {
-            Map<String, Object> pk = new HashMap<>(StaffMfa.register(db, StaffMfa.origin(req, cfg), a.id(), in));
+            Map<String, Object> pk = new HashMap<>(StaffMfa.register(db, StaffMfa.nativeOrigin(db, req, cfg), a.id(), in));
             pk.put("recovery_codes", StaffMfa.codesIfNone(db, a.id()));
             return pk;
         });

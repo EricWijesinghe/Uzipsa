@@ -55,6 +55,8 @@ class StaffMfaAppTest {
     @AfterEach
     void switchesOff() {
         Features.set(app.db, Features.STAFF_MFA, false);
+        Features.set(app.db, Features.NATIVE_PASSKEYS, false);
+        app.db.sql("DELETE FROM settings WHERE key = 'app_links'").update();
         app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
     }
 
@@ -271,6 +273,36 @@ class StaffMfaAppTest {
         String pk = (String) added.at("id");
         assertEquals(200, app.call("DELETE", "/v1/admin/me/mfa/passkeys/" + pk, a.staff().token(), null, "x-step-up", a.staff().stepup()).status());
         assertFalse(StaffMfa.factors(app.db, a.staff().id()).any());
+    }
+
+    @Test
+    void theAndroidConsoleAppSignsInOnlyWhileTheSwitchIsOnAndItsKeyIsListed() throws Exception {
+        Account a = account("admin");
+        String host = "127.0.0.1";
+        byte[] cred = Codec.random(16);
+        Authenticator key = Authenticator.es256(cred);
+        Sql.on(app.db, """
+                INSERT INTO staff_passkeys (staff_id, rp_id, credential_id, public_key, algorithm, sign_count, transports, name)
+                VALUES ($1, $2, $3, $4, -7, 0, '{}', 'Phone')""", a.staff().id(), host, Codec.b64url(cred), Codec.b64url(key.spki())).update();
+        String fp = String.join(":", java.util.Collections.nCopies(32, "CD"));
+        String app1 = "android:apk-key-hash:" + WebAuthn.apkKeyHash(fp);
+        Sql.on(app.db, "INSERT INTO settings (key, value) VALUES ('app_links', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
+                Sql.jsonb(Json.obj("android_cert_sha256", List.of(fp)))).update();
+
+        String mfa = (String) login(a).at("mfa_token");
+        Res off = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa,
+                "passkey", assertion(key, cred, post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", mfa)), host, app1, 0)));
+        assertEquals(401, off.status(), "switch off: an app-signed assertion is not a factor");
+
+        Features.set(app.db, Features.NATIVE_PASSKEYS, true);
+        mfa = (String) login(a).at("mfa_token");
+        Res stranger = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa, "passkey", assertion(key, cred,
+                post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", mfa)), host, "android:apk-key-hash:" + WebAuthn.apkKeyHash(fp.replace("CD", "EF")), 0)));
+        assertEquals(401, stranger.status(), "an app signed with an unlisted key");
+        mfa = (String) login(a).at("mfa_token");
+        Res ok = post("/v1/auth/staff/login/verify", null, Json.obj("mfa_token", mfa,
+                "passkey", assertion(key, cred, post("/v1/auth/staff/login/passkey-options", null, Json.obj("mfa_token", mfa)), host, app1, 1)));
+        assertEquals(200, ok.status(), ok.toString());
     }
 
     @Test
