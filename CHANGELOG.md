@@ -12,6 +12,9 @@ from the release branches; no tags existed for them.
 
 3.3.0 brings DODA's office work into the console: phone orders, deposits and bank refunds, the customer intake link, office texts to customers, the assignment board for team leaders, and the consult request pool with a price list for phone quotes. Each part has its own switch under 시스템 상태 and stays off until the developer turns it on. Payout account approvals work right after the update: from then on a new or changed payout account waits for a second admin before payouts use it.
 
+### Changed
+- Website prices are fixed: each service lists every option at its own price (for example 욕실 1곳 39,000원 · 2곳 52,000원), with no "부터" and no on-site quote products. The quote FAQ is gone and the terms say every service is sold at its listed price.
+
 ### Added
 - Phone orders (전화 주문): staff book a phone call as a booking. The customer is found by phone number (+82 010 numbers work too) or added as a guest who has not signed up yet; when that guest later signs in, the account opens as a new sign-up. Every booking gets an office panel with a brand, where the customer came from, tags and staff-only notes. Two staff saving the same booking at once cannot overwrite each other: the second is asked to check the fresh details first. Admins keep the brand, source and tag lists; switched-off items stay on old bookings. Office notes are erased with the customer's other personal data.
 - Deposits and bank refunds for phone orders (예약금 · 입금): from a booking, staff text the customer a deposit payment link (Toss), or an admin confirms a bank transfer by the name on it. A refund to a bank account is asked for by one admin, approved by another, and marked as sent once; after that its account number is never shown again. App bookings still pay in the app.
