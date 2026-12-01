@@ -14,9 +14,14 @@ from the release branches; no tags existed for them.
 - Only the developer, with the password asked again, can change the critical settings: every connection key (payments, texts, push, Apple, Kakao and other sign-ins, address search, backups), domains and app links, server updates, rollbacks, backups and other server jobs, feature switches, maintenance mode, the backup and disk alerts, demo data and data imports. Admins still see their status, with the note 개발자만 바꿀 수 있어요. Prices, services and other business settings stay with the admins.
 - The developer role cannot be claimed from the console any more. It moves only when the developer hands it to another admin, with the password and that admin's email typed out; a lost developer account is recovered on the server with `sudo dahae owner-reset`, which also names the first admin the developer on an install that has none.
 - The team and customer apps cannot open any office (console) address, including the console's chat view.
+- The alert settings (alert phone, quiet hours and which alerts are on) are the developer's too, so nobody else can silence the backup, disk or security alerts. Admins still see them.
+- The lowest app version people must update to, the App Store and Google Play links, and the Google and Naver site ownership codes are the developer's. Admins still edit the rest of the business profile.
+- Taking the sealed key copy and confirming it is kept off the server now ask for the developer's password again.
 
 ### Fixed
 - Saving a phone-quote price row with a broken address no longer answers with a server error before the sign-in check.
+- Wrong passwords typed by someone else for a staff email no longer lock that account for 15 minutes. Only the address the guesses come from is held back, so nobody can keep the developer or an admin out of sign-in or the password check, and the sign-in answer no longer shows whether an email belongs to staff.
+- The server reset code from `sudo dahae owner-reset` now works for a developer with no phone number on file.
 
 ## [3.3.2] - 2026-12-01
 

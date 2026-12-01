@@ -185,9 +185,23 @@ describe('개발자만', () => {
       },
       'GET /v1/admin/payment-methods': [],
     });
-    expect(await screen.findByText(t('cDevOnly'))).toBeTruthy();
+    expect((await screen.findAllByText(t('cDevOnly'))).length).toBeGreaterThan(1);
     expect(screen.queryByRole('button', { name: t('cSetupTest') })).toBeNull();
     expect(screen.queryByRole('button', { name: t('cSetupClear') })).toBeNull();
+  });
+
+  it('keeps alert settings read-only for an admin who is not the developer', async () => {
+    const { calls } = await mount(<OpsScreen />, {
+      'GET /v1/admin/features': locked,
+      'GET /v1/admin/ops/alerts': {
+        prefs: { rules: {}, quiet_start: 22, quiet_end: 8, alert_phone: '' },
+        default_phone: '0212345678',
+      },
+    });
+    expect(await screen.findByLabelText(t('oQuietFrom'))).toBeTruthy();
+    expect(screen.getAllByText(t('cDevOnly')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: t('oSave') })).toBeNull();
+    expect(sent(calls, 'PUT /v1/admin/ops/alerts')).toHaveLength(0);
   });
 
   it('lets the developer switch features with the password, and offers no switch for the lock itself', async () => {

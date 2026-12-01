@@ -181,7 +181,7 @@ public class HostJobsRoutes {
         Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         JobRow r = jobRow(id);
-        if (r.kind().equals(Kind.KEYS_BACKUP.wire())) return takeKeyCopy(a.id(), r);
+        if (r.kind().equals(Kind.KEYS_BACKUP.wire())) return takeKeyCopy(req, a, r);
         if (r.kind().equals(Kind.IMPORT.wire())) throw ApiError.notFound(); // holds the import database password: import routes only
         String text = readOutput(cfg.hostJobsDir(), r.progressToken());
         if (text == null) throw ApiError.notFound();
@@ -195,10 +195,12 @@ public class HostJobsRoutes {
     }
 
     /** The sealed key copy, for the owner who asked for it and only once. The mark and its audit entry commit together. */
-    private ResponseEntity<byte[]> takeKeyCopy(UUID actor, JobRow r) {
+    private ResponseEntity<byte[]> takeKeyCopy(HttpServletRequest req, Auth.Caller a, JobRow r) {
+        UUID actor = a.id();
         keyCopyOwner(actor, r);
         String text = readOutput(cfg.hostJobsDir(), r.progressToken());
         if (text == null) throw ApiError.notFound();
+        guard.developer(req, a);
         tx.executeWithoutResult(st -> {
             // The passphrase never reaches the arg column, so for this kind it holds the one-time mark.
             boolean taken = Sql.on(db, "UPDATE host_jobs SET arg = 'downloaded' WHERE id = $1 AND arg = ''", r.id()).update() == 1;
@@ -214,11 +216,12 @@ public class HostJobsRoutes {
      */
     @PostMapping("/v1/admin/host/jobs/{id}/kept")
     public ResponseEntity<byte[]> kept(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         UUID id = AuthRoutes.pathUuid(idText);
         JobRow r = jobRow(id);
         if (!r.kind().equals(Kind.KEYS_BACKUP.wire())) throw ApiError.badRequest("not_a_key_copy");
         keyCopyOwner(a.id(), r);
+        guard.developer(req, a);
         Path dir = jobsDir();
         try {
             tx.executeWithoutResult(st -> {

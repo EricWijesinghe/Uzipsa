@@ -56,7 +56,6 @@ public class AuthRoutes {
     static final long OTP_RESEND_COOLDOWN_SECS = 60;
     static final int OTP_MAX_ATTEMPTS = 5;
     static final long OTP_MAX_PER_HOUR = 5;
-    static final int STAFF_MAX_FAILURES = 5;
     static final int MAX_PASSWORD_BYTES = 256;
     /** rust: ops_alerts.rs — the global hard ceiling is 10x the owner's warning level (3000 an hour). */
     static final long OTP_GLOBAL_CEILING_PER_HOUR = 30_000;
@@ -448,10 +447,11 @@ public class AuthRoutes {
         List<Lockout.Key> keys = Lockout.keys("staff", ip, r.email());
         lockout.delay(keys);
         lockout.check(keys);
-        Optional<Object[]> row = Sql.on(db, "SELECT id, password_hash, role, COALESCE(locked_until > now(), FALSE) FROM staff WHERE lower(email) = lower($1) AND active",
-                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4)})
+        // No hard lock on the staff row: anyone could keep the developer out with five wrong tries. The per-IP pair lock
+        // refuses and the account key only delays (Lockout.keys).
+        Optional<Object[]> row = Sql.on(db, "SELECT id, password_hash, role FROM staff WHERE lower(email) = lower($1) AND active",
+                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)})
                 .list().stream().findFirst();
-        if (row.isPresent() && (Boolean) row.get()[3]) throw ApiError.rateLimited();
         // Verify against a dummy hash when the account is missing to keep timing uniform.
         String hash = row.map(x -> (String) x[1]).orElse(Passwords.DUMMY_HASH);
         boolean ok = Passwords.verifyPasswordBlocking(r.password(), hash);
@@ -471,12 +471,12 @@ public class AuthRoutes {
         return tokenResponse(req, issueTokens(id, role, false, null));
     }
 
-    /** Counts a wrong staff password (sign-in or step-up) and locks the account for 15 minutes after repeated failures. */
+    /**
+     * Records a wrong staff password or factor (sign-in or step-up). It counts but never locks the row: a lock anyone
+     * can trigger by guessing would lock the developer out; {@link Lockout} keys do the slowing down.
+     */
     static void recordStaffFailure(JdbcClient db, UUID id, String action) {
-        Sql.on(db, """
-                UPDATE staff SET failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
-                           locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + interval '15 minutes' ELSE locked_until END
-                         WHERE id = $1""", id, STAFF_MAX_FAILURES).update();
+        Sql.on(db, "UPDATE staff SET failed_logins = failed_logins + 1 WHERE id = $1", id).update();
         Ops.audit(db, "staff", id, action, "staff", Map.of());
     }
 

@@ -44,7 +44,8 @@ public class OpsRoutes {
 
     @PutMapping("/v1/admin/ops/alerts")
     public ResponseEntity<byte[]> putAlerts(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        // Developer only: switching off the backup, disk or security alerts would undo the developer-only thresholds.
+        Auth.Caller a = guard.developerRank(req);
         Object input = Body.value(req);
         OpsAlerts.Prefs prefs;
         try {
@@ -52,6 +53,7 @@ public class OpsRoutes {
         } catch (IllegalArgumentException e) {
             throw ApiError.badRequest(e.getMessage());
         }
+        guard.developer(req, a);
         OpsAlerts.savePrefs(db, prefs);
         Ops.audit(db, a.role().asStr(), a.id(), "ops.alerts", "ops_alerts", Json.obj("rules", (long) prefs.rules().size()));
         return Http.json(200, Json.obj("prefs", prefs.toJson()));

@@ -220,6 +220,8 @@ function AlertsForm({ a }: { a: Json }) {
   const [from, setFrom] = useState(str(prefs.quiet_start ?? 22));
   const [to, setTo] = useState(str(prefs.quiet_end ?? 8));
   const [phone, setPhone] = useState(str(prefs.alert_phone));
+  // Alert settings are the developer's: switching off the backup or security alerts would hide a failing backup.
+  const devLock = useDevLock();
   const save = () => {
     const body = alertsBody(prefs, { rules, from, to, phone });
     if (!body) return toast(t('oSaveFailed'));
@@ -235,6 +237,7 @@ function AlertsForm({ a }: { a: Json }) {
         onChangeText={setPhone}
         keyboardType="phone-pad"
         placeholder={str(a.default_phone)}
+        editable={!devLock}
       />
       <Txt variant="label" color={light.inkSoft}>
         {t('oQuietHours')}
@@ -242,10 +245,22 @@ function AlertsForm({ a }: { a: Json }) {
       <Muted>{t('oQuietHint')}</Muted>
       <View style={s.row}>
         <View style={s.grow}>
-          <LabeledField label={t('oQuietFrom')} value={from} onChangeText={setFrom} keyboardType="number-pad" />
+          <LabeledField
+            label={t('oQuietFrom')}
+            value={from}
+            onChangeText={setFrom}
+            keyboardType="number-pad"
+            editable={!devLock}
+          />
         </View>
         <View style={s.grow}>
-          <LabeledField label={t('oQuietTo')} value={to} onChangeText={setTo} keyboardType="number-pad" />
+          <LabeledField
+            label={t('oQuietTo')}
+            value={to}
+            onChangeText={setTo}
+            keyboardType="number-pad"
+            editable={!devLock}
+          />
         </View>
       </View>
       {Object.entries(ALERT_RULES).map(([k, label]) => (
@@ -254,9 +269,14 @@ function AlertsForm({ a }: { a: Json }) {
           label={t(label)}
           value={rules[k] === true}
           onChange={(v) => setRules({ ...rules, [k]: v })}
+          disabled={devLock}
         />
       ))}
-      <PrimaryButton compact label={t('oSave')} onPress={save} busy={busy} />
+      {devLock ? (
+        <Muted>{t('cDevOnly')}</Muted>
+      ) : (
+        <PrimaryButton compact label={t('oSave')} onPress={save} busy={busy} />
+      )}
     </Card>
   );
 }

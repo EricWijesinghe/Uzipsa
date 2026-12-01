@@ -13,6 +13,7 @@ DEVELOPER	POST /v1/admin/demo/load
 DEVELOPER	PUT /v1/admin/domains/checklist/{id}
 DEVELOPER	DELETE /v1/admin/domains/{host}
 DEVELOPER	PUT /v1/admin/features/{name}
+DEVELOPER	POST /v1/admin/host/jobs/{id}/kept
 DEVELOPER	GET /v1/admin/import/batches
 DEVELOPER	POST /v1/admin/import/batches
 DEVELOPER	GET /v1/admin/import/batches/{id}
@@ -25,6 +26,7 @@ DEVELOPER	POST /v1/admin/keys/verify
 DEVELOPER	PUT /v1/admin/me/alert-phone
 DEVELOPER	POST /v1/admin/me/password
 DEVELOPER	POST /v1/admin/me/sign-out-all
+DEVELOPER	PUT /v1/admin/ops/alerts
 DEVELOPER	POST /v1/admin/owner/transfer
 DEVELOPER	POST /v1/admin/settlements/payouts/{id}/not-sent
 DEVELOPER	PUT /v1/admin/setup/payout/switch
@@ -80,7 +82,6 @@ ADMIN	PUT /v1/admin/growth/welcome-pack
 ADMIN	GET /v1/admin/host/jobs
 ADMIN	POST /v1/admin/host/jobs
 ADMIN	GET /v1/admin/host/jobs/{id}
-ADMIN	POST /v1/admin/host/jobs/{id}/kept
 ADMIN	GET /v1/admin/host/jobs/{id}/output
 ADMIN	GET /v1/admin/keys/status
 ADMIN	GET /v1/admin/me/account
@@ -92,7 +93,6 @@ ADMIN	DELETE /v1/admin/notify-templates/{kind}/{locale}
 ADMIN	PUT /v1/admin/notify-templates/{kind}/{locale}
 ADMIN	POST /v1/admin/office/lists/{kind}
 ADMIN	PUT /v1/admin/office/lists/{kind}/{id}
-ADMIN	PUT /v1/admin/ops/alerts
 ADMIN	POST /v1/admin/owner/claim
 ADMIN	GET /v1/admin/payment-methods
 ADMIN	PUT /v1/admin/payment-methods

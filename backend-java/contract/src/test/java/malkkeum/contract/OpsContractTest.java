@@ -50,9 +50,15 @@ class OpsContractTest extends OpsConsoleSuite {
 
     @Test
     void ownerSavesAlertSettingsAndBadInputIsRefused() {
-        String owner = staff("staff_admin");
-        Common.Res st = call(app, "PUT", "/v1/admin/ops/alerts", owner,
-                Map.of("rules", Map.of("sms_failing", false), "quiet_start", 23, "quiet_end", 6, "alert_phone", "010-2222-3333"));
+        String admin = staff("staff_admin");
+        Map<String, Object> off = Map.of("rules", Map.of("backup_stale", false, "sms_failing", false), "quiet_start", 23, "quiet_end", 6,
+                "alert_phone", "010-2222-3333");
+        assertEquals(403, Common.callOwner(app, "PUT", "/v1/admin/ops/alerts", admin, stepupOf(admin), off).status(),
+                "an admin cannot silence the backup alert or move the alert phone");
+        String owner = owner();
+        Common.Res noStep = Common.callOwner(app, "PUT", "/v1/admin/ops/alerts", owner, null, off);
+        assertEquals("403 stepup_required", noStep.status() + " " + noStep.code(), "the developer steps up");
+        Common.Res st = Common.callOwner(app, "PUT", "/v1/admin/ops/alerts", owner, stepupOf(owner), off);
         assertEquals(200, st.status(), st.toString());
         Common.Res saved = call(app, "GET", "/v1/admin/ops/alerts", owner, null);
         assertEquals(200, saved.status());
