@@ -136,13 +136,13 @@ public class Retention {
                            AND created_at < now() - make_interval(days => $1)""", LEGACY_AI_RETENTION_DAYS).update();
     }
 
+    /** What an erased manual-refund account reads as: never decrypted, so its reveal answers 404. */
+    public static final String ERASED_ACCOUNT = "erased";
+
     /**
      * Strips the personal fields of a deleted customer's completed or cancelled bookings, their archived messages and their message events. Idempotent: a row is matched
      * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
      */
-    /** What an erased manual-refund account reads as: never decrypted, so its reveal answers 404. */
-    public static final String ERASED_ACCOUNT = "erased";
-
     public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
         // An import's revert log must neither keep nor bring back an erased customer's booking fields.
         Sql.on(db, """

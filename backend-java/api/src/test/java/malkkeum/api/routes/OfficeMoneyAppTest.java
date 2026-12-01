@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -172,6 +173,11 @@ class OfficeMoneyAppTest {
         Sql.on(app.db, "UPDATE bookings SET channel = 'import' WHERE id = $1", imported).update();
         assertEquals("offline_booking", sendLink(imported).code());
         assertEquals("offline_booking", post("/v1/admin/bookings/" + imported + "/deposit-confirm", admin, Json.obj("depositor_name", "홍길동"), true).code());
+        UUID fromApp = phoneOrder(c);
+        Sql.on(app.db, "UPDATE bookings SET channel = 'app' WHERE id = $1", fromApp).update();
+        assertEquals("app_booking", post("/v1/admin/bookings/" + fromApp + "/deposit-confirm", admin, Json.obj("depositor_name", "홍길동"), true).code(),
+                "an app booking keeps paying in the app");
+        assertEquals("toss", col(fromApp, "payment_mode"));
     }
 
     @Test
@@ -195,6 +201,11 @@ class OfficeMoneyAppTest {
         Res detail = app.call("GET", "/v1/admin/bookings/" + b, consultant.token(), null);
         assertEquals("offline", detail.at("office", "payment_mode"), detail.toString());
         assertEquals(Boolean.TRUE, detail.at("office", "enabled"), "the console shows the office money actions");
+        assertEquals(1L, app.count("SELECT count(*) FROM audit_log WHERE action = 'owner.notice_skipped' AND target = $1 AND data ->> 'kind' = 'deposit.manual_confirm'",
+                other.id().toString()), "the other admin is told");
+        assertEquals(0L, app.count("""
+                SELECT count(*) FROM audit_log l JOIN staff s ON s.id::text = l.target WHERE l.action = 'owner.notice_skipped'
+                   AND l.data ->> 'kind' = 'deposit.manual_confirm' AND (s.id = $1 OR s.is_owner)""", admin.id()), "never the actor, never the developer row");
         assertEquals("already_confirmed", post(path, other, body, true).code());
         assertTrue(toss.calls.isEmpty(), "no Toss call for a transfer");
     }
@@ -240,6 +251,15 @@ class OfficeMoneyAppTest {
         assertEquals("110123456789", shown.at("account"));
         assertEquals("국민은행", shown.at("bank"));
         assertEquals(1L, app.count("SELECT count(*) FROM audit_log WHERE action = 'pii.reveal' AND target = $1", id));
+        String sent = "/v1/admin/refund-requests/" + id + "/transferred";
+        assertEquals(403, post(sent, consultant, null, true).status());
+        assertEquals("stepup_required", post(sent, admin, null, false).code());
+        Res done = post(sent, admin, null, true);
+        assertEquals(200, done.status(), done.toString());
+        assertNotNull(done.at("transferred_at"));
+        assertEquals("refund_request_not_transferable", post(sent, other, null, true).code(), "recorded once");
+        assertEquals("refund_transferred", app.call("GET", account, other.token(), null, "x-step-up", other.stepup()).code(), "no reveal after the transfer");
+        assertEquals(1L, app.count("SELECT count(*) FROM audit_log WHERE action = 'refund_request.transferred' AND target = $1", id));
 
         // What is left to give back is what was paid less the approved manual refunds.
         Object rest = Json.obj("amount", DEPOSIT - 20_000 + 1, "bank", "국민은행", "account_number", "110123456789", "holder", "홍길동");
@@ -247,6 +267,7 @@ class OfficeMoneyAppTest {
         Res last = post(path, other, Json.obj("amount", DEPOSIT - 20_000, "bank", "국민은행", "account_number", "110123456789", "holder", "홍길동"), true);
         assertEquals(200, last.status(), last.toString());
         assertEquals(200, post("/v1/admin/refund-requests/" + last.at("id") + "/reject", admin, null, true).status(), "the other admin may reject it");
+        assertEquals("refund_request_not_transferable", post("/v1/admin/refund-requests/" + last.at("id") + "/transferred", admin, null, true).code());
 
         // A deleted customer's closed booking keeps no typed bank account.
         Sql.on(app.db, "UPDATE bookings SET status = -1 WHERE id = $1", b).update();
@@ -272,14 +293,20 @@ class OfficeMoneyAppTest {
 
         Res pending = app.call("GET", "/v1/admin/payout-accounts", admin.token(), null);
         assertTrue(pending.toString().contains(leader.toString()), pending.toString());
+        assertTrue(pending.toString().contains("j7a"), "the list names who typed it: " + pending);
+        assertFalse(pending.toString().contains("555123456"), "never the account number");
         String approve = put + "/approve";
-        assertEquals(403, app.call("POST", approve, admin.token(), null, "x-step-up", admin.stepup()).status(), "the admin who typed it cannot approve it");
-        Res ok = app.call("POST", approve, other.token(), null, "x-step-up", other.stepup());
+        Object seen = Json.obj("changed_at", changedAt(leader));
+        assertEquals(403, app.call("POST", approve, admin.token(), seen, "x-step-up", admin.stepup()).status(), "the admin who typed it cannot approve it");
+        assertEquals("invalid_changed_at", app.call("POST", approve, other.token(), Json.obj("changed_at", "x"), "x-step-up", other.stepup()).code());
+        assertEquals("account_changed", app.call("POST", approve, other.token(), Json.obj("changed_at", "2020-01-01T00:00:00Z"), "x-step-up", other.stepup()).code(),
+                "only the change the approver looked at");
+        Res ok = app.call("POST", approve, other.token(), seen, "x-step-up", other.stepup());
         assertEquals(200, ok.status(), ok.toString());
         assertEquals(other.id(), Sql.on(app.db, "SELECT approved_by FROM payout_accounts WHERE pro_id = $1 AND verified_at IS NOT NULL AND approved_at IS NOT NULL", leader)
                 .query(UUID.class).single());
-        assertEquals("account_not_pending", app.call("POST", approve, admin.token(), null, "x-step-up", admin.stepup()).code());
-        assertEquals(404, app.call("POST", "/v1/admin/payout-accounts/" + UUID.randomUUID() + "/approve", other.token(), null, "x-step-up", other.stepup()).status());
+        assertEquals("account_not_pending", app.call("POST", approve, admin.token(), seen, "x-step-up", admin.stepup()).code());
+        assertEquals(404, app.call("POST", "/v1/admin/payout-accounts/" + UUID.randomUUID() + "/approve", other.token(), seen, "x-step-up", other.stepup()).status());
 
         // A partner's own change goes back to waiting, and any admin may approve it.
         UUID partner = app.db.sql("INSERT INTO pros (phone, name) VALUES (?, 'Partner') RETURNING id")
@@ -288,6 +315,17 @@ class OfficeMoneyAppTest {
         assertEquals(200, app.call("PUT", "/v1/partner/payout-account", pro, acct).status());
         assertEquals(Boolean.TRUE, Sql.on(app.db, "SELECT verified_at IS NULL AND changed_at IS NOT NULL AND changed_by IS NULL FROM payout_accounts WHERE pro_id = $1", partner)
                 .query(Boolean.class).single());
-        assertEquals(200, app.call("POST", "/v1/admin/payout-accounts/" + partner + "/approve", admin.token(), null, "x-step-up", admin.stepup()).status());
+        Object partnerSeen = Json.obj("changed_at", changedAt(partner));
+        // Another admin types a different account after the approver opened the list: the approval must not take it.
+        assertEquals(200, app.call("PUT", "/v1/admin/payout-accounts/" + partner, other.token(),
+                Json.obj("bank", "신한은행", "account_number", "110-999-000111", "holder", "이영희"), "x-step-up", other.stepup()).status());
+        assertEquals("account_changed", app.call("POST", "/v1/admin/payout-accounts/" + partner + "/approve", admin.token(), partnerSeen, "x-step-up", admin.stepup()).code());
+        assertEquals(200, app.call("POST", "/v1/admin/payout-accounts/" + partner + "/approve", admin.token(), Json.obj("changed_at", changedAt(partner)),
+                "x-step-up", admin.stepup()).status());
+    }
+
+    /** {@code changed_at} as the pending list shows it. */
+    private static String changedAt(UUID pro) {
+        return Sql.on(app.db, "SELECT changed_at FROM payout_accounts WHERE pro_id = $1", pro).query(OffsetDateTime.class).single().toInstant().toString();
     }
 }

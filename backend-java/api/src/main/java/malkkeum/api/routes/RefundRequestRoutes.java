@@ -82,18 +82,20 @@ public class RefundRequestRoutes {
 
     private static final String COLS = """
             r.id, r.booking_id, b.number, r.amount, r.state, r.requested_by, s.name, r.approved_by, r.refunded, r.created_at, r.decided_at,
-                   (r.bank_enc IS NOT NULL) AS manual
+                   (r.bank_enc IS NOT NULL) AS manual, r.transferred_at
               FROM refund_requests r JOIN bookings b ON b.id = r.booking_id LEFT JOIN staff s ON s.id = r.requested_by""";
 
     private static Map<String, Object> row(java.sql.ResultSet rs) throws java.sql.SQLException {
         OffsetDateTime decided = rs.getObject(11, OffsetDateTime.class);
+        OffsetDateTime transferred = rs.getObject(13, OffsetDateTime.class);
         return Json.obj("id", rs.getObject(1, UUID.class).toString(), "booking_id", rs.getObject(2, UUID.class).toString(),
                 "booking_number", rs.getString(3), "amount", rs.getObject(4) == null ? null : rs.getLong(4), "state", rs.getString(5),
                 "requested_by", rs.getObject(6, UUID.class).toString(), "requested_by_name", rs.getString(7),
                 "approved_by", rs.getObject(8) == null ? null : rs.getObject(8, UUID.class).toString(),
                 "refunded", rs.getObject(9) == null ? null : rs.getLong(9),
                 "created_at", rs.getObject(10, OffsetDateTime.class).toInstant().toString(),
-                "decided_at", decided == null ? null : decided.toInstant().toString(), "manual", rs.getBoolean(12));
+                "decided_at", decided == null ? null : decided.toInstant().toString(), "manual", rs.getBoolean(12),
+                "transferred_at", transferred == null ? null : transferred.toInstant().toString());
     }
 
     private Map<String, Object> load(UUID id) {
@@ -221,7 +223,7 @@ public class RefundRequestRoutes {
             return r;
         });
         String number = Sql.on(db, "SELECT number FROM bookings WHERE id = $1", done[0]).query(String.class).single();
-        owner.notifyOwner("refund_request.manual", "예약 " + number + " 수동 환불 " + DepositRoutes.won((Long) done[1]) + "원이 승인됐어요");
+        owner.notifyAdmins(a.id(), "refund_request.manual", "예약 " + number + " 수동 환불 " + DepositRoutes.won((Long) done[1]) + "원이 승인됐어요");
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", done[0].toString()));
         return Http.json(200, load(id));
     }
@@ -238,10 +240,11 @@ public class RefundRequestRoutes {
         Auth.liveAdmin(db, a.id());
         StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         Map<String, Object> body = tx.execute(s -> {
-            String[] r = Sql.on(db, "SELECT bank_enc, holder, state FROM refund_requests WHERE id = $1", id)
-                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).optional().orElseThrow(ApiError::notFound);
+            String[] r = Sql.on(db, "SELECT bank_enc, holder, state, (transferred_at IS NOT NULL)::text FROM refund_requests WHERE id = $1", id)
+                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)}).optional().orElseThrow(ApiError::notFound);
             if (r[0] == null || r[0].equals(malkkeum.api.jobs.Retention.ERASED_ACCOUNT)) throw ApiError.notFound();
             if (!"approved".equals(r[2])) throw ApiError.conflict("refund_request_not_approved");
+            if ("true".equals(r[3])) throw ApiError.conflict("refund_transferred");
             Object acct = SerdeJson.parse(Crypto.decrypt(cfg.dataKey(), Crypto.Aad.REFUND_ACCOUNT, r[0])
                     .orElseThrow(() -> ApiError.internal("cannot decrypt refund account", null)));
             Ops.audit(db, "staff", a.id(), "refund_request.reveal", id.toString(), Json.obj());
@@ -249,6 +252,27 @@ public class RefundRequestRoutes {
             return Json.obj("bank", Json.at(acct, "bank"), "account", Json.at(acct, "account"), "holder", r[1]);
         });
         return ResponseEntity.ok().header("cache-control", "no-store").contentType(MediaType.APPLICATION_JSON).body(SerdeJson.bytes(body));
+    }
+
+    /**
+     * The office records that it sent an approved manual refund: admin with a step-up, once (409 refund_request_not_transferable
+     * otherwise). The request then leaves the to-transfer list and its account is never revealed again.
+     */
+    @PostMapping("/v1/admin/refund-requests/{id}/transferred")
+    public ResponseEntity<byte[]> transferred(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.admin(req);
+        UUID id = AuthRoutes.pathUuid(idText);
+        if (!Features.on(db, Features.OFFICE_MONEY)) throw ApiError.notFound();
+        Auth.liveAdmin(db, a.id());
+        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        tx.executeWithoutResult(s -> {
+            UUID booking = Sql.on(db, """
+                    UPDATE refund_requests SET transferred_at = now(), transferred_by = $2
+                     WHERE id = $1 AND state = 'approved' AND bank_enc IS NOT NULL AND transferred_at IS NULL RETURNING booking_id""", id, a.id())
+                    .query(UUID.class).optional().orElseThrow(() -> ApiError.conflict("refund_request_not_transferable"));
+            Ops.audit(db, "staff", a.id(), "refund_request.transferred", id.toString(), Json.obj("booking", booking.toString()));
+        });
+        return Http.json(200, load(id));
     }
 
     private static final int SETTLE_TRIES = 2;
