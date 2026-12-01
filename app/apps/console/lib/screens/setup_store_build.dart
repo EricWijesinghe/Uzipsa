@@ -81,7 +81,10 @@ class _StoreBuildCardState extends State<StoreBuildCard> {
               ),
               const SizedBox(width: Space.sm),
               Expanded(
-                child: KeepAllText(t.cRbStoreTitle, style: context.text.titleSmall),
+                child: KeepAllText(
+                  t.cRbStoreTitle,
+                  style: context.text.titleSmall,
+                ),
               ),
             ],
           ),
@@ -134,12 +137,18 @@ class _StoreBuildCardState extends State<StoreBuildCard> {
             ),
             expandedAlignment: Alignment.centerLeft,
             children: [
-              KeepAllText(t.cRbStoreBuildTimeList, style: context.text.bodySmall),
+              KeepAllText(
+                t.cRbStoreBuildTimeList,
+                style: context.text.bodySmall,
+              ),
             ],
           ),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: KeepAllText(t.cRbStoreOutsideTitle, style: context.text.labelLarge),
+            title: KeepAllText(
+              t.cRbStoreOutsideTitle,
+              style: context.text.labelLarge,
+            ),
             expandedAlignment: Alignment.centerLeft,
             children: [
               KeepAllText(t.cRbStoreOutsideList, style: context.text.bodySmall),
