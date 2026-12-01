@@ -102,7 +102,16 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/team/worker/days/{id}/reject"), RustRoutes.key("PUT", "/v1/team/worker/days-off"),
             RustRoutes.key("GET", "/v1/admin/workers"), RustRoutes.key("POST", "/v1/admin/workers"), RustRoutes.key("PUT", "/v1/admin/workers/{id}/wage"),
             RustRoutes.key("POST", "/v1/admin/workers/{id}/remove"), RustRoutes.key("GET", "/v1/admin/crew-requests"),
-            RustRoutes.key("POST", "/v1/admin/crew-requests/{id}/decide"));
+            RustRoutes.key("POST", "/v1/admin/crew-requests/{id}/decide"),
+            // M3.4 field flow (visit guide, extra, balance request, photos, inspection signature, daily settle)
+            RustRoutes.key("GET", "/v1/team/jobs/{id}/field"), RustRoutes.key("POST", "/v1/team/jobs/{id}/photos"),
+            RustRoutes.key("DELETE", "/v1/team/jobs/{id}/photos/{name}"), RustRoutes.key("PUT", "/v1/team/jobs/{id}/inspection"),
+            RustRoutes.key("PUT", "/v1/team/jobs/{id}/extra"), RustRoutes.key("GET", "/v1/team/jobs/{id}/visit-guide"),
+            RustRoutes.key("POST", "/v1/team/jobs/{id}/visit-guide"), RustRoutes.key("GET", "/v1/team/jobs/{id}/balance-request"),
+            RustRoutes.key("POST", "/v1/team/jobs/{id}/balance-request"), RustRoutes.key("GET", "/v1/team/settle"),
+            RustRoutes.key("POST", "/v1/team/settle"), RustRoutes.key("GET", "/v1/admin/bookings/{id}/field"),
+            RustRoutes.key("PUT", "/v1/admin/bookings/{id}/extra"), RustRoutes.key("GET", "/v1/admin/field-settles"),
+            RustRoutes.key("POST", "/v1/admin/field-settles/approve"), RustRoutes.key("POST", "/v1/admin/field-settles/undo"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

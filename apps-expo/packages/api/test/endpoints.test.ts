@@ -373,6 +373,79 @@ const consoleRows: Row[] = [
   ],
 ];
 
+const fieldRows: Row[] = [
+  ['jobField', (a) => v1.jobField(a, 'b1'), 'GET', '/v1/team/jobs/b1/field'],
+  [
+    'addJobPhotos',
+    (a) => v1.addJobPhotos(a, 'b1', 'before', ['/files/x.jpg']),
+    'POST',
+    '/v1/team/jobs/b1/photos',
+    { side: 'before', photos: ['/files/x.jpg'] },
+  ],
+  ['removeJobPhoto', (a) => v1.removeJobPhoto(a, 'b1', 'x.jpg'), 'DELETE', '/v1/team/jobs/b1/photos/x.jpg'],
+  [
+    'signInspection',
+    (a) => v1.signInspection(a, 'b1', '/files/s.png', '김고객'),
+    'PUT',
+    '/v1/team/jobs/b1/inspection',
+    { photo: '/files/s.png', signer_name: '김고객' },
+  ],
+  [
+    'setJobExtra',
+    (a) => v1.setJobExtra(a, 'b1', 30000, '베란다'),
+    'PUT',
+    '/v1/team/jobs/b1/extra',
+    { amount: 30000, note: '베란다' },
+  ],
+  ['visitGuidePreview', (a) => v1.visitGuidePreview(a, 'b1'), 'GET', '/v1/team/jobs/b1/visit-guide'],
+  [
+    'sendVisitGuide',
+    (a) => v1.sendVisitGuide(a, 'b1', 'device'),
+    'POST',
+    '/v1/team/jobs/b1/visit-guide',
+    { via: 'device' },
+  ],
+  ['balancePreview', (a) => v1.balancePreview(a, 'b1'), 'GET', '/v1/team/jobs/b1/balance-request'],
+  [
+    'requestBalance',
+    (a) => v1.requestBalance(a, 'b1', 'leader'),
+    'POST',
+    '/v1/team/jobs/b1/balance-request',
+    { collect: 'leader' },
+  ],
+  ['settleDay', (a) => v1.settleDay(a, '2026-12-01'), 'GET', '/v1/team/settle?date=2026-12-01'],
+  [
+    'submitSettle',
+    (a) => v1.submitSettle(a, '2026-12-01', [{ booking_id: 'b1', collect: 'office' }]),
+    'POST',
+    '/v1/team/settle',
+    { date: '2026-12-01', items: [{ booking_id: 'b1', collect: 'office' }] },
+  ],
+  ['bookingField', (a) => v1.bookingField(a, 'b1'), 'GET', '/v1/admin/bookings/b1/field'],
+  [
+    'correctExtra',
+    (a) => v1.correctExtra(a, 'b1', 1000, 'x'),
+    'PUT',
+    '/v1/admin/bookings/b1/extra',
+    { amount: 1000, note: 'x' },
+  ],
+  ['fieldSettles', (a) => v1.fieldSettles(a, '2026-12-01'), 'GET', '/v1/admin/field-settles?date=2026-12-01'],
+  [
+    'approveFieldSettle',
+    (a) => v1.approveFieldSettle(a, 'p1', '2026-12-01'),
+    'POST',
+    '/v1/admin/field-settles/approve',
+    { pro_id: 'p1', date: '2026-12-01' },
+  ],
+  [
+    'undoFieldSettle',
+    (a) => v1.undoFieldSettle(a, 'p1', '2026-12-01'),
+    'POST',
+    '/v1/admin/field-settles/undo',
+    { pro_id: 'p1', date: '2026-12-01' },
+  ],
+];
+
 const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);
 const BOOKING = {
   id: 'b1',
@@ -387,6 +460,7 @@ const BOOKING = {
 describe.each([
   ['customer', customer],
   ['console', consoleRows],
+  ['field', fieldRows],
 ] as const)('%s calls', (_app, rows) => {
   // One object per row: a row without a body must not make jest pass `done` as the fifth argument.
   it.each(rows.map((row) => ({ name: row[0], row })))('$name', async ({ row: [name, run, method, path, body] }) => {

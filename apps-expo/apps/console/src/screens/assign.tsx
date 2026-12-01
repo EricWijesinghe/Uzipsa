@@ -86,7 +86,7 @@ export default function AssignScreen() {
   );
 }
 
-function DayBar({ day, onDay }: { day: string; onDay: (d: string) => void }) {
+export function DayBar({ day, onDay }: { day: string; onDay: (d: string) => void }) {
   const { t, lang } = useT();
   const today = seoulDate();
   return (

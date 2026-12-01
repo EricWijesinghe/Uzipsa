@@ -162,10 +162,11 @@ public class Retention {
                 UPDATE bookings SET
                            address = jsonb_build_object('district_code', district_code, 'size_pyeong', address -> 'size_pyeong', 'kind', address -> 'kind'),
                            answers = CASE WHEN answers IS NULL THEN NULL ELSE '{}'::jsonb END,
-                           visit_notes = '{}'::jsonb, household = '{}'::jsonb, team_memo = '', depositor_name = NULL
+                           visit_notes = '{}'::jsonb, household = '{}'::jsonb, team_memo = '', depositor_name = NULL, extra_note = NULL
                          WHERE status IN ($1, $2)
                            AND (answers IS NOT NULL AND answers <> '{}'::jsonb OR address ->> 'road_address' IS NOT NULL
-                                OR visit_notes <> '{}'::jsonb OR household <> '{}'::jsonb OR team_memo <> '' OR depositor_name IS NOT NULL)
+                                OR visit_notes <> '{}'::jsonb OR household <> '{}'::jsonb OR team_memo <> '' OR depositor_name IS NOT NULL
+                                OR extra_note IS NOT NULL)
                            AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                            AND ($3::uuid IS NULL OR user_id = $3)""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
@@ -181,6 +182,14 @@ public class Retention {
         long events = Sql.on(db, """
                 UPDATE booking_events SET data = '{}'::jsonb, from_value = NULL, to_value = NULL
                          WHERE kind = 'message' AND (data <> '{}'::jsonb OR from_value IS NOT NULL OR to_value IS NOT NULL)
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        // Uzipsa only: a 추가금 event (M3.4) keeps its amounts; its reason is free text.
+        events += Sql.on(db, """
+                UPDATE booking_events SET data = data - 'note'
+                         WHERE kind = 'money' AND data -> 'note' IS NOT NULL
                            AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
@@ -208,7 +217,14 @@ public class Retention {
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
-        return bookings + archived + events + notes + refunds + texts;
+        // Uzipsa only: the 검수 signer's name (M3.4); the signature file stays with the booking's record.
+        long signs = Sql.on(db, """
+                UPDATE inspection_signs SET signer_name = NULL WHERE signer_name IS NOT NULL
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        return bookings + archived + events + notes + refunds + texts + signs;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */
@@ -217,7 +233,10 @@ public class Retention {
                 .map(t -> "NOT EXISTS (SELECT 1 FROM " + t + " r WHERE to_jsonb(r)::text LIKE '%' || u.file || '%')")
                 .collect(Collectors.joining(" AND "))
                 // Uzipsa only: a contract names its document by upload id (9072), not by URL.
-                + " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.upload_id = u.id)";
+                + " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.upload_id = u.id)"
+                // Uzipsa only: the field flow's job photos and 검수 signatures (9240) name theirs by /files/ path.
+                + " AND NOT EXISTS (SELECT 1 FROM job_photos r WHERE r.file = '/files/' || u.file)"
+                + " AND NOT EXISTS (SELECT 1 FROM inspection_signs r WHERE r.file = '/files/' || u.file)";
     }
 
     private record UploadRow(UUID id, String file) {}

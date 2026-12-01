@@ -30,6 +30,7 @@ import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from 
 import { isAdmin } from '../nav';
 import { OfficePanel } from './booking-office';
 import { BookingSms } from './booking-sms';
+import { FieldCard } from './field-card';
 import { customerLine } from './inbox';
 import { IntakeCard } from './intake-card';
 import { OfficeMoney, type Office } from './office-money';
@@ -136,6 +137,7 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
       <OfficeMoney b={b} office={d.office as Office | undefined} />
       <RefundRequests bookingId={b.id} />
       <IntakeCard bookingId={b.id} />
+      <FieldCard bookingId={b.id} />
       <BookingSms bookingId={b.id} />
       {b.thread_id ? (
         <TextButton

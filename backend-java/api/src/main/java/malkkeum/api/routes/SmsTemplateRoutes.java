@@ -82,9 +82,10 @@ public class SmsTemplateRoutes {
         guard.staff(req);
         UUID id = BookingRoutes.path(idText);
         List<Object> items = Sql.on(db, """
-                SELECT s.id, s.kind, s.rendered_body, s.account_snapshot::text, st.name, s.created_at,
+                SELECT s.id, s.kind, s.rendered_body, s.account_snapshot::text, COALESCE(st.name, NULLIF(btrim(p.team_name), ''), p.name), s.created_at,
                        CASE WHEN s.delivered_at IS NOT NULL THEN 'sent' WHEN o.id IS NULL OR o.dead_at IS NOT NULL THEN 'failed' ELSE 'pending' END
                   FROM sms_sends s LEFT JOIN notification_outbox o ON o.id = s.outbox_id LEFT JOIN staff st ON st.id = s.sent_by
+                  LEFT JOIN pros p ON p.id = s.sent_by
                  WHERE s.booking_id = $1 ORDER BY s.created_at DESC, s.id DESC LIMIT 50""", id)
                 .query((rs, n) -> (Object) Json.obj("id", rs.getLong(1), "kind", rs.getString(2), "body", rs.getString(3),
                         "account", rs.getString(4) == null ? null : SerdeJson.parse(rs.getString(4)), "sent_by_name", rs.getString(5),
