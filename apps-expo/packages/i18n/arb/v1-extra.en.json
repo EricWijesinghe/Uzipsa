@@ -348,6 +348,8 @@
   "err_template_missing": "This text has no template.",
   "err_sms_unconfigured": "Text messaging is not set up.",
   "err_customer_deleted": "The customer has left, so no text can go.",
+  "err_value_invalid": "A filled-in value (such as the leader's name) holds an account-like number, so this text cannot go. Fix that value first.",
+  "err_text_too_long": "Filled in, this text is longer than 1000 characters. Shorten the template.",
   "smsErrLong": "Too long: the name can be 40 characters and the text 1000.",
   "smsErrChars": "Keep the name on one line, with no tabs or other control characters."
 }

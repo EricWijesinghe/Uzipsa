@@ -326,6 +326,8 @@
   "err_template_missing": "이 문자의 문안이 없어요.",
   "err_sms_unconfigured": "문자 연동이 설정되지 않았어요.",
   "err_customer_deleted": "탈퇴한 고객이라 보낼 수 없어요.",
+  "err_value_invalid": "채워 넣을 값(팀장 이름 등)에 계좌번호 같은 숫자가 있어 보낼 수 없어요. 그 값을 먼저 고쳐 주세요.",
+  "err_text_too_long": "값을 채우면 1000자를 넘어 보낼 수 없어요. 템플릿을 줄여 주세요.",
   "smsErrLong": "글자 수가 너무 많아요. 이름은 40자, 내용은 1000자까지예요.",
   "smsErrChars": "이름은 한 줄로 쓰고, 탭 같은 조절 문자는 넣지 말아 주세요."
 }
