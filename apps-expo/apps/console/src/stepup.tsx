@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { StyleSheet, View } from 'react-native';
 
 import {
+  ApiError,
   isApiError,
   mfaStatus,
   passkeysSupported,
@@ -18,7 +19,8 @@ import { GlassModal, useHeld } from '@uzipsa/ui/src/glass';
 
 import { CodeField } from './mfa';
 
-type RunSensitive = <T>(action: () => Promise<T>) => Promise<T>;
+/** `first`: ask before the call. Developer server jobs need it: a refused replayable call carries no `stepup_required`. */
+type RunSensitive = <T>(action: () => Promise<T>, first?: boolean) => Promise<T>;
 
 const StepUpContext = createContext<RunSensitive | null>(null);
 
@@ -51,7 +53,14 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     resolver.current = null;
     resolve?.(ok);
   };
-  const run = useCallback<RunSensitive>((action) => withStepUp(action, confirmPassword), [confirmPassword]);
+  const run = useCallback<RunSensitive>(
+    async (action, first = false) => {
+      // A closed dialog is the user's choice: `cancelled` is not reported as a failure.
+      if (first && !(await confirmPassword())) throw new ApiError(0, 'cancelled');
+      return withStepUp(action, confirmPassword);
+    },
+    [confirmPassword],
+  );
 
   return (
     <StepUpContext.Provider value={run}>

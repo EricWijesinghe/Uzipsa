@@ -3,6 +3,9 @@
 
 import { createElement, type ComponentType, type ReactElement } from 'react';
 
+import ServerScreen from '../sections/dev/server';
+import SetupWizardScreen from '../sections/dev/setup';
+
 import AccountScreen from './account';
 import AssignScreen from './assign';
 import AuditScreen from './audit';
@@ -56,6 +59,9 @@ const SCREENS: Record<string, ComponentType> = {
   'team-devices': TeamDevicesScreen,
   workers: WorkersScreen,
   crew: CrewScreen,
+  // Developer variant (M5.2d): listed and routed for the developer only (nav.ts devOnly).
+  server: ServerScreen,
+  setup: SetupWizardScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */

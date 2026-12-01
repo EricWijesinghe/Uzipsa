@@ -332,12 +332,13 @@ public class SetupConsole {
         Body.Parsed p = Body.struct(req, AckInput.class);
         AckInput i = Body.bind(p.node(), AckInput.class);
         p.end();
-        if (!owner.isOwner(a.id())) throw ApiError.forbidden();
         String url = i.buildUrl().map(RustStr::trim).filter(u -> !u.isEmpty()).orElse(null);
         if (url != null && (!url.startsWith("https://") || url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BUILD_URL
                 || url.codePoints().anyMatch(RustStr::isWhitespace))) {
             throw ApiError.badRequest("invalid_link");
         }
+        // A new store-build baseline is a developer write: the owner with a single-use step-up, spent after the input check.
+        guard.developer(req, a);
         String ackedAt = SetupCards.rfc3339(Instant.now());
         Map<String, Object> value = Json.obj("snapshot", snapshot(), "acked_at", ackedAt, "acked_by", a.id().toString(), "build_url", url);
         save(STORE_BUILD_KEY, value);
