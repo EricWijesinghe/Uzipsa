@@ -1645,11 +1645,6 @@ class TKo extends T {
   }
 
   @override
-  String fromPrice(String price) {
-    return '$price~';
-  }
-
-  @override
   String get quoteBadge => '견적';
 
   @override
