@@ -212,6 +212,81 @@ export const approveRefundRequest = (api: Api, requestId: string) =>
 export const rejectRefundRequest = (api: Api, requestId: string) =>
   call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/reject`);
 
+// ---- 전화 주문 (feature.phone_orders): 손님 찾기·만들기, 사무실 메모, 태그, 브랜드, 유입 경로 ----
+export type OfficeListKind = 'brands' | 'sources' | 'tags';
+export interface OfficeListItem {
+  id: number;
+  name: string;
+  /** Tags only: `#RRGGBB`. */
+  color: string | null;
+  active: boolean;
+}
+export interface OfficeLists {
+  brands: OfficeListItem[];
+  sources: OfficeListItem[];
+  tags: OfficeListItem[];
+}
+export interface OfficeNote {
+  id: number;
+  body: string;
+  staff_name: string | null;
+  created_at: string;
+}
+export interface BookingOffice {
+  brand_id: number | null;
+  inflow_source_id: number | null;
+  channel: 'app' | 'phone' | 'import';
+  stage: string | null;
+  version: number;
+  tag_ids: number[];
+  notes: OfficeNote[];
+}
+export interface PhoneOrderInput {
+  phone: string;
+  name?: string;
+  service_code: string;
+  visit_date: string;
+  start_hour: number;
+  road_address: string;
+  detail?: string;
+  area_pyeong?: number | null;
+  house_state?: 'new' | 'old' | 'occupied' | null;
+  time_slot?: 'morning' | 'afternoon' | 'between' | 'any' | null;
+  brand_id?: number | null;
+  inflow_source_id?: number | null;
+  tag_ids?: number[];
+  note?: string;
+  estimate?: number | null;
+}
+/** Every row, switched-off ones too (old bookings keep them); pickers show the active ones. */
+export const officeLists = (api: Api) => call<OfficeLists>(api, 'GET', '/v1/admin/office/lists');
+/** Admin only. 409 `duplicate` for a name already there. */
+export const addOfficeListItem = (api: Api, kind: OfficeListKind, name: string, color?: string) =>
+  call<OfficeListItem>(api, 'POST', `/v1/admin/office/lists/${kind}`, { body: color ? { name, color } : { name } });
+/** Admin only: rows are switched off, never deleted. */
+export const setOfficeListItemActive = (api: Api, kind: OfficeListKind, itemId: number, active: boolean) =>
+  call(api, 'PUT', `/v1/admin/office/lists/${kind}/${itemId}`, { body: { active } });
+/** A phone call becomes a consultation booking; the customer is found by phone or made a guest. */
+export const createPhoneOrder = (api: Api, body: PhoneOrderInput) =>
+  call<{ booking: Booking; customer: { id: string; new: boolean; guest: boolean } }>(
+    api,
+    'POST',
+    '/v1/admin/phone-orders',
+    {
+      body,
+    },
+  );
+export const bookingOffice = (api: Api, bookingId: string) =>
+  call<BookingOffice>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/office`);
+/** Brand, source and the whole tag set; 409 `booking_changed` when `version` is not the one read. */
+export const setBookingOffice = (
+  api: Api,
+  bookingId: string,
+  body: { brand_id: number | null; inflow_source_id: number | null; tag_ids: number[]; version: number },
+) => call<BookingOffice>(api, 'PUT', `/v1/admin/bookings/${id(bookingId)}/office`, { body });
+export const addBookingNote = (api: Api, bookingId: string, body: string) =>
+  call<BookingOffice>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/notes`, { body: { body } });
+
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
 export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
 /** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */

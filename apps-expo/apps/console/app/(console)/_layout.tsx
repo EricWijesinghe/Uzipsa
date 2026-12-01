@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
+import { adminFeatures, getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 import {
@@ -67,7 +67,8 @@ export default function ConsoleLayout() {
   const { t } = useT();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  const current = findSection(section, role);
+  const features = useAdmin(['features'], adminFeatures, signedIn).data?.features;
+  const current = findSection(section, role, features);
   const wide = width >= WIDE;
   const rail = useSlot(wide, 'width', RAIL);
   const bar = useSlot(!wide, 'height', TOP_BAR);
@@ -109,7 +110,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const api = useApi();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  const groups = groupsFor(role);
+  const groups = groupsFor(role, useAdmin(['features'], adminFeatures).data?.features);
   // 상담함's red badge: refetched with every realtime event like the other admin queries.
   const dashboard = useAdmin(['dashboard'], getDashboard);
   const unread = dashboard.data?.unread_threads ?? 0;
