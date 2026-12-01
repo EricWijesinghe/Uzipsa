@@ -257,7 +257,12 @@ function MoveSection({ current }: { current: string }) {
               <Txt variant="label">{t('cRbDomainWhatTitle')}</Txt>
               <Muted>{t('cRbDomainWhatList')}</Muted>
               <View style={s.row}>
-                <PrimaryButton label={t('cRbDomainApply')} onPress={() => void startMove()} disabled={going || busy} />
+                <PrimaryButton
+                  compact
+                  label={t('cRbDomainApply')}
+                  onPress={() => void startMove()}
+                  disabled={going || busy}
+                />
               </View>
             </View>
           </Reveal>
@@ -459,7 +464,7 @@ function WorkHostSection({ edge, domain }: { edge: Json | null; domain: string }
             hint={invalid ? t('cRbWorkInvalid', { domain }) : undefined}
           />
           <View style={s.row}>
-            <PrimaryButton label={t('save')} onPress={set} disabled={off} />
+            <PrimaryButton compact label={t('save')} onPress={set} disabled={off} />
           </View>
         </View>
       </Reveal>
@@ -478,6 +483,7 @@ function WorkHostSection({ edge, domain }: { edge: Json | null; domain: string }
           <Muted>{t('cRbWorkSplitWarn')}</Muted>
           <View style={s.row}>
             <PrimaryButton
+              compact
               label={t('cRbWorkSplit')}
               onPress={() => void runJob('edge-split', 'console')}
               disabled={off}

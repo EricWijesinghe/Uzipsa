@@ -114,6 +114,7 @@ function UpdateCard({ jobs }: { jobs: HostJob[] }) {
       <Txt color={light.inkSoft}>{t('hjBody')}</Txt>
       <View style={s.row}>
         <PrimaryButton
+          compact
           label={t('hjUpdateNow')}
           onPress={() => void queue('update', '', { done: 'hjQueued' })}
           disabled={busy || updating}
