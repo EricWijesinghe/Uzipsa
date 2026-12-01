@@ -1,0 +1,10 @@
+{
+  // node 에서 도는 것: 설정 파일과, (설정 파일).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["vitest.config.ts"]
+}

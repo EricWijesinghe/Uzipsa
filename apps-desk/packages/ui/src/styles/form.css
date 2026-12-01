@@ -1,0 +1,356 @@
+/* ── 입력 ─────────────────────────────────────────────── */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field__label {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.field__hint {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.field__error {
+  font-size: var(--fs-12);
+  color: var(--st-miss-text);
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  min-width: 0;
+  height: var(--h-m);
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-control-bottom);
+  border-radius: var(--r-6);
+  background: var(--control);
+  color: var(--text);
+  font-size: var(--fs-14);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .input:hover,
+  .textarea:hover,
+  .select:hover {
+    background: var(--control-hover);
+  }
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-4);
+}
+/* 초점: 아랫변만 파랑 2px. 테두리 전체를 칠하지 않는다. */
+.input:focus,
+.textarea:focus,
+.select:focus,
+.input:focus-visible,
+.textarea:focus-visible,
+.select:focus-visible {
+  outline: none;
+  background: var(--surface);
+  border-bottom-color: var(--accent);
+  box-shadow: inset 0 -1px 0 var(--accent);
+}
+.input[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-bottom-color: var(--st-miss);
+  box-shadow: inset 0 -1px 0 var(--st-miss);
+}
+.input:disabled,
+.textarea:disabled,
+.select:disabled {
+  opacity: var(--disabled-opacity);
+}
+.input--s,
+.select--s {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--fs-13);
+  border-radius: var(--r-4);
+}
+/* 로그인처럼 입력이 화면의 중심일 때. */
+.input--l {
+  height: var(--h-l);
+  font-size: var(--fs-15);
+}
+.textarea {
+  height: auto;
+  min-height: 88px;
+  padding: 8px 10px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236A7482' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: default;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.search > svg {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search > .input {
+  padding-left: 34px;
+}
+/* 단축키 표시가 있을 때만 그 자리를 비운다. */
+.search--keys > .input {
+  padding-right: 64px;
+}
+.search > .kbd-group {
+  position: absolute;
+  right: 8px;
+}
+
+/* 숫자 상자 — 오른쪽에 올림 · 내림 단추가 붙는다. */
+.numbox {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-control-bottom);
+  border-radius: var(--r-6);
+  background: var(--control);
+  transition: background-color var(--dur-fast) var(--ease);
+  height: var(--h-m);
+  font-size: var(--fs-14);
+}
+/* 화면에서 가장 중요한 숫자(견적의 평수)를 크게 받는 칸. */
+.numbox--l {
+  height: 44px;
+}
+.numbox--l .numbox__input {
+  font-size: var(--fs-24);
+  font-weight: 600;
+}
+.numbox--l .numbox__unit {
+  font-size: var(--fs-15);
+}
+.numbox:focus-within {
+  background: var(--surface);
+  border-bottom-color: var(--accent);
+  box-shadow: inset 0 -1px 0 var(--accent);
+}
+.numbox__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.numbox__input:focus,
+.numbox__input:focus-visible {
+  outline: none;
+}
+.numbox__unit {
+  align-self: center;
+  padding-right: 8px;
+  color: var(--text-3);
+}
+.numbox__spin {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 2px;
+}
+.numbox__spin button {
+  width: 24px;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-4);
+  background: transparent;
+  color: var(--text-3);
+  display: grid;
+  place-content: center;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .numbox__spin button:hover {
+    background: var(--subtle-hover);
+    color: var(--text);
+  }
+}
+.numbox__spin button:active {
+  background: var(--subtle-press);
+}
+/* 한도에 닿은 쪽 단추는 흐려진다. */
+.numbox__spin button:disabled {
+  opacity: var(--disabled-opacity);
+  background: transparent;
+}
+.numbox__spin svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 하나만 고르는 분절 버튼. 고른 칸이 흰 면으로 떠오른다. */
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--r-6);
+  background: var(--surface-2);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar {
+  display: none;
+}
+.seg__item {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-4);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .seg__item:hover {
+    color: var(--text);
+    background: var(--subtle-hover);
+  }
+}
+.seg__item[data-checked] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--stroke);
+  box-shadow: 0 1px 1px rgba(20, 28, 40, 0.06);
+}
+.seg--s .seg__item {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-12);
+}
+/* 이름 옆의 수. 칸이 flex 라 사이의 빈칸이 그려지지 않는다 — 빈칸 한 자만큼 띄운다. */
+.seg__count {
+  margin-left: 0.25em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 켜고 끄는 스위치 — 꺼지면 테두리만, 켜지면 파랑. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--text-3);
+  border-radius: var(--r-full);
+  background: transparent;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition:
+    transform var(--dur-base) var(--ease),
+    width var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+.switch:disabled {
+  opacity: var(--disabled-opacity);
+}
+.switch[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch[aria-checked='true']::before {
+  transform: translateX(20px);
+  background: #ffffff;
+}
+
+.check {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--text-3);
+  border-radius: var(--r-4);
+  background: var(--control);
+  display: inline-grid;
+  place-content: center;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.check::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border-left: 1.6px solid #ffffff;
+  border-bottom: 1.6px solid #ffffff;
+  transform: rotate(-45deg) scale(0);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.check:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.check:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+
+/* 체크 상자와 그 옆 글자. 글자를 눌러도 켜지고 꺼진다. */
+.check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  cursor: default;
+}

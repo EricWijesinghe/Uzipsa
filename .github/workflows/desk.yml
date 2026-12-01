@@ -1,0 +1,97 @@
+name: desk
+
+# Counselor desk (apps-desk/): the Windows Electron app for staff on a keyphone seat, and its .NET keyphone helper.
+# check: format, lint, types and tests. installer: an UNSIGNED dev build of the Windows installer as a workflow
+# artifact (never a release). Dev builds carry no update public key, so they never look for or install updates.
+# A signed release build is an owner action (cloud code signing + VITE_DESK_UPDATE_PUBLIC_KEY + sign-update.mjs).
+on:
+  push:
+    branches: [master]
+    paths: ["apps-desk/**", ".github/workflows/desk.yml"]
+  pull_request:
+    paths: ["apps-desk/**", ".github/workflows/desk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desk-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps-desk
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: apps-desk/package.json }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: apps-desk/.node-version
+          cache: pnpm
+          cache-dependency-path: apps-desk/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { global-json-file: apps-desk/helper/global.json }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: apps-desk/package.json }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: apps-desk/.node-version
+          cache: pnpm
+          cache-dependency-path: apps-desk/pnpm-lock.yaml
+      - name: Keyphone helper tests
+        working-directory: apps-desk/helper
+        run: dotnet test tests/KeyphoneHelper.Core.Tests/KeyphoneHelper.Core.Tests.csproj -c Release
+      - name: Build keyphone helper
+        working-directory: apps-desk/helper
+        run: dotnet build src/KeyphoneHelper/KeyphoneHelper.csproj -c Release
+      # The three files the installer config looks for; the vendor's keyphone OCX is never shipped.
+      - name: Stage keyphone helper
+        shell: pwsh
+        working-directory: apps-desk
+        run: |
+          $from = "helper/src/KeyphoneHelper/bin/Release/net48"
+          $to = "apps/desktop/keyphone"
+          New-Item -ItemType Directory -Force -Path $to | Out-Null
+          Copy-Item "$from/KeyphoneHelper.exe", "$from/KeyphoneHelper.exe.config", "$from/KeyphoneHelper.Core.dll" -Destination $to
+      - run: pnpm install --frozen-lockfile
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "" }
+      # Unsigned dev build: the server address comes from the repository variable (else localhost), no update key.
+      - name: Build installer (unsigned dev build)
+        env:
+          VITE_API_BASE_URL: ${{ vars.DESK_API_BASE_URL }}
+          VITE_DESK_UPDATE_PUBLIC_KEY: ""
+          DESK_REQUIRE_HELPER: "1"
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: pnpm --filter @desk/desktop package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uzipsa-desk-installer-dev
+          path: |
+            apps-desk/apps/desktop/dist/uzipsa-desk-setup-*.exe
+            apps-desk/apps/desktop/dist/latest.yml
+          if-no-files-found: error
+          retention-days: 14

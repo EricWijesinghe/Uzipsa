@@ -1,0 +1,338 @@
+/*
+  울림 알림창 — 화면 오른쪽 아래, 작업 표시줄 바로 위에 뜨는 '항상 위' 작은 창.
+  한 통화에 한 장. 여러 통화면 위로 쌓인다(새 것이 아래, 작업 표시줄 가까이). 셋을 넘으면 오래된 것은 "+N" 한 줄로 접는다.
+  통화가 끝나도 사라지지 않고 상태만 바뀐다 — 상담사가 닫는다. 누르면 상담 창이 앞으로 와서 그 통화 탭이 열리고, 그 카드는 닫힌다.
+*/
+/* 창은 투명하다. 카드만 보이고, 그림자가 잘리지 않게 창을 카드보다 크게 잡는다. */
+html,
+body {
+  min-height: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.popups {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 376px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.popup {
+  position: relative;
+  border-radius: var(--r-8);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-window);
+  outline: 1px solid var(--stroke-strong);
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: none;
+  cursor: default;
+  animation: popup-in var(--dur-slow) var(--ease-out);
+}
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.popup[data-leaving='true'] {
+  animation: popup-out var(--dur-base) var(--ease) forwards;
+}
+@keyframes popup-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+/* 머리 — 상태 · 내 자리 · 닫기. */
+.popup__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 0 0 12px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line);
+}
+.popup__head .appicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.popup__head .appicon svg {
+  width: 10px;
+  height: 10px;
+}
+.popup__head > svg {
+  width: 14px;
+  height: 14px;
+}
+.popup__head .dot {
+  width: 7px;
+  height: 7px;
+}
+.popup__head .num {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.popup__seat {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.popup__close {
+  margin-left: auto;
+  width: 42px;
+  height: 33px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  display: grid;
+  place-content: center;
+  cursor: default;
+  border-radius: 0 var(--r-8) 0 0;
+}
+.popup__close svg {
+  width: 10px;
+  height: 10px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .popup__close:hover {
+    background: #c42b1c;
+    color: #ffffff;
+  }
+}
+
+.popup__body {
+  display: block;
+  width: 100%;
+  padding: 14px 16px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .popup__body:hover {
+    background: var(--subtle-hover);
+  }
+}
+.popup__body:active {
+  background: var(--subtle-press);
+}
+
+/* 첫눈에 읽혀야 하는 한 줄: 브랜드 + 지역. 인사말과 같은 순서다. */
+.popup__hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.popup__brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-6);
+  background: var(--grey-900);
+  color: var(--surface);
+  font-size: var(--fs-20);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.popup__brand--none {
+  background: var(--st-warn-soft);
+  color: var(--st-warn-text);
+  font-size: var(--fs-15);
+  height: 30px;
+}
+.popup__region {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.popup__region--none {
+  font-size: var(--fs-24);
+  font-weight: 700;
+  color: var(--text-3);
+}
+.popup__district {
+  font-size: var(--fs-18);
+  font-weight: 600;
+  color: var(--text-2);
+  align-self: flex-end;
+  padding-bottom: 2px;
+}
+.popup__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+.popup__sub .popup__vn {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+.popup__sub i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.popup__caller {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.popup__num {
+  font-size: var(--fs-18);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.popup__hidden {
+  font-size: var(--fs-16);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.popup__last {
+  margin-top: 8px;
+}
+.popup__last-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.popup__last-top b {
+  color: var(--text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.popup__memo {
+  margin-top: 2px;
+  font-size: var(--fs-13);
+  line-height: 1.5;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 울리는 동안만 머리 줄이 파랗고, 그 아래 2px 막대가 흐른다. */
+.popup[data-status='RINGING'] .popup__head {
+  background: var(--st-ring-soft);
+  color: var(--st-ring-text);
+  border-bottom-color: transparent;
+}
+.popup[data-status='RINGING']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 33px;
+  height: 2px;
+  background: var(--st-ring);
+  transform-origin: left;
+  animation: ring-bar 1.6s var(--ease) infinite;
+}
+@keyframes ring-bar {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup[data-status='RINGING']::after {
+    animation: none;
+  }
+}
+.popup[data-status='PASSED'] .popup__body {
+  opacity: 0.6;
+}
+.popup[data-status='ANSWERED'] .popup__head {
+  color: var(--st-ok-text);
+}
+.popup[data-status='TALKING'] .popup__head {
+  background: var(--st-ok-soft);
+  color: var(--st-ok-text);
+  border-bottom-color: transparent;
+}
+.popup[data-status='MISSED'] .popup__head {
+  color: var(--st-miss-text);
+}
+
+/* 서버 연결 끊김 — 상담 창이 숨어 있을 때만 뜬다(보이는 동안은 창 안의 정보 막대가 알린다). 다시 붙으면 스스로 사라진다. */
+.popup--conn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding-left: 14px;
+  font-size: var(--fs-13);
+}
+.popup--conn > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--st-miss);
+}
+.popup__conn-title {
+  font-weight: 600;
+}
+.popup--conn .btn {
+  margin-left: auto;
+}
+.popup--conn .popup__close {
+  margin-left: 0;
+  height: 44px;
+  border-radius: 0 var(--r-8) var(--r-8) 0;
+}
+
+/* 겹친 알림창이 셋을 넘으면 맨 위에 "+N" 한 줄만 둔다. */
+.popups__more {
+  align-self: flex-end;
+  pointer-events: auto;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-6);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  outline: 1px solid var(--stroke);
+  border: 0;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  cursor: default;
+}

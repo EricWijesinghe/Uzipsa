@@ -1,0 +1,56 @@
+/* ── 표 — 머리줄은 작게, 줄은 선 하나로 나눈다. ── */
+.table-wrap {
+  overflow: auto;
+  min-width: 0;
+}
+.table {
+  width: 100%;
+  font-size: var(--fs-13);
+  /* 시각 · 번호 · 금액이 줄마다 흔들리지 않게 숫자 폭을 고정한다. */
+  font-variant-numeric: tabular-nums;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.table td {
+  height: 40px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.table tbody tr {
+  transition: background-color var(--dur-fast) var(--ease);
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .table tbody tr:hover {
+    background: var(--subtle-hover);
+  }
+}
+.table tbody tr[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.table .num,
+.table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 16px;
+}
+.table th:last-child,
+.table td:last-child {
+  padding-right: 16px;
+}

@@ -1,0 +1,137 @@
+/* 로그인 창 — 400 × 600, 크기를 바꿀 수 없다. 위 · 아래 여백보다 입력이 먼저다. */
+.win--login .win__frame {
+  grid-template-rows: var(--titlebar-h) minmax(0, 1fr);
+  background: var(--surface);
+}
+.login {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px 40px 20px;
+  overflow-y: auto;
+}
+.login__mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-12);
+  background: var(--accent);
+  color: #ffffff;
+  display: grid;
+  place-content: center;
+}
+.login__mark svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
+}
+.login__title {
+  margin-top: 16px;
+  font-size: var(--fs-24);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.login__title--signup {
+  margin-top: 12px;
+}
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 28px;
+}
+.login__form--signup {
+  margin-top: 20px;
+}
+.login__form .input {
+  height: 40px;
+  font-size: var(--fs-15);
+}
+.login__pw {
+  position: relative;
+}
+.login__pw .input {
+  padding-right: 40px;
+}
+.login__pw .icon-btn {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+.login__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+.login__submit {
+  margin-top: 4px;
+}
+.login .infobar {
+  margin-top: 2px;
+}
+.login__links {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 16px;
+}
+.login__links .btn {
+  font-size: var(--fs-13);
+}
+.login__links-dot {
+  align-self: center;
+  color: var(--text-4);
+}
+.login__foot {
+  margin-top: auto;
+  padding-top: 20px;
+  text-align: center;
+  color: var(--text-4);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+.login__back {
+  margin: -8px 0 0 -10px;
+  align-self: flex-start;
+}
+.login__done {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding-bottom: 40px;
+}
+.login__done-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--st-ok-soft);
+  color: var(--st-ok);
+  display: grid;
+  place-content: center;
+  margin-bottom: 10px;
+}
+.login__done-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
+}
+/* 화면 낭독기를 위해 제목 요소로 두되, 줄 높이 · 자간은 디자인대로 본문 것을 쓴다. */
+.login__done-title {
+  font-size: var(--fs-20);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: inherit;
+}
+.login__done-desc {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+.login__done .btn {
+  margin-top: 20px;
+  min-width: 160px;
+}
