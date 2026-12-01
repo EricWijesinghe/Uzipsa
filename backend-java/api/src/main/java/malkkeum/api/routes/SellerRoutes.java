@@ -43,7 +43,7 @@ public class SellerRoutes {
     private static final String DEFAULT_APPLE = "/assets/icon-192.png";
     private static final String DEFAULT_OG = "/assets/og-image.png";
     private static final String DEFAULT_ICON = "/assets/icon-512.png";
-    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
 
     /** Database-read fragments by (database, field), kept as long as the business row (a page flood is no DB flood). */
     private record Fragment(long at, String html) {}
