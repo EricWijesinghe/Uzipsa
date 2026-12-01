@@ -17,8 +17,8 @@
   <!-- 기재사항 (M2.2): the office texts a link /intake#<token>. The token stays in the fragment (never sent in a URL);
        intake.js posts it to /v1/public/intake*. This page loads no other script and no staff code (website/tests/intake.test.mjs). -->
   <header class="top"><div class="wrap"><span class="brand">{{httpInclude "/v1/public/seller-info?field=name"}}</span></div></header>
-  <main id="intake" class="wrap" aria-live="polite">
-    <section id="state" class="card fade">
+  <main id="intake" class="wrap">
+    <section id="state" class="card fade" aria-live="polite">
       <p class="muted">예약 정보를 불러오는 중이에요…</p>
     </section>
 
@@ -31,12 +31,17 @@
 
       <section class="card">
         <h2>방문 주소</h2>
-        <div class="row">
-          <label class="grow"><span class="sr">주소 검색</span><input id="q" type="search" placeholder="도로명, 건물명 또는 지번으로 검색" autocomplete="off" maxlength="100"></label>
-          <button type="button" id="search" class="ghost">검색</button>
+        <div class="addr-search" id="addr-search">
+          <div class="row">
+            <label class="grow"><span class="sr">주소 검색</span><input id="q" type="search" placeholder="도로명, 건물명 또는 지번으로 검색" autocomplete="off" maxlength="100"></label>
+            <button type="button" id="search" class="ghost">검색</button>
+          </div>
+          <!-- Results float over the fields below (outside the flow), so opening or closing them moves nothing. -->
+          <div id="search-pop" class="pop fade out" hidden>
+            <ul id="results" class="results" hidden></ul>
+            <p id="search-note" class="muted small" hidden></p>
+          </div>
         </div>
-        <ul id="results" class="results" hidden></ul>
-        <p id="search-note" class="muted small" hidden></p>
         <label>도로명주소 <input id="road_address" name="road_address" required maxlength="200" autocomplete="street-address"></label>
         <label>상세주소 <input id="detail" name="detail" maxlength="100" placeholder="동, 호수"></label>
       </section>
@@ -76,7 +81,7 @@
           <input id="entry_code" name="entry_code" type="password" maxlength="50" autocomplete="off" inputmode="text">
         </label>
         <p class="muted small" id="entry-note">암호화해서 보관하고, 방문 당일 배정된 팀에게만 보여요. 방문이 끝나면 자동으로 지워져요.</p>
-        <label class="check" id="entry-clear-row" hidden><input type="checkbox" id="entry_clear"><span>저장된 비밀번호 지우기</span></label>
+        <label class="check" id="entry-clear-row"><input type="checkbox" id="entry_clear" disabled><span>저장된 비밀번호 지우기</span></label>
       </section>
 
       <section class="card">
@@ -94,12 +99,16 @@
       <section class="card" id="contract-card" hidden>
         <h2>계약서</h2>
         <p id="contract-title"></p>
-        <img id="contract-image" alt="계약서" hidden>
+        <div class="sheet" id="contract-sheet" hidden><img id="contract-image" alt="계약서"></div>
         <label class="check"><input type="checkbox" id="contract_agreed"><span>계약 내용을 확인했고 동의해요 (필수)</span></label>
       </section>
 
-      <p id="error" class="error" role="alert" hidden></p>
       <button type="submit" id="submit" class="primary">저장하기</button>
+      <!-- A reserved slot under the button: the saved note and errors fade in here without moving anything. -->
+      <div class="outcome">
+        <p id="saved" class="saved fade out" role="status"></p>
+        <p id="error" class="error fade out" role="alert"></p>
+      </div>
     </form>
   </main>
   <footer><div class="wrap">
