@@ -22,7 +22,12 @@ public final class Features {
      * without one sets the authenticator up at the next sign-in. Consultants may add one but are never forced.
      */
     public static final String STAFF_MFA = "staff_mfa";
-    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA);
+    /**
+     * M2.4: office money for phone orders: the 예약금 Toss payment link texted to the customer, the admin's manual
+     * deposit confirm and the two-person manual refund to a typed bank account. Off, those routes answer 404.
+     */
+    public static final String OFFICE_MONEY = "office_money";
+    public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, OFFICE_MONEY);
 
     private Features() {}
 

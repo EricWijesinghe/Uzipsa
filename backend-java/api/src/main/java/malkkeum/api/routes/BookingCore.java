@@ -405,19 +405,39 @@ public final class BookingCore {
      * and no newer quote message. A mismatch is 409 price_changed with the current values. Returns the locked current card.
      */
     public static SeenQuote checkSeenQuote(JdbcClient db, UUID id, SeenQuote seen) {
+        SeenQuote current = currentQuote(db, id);
+        if (seen.expectedDeposit() == null) {
+            LOG.warn("deposit without expected_deposit booking_id={}", id);
+        } else if (!seen.equals(current)) {
+            UUID latest = current.expectedQuoteMessageId();
+            throw ApiError.priceChanged(Json.obj("current", current.expectedDeposit(), "final_price", current.expectedFinalPrice(),
+                    "quote_message_id", latest == null ? null : latest.toString()));
+        }
+        return current;
+    }
+
+    /**
+     * The quote as it stands (deposit, price, latest quote card in the customer chat), for a payment the office binds
+     * to it (a deposit link or a manual deposit confirm). Locks the booking row inside a transaction.
+     */
+    public static SeenQuote currentQuote(JdbcClient db, UUID id) {
         Long[] dp = Sql.on(db, "SELECT deposit, final_price FROM bookings WHERE id = $1 FOR UPDATE", id)
                 .query((rs, n) -> new Long[] {rs.getObject(1, Long.class), rs.getObject(2, Long.class)}).single();
         Optional<UUID> latest = Sql.on(db, """
                 SELECT m.id FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
                          WHERE t.booking_id = $1 AND t.audience = 'customer' AND m.kind = 'quote' ORDER BY m.created_at DESC, m.id DESC LIMIT 1""", id)
                 .query(UUID.class).optional();
-        SeenQuote current = new SeenQuote(dp[0], dp[1], latest.orElse(null));
-        if (seen.expectedDeposit() == null) {
-            LOG.warn("deposit without expected_deposit booking_id={}", id);
-        } else if (!seen.equals(current)) {
-            throw ApiError.priceChanged(Json.obj("current", dp[0], "final_price", dp[1], "quote_message_id", latest.map(UUID::toString).orElse(null)));
-        }
-        return current;
+        return new SeenQuote(dp[0], dp[1], latest.orElse(null));
+    }
+
+    /**
+     * Toss checkouts are for bookings this server collects through Toss: never one paid offline (payment_mode, M2.4),
+     * imported, or still owned by an old company system before its cutover (409 {@code offline_booking}).
+     */
+    public static void requireTossPayable(JdbcClient db, UUID id) {
+        boolean ok = Sql.on(db, "SELECT b.payment_mode = 'toss' AND " + malkkeum.api.jobs.Automation.allowed("b") + " FROM bookings b WHERE b.id = $1", id)
+                .query(Boolean.class).optional().orElse(true);
+        if (!ok) throw ApiError.conflict("offline_booking");
     }
 
     /**
@@ -449,7 +469,7 @@ public final class BookingCore {
     /**
      * Confirms a quoted booking on payment: attaches the chosen pro and rejects the other quotes. {@code seen} and the
      * request's deadline are re-checked under the booking row lock. Returns whether the payment settled the whole price.
-     * Inside the caller's transaction.
+     * A phone order still at an office stage before the deposit moves to deposit_confirmed. Inside the caller's transaction.
      */
     public static boolean takeDeposit(JdbcClient db, Config cfg, UUID id, long deposit, SeenQuote seen) {
         Long finalPrice = checkSeenQuote(db, id, seen).expectedFinalPrice();
@@ -463,7 +483,8 @@ public final class BookingCore {
         }
         Optional<Boolean> full = Sql.on(db, """
                 UPDATE bookings SET status = $2, paid_amount = paid_amount + $3, balance_paid = (paid_amount + $3 + discount >= final_price),
-                           pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now()
+                           pro_id = $4, accepted_at = CASE WHEN $4 IS NULL THEN NULL ELSE now() END, updated_at = now(),
+                           stage = CASE WHEN stage IN ('received', 'deposit_guided') THEN 'deposit_confirmed' ELSE stage END
                          WHERE id = $1 AND status =\s""" + BookingStatus.CONSULTATION.asI16()
                 + " AND deposit = $3 AND final_price IS NOT DISTINCT FROM $5 AND NOT " + Util.PAY_REQUEST_LAPSED + "\n         RETURNING balance_paid",
                 id, newStatus, deposit, uuidParam(pro), finalPrice).query(Boolean.class).optional();
