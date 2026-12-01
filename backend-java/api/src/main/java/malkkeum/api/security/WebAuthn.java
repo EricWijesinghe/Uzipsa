@@ -22,7 +22,8 @@ import malkkeum.api.core.SerdeJson;
  * checks the client data, the relying-party hash, the flags and that the authenticator data names the same credential id.
  */
 // shortcut: hand-written against the spec because the build resolves dependencies offline and the plan's
-// com.yubico:webauthn-server-core is not cached; swap to it when attestation (device trust) or native passkeys (M5.1) need more.
+// com.yubico:webauthn-server-core is not cached; swap to it when attestation (device trust) is needed. Native console apps
+// (M5.1) send the same assertion shapes; iOS reports the https origin, Android its app-signing key (APK_ORIGIN).
 public final class WebAuthn {
     public static final int ES256 = -7;
     public static final int EDDSA = -8;
@@ -41,8 +42,25 @@ public final class WebAuthn {
 
     private WebAuthn() {}
 
-    /** Where the ceremony may come from: the console host ({@code rpId}) over https, or plain http on localhost / a dev server. */
-    public record Origin(String rpId, boolean allowHttp) {}
+    /** Origin prefix Android's Credential Manager reports for a native app: the SHA-256 of its signing certificate, base64url. */
+    static final String APK_ORIGIN = "android:apk-key-hash:";
+
+    /**
+     * Where the ceremony may come from: the console host ({@code rpId}) over https, plain http on localhost / a dev
+     * server, or (native console apps, M5.1) an Android app signed with one of {@code apkKeyHashes}.
+     */
+    public record Origin(String rpId, boolean allowHttp, List<String> apkKeyHashes) {
+        public Origin {
+            apkKeyHashes = List.copyOf(apkKeyHashes);
+        }
+
+        public Origin(String rpId, boolean allowHttp) { this(rpId, allowHttp, List.of()); }
+    }
+
+    /** The {@code android:apk-key-hash} value for a signing certificate's SHA-256 fingerprint ({@code AB:CD:...}). */
+    public static String apkKeyHash(String fingerprint) {
+        return Codec.b64url(java.util.HexFormat.ofDelimiter(":").parseHex(fingerprint));
+    }
 
     /** Checks a registration; returns the authenticator's starting signature counter. Any failure is 400 passkey_invalid. */
     public static long verifyRegistration(Origin o, String challenge, byte[] clientDataJson, byte[] authData, byte[] credentialId, byte[] spki, int alg) {
@@ -121,6 +139,7 @@ public final class WebAuthn {
     }
 
     static boolean originOk(Origin o, String origin) {
+        if (origin.startsWith(APK_ORIGIN)) return o.apkKeyHashes().contains(origin.substring(APK_ORIGIN.length()));
         URI u;
         try {
             u = new URI(origin);

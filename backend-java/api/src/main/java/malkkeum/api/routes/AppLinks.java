@@ -12,8 +12,10 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.Body;
 import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.WebAuthn;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,6 +35,12 @@ import tools.jackson.databind.annotation.JsonNaming;
 public class AppLinks {
     /** Built-in store app ids (customer, partner): Android applicationId and iOS bundle identifier. */
     static final List<String> APP_IDS = List.of("kr.co.dahae.customer", "kr.co.dahae.partner");
+    /**
+     * The staff and admin console apps (M5.1, apps-expo/apps/console/app.config.ts): passkey sign-in only, named in both
+     * files while feature.native_passkeys is on. The admin app is Android only (Managed Google Play).
+     */
+    static final List<String> CONSOLE_ANDROID_IDS = List.of("kr.co.uzipsa.console", "kr.co.uzipsa.admin");
+    static final List<String> CONSOLE_IOS_IDS = List.of("kr.co.uzipsa.console");
     /** Naver login returns here; must match the apps' intent filter and applinks entry. */
     static final String NAVER_CALLBACK_PATH = "/auth/naver/callback";
     private static final String SETTINGS_KEY = "app_links";
@@ -58,8 +66,10 @@ public class AppLinks {
         this.owner = owner;
     }
 
+    Links current() { return current(db, cfg); }
+
     /** Saved values when the owner has saved any, otherwise the env values. A row that does not decode is a 500. */
-    Links current() {
+    static Links current(JdbcClient db, Config cfg) {
         Object stored = Json.setting(db, SETTINGS_KEY);
         if (stored == null) return new Links(cfg.androidCertSha256(), cfg.appleTeamId(), List.of(), List.of());
         if (!(stored instanceof Map<?, ?> m)) throw ApiError.internal("app_links row does not decode", null);
@@ -90,26 +100,45 @@ public class AppLinks {
                 "target", Json.obj("namespace", "android_app", "package_name", id, "sha256_cert_fingerprints", certs))).toList();
     }
 
+    /** With the console apps: one more statement each that lets them use this host's passkeys (Credential Manager). */
+    static List<Object> assetlinksDocument(List<String> certs, List<String> appIds, boolean consoleApps) {
+        List<Object> doc = new ArrayList<>(assetlinksDocument(certs, appIds));
+        if (consoleApps) for (String id : CONSOLE_ANDROID_IDS) doc.add(Json.obj("relation", List.of("delegate_permission/common.get_login_creds"),
+                "target", Json.obj("namespace", "android_app", "package_name", id, "sha256_cert_fingerprints", certs)));
+        return doc;
+    }
+
     /** Apple App Site Association: applinks for the Naver callback and webcredentials for the same apps. */
-    static Map<String, Object> aasaDocument(String team, List<String> bundleIds) {
+    static Map<String, Object> aasaDocument(String team, List<String> bundleIds) { return aasaDocument(team, bundleIds, false); }
+
+    /** With the console apps: webcredentials (passkeys) only, never the Naver callback. */
+    static Map<String, Object> aasaDocument(String team, List<String> bundleIds, boolean consoleApps) {
         List<String> appIds = bundleIds.stream().map(id -> team + "." + id).toList();
+        List<String> credApps = new ArrayList<>(appIds);
+        if (consoleApps) CONSOLE_IOS_IDS.stream().map(id -> team + "." + id).filter(id -> !credApps.contains(id)).forEach(credApps::add);
         return Json.obj("applinks", Json.obj("details", List.of(Json.obj("appIDs", appIds,
                         "components", List.of(Json.obj("/", NAVER_CALLBACK_PATH, "comment", "Naver login"))))),
-                "webcredentials", Json.obj("apps", appIds));
+                "webcredentials", Json.obj("apps", credApps));
+    }
+
+    /** The console apps' Android signing keys as passkey origins, while feature.native_passkeys is on; else none. */
+    public static List<String> consoleApkKeyHashes(JdbcClient db, Config cfg) {
+        if (!Features.on(db, Features.NATIVE_PASSKEYS)) return List.of();
+        return current(db, cfg).androidCertSha256().stream().map(WebAuthn::apkKeyHash).toList();
     }
 
     @GetMapping("/.well-known/assetlinks.json")
     public ResponseEntity<byte[]> assetlinks() {
         Links links = current();
         if (links.androidCertSha256().isEmpty()) return ResponseEntity.status(404).build();
-        return Http.json(200, assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages())));
+        return Http.json(200, assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages()), Features.on(db, Features.NATIVE_PASSKEYS)));
     }
 
     @GetMapping("/.well-known/apple-app-site-association")
     public ResponseEntity<byte[]> appleAppSiteAssociation() {
         Links links = current();
         if (links.appleTeamId().isEmpty()) return ResponseEntity.status(404).build();
-        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds())));
+        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds()), Features.on(db, Features.NATIVE_PASSKEYS)));
     }
 
     // ------------------------------------------------------------------ owner console
