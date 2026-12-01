@@ -56,7 +56,13 @@ class RouteTableTest {
             // M1.5 over-the-air app updates
             RustRoutes.key("GET", "/v1/app-updates/manifest"), RustRoutes.key("GET", "/v1/app-updates/assets/{hash}"),
             RustRoutes.key("GET", "/v1/admin/app-updates"), RustRoutes.key("POST", "/v1/admin/app-updates"),
-            RustRoutes.key("POST", "/v1/admin/app-updates/{id}/publish"), RustRoutes.key("POST", "/v1/admin/app-updates/{id}/rollback"));
+            RustRoutes.key("POST", "/v1/admin/app-updates/{id}/publish"), RustRoutes.key("POST", "/v1/admin/app-updates/{id}/rollback"),
+            // M2.4 office money (deposit link, manual confirm and refund, payee account maker-checker)
+            RustRoutes.key("POST", "/v1/admin/bookings/{id}/deposit-link"), RustRoutes.key("POST", "/v1/admin/bookings/{id}/deposit-confirm"),
+            RustRoutes.key("POST", "/v1/admin/bookings/{id}/manual-refund"), RustRoutes.key("GET", "/v1/admin/refund-requests/{id}/account"),
+            RustRoutes.key("GET", "/v1/pay-links/{token}"), RustRoutes.key("POST", "/v1/pay-links/{token}/checkout"),
+            RustRoutes.key("GET", "/v1/admin/payout-accounts"), RustRoutes.key("PUT", "/v1/admin/payout-accounts/{proId}"),
+            RustRoutes.key("POST", "/v1/admin/payout-accounts/{proId}/approve"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
