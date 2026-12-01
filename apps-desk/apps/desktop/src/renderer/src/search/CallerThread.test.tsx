@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MEMO_SAVE_DELAY_MS } from '../desk/memo-store';
 import { found } from '../history/test-history';
 import { currentUrl } from '../test-app';
 
@@ -11,6 +12,9 @@ import { HIDDEN_GROUP, KNOWN_CALL, KNOWN_GROUP, setUpSearchApp } from './test-se
 
 import type { TestApp } from '../test-app';
 import type { UserEvent } from '@testing-library/user-event';
+
+// 저장은 입력을 쉰 뒤에 간다.
+const MEMO_SAVE_WAIT_MS = MEMO_SAVE_DELAY_MS + 1_000;
 
 const KNOWN = KNOWN_GROUP;
 const CALL = KNOWN_CALL;
@@ -238,7 +242,9 @@ describe('검색 — 한 번호의 통화', () => {
 
       await user.type(memoField(), ', 토요일 방문');
 
-      expect(await within(pane()).findByText(/^저장됨/)).toBeInTheDocument();
+      expect(
+        await within(pane()).findByText(/^저장됨/, {}, { timeout: MEMO_SAVE_WAIT_MS }),
+      ).toBeInTheDocument();
       expect(saves(app)).toStrictEqual([{ content: '32평 견적 안내, 토요일 방문' }]);
 
       await user.click(within(pane()).getByRole('heading', { name: '010-1234-5678' }));

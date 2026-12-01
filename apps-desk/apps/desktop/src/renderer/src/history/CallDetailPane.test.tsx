@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MEMO_SAVE_DELAY_MS } from '../desk/memo-store';
 import { TWO_CALLS } from '../desk/test-desk';
 import { currentUrl } from '../test-app';
 
@@ -19,6 +20,9 @@ import {
 
 import type { TestApp } from '../test-app';
 import type { UserEvent } from '@testing-library/user-event';
+
+// 저장은 입력을 쉰 뒤에 간다.
+const MEMO_SAVE_WAIT_MS = MEMO_SAVE_DELAY_MS + 1_000;
 
 const [, MISSED] = TWO_CALLS;
 const NOW = new Date('2026-11-10T14:05:00+09:00');
@@ -238,9 +242,12 @@ describe('수신 기록 — 상세 칸', () => {
       await user.clear(memo);
       await user.type(memo, '40평으로 다시 안내');
 
-      await waitFor(() => {
-        expect(answeredRow().querySelector('.c-memo')).toHaveTextContent('40평으로 다시 안내');
-      });
+      await waitFor(
+        () => {
+          expect(answeredRow().querySelector('.c-memo')).toHaveTextContent('40평으로 다시 안내');
+        },
+        { timeout: MEMO_SAVE_WAIT_MS },
+      );
       expect(memo).toHaveValue('40평으로 다시 안내');
       // 그 줄만 고친다. 목록을 다시 받지는 않는다.
       expect(historyRequests(app.server)).toHaveLength(1);

@@ -12,6 +12,8 @@ export interface MemoStore {
   readonly get: (callId: number) => MemoState;
   readonly subscribe: (listener: () => void) => () => void;
   readonly edit: (callId: number, text: string) => void;
+  // 입력 칸을 떠나면 쉼을 기다리지 않고 바로 저장한다.
+  readonly flush: (callId: number) => void;
   // 탭이 아닌 자리(수신 기록의 상세 칸 · 검색)에서 통화를 보는 동안 그 메모를 쥔다. memo 는 서버가 준 것이다.
   // 목록의 한 줄처럼 글만 아는 자리에서는 글을 넘긴다(누가 언제 썼는지는 모른다).
   // 돌려주는 함수를 부르면 놓는다 — 저장이 끝난 뒤에.
@@ -31,8 +33,9 @@ export interface MemoStoreOptions {
 
 // 서버가 받는 가장 긴 메모.
 export const MEMO_MAX_LENGTH = 2000;
-// 입력을 이만큼 쉬면 저장한다. 저장 단추는 없다.
-export const MEMO_SAVE_DELAY_MS = 300;
+// 입력을 이만큼 쉬면(또는 칸을 떠나면) 저장한다. 저장 단추는 없다. 저장마다 서버가 메모 기록을 남기고
+// 그 통화를 쥔 모든 자리에 알리므로, 한글을 치는 동안 글자마다 저장하지 않게 넉넉히 쉰다.
+export const MEMO_SAVE_DELAY_MS = 2_000;
 export const MEMO_RETRY_MS = 5_000;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
@@ -287,6 +290,15 @@ export function createMemoStore(options: MemoStoreOptions): MemoStore {
       clearTimeout(entry.loadTimer);
       update(entry, { text, status: 'saving' });
       saveLater(callId, entry, MEMO_SAVE_DELAY_MS);
+    },
+    flush: (callId) => {
+      const entry = entries.get(callId);
+      if (entry?.saveTimer === undefined) {
+        return;
+      }
+      clearTimeout(entry.saveTimer);
+      entry.saveTimer = undefined;
+      void save(callId, entry);
     },
     keep: (callId, memo) => {
       kept.set(callId, (kept.get(callId) ?? 0) + 1);

@@ -80,6 +80,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "" }
       # Unsigned dev build: the server address comes from the repository variable (else localhost), no update key.
+      # DESK_API_BASE_URL must be the work host (https://WORK_HOST): with EDGE_SPLIT on, /v1/desk/* answers only there.
       - name: Build installer (unsigned dev build)
         env:
           VITE_API_BASE_URL: ${{ vars.DESK_API_BASE_URL }}

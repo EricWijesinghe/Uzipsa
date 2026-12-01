@@ -47,7 +47,7 @@ describe('signed desk updates', () => {
       version: '1.2.0',
       file: setup.file,
     });
-    expect(check).toStrictEqual({ ok: true });
+    expect(check).toStrictEqual({ ok: true, sha512: setup.sha512 });
   });
 
   it('refuses everything when the build carries no public key (unsigned CI builds)', async () => {

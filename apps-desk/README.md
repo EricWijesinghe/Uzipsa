@@ -26,7 +26,8 @@ Dev builds carry no update key, so they never update themselves.
 ## Release (owner)
 
 1. Once: `node scripts/sign-update.mjs keygen <offline folder>`; keep `desk-update.key` offline and backed up.
-2. Build on Windows with `VITE_API_BASE_URL`, `VITE_DESK_UPDATE_PUBLIC_KEY` (the printed key) and, once the cloud
+2. Build on Windows with `VITE_API_BASE_URL` (the work host, `https://WORK_HOST`: once `EDGE_SPLIT` is on, `/v1/desk/*`
+   answers only there; only the signed update feed `/v1/desk/update/*` stays on the public host), `VITE_DESK_UPDATE_PUBLIC_KEY` (the printed key) and, once the cloud
    code-signing certificate exists, its signing setup plus `DESK_PUBLISHER_NAME`:
    `pnpm --filter @desk/desktop package`.
 3. Upload `uzipsa-desk-setup-x.y.z.exe` to an https location.

@@ -172,10 +172,11 @@
   --disabled-opacity: 0.36;
 }
 
+/* 움직임 줄이기: 끊어 보이지 않게(튀어나오지 않게) 짧은 페이드는 남긴다. 미끄러짐은 각 화면이 끈다. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-fast: 0ms;
-    --dur-base: 0ms;
-    --dur-slow: 0ms;
+    --dur-fast: 120ms;
+    --dur-base: 120ms;
+    --dur-slow: 120ms;
   }
 }

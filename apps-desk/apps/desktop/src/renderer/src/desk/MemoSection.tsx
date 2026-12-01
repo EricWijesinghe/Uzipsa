@@ -83,6 +83,9 @@ export function MemoField({ callId, fieldRef, className, children }: MemoFieldPr
         onChange={(event) => {
           memos.edit(callId, event.target.value);
         }}
+        onBlur={() => {
+          memos.flush(callId);
+        }}
       />
       {children}
     </div>

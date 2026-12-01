@@ -74,7 +74,8 @@ export async function fileSha512(file: string): Promise<string> {
 }
 
 export type DownloadCheck =
-  | { readonly ok: true }
+  // sha512: 확인한 파일의 해시. 깔기 직전에 파일을 다시 해시해 이 값과 맞춘다.
+  | { readonly ok: true; readonly sha512: string }
   | {
       readonly ok: false;
       readonly reason: 'no-key' | 'no-manifest' | 'bad-signature' | 'other-version' | 'other-file';
@@ -106,7 +107,9 @@ export async function checkDownloaded(input: DownloadCheckInput): Promise<Downlo
     return { ok: false, reason: 'other-version' };
   }
   const actual = await (input.hashFile ?? fileSha512)(input.file);
-  return actual === release.sha512 ? { ok: true } : { ok: false, reason: 'other-file' };
+  return actual === release.sha512
+    ? { ok: true, sha512: actual }
+    : { ok: false, reason: 'other-file' };
 }
 
 // 설치본이고 서명 키를 넣어 빌드했을 때만 새 버전을 찾는다. CI 의 개발용 설치본은 키가 없어 찾지도 않는다 —
