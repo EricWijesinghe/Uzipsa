@@ -9,7 +9,7 @@ import { bookingIntake, issueIntakeLink, revokeIntakeLink, useApi, type IntakeSt
 import { dateLabel, seoulDate, timeLabel, type DateLang } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { InfoRow, SecondaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
-import { GlassDialog } from '@uzipsa/ui/src/glass';
+import { duration, enterStyle, GlassDialog, useGlass, usePresence } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Muted, str, useAdmin, useRun } from '../kit';
 
@@ -54,7 +54,10 @@ export function IntakeCard({ bookingId }: { bookingId: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [revoking, setRevoking] = useState(false);
   const d = useAdmin(['intake', bookingId], (a) => bookingIntake(a, bookingId)).data;
-  if (!d?.enabled) return null;
+  // The card fades in once its data is there instead of popping into the booking detail.
+  const { reduceMotion } = useGlass();
+  const { mounted, phase } = usePresence(d?.enabled === true, duration.reduced);
+  if (!mounted || !d?.enabled) return null;
   const issue = () =>
     void run(() => issueIntakeLink(api, bookingId), { done: 'itkIssued' }).then((out) => {
       if (out) setUrl(out.url);
@@ -65,56 +68,59 @@ export function IntakeCard({ bookingId }: { bookingId: string }) {
   };
   const answers = obj(d.answers);
   return (
-    <Card title={t('itkTitle')}>
-      <Muted>
-        {d.link_active && d.expires_at ? t('itkActive', { date: atLabel(d.expires_at, lang) }) : t('itkNoLink')}
-      </Muted>
-      {url ? (
-        <View style={s.gap}>
-          <LabeledField label={t('itkUrl')} value={url} editable={false} selectTextOnFocus hint={t('itkUrlHint')} />
-          {clipboard()?.writeText ? <TextButton label={t('itkCopy')} onPress={copy} /> : null}
-        </View>
-      ) : null}
-      <View style={s.actions}>
-        {d.can_issue ? (
-          <SecondaryButton label={d.link_active ? t('itkReissue') : t('itkIssue')} onPress={issue} disabled={busy} />
-        ) : (
-          <Muted>{t('itkClosed')}</Muted>
-        )}
-        {d.link_active ? (
-          <TextButton label={t('itkRevoke')} color={light.danger} onPress={() => setRevoking(true)} />
+    <View style={enterStyle(phase, { translateY: 8 }, reduceMotion, reduceMotion ? duration.reduced : duration.medium)}>
+      <Card title={t('itkTitle')}>
+        <Muted>
+          {d.link_active && d.expires_at ? t('itkActive', { date: atLabel(d.expires_at, lang) }) : t('itkNoLink')}
+        </Muted>
+        {url ? (
+          <View style={s.gap}>
+            <LabeledField label={t('itkUrl')} value={url} editable={false} selectTextOnFocus hint={t('itkUrlHint')} />
+            {clipboard()?.writeText ? <TextButton label={t('itkCopy')} onPress={copy} /> : null}
+          </View>
         ) : null}
-      </View>
-      {d.submitted_at ? (
-        <View style={s.gap}>
-          <Muted>{t('itkSubmittedAt', { date: atLabel(d.submitted_at, lang) })}</Muted>
-          {answers.juso_district_code ? (
-            <Muted>{t('itkDistrictDiff', { code: str(answers.juso_district_code) })}</Muted>
+        <View style={s.actions}>
+          {d.can_issue ? (
+            <SecondaryButton label={d.link_active ? t('itkReissue') : t('itkIssue')} onPress={issue} disabled={busy} />
+          ) : (
+            <Muted>{t('itkClosed')}</Muted>
+          )}
+          {d.link_active ? (
+            <TextButton label={t('itkRevoke')} color={light.danger} onPress={() => setRevoking(true)} />
           ) : null}
-          {intakeRows(t, lang, d).map(([label, value]) => (
-            <InfoRow key={label} label={label} value={value} />
-          ))}
         </View>
-      ) : (
-        <Muted>{t('itkNotYet')}</Muted>
-      )}
-      <GlassDialog
-        visible={revoking}
-        title={t('itkRevoke')}
-        body={t('itkRevokeAsk')}
-        confirmLabel={t('itkRevoke')}
-        danger
-        cancelLabel={t('cancel')}
-        busy={busy}
-        onCancel={() => setRevoking(false)}
-        onConfirm={() =>
-          void run(() => revokeIntakeLink(api, bookingId), { done: 'itkRevoked' }).then(() => {
-            setRevoking(false);
-            setUrl(null);
-          })
-        }
-      />
-    </Card>
+        {d.submitted_at ? (
+          <View style={s.gap}>
+            <Muted>{t('itkSubmittedAt', { date: atLabel(d.submitted_at, lang) })}</Muted>
+            {answers.address_unverified === true ? <Muted>{t('itkAddressUnverified')}</Muted> : null}
+            {answers.juso_district_code ? (
+              <Muted>{t('itkDistrictDiff', { code: str(answers.juso_district_code) })}</Muted>
+            ) : null}
+            {intakeRows(t, lang, d).map(([label, value]) => (
+              <InfoRow key={label} label={label} value={value} />
+            ))}
+          </View>
+        ) : (
+          <Muted>{t('itkNotYet')}</Muted>
+        )}
+        <GlassDialog
+          visible={revoking}
+          title={t('itkRevoke')}
+          body={t('itkRevokeAsk')}
+          confirmLabel={t('itkRevoke')}
+          danger
+          cancelLabel={t('cancel')}
+          busy={busy}
+          onCancel={() => setRevoking(false)}
+          onConfirm={() =>
+            void run(() => revokeIntakeLink(api, bookingId), { done: 'itkRevoked' }).then(() => {
+              setRevoking(false);
+              setUrl(null);
+            })
+          }
+        />
+      </Card>
+    </View>
   );
 }
 

@@ -81,6 +81,14 @@ describe('기재사항 card', () => {
     expect(screen.getByText(t('itkClosed'))).toBeTruthy();
     expect(screen.getByText(t('itkDistrictDiff', { code: '11650' }))).toBeTruthy();
     expect(screen.queryByRole('button', { name: t('itkIssue') })).toBeNull();
+    expect(screen.queryByText(t('itkAddressUnverified'))).toBeNull();
+  });
+
+  it('flags an address the customer typed instead of picking', async () => {
+    await mount(<IntakeCard bookingId="b1" />, {
+      'GET /v1/admin/bookings/b1/intake': { ...SUBMITTED, answers: { address_unverified: true } },
+    });
+    expect(await screen.findByText(t('itkAddressUnverified'))).toBeTruthy();
   });
 });
 

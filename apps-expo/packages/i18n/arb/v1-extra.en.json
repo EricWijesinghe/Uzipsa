@@ -351,6 +351,7 @@
   "itkContract": "Contract consent",
   "itkAgreedAt": "{title} · {date}",
   "itkDistrictDiff": "The address the customer picked is in another district ({code}) than the booking. Please check the address.",
+  "itkAddressUnverified": "The customer typed the address instead of picking a search result. The zip and legal-dong codes are empty, so please check the district.",
   "itkSwitch": "Customer intake link",
   "itkSwitchHint": "Staff can send customers an intake link. Off, links already sent stop opening too.",
   "err_intake_closed": "A team is assigned or the visit day has passed, so it can't be changed.",

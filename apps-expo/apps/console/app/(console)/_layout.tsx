@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { getDashboard, logout, useApi, useSession } from '@uzipsa/api';
+import { adminFeatures, getDashboard, logout, useApi, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 import {
@@ -109,7 +109,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const api = useApi();
   const { role } = useSession();
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  const groups = groupsFor(role);
+  // Rows behind a switch (기재사항) stay out until the switches load and say it is on.
+  const groups = groupsFor(role, useAdmin(['features'], adminFeatures).data?.features ?? {});
   // 상담함's red badge: refetched with every realtime event like the other admin queries.
   const dashboard = useAdmin(['dashboard'], getDashboard);
   const unread = dashboard.data?.unread_threads ?? 0;

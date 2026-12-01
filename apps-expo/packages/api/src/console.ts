@@ -226,7 +226,7 @@ export interface IntakeState {
   time_slot?: 'morning' | 'afternoon' | 'between' | 'any' | null;
   depositor_name?: string | null;
   legal_dong_code?: string | null;
-  /** `{preferred_date, juso_district_code, pipa_version}`. */
+  /** `{preferred_date, juso_district_code, pipa_version, address_unverified?}`. */
   answers?: Json | null;
   /** `{pipa_version, pipa_agreed_at, contract: {id, title, ...} | null, contract_agreed_at}`. */
   contract_snapshot?: Json | null;
