@@ -35,6 +35,7 @@ describe('nav', () => {
       'marketing',
       'partners',
       'customers',
+      'intake',
       'staff',
       'settlements',
       'finance',

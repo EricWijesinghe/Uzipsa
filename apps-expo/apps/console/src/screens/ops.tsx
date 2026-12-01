@@ -341,6 +341,12 @@ function DeveloperGuardSection() {
         value={f.features?.staff_mfa === true}
         onChange={(v) => void run(() => setFeature(api, 'staff_mfa', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('itkSwitch')}
+        hint={t('itkSwitchHint')}
+        value={f.features?.intake_link === true}
+        onChange={(v) => void run(() => setFeature(api, 'intake_link', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

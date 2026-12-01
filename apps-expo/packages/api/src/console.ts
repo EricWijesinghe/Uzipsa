@@ -212,6 +212,37 @@ export const approveRefundRequest = (api: Api, requestId: string) =>
 export const rejectRefundRequest = (api: Api, requestId: string) =>
   call<Json>(api, 'POST', `/v1/admin/refund-requests/${id(requestId)}/reject`);
 
+// ---- 기재사항 링크 (M2.2, feature.intake_link) ----
+/** The link state and the customer's submission for one booking; `enabled` false: the switch is off, show nothing. */
+export interface IntakeState {
+  enabled: boolean;
+  link_active?: boolean;
+  expires_at?: string | null;
+  /** A new link may be issued now (before team assignment, visit day not past). */
+  can_issue?: boolean;
+  submitted_at?: string | null;
+  area_pyeong?: number | null;
+  house_state?: 'new' | 'old' | 'occupied' | null;
+  time_slot?: 'morning' | 'afternoon' | 'between' | 'any' | null;
+  depositor_name?: string | null;
+  legal_dong_code?: string | null;
+  /** `{preferred_date, juso_district_code, pipa_version}`. */
+  answers?: Json | null;
+  /** `{pipa_version, pipa_agreed_at, contract: {id, title, ...} | null, contract_agreed_at}`. */
+  contract_snapshot?: Json | null;
+  entry_code_set?: boolean;
+}
+export const bookingIntake = (api: Api, bookingId: string) =>
+  call<IntakeState>(api, 'GET', `/v1/admin/bookings/${id(bookingId)}/intake`);
+/** A new link (the old one stops working). The URL holds the token and is shown only in this answer. */
+export const issueIntakeLink = (api: Api, bookingId: string) =>
+  call<{ url: string; expires_at: string }>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/intake-link`);
+export const revokeIntakeLink = (api: Api, bookingId: string) =>
+  call(api, 'DELETE', `/v1/admin/bookings/${id(bookingId)}/intake-link`);
+/** `submitted` (newest first) or `pending` (a live link, nothing sent yet); at most 100 rows. */
+export const intakeList = (api: Api, state: 'submitted' | 'pending') =>
+  call<{ enabled: boolean; items: Json[] }>(api, 'GET', '/v1/admin/intake', { query: { state } });
+
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
 export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
 /** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */
