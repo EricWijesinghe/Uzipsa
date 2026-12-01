@@ -11,9 +11,8 @@ import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { InfoRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
-import { Card, LabeledField, Muted, toInt, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Muted, auditStamp, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
-import { auditStamp } from './audit';
 
 const KIND: Record<FieldSettlement['settle_kind'], MessageKey> = {
   leader_collected: 'fldKindLeader',

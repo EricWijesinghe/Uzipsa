@@ -1,5 +1,6 @@
-// 배너 (k09) and 콘텐츠: one list of content items, filtered to banners on the 배너 screen. "새 배너" adds one, a row
-// opens the form, the bin deletes after a confirm. Switched-off items read 취소됨. Banners take an uploaded image.
+// 콘텐츠: one list of content items, filtered to banners on the admin 배너 screen (banners.tsx) and to marketing items
+// on 마케팅. "새 배너" adds one, a row opens the form, the bin deletes after a confirm. Switched-off items read 취소됨.
+// Banners take an uploaded image.
 
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -327,10 +328,6 @@ function ContentForm({
       </DialogScroll>
     </GlassDialog>
   );
-}
-
-export default function BannersScreen() {
-  return <ContentList only="banner" />;
 }
 
 const s = StyleSheet.create({

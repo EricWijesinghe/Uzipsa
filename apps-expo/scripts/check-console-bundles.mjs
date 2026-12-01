@@ -1,16 +1,20 @@
 // After `expo export` of a console variant: the bundle holds exactly the sections the variant may ship (plan §7.8).
-// web: admin and developer code (both markers, which proves the markers survive minifying); admin: no developer code;
-// staff: neither. Usage: node scripts/check-console-bundles.mjs <variant> <export dir>...
+// web: admin and developer code (both markers and the developer-only routes of packages/api/src/developer.ts, which
+// proves they survive minifying); admin: no developer code; staff: neither. The staff routes live under /v1/admin/ too,
+// so that prefix cannot be banned. Usage: node scripts/check-console-bundles.mjs <variant> <export dir>...
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ADMIN = '__ADMIN_ONLY__';
 const DEV = '__DEV_ONLY__';
+/** Developer-only route strings (packages/api/src/developer.ts, imported by src/sections/dev alone). */
+export const DEV_ROUTES = ['/v1/admin/features/', '/v1/admin/setup/team-review', '/v1/admin/console-app-keys'];
+const dev = (must) => Object.fromEntries([DEV, ...DEV_ROUTES].map((s) => [s, must]));
 const WANT = {
-  web: { [ADMIN]: true, [DEV]: true },
-  admin: { [ADMIN]: true, [DEV]: false },
-  staff: { [ADMIN]: false, [DEV]: false },
+  web: { [ADMIN]: true, ...dev(true) },
+  admin: { [ADMIN]: true, ...dev(false) },
+  staff: { [ADMIN]: false, ...dev(false) },
 };
 
 /** What is wrong with a variant's bundle text: a marker it must not carry, or one it must. */

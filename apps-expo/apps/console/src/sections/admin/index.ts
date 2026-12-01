@@ -5,7 +5,7 @@ import type { ComponentType } from 'react';
 
 import AccountScreen from '../../screens/account';
 import AuditScreen from '../../screens/audit';
-import BannersScreen from '../../screens/content';
+import BannersScreen from '../../screens/banners';
 import NotifyScreen from '../../screens/notify';
 import PayoutAccountsScreen from '../../screens/payout-accounts';
 import RulesScreen from '../../screens/rules';
@@ -13,6 +13,9 @@ import SettingsScreen from '../../screens/settings';
 import SmsScreen from '../../screens/sms';
 import StaffScreen from '../../screens/staff';
 import TeamDevicesScreen from '../../screens/team-devices';
+
+/** Found in a bundle only when the screen map below was built in (scripts/check-console-bundles.mjs). */
+export const ADMIN_MARK = '__ADMIN_ONLY__';
 
 export const ADMIN_SCREENS: Record<string, ComponentType> = {
   banners: BannersScreen,

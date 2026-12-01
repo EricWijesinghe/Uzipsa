@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
@@ -14,10 +15,12 @@ import { StepUpProvider } from '../src/stepup';
 
 initI18n(startLang());
 installPasskeys();
-// The previous console's face, a Pretendard subset (@font-face "Console Sans" in public/index.html, public/fonts).
-setTextFont(
-  '"Console Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, sans-serif',
-);
+// The previous console's face, a Pretendard subset (@font-face "Console Sans" in public/index.html, public/fonts). A CSS
+// stack means nothing to iOS and Android (one unknown family, weights lost), so the store apps keep the system font.
+if (Platform.OS === 'web')
+  setTextFont(
+    '"Console Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, sans-serif',
+  );
 const api = createConsoleApi();
 const queryClient = createQueryClient();
 // Live updates: any server event refetches the admin queries (lists, details, the 상담함 badge).
