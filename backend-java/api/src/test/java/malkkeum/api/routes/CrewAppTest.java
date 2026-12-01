@@ -256,6 +256,15 @@ class CrewAppTest {
                 VALUES ($1, $2, $3, '{"road_address":"서울 강남구 테헤란로 1"}'::jsonb, '11680', $4, 9, 2, 100000, 100000, $5, 'import')""",
                 "CJ" + ThreadLocalRandom.current().nextLong(1_000_000_000L, 9_999_999_999L), user, MoneyApp.SERVICE, day, l).update();
 
+        // another leader's first job is an app booking: it is named
+        UUID named = worker(100_000L);
+        UUID l2 = leader();
+        Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, status) VALUES ($1, $2, $3, 'accepted')", named, l2, day).update();
+        Sql.on(app.db, """
+                INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, list_price, final_price, pro_id)
+                VALUES ($1, $2, $3, '{"road_address":"서울 마포구 월드컵로 1"}'::jsonb, '11440', $4, 10, 2, 100000, 100000, $5)""",
+                "CJ" + ThreadLocalRandom.current().nextLong(1_000_000_000L, 9_999_999_999L), user, MoneyApp.SERVICE, day, l2).update();
+
         Features.set(app.db, Features.TEAM_APP, false);
         job.pass(cut.plusSeconds(1));
         assertEquals("pending", dayRow(early, day)[1], "nothing runs while the team app is off");
@@ -271,6 +280,9 @@ class CrewAppTest {
         String body = Sql.on(app.db, "SELECT data->>'body' FROM notifications WHERE owner_role = 'member' AND owner_id = $1 AND kind = 'crew.day.reminder'", early).query(String.class).single();
         assertTrue(body.contains("한빛") && body.contains("23시"), body);
         assertFalse(body.contains("첫 작업"), "an imported booking is not named: " + body);
+        String namedBody = Sql.on(app.db, "SELECT data->>'body' FROM notifications WHERE owner_role = 'member' AND owner_id = $1 AND kind = 'crew.day.reminder'", named)
+                .query(String.class).single();
+        assertTrue(namedBody.contains("첫 작업 10시, 서울 마포구") && !namedBody.contains("23시"), "accepted, app booking named: " + namedBody);
         job.pass(evening.plusSeconds(600));
         assertEquals(1L, reminders(early), "once");
 

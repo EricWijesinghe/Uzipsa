@@ -83,6 +83,8 @@ public final class CrewDays {
      * changed leader is reminded again. 409 worker_day_off on a day the worker marked off.
      */
     static void offer(JdbcClient db, UUID member, UUID leader, LocalDate day) {
+        // shortcut: the day-off check and the insert are not locked together, so a day off marked in the same instant can
+        // stand next to an offer; the board shows both. Lock on the member if that ever matters.
         if (dayOff(db, member, day)) throw ApiError.conflict("worker_day_off");
         Sql.on(db, """
                 INSERT INTO crew_days (member_id, pro_id, work_date, wage) VALUES ($1, $2, $3, (SELECT base_day_wage FROM team_members WHERE id = $1))

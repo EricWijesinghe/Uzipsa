@@ -42,6 +42,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 @RestController
 public class WorkerRoutes {
     static final int MAX_NAME = 40;
+    // shortcut: lists stop at 300 rows (DODA's pool is far smaller); page them if a pool or the open asks ever outgrow it.
     static final int MAX_LIST = 300;
 
     private final JdbcClient db;
