@@ -175,7 +175,9 @@ public class AssignRoutes {
         for (Moved m : moved) {
             Map<String, Object> data = Json.obj("booking_id", m.booking().toString(), "visit_date", m.visit().toString());
             if (m.from() != null) notify.send(Recipient.pro(m.from()), "job.unassigned", data);
-            if (m.to() != null) notify.send(Recipient.pro(m.to()), "job.assigned", data);
+            if (m.to() != null) {
+                Util.bestEffort("assign: leader", () -> notify.liveOrPush(Recipient.pro(m.to()), "job.assigned", "새 현장이 배정됐어요", m.visit().toString(), data));
+            }
         }
         for (LocalDate d : days) notify.send(Recipient.STAFF, "assign.changed", Json.obj("date", d.toString()));
     }

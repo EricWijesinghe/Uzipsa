@@ -85,7 +85,11 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/leads"), RustRoutes.key("GET", "/v1/admin/leads"), RustRoutes.key("PUT", "/v1/admin/leads/{id}"),
             RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
             RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
-            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"));
+            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"),
+            // M3.2 team progress and sync
+            RustRoutes.key("POST", "/v1/team/jobs/{id}/arrive"), RustRoutes.key("POST", "/v1/team/jobs/{id}/start"),
+            RustRoutes.key("POST", "/v1/team/jobs/{id}/complete"), RustRoutes.key("POST", "/v1/team/jobs/{id}/notes"),
+            RustRoutes.key("GET", "/v1/team/sync"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

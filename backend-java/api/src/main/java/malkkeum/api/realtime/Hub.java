@@ -21,6 +21,7 @@ import malkkeum.api.core.RequestId;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.security.Auth;
 import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
 import org.slf4j.Logger;
@@ -64,6 +65,8 @@ public class Hub implements SmartLifecycle {
     private final JdbcClient db;
     private final Config cfg;
     private final Set<Consumer<Event>> subscribers = ConcurrentHashMap.newKeySet();
+    /** The open sockets on this node and who owns each, so a notice can skip the push while its owner is live. */
+    private final Map<Object, Auth.Caller> present = new ConcurrentHashMap<>();
     private final BlockingQueue<Event> publish = new ArrayBlockingQueue<>(PUBLISH_QUEUE);
     private final CountDownLatch draining = new CountDownLatch(1);
     private final AtomicBoolean listening = new AtomicBoolean();
@@ -92,6 +95,18 @@ public class Hub implements SmartLifecycle {
     public void subscribe(Consumer<Event> s) { subscribers.add(s); }
 
     public void unsubscribe(Consumer<Event> s) { subscribers.remove(s); }
+
+    /** Marks a socket open for its owner; {@link #leave} with the same object ends it (repeat calls are harmless). */
+    public void join(Object socket, Auth.Caller owner) { present.put(socket, owner); }
+
+    public void leave(Object socket) { present.remove(socket); }
+
+    /**
+     * Whether a socket for {@code to} is open on this node.
+     * shortcut: sockets on other nodes do not count, so a multi-node install may push to someone who is live elsewhere;
+     * add a presence table if installs ever run more than one node.
+     */
+    public boolean online(Recipient to) { return present.values().stream().anyMatch(c -> to.matches(c.id(), c.role())); }
 
     private void deliverLocal(Event e) {
         for (Consumer<Event> s : subscribers) s.accept(e);
