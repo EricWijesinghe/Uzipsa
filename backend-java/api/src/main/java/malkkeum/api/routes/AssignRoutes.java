@@ -104,7 +104,7 @@ public class AssignRoutes {
     }
 
     /** "서울 강남구 테헤란로 1" -> "서울 강남구": the board shows the area, not the address. */
-    static String area(String road) {
+    public static String area(String road) {
         if (road == null) return "";
         String[] w = road.trim().split("\\s+");
         return w.length < 2 ? w[0] : w[0] + " " + w[1];
@@ -238,7 +238,7 @@ public class AssignRoutes {
                 moved.add(move(row, row.proId().equals(a) ? b : a, st.id(), Json.obj("via", "swap")));
             }
             List<UUID> workers = Sql.on(db, """
-                    UPDATE crew_days SET pro_id = CASE WHEN pro_id = $2 THEN $3 ELSE $2 END, updated_at = now()
+                    UPDATE crew_days SET pro_id = CASE WHEN pro_id = $2 THEN $3 ELSE $2 END, reminded_at = NULL, updated_at = now()
                      WHERE work_date = $1 AND pro_id IN ($2, $3) RETURNING member_id""", day, a, b).query(UUID.class).list();
             Ops.audit(db, "staff", st.id(), "booking.assign_swap", day.toString(),
                     Json.obj("leaders", List.of(a.toString(), b.toString()), "jobs", (long) moved.size(), "workers", (long) workers.size()));
@@ -255,8 +255,8 @@ public class AssignRoutes {
     }
 
     /**
-     * Gives a pool worker to a leader for one day from today on, or takes the worker off it. A changed leader keeps the
-     * worker's answer, except a rejection, which becomes a fresh offer.
+     * Gives a pool worker to a leader for one day from today on, or takes the worker off it (rules in
+     * {@link CrewDays#offer}; 409 worker_day_off on the worker's day off). The worker gets a push for an offer.
      */
     @PutMapping("/v1/admin/assign/crew-days")
     public ResponseEntity<byte[]> crewDay(HttpServletRequest req) {
@@ -265,10 +265,7 @@ public class AssignRoutes {
         CrewDay body = StaffRoutes.strict(req, CrewDay.class);
         LocalDate day = date(body.date());
         if (day.isBefore(RustTime.todayKst())) throw ApiError.conflict("day_past");
-        boolean poolWorker = Sql.on(db, """
-                SELECT EXISTS (SELECT 1 FROM team_members m JOIN pros p ON p.id = m.pro_id
-                                WHERE m.id = $1 AND p.kind = 'pool' AND m.invite_status = 'active')""", body.memberId()).query(Boolean.class).single();
-        if (!poolWorker) throw ApiError.badRequest("worker_unknown");
+        if (!CrewDays.activeWorker(db, body.memberId())) throw ApiError.badRequest("worker_unknown");
         UUID leader = body.leaderId();
         Map<String, Object> answer = Json.obj("date", day.toString(), "member_id", body.memberId().toString(), "leader_id", leader == null ? null : leader.toString());
         if (leader == null) {
@@ -276,17 +273,12 @@ public class AssignRoutes {
             if (gone == 0) return Http.json(200, answer); // no day to cancel: no audit row, no message to the worker
         } else {
             requireLeader(leader);
-            Sql.on(db, """
-                    INSERT INTO crew_days (member_id, pro_id, work_date) VALUES ($1, $2, $3)
-                    ON CONFLICT (member_id, work_date) DO UPDATE SET pro_id = EXCLUDED.pro_id, updated_at = now(),
-                       status = CASE WHEN crew_days.status = 'rejected' THEN 'pending' ELSE crew_days.status END,
-                       reject_reason = CASE WHEN crew_days.status = 'rejected' THEN NULL ELSE crew_days.reject_reason END,
-                       decided_at = CASE WHEN crew_days.status = 'rejected' THEN NULL ELSE crew_days.decided_at END""",
-                    body.memberId(), leader, day).update();
+            CrewDays.offer(db, body.memberId(), leader, day);
         }
         Ops.audit(db, "staff", st.id(), "crew_day.assign", body.memberId().toString(),
                 Json.obj("date", day.toString(), "leader", leader == null ? null : leader.toString()));
-        notify.send(Recipient.member(body.memberId()), leader == null ? "crew.day.cancelled" : "crew.day.offered", Json.obj("date", day.toString()));
+        if (leader == null) notify.send(Recipient.member(body.memberId()), "crew.day.cancelled", Json.obj("date", day.toString()));
+        else CrewDays.announceOffer(notify, body.memberId(), day);
         notify.send(Recipient.STAFF, "assign.changed", Json.obj("date", day.toString()));
         return Http.json(200, answer);
     }
