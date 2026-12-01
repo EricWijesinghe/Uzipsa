@@ -170,6 +170,8 @@ class LeadAppTest {
     @Test
     void theHandOffCsvNeedsTheStepUp() throws Exception {
         app.call("POST", "/v1/leads", null, form("blind", "message", "=cmd"));
+        // audit_log is append-only (hash chain) and other tests in this class export too: count this test's rows only
+        long audited = app.count("SELECT count(*) FROM audit_log WHERE action = 'lead.export'");
         assertEquals("stepup_required", app.call("GET", "/v1/admin/leads/export?kind=blind", consultant.token(), null).code());
         assertEquals(400, app.call("GET", "/v1/admin/leads/export", consultant.token(), null, "x-step-up", consultant.stepup()).status());
         java.net.http.HttpResponse<String> csv = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest
@@ -178,7 +180,7 @@ class LeadAppTest {
         assertEquals(200, csv.statusCode());
         assertTrue(csv.body().contains("01022223333"));
         assertTrue(csv.body().contains("'=cmd"), "a formula is defused");
-        assertEquals(1, app.count("SELECT count(*) FROM audit_log WHERE action = 'lead.export'"));
+        assertEquals(audited + 1, app.count("SELECT count(*) FROM audit_log WHERE action = 'lead.export'"));
     }
 
     @Test
