@@ -19,8 +19,8 @@ stays signed in across the switch, in either console, and after a rollback to an
 `deploy/web.Dockerfile` and the `/admin-legacy` route and CSP paths from `deploy/Caddyfile` together
 (`scripts/ci/check-native.py` and `deploy/e2e-install.sh` check them). Until then the developer closes it from the
 developer console on the developer host (`feature.legacy_admin_off`, off by default; Caddy asks the API before every
-file, docs/OPERATIONS.md "개발자 주소와 이전 콘솔 끄기"). The developer console itself is served only on `DEV_HOST`
-(`dahae devhost`) at `/dev/`, to the addresses in `DEV_ALLOW`.
+file, docs/OPERATIONS.md "개발자 주소와 이전 콘솔 끄기"). The developer console itself is served at `/dev/`: on the main and
+work hosts only until a `DEV_HOST` is set (`dahae devhost`), from then on only there, to the addresses in `DEV_ALLOW`.
 
 ## 0. Release gate
 

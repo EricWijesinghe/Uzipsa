@@ -459,6 +459,7 @@ services:
       EDGE_SPLIT: ${EDGE_SPLIT:-}
       # The developer host (`dahae devhost`) and who may open it, else an unpublished placeholder and the tailnet.
       DEV_SITE: ${DEV_HOST:-http://dev.invalid:2022}
+      DEV_ONLY: ${DEV_HOST:+on}
       DEV_ALLOW: ${DEV_ALLOW:-100.64.0.0/10 fd7a:115c:a1e0::/48}
     volumes: [caddydata:/data, caddyconfig:/config, caddylogs:/var/log/caddy, /opt/malkkeum/jobs/public:/srv/ops-progress:ro]
     healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"], interval: 30s, retries: 5 }
