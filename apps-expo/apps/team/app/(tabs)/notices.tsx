@@ -20,7 +20,9 @@ export default function Notices() {
       ) : q.isError ? (
         <ErrorRetry message={error(q.error)} retryLabel={t('retry')} onRetry={() => void q.refetch()} />
       ) : q.data.length === 0 ? (
-        <EmptyState message={t('tmNoNotices')} />
+        <FadeIn>
+          <EmptyState message={t('tmNoNotices')} />
+        </FadeIn>
       ) : (
         q.data.map((n, i) => (
           <FadeIn key={n.id} delay={Math.min(i, stagger.max) * stagger.step}>
