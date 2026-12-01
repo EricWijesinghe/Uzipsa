@@ -61,6 +61,13 @@ class TeamProgressUnitTest {
     }
 
     @Test
+    void onlyAFreshArrivalTellsTheCustomer() {
+        assertTrue(TeamProgressRoutes.arrivalNoticeDue(NOW, NOW));
+        assertTrue(TeamProgressRoutes.arrivalNoticeDue(NOW.minusSeconds(30 * 60), NOW));
+        assertFalse(TeamProgressRoutes.arrivalNoticeDue(NOW.minusSeconds(30 * 60 + 1), NOW), "replayed from the outbox later");
+    }
+
+    @Test
     void opIdsAreRequiredAndBounded() {
         assertEquals("op-1", TeamProgressRoutes.opId(" op-1 "));
         for (String bad : new String[] {null, "", "   ", "x".repeat(101)}) {

@@ -101,11 +101,13 @@
 # limited by the token's subject in the API (security/EdgeFilter.java), never by address here: an office NAT or a
 # carrier's CGNAT puts many people behind one IP, and a key per raw Authorization header would let junk headers
 # grow Caddy's memory. The API keeps its own per-phone and per-IP buckets either way.
+# The team phone's claim poll (every 10 s while it waits for approval) stays out of sign_in_ip: a few waiting phones
+# behind one office NAT would use up the bucket staff sign-in shares, and the 256-bit claim token cannot be guessed.
 (edge-limits) {
 	rate_limit {
 		zone sign_in_ip {
 			match {
-				path /v1/auth/otp /v1/auth/verify /v1/auth/social /v1/auth/staff/* /v1/setup/admin /v1/team/auth/*
+				path /v1/auth/otp /v1/auth/verify /v1/auth/social /v1/auth/staff/* /v1/setup/admin /v1/team/auth/verify
 			}
 			key {remote_host}
 			events 30

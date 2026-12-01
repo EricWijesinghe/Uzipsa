@@ -55,6 +55,8 @@ public class TeamProgressRoutes {
     static final Duration AT_FUTURE = Duration.ofMinutes(5);
     /** A cursor older than this gets a reset (refetch the jobs) instead of a replay. */
     static final Duration REPLAY_WINDOW = Duration.ofHours(24);
+    /** An arrival that reaches the server later than this (from the outbox) no longer tells the customer the crew is at the door. */
+    static final Duration ARRIVAL_NOTICE_WINDOW = Duration.ofMinutes(30);
     static final int SYNC_PAGE = 200;
     /**
      * Event ids are taken before commit, so a low id can commit after a higher one was synced. Each sync re-reads this
@@ -195,16 +197,18 @@ public class TeamProgressRoutes {
             String why = refusal(step, j.status(), j.progress());
             if (why == null && !LocalDate.ofInstant(at, KST).equals(j.visit())) why = "not_visit_day";
             if (why != null) throw ApiError.conflict(why, j.state());
-            // Arrived on site, also when the start comes first: the completion's check-in gate reads checked_in_at.
-            Sql.on(db, "UPDATE bookings SET progress = $2, checked_in_at = COALESCE(checked_in_at, $3), updated_at = now() WHERE id = $1",
-                    id, step.value, BookingCore.utc(at)).update();
+            // Arrived on site, also when the start comes first: the completion's check-in gate reads checked_in_at. It is the
+            // server's time, as for the partner check-in: the on-time score and the no-show scan read it, so the phone's
+            // clock cannot backdate it (the leader's own time stays in the event as client_at).
+            Sql.on(db, "UPDATE bookings SET progress = $2, checked_in_at = COALESCE(checked_in_at, now()), updated_at = now() WHERE id = $1",
+                    id, step.value).update();
             long seq = BookingEvents.append(db, id, "progress", j.progress(), step.value, "pro", a.id(), op, Json.obj("client_at", at.toString()));
             Job now = new Job(j.id(), j.proId(), j.userId(), j.number(), j.status(), step.value, j.version(), j.visit());
             return new Object[] {answer(now, seq, false), now};
         });
         @SuppressWarnings("unchecked")
         Map<String, Object> answer = (Map<String, Object>) out[0];
-        if (out[1] instanceof Job j) announce(j, step, (long) answer.get("seq"));
+        if (out[1] instanceof Job j) announce(j, step, (long) answer.get("seq"), at);
         return Http.json(200, answer);
     }
 
@@ -236,7 +240,7 @@ public class TeamProgressRoutes {
             // A parallel repeat completed it first (completeJob answered from the settlement): replay, or stale.
             return Http.json(200, replay(done, a.id(), op).orElseThrow(() -> ApiError.conflict("progress_stale", done.state())));
         }
-        announce(done, Step.DONE, seq[0]);
+        announce(done, Step.DONE, seq[0], at);
         return Http.json(200, answer(done, seq[0], false));
     }
 
@@ -268,18 +272,23 @@ public class TeamProgressRoutes {
         return Http.json(200, answer);
     }
 
-    /** After the commit: the leader's other screens and the office board update live; the customer hears of the arrival. */
-    private void announce(Job j, Step step, long seq) {
+    /** After the commit: the leader's other screens and the office board update live; the customer hears of a fresh arrival. */
+    private void announce(Job j, Step step, long seq, Instant at) {
         Map<String, Object> data = Json.obj("booking_id", j.id().toString(), "step", step.value, "seq", seq, "version", (long) j.version(),
                 "visit_date", j.visit().toString(), "leader_id", j.proId().toString());
         notify.send(Recipient.pro(j.proId()), "job.progress", data);
         notify.send(Recipient.STAFF, "job.progress", data);
         if (step == Step.ARRIVED) {
             // Held by Notify for bookings automation may not touch (imported, not cut over).
-            Util.bestEffort("team arrive: customer", () -> notify.notify(Recipient.user(j.userId()), "booking.arrival", "청소팀이 도착했어요", j.number(),
+            if (arrivalNoticeDue(at, Instant.now())) Util.bestEffort("team arrive: customer", () -> notify.notify(Recipient.user(j.userId()), "booking.arrival", "청소팀이 도착했어요", j.number(),
                     Json.obj("booking_id", j.id().toString())));
             notify.send(Recipient.user(j.userId()), "booking.updated", Json.obj("booking_id", j.id().toString()));
         }
+    }
+
+    /** Whether an arrival tapped at {@code at} is still news to the customer (not replayed from the outbox hours later). */
+    static boolean arrivalNoticeDue(Instant at, Instant now) {
+        return !at.isBefore(now.minus(ARRIVAL_NOTICE_WINDOW));
     }
 
     /**
@@ -295,11 +304,13 @@ public class TeamProgressRoutes {
         if (since < 0) throw ApiError.badRequest("invalid_since");
         String visible = "e.tx_id < pg_snapshot_xmin(pg_current_snapshot())";
         Instant now = Instant.now();
-        boolean expired = since > 0 && Sql.on(db, "SELECT at FROM booking_events WHERE id > $1 ORDER BY id LIMIT 1", since)
+        // Read before the events: every row visible now is in the page below, so the cursor may jump to it.
+        long head = Sql.on(db, "SELECT COALESCE((SELECT e.id FROM booking_events e WHERE " + visible + " ORDER BY e.id DESC LIMIT 1), 0)")
+                .query(Long.class).single();
+        // A cursor ahead of every event (the database was restored from a backup) can never catch up: reset it too.
+        boolean expired = since > head || since > 0 && Sql.on(db, "SELECT at FROM booking_events WHERE id > $1 ORDER BY id LIMIT 1", since)
                 .query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().map(t -> t.isBefore(now.minus(REPLAY_WINDOW))).orElse(false);
         if (since == 0 || expired) {
-            long head = Sql.on(db, "SELECT COALESCE((SELECT e.id FROM booking_events e WHERE " + visible + " ORDER BY e.id DESC LIMIT 1), 0)")
-                    .query(Long.class).single();
             return Http.json(200, Json.obj("reset", true, "cursor", head, "more", false, "events", List.of(), "jobs", List.of(), "removed", List.of()));
         }
         String me = a.id().toString();
@@ -319,7 +330,9 @@ public class TeamProgressRoutes {
         boolean more = rows.size() > SYNC_PAGE;
         List<Map<String, Object>> events = more ? rows.subList(0, SYNC_PAGE) : rows;
         Set<UUID> touched = new LinkedHashSet<>();
-        long cursor = since;
+        // The last page moves the cursor to the head even when none of the events were this leader's, so the next tick
+        // does not rescan the whole install's events since an old cursor (and fall into a reset a day later).
+        long cursor = more ? since : Math.max(since, head);
         for (Map<String, Object> e : events) {
             touched.add(UUID.fromString((String) e.get("booking_id")));
             cursor = Math.max(cursor, (long) e.get("seq"));
