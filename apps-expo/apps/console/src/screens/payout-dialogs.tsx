@@ -31,6 +31,8 @@ export const payoutNet = (p: Json) => Number(p.net ?? p.amount ?? 0);
 const digits = (v: string) => v.replace(/\D/g, '');
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const REGISTRATION_DIGITS = 10;
+/** The server refuses a longer failure reason (reason_required). */
+const REASON_MAX = 200;
 
 /** The seller form as the server takes it, or null while a field is missing or malformed (the server checks again). */
 export function sellerBody(f: {
@@ -165,14 +167,15 @@ function FailDialog({ visible, onClose, payout }: Props) {
         placeholder={t('poReasonHint')}
         value={reason}
         onChangeText={setReason}
+        maxLength={REASON_MAX}
       />
     </GlassDialog>
   );
 }
 
 /** Asks for the account only when the admin opens it (each reveal is audit-logged), and never keeps it after closing. */
-function AccountDialog({ visible, onClose, payout }: Props) {
-  const { t } = useT();
+function AccountDialog({ visible, onClose: close, payout }: Props) {
+  const { t, won } = useT();
   const api = useApi();
   const { run, busy } = useRun();
   const [account, setAccount] = useState<{ bank: string; holder: string; account: string; amount: number } | null>(
@@ -181,6 +184,11 @@ function AccountDialog({ visible, onClose, payout }: Props) {
   const reveal = async () => {
     const a = await run(() => payoutAccountReveal(api, str(payout.id)));
     if (a !== undefined) setAccount(a);
+  };
+  // Forgets the number on close: a reopen during the fade-out reuses this dialog and must reveal (and audit) again.
+  const onClose = () => {
+    setAccount(null);
+    close();
   };
   return (
     <GlassDialog
@@ -198,7 +206,7 @@ function AccountDialog({ visible, onClose, payout }: Props) {
             holder: account.holder,
             bank: account.bank,
             account: account.account,
-            amount: account.amount.toLocaleString('ko-KR'),
+            amount: won(account.amount),
           })}
         </Txt>
       ) : (
