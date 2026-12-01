@@ -391,6 +391,21 @@
 	import site public
 }
 
+# Plain HTTP for the main domain. LG U+ Centrex sends keyphone ring callbacks over HTTP only, so that one path reaches
+# the API on port 80; the API checks the per-phone token and the centrex card's sender list (fail closed). Not logged:
+# the token is in the query. Everything else gets the redirect to HTTPS Caddy would otherwise add (308, as before).
+http://{$DOMAIN} {
+	header -Server
+	@centrex_ring path /v1/webhooks/centrex/ring.html
+	handle @centrex_ring {
+		request_header X-Edge-Site public
+		reverse_proxy api:8080
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
+}
+
 # The console and staff host. WORK_SITE is WORK_HOST (compose); without one it is this placeholder, plain HTTP on a
 # port the container does not publish, so the work site exists only once the owner names a host.
 {$WORK_SITE:http://work.invalid:2021} {

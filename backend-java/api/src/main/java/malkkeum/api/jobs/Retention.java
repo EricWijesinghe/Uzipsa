@@ -48,6 +48,14 @@ public class Retention {
     static final int LEGACY_AI_RETENTION_DAYS = 180;
     /** Leads that never became a booking (plan Q9: one year; the public consult page says so). */
     static final int LEAD_RETENTION_DAYS = 365;
+    /** Call desk (plan §10 Q9): raw vendor signals 90 days; calls with their rings and memos 3 years. */
+    static final int CALL_EVENT_RETENTION_DAYS = 90;
+    static final int CALL_RETENTION_DAYS = 3 * 365;
+    /**
+     * A call still ringing this long after its last signal never got its end CDR (counselor's 2 h): unknown, or answered
+     * when the desk program said it picked up (M4.3; that end signal was lost).
+     */
+    static final int STALE_RING_HOURS = 2;
 
     /** Rows (and files) each rule removed or rewrote in one pass. */
     public record Report(long otpCodes, long refreshTokens, long uploads, long entryCodes, long analyticsEvents, long checkoutSnapshots,
@@ -120,6 +128,7 @@ public class Retention {
         long analytics = Sql.on(db, "DELETE FROM analytics_events WHERE created_at < now() - make_interval(days => $1)", ANALYTICS_RETENTION_DAYS).update();
         long leads = purgeLeads(db);
         if (leads > 0) LOG.info("unconverted leads purged n={}", leads);
+        purgeCalls(db);
         // Deleted customers' unpaid checkouts keep their booking snapshot only while a late payment could still land.
         long snapshots = db.sql("""
                 UPDATE checkouts c SET draft = NULL, virtual_account = NULL FROM users u
@@ -134,6 +143,19 @@ public class Retention {
     public static long purgeLeads(JdbcClient db) {
         return Sql.on(db, "DELETE FROM leads WHERE booking_id IS NULL AND created_at < now() - make_interval(days => $1)",
                 LEAD_RETENTION_DAYS).update();
+    }
+
+    /** Closes calls stuck ringing, then drops raw vendor signals and calls past their retention (rings and memos cascade). */
+    public static void purgeCalls(JdbcClient db) {
+        long stale = Sql.on(db, """
+                UPDATE calls SET status = CASE WHEN program_answered_at IS NOT NULL THEN 'answered' ELSE 'unknown' END,
+                                 connected_at = COALESCE(connected_at, program_answered_at)
+                         WHERE status = 'ringing'
+                           AND GREATEST(COALESCE(last_signal_at, started_at), program_answered_at) < now() - make_interval(hours => $1)""",
+                STALE_RING_HOURS).update();
+        long events = Sql.on(db, "DELETE FROM call_events WHERE received_at < now() - make_interval(days => $1)", CALL_EVENT_RETENTION_DAYS).update();
+        long calls = Sql.on(db, "DELETE FROM calls WHERE started_at < now() - make_interval(days => $1)", CALL_RETENTION_DAYS).update();
+        if (stale + events + calls > 0) LOG.info("call desk retention stale_rings={} events={} calls={}", stale, events, calls);
     }
 
     /**

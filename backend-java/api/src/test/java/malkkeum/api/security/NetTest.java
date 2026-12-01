@@ -67,6 +67,14 @@ class NetTest {
     }
 
     @Test
+    void callDeskWebhooksCountAsWebhooks() {
+        for (String p : List.of("/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
+                "/v1/webhooks/cleanus/orders")) {
+            assertEquals(RateLimit.Bucket.WEBHOOK, RateLimit.bucketFor(p), p);
+        }
+    }
+
+    @Test
     void intakeAllowsTwentyAnHourPerAddress() {
         long now = 0;
         RateLimit.Limiter l = limiter(5, now);

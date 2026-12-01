@@ -64,6 +64,8 @@ CREATE TABLE calls (
 );
 CREATE INDEX calls_caller_idx ON calls (caller, id DESC);
 CREATE INDEX calls_started_idx ON calls (started_at DESC);
+-- The merge's open-call lookup (CallSignals.openCall) and the stale-ring sweep (Retention) read only ringing calls.
+CREATE INDEX calls_ringing_idx ON calls (caller, id DESC) WHERE status = 'ringing';
 
 -- Every keyphone a call rang on (a hunt group rolls A -> B -> C), with the desk's staff member at that moment.
 CREATE TABLE call_rings (
