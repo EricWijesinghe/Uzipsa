@@ -247,6 +247,85 @@ class CrewAppTest {
         assertNull(dayRow(w, day));
         assertEquals(403, app.call("GET", "/v1/team/worker/days" + range(day), token(w, Auth.Role.MEMBER), null).status());
         assertEquals(404, app.call("POST", "/v1/admin/workers/" + w + "/remove", admin, null).status());
+
+        // the console adds the removed worker back: the same row, active, with the new name and wage
+        String ph = Sql.on(app.db, "SELECT phone FROM team_members WHERE id = $1", w).query(String.class).single();
+        Res back = app.call("POST", "/v1/admin/workers", admin, Json.obj("name", "이민수B", "phone", ph, "base_day_wage", 90_000L));
+        assertEquals(201, back.status(), back.toString());
+        assertEquals(w.toString(), back.at("id"));
+        assertEquals("active|이민수B|90000", Sql.on(app.db, "SELECT invite_status || '|' || name || '|' || base_day_wage FROM team_members WHERE id = $1", w)
+                .query(String.class).single());
+        assertEquals(200, app.call("GET", "/v1/team/worker/days" + range(day), token(w, Auth.Role.MEMBER), null).status(), "signs in again");
+        assertEquals("worker_exists", app.call("POST", "/v1/admin/workers", admin, Json.obj("name", "김", "phone", ph)).code(), "an active worker is not added twice");
+    }
+
+    @Test
+    void anAnswerAfter23LosesToTheAutoAcceptEvenBeforeTheJobRuns() throws Exception {
+        UUID w = worker(100_000L);
+        UUID l = leader();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long id = Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, offered_at) VALUES ($1, $2, $3, now() - interval '2 days') RETURNING id",
+                w, l, today).query(Long.class).single();
+        Res r = app.call("POST", "/v1/team/worker/days/" + id + "/reject", token(w, Auth.Role.MEMBER), Json.obj("reason", "늦은 거절"));
+        assertEquals(409, r.status(), r.toString());
+        assertEquals("day_decided", r.code());
+        assertEquals("auto_accepted", dayRow(w, today)[1]);
+        assertNull(dayRow(w, today)[3], "the late reason is not kept");
+    }
+
+    @Test
+    void leadersSeeWorkerPhonesOnlyFromYesterdayAndNotForRemovedWorkers() throws Exception {
+        UUID w = worker(100_000L);
+        UUID gone = worker(100_000L);
+        UUID l = leader();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, status) VALUES ($1, $3, $4, 'accepted'), ($1, $3, $5, 'accepted'), ($2, $3, $4, 'accepted')",
+                w, gone, l, today.minusDays(1), today.minusDays(3)).update();
+        assertEquals(200, app.call("POST", "/v1/admin/workers/" + gone + "/remove", admin, null).status());
+        Res crew = app.call("GET", "/v1/team/crew?from=" + today.minusDays(3) + "&to=" + today.minusDays(1), token(l, Auth.Role.PRO), null);
+        assertEquals(200, crew.status(), crew.toString());
+        Map<String, Object> phones = new java.util.HashMap<>();
+        for (Object row : (List<?>) crew.at("days")) phones.put(Json.str(row, "member_id") + "@" + Json.str(row, "date"), Json.str(row, "phone"));
+        assertNotNull(phones.get(w + "@" + today.minusDays(1)), "yesterday's worker can still be called");
+        assertTrue(phones.containsKey(w + "@" + today.minusDays(3)) && phones.get(w + "@" + today.minusDays(3)) == null, "older days hide the phone");
+        assertTrue(phones.containsKey(gone + "@" + today.minusDays(1)) && phones.get(gone + "@" + today.minusDays(1)) == null, "a removed worker's phone is hidden");
+    }
+
+    @Test
+    void daysOffStopAtTheReadableRange() throws Exception {
+        String me = token(worker(100_000L), Auth.Role.MEMBER);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        assertEquals("day_too_far", app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", today.plusDays(TeamRoutes.MAX_RANGE_DAYS + 1).toString(), "off", true)).code());
+        assertEquals(200, app.call("PUT", "/v1/team/worker/days-off", me, Json.obj("date", today.plusDays(TeamRoutes.MAX_RANGE_DAYS).toString(), "off", true)).status());
+    }
+
+    @Test
+    void theReminderTextsWorkersWithoutPushAndEveryoneWhileSmsWorkerIsOn() throws Exception {
+        CrewJobs job = app.bean(CrewJobs.class);
+        UUID noPush = worker(100_000L);
+        UUID withPush = worker(100_000L);
+        UUID l = leader();
+        Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, status) VALUES ($1, $3, $4, 'accepted'), ($2, $3, $4, 'accepted')", noPush, withPush, l, day).update();
+        Sql.on(app.db, "INSERT INTO push_tokens (token, owner_role, owner_id, platform) VALUES ($1, 'member', $2, 'android')", "crew-test-" + withPush, withPush).update();
+        job.pass(CrewDays.remindFrom(day).plusSeconds(60));
+        assertEquals(1L, texts(noPush), "no push token: the reminder goes by SMS with sms.worker off");
+        assertEquals(0L, texts(withPush), "a phone with push gets the push only");
+        assertEquals(1L, reminders(withPush));
+
+        LocalDate next = day.plusDays(1);
+        Sql.on(app.db, "INSERT INTO crew_days (member_id, pro_id, work_date, status) VALUES ($1, $2, $3, 'accepted')", withPush, l, next).update();
+        Features.set(app.db, Features.SMS_WORKER, true);
+        try {
+            job.pass(CrewDays.remindFrom(next).plusSeconds(60));
+        } finally {
+            Features.set(app.db, Features.SMS_WORKER, false);
+        }
+        assertEquals(1L, texts(withPush), "sms.worker on: texted as well");
+    }
+
+    private static long texts(UUID member) {
+        return Sql.on(app.db, "SELECT count(*) FROM notification_outbox o JOIN team_members m ON m.phone = o.phone WHERE m.id = $1 AND o.kind = 'crew.day.reminder'", member)
+                .query(Long.class).single();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -14,6 +15,7 @@ import malkkeum.api.core.Ops;
 import malkkeum.api.core.Query;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
+import malkkeum.api.jobs.CrewJobs;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
@@ -47,11 +49,13 @@ public class CrewRoutes {
     private final JdbcClient db;
     private final Guard guard;
     private final Notify notify;
+    private final CrewJobs jobs;
 
-    public CrewRoutes(JdbcClient db, Guard guard, Notify notify) {
+    public CrewRoutes(JdbcClient db, Guard guard, Notify notify, CrewJobs jobs) {
         this.db = db;
         this.guard = guard;
         this.notify = notify;
+        this.jobs = jobs;
     }
 
     /** No {@code member_id}: any worker ({@code headcount} of them); with one, a proposal of that worker (headcount 1). */
@@ -100,20 +104,25 @@ public class CrewRoutes {
 
     // ---- team leader ----
 
-    /** {@code ?from&to}: the leader's crew days (a worker who rejected shows without a phone) and asks to the office. */
+    /**
+     * {@code ?from&to}: the leader's crew days and asks to the office. A worker's phone shows only from yesterday on, and
+     * not for a worker who rejected the day or was taken out of the pool.
+     */
     @GetMapping("/v1/team/crew")
     public ResponseEntity<byte[]> crew(HttpServletRequest req) {
         Auth.Caller a = guard.teamLeader(req);
         enabled();
         LocalDate[] r = range(req);
         List<Object> days = Sql.on(db, """
-                SELECT c.id, c.work_date, c.member_id, m.name, m.phone, c.status, c.reject_reason, c.wage
+                SELECT c.id, c.work_date, c.member_id, m.name,
+                       CASE WHEN c.status <> 'rejected' AND m.invite_status <> 'removed' AND c.work_date >= $4 THEN m.phone END,
+                       c.status, c.reject_reason, c.wage
                   FROM crew_days c JOIN team_members m ON m.id = c.member_id
-                 WHERE c.pro_id = $1 AND c.work_date BETWEEN $2 AND $3 ORDER BY c.work_date, m.name, c.id""", a.id(), r[0], r[1])
+                 WHERE c.pro_id = $1 AND c.work_date BETWEEN $2 AND $3 ORDER BY c.work_date, m.name, c.id""", a.id(), r[0], r[1], RustTime.todayKst().minusDays(1))
                 .query((rs, n) -> {
                     String status = rs.getString(6);
                     return (Object) Json.obj("id", rs.getLong(1), "date", rs.getObject(2, LocalDate.class).toString(), "member_id", str(rs.getObject(3)),
-                            "name", rs.getString(4), "phone", "rejected".equals(status) ? null : rs.getString(5), "status", status,
+                            "name", rs.getString(4), "phone", rs.getString(5), "status", status,
                             "reject_reason", rs.getString(7), "wage", rs.getObject(8) == null ? null : rs.getLong(8));
                 }).list();
         List<Object> asks = Sql.on(db, """
@@ -241,18 +250,22 @@ public class CrewRoutes {
 
     /**
      * Answers a pending offer of the worker's own, for today or later: 404 for another worker's day, 409 day_past for an
-     * earlier one, 409 day_decided once answered (or auto-accepted). The leader gets a push for a rejection.
+     * earlier one, 409 day_decided once answered (or auto-accepted: past 23:00 the auto-accept runs first, whether or not
+     * the 5-minute job got there). The leader gets a push for a rejection.
      */
     private ResponseEntity<byte[]> decide(Auth.Caller a, long id, String status, String reason) {
-        Object[] row = Sql.on(db, """
-                UPDATE crew_days SET status = $3, reject_reason = $4, decided_at = now(), updated_at = now()
-                 WHERE id = $1 AND member_id = $2 AND status = 'pending' AND work_date >= $5 RETURNING pro_id, work_date""",
+        jobs.autoAccept(Instant.now());
+        Object[] row = Sql.on(db, "UPDATE crew_days SET status = $3, reject_reason = $4, decided_at = now(), updated_at = now()"
+                        + " WHERE id = $1 AND member_id = $2 AND status = 'pending' AND work_date >= $5"
+                        + " AND NOT (now() >= " + CrewDays.deadlineSql("work_date") + " AND offered_at < " + CrewDays.deadlineSql("work_date") + ")"
+                        + " RETURNING pro_id, work_date",
                 id, a.id(), status, reason, RustTime.todayKst())
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class)}).optional().orElse(null);
         if (row == null) {
             Object[] cur = Sql.on(db, "SELECT status, work_date FROM crew_days WHERE id = $1 AND member_id = $2", id, a.id())
                     .query((rs, n) -> new Object[] {rs.getString(1), rs.getObject(2, LocalDate.class)}).optional().orElseThrow(ApiError::notFound);
-            throw ApiError.conflict("pending".equals(cur[0]) ? "day_past" : "day_decided");
+            // A pending day of today or later missed only the 23:00 cut, in the instant before the auto-accept ran.
+            throw ApiError.conflict("pending".equals(cur[0]) && ((LocalDate) cur[1]).isBefore(RustTime.todayKst()) ? "day_past" : "day_decided");
         }
         UUID leader = (UUID) row[0];
         LocalDate day = (LocalDate) row[1];
@@ -268,7 +281,10 @@ public class CrewRoutes {
         return Http.json(200, Json.obj("id", id, "status", status));
     }
 
-    /** Marks a day from tomorrow on off (or back on); 409 day_offered while a day with a leader stands that date. */
+    /**
+     * Marks a day from tomorrow on off (or back on), at most {@link TeamRoutes#MAX_RANGE_DAYS} ahead (400 day_too_far);
+     * 409 day_offered while a day with a leader stands that date.
+     */
     @PutMapping("/v1/team/worker/days-off")
     public ResponseEntity<byte[]> dayOff(HttpServletRequest req) {
         Auth.Caller a = guard.worker(req);
@@ -276,6 +292,7 @@ public class CrewRoutes {
         DayOff body = StaffRoutes.strict(req, DayOff.class);
         LocalDate day = date(body.date());
         if (!day.isAfter(RustTime.todayKst())) throw ApiError.conflict("day_too_soon");
+        if (day.isAfter(RustTime.todayKst().plusDays(TeamRoutes.MAX_RANGE_DAYS))) throw ApiError.badRequest("day_too_far");
         if (body.off()) {
             if (CrewDays.takenBy(db, a.id(), day) != null) throw ApiError.conflict("day_offered");
             Sql.on(db, "INSERT INTO crew_days_off (member_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING", a.id(), day).update();

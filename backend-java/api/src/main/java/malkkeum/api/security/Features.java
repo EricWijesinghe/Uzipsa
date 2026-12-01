@@ -35,7 +35,10 @@ public final class Features {
     public static final String SMS_CUSTOMER = "sms.customer";
     /** M2.6: public lead forms (POST /v1/leads), the console lead pool and the phone-quote price matrix; off, they answer 404. */
     public static final String LEADS = "leads";
-    /** M3.3: the 19:00 next-day reminder also goes to pool workers as an SMS (the push goes with feature.team_app alone). */
+    /**
+     * M3.3: the 19:00 next-day reminder also goes to pool workers as an SMS (the push goes with feature.team_app alone).
+     * A worker whose phone has no push token gets the SMS with this switch off too.
+     */
     public static final String SMS_WORKER = "sms.worker";
     public static final List<String> NAMES = List.of(DEVELOPER_GUARD, TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
 

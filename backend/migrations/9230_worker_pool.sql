@@ -5,6 +5,8 @@
 -- a proposal of that worker), which the office approves into offers or declines.
 ALTER TABLE team_members ADD COLUMN base_day_wage BIGINT;
 ALTER TABLE team_members ADD CONSTRAINT team_members_base_day_wage_check CHECK (base_day_wage >= 0) NOT VALID;
+-- The column is new and empty, so the check validates at once (NOT VALID first keeps the add lock short).
+ALTER TABLE team_members VALIDATE CONSTRAINT team_members_base_day_wage_check;
 
 ALTER TABLE crew_days ADD COLUMN offered_at TIMESTAMPTZ NOT NULL DEFAULT now();
 ALTER TABLE crew_days ADD COLUMN reminded_at TIMESTAMPTZ;
