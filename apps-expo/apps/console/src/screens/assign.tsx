@@ -2,7 +2,7 @@
 // or take their leader away, swap two leaders' day, and give pool workers to a leader. Each change saves at once and
 // every console refetches over the live socket. Listed only while feature.team_app is on (the server answers 404 off).
 
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -26,6 +26,7 @@ import {
   GlassHeader,
   SmoothList,
   duration,
+  elevation,
   enterStyle,
   transition,
   useGlass,
@@ -37,6 +38,8 @@ import { Loaded, useAdmin, useRun, useWide } from '../kit';
 const CARD_H = 60;
 const CARD_GAP = space.sm;
 const COLUMN_W = 280;
+/** Room kept under the board for the floating selection bar, so it never covers the last row. */
+const BAR_ROOM = MIN_TOUCH + space.lg * 2;
 
 export type Column = { leader: BoardLeader | null; jobs: BoardJob[] };
 type Dialog = { kind: 'assign' } | { kind: 'swap'; from: BoardLeader } | { kind: 'worker'; worker: BoardWorker };
@@ -96,7 +99,9 @@ function DayBar({ day, onDay }: { day: string; onDay: (d: string) => void }) {
       <GlassButton accessibilityLabel={t('asgNextDay')} onPress={() => onDay(addDays(day, 1))}>
         <Txt variant="title">›</Txt>
       </GlassButton>
-      {day === today ? null : <SecondaryButton label={t('cToday')} onPress={() => onDay(today)} />}
+      <Fade on={day !== today}>
+        <SecondaryButton label={t('cToday')} onPress={() => onDay(today)} disabled={day === today} />
+      </Fade>
     </GlassHeader>
   );
 }
@@ -136,18 +141,10 @@ function Board({
     else if (dialog.kind === 'swap' && leader) void save(() => swapLeaders(api, day, dialog.from.id, leader));
     else if (dialog.kind === 'worker') void save(() => setCrewDay(api, day, dialog.worker.id, leader));
   };
-  const cols = columns(b);
+  const cols = useMemo(() => columns(b), [b]);
   return (
     <View style={s.grow}>
-      <SelectionBar
-        count={jobs.length}
-        busy={busy}
-        onAssign={() => setDialog({ kind: 'assign' })}
-        onUnassign={() => void save(() => assignJobs(api, jobs, null))}
-        onClear={() => setSelected(new Set())}
-      />
       <ScrollView contentContainerStyle={s.body}>
-        {b.leaders.length === 0 ? <EmptyState message={t('asgNoLeaders')} /> : null}
         <ScrollView horizontal={wide} contentContainerStyle={wide ? s.columnsWide : s.columns}>
           {cols.map((c) => (
             <JobColumn
@@ -156,19 +153,35 @@ function Board({
               workers={b.workers.filter((w) => c.leader !== null && w.leader_id === c.leader.id)}
               selected={selected}
               onToggle={toggle}
-              onSwap={c.leader ? () => setDialog({ kind: 'swap', from: c.leader as BoardLeader }) : undefined}
+              // A past day is history: the server refuses a swap (day_past), so the button stays hidden.
+              onSwap={
+                c.leader && day >= seoulDate()
+                  ? () => setDialog({ kind: 'swap', from: c.leader as BoardLeader })
+                  : undefined
+              }
               wide={wide}
             />
           ))}
         </ScrollView>
+        {b.leaders.length === 0 ? <EmptyState message={t('asgNoLeaders')} /> : null}
         <Workers b={b} day={day} onPick={(worker) => setDialog({ kind: 'worker', worker })} />
       </ScrollView>
+      <SelectionBar
+        count={jobs.length}
+        busy={busy}
+        onAssign={() => setDialog({ kind: 'assign' })}
+        onUnassign={() => void save(() => assignJobs(api, jobs, null))}
+        onClear={() => setSelected(new Set())}
+      />
       <LeaderDialog b={b} dialog={dialog} busy={busy} onChoose={choose} onClose={() => setDialog(null)} />
     </View>
   );
 }
 
-/** Slides in under the day bar while jobs are selected, and away again; never a jump. */
+/**
+ * Floats over the bottom of the board while jobs are selected and glides away again. It takes no layout space (the
+ * board keeps BAR_ROOM free below its content), so selecting the first job never moves a card under the pointer.
+ */
 function SelectionBar({
   count,
   busy,
@@ -190,7 +203,7 @@ function SelectionBar({
   if (count > 0 && count !== shownCount) setShownCount(count);
   if (!mounted) return null;
   return (
-    <View style={[s.selection, enterStyle(phase, { translateY: -8 }, reduceMotion, duration.short)]}>
+    <View style={[s.selection, enterStyle(phase, { translateY: 8 }, reduceMotion, duration.short)]}>
       <Txt weight="700" style={s.grow}>
         {t('asgSelected', { count: shownCount })}
       </Txt>
@@ -235,20 +248,29 @@ function JobColumn({
               .join(' · ')}
           </Txt>
         </View>
-        {onSwap && l?.live ? <TextButton label={t('asgSwap')} onPress={onSwap} /> : null}
+        {l ? (
+          <Fade on={l.live && onSwap !== undefined}>
+            <TextButton label={t('asgSwap')} onPress={() => onSwap?.()} disabled={!l.live || !onSwap} />
+          </Fade>
+        ) : null}
       </View>
-      {column.jobs.length === 0 ? (
-        <Txt variant="small" color={light.inkMuted} style={s.none}>
-          {t('asgNoJobs')}
-        </Txt>
-      ) : null}
-      <SmoothList
-        items={column.jobs}
-        keyOf={(j) => j.id}
-        rowHeight={CARD_H}
-        gap={CARD_GAP}
-        render={(j) => <JobCard j={j} on={selected.has(j.id)} onPress={() => onToggle(j.id)} />}
-      />
+      {/* The note lies under the rows in a box one card high: the last row folds over it, nothing grows or shrinks. */}
+      <View style={s.jobs}>
+        <View style={s.none}>
+          <Fade on={column.jobs.length === 0}>
+            <Txt variant="small" color={light.inkMuted}>
+              {t('asgNoJobs')}
+            </Txt>
+          </Fade>
+        </View>
+        <SmoothList
+          items={column.jobs}
+          keyOf={(j) => j.id}
+          rowHeight={CARD_H}
+          gap={CARD_GAP}
+          render={(j) => <JobCard j={j} on={selected.has(j.id)} onPress={() => onToggle(j.id)} />}
+        />
+      </View>
     </View>
   );
 }
@@ -315,14 +337,15 @@ function Workers({ b, day, onPick }: { b: AssignBoard; day: string; onPick: (w: 
           <Txt weight="700" style={s.grow} numberOfLines={1}>
             {w.name}
           </Txt>
+          {/* One line: a new answer changes its text, no element pops in beside it. */}
           <Txt color={w.leader_id ? light.ink : light.inkMuted} numberOfLines={1}>
-            {w.leader_id ? leaderName(leaders.get(w.leader_id)) : t('asgUnassigned')}
+            {[
+              w.leader_id ? leaderName(leaders.get(w.leader_id)) : t('asgUnassigned'),
+              w.day_status && DAY_KEYS[w.day_status] ? t(DAY_KEYS[w.day_status] as MessageKey) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Txt>
-          {w.day_status && DAY_KEYS[w.day_status] ? (
-            <Txt variant="small" color={light.inkMuted}>
-              {t(DAY_KEYS[w.day_status] as MessageKey)}
-            </Txt>
-          ) : null}
         </Pressable>
       ))}
     </View>
@@ -395,6 +418,20 @@ function LeaderDialog({
 
 const FADE = transition(['background-color', 'border-color', 'opacity'], duration.micro);
 
+/** Stays in the layout and fades, so showing or hiding it never moves its neighbours. Hidden: no taps, no reader. */
+function Fade({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <View
+      pointerEvents={on ? 'box-none' : 'none'}
+      accessibilityElementsHidden={!on}
+      importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+      style={[{ opacity: on ? 1 : 0 }, FADE]}
+    >
+      {children}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   page: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
@@ -407,17 +444,23 @@ const s = StyleSheet.create({
   },
   dayText: { minWidth: 140, textAlign: 'center' },
   selection: {
+    position: 'absolute',
+    left: space.lg,
+    right: space.lg,
+    bottom: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
+    borderRadius: radii.tile,
+    borderWidth: 1,
+    borderColor: light.brand,
     backgroundColor: light.primaryTint,
-    borderBottomWidth: 1,
-    borderBottomColor: light.line,
+    boxShadow: elevation.e2,
   },
-  body: { padding: space.lg, gap: space.lg },
+  body: { padding: space.lg, paddingBottom: space.lg + BAR_ROOM, gap: space.lg },
   columns: { gap: space.md },
   columnsWide: { gap: space.md, alignItems: 'flex-start' },
   column: {
@@ -429,7 +472,8 @@ const s = StyleSheet.create({
     backgroundColor: light.surfaceHigh,
   },
   columnHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: MIN_TOUCH },
-  none: { paddingVertical: space.sm },
+  jobs: { minHeight: CARD_H },
+  none: { position: 'absolute', top: 0, left: 0, right: 0, height: CARD_H, justifyContent: 'center' },
   card: {
     height: CARD_H,
     justifyContent: 'center',
@@ -443,7 +487,8 @@ const s = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   cardOn: { backgroundColor: light.primaryTint, borderColor: light.brand },
   cardHover: { backgroundColor: light.surfaceHigh },
-  cardFixed: { opacity: 0.6 },
+  // Can't move: a quieter fill plus the status pill; no dimming, the text keeps its contrast.
+  cardFixed: { backgroundColor: light.surfaceHigh },
   workers: { gap: space.sm },
   worker: {
     flexDirection: 'row',
