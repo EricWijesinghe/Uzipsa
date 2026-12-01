@@ -227,7 +227,7 @@ class SetupConsoleTest extends ConsoleSuite {
         String dev = tok(owner());
         Map<String, Object> floor = Map.of("name", "다해", "app_store_url", "https://apps.example/1",
                 "app_versions", Map.of("customer", Map.of("min_app_version", "1.0.0")));
-        assertEquals("403 stepup_required", code(call(app, "PUT", "/v1/admin/setup/business", dev, floor)), "the developer steps up");
+        assertEquals("403 stepup_required", code(owner("PUT", "/v1/admin/setup/business", dev, null, floor)), "the developer steps up");
         assertEquals(200, owner("PUT", "/v1/admin/setup/business", dev, stepupFor(dev), floor).status());
         String admin = tok(admin());
         Map<String, Object> renamed = Map.of("name", "새이름", "app_store_url", "https://apps.example/1",

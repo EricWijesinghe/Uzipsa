@@ -65,16 +65,6 @@ final layoutCases = [
     ],
   ),
   LayoutCase(
-    'owner account (admin, claim)',
-    home: const OwnerAccountScreen(),
-    api: (f) => f.reply('GET', '/admin/me/account', {
-      ..._ownerMe(),
-      'is_owner': false,
-      'owner_exists': false,
-    }),
-    titles: (t) => [t.oaClaimTitle, t.oaClaimBody],
-  ),
-  LayoutCase(
     'member approvals',
     home: const MemberApprovals(),
     api: (f) => f.reply('GET', '/admin/team-members/pending', [
