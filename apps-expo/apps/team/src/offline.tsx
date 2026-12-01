@@ -53,17 +53,20 @@ export function OfflineProvider({ children, deps }: { children: ReactNode; deps?
   const leader = signedIn && role === 'pro';
 
   useEffect(() => {
-    if (!leader) return;
+    if (!leader || !subject) return;
     const d = deps ?? nativeDeps();
     let live = true;
     let team: TeamOffline | null = null;
     const offs: (() => void)[] = [];
     void d
       .open()
-      .then((sql) => {
+      .then(async (sql) => {
         if (!live) return;
         const t = new TeamOffline({ api, sql, files: d.files });
         team = t;
+        // Before anything shows or sends: a store another leader left on this phone is wiped.
+        await t.claim(subject);
+        if (!live) return;
         offs.push(
           t.subscribe((state) => {
             setValue({ team: t, state });
@@ -75,7 +78,12 @@ export function OfflineProvider({ children, deps }: { children: ReactNode; deps?
           offs.push(t.bind(socket));
           socket.connect();
           offs.push(() => socket.disconnect());
-          const app = AppState.addEventListener('change', (s) => s === 'active' && socket.reconnect());
+          // A phone in the pocket closes its socket, so the server pushes (FCM) instead of counting it online until the
+          // ping times out; back in the foreground it reconnects and resyncs.
+          const app = AppState.addEventListener('change', (s) => {
+            if (s === 'active') socket.reconnect();
+            else if (s === 'background') socket.disconnect();
+          });
           offs.push(() => app.remove());
         }
         const tick = setInterval(() => void t.run(), RETRY_EVERY_MS);

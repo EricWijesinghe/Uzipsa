@@ -122,6 +122,17 @@ export class TeamOffline {
     });
   }
 
+  /**
+   * Binds the store to the signed-in leader before anything reads or sends from it. A store left by another leader
+   * (signed out while the app was closed, then the phone handed over) is wiped first: their customers, their queued
+   * actions and photos, and their sync cursor, so the new leader's first sync is a reset.
+   */
+  async claim(subject: string): Promise<void> {
+    if ((await this.jobs.owner()) === subject) return;
+    await this.clear();
+    await this.jobs.setOwner(subject);
+  }
+
   /** Sign-out: nothing of the crew's day stays on the phone. Queued actions are dropped with it. */
   async clear(): Promise<void> {
     await this.photos.purge();

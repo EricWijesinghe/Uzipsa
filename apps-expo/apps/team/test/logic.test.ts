@@ -59,6 +59,7 @@ describe('app config', () => {
     const cfg = buildConfig({ TEAM_APP_ID: 'kr.co.uzipsa.partner' });
     expect(cfg.ios?.bundleIdentifier).toBe('kr.co.uzipsa.partner');
     expect(cfg.android?.package).toBe('kr.co.uzipsa.partner');
+    expect(cfg.android?.allowBackup).toBe(false); // job photos and the store stay off cloud backups
     expect(cfg.userInterfaceStyle).toBe('light');
     expect(cfg.platforms).toEqual(['ios', 'android']);
   });

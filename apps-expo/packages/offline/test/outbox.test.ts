@@ -4,19 +4,23 @@ import { fakeApi } from '@uzipsa/api/src/testing';
 
 import { apiSender, classify, Outbox, type OutboxOp, type Sent } from '../src/outbox';
 import { retryDelayMs } from '../src/sql';
-import { memoMemo, stepOf } from './fixtures';
+import { completeOp } from '../src/team';
+import { AT, memoMemo, stepOf } from './fixtures';
 import { memorySql } from './node-sql';
 
 const ops = (n: number): OutboxOp[] => Array.from({ length: n }, (_, i) => stepOf(`op${i}`, `job${i}`));
 
 describe('classify', () => {
-  it('acks 2xx, lets the server win on 409, drops gone jobs, retries the transient, pauses on other 4xx', () => {
-    expect([200, 201].map(classify)).toEqual(['ack', 'ack']);
-    expect(classify(409)).toBe('conflict');
-    expect([404, 410].map(classify)).toEqual(['gone', 'gone']);
+  it('acks 2xx, lets the server win on a state 409, drops gone jobs, retries the transient, pauses on other 4xx', () => {
+    expect([200, 201].map((s) => classify(s))).toEqual(['ack', 'ack']);
+    for (const code of ['progress_stale', 'booking_changed', 'booking_closed'])
+      expect(classify(409, code)).toBe('conflict');
+    for (const code of ['not_checked_in', 'phone_required', 'not_visit_day', 'client_op_reused', undefined])
+      expect(classify(409, code)).toBe('blocked');
+    expect([404, 410].map((s) => classify(s))).toEqual(['gone', 'gone']);
     expect(classify(401)).toBe('auth');
-    expect([0, 408, 429, 500, 503].map(classify)).toEqual(['retry', 'retry', 'retry', 'retry', 'retry']);
-    expect([400, 403, 413, 422].map(classify)).toEqual(['blocked', 'blocked', 'blocked', 'blocked']);
+    expect([0, 408, 429, 500, 503].map((s) => classify(s))).toEqual(['retry', 'retry', 'retry', 'retry', 'retry']);
+    expect([400, 403, 413, 422].map((s) => classify(s))).toEqual(['blocked', 'blocked', 'blocked', 'blocked']);
   });
 
   it('backs off exponentially up to five minutes, with jitter', () => {
@@ -83,6 +87,21 @@ describe('Outbox', () => {
     expect(await box.flush()).toBe('blocked');
     await box.unblock();
     expect(await box.flush()).toBe('idle');
+  });
+
+  it('keeps a completion the server refused with a 409 that is not a state conflict, paused for the leader', async () => {
+    let conflicts = 0;
+    const box = new Outbox(
+      await memorySql(),
+      async () => ({ status: 409, body: { error: { code: 'not_checked_in' } } }),
+      {
+        onConflict: () => void (conflicts += 1),
+      },
+    );
+    await box.enqueue(completeOp('job-c', { before: [], after: [] }, [true], AT, () => 'done-1'));
+    expect(await box.flush()).toBe('blocked');
+    expect((await box.ops()).map((o) => [o.opId, o.blocked])).toEqual([['done-1', 'not_checked_in']]);
+    expect(conflicts).toBe(0);
   });
 
   it('stops on a lost session without dropping anything', async () => {

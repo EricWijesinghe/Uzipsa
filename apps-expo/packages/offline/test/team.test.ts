@@ -118,7 +118,7 @@ describe('TeamOffline', () => {
       files: noFiles,
       send: async (op) => {
         if (!online) return { status: 0 };
-        if (officeFirst) return { status: 409 };
+        if (officeFirst) return { status: 409, body: { error: { code: 'booking_changed' } } };
         sent.push(op.opId);
         return { status: 200 };
       },
@@ -153,6 +153,33 @@ describe('TeamOffline', () => {
     online = false;
     await team.clear();
     expect(await team.outbox.pending()).toBe(0);
+  });
+
+  it("is bound to one leader: another leader's jobs, queue and cursor go before the store is used", async () => {
+    const { api } = fakeApi(() => undefined);
+    const team = new TeamOffline({ api, sql: await memorySql(), files: noFiles, sync: async () => undefined });
+    await team.claim('leader-a');
+    await team.jobs.replace([view('a1')], 7);
+    await team.outbox.enqueue(stepOp('a1', 'arrive', AT, () => 'oa'));
+
+    await team.claim('leader-a'); // the same leader opening the app again keeps everything
+    expect((await team.jobs.list()).map((j) => j.id)).toEqual(['a1']);
+    expect(await team.outbox.pending()).toBe(1);
+
+    // Signed out while the app was closed, then another leader signs in on this phone.
+    await team.claim('leader-b');
+    expect(await team.jobs.list()).toEqual([]);
+    expect(await team.outbox.pending()).toBe(0);
+    expect(await team.jobs.cursor()).toBeNull(); // so the first sync is a reset with leader-b's own jobs
+    expect(await team.jobs.owner()).toBe('leader-b');
+  });
+
+  it('wipes a store from before owners were kept', async () => {
+    const { api } = fakeApi(() => undefined);
+    const team = new TeamOffline({ api, sql: await memorySql(), files: noFiles });
+    await team.jobs.replace([view('old')], 3);
+    await team.claim('leader-a');
+    expect(await team.jobs.list()).toEqual([]);
   });
 
   it('runs on resync and job events from the socket', async () => {

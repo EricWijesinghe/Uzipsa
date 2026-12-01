@@ -1,7 +1,7 @@
 // The ordered outbox: team actions taken offline wait here and replay first in, first out. Each carries its client op
-// id, sent as the Idempotency-Key too, so a retry after a lost answer lands once. 2xx done; 409 the server's state
-// wins (dropped, the app resyncs); 404 the job is gone; 5xx, 429 and no answer retry with backoff; any other 4xx
-// pauses the queue until the leader retries it (plan §6).
+// id, sent as the Idempotency-Key too, so a retry after a lost answer lands once. 2xx done; a 409 saying the office
+// changed the job first means the server's state wins (dropped, the app resyncs); 404 the job is gone; 5xx, 429 and no
+// answer retry with backoff; any other 4xx, other 409s included, pauses the queue until the leader retries (plan §6).
 import { ApiError, type Api } from '@uzipsa/api';
 
 import { retryDelayMs, type Sql } from './sql';
@@ -21,10 +21,17 @@ export interface Sent {
 
 export type Outcome = 'ack' | 'conflict' | 'gone' | 'retry' | 'auth' | 'blocked';
 
-/** What an answer means for the op at the head of the queue. */
-export function classify(status: number): Outcome {
+/**
+ * The 409 codes that mean the job moved on without the leader (the office changed it, or the step already happened).
+ * Other 409s (not_checked_in, phone_required, not_visit_day, ...) refuse this op as sent: dropping them would lose a
+ * queued completion with its photos and checklist.
+ */
+export const STATE_CONFLICTS: ReadonlySet<string> = new Set(['progress_stale', 'booking_changed', 'booking_closed']);
+
+/** What an answer (status and error code) means for the op at the head of the queue. */
+export function classify(status: number, code?: string): Outcome {
   if (status >= 200 && status < 300) return 'ack';
-  if (status === 409) return 'conflict';
+  if (status === 409) return code !== undefined && STATE_CONFLICTS.has(code) ? 'conflict' : 'blocked';
   if (status === 404 || status === 410) return 'gone';
   if (status === 401) return 'auth';
   if (status === 0 || status === 408 || status === 429 || status >= 500) return 'retry';
@@ -152,7 +159,8 @@ export class Outbox {
       const body = this.opts.resolve ? await this.opts.resolve(op.body) : op.body;
       if (body === null) return 'waiting';
       const sent = await this.send({ ...op, body }).catch((): Sent => ({ status: 0 }));
-      const outcome = classify(sent.status);
+      const code = ApiError.from(sent.status, sent.body).code;
+      const outcome = classify(sent.status, code);
       if (outcome === 'auth') return 'auth';
       if (outcome === 'retry') {
         const attempts = row.attempts + 1;
@@ -165,7 +173,6 @@ export class Outbox {
         return 'waiting';
       }
       if (outcome === 'blocked') {
-        const code = ApiError.from(sent.status, sent.body).code;
         await this.sql.run('UPDATE outbox SET blocked = ? WHERE seq = ?', code, row.seq);
         return 'blocked';
       }
