@@ -105,7 +105,6 @@ S = {
   "durHM": ["{h}시간 {m}분", "{h} h {m} min"],
   "durM": ["{m}분", "{m} min"],
   "about": ["약 {value}", "about {value}"],
-  "fromPrice": ["{price}~", "from {price}"],
   "quoteBadge": ["견적", "Quote"],
   # status
   "status0": ["상담 중", "In consultation"],

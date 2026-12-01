@@ -3259,12 +3259,6 @@ abstract class T {
   /// **'약 {value}'**
   String about(String value);
 
-  /// No description provided for @fromPrice.
-  ///
-  /// In ko, this message translates to:
-  /// **'{price}~'**
-  String fromPrice(String price);
-
   /// No description provided for @quoteBadge.
   ///
   /// In ko, this message translates to:
