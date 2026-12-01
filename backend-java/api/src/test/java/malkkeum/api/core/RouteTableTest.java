@@ -127,7 +127,21 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/admin/call-desk/phones/{id}/callback-token"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}/centrex-password"), RustRoutes.key("GET", "/v1/admin/call-desk/numbers"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/numbers/{number}"), RustRoutes.key("GET", "/v1/admin/calls"),
-            RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"));
+            RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"),
+            // M4.3 counselor desk (desk routes, quick tags, Centrex password log, signed update feed)
+            RustRoutes.key("GET", "/v1/desk/me"), RustRoutes.key("GET", "/v1/desk/users"), RustRoutes.key("GET", "/v1/desk/brands"),
+            RustRoutes.key("GET", "/v1/desk/regions"), RustRoutes.key("GET", "/v1/desk/inflow-sources"),
+            RustRoutes.key("GET", "/v1/desk/quick-tags"), RustRoutes.key("GET", "/v1/desk/quote"), RustRoutes.key("GET", "/v1/desk/booking-board"),
+            RustRoutes.key("PUT", "/v1/desk/phones/{id}/program"), RustRoutes.key("DELETE", "/v1/desk/phones/{id}/program"),
+            RustRoutes.key("GET", "/v1/desk/phones/{id}/centrex-login"), RustRoutes.key("GET", "/v1/desk/calls"),
+            RustRoutes.key("GET", "/v1/desk/calls/by-caller"), RustRoutes.key("GET", "/v1/desk/calls/live"),
+            RustRoutes.key("GET", "/v1/desk/calls/{id}"), RustRoutes.key("PUT", "/v1/desk/calls/{id}/memo"),
+            RustRoutes.key("PUT", "/v1/desk/calls/{id}/brand"), RustRoutes.key("PUT", "/v1/desk/calls/{id}/answered-by"),
+            RustRoutes.key("POST", "/v1/desk/calls/{id}/recordings"), RustRoutes.key("POST", "/v1/desk/signals/answered"),
+            RustRoutes.key("POST", "/v1/desk/signals/ended"), RustRoutes.key("PUT", "/v1/admin/call-desk/quick-tags"),
+            RustRoutes.key("GET", "/v1/admin/call-desk/password-deliveries"), RustRoutes.key("GET", "/v1/desk/update/latest.yml"),
+            RustRoutes.key("GET", "/v1/desk/update/manifest"), RustRoutes.key("PUT", "/v1/admin/desk/update"),
+            RustRoutes.key("DELETE", "/v1/admin/desk/update"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

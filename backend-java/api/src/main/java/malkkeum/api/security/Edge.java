@@ -23,7 +23,7 @@ public record Edge(String workHost, Split split) {
     static final String ATTR = "malkkeum.edge.site";
     public static final String PUBLIC = "public";
     private static final List<String> TRUSTED_SITES = List.of("work", "dev");
-    private static final List<String> CONSOLE_PATHS = List.of("/v1/admin", "/v1/dev", "/v1/staff", "/v1/team", "/v1/auth/staff", "/v1/openapi.json");
+    private static final List<String> CONSOLE_PATHS = List.of("/v1/admin", "/v1/dev", "/v1/staff", "/v1/team", "/v1/auth/staff", "/v1/desk", "/v1/openapi.json");
     private static final List<String> PARTNER_PATHS = List.of("/v1/partner", "/v1/member");
 
     /** OFF = today's behaviour; CONSOLE closes the console and staff paths on the public site; ALL also the partner ones. */
