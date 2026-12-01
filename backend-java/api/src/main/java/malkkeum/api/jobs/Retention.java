@@ -172,7 +172,14 @@ public class Retention {
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
-        return bookings + archived + events;
+        // Uzipsa only: office notes (9101) are free text about the customer.
+        long notes = Sql.on(db, """
+                DELETE FROM booking_notes
+                         WHERE booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
+        return bookings + archived + events + notes;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */

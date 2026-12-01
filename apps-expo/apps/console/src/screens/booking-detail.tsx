@@ -25,6 +25,7 @@ import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
+import { OfficePanel } from './booking-office';
 import { customerLine } from './inbox';
 
 export type BookingAction = 'complete' | 'cancel';
@@ -133,6 +134,8 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
           onPress={() => router.push(`/inbox?thread=${encodeURIComponent(b.thread_id as string)}`)}
         />
       ) : null}
+      {/* Last on the page: it loads after the booking, so nothing below it can be pushed down. */}
+      <OfficePanel bookingId={b.id} />
     </View>
   );
 }

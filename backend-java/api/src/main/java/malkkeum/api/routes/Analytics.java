@@ -96,7 +96,7 @@ public class Analytics {
         window(req, "weeks", DEFAULT_WEEKS);
         Map<String, Object> row = Sql.on(db, """
                 WITH cohort AS (
-                           SELECT id FROM users WHERE deleted_at IS NULL AND created_at >= now() - make_interval(days => $1)
+                           SELECT id FROM users WHERE deleted_at IS NULL AND NOT guest AND created_at >= now() - make_interval(days => $1)
                          )
                          SELECT
                            (SELECT count(DISTINCT anon_id) FROM analytics_events WHERE name = 'app_open' AND created_at >= now() - make_interval(days => $1)) AS installs,
@@ -110,7 +110,7 @@ public class Analytics {
         return Http.json(200, row);
     }
 
-    /** Weekly signup cohorts. Raw counts; the console divides by size. */
+    /** Weekly signup cohorts (phone-order guests have not signed up yet). Raw counts; the console divides by size. */
     @GetMapping("/v1/admin/analytics/cohorts")
     public ResponseEntity<byte[]> cohorts(HttpServletRequest req) {
         guard.staff(req);
@@ -119,7 +119,7 @@ public class Analytics {
         List<Map<String, Object>> rows = Sql.on(db, """
                 WITH c AS (
                            SELECT id, date_trunc('week', created_at) AS cw FROM users
-                           WHERE deleted_at IS NULL AND created_at >= date_trunc('week', now()) - make_interval(weeks => $1)
+                           WHERE deleted_at IS NULL AND NOT guest AND created_at >= date_trunc('week', now()) - make_interval(weeks => $1)
                          )
                          SELECT cw AS week, count(*) AS size,
                            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM bookings b WHERE b.user_id = c.id AND b.status BETWEEN 1 AND 3
