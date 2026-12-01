@@ -1289,6 +1289,7 @@
  "err_duplicate_booking": "The same booking is listed twice.",
  "err_email_taken": "This email is already in use.",
  "err_entry_code_not_today": "Shown on the visit day only.",
+ "err_extra_changed": "The extra charge changed while the balance text was being sent. Check the amount and send it again.",
  "err_fee_changed": "The cancellation fee has changed. Please check the amount again.",
  "err_file_too_large": "That file is too large. Upload a smaller one.",
  "err_forbidden": "You don't have permission for this.",

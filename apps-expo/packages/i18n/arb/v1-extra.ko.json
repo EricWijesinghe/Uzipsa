@@ -706,6 +706,7 @@
   "err_settle_locked": "사무실이 확정한 정산이라 바꿀 수 없어요. 사무실에 말씀해 주세요.",
   "err_nothing_to_collect": "받을 잔금이 없는 작업이에요. 사무실 수금으로 정산해 주세요.",
   "err_balance_already_requested": "잔금 문자를 보낸 뒤라 추가금을 바꿀 수 없어요. 사무실에 정정을 요청해 주세요.",
+  "err_extra_changed": "잔금 문자를 보내는 사이 추가금이 바뀌었어요. 금액을 확인하고 다시 보내 주세요.",
   "err_too_many_photos": "사진은 작업 전, 작업 후 각각 20장까지 올릴 수 있어요.",
   "err_invalid_signature": "사인 이미지를 올리지 못했어요. 다시 사인해 주세요.",
   "err_note_required": "금액이 있으면 사유를 적어 주세요.",

@@ -23,7 +23,7 @@ import {
   type TextPreview,
 } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { ErrorRetry, Field, FilterChips, light, radii, SecondaryButton, space } from '@uzipsa/ui';
+import { ErrorRetry, Field, light, radii, SecondaryButton, space } from '@uzipsa/ui';
 import { GlassButton, GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { extraInput, fieldKey, fieldSteps, kstStamp, smsUrl } from '../../../src/field';
@@ -39,6 +39,12 @@ type Ask =
 export const photoName = (url: string) => (url.split('?')[0] ?? '').split('/').pop() ?? '';
 
 /**
+ * Who collects the 잔금 the text asks for: the leader. The office option waits for an office account (M2.4); until then
+ * its text could name no account.
+ */
+const BALANCE_COLLECT: Collect = 'leader';
+
+/**
  * 현장: everything the leader does on site for one job, top to bottom in working order: 방문 안내, before photos,
  * 추가금, after photos, 검수 사인, 잔금 request. Each step saves at once; the office sees it live.
  */
@@ -52,7 +58,6 @@ export default function FieldScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [ask, setAsk] = useState<Ask>(null);
-  const [collect, setCollect] = useState<Collect>('leader');
   const [extra, setExtra] = useState<{ amount: string; note: string } | null>(null);
 
   const act = async (name: string, run: () => Promise<FieldState | void>) => {
@@ -255,17 +260,6 @@ export default function FieldScreen() {
             <T color={light.inkSoft}>
               {f.balance_requested_at ? t('tmSentAt', { at: kstStamp(f.balance_requested_at) }) : t('fldNotSent')}
             </T>
-            {steps.balance ? (
-              <FilterChips
-                inset={0}
-                options={[
-                  { key: 'leader' as const, label: t('fldCollectLeader') },
-                  { key: 'office' as const, label: t('fldCollectOffice') },
-                ]}
-                value={collect}
-                onChange={setCollect}
-              />
-            ) : null}
           </Card>
           {steps.balance ? (
             <BigButton label={t('tmBalanceOpen')} onPress={() => void preview('balance')} busy={busy === 'balance'} />
@@ -300,7 +294,9 @@ export default function FieldScreen() {
         cancelLabel={t('tmCancel')}
         busy={busy !== null}
         onCancel={close}
-        onConfirm={() => void act('balance', () => requestBalance(api, id, collect)).then((ok) => ok && close())}
+        onConfirm={() =>
+          void act('balance', () => requestBalance(api, id, BALANCE_COLLECT)).then((ok) => ok && close())
+        }
       >
         <T selectable>{ask?.kind === 'balance' ? ask.text.body : ''}</T>
       </GlassDialog>

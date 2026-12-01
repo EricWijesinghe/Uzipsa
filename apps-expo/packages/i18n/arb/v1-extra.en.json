@@ -728,6 +728,7 @@
   "err_settle_locked": "The office confirmed this settle, so it cannot change. Ask the office.",
   "err_nothing_to_collect": "Nothing is left to collect on this job. Settle it as office collected.",
   "err_balance_already_requested": "The balance text already went, so the extra charge is fixed. Ask the office to correct it.",
+  "err_extra_changed": "The extra charge changed while the balance text was being sent. Check the amount and send it again.",
   "err_too_many_photos": "Up to 20 photos each before and after.",
   "err_invalid_signature": "The signature did not upload. Please sign again.",
   "err_note_required": "Add a reason for the amount.",
