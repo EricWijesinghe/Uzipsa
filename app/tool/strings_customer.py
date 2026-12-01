@@ -234,6 +234,7 @@ S = {
   "notesSaved": ["요청사항을 저장했어요", "Notes saved"],
   "depositDue": ["{amount}을(를) 결제하면 예약이 확정돼요", "Pay {amount} to confirm"],
   "payDeposit": ["결제하기", "Pay now"],
+  "payNoExtraCharge": ["결제 후 추가 금액이 발생하지 않습니다.", "No additional charges after payment."],
   "waitingQuote": ["상담팀이 견적을 준비하고 있어요", "Our team is preparing your quote"],
   "estimate": ["예상 금액", "Estimate"],
   "finalPrice": ["최종 견적", "Final quote"],
