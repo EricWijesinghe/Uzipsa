@@ -42,15 +42,20 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Leads (M2.6, migration 9151, behind feature.leads). The public site posts call-back, text-estimate, commercial,
- * blind (curtain/blind interest) and internet-bundle requests without signing in, 20 per hour per address; a lead with
- * a size gets the price matrix estimate. Staff work one shared pool: status, who has it, a note and the booking it
- * became; blind and internet leads go to the outside partner as a CSV (plan Q4: no partner logins).
+ * blind (curtain/blind interest) and internet-bundle requests without signing in, 20 per hour per IPv4 address or IPv6
+ * /64; a cleaning lead with a size gets the price matrix estimate. Staff work one shared pool: status, who has it, a
+ * note and the booking it became; blind and internet leads, with their own 제3자 제공 consent, go to the outside
+ * partner as a CSV (plan Q4: no partner logins).
  */
 @RestController
 public class LeadRoutes {
     static final List<String> PUBLIC_KINDS = List.of("callback", "text_estimate", "commercial", "blind", "internet");
     static final List<String> KINDS = List.of("callback", "text_estimate", "commercial", "blind", "survey", "internet");
     static final List<String> STATUSES = List.of("new", "contacted", "handed_off", "converted", "closed");
+    /** Kinds handed to an outside partner (plan Q4): they need the separate 제3자 제공 consent. */
+    static final List<String> HANDOFF_KINDS = List.of("blind", "internet");
+    /** Kinds about cleaning: only these get a price matrix estimate. */
+    static final List<String> PRICED_KINDS = List.of("callback", "text_estimate", "commercial");
     static final int PER_IP_PER_HOUR = 20;
     static final Duration IP_WINDOW = Duration.ofHours(1);
     static final String IP_KEY_PREFIX = "lead_ip:";
@@ -75,10 +80,13 @@ public class LeadRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record LeadForm(@Req String kind, @Req String phone, String name, Integer areaPyeong, String regionCode, String service,
                     String houseState, String housing, List<String> addons, String address, String preferredDate, String message,
-                    String source, @Req boolean consent) {}
+                    String source, @Req boolean consent, Boolean thirdPartyConsent) {}
 
-    /** A form that passed every check: the normalized phone, trimmed name and the answers kept in {@code payload}. */
-    record Checked(String kind, String phone, String name, Map<String, Object> payload) {}
+    /**
+     * A form that passed every check: the normalized phone, trimmed name, the answers kept in {@code payload}, whether
+     * the partner hand-off was agreed, and the matrix question when the kind is priced and a size was given.
+     */
+    record Checked(String kind, String phone, String name, Map<String, Object> payload, boolean thirdParty, PriceMatrix.Ask ask) {}
 
     private void requireOn() {
         if (!Features.on(db, Features.LEADS)) throw ApiError.notFound();
@@ -96,15 +104,17 @@ public class LeadRoutes {
         if (!PUBLIC_KINDS.contains(f.kind())) throw ApiError.badRequest("invalid_kind");
         String phone = Auth.normalizePhone(f.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
         if (!f.consent()) throw ApiError.badRequest("consent_required");
+        boolean thirdParty = HANDOFF_KINDS.contains(f.kind());
+        if (thirdParty && !Boolean.TRUE.equals(f.thirdPartyConsent())) throw ApiError.badRequest("third_party_consent_required");
+        if (f.areaPyeong() == null && f.addons() != null && !f.addons().isEmpty()) throw ApiError.badRequest("invalid_area");
+        // The same checks with or without a size: nothing unchecked lands in payload.
+        PriceMatrix.Ask ask = new PriceMatrix.Ask(null, f.regionCode(), null, service(f), f.areaPyeong() == null ? 1 : f.areaPyeong(),
+                f.houseState(), f.housing(), f.addons());
+        PriceMatrix.check(ask);
         Map<String, Object> p = new LinkedHashMap<>();
-        if (f.areaPyeong() != null) {
-            PriceMatrix.check(new PriceMatrix.Ask(null, f.regionCode(), null, service(f), f.areaPyeong(), f.houseState(), f.housing(), f.addons()));
-            p.put("area_pyeong", f.areaPyeong());
-        } else if (f.addons() != null && !f.addons().isEmpty()) {
-            throw ApiError.badRequest("invalid_area");
-        }
-        put(p, "region_code", f.regionCode() == null ? null : text(f.regionCode(), 40, "invalid_region"));
-        put(p, "service", f.service() == null ? null : service(f));
+        put(p, "area_pyeong", f.areaPyeong());
+        put(p, "region_code", f.regionCode());
+        put(p, "service", f.service());
         put(p, "house_state", f.houseState());
         put(p, "housing", f.housing());
         put(p, "address", text(f.address(), ADDRESS_MAX, "address_too_long"));
@@ -118,7 +128,8 @@ public class LeadRoutes {
                 throw ApiError.badRequest("invalid_date");
             }
         }
-        return new Checked(f.kind(), phone, text(f.name(), NAME_MAX, "name_too_long"), p);
+        boolean priced = PRICED_KINDS.contains(f.kind()) && f.areaPyeong() != null;
+        return new Checked(f.kind(), phone, text(f.name(), NAME_MAX, "name_too_long"), p, thirdParty, priced ? ask : null);
     }
 
     private static String service(LeadForm f) { return f.service() == null ? PriceMatrix.DEFAULT_SERVICE : f.service(); }
@@ -131,20 +142,23 @@ public class LeadRoutes {
     @PostMapping("/v1/leads")
     public ResponseEntity<byte[]> create(HttpServletRequest req) {
         requireOn();
-        String ip = guard.ip(req).toCanonical().toString();
+        // An IPv4 address or the IPv6 /64, so rotating addresses inside one network does not reset the budget.
+        var addr = guard.ip(req).toCanonical();
+        String ip = addr.isV4() ? addr.toString() : RateLimit.networkOf(addr);
         if (RateLimit.windowHits(db, IP_KEY_PREFIX + ip, IP_WINDOW) > PER_IP_PER_HOUR) throw ApiError.rateLimited();
         LeadForm f = StaffRoutes.strict(req, LeadForm.class);
         Checked c = check(f);
-        PriceMatrix.Quote q = f.areaPyeong() == null ? null : PriceMatrix.quote(db, new PriceMatrix.Ask(null, f.regionCode(), null, service(f),
-                f.areaPyeong(), f.houseState(), f.housing(), f.addons())).orElse(null);
         Long source = c.payload().get("source") instanceof String s
                 ? Sql.on(db, "SELECT id FROM inflow_sources WHERE name = $1 AND active", s).query(Long.class).optional().orElse(null) : null;
+        PriceMatrix.Ask ask = c.ask();
+        PriceMatrix.Quote q = ask == null ? null : PriceMatrix.quote(db, new PriceMatrix.Ask(ask.brandId(), ask.regionCode(), source, ask.service(),
+                ask.pyeong(), ask.condition(), ask.housing(), ask.addons())).orElse(null);
         List<Object> options = q == null ? List.of() : q.addons().stream().map(a -> (Object) a.json()).toList();
         UUID id = Sql.on(db, """
-                INSERT INTO leads (kind, phone, name, payload, options, estimate, inflow_source_id, ip_hash)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id""",
+                INSERT INTO leads (kind, phone, name, payload, options, estimate, inflow_source_id, ip_hash, third_party_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN now() END) RETURNING id""",
                 c.kind(), c.phone(), c.name(), Sql.jsonb(c.payload()), Sql.jsonb(options), q == null ? null : q.total(), source,
-                Crypto.secretDigest(cfg.dataKey(), IP_KEY_PREFIX + ip)).query(UUID.class).single();
+                Crypto.secretDigest(cfg.dataKey(), IP_KEY_PREFIX + ip), c.thirdParty()).query(UUID.class).single();
         notify.send(Recipient.STAFF, "lead.created", Json.obj("lead_id", id.toString(), "kind", c.kind()));
         Object estimate = q == null ? null : Json.obj("total", q.total(), "low", q.low(), "high", q.high());
         return Http.json(201, Json.obj("id", id.toString(), "estimate", estimate));
@@ -251,7 +265,9 @@ public class LeadRoutes {
 
     /**
      * Step-up. {@code ?kind=} (required) {@code &status=}: the CSV handed to the outside partner (blind seller, internet
-     * counselor), oldest first, at most 5000 rows. Written to the audit log with the row count.
+     * counselor), oldest first, at most 5000 rows. Written to the audit log with the row count. Staff export only the
+     * hand-off kinds (plan 2.2: no staff exports, Q4: the partner hand-off); a hand-off row without the customer's
+     * 제3자 제공 consent is never in the file.
      */
     @GetMapping("/v1/admin/leads/export")
     public void export(HttpServletRequest req, HttpServletResponse res) throws IOException {
@@ -262,6 +278,7 @@ public class LeadRoutes {
         String status = q.opt("status").orElse(null);
         if (!KINDS.contains(kind)) throw ApiError.badRequest("invalid_kind");
         if (status != null && !STATUSES.contains(status)) throw ApiError.badRequest("invalid_status");
+        if (a.role() != Auth.Role.STAFF_ADMIN && !HANDOFF_KINDS.contains(kind)) throw ApiError.forbidden();
         StepUp.requireStaffStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         List<List<Cell>> rows = new ArrayList<>();
         rows.add(CSV_HEADER.stream().map(h -> (Cell) new Cell.Text(h)).toList());
@@ -269,7 +286,8 @@ public class LeadRoutes {
                 SELECT to_char(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI'), kind, status, COALESCE(name, ''), phone,
                        COALESCE(payload->>'address', ''), COALESCE(payload->>'area_pyeong', ''), COALESCE(payload->>'preferred_date', ''),
                        COALESCE(payload->>'message', ''), estimate
-                  FROM leads WHERE kind = $1 AND ($2::text IS NULL OR status = $2) ORDER BY created_at LIMIT $3""", kind, status, EXPORT_LIMIT)
+                  FROM leads WHERE kind = $1 AND ($2::text IS NULL OR status = $2) AND (NOT $4 OR third_party_at IS NOT NULL)
+                 ORDER BY created_at LIMIT $3""", kind, status, EXPORT_LIMIT, HANDOFF_KINDS.contains(kind))
                 .query((rs, n) -> {
                     List<Cell> r = new ArrayList<>();
                     for (int i = 1; i <= 9; i++) r.add(new Cell.Text(rs.getString(i)));
