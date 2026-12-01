@@ -657,7 +657,19 @@ def check_console_web(caddy):
     console, app, site = (set(m[k].group(2).split()) for k in ["console_csp", "app_csp", "site_csp"])
     check(m["site_csp"].group(1) == "not path" and site == console | app and not console & app,
           "deploy/Caddyfile: @site_csp must be `not path` of exactly the @console_csp and @app_csp paths, which must not overlap")
-    check(console == {"/admin", "/admin/*"}, "deploy/Caddyfile: @console_csp covers /admin and /admin/* only")
+    check(console == {"/admin", "/admin/*", "/dev", "/dev/*"}, "deploy/Caddyfile: @console_csp covers /admin and /dev (developer console) only")
+    # M5.3: the developer console only on the developer host, closed to anyone outside DEV_ALLOW before any handle runs,
+    # and the former console behind the developer's switch (the API answers Caddy's forward_auth).
+    dev = re.search(r"^\{\$DEV_SITE:[^}]*\} \{\n(.*?)^\}", caddy, re.S | re.M)
+    body = dev.group(1) if dev else ""
+    check(dev is not None and "import site dev" in body and re.search(r"handle_path /dev/\* \{\s+root \* /srv/console-dev\n", body) is not None,
+          "deploy/Caddyfile: the developer host site serves /dev/* from /srv/console-dev and imports `site dev`")
+    check("@outside not remote_ip {$DEV_ALLOW:" in body and "rewrite @outside /internal/" in body,
+          "deploy/Caddyfile: the developer host rewrites clients outside DEV_ALLOW to the 404 /internal path")
+    check(caddy.count("/srv/console-dev") == 1, "deploy/Caddyfile: /srv/console-dev is served on the developer host only")
+    check(re.search(r"forward_auth @legacy_console api:8080 \{\s+uri /internal/legacy-admin\s+\}", caddy) is not None
+          and "@legacy_console path /admin-legacy /admin-legacy/*" in caddy,
+          "deploy/Caddyfile: /admin-legacy asks the API first (forward_auth /internal/legacy-admin, feature.legacy_admin_off)")
     check({"/admin-legacy", "/admin-legacy/*", "/app/*", "/pay/*"} <= app, "deploy/Caddyfile: the Flutter apps and payment pages keep the app CSP")
     p = re.search(r'header @console_csp Content-Security-Policy "([^"]*)"', caddy)
     check(p is not None, "deploy/Caddyfile: console CSP (@console_csp) missing")

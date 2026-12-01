@@ -457,6 +457,9 @@ services:
       # The work site's address: WORK_HOST, else an unpublished placeholder (same default in the Caddyfile).
       WORK_SITE: ${WORK_HOST:-http://work.invalid:2021}
       EDGE_SPLIT: ${EDGE_SPLIT:-}
+      # The developer host (`dahae devhost`) and who may open it, else an unpublished placeholder and the tailnet.
+      DEV_SITE: ${DEV_HOST:-http://dev.invalid:2022}
+      DEV_ALLOW: ${DEV_ALLOW:-100.64.0.0/10 fd7a:115c:a1e0::/48}
     volumes: [caddydata:/data, caddyconfig:/config, caddylogs:/var/log/caddy, /opt/malkkeum/jobs/public:/srv/ops-progress:ro]
     healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"], interval: 30s, retries: 5 }
 
@@ -525,6 +528,7 @@ USAGE='사용법: dahae <명령>
   domain <새 도메인> [--yes]  서비스 주소 바꾸기 (예전 주소도 계속 응답해요. 새 주소가 응답하지 않으면 되돌려요)
   workhost <직원용 주소>|off  콘솔·직원 전용 주소 정하기 (예: work.도메인. DNS A 레코드 먼저)
   edge console|off [--yes]    콘솔·직원 경로를 직원용 주소에서만 열기 (off: 예전처럼)
+  devhost <개발자 주소> [CIDR...]|off  개발자 콘솔(https://주소/dev/) 주소. CIDR 밖에서는 404 (기본: Tailscale 테일넷)
   owner-reset                 사장님 비밀번호를 잊었을 때: 1시간 동안 한 번 쓰는 재설정 코드 (콘솔 로그인 화면에 입력)
   applinks --android-sha256 지문[,지문] --apple-team-id 팀ID   앱 링크 설정
   demo load [--force] | demo clear   체험용 데이터
@@ -1413,6 +1417,33 @@ cmd_edge() { # dahae edge console|all|off [--yes] : 콘솔·직원 경로(all �
   ok "분리했어요: 콘솔은 https://$host/admin/ 에서만 열려요 (예전 주소의 /admin 은 그리로 보내요). 되돌리기: dahae edge off"
 }
 
+cmd_devhost() { # dahae devhost <개발자 주소> [CIDR...]|off : 개발자 콘솔(/dev/)만 여는 주소. CIDR(기본: Tailscale 테일넷) 밖에서는 모든 경로가 404
+  local new allow old_host old_allow c; new=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]'); shift || true
+  case "$new" in
+    "") die "사용법: dahae devhost dev.$(env_get DOMAIN) [허용 CIDR...] (기본 허용: Tailscale 테일넷. 지우려면: dahae devhost off)" ;;
+    off)
+      env_up DEV_HOST "" || die "개발자 주소를 지우지 못하고 되돌렸어요. 'dahae logs' 를 확인하세요."
+      ok "개발자 주소를 지웠어요"; return 0 ;;
+  esac
+  new_domain_ok "$new" || die "도메인 형식이 올바르지 않아요: $new (예: dev.$(env_get DOMAIN))"
+  # 같은 주소의 사이트가 둘이면 Caddy 가 설정을 거부해서 서비스 전체가 멈춰요
+  case "$new" in "$(env_get DOMAIN)"|"www.$(env_get DOMAIN)"|"$(env_get WORK_HOST)") die "서비스·직원용 주소와 겹치지 않는 주소를 쓰세요 (예: dev.$(env_get DOMAIN))" ;; esac
+  allow="$*"
+  # 잘못된 대역은 Caddy 가 설정을 거부해서 서비스 전체가 멈춰요: 여기서 막아요
+  for c in $allow; do
+    printf '%s' "$c" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$|^[0-9a-fA-F:]+:[0-9a-fA-F:]*/[0-9]{1,3}$' || die "허용 대역은 CIDR 로 쓰세요 (예: 203.0.113.7/32): $c"
+  done
+  domain_dns_ok "$new" || die "$new 이 아직 이 서버를 가리키지 않아요 (인증서를 받으려면 A 레코드가 이 서버의 공인 IP 여야 해요). 지금 서비스는 그대로예요."
+  old_host=$(env_get DEV_HOST); old_allow=$(env_get DEV_ALLOW)
+  env_set DEV_ALLOW "$allow"; env_set DEV_HOST "$new"
+  if ! { dc up -d api web >/dev/null 2>&1 && wait_healthy && wait_https; }; then
+    env_set DEV_ALLOW "$old_allow"; env_set DEV_HOST "$old_host"
+    { dc up -d api web >/dev/null 2>&1 && wait_healthy && wait_https; } || warn "예전 값으로 되돌렸지만 서비스가 응답하지 않아요. 'dahae status' 를 확인하세요."
+    die "설정 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
+  fi
+  ok "개발자 콘솔: https://$new/dev/ (허용: ${allow:-Tailscale 테일넷}). 이 주소에서 개발자로 로그인되면 그 화면에서 이전 콘솔(/admin-legacy/)을 끌 수 있어요."
+}
+
 cmd_applinks() { # dahae applinks --android-sha256 지문[,지문] --apple-team-id 팀ID
   local sha="" team="" changed=0
   while [ $# -gt 0 ]; do
@@ -1604,6 +1635,7 @@ main() {
     domain) shift; cmd_domain "$@" ;;
     workhost) shift; cmd_workhost "$@" ;;
     edge) shift; cmd_edge "$@" ;;
+    devhost) shift; cmd_devhost "$@" ;;
     owner-reset) shift; cmd_owner_reset "$@" ;;
     keys-backup) cmd_keys_backup ;;
     keys-confirm) cmd_keys_confirm ;;

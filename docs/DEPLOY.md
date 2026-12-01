@@ -17,7 +17,10 @@ have yet. Both keep the sign-in in the same browser storage (flutter_secure_stor
 stays signed in across the switch, in either console, and after a rollback to an image with the Flutter console at
 `/admin/`. To remove the fallback later, drop the Flutter console build and the `/srv/console-legacy` copy from
 `deploy/web.Dockerfile` and the `/admin-legacy` route and CSP paths from `deploy/Caddyfile` together
-(`scripts/ci/check-native.py` and `deploy/e2e-install.sh` check them).
+(`scripts/ci/check-native.py` and `deploy/e2e-install.sh` check them). Until then the developer closes it from the
+developer console on the developer host (`feature.legacy_admin_off`, off by default; Caddy asks the API before every
+file, docs/OPERATIONS.md "개발자 주소와 이전 콘솔 끄기"). The developer console itself is served only on `DEV_HOST`
+(`dahae devhost`) at `/dev/`, to the addresses in `DEV_ALLOW`.
 
 ## 0. Release gate
 

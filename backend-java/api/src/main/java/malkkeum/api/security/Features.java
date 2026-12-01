@@ -35,7 +35,13 @@ public final class Features {
      * A worker whose phone has no push token gets the SMS with this switch off too.
      */
     public static final String SMS_WORKER = "sms.worker";
-    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
+    /**
+     * M5.3: the former Flutter console (/admin-legacy/) closes on every host: Caddy asks /internal/legacy-admin before it
+     * serves a file. The developer turns it on only through the developer host (FeatureRoutes), the self-test that the
+     * developer console answers there; off again from any host.
+     */
+    public static final String LEGACY_ADMIN_OFF = "legacy_admin_off";
+    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, LEGACY_ADMIN_OFF);
 
     private Features() {}
 
