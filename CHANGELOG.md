@@ -8,6 +8,17 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-03
+
+3.4.0 brings the team app (우집사 팀) for DODA's team leaders and workers, and the console screens that go with it. Everything here stays off until the developer turns on the team app switch under 시스템 상태. The team app is ready for store review but not yet submitted.
+
+### Added
+- Team app sign-in: a team leader or worker signs in with their phone number on one phone at a time. A sign-in on a new phone waits until the office (console, 팀 앱 기기) or the old phone approves it, and the old phone is then signed out. A lost phone can be cut off from the console; after that only the office can let the person sign in again. App reviewers get a demo team leader who sees demo jobs only.
+- Jobs in the team app: today's, tomorrow's and this week's jobs with time, service and address; the customer's phone and address show from 18:00 the day before the visit, and the door code on the visit day only. Jobs stay readable without signal (stored encrypted on the phone and removed after the job), and 도착 (arrived), 작업 시작 (started) and a memo for the office are kept and sent once signal returns. The assignment board in the console shows each team's step live, and the time recorded is the server's, not the phone's.
+- Worker pool (작업자, in the console and the 근무 tab): admins add workers with a base day wage. Team leaders see their crew for each day, ask the office for workers or propose a free one, and take a worker off a day; the office approves or declines. Workers accept or turn down offered days (an unanswered offer is accepted at 23:00), mark days off for the next two weeks and get a reminder at 19:00 by push, or by text when they have no app notifications.
+- On-site work for team leaders (현장 진행 and the 정산 tab): before and after photos, the customer's inspection signature, extra charges (추가금), the visit guide text and the balance request (잔금) to the leader's own verified account, and a daily settle that an admin confirms or reopens under 팀장 정산 in the console. With the team app on, a crew job is paid out only after the admin confirmed that day's settle; a changed extra charge reopens the leader's settle. Job photos and signatures are kept like other booking records, and a deleted customer's signer name and extra charge reasons are erased.
+- Team stats, chat and notices (통계 · 채팅 · 공지 tabs, and 팀 in the console): a team leader sees their own jobs, revenue, ratings and on-time arrivals, and a worker sees their own days and pay; the office sees the same per leader with totals for 7 days, this month or last month. Each team leader and worker has one chat with the office, and admins post notices for leaders, workers or both, sent as a push.
+
 ## [3.3.2] - 2026-12-01
 
 ### Changed
