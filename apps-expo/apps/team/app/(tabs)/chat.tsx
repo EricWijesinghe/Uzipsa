@@ -1,36 +1,54 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { readTeamChat, sendTeamChat, teamChat, teamChatMessages, useApi, type ChatMessage } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { EmptyState, ErrorRetry, Field, light, radii, SecondaryButton, space, useToast } from '@uzipsa/ui';
+import { EmptyState, ErrorRetry, Field, light, radii, space, useToast } from '@uzipsa/ui';
 import { GlassHeader } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { isMine } from '../../src/comms';
-import { Busy, FadeIn, T } from '../../src/kit';
+import { BigButton, Busy, FadeIn, T } from '../../src/kit';
 
 /** Longest message the server takes. */
 export const CHAT_MAX = 2000;
-/** No live socket in the team app yet (M3.2): the open chat refetches this often. */
+/** No live socket in the team app yet (M3.2): the chat refetches this often while its tab is in front. */
 const POLL_MS = 15_000;
+const PHOTO_SIZE = 200;
+/** How near the end (px) still counts as reading the newest line, so a new one scrolls into view. */
+const NEAR_END = 48;
 
 function Bubble({ m }: { m: ChatMessage }) {
   const { t } = useT();
   const mine = isMine(m);
-  const body = (m.body ?? {}) as { text?: unknown };
+  const body = (m.body ?? {}) as { text?: unknown; url?: unknown };
   const text = m.kind === 'text' && typeof body.text === 'string' ? body.text : t('tmPhoto');
+  const url = m.kind === 'photo' && typeof body.url === 'string' ? body.url : null;
   return (
-    <View style={[s.bubbleRow, mine ? s.right : s.left]}>
+    <View
+      style={[s.bubbleRow, mine ? s.right : s.left]}
+      accessible
+      accessibilityLabel={`${mine ? t('tmMe') : t('tmOffice')}: ${text}`}
+    >
       {mine ? null : (
         <T variant="small" color={light.inkMuted}>
           {t('tmOffice')}
         </T>
       )}
       <View style={[s.bubble, mine ? s.mine : s.theirs]}>
-        <T>{text}</T>
+        {url ? <Image source={{ uri: url }} style={s.photo} contentFit="cover" /> : <T>{text}</T>}
       </View>
     </View>
   );
@@ -44,22 +62,34 @@ export default function Chat() {
   const { t, error } = useT();
   const [text, setText] = useState('');
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const thread = useQuery({ queryKey: teamKeys.chat, queryFn: () => teamChat(api) });
+  const atEnd = useRef(true);
+  const shown = useRef(false);
+  // The tab stays mounted after the first visit: poll and mark read only while it is in front.
+  const focused = useIsFocused();
+  const poll = focused ? POLL_MS : false;
+  const thread = useQuery({ queryKey: teamKeys.chat, queryFn: () => teamChat(api), refetchInterval: poll });
   const messages = useQuery({
     queryKey: teamKeys.chatMessages,
     queryFn: () => teamChatMessages(api),
     enabled: thread.isSuccess,
-    refetchInterval: POLL_MS,
+    refetchInterval: poll,
   });
-  const loadedAt = messages.dataUpdatedAt;
+  const unread = thread.data?.unread_member ?? 0;
   useEffect(() => {
-    // Fire and forget: a failed read mark only keeps the badge until the next load.
-    if (loadedAt) readTeamChat(api).catch(() => undefined);
-  }, [api, loadedAt]);
+    if (!focused || unread === 0) return;
+    // A failed read mark only keeps the badge until the next load.
+    readTeamChat(api)
+      .then(() => queryClient.invalidateQueries({ queryKey: teamKeys.chat }))
+      .catch(() => undefined);
+  }, [api, focused, unread, queryClient]);
+  const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - NEAR_END;
+  };
   const send = useMutation({
     mutationFn: (body: string) => sendTeamChat(api, body),
     onSuccess: () => {
       setText('');
+      atEnd.current = true;
       void queryClient.invalidateQueries({ queryKey: teamKeys.chatMessages });
     },
     onError: (e) => toast(error(e)),
@@ -80,13 +110,22 @@ export default function Chat() {
         ) : !messages.data ? (
           <Busy />
         ) : messages.data.length === 0 ? (
-          <EmptyState message={t('tmChatEmpty')} />
+          <FadeIn style={s.grow}>
+            <EmptyState message={t('tmChatEmpty')} />
+          </FadeIn>
         ) : (
           <ScrollView
             ref={list}
             style={s.grow}
             contentContainerStyle={s.messages}
-            onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
+            // Follows new lines only while the reader is at the end; someone reading back is left in place.
+            onContentSizeChange={() => {
+              // The first page opens at the end; later lines glide in.
+              if (atEnd.current) list.current?.scrollToEnd({ animated: shown.current });
+              shown.current = true;
+            }}
           >
             {messages.data.map((m) => (
               <FadeIn key={m.id}>
@@ -106,11 +145,14 @@ export default function Chat() {
               multiline
             />
           </View>
-          <SecondaryButton
-            label={t('tmSend')}
-            onPress={() => send.mutate(trimmed)}
-            disabled={!trimmed || send.isPending || !thread.isSuccess}
-          />
+          <View style={s.send}>
+            <BigButton
+              label={t('tmSend')}
+              onPress={() => send.mutate(trimmed)}
+              disabled={!trimmed || !thread.isSuccess}
+              busy={send.isPending}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -132,6 +174,8 @@ const s = StyleSheet.create({
     paddingVertical: space.md,
   },
   mine: { backgroundColor: light.primaryTint },
+  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: radii.chip },
+  send: { minWidth: 96 },
   theirs: { backgroundColor: light.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: light.line },
   composer: {
     flexDirection: 'row',

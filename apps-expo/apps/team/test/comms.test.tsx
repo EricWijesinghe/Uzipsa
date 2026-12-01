@@ -206,6 +206,29 @@ describe('채팅', () => {
   });
 });
 
+describe('채팅 배지', () => {
+  it('counts unread office replies on the 채팅 tab and leaves them unread while the chat is not open', async () => {
+    const { calls } = await setup(
+      (c) => {
+        switch (route(c)) {
+          case 'GET /v1/me/capabilities':
+            return caps('worker');
+          case 'GET /v1/team/chat':
+            return { body: { id: 'T1', topic: 'crew', last_message_at: 'x', unread_member: 2 } };
+          case 'GET /v1/team/notices':
+            return { body: [] };
+          default:
+            return undefined;
+        }
+      },
+      '/notices',
+      'member',
+    );
+    expect(await screen.findByText('2')).toBeTruthy();
+    expect(calls.some((c) => route(c) === 'POST /v1/team/chat/read')).toBe(false);
+  });
+});
+
 describe('공지', () => {
   it('lists the office notices with the pinned one marked, or says there are none', async () => {
     await setup(
