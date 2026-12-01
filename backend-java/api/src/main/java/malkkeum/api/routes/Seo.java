@@ -108,7 +108,7 @@ public class Seo {
         return out.append('원').toString();
     }
 
-    /** Lowest and highest list price; null for quote services (the page says so instead of inventing one). */
+    /** Lowest and highest list price for the JSON-LD offer (schema data, not shown text); null for quote services. */
     static long[] priceRange(Catalog.Pricing p) {
         return switch (p) {
             case Catalog.Pricing.Fixed f -> new long[] {f.price().value(), f.price().value()};
@@ -125,9 +125,35 @@ public class Seo {
         return new long[] {lo, hi};
     }
 
-    static String priceText(long[] price) {
-        if (price == null) return "현장 확인 후 견적";
-        return price[0] == price[1] ? krw(price[0]) : krw(price[0]) + "~" + krw(price[1]);
+    /** Korean option names for unit and counts services: UNIT_NAMES.ko in website/assets/site.js. */
+    private static final Map<String, String> UNIT_NAMES = Map.ofEntries(Map.entry("mattress", "1개"), Map.entry("wall", "벽걸이"),
+            Map.entry("stand", "스탠드"), Map.entry("two_in_one", "2in1"), Map.entry("ceiling", "천장형"), Map.entry("seat_1_2", "1~2인용"),
+            Map.entry("seat_3", "3인용"), Map.entry("seat_4_plus", "4인용 이상"), Map.entry("l_shape", "L자"), Map.entry("window_small", "작은 창"),
+            Map.entry("window_large", "큰 창"), Map.entry("pest", "해충 방역"), Map.entry("mite_bedbug", "진드기·빈대"), Map.entry("sanitize", "살균·소독"),
+            Map.entry("sick_house", "새집증후군"));
+
+    static String unitName(String key) {
+        String n = key.startsWith("count_") ? key.substring("count_".length()) : "";
+        if (!n.isEmpty() && n.chars().allMatch(c -> c >= '0' && c <= '9')) return n + "곳";
+        return UNIT_NAMES.getOrDefault(key, "");
+    }
+
+    /**
+     * Fixed list prices as the website shows them ("1곳 39,000원 · 2곳 52,000원"), never a range or "from" wording;
+     * null for quote services, which get no page.
+     */
+    static String priceText(Catalog.Pricing p) {
+        return switch (p) {
+            case Catalog.Pricing.Fixed f -> krw(f.price().value());
+            case Catalog.Pricing.Unit u -> optionPrices(u.units());
+            case Catalog.Pricing.Counts c -> optionPrices(c.units());
+            case Catalog.Pricing.Quote q -> null;
+        };
+    }
+
+    private static String optionPrices(List<Catalog.UnitOption> units) {
+        if (units.isEmpty()) return null;
+        return String.join(" · ", units.stream().map(u -> (unitName(u.labelKey()) + " " + krw(u.price().value())).strip()).toList());
     }
 
     /** Text of a localized JSON value: a plain string, or `{ "ko": .., "en": .. }` (Korean first). */
@@ -173,13 +199,13 @@ public class Seo {
 
     /** Everything one service x district page shows. */
     record ServicePage(String base, BrandFacts brand, String service, String keyword, String english, String districtCode, String district,
-            String districtEn, long[] price, List<String[]> faqs, long reviewCount, double reviewAvg, List<Review> reviews, List<String[]> verify) {
+            String districtEn, long[] price, String priceLine, List<String[]> faqs, long reviewCount, double reviewAvg, List<Review> reviews, List<String[]> verify) {
         String path() { return "/c/" + service + "/" + districtCode; }
 
         String title() { return district + " " + keyword + " 가격·후기·예약 | " + brand.name(); }
 
         String description() {
-            return clip(district + " " + keyword + " 가격 " + priceText(price) + ". 검증된 전문가 배정, 앱에서 바로 예약하세요.", DESCRIPTION_CHARS);
+            return clip(district + " " + keyword + " 가격 " + priceLine + ". 검증된 전문가 배정, 앱에서 바로 예약하세요.", DESCRIPTION_CHARS);
         }
 
         String ogUrl() { return brand.og() != null ? brand.og() : base + path() + "/og.svg"; }
@@ -190,7 +216,7 @@ public class Seo {
         List<String[]> faqItems() {
             List<String[]> out = new ArrayList<>();
             out.add(new String[] {district + " " + keyword + " 가격은 얼마인가요?",
-                district + " " + keyword + " 가격은 " + priceText(price) + "입니다. 최종 금액은 예약 전 앱에서 확인할 수 있어요."});
+                district + " " + keyword + " 가격은 " + priceLine + "입니다. 최종 금액은 예약 전 앱에서 확인할 수 있어요."});
             out.add(new String[] {district + " " + keyword + " 예약은 어떻게 하나요?", brand.name() + " 앱에서 날짜와 시간을 고르면 바로 예약할 수 있어요."});
             out.addAll(faqs.stream().limit(FAQ_LIMIT).toList());
             return out;
@@ -240,7 +266,7 @@ public class Seo {
         h.append("<h1>").append(escapeHtml(p.district())).append(' ').append(escapeHtml(p.keyword())).append("</h1>\n<p lang=\"en\">")
                 .append(escapeHtml(p.english())).append(" in ").append(escapeHtml(p.districtEn())).append(", Seoul. Vetted cleaners from ")
                 .append(brand).append(".</p>\n");
-        h.append("<section><h2>가격</h2><p class=\"price\">").append(escapeHtml(priceText(p.price()))).append("</p></section>\n");
+        h.append("<section><h2>가격</h2><p class=\"price\">").append(escapeHtml(p.priceLine())).append("</p></section>\n");
         h.append("<p><a class=\"cta\" href=\"").append(escapeHtml(p.cta())).append("\">앱에서 ").append(escapeHtml(p.keyword())).append(" 예약하기</a></p>\n");
         h.append(reviewsHtml(p));
         h.append("<section><h2>자주 묻는 질문</h2>\n");
@@ -318,8 +344,9 @@ public class Seo {
         if (d == null) throw ApiError.notFound();
         BrandFacts brand = BrandFacts.from(baseUrl(), Business.value(db));
         if (brand == null) throw ApiError.notFound();
-        Catalog.Service svc = CatalogRoutes.loadService(db, service);
-        return typed(ogSvg(brand.name(), brand.color(), d[1] + " " + kw[1], priceText(priceRange(svc.pricing()))), "image/svg+xml");
+        String price = priceText(CatalogRoutes.loadService(db, service).pricing());
+        if (price == null) throw ApiError.notFound();
+        return typed(ogSvg(brand.name(), brand.color(), d[1] + " " + kw[1], price), "image/svg+xml");
     }
 
     /** Whether a verified marketplace partner takes this service in this district (crew and pool rows never count). */
@@ -341,7 +368,8 @@ public class Seo {
         BrandFacts brand = BrandFacts.from(base, business);
         if (brand == null) throw ApiError.notFound();
         Catalog.Service svc = CatalogRoutes.loadService(db, service);
-        if (!covered(db, service, district)) throw ApiError.notFound();
+        String priceLine = priceText(svc.pricing());
+        if (priceLine == null || !covered(db, service, district)) throw ApiError.notFound();
         Object[] agg = Sql.on(db, """
                 SELECT count(*), avg(r.rating)::float8 FROM reviews r JOIN bookings b ON b.id = r.booking_id
                          WHERE NOT r.hidden AND b.service_code = $1 AND b.district_code = $2""", service, district)
@@ -351,7 +379,7 @@ public class Seo {
                          WHERE NOT r.hidden AND r.body <> '' AND b.service_code = $1 AND b.district_code = $2
                          ORDER BY r.created_at DESC LIMIT $4""", service, district, SNIPPET_CHARS, REVIEW_SNIPPETS)
                 .query((rs, n) -> new Review(rs.getShort(1), Growth.redactContacts(rs.getString(2)), Growth.maskName(rs.getString(3)))).list();
-        ServicePage page = new ServicePage(base, brand, service, kw[1], kw[2], district, d[1], d[2], priceRange(svc.pricing()), ownerFaqs(),
+        ServicePage page = new ServicePage(base, brand, service, kw[1], kw[2], district, d[1], d[2], priceRange(svc.pricing()), priceLine, ownerFaqs(),
                 (Long) agg[0], (Double) agg[1], reviews, verificationTokens(business));
         return typed(renderServicePage(page), HTML);
     }
