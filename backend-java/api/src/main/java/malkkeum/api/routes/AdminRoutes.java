@@ -229,17 +229,34 @@ public class AdminRoutes {
         if (to == BookingStatus.TEAM_ASSIGNED && b.proId() == null && crew == null && (c.teamName() == null || RustStr.trim(c.teamName()).isEmpty())) {
             throw ApiError.badRequest("team_required");
         }
-        int moved = Sql.on(db, """
-                UPDATE bookings SET status = $3,
-                           team_name = CASE WHEN $3 = 1 THEN NULL ELSE COALESCE($4, team_name) END,
-                           pro_id = CASE WHEN $3 = 1 THEN NULL ELSE COALESCE($5::uuid, pro_id) END,
-                           assignee_id = CASE WHEN $3 = 1 THEN NULL ELSE assignee_id END,
-                           completed_at = CASE WHEN $3 = 3 THEN now() ELSE completed_at END, updated_at = now()
-                         WHERE id = $1 AND status = $2""",
-                id, b.status(), c.status(), c.teamName() == null ? null : RustStr.trim(c.teamName()), crew).update();
-        if (moved == 0) throw ApiError.conflict("booking_changed");
+        // Plan §3: with feature.team_app on, the free-text team name is read-only.
+        String teamName = c.teamName() == null || Features.on(db, Features.TEAM_APP) ? null : RustStr.trim(c.teamName());
+        // A named crew leader is assigned the way every other path assigns a pro: owner member, accepted_at, no clash.
+        tx.executeWithoutResult(s -> {
+            if (crew != null) ProSchedule.lockSchedule(db, crew);
+            int moved = Sql.on(db, """
+                    UPDATE bookings SET status = $3,
+                               team_name = CASE WHEN $3 = 1 THEN NULL ELSE COALESCE($4, team_name) END,
+                               pro_id = CASE WHEN $3 = 1 THEN NULL ELSE COALESCE($5::uuid, pro_id) END,
+                               assignee_id = CASE WHEN $3 = 1 THEN NULL
+                                   WHEN $5::uuid IS NOT NULL THEN (SELECT id FROM team_members WHERE pro_id = $5::uuid AND role = 'owner')
+                                   ELSE assignee_id END,
+                               accepted_at = CASE WHEN $5::uuid IS NOT NULL THEN now() ELSE accepted_at END,
+                               completed_at = CASE WHEN $3 = 3 THEN now() ELSE completed_at END, updated_at = now()
+                             WHERE id = $1 AND status = $2
+                               AND ($5::uuid IS NULL OR NOT EXISTS (SELECT 1 FROM bookings o WHERE o.pro_id = $5::uuid AND %s))"""
+                    .formatted(ProSchedule.clash("bookings")),
+                    id, b.status(), c.status(), teamName, crew).update();
+            if (moved == 0) {
+                boolean overlaps = crew != null && ProSchedule.scheduleClash(db, id, "pro_id", crew);
+                throw ApiError.conflict(overlaps ? "schedule_overlap" : "booking_changed");
+            }
+        });
         Ops.audit(db, "staff", st.id(), "booking.status", id.toString(), Json.obj("from", (long) b.status(), "to", (long) c.status()));
-        if (crew != null) BookingEvents.append(db, id, "assign", null, crew.toString(), "staff", st.id(), null, Json.obj());
+        if (crew != null) {
+            BookingEvents.append(db, id, "assign", null, crew.toString(), "staff", st.id(), null, Json.obj());
+            notify.notify(Recipient.pro(crew), "job.assigned", "새 현장이 배정됐어요", b.number(), Json.obj("booking_id", id.toString()));
+        }
         if (to == BookingStatus.COMPLETED) {
             // Rewards, the chat line and the review request, the same as the next-day completion.
             BookingRow done = BookingRow.load(db, id);

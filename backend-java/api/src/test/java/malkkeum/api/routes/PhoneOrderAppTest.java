@@ -234,6 +234,7 @@ class PhoneOrderAppTest {
         assertEquals(200, first.status(), first.toString());
         assertEquals(true, first.at("is_new"), "the app asks for consents and a name, as for a new account");
         assertEquals("false", str("SELECT guest::text FROM users WHERE phone = $1", phone));
+        assertEquals("naver", str("SELECT acquisition->>'utm_source' FROM users WHERE phone = $1", phone), "the first sign-in records where the customer came from");
         assertEquals(2, count("SELECT count(*) FROM user_consents c JOIN users u ON u.id = c.user_id WHERE u.phone = $1 AND c.granted", phone));
         assertEquals(false, verify(phone).at("is_new"), "only the first sign-in");
         // A guest's sign-in without the required consents is refused and stays a guest.
@@ -252,7 +253,8 @@ class PhoneOrderAppTest {
         String code = "123456";
         Sql.on(app.db, "INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES ($1, $2, $3)", phone, Auth.otpHash(app.cfg.otpKey(), phone, code),
                 OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(3)).update();
-        return app.call("POST", "/v1/auth/verify", null, Json.obj("phone", phone, "code", code, "audience", "customer", "consents", consents));
+        return app.call("POST", "/v1/auth/verify", null, Json.obj("phone", phone, "code", code, "audience", "customer", "consents", consents,
+                "attribution", Json.obj("utm_source", "naver")));
     }
 
     // ------------------------------------------------------------------ team assigned needs a crew leader
@@ -282,10 +284,28 @@ class PhoneOrderAppTest {
         assertEquals("invalid_pro", status(b, Json.obj("status", 2L, "pro_id", pro("partner").toString())).code(), "a marketplace partner is not a crew");
         assertEquals("invalid_pro", status(b, Json.obj("status", 2L, "pro_id", UUID.randomUUID().toString())).code());
         UUID leader = pro("crew");
-        Res ok = status(b, Json.obj("status", 2L, "pro_id", leader.toString()));
+        UUID owner = Sql.on(app.db, "INSERT INTO team_members (pro_id, name, phone, role, invite_status) VALUES ($1, '', $2, 'owner', 'active') RETURNING id",
+                leader, "010" + digits()).query(UUID.class).single();
+        Res ok = status(b, Json.obj("status", 2L, "pro_id", leader.toString(), "team_name", "1팀"));
         assertEquals(200, ok.status(), ok.toString());
-        assertEquals(leader.toString(), str("SELECT pro_id::text FROM bookings WHERE id = $1", b));
+        assertEquals(leader + "|" + owner + "|true|true", str("""
+                SELECT pro_id::text || '|' || assignee_id::text || '|' || (accepted_at IS NOT NULL) || '|' || (team_name IS NULL) FROM bookings WHERE id = $1""", b),
+                "assigned as every other path assigns a pro: owner member, accepted, and no free-text team name");
         assertEquals(leader.toString(), str("SELECT to_value FROM booking_events WHERE booking_id = $1 AND kind = 'assign'", b));
+        // The same leader cannot be booked into an overlapping slot.
+        UUID clash = confirmed();
+        Res overlap = status(clash, Json.obj("status", 2L, "pro_id", leader.toString()));
+        assertEquals(409, overlap.status(), overlap.toString());
+        assertEquals("schedule_overlap", overlap.code());
+        assertEquals(1, count("SELECT count(*) FROM bookings WHERE id = $1 AND status = 1 AND pro_id IS NULL", clash));
+    }
+
+    @Test
+    void staffTypingAPlus82InFrontOfTheLeadingZeroIsTheSameNumber() {
+        assertEquals(Optional.of("01012345678"), PhoneOrderRoutes.typedPhone("+82 010 1234 5678"));
+        assertEquals(Optional.of("01012345678"), PhoneOrderRoutes.typedPhone("+82 10-1234-5678"));
+        assertEquals(Optional.of("01012345678"), PhoneOrderRoutes.typedPhone("010-1234-5678"));
+        assertEquals(Optional.empty(), PhoneOrderRoutes.typedPhone("+82 02 123 4567"));
     }
 
     @Test
