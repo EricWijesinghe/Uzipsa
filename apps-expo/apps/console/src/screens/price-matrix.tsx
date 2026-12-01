@@ -19,7 +19,7 @@ import {
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, SecondaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Reveal, Screen, str, toInt, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
 
 const CONDITIONS: Record<string, MessageKey> = { new: 'pmCondNew', old: 'pmCondOld', occupied: 'pmCondOccupied' };
@@ -35,7 +35,7 @@ export interface TierInput {
   multiplier: number;
 }
 
-/** "10:2, 30:1.1, *:1" -> bands; '' -> none; null when any part is malformed or two bands share an upper bound. */
+/** "10:2, 30:0.933333, *:1" -> bands (up to 6 decimals); '' -> none; null when a part is malformed or two bands share an upper bound. */
 export function parseTiers(text: string): TierInput[] | null {
   const parts = text
     .split(',')
@@ -43,7 +43,7 @@ export function parseTiers(text: string): TierInput[] | null {
     .filter(Boolean);
   const out: TierInput[] = [];
   for (const part of parts) {
-    const m = /^(\*|\d{1,4})\s*:\s*(\d{1,2}(?:\.\d{1,3})?)$/.exec(part);
+    const m = /^(\*|\d{1,4})\s*:\s*(\d{1,2}(?:\.\d{1,6})?)$/.exec(part);
     if (!m) return null;
     const max = m[1] === '*' ? null : Number(m[1]);
     const multiplier = Number(m[2]);
@@ -92,16 +92,31 @@ function QuoteCard({ m }: { m: Json }) {
   const api = useApi();
   const { run, busy } = useRun();
   const [region, setRegion] = useState('');
+  const [brand, setBrand] = useState('');
+  const [source, setSource] = useState('');
   const [pyeong, setPyeong] = useState('');
   const [condition, setCondition] = useState('new');
   const [housing, setHousing] = useState('apartment');
   const [quote, setQuote] = useState<Json | null | undefined>(undefined);
+  // The last quote found, so the breakdown fades out with its numbers when a new ask finds no row.
+  const [shown, setShown] = useState<Json | null>(null);
   const size = toInt(pyeong);
   const calc = async () => {
-    const r = await run(() => priceQuote(api, { pyeong: size, region_code: region || undefined, condition, housing }));
-    if (r) setQuote(r.quote);
+    const r = await run(() =>
+      priceQuote(api, {
+        pyeong: size,
+        region_code: region || undefined,
+        brand_id: brand || undefined,
+        source_id: source || undefined,
+        condition,
+        housing,
+      }),
+    );
+    if (!r) return;
+    setQuote(r.quote);
+    if (r.quote) setShown(r.quote);
   };
-  const n = (k: string) => Number(quote?.[k] ?? 0);
+  const n = (k: string) => Number(shown?.[k] ?? 0);
   return (
     <Card title={t('pmQuoteTitle')}>
       <FilterChips
@@ -109,6 +124,18 @@ function QuoteCard({ m }: { m: Json }) {
         options={picks(m.regions, t('pmAny'), (r) => str(r.code))}
         value={region}
         onChange={setRegion}
+      />
+      <FilterChips
+        inset={0}
+        options={picks(m.brands, t('pmBrand'), (r) => str(r.id))}
+        value={brand}
+        onChange={setBrand}
+      />
+      <FilterChips
+        inset={0}
+        options={picks(m.sources, t('pmSource'), (r) => str(r.id))}
+        value={source}
+        onChange={setSource}
       />
       <LabeledField label={t('pmPyeong')} value={pyeong} onChangeText={setPyeong} keyboardType="number-pad" />
       <FilterChips
@@ -124,8 +151,10 @@ function QuoteCard({ m }: { m: Json }) {
         onChange={setHousing}
       />
       <PrimaryButton compact label={t('pmCalc')} onPress={() => void calc()} disabled={!size} busy={busy} />
-      {quote === null ? <Muted>{t('pmNoRow')}</Muted> : null}
-      {quote ? (
+      <Reveal show={quote === null}>
+        <Muted>{t('pmNoRow')}</Muted>
+      </Reveal>
+      <Reveal show={!!quote}>
         <View style={s.result}>
           <Txt weight="700">{t('pmTotal', { total: won(n('total')), low: won(n('low')), high: won(n('high')) })}</Txt>
           <Muted>
@@ -136,7 +165,7 @@ function QuoteCard({ m }: { m: Json }) {
             })}
           </Muted>
         </View>
-      ) : null}
+      </Reveal>
     </Card>
   );
 }

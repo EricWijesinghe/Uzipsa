@@ -35,7 +35,9 @@ describe('lead helpers', () => {
     expect(parseTiers('10:2, 10:1')).toBeNull();
     expect(parseTiers('0:2')).toBeNull();
     expect(parseTiers('ten:2')).toBeNull();
-    expect(parseTiers('10:1.2345')).toBeNull();
+    // six decimals, so a band imported as its own price (14,000 of 15,000) comes back to the won
+    expect(parseTiers('20:0.933333')).toEqual([{ max_pyeong: 20, multiplier: 0.933333 }]);
+    expect(parseTiers('10:1.2345678')).toBeNull();
   });
 
   it('puts kind, size, date and estimate under the name', () => {

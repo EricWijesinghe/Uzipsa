@@ -17,6 +17,7 @@ import {
 import { adminFeatures, isApiError, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
+import { EXIT_FACTOR, distance, duration, enterStyle, useGlass, usePresence } from '@uzipsa/ui/src/glass';
 
 import { useStepUp } from './stepup';
 
@@ -196,6 +197,18 @@ export function Card({ title, children, right }: { title?: string; children: Rea
       {children}
     </View>
   );
+}
+
+/**
+ * Mounts `children` with a fade and a short rise and lets them fade out before unmounting, instead of a cut (design
+ * spec 9); under reduce motion a 150 ms crossfade. Children rendered while `show` is false are what fades out.
+ */
+export function Reveal({ show, children }: { show: boolean; children: ReactNode }) {
+  const { reduceMotion } = useGlass();
+  const ms = reduceMotion ? duration.reduced : duration.short;
+  const { mounted, phase } = usePresence(show, Math.round(ms * EXIT_FACTOR));
+  if (!mounted) return null;
+  return <View style={enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)}>{children}</View>;
 }
 
 /** The previous (Flutter) console, same origin and sign-in: 정산, 재무, 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until

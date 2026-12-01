@@ -10,7 +10,7 @@ import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
 import { saveBlob } from '../files';
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Reveal, Screen, str, useAdmin, useRun } from '../kit';
 
 export const LEAD_STATUSES = ['new', 'contacted', 'handed_off', 'converted', 'closed'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
@@ -138,11 +138,11 @@ function LeadRow({ lead }: { lead: Json }) {
         )}
       </View>
       <LabeledField label={t('ldNote')} value={note} onChangeText={setNote} multiline maxLength={1000} />
-      {note !== str(lead.note) ? (
+      <Reveal show={note !== str(lead.note)}>
         <View style={s.buttons}>
           <SecondaryButton label={t('ldNoteSave')} onPress={() => save({ note })} disabled={busy} />
         </View>
-      ) : null}
+      </Reveal>
     </View>
   );
 }
