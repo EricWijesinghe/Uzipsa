@@ -38,6 +38,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
       { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
       { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
+      // M2.2: shows an off notice until feature.intake_link is on.
+      { slug: 'intake', icon: 'c_bookings', label: 'navIntake', hint: 'navHintIntake' },
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
       { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments' },
       { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },

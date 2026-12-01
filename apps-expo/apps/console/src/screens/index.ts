@@ -8,6 +8,7 @@ import AuditScreen from './audit';
 import BannersScreen from './content';
 import CustomersScreen from './customers';
 import InboxScreen from './inbox';
+import IntakeScreen from './intake';
 import MarketingScreen from './marketing';
 import NotifyScreen from './notify';
 import OpsScreen from './ops';
@@ -25,6 +26,7 @@ const SCREENS: Record<string, ComponentType> = {
   banners: BannersScreen,
   marketing: MarketingScreen,
   customers: CustomersScreen,
+  intake: IntakeScreen,
   staff: StaffScreen,
   account: AccountScreen,
   settings: SettingsScreen,
