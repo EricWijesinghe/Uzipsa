@@ -11,8 +11,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * also need {@code channel = 'app'}.
  *
  * <p>Left unguarded on purpose: the checkout reconciler and payment diff (they settle or report money this server's own
- * Toss account took, so skipping them would strand a real charge; {@code payment_mode} rules arrive with M2.4 deposits,
- * where checkout creation is refused for offline and old-system bookings), SubscriptionEngine (it only touches bookings
+ * Toss account took, so skipping them would strand a real charge; since M2.4 no Toss checkout or saved-card charge is
+ * ever opened for an offline-paid, imported or pre-cutover booking, BookingCore.requireTossPayable), SubscriptionEngine (it only touches bookings
  * it just created, always app ones) and the waitlist (it reads waitlist_entries; the system cancels that free a seat are
  * guarded in Consult).
  */

@@ -203,7 +203,13 @@ public class AdminRoutes {
             long peakBps = CatalogRoutes.slotPeakBps(db, booking.visitDate(), booking.startHour());
             breakdown = SerdeJson.parse(Serde.MAPPER.writeValueAsString(CatalogRoutes.loadFormula(db).estimateWithAddons(a, peakBps, lines)));
         }
-        return Http.json(200, Json.obj("booking", booking.json(), "customer", customer, "payments", payments, "estimate_breakdown", breakdown));
+        // M2.4: how the booking is paid and whether the office money actions are switched on (the console shows them only then).
+        boolean officeMoney = malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.OFFICE_MONEY);
+        Object office = Sql.on(db, "SELECT payment_mode, stage, depositor_name, channel FROM bookings WHERE id = $1", id)
+                .query((rs, n) -> Json.obj("payment_mode", rs.getString(1), "stage", rs.getString(2), "depositor_name", rs.getString(3),
+                        "channel", rs.getString(4), "enabled", officeMoney)).single();
+        return Http.json(200, Json.obj("booking", booking.json(), "customer", customer, "payments", payments, "estimate_breakdown", breakdown,
+                "office", office));
     }
 
     @JsonNaming(SnakeCaseStrategy.class)

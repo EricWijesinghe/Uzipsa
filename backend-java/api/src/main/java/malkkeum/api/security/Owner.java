@@ -82,6 +82,18 @@ public class Owner {
      * Texts the owner about an owner-power change, on the sign-in phone and on the alert phone when it is set and
      * different. Best effort: the change is already made, so a failure is only logged.
      */
+    /** {@link #notify} to the owner row (the business owner's watch on office money); nothing when no owner is set. */
+    public void notifyOwner(String kind, String what) {
+        Optional<UUID> id;
+        try {
+            id = Sql.on(db, "SELECT id FROM staff WHERE is_owner AND active").query(UUID.class).optional();
+        } catch (RuntimeException e) {
+            LOG.warn("owner row not read; owner text skipped: {}", e.toString());
+            return;
+        }
+        id.ifPresent(o -> notify(o, kind, what));
+    }
+
     public void notify(UUID owner, String kind, String what) {
         List<String> to;
         try {

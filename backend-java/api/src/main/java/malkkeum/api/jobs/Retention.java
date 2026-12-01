@@ -140,6 +140,9 @@ public class Retention {
      * Strips the personal fields of a deleted customer's completed or cancelled bookings, their archived messages and their message events. Idempotent: a row is matched
      * only while it still holds personal fields. {@code user} limits the sweep to one customer; null sweeps all.
      */
+    /** What an erased manual-refund account reads as: never decrypted, so its reveal answers 404. */
+    public static final String ERASED_ACCOUNT = "erased";
+
     public static long pseudonymiseClosedBookings(JdbcClient db, UUID user) {
         // An import's revert log must neither keep nor bring back an erased customer's booking fields.
         Sql.on(db, """
@@ -172,7 +175,15 @@ public class Retention {
                                                 AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
                                                 AND ($3::uuid IS NULL OR user_id = $3))""",
                 BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user).update();
-        return bookings + archived + events;
+        // M2.4: the bank account and holder typed for a decided manual refund (the marker keeps the row a manual refund).
+        long refunds = Sql.on(db, """
+                UPDATE refund_requests SET bank_enc = $4, holder = NULL
+                         WHERE bank_enc IS NOT NULL AND bank_enc <> $4 AND state <> 'pending'
+                           AND booking_id IN (SELECT id FROM bookings WHERE status IN ($1, $2)
+                                                AND user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)
+                                                AND ($3::uuid IS NULL OR user_id = $3))""",
+                BookingStatus.COMPLETED.asI16(), BookingStatus.CANCELLED.asI16(), user, ERASED_ACCOUNT).update();
+        return bookings + archived + events + refunds;
     }
 
     /** SQL condition: upload {@code u} is named in none of the reference tables. */

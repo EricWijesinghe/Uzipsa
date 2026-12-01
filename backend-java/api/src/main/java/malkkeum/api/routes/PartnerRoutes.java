@@ -262,23 +262,40 @@ public class PartnerRoutes {
     @JsonNaming(SnakeCaseStrategy.class)
     record Account(@Req String bank, @Req String accountNumber, @Req String holder) {}
 
-    /** Changing the account clears verification until staff (or a bank API) re-verify it; dev mode verifies at once. */
+    /** A bank account as typed: bank and holder trimmed, the number as digits only (400 invalid_account otherwise). */
+    record TypedAccount(String bank, String digits, String holder) {
+        String last4() { return digits.substring(digits.length() - LAST_DIGITS); }
+    }
+
+    static TypedAccount typedAccount(String bank, String number, String holder) {
+        String digits = number.chars().filter(c -> c >= '0' && c <= '9')
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+        if (digits.length() < MIN_ACCOUNT_DIGITS || digits.length() > MAX_ACCOUNT_DIGITS || RustStr.trim(bank).isEmpty() || RustStr.trim(holder).isEmpty()) {
+            throw ApiError.badRequest("invalid_account");
+        }
+        return new TypedAccount(RustStr.trim(bank), digits, RustStr.trim(holder));
+    }
+
+    /**
+     * Stores a payee account change (M2.4 maker-checker): unverified until an admin other than {@code changedBy}
+     * approves it with a step-up ({@link PayeeAccountRoutes}); payouts use it 24 h after that approval. {@code changedBy}
+     * is the staff member who typed it, null when the payee did. Dev mode verifies at once.
+     */
+    static void storeAccountChange(JdbcClient db, Config cfg, UUID pro, TypedAccount t, UUID changedBy) {
+        Instant verified = cfg.devMode() ? Instant.now() : null;
+        Sql.on(db, """
+                INSERT INTO payout_accounts (pro_id, bank, account_enc, account_last4, holder, verified_at, changed_at, changed_by) VALUES ($1,$2,$3,$4,$5,$6,now(),$7)
+                                 ON CONFLICT (pro_id) DO UPDATE SET bank=$2, account_enc=$3, account_last4=$4, holder=$5, verified_at=$6,
+                                    changed_at=now(), changed_by=$7, approved_by=NULL, approved_at=NULL""",
+                pro, t.bank(), Crypto.encrypt(cfg.dataKey(), Crypto.Aad.PAYOUT_ACCOUNT, t.digits()), t.last4(), t.holder(), Bookings.odt(verified), changedBy).update();
+    }
+
+    /** Changing the account clears verification until an admin approves it (maker-checker); dev mode verifies at once. */
     @PutMapping("/v1/partner/payout-account")
     public ResponseEntity<byte[]> putAccount(HttpServletRequest req) {
         Auth.Caller a = guard.pro(req);
         Account x = GrowthRoutes.body(req, Account.class);
-        String digits = x.accountNumber().chars().filter(c -> c >= '0' && c <= '9')
-                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
-        if (digits.length() < MIN_ACCOUNT_DIGITS || digits.length() > MAX_ACCOUNT_DIGITS || RustStr.trim(x.bank()).isEmpty() || RustStr.trim(x.holder()).isEmpty()) {
-            throw ApiError.badRequest("invalid_account");
-        }
-        String last4 = digits.substring(digits.length() - LAST_DIGITS);
-        Instant verified = cfg.devMode() ? Instant.now() : null;
-        Sql.on(db, """
-                INSERT INTO payout_accounts (pro_id, bank, account_enc, account_last4, holder, verified_at) VALUES ($1,$2,$3,$4,$5,$6)
-                                 ON CONFLICT (pro_id) DO UPDATE SET bank=$2, account_enc=$3, account_last4=$4, holder=$5, verified_at=$6""",
-                a.id(), RustStr.trim(x.bank()), Crypto.encrypt(cfg.dataKey(), Crypto.Aad.PAYOUT_ACCOUNT, digits), last4, RustStr.trim(x.holder()),
-                Bookings.odt(verified)).update();
+        storeAccountChange(db, cfg, a.id(), typedAccount(x.bank(), x.accountNumber(), x.holder()), null);
         return accountOf(a.id());
     }
 

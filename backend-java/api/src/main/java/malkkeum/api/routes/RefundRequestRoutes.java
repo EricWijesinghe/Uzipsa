@@ -16,8 +16,14 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
+import malkkeum.api.core.SerdeJson;
+import malkkeum.api.security.Crypto;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
+import malkkeum.api.security.Owner;
 import malkkeum.api.security.StepUp;
+import malkkeum.domain.Req;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,10 +31,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Refunds that wait for an admin (migration 9010). A consultant's cancel refunds nothing and leaves one pending request; an admin other than the requester approves it with a password step-up (the refund then
  * runs as the console cancel's would) or rejects it, also with a step-up. Java only: the Rust reference has no such routes.
+ *
+ * <p>Manual refunds (M2.4, switch {@code feature.office_money}): a booking paid offline has no Toss payment to cancel,
+ * so an admin types the customer's bank account (the holder must be the name on the deposit) and the amount; a second
+ * admin approves it, and the office then transfers the money by hand to the account the approver reveals. Requester and
+ * approver are always two people.
  */
 @RestController
 public class RefundRequestRoutes {
@@ -40,8 +53,10 @@ public class RefundRequestRoutes {
     private final Guard guard;
     private final Bookings bookings;
     private final Notify notify;
+    private final Owner owner;
 
-    public RefundRequestRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Bookings bookings, Notify notify) {
+    public RefundRequestRoutes(JdbcClient db, TransactionTemplate tx, Config cfg, Guard guard, Bookings bookings, Notify notify, Owner owner) {
+        this.owner = owner;
         this.db = db;
         this.tx = tx;
         this.cfg = cfg;
@@ -66,7 +81,8 @@ public class RefundRequestRoutes {
     }
 
     private static final String COLS = """
-            r.id, r.booking_id, b.number, r.amount, r.state, r.requested_by, s.name, r.approved_by, r.refunded, r.created_at, r.decided_at
+            r.id, r.booking_id, b.number, r.amount, r.state, r.requested_by, s.name, r.approved_by, r.refunded, r.created_at, r.decided_at,
+                   (r.bank_enc IS NOT NULL) AS manual
               FROM refund_requests r JOIN bookings b ON b.id = r.booking_id LEFT JOIN staff s ON s.id = r.requested_by""";
 
     private static Map<String, Object> row(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -77,7 +93,7 @@ public class RefundRequestRoutes {
                 "approved_by", rs.getObject(8) == null ? null : rs.getObject(8, UUID.class).toString(),
                 "refunded", rs.getObject(9) == null ? null : rs.getLong(9),
                 "created_at", rs.getObject(10, OffsetDateTime.class).toInstant().toString(),
-                "decided_at", decided == null ? null : decided.toInstant().toString());
+                "decided_at", decided == null ? null : decided.toInstant().toString(), "manual", rs.getBoolean(12));
     }
 
     private Map<String, Object> load(UUID id) {
@@ -121,6 +137,7 @@ public class RefundRequestRoutes {
         Auth.liveAdmin(db, a.id());
         StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         requireOpen(id, a);
+        if (Boolean.TRUE.equals(load(id).get("manual"))) return approveManual(id, a);
         Claim c = Sql.on(db, """
                 UPDATE refund_requests SET state = 'approved', approved_by = $2, decided_at = now()
                  WHERE id = $1 AND state = 'pending' RETURNING booking_id, amount""", id, a.id())
@@ -144,6 +161,94 @@ public class RefundRequestRoutes {
                 Json.obj("booking_id", c.booking().toString(), "refunded", refunded));
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", c.booking().toString()));
         return Http.json(200, load(id));
+    }
+
+    /** {@code #[serde(deny_unknown_fields)]}: what to give back and where to. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record ManualRefund(@Req long amount, @Req String bank, @Req String accountNumber, @Req String holder) {}
+
+    /** Names compare without spaces, so "홍 길동" on the form matches "홍길동" on the transfer. */
+    static boolean sameHolder(String depositor, String holder) {
+        return depositor != null && !depositor.isBlank() && depositor.replaceAll("\\s+", "").equals(holder.replaceAll("\\s+", ""));
+    }
+
+    /**
+     * An admin asks for a manual refund on an offline-paid booking. The amount is at most what was paid less what
+     * earlier manual refunds gave back; one open request per booking (409 refund_request_open).
+     */
+    @PostMapping("/v1/admin/bookings/{id}/manual-refund")
+    public ResponseEntity<byte[]> requestManual(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.admin(req);
+        UUID booking = AuthRoutes.pathUuid(idText);
+        ManualRefund m = BookingRoutes.strictBody(req, ManualRefund.class);
+        if (!Features.on(db, Features.OFFICE_MONEY)) throw ApiError.notFound();
+        Auth.liveAdmin(db, a.id());
+        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        PartnerRoutes.TypedAccount acct = PartnerRoutes.typedAccount(m.bank(), m.accountNumber(), m.holder());
+        if (m.amount() <= 0) throw ApiError.badRequest("invalid_amount");
+        UUID id = tx.execute(s -> {
+            Object[] b = Sql.on(db, "SELECT payment_mode, depositor_name, paid_amount FROM bookings WHERE id = $1 FOR UPDATE", booking)
+                    .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getLong(3)}).optional().orElseThrow(ApiError::notFound);
+            if (!"offline".equals(b[0])) throw ApiError.conflict("not_offline_booking");
+            if (!sameHolder((String) b[1], acct.holder())) throw ApiError.conflict("holder_mismatch");
+            long given = Sql.on(db, "SELECT COALESCE(SUM(refunded), 0)::bigint FROM refund_requests WHERE booking_id = $1 AND bank_enc IS NOT NULL AND state = 'approved'",
+                    booking).query(Long.class).single();
+            if (m.amount() > (Long) b[2] - given) throw ApiError.conflict("refund_exceeds_paid");
+            String sealed = Crypto.encrypt(cfg.dataKey(), Crypto.Aad.REFUND_ACCOUNT, SerdeJson.write(Json.obj("bank", acct.bank(), "account", acct.digits())));
+            UUID made = Sql.on(db, """
+                    INSERT INTO refund_requests (booking_id, amount, bank_enc, holder, requested_by) VALUES ($1, $2, $3, $4, $5)
+                    ON CONFLICT (booking_id) WHERE state = 'pending' DO NOTHING RETURNING id""", booking, m.amount(), sealed, acct.holder(), a.id())
+                    .query(UUID.class).optional().orElseThrow(() -> ApiError.conflict("refund_request_open"));
+            Ops.audit(db, "staff", a.id(), "refund_request.manual", made.toString(), Json.obj("booking", booking.toString(), "amount", m.amount()));
+            return made;
+        });
+        notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", booking.toString()));
+        return Http.json(200, load(id));
+    }
+
+    /** The second admin's approval of a manual refund: no gateway call; the office transfers to the revealed account. */
+    private ResponseEntity<byte[]> approveManual(UUID id, Auth.Caller a) {
+        if (!Features.on(db, Features.OFFICE_MONEY)) throw ApiError.notFound();
+        Object[] done = tx.execute(s -> {
+            Object[] r = Sql.on(db, """
+                    UPDATE refund_requests SET state = 'approved', approved_by = $2, decided_at = now(), refunded = amount
+                     WHERE id = $1 AND state = 'pending' AND bank_enc IS NOT NULL AND requested_by <> $2 RETURNING booking_id, amount""", id, a.id())
+                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2)}).optional()
+                    .orElseThrow(() -> ApiError.conflict("refund_request_closed"));
+            UUID booking = (UUID) r[0];
+            BookingEvents.append(db, booking, "money", null, "manual_refund", "staff", a.id(), null, Json.obj("amount", r[1], "request", id.toString()));
+            Ops.audit(db, "staff", a.id(), "refund_request.approve", id.toString(), Json.obj("booking", booking.toString(), "refunded", r[1], "manual", true));
+            return r;
+        });
+        String number = Sql.on(db, "SELECT number FROM bookings WHERE id = $1", done[0]).query(String.class).single();
+        owner.notifyOwner("refund_request.manual", "예약 " + number + " 수동 환불 " + DepositRoutes.won((Long) done[1]) + "원이 승인됐어요");
+        notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", done[0].toString()));
+        return Http.json(200, load(id));
+    }
+
+    /**
+     * The account to transfer an approved manual refund to. Admin with a step-up; every reveal is audited with the reveal
+     * itself, and the answer is never cached.
+     */
+    @GetMapping("/v1/admin/refund-requests/{id}/account")
+    public ResponseEntity<byte[]> revealAccount(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.admin(req);
+        UUID id = AuthRoutes.pathUuid(idText);
+        if (!Features.on(db, Features.OFFICE_MONEY)) throw ApiError.notFound();
+        Auth.liveAdmin(db, a.id());
+        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        Map<String, Object> body = tx.execute(s -> {
+            String[] r = Sql.on(db, "SELECT bank_enc, holder, state FROM refund_requests WHERE id = $1", id)
+                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).optional().orElseThrow(ApiError::notFound);
+            if (r[0] == null || r[0].equals(malkkeum.api.jobs.Retention.ERASED_ACCOUNT)) throw ApiError.notFound();
+            if (!"approved".equals(r[2])) throw ApiError.conflict("refund_request_not_approved");
+            Object acct = SerdeJson.parse(Crypto.decrypt(cfg.dataKey(), Crypto.Aad.REFUND_ACCOUNT, r[0])
+                    .orElseThrow(() -> ApiError.internal("cannot decrypt refund account", null)));
+            Ops.audit(db, "staff", a.id(), "refund_request.reveal", id.toString(), Json.obj());
+            Ops.piiReveal(db, "staff", a.id(), id.toString(), "refund_account", "manual_refund");
+            return Json.obj("bank", Json.at(acct, "bank"), "account", Json.at(acct, "account"), "holder", r[1]);
+        });
+        return ResponseEntity.ok().header("cache-control", "no-store").contentType(MediaType.APPLICATION_JSON).body(SerdeJson.bytes(body));
     }
 
     private static final int SETTLE_TRIES = 2;
