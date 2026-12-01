@@ -137,6 +137,7 @@ section { padding: clamp(56px, 8vw, 110px) 0; }
 .section-head { text-align: center; max-width: 720px; margin: 0 auto 44px; }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.15; margin: 0 0 12px; }
 .section-head p { color: var(--ink-soft); margin: 0; }
+.section-head .no-extra { margin-top: 8px; color: var(--ink); font-weight: 700; }
 
 /* Service cards with 3D tilt */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
@@ -161,6 +162,7 @@ h2 { font-size: clamp(1.8rem, 3.6vw, 2.7rem); letter-spacing: -0.03em; line-heig
 .card .price-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; line-height: 1.35; color: var(--ink-muted); }
 .card .price-list li { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; min-width: 0; }
 .card .price-list b { margin-inline-start: auto; color: var(--ink); font-weight: 800; white-space: nowrap; }
+.card .no-extra { margin-top: 10px; color: var(--ink-soft); font-size: 0.85rem; font-weight: 600; line-height: 1.4; transform: translateZ(30px); }
 .card .shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.18), transparent 45%); opacity: 0; transition: opacity 0.3s; }
 .card:hover .shine { opacity: 1; }
 
