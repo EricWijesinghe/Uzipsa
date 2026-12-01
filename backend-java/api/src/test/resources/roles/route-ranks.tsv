@@ -7,6 +7,7 @@ DEVELOPER	GET /v1/admin/app-updates
 DEVELOPER	POST /v1/admin/app-updates
 DEVELOPER	POST /v1/admin/app-updates/{id}/publish
 DEVELOPER	POST /v1/admin/app-updates/{id}/rollback
+DEVELOPER	PUT /v1/admin/call-desk/phones/{id}/centrex-password
 DEVELOPER	PUT /v1/admin/config
 DEVELOPER	POST /v1/admin/demo/clear
 DEVELOPER	POST /v1/admin/demo/load
@@ -46,6 +47,12 @@ ADMIN	GET /v1/admin/audit
 ADMIN	POST /v1/admin/bookings/{id}/deposit-confirm
 ADMIN	PUT /v1/admin/bookings/{id}/extra
 ADMIN	POST /v1/admin/bookings/{id}/manual-refund
+ADMIN	GET /v1/admin/call-desk/numbers
+ADMIN	PUT /v1/admin/call-desk/numbers/{number}
+ADMIN	GET /v1/admin/call-desk/phones
+ADMIN	POST /v1/admin/call-desk/phones
+ADMIN	PUT /v1/admin/call-desk/phones/{id}
+ADMIN	POST /v1/admin/call-desk/phones/{id}/callback-token
 ADMIN	GET /v1/admin/campaigns
 ADMIN	POST /v1/admin/campaigns
 ADMIN	POST /v1/admin/campaigns/preview
@@ -196,6 +203,9 @@ STAFF	GET /v1/admin/bookings/{id}/sms
 STAFF	GET /v1/admin/bookings/{id}/sms/{kind}
 STAFF	POST /v1/admin/bookings/{id}/sms/{kind}
 STAFF	POST /v1/admin/bookings/{id}/status
+STAFF	GET /v1/admin/calls
+STAFF	GET /v1/admin/calls/{id}
+STAFF	PUT /v1/admin/calls/{id}/memo
 STAFF	GET /v1/admin/cases
 STAFF	GET /v1/admin/cases/{id}
 STAFF	PUT /v1/admin/cases/{id}
@@ -451,6 +461,13 @@ PUBLIC	POST /v1/setup/admin
 PUBLIC	GET /v1/slots
 PUBLIC	POST /v1/team/auth/claim
 PUBLIC	POST /v1/team/auth/verify
+PUBLIC	GET /v1/webhooks/centrex/ring.html
+PUBLIC	POST /v1/webhooks/centrex/ring.html
+PUBLIC	POST /v1/webhooks/cleanus/orders
+PUBLIC	GET /v1/webhooks/delphicom/call-end
+PUBLIC	POST /v1/webhooks/delphicom/call-end
+PUBLIC	GET /v1/webhooks/delphicom/call-start
+PUBLIC	POST /v1/webhooks/delphicom/call-start
 PUBLIC	POST /v1/webhooks/toss
 PUBLIC	POST /v1/webhooks/tosspayments
 PUBLIC	GET /v1/ws
