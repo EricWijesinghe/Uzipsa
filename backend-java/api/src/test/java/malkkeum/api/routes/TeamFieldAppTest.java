@@ -202,7 +202,7 @@ class TeamFieldAppTest {
         UUID me = leader();
         UUID b = job(me, 2);
         assertEquals("account_unverified", call("POST", "/v1/team/jobs/" + b + "/balance-request", token(me), null).code());
-        assertNull(Sql.on(app.db, "SELECT balance_collect FROM bookings WHERE id = $1", b).query(String.class).single());
+        assertEquals(0, n("SELECT count(*) FROM bookings WHERE id = $1 AND balance_collect IS NOT NULL", b), "who collects is put back");
         assertEquals(0, n("SELECT count(*) FROM bookings WHERE id = $1 AND balance_requested_at IS NOT NULL", b));
         assertEquals("invalid_collect", call("POST", "/v1/team/jobs/" + b + "/balance-request", token(me), Json.obj("collect", "card")).code());
     }

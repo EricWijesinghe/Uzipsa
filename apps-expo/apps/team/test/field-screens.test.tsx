@@ -80,7 +80,7 @@ async function setup(server: (c: FakeCall) => Answer, initialUrl: string) {
       return { body: { actor: 'team_leader', capabilities: {} } };
     return server(c);
   }, 'team');
-  await api.session.save({ access_token: 'a1', refresh_token: 'r1', role: 'pro', subject: 's1', status: 'signed_in' });
+  await api.session.save({ access_token: 'a1', refresh_token: 'r1', role: 'pro', subject: 's1' });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Layout = () => (
     <ApiProvider api={api}>
