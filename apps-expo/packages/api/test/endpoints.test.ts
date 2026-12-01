@@ -317,6 +317,22 @@ const consoleRows: Row[] = [
   ],
   ['adminReviews', (a) => v1.adminReviews(a), 'GET', '/v1/admin/reviews'],
   ['setReviewHidden', (a) => v1.setReviewHidden(a, 'b1', true), 'PUT', '/v1/admin/reviews/b1', { hidden: true }],
+  ['sendDepositLink', (a) => v1.sendDepositLink(a, 'b1'), 'POST', '/v1/admin/bookings/b1/deposit-link'],
+  [
+    'confirmDeposit',
+    (a) => v1.confirmDeposit(a, 'b1', '홍길동'),
+    'POST',
+    '/v1/admin/bookings/b1/deposit-confirm',
+    { depositor_name: '홍길동' },
+  ],
+  [
+    'requestManualRefund',
+    (a) => v1.requestManualRefund(a, 'b1', { amount: 1, bank: '국민', account_number: '110', holder: '홍' }),
+    'POST',
+    '/v1/admin/bookings/b1/manual-refund',
+    { amount: 1, bank: '국민', account_number: '110', holder: '홍' },
+  ],
+  ['manualRefundAccount', (a) => v1.manualRefundAccount(a, 'r1'), 'GET', '/v1/admin/refund-requests/r1/account'],
 ];
 
 const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);

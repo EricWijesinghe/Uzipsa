@@ -12,6 +12,7 @@ import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/
 import { bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
+import { manualRefundBody, officeActions } from '../src/screens/office-money';
 import { customerLine, previewText, sendsOnEnter, topicIcon } from '../src/screens/inbox';
 import { couponBody, parsePhones } from '../src/screens/marketing';
 import { shownText } from '../src/screens/notify';
@@ -182,6 +183,48 @@ describe('schedule', () => {
     }
     expect(refundInput('70001', 70000)).toEqual({ error: 'over' });
     expect(refundInput('1', 0)).toEqual({ error: 'over' });
+  });
+});
+
+describe('office money (M2.4)', () => {
+  const open = { status: 0, deposit: 50000 };
+  it('offers nothing while the server switch is off', () => {
+    expect(officeActions(open, { enabled: false }, true)).toEqual({ link: false, confirm: false, refund: false });
+    expect(officeActions(open, undefined, true)).toEqual({ link: false, confirm: false, refund: false });
+  });
+  it('lets anyone text the link but only an admin confirm a transfer or ask for a bank refund', () => {
+    expect(officeActions(open, { enabled: true, payment_mode: 'toss' }, false)).toEqual({
+      link: true,
+      confirm: false,
+      refund: false,
+    });
+    expect(officeActions(open, { enabled: true, payment_mode: 'toss' }, true)).toEqual({
+      link: true,
+      confirm: true,
+      refund: false,
+    });
+    const paidByTransfer = { status: 1, deposit: 50000 };
+    expect(officeActions(paidByTransfer, { enabled: true, payment_mode: 'offline' }, true)).toEqual({
+      link: false,
+      confirm: false,
+      refund: true,
+    });
+    expect(officeActions(paidByTransfer, { enabled: true, payment_mode: 'offline' }, false).refund).toBe(false);
+    expect(officeActions({ status: -1, deposit: 50000 }, { enabled: true, payment_mode: 'offline' }, true).refund).toBe(
+      false,
+    );
+  });
+  it('sends a bank refund only with a positive whole amount and every field', () => {
+    expect(manualRefundBody('20,000', ' 국민은행 ', '110-123-456789', '홍길동')).toEqual({
+      amount: 20000,
+      bank: '국민은행',
+      account_number: '110-123-456789',
+      holder: '홍길동',
+    });
+    expect(manualRefundBody('0', '국민', '110', '홍')).toBeNull();
+    expect(manualRefundBody('2만', '국민', '110', '홍')).toBeNull();
+    expect(manualRefundBody('100', '', '110', '홍')).toBeNull();
+    expect(manualRefundBody('100', '국민', '110', ' ')).toBeNull();
   });
 });
 
