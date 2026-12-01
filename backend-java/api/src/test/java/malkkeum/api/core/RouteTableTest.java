@@ -128,6 +128,7 @@ class RouteTableTest {
             RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}/centrex-password"), RustRoutes.key("GET", "/v1/admin/call-desk/numbers"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/numbers/{number}"), RustRoutes.key("GET", "/v1/admin/calls"),
             RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"),
+            RustRoutes.key("PUT", "/v1/admin/calls/{id}/attribution"),
             // M4.3 counselor desk (desk routes, quick tags, Centrex password log, signed update feed)
             RustRoutes.key("GET", "/v1/desk/me"), RustRoutes.key("GET", "/v1/desk/users"), RustRoutes.key("GET", "/v1/desk/brands"),
             RustRoutes.key("GET", "/v1/desk/regions"), RustRoutes.key("GET", "/v1/desk/inflow-sources"),

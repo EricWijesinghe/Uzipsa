@@ -16,7 +16,6 @@ ALTER TABLE calls
     ADD COLUMN program_answered_at TIMESTAMPTZ,
     ADD COLUMN picked_up           BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX calls_answered_phone_idx ON calls (answered_phone_id, program_answered_at DESC) WHERE program_answered_at IS NOT NULL;
-CREATE INDEX calls_ringing_idx ON calls (id) WHERE status = 'ringing';
 
 -- Recording files by name only: the file stays in that seat PC's recording folder; the desk finds it by name.
 CREATE TABLE call_recordings (

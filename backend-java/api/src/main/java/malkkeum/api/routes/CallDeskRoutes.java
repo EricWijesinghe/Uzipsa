@@ -181,9 +181,10 @@ public class CallDeskRoutes {
 
     // ------------------------------------------------------------------ 050 numbers
 
+    /** Staff read the mapping (business settings: staff read); admins change it. */
     @GetMapping("/v1/admin/call-desk/numbers")
     public ResponseEntity<byte[]> numbers(HttpServletRequest req) {
-        guard.admin(req);
+        guard.staff(req);
         requireOn();
         return Http.json(200, Json.obj("items", json("""
                 SELECT COALESCE(jsonb_agg(jsonb_build_object('number', v.number, 'brand_id', v.brand_id, 'region_code', v.region_code,
@@ -236,7 +237,10 @@ public class CallDeskRoutes {
         guard.staff(req);
         requireOn();
         Query q = Query.parse(req.getQueryString());
-        String caller = q.opt("caller").map(Telephony::normalizeCaller).orElse(null);
+        String rawCaller = q.opt("caller").orElse(null);
+        String caller = rawCaller == null ? null : Telephony.normalizeCaller(rawCaller);
+        // An unreadable number is refused, never read as "no filter" (that would list everyone's numbers).
+        if (rawCaller != null && caller == null) throw ApiError.badRequest("invalid_caller");
         String status = q.opt("status").orElse(null);
         if (status != null && !java.util.List.of("ringing", "answered", "missed", "unknown").contains(status)) throw ApiError.badRequest("invalid_status");
         return Http.json(200, Json.obj("items", json("SELECT COALESCE(jsonb_agg(x.j ORDER BY x.id DESC), '[]')::text FROM (SELECT c.id, " + CALL_JSON
@@ -261,6 +265,30 @@ public class CallDeskRoutes {
                   FROM calls c LEFT JOIN call_memos m ON m.call_id = c.id WHERE c.id = $1""", id).query(String.class).optional()
                 .orElseThrow(ApiError::notFound);
         return SerdeJson.parse(text);
+    }
+
+    /** {@code brand_id}: null keeps; {@code answered_by}: null keeps, "" clears, else a live staff id. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record AttributionInput(Long brandId, String answeredBy) {}
+
+    /** A person's correction of the brand or who answered; marked manual, so a later CDR or ring never overwrites it. */
+    @PutMapping("/v1/admin/calls/{id}/attribution")
+    public ResponseEntity<byte[]> attribution(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.staff(req);
+        requireOn();
+        long id = pathId(idText);
+        AttributionInput in = StaffRoutes.strict(req, AttributionInput.class);
+        check("SELECT count(*) FROM brands WHERE id = $1", in.brandId(), "invalid_brand");
+        int n = Sql.on(db, """
+                UPDATE calls SET brand_id = CASE WHEN $2::bigint IS NULL THEN brand_id ELSE $2 END,
+                       brand_name = CASE WHEN $2::bigint IS NULL THEN brand_name ELSE (SELECT name FROM brands WHERE id = $2) END,
+                       brand_source = CASE WHEN $2::bigint IS NULL THEN brand_source ELSE 'manual' END,
+                       answered_by = CASE WHEN $3 THEN $4::uuid ELSE answered_by END,
+                       answered_by_source = CASE WHEN $3 THEN 'manual' ELSE answered_by_source END
+                 WHERE id = $1""", id, in.brandId(), in.answeredBy() != null, staff(in.answeredBy())).update();
+        if (n == 0) throw ApiError.notFound();
+        Ops.audit(db, a.role().asStr(), a.id(), "call.attribution", Long.toString(id), Json.obj("brand_id", in.brandId(), "answered_by", in.answeredBy()));
+        return Http.json(200, detail(id));
     }
 
     /** {@code revision}: the one the editor started from (0 for none); a newer one answers 409 memo_changed with the current call. */

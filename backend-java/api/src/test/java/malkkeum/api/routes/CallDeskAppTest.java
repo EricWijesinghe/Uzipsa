@@ -109,6 +109,12 @@ class CallDeskAppTest {
         return HTTP.send(HttpRequest.newBuilder(URI.create(app.base + path + query(p))).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
+    /** Status of a POST with this body (form or JSON, as a vendor may send instead of a query). */
+    private static int post(String path, String contentType, String body) throws Exception {
+        return HTTP.send(HttpRequest.newBuilder(URI.create(app.base + path)).header("content-type", contentType)
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
     private static int start(String callid, String caller, String sdt) throws Exception {
         return get("/v1/webhooks/delphicom/call-start", m("t", TOKEN, "callid", callid, "vn", VN, "fromn", caller, "sdt", sdt));
     }
@@ -334,5 +340,74 @@ class CallDeskAppTest {
         assertEquals(1, items.size());
         assertTrue(((List<?>) app.call("GET", "/v1/admin/calls?caller=01000000000", consultant.token(), null).at("items")).isEmpty());
         assertTrue(app.call("GET", "/v1/admin/calls/" + call, consultant.token(), null).toString().contains("\"rings\":[{"));
+    }
+
+    @Test
+    void cdrsPostedAsAFormOrJsonMergeLikeQueries() throws Exception {
+        String sdt = kst(20);
+        assertEquals(200, post("/v1/webhooks/delphicom/call-start", "application/x-www-form-urlencoded",
+                query(m("t", TOKEN, "callid", "C80", "vn", VN, "fromn", "01080808080", "sdt", sdt)).substring(1)));
+        assertEquals(200, post("/v1/webhooks/delphicom/call-end", "application/json", SerdeJson.write(Json.obj("t", TOKEN, "seq", "S80", "vn", VN,
+                "fromn", "01080808080", "sdt", sdt, "swidt", kst(15), "edt", kst(0), "indur", 15))));
+        assertEquals(1, count("SELECT count(*) FROM calls"));
+        assertEquals("answered", Sql.on(app.db, "SELECT status FROM calls WHERE delphicom_callid = 'C80' AND delphicom_seq = 'S80'").query(String.class).single());
+        assertEquals(0, count("SELECT count(*) FROM call_events WHERE raw->>'t' IS NOT NULL"), "a body token is not stored either");
+        assertEquals(401, post("/v1/webhooks/delphicom/call-start", "application/json", "{\"t\":\"wrong-token-wrong-token-0000\",\"callid\":\"C81\"}"));
+    }
+
+    @Test
+    void anUnreadableCallerSearchIsRefusedNotTheWholeLog() throws Exception {
+        assertEquals(200, ring(phone("07011110020"), "01012121212"));
+        assertEquals("invalid_caller", app.call("GET", "/v1/admin/calls?caller=abc", consultant.token(), null).code());
+    }
+
+    @Test
+    void staffCorrectBrandAndAnswererAndALaterCdrKeepsIt() throws Exception {
+        long brand = Sql.on(app.db, "INSERT INTO brands (name) VALUES ('수정브랜드') ON CONFLICT (name) DO UPDATE SET active = true RETURNING id").query(Long.class).single();
+        String t = phone("07011110021");
+        String sdt = kst(20);
+        assertEquals(200, start("C90", "01090909090", sdt));
+        assertEquals(200, ring(t, "01090909090"));
+        long call = count("SELECT id FROM calls");
+        String path = "/v1/admin/calls/" + call + "/attribution";
+        assertEquals("invalid_brand", app.call("PUT", path, consultant.token(), Json.obj("brand_id", 999_999_999L)).code());
+        Res fixed = app.call("PUT", path, consultant.token(), Json.obj("brand_id", brand, "answered_by", admin.id().toString()));
+        assertEquals(200, fixed.status(), fixed.toString());
+        assertEquals("수정브랜드", fixed.at("brand_name"));
+        assertEquals(200, end("S90", "01090909090", sdt, kst(10)));
+        Object[] c = Sql.on(app.db, "SELECT brand_source, answered_by::text, answered_by_source FROM calls WHERE id = $1", call)
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getString(3)}).single();
+        assertEquals(List.of("manual", admin.id().toString(), "manual"), List.of(c));
+        assertEquals(1, count("SELECT count(*) FROM audit_log WHERE action = 'call.attribution' AND target = $1", Long.toString(call)));
+        assertEquals(200, app.call("GET", "/v1/admin/call-desk/numbers", consultant.token(), null).status(), "staff read the 050 mapping");
+        assertEquals(403, app.call("PUT", "/v1/admin/call-desk/numbers/" + VN, consultant.token(), Json.obj()).status());
+    }
+
+    @Test
+    void retentionClosesStaleRingsAndDropsOldSignalsAndCalls() throws Exception {
+        assertEquals(200, ring(phone("07011110022"), "01031313131"));
+        long call = count("SELECT id FROM calls");
+        app.db.sql("UPDATE calls SET last_signal_at = now() - interval '3 hours', started_at = now() - interval '3 hours'").update();
+        app.db.sql("UPDATE call_events SET received_at = now() - interval '91 days'").update();
+        malkkeum.api.jobs.Retention.purgeCalls(app.db);
+        assertEquals("unknown", Sql.on(app.db, "SELECT status FROM calls WHERE id = $1", call).query(String.class).single());
+        assertEquals(0, count("SELECT count(*) FROM call_events"));
+        app.db.sql("UPDATE calls SET started_at = now() - interval '1096 days'").update();
+        malkkeum.api.jobs.Retention.purgeCalls(app.db);
+        assertEquals(0, count("SELECT count(*) FROM calls"));
+        assertEquals(0, count("SELECT count(*) FROM call_rings"));
+    }
+
+    @Test
+    void aDeletedCustomersCallsLoseTheNumberMemosAndSignals() throws Exception {
+        MoneyApp.Customer who = app.customer();
+        String number = Sql.on(app.db, "SELECT phone FROM users WHERE id = $1", who.id()).query(String.class).single();
+        assertEquals(200, ring(phone("07011110023"), number));
+        long call = count("SELECT id FROM calls");
+        assertEquals(200, app.call("PUT", "/v1/admin/calls/" + call + "/memo", consultant.token(), Json.obj("body", "주소 메모", "revision", 0)).status());
+        assertEquals(200, app.call("DELETE", "/v1/me", who.token(), null).status());
+        assertEquals(1, count("SELECT count(*) FROM calls WHERE id = $1 AND caller IS NULL", call), "still counted, as a withheld call");
+        assertEquals(0, count("SELECT count(*) FROM call_memos") + count("SELECT count(*) FROM call_memo_revisions"));
+        assertEquals(0, count("SELECT count(*) FROM call_events WHERE call_id = $1", call));
     }
 }

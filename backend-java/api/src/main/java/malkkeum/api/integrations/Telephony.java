@@ -146,13 +146,15 @@ public final class Telephony {
 
     /**
      * The event body. Unknown fields are ignored (the sender may add fields without a new version); a missing required
-     * field or a wrong shape is empty, never a half-read row. A bad creator is dropped rather than losing the order.
+     * field or a wrong shape is empty, never a half-read row. A bad creator or quote is dropped rather than losing the order.
      */
+    private static final double MAX_EXACT_DOUBLE = 9_007_199_254_740_992d;
+
     public static Optional<CleanusOrder> cleanusOrder(byte[] body) {
         try {
             if (!(SerdeJson.parse(new String(body, StandardCharsets.UTF_8)) instanceof Map<?, ?> root)) return Optional.empty();
             if (integer(root.get("version")) != CLEANUS_CONTRACT || !(root.get("order") instanceof Map<?, ?> o)) return Optional.empty();
-            Object quote = o.get("quoteAmount");
+            Long quote = quote(o.get("quoteAmount"));
             String creatorUuid = null;
             String creatorName = null;
             if (o.get("createdBy") instanceof Map<?, ?> c && c.get("uuid") instanceof String u && !u.isBlank() && u.length() <= ID_MAX) {
@@ -163,9 +165,19 @@ public final class Telephony {
             if (created == null) return Optional.empty();
             return Optional.of(new CleanusOrder(text(root.get("eventId"), ID_MAX), text(root.get("type"), NAME_MAX), text(o.get("uuid"), ID_MAX),
                     integer(o.get("version")), phoneHash(o.get("phoneHash")), text(o.get("status"), NAME_MAX), created, date(o.get("scheduledDate")),
-                    offsetTime(o.get("canceledAt")), offsetTime(o.get("deletedAt")), quote == null ? null : integer(quote), creatorUuid, creatorName));
+                    offsetTime(o.get("canceledAt")), offsetTime(o.get("deletedAt")), quote, creatorUuid, creatorName));
         } catch (IllegalArgumentException | DateTimeParseException e) {
             return Optional.empty();
+        }
+    }
+
+    /** Like a bad creator, an unreadable quote is dropped rather than losing the order (CLEANUS does not resend on 400). */
+    private static Long quote(Object v) {
+        if (v == null) return null;
+        try {
+            return integer(v);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -174,9 +186,11 @@ public final class Telephony {
         return s;
     }
 
+    /** A JSON integer; a whole float such as 300000.0 too (a sender's serializer may write one), within exact double range. */
     private static long integer(Object v) {
-        if (!(v instanceof Long l)) throw new IllegalArgumentException("integer field");
-        return l;
+        if (v instanceof Long l) return l;
+        if (v instanceof Double d && d == Math.rint(d) && Math.abs(d) <= MAX_EXACT_DOUBLE) return d.longValue();
+        throw new IllegalArgumentException("integer field");
     }
 
     private static String phoneHash(Object v) {

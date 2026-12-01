@@ -177,6 +177,18 @@ class DeskAppTest {
     }
 
     @Test
+    void aTalkingCallWhoseEndNeverCameIsClosedAsAnsweredByTheStaleSweep() throws Exception {
+        Phone a = phone("07022220009", deskA);
+        assertEquals(200, ring(a, "01066667777"));
+        as(deskA, "POST", "/v1/desk/signals/answered", Json.obj("phone_id", a.id(), "caller_number", "01066667777"));
+        Sql.on(app.db, "UPDATE calls SET started_at = now() - interval '3 hours', last_signal_at = now() - interval '3 hours',"
+                + " program_answered_at = now() - interval '3 hours'").update();
+        malkkeum.api.jobs.Retention.purgeCalls(app.db);
+        assertEquals(List.of("answered", true), Sql.on(app.db, "SELECT status, connected_at IS NOT NULL FROM calls")
+                .query((rs, n) -> List.<Object>of(rs.getString(1), rs.getBoolean(2))).single());
+    }
+
+    @Test
     void anAnswerWithNoRingingCallMatchesNothing() throws Exception {
         Phone a = phone("07022220005", deskA);
         Res r = as(deskA, "POST", "/v1/desk/signals/answered", Json.obj("phone_id", a.id(), "caller_number", "01012121212"));
