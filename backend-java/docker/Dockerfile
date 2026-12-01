@@ -13,9 +13,11 @@ COPY backend/crates/api/openapi.json backend/crates/api/openapi.json
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY backend-java backend-java
 ARG APP_VERSION=dev
-# Release images build with no cache, so every dependency comes from Maven Central again, and it answers shared CI
-# addresses with 429 (Too Many Requests); Gradle gives up at once. Up to 5 attempts in this layer: what an attempt
+# Release images build with no cache, so every dependency is fetched again, and Maven Central answers shared CI
+# addresses with 429 (Too Many Requests); five spaced attempts were not enough. The init script asks Google's Central
+# mirror first (central-mirror.init.gradle.kts). Up to 5 attempts stay for other network errors: what an attempt
 # downloaded stays in ~/.gradle, so each one fetches only what is still missing.
+COPY backend-java/docker/central-mirror.init.gradle.kts /root/.gradle/init.d/central-mirror.init.gradle.kts
 RUN cd backend-java && for i in 1 2 3 4 5; do \
       ./gradlew --no-daemon -q -PappVersion="$APP_VERSION" :api:bootJar && exit 0; \
       echo "gradle attempt $i failed; retrying in $((i * 30)) s"; sleep $((i * 30)); \
