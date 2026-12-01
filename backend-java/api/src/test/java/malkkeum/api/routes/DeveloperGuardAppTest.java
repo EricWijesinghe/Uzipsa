@@ -262,6 +262,18 @@ class DeveloperGuardAppTest {
     }
 
     @Test
+    void theStoreBuildBaselineNeedsTheOwnerWithAStepUp() throws Exception {
+        String path = "/v1/admin/setup/store-build/ack";
+        Map<String, Object> body = Json.obj("build_url", "https://example.com/builds/1");
+        assertEquals(403, post(path, admin.token(), body, "x-step-up", admin.stepup()).status(), "an admin is not the developer");
+        assertEquals("invalid_link", post(path, owner.token(), Json.obj("build_url", "http://example.com")).code(), "the input is checked first");
+        assertEquals("stepup_required", post(path, owner.token(), body).code());
+        Res ok = post(path, owner.token(), body, "x-step-up", owner.stepup());
+        assertEquals(200, ok.status(), ok.toString());
+        assertEquals("https://example.com/builds/1", ok.at("build_url"));
+    }
+
+    @Test
     void aLockedCardTakesTheUnlockAndTheSaveEachWithItsOwnPassword() throws Exception {
         app.db.sql("DELETE FROM integration_settings WHERE section = 'juso'").update();
         try {
