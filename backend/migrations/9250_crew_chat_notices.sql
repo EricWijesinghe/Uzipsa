@@ -1,6 +1,7 @@
 -- M3.5 crew comms. A crew thread is one team leader's (pro_id) or one pool worker's (member_id) chat with the office:
 -- one per person, never tied to a booking. Crew members write as sender 'crew'. Office notices for crews live in their
 -- own table so no public content route can ever list them. CHECKs are swapped NOT VALID then VALIDATE (house rule).
+-- The one-thread-per-person unique indexes are 9251 and 9252 (CONCURRENTLY, one per file).
 ALTER TABLE chat_threads ADD COLUMN member_id UUID REFERENCES team_members (id) ON DELETE CASCADE;
 
 ALTER TABLE chat_threads DROP CONSTRAINT chat_threads_audience_check;
@@ -16,9 +17,6 @@ ALTER TABLE chat_threads
         OR (audience = 'crew' AND user_id IS NULL AND booking_id IS NULL AND ((pro_id IS NULL) <> (member_id IS NULL)))
     ) NOT VALID;
 ALTER TABLE chat_threads VALIDATE CONSTRAINT chat_threads_check;
-
-CREATE UNIQUE INDEX chat_threads_crew_leader_uidx ON chat_threads (pro_id) WHERE audience = 'crew' AND pro_id IS NOT NULL;
-CREATE UNIQUE INDEX chat_threads_crew_member_uidx ON chat_threads (member_id) WHERE audience = 'crew' AND member_id IS NOT NULL;
 
 ALTER TABLE chat_messages DROP CONSTRAINT chat_messages_sender_check;
 ALTER TABLE chat_messages
