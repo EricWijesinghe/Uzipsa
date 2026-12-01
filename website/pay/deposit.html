@@ -85,6 +85,8 @@
           + '<div class="row"><span>예약 번호</span><span>' + esc(d.number) + '</span></div>';
       }
       function paid(d) {
+        // Paid: a later Toss return in this tab (an app checkout) must not land back here.
+        try { sessionStorage.removeItem(KEY); } catch (e) { /* private mode */ }
         show(head(d) + '<p class="amount">' + won(d.amount) + '</p><span class="pill">결제가 완료됐어요</span>'
           + '<p class="note">예약이 확정됐어요. 이 창은 닫아도 돼요.</p>');
       }
