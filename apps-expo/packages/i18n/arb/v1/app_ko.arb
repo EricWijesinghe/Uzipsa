@@ -788,14 +788,6 @@
    }
   }
  },
- "fromPrice": "{price}~",
- "@fromPrice": {
-  "placeholders": {
-   "price": {
-    "type": "String"
-   }
-  }
- },
  "quoteBadge": "견적",
  "status0": "상담 중",
  "status1": "예약 확정",

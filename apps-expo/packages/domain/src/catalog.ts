@@ -67,6 +67,9 @@ export function countsMinutes(s: Service, counts: readonly number[]): number {
   return sum === 0 ? 0 : Math.max(sum, MIN_COUNT_MINUTES);
 }
 
+/** False for quote services: they have no fixed price to pay online, so the customer catalogue leaves them out. */
+export const isListed = (s: Service) => s.pricing.type !== 'quote';
+
 /** Largest count one option accepts. */
 export const countCap = (s: Service) => s.pricing.max_each ?? MAX_COUNT;
 
