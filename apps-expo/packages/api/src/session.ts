@@ -62,7 +62,7 @@ export class Session {
 
   constructor(
     private readonly store: KeyStore,
-    readonly namespace: 'customer' | 'console',
+    readonly namespace: 'customer' | 'console' | 'team',
   ) {
     // Another tab signed in, out or rotated the token: follow it.
     store.watch?.((key) => {

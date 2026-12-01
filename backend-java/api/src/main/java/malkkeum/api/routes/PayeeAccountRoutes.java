@@ -97,6 +97,8 @@ public class PayeeAccountRoutes {
         UUID pro = AuthRoutes.pathUuid(proText);
         Account x = BookingRoutes.strictBody(req, Account.class);
         stepUp(req, a);
+        // A team leader's sign-in moved to a new phone less than 72 h ago: no account change yet (plan §7.5).
+        if (TeamDevices.newDeviceHold(db, pro)) throw ApiError.conflict("new_device_hold");
         PartnerRoutes.TypedAccount t = PartnerRoutes.typedAccount(x.bank(), x.accountNumber(), x.holder());
         tx.executeWithoutResult(s -> {
             if (Sql.on(db, "SELECT 1 FROM pros WHERE id = $1", pro).query(Integer.class).optional().isEmpty()) throw ApiError.notFound();
