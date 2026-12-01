@@ -159,6 +159,21 @@ describe('배정 board', () => {
       leader_id: null,
     });
   });
+
+  it('keeps hidden bits in the layout but out of reach, so nothing pops when they show', async () => {
+    await mount(<AssignScreen />, { 'GET /v1/admin/assign/board': BOARD }, 'staff_consultant');
+    await screen.findAllByText('1팀');
+    // Every column holds its "no jobs" note; only the empty ones (2팀, 정반장) show it.
+    expect(screen.getAllByText(t('asgNoJobs'), { includeHiddenElements: true })).toHaveLength(4);
+    expect(screen.getAllByText(t('asgNoJobs'))).toHaveLength(2);
+    // The suspended leader's swap and, on today, the Today button are there but hidden.
+    expect(screen.getAllByRole('button', { name: t('asgSwap') })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: t('cToday') })).toBeNull();
+    expect(screen.getByRole('button', { name: t('cToday'), includeHiddenElements: true })).toBeTruthy();
+    // The selection bar is not there until a job is picked; the worker's answer sits on the leader line.
+    expect(screen.queryByText(t('asgSelected', { count: 1 }))).toBeNull();
+    expect(screen.getByText(`1팀 · ${t('asgDayPending')}`)).toBeTruthy();
+  });
 });
 
 describe('team app switch', () => {
