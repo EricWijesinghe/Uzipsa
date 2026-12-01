@@ -167,8 +167,8 @@ public class TeamAuthRoutes {
 
     @PostMapping("/v1/admin/team/devices/{id}/approve")
     public ResponseEntity<byte[]> adminApprove(HttpServletRequest req, @PathVariable("id") String idText) {
-        UUID id = AuthRoutes.pathUuid(idText);
         Auth.Caller a = officeStepUp(req);
+        UUID id = AuthRoutes.pathUuid(idText);
         TeamDevices.Actor who = tx.execute(s -> TeamDevices.approve(db, id, null, "office", a.id()));
         TeamDevices.audit(db, "staff", a.id(), "team.device_approved", id, Json.obj("via", "office", "actor", who.id().toString()));
         return Http.json(200, Json.obj("ok", true));
@@ -177,8 +177,8 @@ public class TeamAuthRoutes {
     /** Ends a bound device or turns a request down; the phone signs in again from scratch. */
     @PostMapping("/v1/admin/team/devices/{id}/revoke")
     public ResponseEntity<byte[]> adminRevoke(HttpServletRequest req, @PathVariable("id") String idText) {
-        UUID id = AuthRoutes.pathUuid(idText);
         Auth.Caller a = officeStepUp(req);
+        UUID id = AuthRoutes.pathUuid(idText);
         TeamDevices.Actor who = tx.execute(s -> TeamDevices.revoke(db, id));
         TeamDevices.audit(db, "staff", a.id(), "team.device_revoked", id, Json.obj("actor", who.id().toString()));
         return Http.json(200, Json.obj("ok", true));
