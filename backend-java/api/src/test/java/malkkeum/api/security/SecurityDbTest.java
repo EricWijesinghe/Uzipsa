@@ -199,9 +199,19 @@ class SecurityDbTest {
         assertEquals(Owner.codeHash(code), Sql.on(db, "SELECT code_hash FROM owner_reset_codes WHERE used_at IS NULL").query(String.class).single());
         assertTrue(Sql.on(db, "SELECT active FROM staff WHERE id = $1", owner).query(Boolean.class).single());
         db.sql("DELETE FROM owner_reset_codes").update();
+        // No developer row (an install from before it): the shell names the first admin, never a consultant.
+        Sql.on(db, "UPDATE staff SET is_owner = FALSE").update();
+        UUID consultant = staff("consultant", false);
+        Sql.on(db, "UPDATE staff SET created_at = now() - interval '1 day' WHERE id = $1", consultant).update();
+        out.reset();
+        assertEquals(0, Owner.resetCli(db, t.tx(), new java.io.PrintStream(out, true), new java.io.PrintStream(err, true)));
+        assertTrue(out.toString(java.nio.charset.StandardCharsets.UTF_8).contains("is now the developer"), out.toString(java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue(Owner.isOwner(db, owner));
+        assertFalse(Owner.isOwner(db, consultant));
+        db.sql("DELETE FROM owner_reset_codes").update();
         db.sql("DELETE FROM staff").update();
         assertEquals(1, Owner.resetCli(db, t.tx(), new java.io.PrintStream(out, true), new java.io.PrintStream(err, true)));
-        assertTrue(err.toString(java.nio.charset.StandardCharsets.UTF_8).contains("error: no owner is set"));
+        assertTrue(err.toString(java.nio.charset.StandardCharsets.UTF_8).contains("error: no admin account exists yet"));
     }
 
     @Test

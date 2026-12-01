@@ -45,7 +45,7 @@ Future<void> _openFrom(
 
 void main() {
   testWidgets(
-    'an admin may claim a free owner role with no second factor set up',
+    'an admin finds no way to claim the owner role, even with none set',
     (tester) async {
       setViewport(tester, tallPhoneSize);
       final fake = FakeApi()
@@ -54,18 +54,18 @@ void main() {
           'is_owner': false,
           'owner_exists': false,
           'active_sessions': 1,
-        })
-        ..reply('POST', '/admin/owner/claim', {'ok': true});
+        });
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
       await pumpConsoleScreen(tester, env, const OwnerAccountScreen());
-      await pumpUntilFound(tester, find.text(koT.oaClaim));
-      expect(find.text(koT.oaClaimBody), findsOneWidget);
+      await pumpUntilFound(tester, find.text(koT.oaNotOwner));
+      expect(find.text(koT.oaClaim), findsNothing);
+      expect(fake.callsTo('POST', '/admin/owner/claim'), isEmpty);
       await unmount(tester);
     },
   );
 
   testWidgets(
-    'the owner screen has no recovery codes and the handover sends only the new owner',
+    'the owner screen has no recovery codes and the handover sends the new owner and the typed email',
     (tester) async {
       setViewport(tester, tallPhoneSize);
       final fake = FakeApi()
@@ -98,11 +98,14 @@ void main() {
       await pumpUntilFound(tester, find.text('김관리'));
       await tester.tap(find.text('김관리'));
       await settle(tester);
+      await tester.enterText(find.byType(TextField).last, ' a2@test.local ');
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, koT.oaTransfer).last);
       await settle(tester);
 
       expect(fake.callsTo('POST', '/admin/owner/transfer').single.body, {
         'to': 'a-2',
+        'confirm': 'a2@test.local',
       });
       await unmount(tester);
     },

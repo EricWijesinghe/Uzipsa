@@ -270,6 +270,7 @@ public class StaffMfaRoutes {
     public ResponseEntity<byte[]> reset(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.developer(req);
         UUID id = AuthRoutes.pathUuid(idText);
+        guard.outranksStaff(a, id);
         boolean found = Boolean.TRUE.equals(tx.execute(s -> {
             if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", id).query(Integer.class).optional().isEmpty()) return false;
             StaffMfa.clearTx(db, id);

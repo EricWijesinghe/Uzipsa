@@ -164,11 +164,11 @@ class AuthParityTest extends AuthSuite {
                 as(admin, "DELETE", "/v1/auth/sessions/" + ID, null), as(admin, "DELETE", "/v1/auth/sessions/nope", null),
                 as(admin, "POST", "/v1/admin/owner/claim", null), as(admin, "POST", "/v1/admin/owner/claim", null, "x-step-up", "nope"),
                 as(consultant, "POST", "/v1/admin/owner/claim", null, "x-step-up", Common.stepupToken(consultantId)),
-                as(admin, "POST", "/v1/admin/owner/transfer", "{\"to\":\"" + adminId + "\"}"), as(admin, "POST", "/v1/admin/owner/transfer", "{\"to\":\"nope\"}"),
+                // Uzipsa only: a non-developer is refused a transfer or the developer's password change before the body is read
+                // (the permanent developer lock, RouteRanksAppTest), where Rust checks the body first; those bodies are left out.
                 as(admin, "POST", "/v1/admin/owner/transfer", "{\"to\":\"" + ID + "\"}", "x-step-up", step),
                 as(admin, "PUT", "/v1/admin/me/alert-phone", "{\"phone\":\"01012345678\"}", "x-step-up", step),
                 as(admin, "POST", "/v1/admin/me/sign-out-all", null),
-                as(admin, "POST", "/v1/admin/me/password", "{\"current_password\":\"x\",\"new_password\":\"short\"}"),
                 as(admin, "POST", "/v1/admin/me/password", "{\"current_password\":\"x\",\"new_password\":\"a-long-enough-password\"}"),
                 as(admin, "POST", "/v1/admin/staff", "{\"email\":\"bad\",\"name\":\"n\",\"role\":\"consultant\",\"password\":\"long-enough-pw\"}"),
                 as(admin, "POST", "/v1/admin/staff", "{\"email\":\"a@b\",\"name\":\"n\",\"role\":\"consultant\",\"password\":\"long-enough-pw\",\"x\":1}"),
@@ -240,8 +240,6 @@ class AuthParityTest extends AuthSuite {
                 as(admin, "POST", "/v1/admin/staff/" + ID + "/active", "[false]"),
                 as(admin, "POST", "/v1/admin/staff", "[\"bad\",\"n\",\"consultant\",\"long-enough-pw\"]"),
                 as(admin, "POST", "/v1/admin/staff/invite", "[\"a@b\",\"n\",\"0101\",\"consultant\"]"),
-                as(admin, "POST", "/v1/admin/owner/transfer", "[\"nope\"]"),
-                as(admin, "POST", "/v1/admin/me/password", "[\"x\",\"short\"]"),
                 post("/v1/setup/admin", "[\"x\",\"bad\",\"n\",\"a-long-enough-password\"]"));
     }
 

@@ -216,9 +216,7 @@
   "cgGroupsHelp": "The four big tiles on the app's home screen. Change titles, order and member services here.",
   "cSetup": "Settings",
   "cDevOnly": "Only the developer can change this. You can view it.",
-  "devGuardTitle": "Developer guard",
-  "devGuardSwitch": "Developer guard",
-  "devGuardHint": "On: integration keys, feature switches, maintenance mode, demo data and server jobs are the developer's only. An admin's cancel with a refund asks for the password again, and switching off an admin or resetting an admin's password needs the developer.",
+  "devGuardTitle": "Developer settings",
   "cRefundQueued": "Booking cancelled. The refund goes out once an admin approves it.",
   "cRefundRequestTitle": "Refund requests",
   "cRefundRequestLine": "Asked by {name} · {amount}",
@@ -233,7 +231,7 @@
   "cRefundRejected": "Rejected",
   "cRefundPendingTitle": "Refund requests ({count})",
   "cRefundPendingLine": "{number} · asked by {name} · {amount}",
-  "err_developer_guard_on": "The developer guard is on, so no one can take the owner role.",
+  "err_developer_guard_on": "The developer account cannot be set from the console. It is recovered on the server only.",
   "cSetupSmsBalance": "Solapi balance {amount}",
   "cSetupSmsDeadLetters": "{count} texts could not be sent. Fix the cause; once the connection check passes you can send them again. Only texts from the last 3 days are resent, including notices for bookings cancelled since.",
   "cSetupSmsEgressIp": "This server's IP: {ip}. It must be on Solapi console › API Key › Allowed IPs for texts to go out.",
@@ -629,5 +627,7 @@
   "pmAddonName": "Name",
   "pmAddonPrice": "Price (won)",
   "pmAddonAdd": "Save add-on",
-  "pmReadOnly": "Only admins change prices."
+  "pmReadOnly": "Only admins change prices.",
+  "err_owner_confirm_mismatch": "The email you typed is not the new admin's email.",
+  "oaTransferConfirm": "To confirm, type the email of the admin who takes over"
 }

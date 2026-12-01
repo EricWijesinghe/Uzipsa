@@ -277,7 +277,7 @@ function ConfigForm({ c }: { c: Json }) {
   );
   const [on, setOn] = useState(m.on === true);
   const [message, setMessage] = useState(str(m.message));
-  // Feature switches and maintenance are the developer's under the developer guard: read-only for other admins.
+  // Feature switches and maintenance are the developer's: read-only for every other admin.
   const devLock = useDevLock();
   const save = () =>
     void run(
@@ -320,7 +320,7 @@ function ConfigForm({ c }: { c: Json }) {
   );
 }
 
-/** 개발자 보호: only the developer sees it. On, developer settings leave the other admins and staff refunds wait. */
+/** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
 function DeveloperGuardSection() {
   const { t } = useT();
   const api = useApi();
@@ -329,12 +329,6 @@ function DeveloperGuardSection() {
   if (f?.viewer_is_developer !== true) return null;
   return (
     <Card title={t('devGuardTitle')}>
-      <ToggleRow
-        label={t('devGuardSwitch')}
-        hint={t('devGuardHint')}
-        value={f.features?.developer_guard === true}
-        onChange={(v) => void run(() => setFeature(api, 'developer_guard', v), { done: 'cSaved' })}
-      />
       <ToggleRow
         label={t('mfDevSwitch')}
         hint={t('mfDevHint')}

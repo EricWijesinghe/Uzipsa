@@ -103,7 +103,9 @@ class SettingsRegistryTest extends ConsoleSuite {
 
     @Test
     void orderRulesRefuseInvertedAlertLevels() {
-        String token = tok(admin());
+        // Backup and disk alerts are the developer's (with the step-up call() sends); an admin is refused first.
+        assertEquals(403, put(tok(admin()), "ops", one("backup_stale_hours", 30)).status());
+        String token = tok(owner());
         assertEquals(400, put(token, "ops", one("backup_stale_hours", 10)).status(), "yellow (26h) would sit above red (10h)");
         assertEquals(400, put(token, "ops", one("disk_low_pct", 25)).status(), "red (25%) would sit above yellow (20%)");
         Common.Res r = put(token, "ops", one("backup_stale_hours", 30));
@@ -124,7 +126,8 @@ class SettingsRegistryTest extends ConsoleSuite {
 
     @Test
     void maintenanceFlagAndMessageRoundTrip() {
-        String token = tok(admin());
+        assertEquals(403, put(tok(admin()), "ops", one("maintenance_on", true)).status(), "maintenance is the developer's");
+        String token = tok(owner());
         Map<String, Object> v = one("maintenance_on", true);
         v.put("maintenance_message", "  잠시 쉬어요  ");
         Common.Res r = put(token, "ops", v);

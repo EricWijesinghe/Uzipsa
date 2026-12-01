@@ -425,7 +425,7 @@ public class Domains {
     /** Owner step-up. The alias stops getting certificates; a cached one may answer until it expires, which is harmless. */
     @DeleteMapping("/v1/admin/domains/{host}")
     public ResponseEntity<byte[]> retire(HttpServletRequest req, @PathVariable("host") String hostText) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         String host = asciiLower(hostText);
         guard.developer(req, a);
         if (load().aliases().stream().noneMatch(x -> x.host().equals(host))) throw ApiError.notFound();
@@ -444,7 +444,7 @@ public class Domains {
     // rust: domains.rs::tick
     @PutMapping("/v1/admin/domains/checklist/{id}")
     public ResponseEntity<byte[]> tick(HttpServletRequest req, @PathVariable("id") String id) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developer(req);
         Body.Parsed p = Body.struct(req, Tick.class);
         Tick body = Body.bind(p.node(), Tick.class);
         p.end();

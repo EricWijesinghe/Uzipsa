@@ -11,7 +11,8 @@ import 'confirm_action.dart';
 import 'stepup.dart';
 import '../widgets/inline_button.dart';
 
-/// 내 계정: the owner's own security settings, plus claiming or handing over the owner role.
+/// 내 계정: the owner's own security settings, plus handing over the owner (developer) role with the new owner's
+/// email typed out. Nobody claims the role here: setup names the first admin and the server shell recovers it.
 /// Owner-only changes ask for the password again (a step-up lasts a few minutes).
 class OwnerAccountScreen extends StatelessWidget {
   const OwnerAccountScreen({super.key});
@@ -41,17 +42,6 @@ List<Widget> _adminCards(
       body: t.oaNotOwner,
       action: null,
     ),
-    if (me['owner_exists'] != true)
-      _Card(
-        icon: Icons.verified_user_rounded,
-        title: t.oaClaimTitle,
-        body: t.oaClaimBody,
-        action: FilledButton.tonal(
-          style: compactFilled,
-          onPressed: () => _claim(context, reload),
-          child: KeepAllText(t.oaClaim),
-        ),
-      ),
   ];
 }
 
@@ -152,20 +142,6 @@ class _Card extends StatelessWidget {
   );
 }
 
-Future<void> _claim(
-  BuildContext context,
-  Future<void> Function() reload,
-) async {
-  final t = context.t;
-  if (!await confirmAction(context, t.oaClaim) || !context.mounted) return;
-  final r = await runOwnerAction(
-    context,
-    () => context.api.post('/admin/owner/claim'),
-    done: t.oaClaimDone,
-  );
-  if (r != null) await reload();
-}
-
 Future<void> _changePhone(
   BuildContext context,
   Future<void> Function() reload,
@@ -240,13 +216,21 @@ Future<void> _transfer(
   }
   final pick = await askTransferTarget(context, candidates);
   if (pick == null || !context.mounted) return;
-  if (!await confirmAction(context, t.oaTransfer, message: t.oaTransferBody) ||
-      !context.mounted) {
-    return;
-  }
+  // The server takes the handover only with the new owner's email typed out.
+  final typed = await askFields(
+    context,
+    title: t.oaTransfer,
+    body: t.oaTransferBody,
+    confirm: t.oaTransfer,
+    fields: [FieldSpec('${pick['email'] ?? ''}')],
+  );
+  if (typed == null || !context.mounted) return;
   final r = await runOwnerAction(
     context,
-    () => context.api.post('/admin/owner/transfer', {'to': pick['id']}),
+    () => context.api.post('/admin/owner/transfer', {
+      'to': pick['id'],
+      'confirm': typed.first,
+    }),
     done: t.oaTransferDone,
   );
   if (r != null) await reload();

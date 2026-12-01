@@ -115,8 +115,12 @@ class OpsConsoleParityTest {
                 {"PUT", "/v1/admin/service-groups/living", "{\"title\":{\"ko\":\"a\",\"en\":\"b\"},\"sort_order\":99999999999,\"active\":true,\"icon\":\"x\",\"services\":[\"bathroom\"],\"config\":{}}"},
                 {"POST", "/v1/admin/demo/clear", null}};
         for (String[] w : writes) {
-            for (String[] who : List.of(admin, consultant)) cases.add(new Case(w[0], w[1], w[2], who[0], who[1]));
-            cases.add(new Case(w[0], w[1], w[2], owner[0], null));
+            // Uzipsa only: the domain checklist and the app links are the developer's, refused to an admin before the body
+            // is read (and the checklist asks the developer for the step-up first); Rust checks the body first.
+            boolean developerFirst = w[1].startsWith("/v1/admin/domains/checklist/") || (w[0].equals("PUT") && w[1].equals("/v1/admin/app-links"));
+            if (!developerFirst) cases.add(new Case(w[0], w[1], w[2], admin[0], admin[1]));
+            cases.add(new Case(w[0], w[1], w[2], consultant[0], consultant[1]));
+            if (!developerFirst) cases.add(new Case(w[0], w[1], w[2], owner[0], null));
             cases.add(new Case(w[0], w[1], w[2], null, null));
         }
         for (String[] w : writes) {

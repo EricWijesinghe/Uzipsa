@@ -25,7 +25,6 @@ import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -66,7 +65,7 @@ public class OwnerRoutes {
     }
 
     @JsonNaming(SnakeCaseStrategy.class)
-    record TransferInput(@Req String to) {
+    record TransferInput(@Req String to, @Req String confirm) {
         /** serde's Uuid: any form the uuid crate parses; anything else fails the body while it binds (422). */
         TransferInput {
             if (to != null && Auth.parseUuid(to).isEmpty()) throw new IllegalArgumentException("invalid uuid");
@@ -106,43 +105,34 @@ public class OwnerRoutes {
     }
 
     /**
-     * Claims the owner role. Allowed only while no owner exists, and only with the claimant's own password step-up. The
-     * owner is the developer, so under the developer guard nobody claims it (409 developer_guard_on); the guard can only
-     * be switched on by an owner, who hands the role on by owner transfer (a lost password goes through the owner reset).
+     * Claiming the developer role is closed for good (409 developer_guard_on): nobody makes themselves or anyone else
+     * the developer through the API. Setup makes the first admin the developer, the developer hands the role on by
+     * transfer, and a lost account is recovered on the server shell ({@code sudo dahae owner-reset}).
      */
     @PostMapping("/v1/admin/owner/claim")
     public ResponseEntity<byte[]> claim(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
+        // The same refusals as before (a live admin, the claimant's own step-up), then the permanent answer.
         if (Auth.liveStaffRole(db, a.id()) != Auth.Role.STAFF_ADMIN) throw ApiError.forbidden();
-        if (guard.guarded()) throw ApiError.conflict("developer_guard_on");
-        StepUp.requireOwnerStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
-        tx.executeWithoutResult(s -> {
-            // An owner row left inactive still holds the single-owner slot; release it so the claim can go through.
-            db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner AND NOT active").update();
-            int claimed;
-            try {
-                // The partial unique index is the real guard: a racing claim gets 409 from the database.
-                claimed = Sql.on(db, "UPDATE staff SET is_owner = TRUE WHERE id = $1 AND active AND NOT EXISTS (SELECT 1 FROM staff WHERE is_owner)", a.id()).update();
-            } catch (DuplicateKeyException e) {
-                throw ApiError.conflict("owner_exists");
-            }
-            if (claimed == 0) throw ApiError.conflict("owner_exists");
-        });
-        Ops.audit(db, "staff", a.id(), "owner.claimed", a.id().toString(), Map.of());
-        return Http.json(200, Json.obj("ok", true));
+        StepUp.checkOwnerStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        throw ApiError.conflict("developer_guard_on");
     }
 
-    /** Hands the owner role to another active admin, as one transaction. Needs the owner's password step-up. */
+    /**
+     * Hands the developer role to another active admin, as one transaction: the developer's step-up and the new
+     * developer's email typed out as the confirmation ({@code confirm}).
+     */
     @PostMapping("/v1/admin/owner/transfer")
     public ResponseEntity<byte[]> transfer(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
-        UUID to = body(req, TransferInput.class).id();
+        Auth.Caller a = guard.developerRank(req);
+        TransferInput in = body(req, TransferInput.class);
+        UUID to = in.id();
         if (to.equals(a.id())) throw ApiError.badRequest("owner_transfer_self");
         guard.developer(req, a);
         Owner.requireOwnerSms(db, a.id());
-        boolean targetOk = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM staff WHERE id = $1 AND role = 'admin' AND active AND NOT is_owner)", to)
-                .query(Boolean.class).single();
-        if (!targetOk) throw ApiError.badRequest("owner_target_invalid");
+        String email = Sql.on(db, "SELECT email FROM staff WHERE id = $1 AND role = 'admin' AND active AND NOT is_owner", to)
+                .query(String.class).optional().orElseThrow(() -> ApiError.badRequest("owner_target_invalid"));
+        if (!RustStr.toLowercase(RustStr.trim(in.confirm())).equals(RustStr.toLowercase(email))) throw ApiError.badRequest("owner_confirm_mismatch");
         tx.executeWithoutResult(s -> {
             int released = Sql.on(db, "UPDATE staff SET is_owner = FALSE WHERE id = $1 AND is_owner", a.id()).update();
             int moved = Sql.on(db, "UPDATE staff SET is_owner = TRUE WHERE id = $1 AND role = 'admin' AND active", to).update();
@@ -150,7 +140,7 @@ public class OwnerRoutes {
             if (released != 1 || moved != 1) throw ApiError.badRequest("owner_target_invalid");
         });
         Ops.audit(db, "staff", a.id(), "owner.transferred", to.toString(), Map.of());
-        owner.notify(a.id(), "owner.notice", "소유자 권한을 다른 관리자에게 넘겼어요");
+        owner.notify(a.id(), "owner.notice", "개발자 권한을 다른 관리자에게 넘겼어요");
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -189,11 +179,10 @@ public class OwnerRoutes {
      */
     @PostMapping("/v1/admin/me/password")
     public ResponseEntity<byte[]> changePassword(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         PasswordInput in = body(req, PasswordInput.class);
         if (Codec.utf8(in.currentPassword()).length > MAX_PASSWORD_BYTES) throw ApiError.badRequest("wrong_password");
         Passwords.checkPasswordPolicy(in.newPassword()).ifPresent(code -> { throw ApiError.badRequest(code); });
-        if (a.role() != Auth.Role.STAFF_ADMIN || !owner.isOwner(a.id())) throw ApiError.forbidden();
         Ip ip = guard.ip(req);
         List<Lockout.Key> keys = Lockout.keys("owner", ip, a.id().toString());
         lockout.delay(keys);

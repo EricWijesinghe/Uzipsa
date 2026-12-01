@@ -397,7 +397,7 @@ Staff routes under /v1/admin. Each route uses the Admin or Staff extractor (see 
 | POST | `/v1/admin/renewals` | Add a renewal item; reminders go out by SMS 30 and 7 days before (admin only, logged) | bearer: staff |  |
 | PUT | `/v1/admin/renewals/{id}` | Change a renewal item; a new due date starts its reminders again (admin only, logged) | bearer: staff |  |
 | DELETE | `/v1/admin/renewals/{id}` | Remove a renewal item (admin only, logged) | bearer: staff |  |
-| POST | `/v1/admin/owner/claim` | Claim the owner role while no owner exists (claimant's own password step-up) | bearer: staff |  |
+| POST | `/v1/admin/owner/claim` | Always refused (409 `developer_guard_on`, after the caller's own step-up): the developer role is never claimed through the API | bearer: staff |  |
 | POST | `/v1/admin/owner/transfer` | Hand the owner role to another active admin (owner step-up, one transaction) | bearer: staff |  |
 | GET | `/v1/admin/me/account` | Owner-facing account status (owner flag, masked alert phone, active sessions) | bearer: staff |  |
 | PUT | `/v1/admin/me/alert-phone` | Set the SMS number for owner alerts; the replaced number is told when possible | bearer: staff |  |

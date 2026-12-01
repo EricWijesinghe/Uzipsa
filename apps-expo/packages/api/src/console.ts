@@ -91,8 +91,8 @@ export const resendPaymentRequest = (api: Api, bookingId: string) =>
 export const completeBooking = (api: Api, bookingId: string) =>
   call(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/status`, { body: { status: 3 } });
 /**
- * 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). Under the
- * developer guard a consultant's cancel refunds nothing itself: the answer carries `refund_request_id` for an admin.
+ * 취소 · 환불: null refunds everything paid; a number refunds at most that much (never more than was paid). A
+ * consultant's cancel refunds nothing itself: the answer carries `refund_request_id` for an admin.
  */
 export const adminCancelBooking = (api: Api, bookingId: string, refundAmount: number | null) =>
   call<Json>(api, 'POST', `/v1/admin/bookings/${id(bookingId)}/cancel`, {
@@ -161,11 +161,9 @@ export const setAlertPhone = (api: Api, phone: string) =>
   call(api, 'PUT', '/v1/admin/me/alert-phone', { body: { phone } });
 /** Owner gate. */
 export const signOutEverywhere = (api: Api) => call(api, 'POST', '/v1/admin/me/sign-out-all');
-/** Owner gate. */
-export const claimOwner = (api: Api) => call(api, 'POST', '/v1/admin/owner/claim');
-/** Owner gate: hands the owner role to another active admin. */
-export const transferOwner = (api: Api, staffId: string) =>
-  call(api, 'POST', '/v1/admin/owner/transfer', { body: { to: staffId } });
+/** Developer gate: hands the developer role to another active admin; `confirm` is that admin's email, typed out. */
+export const transferOwner = (api: Api, staffId: string, confirm: string) =>
+  call(api, 'POST', '/v1/admin/owner/transfer', { body: { to: staffId, confirm } });
 
 // ---- 설정 ----
 export const adminSetup = (api: Api) => call<Json>(api, 'GET', '/v1/admin/setup');
@@ -189,7 +187,7 @@ export const putPaymentMethods = (api: Api, body: Json) => call(api, 'PUT', '/v1
 export const putReviewAccount = (api: Api, body: Json) => call(api, 'PUT', '/v1/admin/setup/review', { body });
 export const deleteReviewAccount = (api: Api) => call(api, 'DELETE', '/v1/admin/setup/review');
 
-// ---- 개발자 보호 (feature.developer_guard), 환불 요청 ----
+// ---- 기능 스위치 (개발자만), 환불 요청 ----
 export interface AdminFeatures {
   features?: Record<string, boolean>;
   viewer_is_developer?: boolean;
