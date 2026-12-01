@@ -122,11 +122,31 @@ public class Guard {
     /** The same refusals as {@link #developer(HttpServletRequest, Auth.Caller)} without spending the step-up. */
     public void checkDeveloper(HttpServletRequest req, Auth.Caller a) { owner.checkOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
 
-    /** Whether {@code feature.developer_guard} is on: developer settings leave the admins. */
-    public boolean guarded() { return Features.on(db, Features.DEVELOPER_GUARD); }
+    /**
+     * The developer's rank without the step-up: an admin token and the live owner flag (403 otherwise). For a developer
+     * route that checks its input before it spends the step-up with {@link #developer(HttpServletRequest, Auth.Caller)},
+     * so every lower rank is refused before anything is read.
+     */
+    public Auth.Caller developerRank(HttpServletRequest req) {
+        Auth.Caller a = admin(req);
+        if (!owner.isOwner(a.id())) throw ApiError.forbidden();
+        return a;
+    }
 
-    /** An admin while the developer guard is off (the old rule), the developer once it is on. */
-    public Auth.Caller adminOrDeveloper(HttpServletRequest req) { return guarded() ? developer(req) : admin(req); }
+    /** The caller's live rank (developer, admin, staff, team or customer). */
+    public Rank rank(Auth.Caller a) { return Rank.of(db, a); }
+
+    /**
+     * An action on another staff account (switch on or off, reset code, factor reset): the caller must be strictly above
+     * the target. The caller's own account is self-service and passes; a missing target is left to the handler (404).
+     */
+    public void outranksStaff(Auth.Caller a, UUID target) {
+        if (a.id().equals(target)) return;
+        Rank.ofStaff(db, target).ifPresent(t -> Rank.requireOutranks(rank(a), t));
+    }
+
+    /** A staff role the caller grants (create or invite) sits strictly below the caller: only the developer makes an admin. */
+    public void mayGrant(Auth.Caller a, String role) { Rank.requireOutranks(rank(a), Rank.ofStaffRow(false, role)); }
 
     /** Client address for lockout keys (forwarded headers count only behind a trusted proxy). rust: lockout::ip_of. */
     public Ip ip(HttpServletRequest req) { return RateLimitFilter.requestIp(req, cfg.trustedProxy()); }

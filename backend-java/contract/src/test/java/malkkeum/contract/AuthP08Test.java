@@ -49,7 +49,8 @@ class AuthP08Test extends AuthSuite {
     @Test
     void deactivatingStaffEndsTheirAccessToken() {
         String admin = (String) Common.staffToken("staff_admin")[0];
-        Object[] other = Common.staffToken("staff_admin");
+        // A consultant: an admin never switches another admin off (the developer does).
+        Object[] other = Common.staffToken("staff_consultant");
         assertEquals(200, call(app, "GET", "/v1/auth/sessions", (String) other[0], null).status(), "token works before deactivation");
         Common.Res b = call(app, "POST", "/v1/admin/staff/" + other[1] + "/active", admin, Map.of("active", false));
         assertEquals(200, b.status(), b.toString());

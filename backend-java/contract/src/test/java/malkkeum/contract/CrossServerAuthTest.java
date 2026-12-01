@@ -65,8 +65,12 @@ class CrossServerAuthTest extends AuthSuite {
         String access = login.str("access_token");
         Common.Res step = callOwner(issuer, "POST", "/v1/auth/staff/step-up", access, null, Map.of("password", "staff-password-123"));
         assertEquals(200, step.status(), step.toString());
-        // Issuer's step-up on the other server: claim (live admin + step-up), then an owner action.
-        assertEquals(200, callOwner(other, "POST", "/v1/admin/owner/claim", access, step.str("stepup_token"), null).status(), "step-up from the other server");
+        // The developer row is set on the server shell, never claimed through the API (the Java server refuses a claim).
+        Common.exec("UPDATE staff SET is_owner = FALSE WHERE is_owner");
+        Common.makeOwner(id);
+        // Issuer's step-up on the other server opens an owner action there, and the other way round.
+        assertEquals(200, callOwner(other, "PUT", "/v1/admin/me/alert-phone", access, step.str("stepup_token"), Map.of("phone", "010-1234-5677")).status(),
+                "step-up from the other server");
         Common.Res other2 = callOwner(other, "POST", "/v1/auth/staff/step-up", access, null, Map.of("password", "staff-password-123"));
         assertEquals(200, callOwner(issuer, "PUT", "/v1/admin/me/alert-phone", access, other2.str("stepup_token"), Map.of("phone", "010-1234-5678")).status());
         assertEquals(401, callOwner(other, "GET", "/v1/admin/me/account", step.str("stepup_token"), null, null).status(), "never a session on either");

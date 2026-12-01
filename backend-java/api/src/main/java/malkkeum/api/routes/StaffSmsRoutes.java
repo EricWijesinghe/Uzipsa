@@ -119,7 +119,8 @@ public class StaffSmsRoutes {
         p.end();
         Auth.Role actorRole = Auth.liveStaffRole(db, actor.id());
         String role = validateInvite(n, actorRole);
-        // An admin account carries the whole console, so only the owner, with a password step-up, can make one.
+        guard.mayGrant(actor, role);
+        // An admin account carries the whole console, so only the developer, with a password step-up, can make one.
         if (role.equals("admin")) guard.developer(req, actor);
         String phone = AuthRoutes.phone(n.phone());
         Object[] done = tx.execute(s -> {
@@ -148,6 +149,7 @@ public class StaffSmsRoutes {
     public ResponseEntity<byte[]> issueReset(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller me = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
+        guard.outranksStaff(me, id);
         Body.Parsed p = Body.struct(req, ResetInput.class);
         ResetInput r = Body.bind(p.node(), ResetInput.class);
         p.end();
@@ -156,8 +158,8 @@ public class StaffSmsRoutes {
         Optional<Boolean> adminRow = Sql.on(db, "SELECT is_owner OR role = 'admin' FROM staff WHERE id = $1", id).query(Boolean.class).optional();
         boolean isAdmin = adminRow.orElse(false);
         if (isAdmin) guard.developer(req, me);
-        // Under the developer guard an admin's code goes to that admin's own phone only, an invite resend included.
-        if (isAdmin && r.ch() != Channel.SMS && guard.guarded()) throw ApiError.badRequest("sms_required");
+        // An admin's code goes to that admin's own phone only, an invite resend included.
+        if (isAdmin && r.ch() != Channel.SMS) throw ApiError.badRequest("sms_required");
         boolean[] pendingOut = new boolean[1];
         String shown = tx.execute(s -> {
             Target t = Sql.on(db, "SELECT phone, password_hash = '' FROM staff WHERE id = $1 AND (active OR password_hash = '') FOR UPDATE", id)

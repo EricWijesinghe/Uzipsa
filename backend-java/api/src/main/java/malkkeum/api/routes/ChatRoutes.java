@@ -287,6 +287,11 @@ public class ChatRoutes {
         return Http.json(200, Json.obj("id", id.toString()));
     }
 
+    /** The console's path ({@code /v1/admin/threads/...}) is staff and up; the apps use {@code /v1/chat/threads/...}. */
+    private Auth.Caller threadCaller(HttpServletRequest req) {
+        return req.getRequestURI().startsWith("/v1/admin/") ? guard.staff(req) : guard.auth(req);
+    }
+
     /** Members may only touch their own threads; staff may touch any. */
     public static void authorizeThread(JdbcClient db, Auth.Caller a, UUID thread) {
         if (a.role().isStaff()) {
@@ -306,7 +311,7 @@ public class ChatRoutes {
 
     @GetMapping({"/v1/chat/threads/{id}/messages", "/v1/admin/threads/{id}/messages"})
     public ResponseEntity<byte[]> messages(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.auth(req);
+        Auth.Caller a = threadCaller(req);
         UUID id = AuthRoutes.pathUuid(idText);
         Query q = Query.parse(req.getQueryString());
         Optional<Instant> before = q.opt("before").map(s -> RustTime.parseUtc(s).orElseThrow(Query::bad));
@@ -335,7 +340,7 @@ public class ChatRoutes {
 
     @PostMapping({"/v1/chat/threads/{id}/messages", "/v1/admin/threads/{id}/messages"})
     public ResponseEntity<byte[]> send(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.auth(req);
+        Auth.Caller a = threadCaller(req);
         UUID id = AuthRoutes.pathUuid(idText);
         Body.Parsed p = Body.struct(req, Outgoing.class);
         Outgoing o = Body.bind(p.node(), Outgoing.class);
@@ -359,7 +364,7 @@ public class ChatRoutes {
 
     @PostMapping({"/v1/chat/threads/{id}/read", "/v1/admin/threads/{id}/read"})
     public ResponseEntity<byte[]> markRead(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.auth(req);
+        Auth.Caller a = threadCaller(req);
         UUID id = AuthRoutes.pathUuid(idText);
         authorizeThread(db, a, id);
         String col = a.role().isStaff() ? "unread_staff" : "unread_member";

@@ -166,15 +166,14 @@ class OwnerAccountTest extends AuthSuite {
     }
 
     @Test
-    void claimIsAllowedOnlyWhileNoOwnerExists() {
+    void nobodyClaimsTheDeveloperRoleThroughTheApi() {
         Staff first = enrolled("claim1@test.local", false);
         Staff second = enrolled("claim2@test.local", false);
         Common.Res b = callOwner(app, "POST", "/v1/admin/owner/claim", first.token(), fresh(first), null);
-        assertEquals(200, b.status(), b.toString());
-        assertTrue(isOwner(first.id()));
+        assertEquals("409 developer_guard_on", b.status() + " " + b.code(), "even with no owner row: " + b);
+        assertFalse(isOwner(first.id()));
         b = callOwner(app, "POST", "/v1/admin/owner/claim", second.token(), fresh(second), null);
-        assertEquals(409, b.status(), b.toString());
-        assertEquals("owner_exists", b.code());
+        assertEquals("409 developer_guard_on", b.status() + " " + b.code(), b.toString());
         assertFalse(isOwner(second.id()));
     }
 
@@ -196,15 +195,20 @@ class OwnerAccountTest extends AuthSuite {
         Staff target = enrolled("to@test.local", false);
         UUID consultant = insertStaff("consultant-target@test.local", "consultant", false);
         String code = fresh(owner);
-        assertEquals(400, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", owner.id().toString())).status(), "cannot transfer to self");
-        Common.Res b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), null, Map.of("to", target.id().toString()));
+        assertEquals(400, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", owner.id().toString(), "confirm", "from@test.local")).status(),
+                "cannot transfer to self");
+        Common.Res b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), null, Map.of("to", target.id().toString(), "confirm", "to@test.local"));
         assertEquals("403 stepup_required", b.status() + " " + b.code(), b.toString());
-        b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", consultant.toString()));
+        b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", consultant.toString(), "confirm", "consultant-target@test.local"));
         assertEquals("400 owner_target_invalid", b.status() + " " + b.code(), b.toString());
+        assertEquals(422, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString())).status(),
+                "the typed confirmation is required");
+        b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString(), "confirm", "someone@test.local"));
+        assertEquals("400 owner_confirm_mismatch", b.status() + " " + b.code(), b.toString());
         assertTrue(isOwner(owner.id()), "nothing changed");
         // An old console still sends the new owner's code: it is ignored. The refused target spent the last step-up.
         code = fresh(owner);
-        b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", target.id().toString(), "code", "000000"));
+        b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), code, Map.of("to", target.id().toString(), "confirm", "TO@test.local", "code", "000000"));
         assertEquals(200, b.status(), b.toString());
         assertFalse(isOwner(owner.id()));
         assertTrue(isOwner(target.id()));
@@ -367,7 +371,7 @@ class OwnerAccountTest extends AuthSuite {
         Staff owner = enrolled("keep-owner@test.local", true);
         Staff other = enrolled("other-admin@test.local", false);
         Common.Res b = call(app, "POST", "/v1/admin/staff/" + owner.id() + "/active", other.token(), Map.of("active", false));
-        assertEquals("400 owner_cannot_deactivate", b.status() + " " + b.code(), b.toString());
+        assertEquals("403 forbidden", b.status() + " " + b.code(), "an admin never acts on the developer: " + b);
         assertEquals(Boolean.TRUE, one("SELECT active FROM staff WHERE id = $1", owner.id()), "the owner stays active");
         assertTrue(isOwner(owner.id()));
     }
@@ -406,14 +410,14 @@ class OwnerAccountTest extends AuthSuite {
     }
 
     @Test
-    void claimReleasesAnInactiveOwnerSlot() {
+    void anInactiveDeveloperRowIsNotClaimedEither() {
         Staff old = enrolled("old-owner@test.local", true);
         Staff heir = enrolled("heir@test.local", false);
         Common.exec("UPDATE staff SET active = FALSE WHERE id = $1", old.id());
         Common.Res b = callOwner(app, "POST", "/v1/admin/owner/claim", heir.token(), fresh(heir), null);
-        assertEquals(200, b.status(), b.toString());
-        assertTrue(isOwner(heir.id()));
-        assertFalse(isOwner(old.id()), "the inactive row no longer holds the flag");
+        assertEquals("409 developer_guard_on", b.status() + " " + b.code(), b.toString());
+        assertFalse(isOwner(heir.id()));
+        assertEquals(Boolean.TRUE, one("SELECT is_owner FROM staff WHERE id = $1", old.id()), "the server shell (owner-reset) recovers it");
     }
 
     @Test
@@ -454,7 +458,8 @@ class OwnerAccountTest extends AuthSuite {
         assertEquals(Boolean.FALSE, one("SELECT active FROM staff WHERE id = $1", removed), "still off");
         assertEquals(200, callOwner(app, "POST", uri, owner.token(), fresh(owner), on).status());
         assertEquals(200, call(app, "POST", "/v1/admin/staff/" + consultant + "/active", plain.token(), on).status(), "a consultant needs no step-up");
-        assertEquals(200, call(app, "POST", uri, plain.token(), Map.of("active", false)).status(), "removing an admin needs no step-up");
+        assertEquals(403, call(app, "POST", uri, plain.token(), Map.of("active", false)).status(), "an admin never switches another admin off");
+        assertEquals(200, callOwner(app, "POST", uri, owner.token(), fresh(owner), Map.of("active", false)).status(), "the developer does");
     }
 
     @Test
@@ -462,9 +467,10 @@ class OwnerAccountTest extends AuthSuite {
         Staff owner = enrolled("notify-owner@test.local", true);
         Staff target = enrolled("notify-target@test.local", false);
         Common.exec("UPDATE staff SET phone = '01011112222', alert_phone = '01011112222' WHERE id = $1", owner.id());
-        assertEquals(200, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString())).status());
+        assertEquals(200, callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner),
+                Map.of("to", target.id().toString(), "confirm", "notify-target@test.local")).status());
         List<List<Object>> texts = Common.rows("SELECT phone, kind, channel, body FROM notification_outbox WHERE kind = 'owner.notice' ORDER BY id");
-        assertEquals(List.of(List.of("01011112222", "owner.notice", "sms", "소유자 권한을 다른 관리자에게 넘겼어요. 본인이 하지 않았다면 바로 확인하세요.")), texts,
+        assertEquals(List.of(List.of("01011112222", "owner.notice", "sms", "개발자 권한을 다른 관리자에게 넘겼어요. 본인이 하지 않았다면 바로 확인하세요.")), texts,
                 "the same number on file twice is texted once");
     }
 
@@ -507,7 +513,8 @@ class OwnerAccountTest extends AuthSuite {
         Staff target = enrolled("gate-all-target@test.local", false);
         UUID removed = insertStaff("gate-all-removed@test.local", "admin", false);
         Common.exec("UPDATE staff SET active = FALSE WHERE id = $1", removed);
-        Common.Res b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner), Map.of("to", target.id().toString()));
+        Common.Res b = callOwner(app, "POST", "/v1/admin/owner/transfer", owner.token(), fresh(owner),
+                Map.of("to", target.id().toString(), "confirm", "gate-all-target@test.local"));
         assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "transfer: " + b);
         b = callOwner(app, "POST", "/v1/admin/staff/" + removed + "/active", owner.token(), fresh(owner), Map.of("active", true));
         assertEquals("409 owner_phone_required", b.status() + " " + b.code(), "reactivate: " + b);
@@ -521,14 +528,13 @@ class OwnerAccountTest extends AuthSuite {
     }
 
     @Test
-    void ownerResetIsRefusedUntilTheOwnerHasAPhone() {
+    void ownerResetWorksWithoutAPhoneAndDoesNotNameTheOwner() {
         Staff owner = enrolled("reset-no-phone@test.local", true);
+        Common.exec("UPDATE staff SET phone = NULL, alert_phone = NULL WHERE id = $1", owner.id());
+        Common.Res wrong = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("reset-no-phone@test.local", "AAAA-BBBB-CCCC", NEW_PASSWORD));
+        assertEquals("400 reset_code_invalid", wrong.status() + " " + wrong.code(), "the same answer as an unknown email: " + wrong);
         String code = issueResetCode(owner.id());
-        Map<String, Object> body = reset("reset-no-phone@test.local", code, NEW_PASSWORD);
-        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
-        assertEquals("409 owner_phone_required", b.status() + " " + b.code(), b.toString());
-        withPhone(owner.id());
-        b = call(app, "POST", "/v1/auth/staff/owner-reset", null, body);
-        assertEquals(200, b.status(), "the code was not spent by the refusal: " + b);
+        Common.Res b = call(app, "POST", "/v1/auth/staff/owner-reset", null, reset("reset-no-phone@test.local", code, NEW_PASSWORD));
+        assertEquals(200, b.status(), "the server-shell code alone recovers a developer with no phone: " + b);
     }
 }

@@ -149,7 +149,6 @@ owner_reset() { # owner_reset 코드 : the console's forgotten-password form, wi
   post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q '"ok":true'
 }
 owner_reset_refused() { ! owner_reset "$1"; }
-owner_reset_needs_phone() { post /v1/auth/staff/owner-reset "{\"email\":\"$OWNER_EMAIL\",\"code\":\"$1\",\"new_password\":\"$OWNER_PASSWORD\"}" | grep -q owner_phone_required; }
 set_owner_phone() { # the owner's own password step-up (x-step-up, single use), then the alert phone
   local token stepup
   token=$(owner_token); stepup=$(curl_d -H 'Content-Type: application/json' -H "Authorization: Bearer $token" -X POST "https://$DOMAIN/v1/auth/staff/step-up" -d "{\"password\":\"$OWNER_PASSWORD\"}" | json stepup_token) || return 1
@@ -278,10 +277,9 @@ expect "the password alone signs the owner in" test -n "$TOKEN"
 expect "wizard lists payments, SMS, backup, business" wizard_has_sections
 RESET=$(owner_reset_code)
 expect "dahae owner-reset prints a one-time code" test -n "$RESET"
-expect "without an owner phone the reset is refused and the code is kept" owner_reset_needs_phone "$RESET"
-expect "the owner adds an alert phone" set_owner_phone
-expect "the code resets the owner password" owner_reset "$RESET"
+expect "the code resets the owner password, with no phone on file" owner_reset "$RESET"
 expect "the code works once" owner_reset_refused "$RESET"
+expect "the owner adds an alert phone" set_owner_phone
 TOKEN=$(owner_token)
 expect "sign-in works after the reset" test -n "$TOKEN"
 

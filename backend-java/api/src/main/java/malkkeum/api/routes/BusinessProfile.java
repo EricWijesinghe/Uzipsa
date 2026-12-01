@@ -27,6 +27,19 @@ final class BusinessProfile {
     static final List<String> STORE_LINKS = List.of("app_store_url", "play_store_url", "partner_app_store_url", "partner_play_store_url",
             "kakao_channel_url", "naver_talk_url");
     static final List<String> VERIFY_KEYS = List.of("google_site_verification", "naver_site_verification");
+    /**
+     * Fields only the developer changes: the forced-update floor locks every installed app, the store links are where
+     * that update button sends people, and the verification tokens hand the domain to a search-console account.
+     */
+    static final List<List<String>> DEVELOPER_FIELDS = List.of(List.of("app_versions", "customer", "min_app_version"),
+            List.of("app_versions", "partner", "min_app_version"), List.of("app_store_url"), List.of("play_store_url"),
+            List.of("partner_app_store_url"), List.of("partner_play_store_url"), List.of("google_site_verification"),
+            List.of("naver_site_verification"));
+
+    /** True when the saved profile would change a {@link #DEVELOPER_FIELDS} value (set, changed or cleared). */
+    static boolean changesDeveloperField(Object stored, Object value) {
+        return DEVELOPER_FIELDS.stream().anyMatch(f -> !java.util.Objects.equals(Json.at(stored, f.toArray(String[]::new)), Json.at(value, f.toArray(String[]::new))));
+    }
     /** 전자상거래법 시행규칙 제7조: the mall operator also names its hosting provider. */
     static final List<String> COMPANY_TEXT = List.of("legal_name", "ceo", "registration_no", "mail_order_no", "address", "privacy_officer",
             "privacy_email", "hosting_provider");

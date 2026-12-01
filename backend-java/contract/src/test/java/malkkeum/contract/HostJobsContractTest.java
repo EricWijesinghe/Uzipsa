@@ -177,9 +177,13 @@ class HostJobsContractTest extends OpsConsoleSuite {
     }
 
     @Test
-    void domainCheckNeedsOnlyAnAdminAndCarriesTheDomain() {
-        String admin = staff("staff_admin");
-        Common.Res job = send("POST", JOBS, admin, null, KEY, Map.of("kind", "domain-check", "arg", "new.co.kr"));
+    void domainCheckIsTheDevelopersAndCarriesTheDomain() {
+        String other = staff("staff_admin");
+        assertEquals(403, send("POST", JOBS, other, stepupOf(other), KEY, Map.of("kind", "domain-check", "arg", "new.co.kr")).status(),
+                "an admin reads the server status, never queues a server job");
+        assertTrue(jobFiles().isEmpty());
+        String admin = owner();
+        Common.Res job = send("POST", JOBS, admin, stepupOf(admin), KEY, Map.of("kind", "domain-check", "arg", "new.co.kr"));
         assertEquals(202, job.status(), job.toString());
         String text = read(jobFiles().get(0));
         assertTrue(text.contains("\nkind=domain-check\narg=new.co.kr\ntoken="), text);
@@ -238,18 +242,21 @@ class HostJobsContractTest extends OpsConsoleSuite {
         String uri = JOBS + "/" + id + "/output";
         String kept = JOBS + "/" + id + "/kept";
         assertEquals(404, send("GET", uri, admin, null, null, null).status(), "not sealed yet");
-        assertEquals(409, send("POST", kept, admin, null, null, null).status(), "nothing downloaded yet, nothing to keep");
+        assertEquals(409, send("POST", kept, admin, stepupOf(admin), null, null).status(), "nothing downloaded yet, nothing to keep");
         write(dir.resolve("out").resolve(job.get("progress_token").asString()), "U2FsdGVkX18=");
         assertEquals(403, send("GET", uri, other, null, null, null).status(), "another admin");
-        Common.Res out = send("GET", uri, admin, null, null, null);
+        Common.Res noStep = send("GET", uri, admin, null, null, null);
+        assertEquals("403 stepup_required", noStep.status() + " " + noStep.code(), "the developer steps up for the key copy");
+        Common.Res out = send("GET", uri, admin, stepupOf(admin), null, null);
         assertEquals(200, out.status());
         assertEquals("U2FsdGVkX18=", out.str("text"));
-        assertEquals(409, send("GET", uri, admin, null, null, null).status(), "one download only");
+        assertEquals(409, send("GET", uri, admin, stepupOf(admin), null, null).status(), "one download only");
 
         assertTrue(confirms().isEmpty(), "a download alone records nothing: the browser may not have saved it");
-        assertEquals(403, send("POST", kept, other, null, null, null).status(), "another admin cannot say it is kept");
-        assertEquals(202, send("POST", kept, admin, null, null, null).status());
-        assertEquals(409, send("POST", kept, admin, null, null, null).status(), "recorded once");
+        assertEquals(403, send("POST", kept, other, stepupOf(other), null, null).status(), "another admin cannot say it is kept");
+        assertEquals(403, send("POST", kept, admin, null, null, null).status(), "the developer steps up to say it is kept");
+        assertEquals(202, send("POST", kept, admin, stepupOf(admin), null, null).status());
+        assertEquals(409, send("POST", kept, admin, stepupOf(admin), null, null).status(), "recorded once");
         List<String> c = confirms();
         assertEquals(1, c.size(), "the owner's word queues the confirmation once");
         assertFalse(c.get(0).contains("arg="), c.get(0));

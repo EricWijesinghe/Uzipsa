@@ -234,8 +234,13 @@ const consoleRows: Row[] = [
   ],
   ['setAlertPhone', (a) => v1.setAlertPhone(a, '010'), 'PUT', '/v1/admin/me/alert-phone', { phone: '010' }],
   ['signOutEverywhere', (a) => v1.signOutEverywhere(a), 'POST', '/v1/admin/me/sign-out-all'],
-  ['claimOwner', (a) => v1.claimOwner(a), 'POST', '/v1/admin/owner/claim'],
-  ['transferOwner', (a) => v1.transferOwner(a, 's2'), 'POST', '/v1/admin/owner/transfer', { to: 's2' }],
+  [
+    'transferOwner',
+    (a) => v1.transferOwner(a, 's2', 'b@x.kr'),
+    'POST',
+    '/v1/admin/owner/transfer',
+    { to: 's2', confirm: 'b@x.kr' },
+  ],
   ['adminSetup', (a) => v1.adminSetup(a), 'GET', '/v1/admin/setup'],
   [
     'saveBusiness',

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -219,6 +220,30 @@ class SetupConsoleTest extends ConsoleSuite {
         JsonNode done = call(app, "GET", "/v1/admin/setup", t, null).body().get("store_build");
         assertEquals("[]", done.get("changed").toString());
         assertTrue(done.get("acked_at").isString());
+    }
+
+    @Test
+    void anAdminCannotMoveTheUpdateFloorStoreLinksOrSiteVerification() {
+        String dev = tok(owner());
+        Map<String, Object> floor = Map.of("name", "다해", "app_store_url", "https://apps.example/1",
+                "app_versions", Map.of("customer", Map.of("min_app_version", "1.0.0")));
+        assertEquals("403 stepup_required", code(owner("PUT", "/v1/admin/setup/business", dev, null, floor)), "the developer steps up");
+        assertEquals(200, owner("PUT", "/v1/admin/setup/business", dev, stepupFor(dev), floor).status());
+        String admin = tok(admin());
+        Map<String, Object> renamed = Map.of("name", "새이름", "app_store_url", "https://apps.example/1",
+                "app_versions", Map.of("customer", Map.of("min_app_version", "1.0.0", "latest_app_version", "1.1.0")));
+        assertEquals(200, call(app, "PUT", "/v1/admin/setup/business", admin, renamed).status(), "the rest of the profile stays with admins");
+        for (Map<String, Object> bad : List.of(
+                Map.of("name", "새이름", "app_store_url", "https://apps.example/1", "app_versions", Map.of("customer", Map.of("min_app_version", "99.0.0"))),
+                Map.of("name", "새이름", "app_store_url", "https://evil.example/", "app_versions", Map.of("customer", Map.of("min_app_version", "1.0.0"))),
+                Map.of("name", "새이름", "app_store_url", "https://apps.example/1", "google_site_verification", "outsider",
+                        "app_versions", Map.of("customer", Map.of("min_app_version", "1.0.0"))))) {
+            assertEquals(403, owner("PUT", "/v1/admin/setup/business", admin, stepupFor(admin), bad).status(), bad.toString());
+        }
+        JsonNode saved = call(app, "GET", "/v1/admin/setup", dev, null).body().get("business");
+        assertEquals("1.0.0", saved.path("app_versions").path("customer").path("min_app_version").asString(null));
+        assertEquals("https://apps.example/1", saved.path("app_store_url").asString(null));
+        assertTrue(saved.path("google_site_verification").isMissingNode(), saved.toString());
     }
 
     @Test

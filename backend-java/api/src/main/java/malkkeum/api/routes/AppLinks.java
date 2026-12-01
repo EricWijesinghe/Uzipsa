@@ -216,7 +216,7 @@ public class AppLinks {
     /** Owner step-up: the package ids decide which app receives the Naver login callback. Validated before the gate. */
     @PutMapping("/v1/admin/app-links")
     public ResponseEntity<byte[]> putLinks(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         Links links = input(req);
         guard.developer(req, a);
         Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()",

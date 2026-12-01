@@ -56,7 +56,7 @@ public final class Capabilities {
         DEMO_AND_IMPORT("Demo load/clear", "As", "-", "-", "-", "-", "-"),
         AUDIT_LOG("Audit log", "A", "A", "-", "-", "-", "-"),
         STAFF_ACCOUNTS("Staff accounts", "A", "As", "-", "-", "-", "-"),
-        ADMIN_ACCOUNTS("Admin accounts", "As", "Ps2", "-", "-", "-", "-"),
+        ADMIN_ACCOUNTS("Admin accounts", "As", "-", "-", "-", "-", "-"),
         TEAM_LEADERS("Team leaders", "A", "As", "R", "-", "-", "-"),
         PAYEE_ACCOUNT_CHANGE("Payee bank account change", "A", "Ps", "-", "O", "O", "-"),
         WORKERS("Workers (pool)", "A", "A", "R", "P", "-", "-"),
@@ -119,8 +119,9 @@ public final class Capabilities {
     }
 
     /**
-     * {"actor": "team_leader", "capabilities": {"crew": {"level": "own", ...}}}; denied capabilities are left out. A caller
-     * outside the table is "partner" or "member" (marketplace), or "none" (a lapsed leader or worker, or the pool row).
+     * {"actor": "team_leader", "rank": 2, "capabilities": {"crew": {"level": "own", ...}}}; denied capabilities are left out.
+     * A caller outside the table is "partner" or "member" (marketplace), or "none" (a lapsed leader or worker, or the pool
+     * row). {@code rank} is the {@link Rank} level, 1 (customer) to 5 (developer).
      */
     public static Map<String, Object> view(JdbcClient db, Auth.Caller a) {
         Optional<Actor> actor = actor(db, a);
@@ -131,6 +132,7 @@ public final class Capabilities {
         String name = actor.map(x -> x.name().toLowerCase(Locale.ROOT)).orElseGet(() -> plainName(db, a));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("actor", name);
+        out.put("rank", actor.map(Rank::of).orElseGet(() -> Rank.of(db, a)).level());
         out.put("capabilities", caps);
         return out;
     }
