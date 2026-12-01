@@ -81,15 +81,29 @@ public class TeamFieldRoutes {
         return new Job(a, TeamField.ownJob(db, a.id(), AuthRoutes.pathUuid(idText)));
     }
 
+    /** The leader's copy of the field state: the signer's name masked once the customer's details close (done + 2 h). */
+    private ResponseEntity<byte[]> leaderView(BookingRow b) {
+        Map<String, Object> view = TeamField.view(db, b.id());
+        BookingRow now = BookingRow.load(db, b.id());
+        boolean open = TeamRoutes.customerOpen(now.visitDate(), now.status(), now.completedAt(), Instant.now());
+        if (!open && view.get("inspection") instanceof Map<?, ?> sign && sign.get("signer_name") instanceof String name) {
+            Map<String, Object> masked = new java.util.TreeMap<>();
+            sign.forEach((k, v) -> masked.put((String) k, v));
+            masked.put("signer_name", Auth.maskName(name));
+            view.put("inspection", masked);
+        }
+        return Http.json(200, view);
+    }
+
     /** The job's field state, with the office consoles told something moved. */
-    private ResponseEntity<byte[]> changed(UUID booking) {
-        notify.send(Recipient.STAFF, "job.updated", Json.obj("booking_id", booking.toString()));
-        return Http.json(200, TeamField.view(db, booking));
+    private ResponseEntity<byte[]> changed(BookingRow b) {
+        notify.send(Recipient.STAFF, "job.updated", Json.obj("booking_id", b.id().toString()));
+        return leaderView(b);
     }
 
     @GetMapping("/v1/team/jobs/{id}/field")
     public ResponseEntity<byte[]> field(HttpServletRequest req, @PathVariable("id") String idText) {
-        return Http.json(200, TeamField.view(db, job(req, idText).b().id()));
+        return leaderView(job(req, idText).b());
     }
 
     /**
@@ -102,7 +116,7 @@ public class TeamFieldRoutes {
         PhotosIn in = BookingRoutes.strictBody(req, PhotosIn.class);
         if (!TeamField.SIDES.contains(in.side())) throw ApiError.badRequest("invalid_side");
         if (in.photos().isEmpty() || in.photos().size() > TeamField.MAX_PHOTOS_PER_SIDE) throw ApiError.badRequest("invalid_photos");
-        List<String> files = Util.ownUploads(cfg.publicBaseUrl(), in.photos());
+        List<String> files = TeamField.ownFiles(cfg, in.photos());
         if (files == null || !Uploads.owned(db, j.leader().id(), files)) throw ApiError.badRequest("invalid_photos");
         TeamField.fieldOpen(db, j.b());
         UUID id = j.b().id();
@@ -115,7 +129,7 @@ public class TeamFieldRoutes {
             long n = Sql.on(db, "SELECT count(*) FROM job_photos WHERE booking_id = $1 AND side = $2", id, in.side()).query(Long.class).single();
             if (n > TeamField.MAX_PHOTOS_PER_SIDE) throw ApiError.conflict("too_many_photos");
         });
-        return changed(id);
+        return changed(j.b());
     }
 
     /** Takes one photo off the job while it is not done yet. */
@@ -125,7 +139,7 @@ public class TeamFieldRoutes {
         if (!Uploads.safeName(name)) throw ApiError.notFound();
         if (j.b().status() != BookingStatus.TEAM_ASSIGNED.asI16()) throw ApiError.conflict("job_not_active");
         if (Sql.on(db, "DELETE FROM job_photos WHERE booking_id = $1 AND file = $2", j.b().id(), "/files/" + name).update() == 0) throw ApiError.notFound();
-        return changed(j.b().id());
+        return changed(j.b());
     }
 
     /** The customer's 검수 사인 (an image the leader's app uploaded) with the notice they agreed to; a new one replaces it. */
@@ -134,7 +148,7 @@ public class TeamFieldRoutes {
         Job j = job(req, idText);
         InspectionIn in = BookingRoutes.strictBody(req, InspectionIn.class);
         String signer = TeamField.note(in.signerName(), TeamField.MAX_SIGNER_CHARS, "invalid_signer");
-        List<String> file = Util.ownUploads(cfg.publicBaseUrl(), List.of(in.photo()));
+        List<String> file = TeamField.ownFiles(cfg, List.of(in.photo()));
         if (file == null || !Uploads.owned(db, j.leader().id(), file)) throw ApiError.badRequest("invalid_signature");
         TeamField.fieldOpen(db, j.b());
         UUID id = j.b().id();
@@ -146,7 +160,7 @@ public class TeamFieldRoutes {
                     id, file.get(0), TeamField.INSPECTION_NOTICE, signer, j.leader().id()).update();
             BookingEvents.append(db, id, "progress", null, "inspection_signed", "pro", j.leader().id(), null, Json.obj());
         });
-        return changed(id);
+        return changed(j.b());
     }
 
     /** 추가금 for work found on site, with its reason; it goes into the 잔금 text, so it is fixed once that text went out. */
@@ -166,7 +180,7 @@ public class TeamFieldRoutes {
             BookingEvents.append(db, id, "money", String.valueOf(before), String.valueOf(in.amount()), "pro", j.leader().id(), null,
                     Json.obj("extra", in.amount(), "note", note));
         });
-        return changed(id);
+        return changed(j.b());
     }
 
     /** The 방문 안내 text as it would go now, the customer's phone while the leader may see it (for a text from their own phone). */
@@ -197,7 +211,7 @@ public class TeamFieldRoutes {
         }
         BookingEvents.append(db, b.id(), "message", null, "visit_guide", "pro", j.leader().id(), null, Json.obj("via", via, "log_id", logId));
         Ops.audit(db, "pro", j.leader().id(), "sms.send", b.id().toString(), Json.obj("kind", "visit_guide", "via", via, "log_id", logId));
-        return changed(b.id());
+        return changed(b);
     }
 
     /** The 잔금 text as it would go now (the account masked) and until when the 15-minute throttle holds it. */
@@ -235,6 +249,6 @@ public class TeamFieldRoutes {
             BookingEvents.append(db, id, "message", null, "balance_request", "pro", j.leader().id(), null, Json.obj("collect", collect, "log_id", logId));
         });
         Ops.audit(db, "pro", j.leader().id(), "sms.send", id.toString(), Json.obj("kind", "balance_request", "collect", collect, "log_id", logId));
-        return changed(id);
+        return changed(j.b());
     }
 }

@@ -158,6 +158,11 @@ class TeamFieldAppTest {
         assertEquals(200, first.status(), first.toString());
         assertEquals(TeamField.INSPECTION_NOTICE, first.at("inspection", "notice"));
         assertEquals("김고객", first.at("inspection", "signer_name"));
+        Sql.on(app.db, "UPDATE bookings SET status = 3, completed_at = now() - interval '3 hours' WHERE id = $1", b).update();
+        assertEquals(Auth.maskName("김고객"), call("GET", "/v1/team/jobs/" + b + "/field", token(me), null).at("inspection", "signer_name"),
+                "the leader's copy masks the name two hours after done");
+        assertEquals("김고객", call("GET", "/v1/admin/bookings/" + b + "/field", consultant.token(), null).at("inspection", "signer_name"));
+        Sql.on(app.db, "UPDATE bookings SET status = 2, completed_at = NULL WHERE id = $1", b).update();
         String again = upload(me);
         call("PUT", path, token(me), Json.obj("photo", again));
         assertEquals(again, Sql.on(app.db, "SELECT file FROM inspection_signs WHERE booking_id = $1", b).query(String.class).single());
