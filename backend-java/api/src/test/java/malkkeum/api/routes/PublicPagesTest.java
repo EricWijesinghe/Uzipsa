@@ -13,6 +13,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.domain.Serde;
 import malkkeum.domain.cancelpolicy.CancelPolicy;
+import malkkeum.domain.catalog.Catalog;
 import org.junit.jupiter.api.Test;
 
 /** Ports of the unit tests in setup/brand.rs, seller.rs, seller/live.rs, seo.rs, app_links.rs and domains.rs. */
@@ -118,8 +119,17 @@ class PublicPagesTest {
         assertEquals("45,000원", Seo.krw(45_000));
         assertEquals("1,234,567원", Seo.krw(1_234_567));
         assertEquals("900원", Seo.krw(900));
-        assertEquals("현장 확인 후 견적", Seo.priceText(null));
-        assertEquals("30,000원~50,000원", Seo.priceText(new long[] {30_000, 50_000}));
+        Map<String, Catalog.Pricing> prices = Catalog.defaultCatalog().stream().collect(java.util.stream.Collectors.toMap(Catalog.Service::code, Catalog.Service::pricing));
+        assertEquals("45,000원", Seo.priceText(prices.get("studio")));
+        assertEquals("1곳 39,000원 · 2곳 52,000원 · 3곳 69,000원 · 4곳 84,000원", Seo.priceText(prices.get("bathroom")));
+        assertEquals("벽걸이 79,000원 · 스탠드 119,000원 · 2in1 179,000원 · 천장형 139,000원", Seo.priceText(prices.get("aircon")));
+        assertNull(Seo.priceText(prices.get("move_in")), "quote services get no page");
+        assertNull(Seo.priceText(new Catalog.Pricing.Unit(List.of())));
+        assertEquals("9,000원", Seo.priceText(new Catalog.Pricing.Unit(List.of(new Catalog.UnitOption("new_key", 10, new malkkeum.domain.Won(9_000))))));
+        for (Catalog.Service svc : Catalog.defaultCatalog()) {
+            String t = Seo.priceText(svc.pricing());
+            assertTrue(t == null || !(t.contains("부터") || t.contains("견적") || t.matches(".*원\s*~.*")), t);
+        }
         assertEquals("4.2", Seo.fmt1(4.25), "Rust {:.1} rounds an exact tie to even");
         assertEquals("4.3", Seo.fmt1(4.35), "4.35 is just below the tie in binary");
         assertEquals("4.5", Seo.fmt1(4.45), "4.45 is just above the tie in binary");

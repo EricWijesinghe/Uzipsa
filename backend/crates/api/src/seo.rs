@@ -127,7 +127,7 @@ pub fn krw(n: i64) -> String {
     format!("{out}원")
 }
 
-/// Lowest and highest list price. Quote services have none: the page says so instead of inventing one.
+/// Lowest and highest list price for the JSON-LD offer (schema data, not shown text). Quote services have none.
 pub fn price_range(p: &Pricing) -> Option<(i64, i64)> {
     match p {
         Pricing::Fixed { price, .. } => Some((price.0, price.0)),
@@ -140,11 +140,45 @@ pub fn price_range(p: &Pricing) -> Option<(i64, i64)> {
     }
 }
 
-fn price_text(price: Option<(i64, i64)>) -> String {
-    match price {
-        None => "현장 확인 후 견적".into(),
-        Some((lo, hi)) if lo == hi => krw(lo),
-        Some((lo, hi)) => format!("{}~{}", krw(lo), krw(hi)),
+/// Korean option names for unit and counts services: `UNIT_NAMES.ko` in website/assets/site.js.
+const UNIT_NAMES: &[(&str, &str)] = &[
+    ("mattress", "1개"),
+    ("wall", "벽걸이"),
+    ("stand", "스탠드"),
+    ("two_in_one", "2in1"),
+    ("ceiling", "천장형"),
+    ("seat_1_2", "1~2인용"),
+    ("seat_3", "3인용"),
+    ("seat_4_plus", "4인용 이상"),
+    ("l_shape", "L자"),
+    ("window_small", "작은 창"),
+    ("window_large", "큰 창"),
+    ("pest", "해충 방역"),
+    ("mite_bedbug", "진드기·빈대"),
+    ("sanitize", "살균·소독"),
+    ("sick_house", "새집증후군"),
+];
+
+fn unit_name(key: &str) -> String {
+    match key.strip_prefix("count_") {
+        Some(n) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => format!("{n}곳"),
+        _ => UNIT_NAMES.iter().find(|u| u.0 == key).map_or(String::new(), |u| u.1.to_string()),
+    }
+}
+
+/// Fixed list prices as the website shows them ("1곳 39,000원 · 2곳 52,000원"), never a range or "from" wording.
+/// None for quote services, which get no page.
+pub fn price_text(p: &Pricing) -> Option<String> {
+    match p {
+        Pricing::Fixed { price, .. } => Some(krw(price.0)),
+        Pricing::Unit { units } | Pricing::Counts { units, .. } if !units.is_empty() => Some(
+            units
+                .iter()
+                .map(|u| format!("{} {}", unit_name(&u.label_key), krw(u.price.0)).trim().to_string())
+                .collect::<Vec<_>>()
+                .join(" · "),
+        ),
+        _ => None,
     }
 }
 
@@ -224,6 +258,8 @@ pub struct ServicePage {
     pub district: &'static str,
     pub district_en: &'static str,
     pub price: Option<(i64, i64)>,
+    /// Shown price text, from `price_text`.
+    pub price_line: String,
     /// Owner FAQ (question, answer) from `content_items` kind `faq`.
     pub faqs: Vec<(String, String)>,
     pub review_count: i64,
@@ -245,9 +281,7 @@ impl ServicePage {
         clip(
             &format!(
                 "{} {} 가격 {}. 검증된 전문가 배정, 앱에서 바로 예약하세요.",
-                self.district,
-                self.keyword,
-                price_text(self.price)
+                self.district, self.keyword, self.price_line
             ),
             DESCRIPTION_CHARS,
         )
@@ -271,9 +305,7 @@ impl ServicePage {
                 format!("{} {} 가격은 얼마인가요?", self.district, self.keyword),
                 format!(
                     "{} {} 가격은 {}입니다. 최종 금액은 예약 전 앱에서 확인할 수 있어요.",
-                    self.district,
-                    self.keyword,
-                    price_text(self.price)
+                    self.district, self.keyword, self.price_line
                 ),
             ),
             (
@@ -359,7 +391,7 @@ pub fn render_service_page(p: &ServicePage) -> String {
     ));
     h.push_str(&format!(
         "<section><h2>가격</h2><p class=\"price\">{}</p></section>\n",
-        escape_html(&price_text(p.price))
+        escape_html(&p.price_line)
     ));
     h.push_str(&format!(
         "<p><a class=\"cta\" href=\"{}\">앱에서 {} 예약하기</a></p>\n",
@@ -465,8 +497,9 @@ async fn og_image(State(s): State<AppState>, Path((service, district)): Path<(St
     let business = business_value(&s.db).await?;
     let brand = Brand::from_value(&base_url(&s), &business).ok_or(ApiError::NotFound)?;
     let svc = crate::routes::catalog::load_service(&s.db, &service).await?;
+    let price = price_text(&svc.pricing).ok_or(ApiError::NotFound)?;
     let title = format!("{district_name} {keyword}");
-    let svg = og_svg(&brand.name, &brand.color, &title, &price_text(price_range(&svc.pricing)));
+    let svg = og_svg(&brand.name, &brand.color, &title, &price);
     Ok(([(header::CONTENT_TYPE, "image/svg+xml"), (header::CACHE_CONTROL, CACHE_CONTROL)], svg).into_response())
 }
 
@@ -522,6 +555,7 @@ async fn service_page(State(s): State<AppState>, Path((service, district)): Path
     let business = business_value(&s.db).await?;
     let brand = Brand::from_value(&base, &business).ok_or(ApiError::NotFound)?;
     let svc = crate::routes::catalog::load_service(&s.db, &service).await?;
+    let price_line = price_text(&svc.pricing).ok_or(ApiError::NotFound)?;
     let covered: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM partner_prefs pp JOIN pros p ON p.id = pp.pro_id
          WHERE p.status = 'verified' AND $1 = ANY(pp.services) AND $2 = ANY(pp.districts))",
@@ -535,6 +569,7 @@ async fn service_page(State(s): State<AppState>, Path((service, district)): Path
     }
     let page = ServicePage {
         price: price_range(&svc.pricing),
+        price_line,
         faqs: owner_faqs(&s.db).await?,
         verify: verification_tokens(&business),
         review_count: 0,
@@ -713,6 +748,7 @@ mod tests {
             district: "강남구",
             district_en: "Gangnam-gu",
             price,
+            price_line: price.map_or(String::new(), |p| krw(p.0)),
             faqs: vec![("환불은요?".into(), "방문 2일 전까지 전액 환불이에요.".into())],
             review_count: reviews,
             review_avg: 4.666,
@@ -765,6 +801,33 @@ mod tests {
             multi_discount_bps: 0,
         };
         assert_eq!(price_range(&counts), Some((9_000, 9_000)));
+    }
+
+    #[test]
+    fn price_text_lists_fixed_option_prices_without_ranges() {
+        let prices: std::collections::HashMap<String, Pricing> = domain::catalog::default_catalog().into_iter().map(|s| (s.code, s.pricing)).collect();
+        assert_eq!(price_text(&prices["studio"]).as_deref(), Some("45,000원"));
+        assert_eq!(
+            price_text(&prices["bathroom"]).as_deref(),
+            Some("1곳 39,000원 · 2곳 52,000원 · 3곳 69,000원 · 4곳 84,000원")
+        );
+        assert_eq!(
+            price_text(&prices["aircon"]).as_deref(),
+            Some("벽걸이 79,000원 · 스탠드 119,000원 · 2in1 179,000원 · 천장형 139,000원")
+        );
+        assert_eq!(price_text(&prices["move_in"]), None, "quote services get no page");
+        assert_eq!(price_text(&Pricing::Unit { units: vec![] }), None);
+        let unknown = Pricing::Unit {
+            units: vec![UnitOption {
+                label_key: "new_key".into(),
+                minutes: 10,
+                price: Won(9_000),
+            }],
+        };
+        assert_eq!(price_text(&unknown).as_deref(), Some("9,000원"));
+        for t in prices.values().filter_map(price_text) {
+            assert!(!t.contains("부터") && !t.contains("견적") && !t.contains("원~") && !t.contains("원 ~"), "{t}");
+        }
     }
 
     #[test]

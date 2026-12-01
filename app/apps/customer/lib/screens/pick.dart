@@ -10,7 +10,8 @@ import 'service.dart';
 const _popularCount = 4;
 const _popularArt = 44.0;
 
-/// PICK's service list: the first catalogue services in the owner's order, each with its price.
+/// PICK's service list: the first bookable catalogue services in the owner's order, each with its fixed price
+/// (quote services stay out of the customer catalogue).
 // shortcut: the API has no booking counts yet, so "popular" is the owner's catalogue order;
 // upgrade by sorting on bookings per service once /services returns them.
 class PopularServices extends StatelessWidget {
@@ -20,7 +21,10 @@ class PopularServices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = services.take(_popularCount).toList();
+    final shown = services
+        .where((s) => !s.isQuote)
+        .take(_popularCount)
+        .toList();
     if (shown.isEmpty) return const SizedBox.shrink();
     final t = context.t;
     final c = context.colors;
@@ -52,11 +56,12 @@ class PopularServices extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        KeepAllText(t.service(s.code), style: context.text.titleSmall),
                         KeepAllText(
-                          s.isQuote
-                              ? t.quoteBadge
-                              : t.fromPrice(context.won(s.fromPrice ?? 0)),
+                          t.service(s.code),
+                          style: context.text.titleSmall,
+                        ),
+                        KeepAllText(
+                          context.priceLine(s),
                           style: context.text.bodySmall?.copyWith(
                             color: c.inkSoft,
                           ),

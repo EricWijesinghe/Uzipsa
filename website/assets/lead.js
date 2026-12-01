@@ -1,6 +1,6 @@
 // consult.html: the public lead form (POST /v1/leads, M2.6). ?type=blind|internet|callback picks the kind,
-// ?utm_source= is kept as the inflow source and ?region= (a region code, e.g. from a regional ad) prices the estimate
-// by that region; without it the estimate uses the base rate. Blind and internet requests go to an outside partner, so
+// ?utm_source= is kept as the inflow source and ?region= (a region code, e.g. from a regional ad) is sent with it. The
+// page shows no estimate: the website lists fixed prices only. Blind and internet requests go to an outside partner, so
 // they need the separate 제3자 제공 consent. Off on the server (feature.leads) the form says so instead of failing.
 'use strict';
 
@@ -35,13 +35,6 @@ function leadBody(values, query) {
   const region = query.get('region');
   if (region && region.trim()) body.region_code = region.trim().toLowerCase().slice(0, 40);
   return body;
-}
-
-/** "230,394원 ~ 261,922원" style range from the estimate, or '' without one. */
-function estimateLine(estimate) {
-  if (!estimate || typeof estimate.low !== 'number' || typeof estimate.high !== 'number') return '';
-  const won = (n) => n.toLocaleString('ko-KR');
-  return `예상 금액: ${won(estimate.low)}원 ~ ${won(estimate.high)}원 (기본 단가 기준, 현장 확인 후 확정돼요)`;
 }
 
 function errorText(status, code) {
@@ -97,10 +90,6 @@ function start() {
         say(errorText(r.status, j && j.error && j.error.code));
         return;
       }
-      const line = estimateLine(j.estimate);
-      const est = document.getElementById('estimate');
-      est.textContent = line;
-      est.hidden = line === '';
       form.hidden = true;
       const done = document.getElementById('done');
       done.hidden = false;
@@ -114,4 +103,4 @@ function start() {
 }
 
 if (typeof document !== 'undefined') start();
-if (typeof module !== 'undefined') module.exports = { leadBody, estimateLine, errorText };
+if (typeof module !== 'undefined') module.exports = { leadBody, errorText };
