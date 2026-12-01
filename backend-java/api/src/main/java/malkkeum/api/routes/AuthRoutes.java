@@ -22,6 +22,7 @@ import malkkeum.api.integrations.Sms;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Edge;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Ip;
 import malkkeum.api.security.Lockout;
@@ -182,19 +183,11 @@ public class AuthRoutes {
         Ip ip = guard.ip(req);
         VerifyRequest r = body(req, VerifyRequest.class);
         String phone = phone(r.phone());
-        // Guessing across fresh codes for one number is stopped here, not only by the per-code attempt cap.
-        List<Lockout.Key> keys = Lockout.keys("otp", ip, phone);
-        lockout.delay(keys);
-        lockout.check(keys);
-        try {
-            boolean review = burnCode(phone, r.code());
-            // The store-review fixed code signs in only the review customer account, never a partner or member.
-            if (review && r.audience() != Audience.CUSTOMER) throw ApiError.badRequest("otp_invalid");
-            lockout.success(keys);
-        } catch (ApiError e) {
-            if (e.status() == HttpStatus.BAD_REQUEST.value() && lockout.failure(keys)) Ops.authAbuse(db, "otp_lockout");
-            throw e;
-        }
+        // The store-review fixed code signs in only the review customer account, never a partner or member.
+        checkCode(ip, phone, r.code(), r.audience() == Audience.CUSTOMER ? Review.Fixed.CUSTOMER : Review.Fixed.NONE);
+        // With the team app on, DODA team leaders and workers sign in only through it, so their device binding holds.
+        if (r.audience() == Audience.PARTNER && Features.on(db, Features.TEAM_APP) && TeamDevices.actorForPhone(db, phone).isPresent())
+            throw ApiError.conflict("use_team_app");
         // Partner app: a phone that owns a team logs in as owner; otherwise an invited team member logs in as member.
         if (r.audience() == Audience.PARTNER && !ownerPhoneExists(phone)) {
             Optional<UUID> member = memberForPhone(phone);
@@ -203,6 +196,25 @@ public class AuthRoutes {
         Auth.Role role = r.audience().role();
         Object[] account = openAccount(role, phone, r);
         return Http.json(200, issueTokens((UUID) account[0], role, (Boolean) account[1], null));
+    }
+
+    /**
+     * Checks a sign-in code under the per-number and per-address lockout and burns it. {@code allowed} is the one fixed
+     * (store-review) code this sign-in accepts; any other fixed code is a wrong code, counted like one.
+     */
+    void checkCode(Ip ip, String phone, String code, Review.Fixed allowed) {
+        // Guessing across fresh codes for one number is stopped here, not only by the per-code attempt cap.
+        List<Lockout.Key> keys = Lockout.keys("otp", ip, phone);
+        lockout.delay(keys);
+        lockout.check(keys);
+        try {
+            Review.Fixed fixed = Review.fixed(db, phone, burnHash(phone, code));
+            if (fixed != Review.Fixed.NONE && fixed != allowed) throw ApiError.badRequest("otp_invalid");
+            lockout.success(keys);
+        } catch (ApiError e) {
+            if (e.status() == HttpStatus.BAD_REQUEST.value() && lockout.failure(keys)) Ops.authAbuse(db, "otp_lockout");
+            throw e;
+        }
     }
 
     /** Finds or creates the account for a verified phone; a new account and its first rows commit together. Returns (id, is_new). */
@@ -253,13 +265,13 @@ public class AuthRoutes {
         return issueTokens(member, Auth.Role.MEMBER, false, null);
     }
 
-    /** Checks a login code and burns it, for binding a phone: the store-review fixed code proves nothing about who holds the number. */
+    /** Checks a login code and burns it, for binding a phone: a store-review fixed code proves nothing about who holds the number. */
     public void consumeOtp(String phone, String code) {
-        if (burnCode(phone, code)) throw ApiError.badRequest("otp_invalid");
+        if (Review.fixed(db, phone, burnHash(phone, code)) != Review.Fixed.NONE) throw ApiError.badRequest("otp_invalid");
     }
 
-    /** Checks a login code and burns it: the attempt is counted before comparing, and a code works once. True for the review code. */
-    boolean burnCode(String phone, String code) {
+    /** Checks a login code and burns it: the attempt is counted before comparing, and a code works once. Returns its stored hash. */
+    String burnHash(String phone, String code) {
         // Count the attempt before comparing, atomically: parallel guesses can't share one budget.
         String stored = Sql.on(db, """
                 UPDATE otp_codes SET attempts = attempts + 1
@@ -273,7 +285,7 @@ public class AuthRoutes {
         // Single use: only the request that deletes the code proceeds.
         int consumed = Sql.on(db, "DELETE FROM otp_codes WHERE phone = $1 AND code_hash = $2", phone, stored).update();
         if (consumed == 0) throw ApiError.badRequest("otp_expired");
-        return Review.isReviewCode(db, phone, stored);
+        return stored;
     }
 
     // ------------------------------------------------------------------ tokens
@@ -282,10 +294,15 @@ public class AuthRoutes {
     Map<String, Object> issueTokens(UUID id, Auth.Role role, boolean isNew, UUID family) { return issueTokens(db, cfg, id, role, isNew, family); }
 
     static Map<String, Object> issueTokens(JdbcClient db, Config cfg, UUID id, Auth.Role role, boolean isNew, UUID family) {
+        return issueTokens(db, cfg, id, role, isNew, family, null);
+    }
+
+    /** {@code device}: the team app device the refresh family is bound to (device_bindings), or null. */
+    static Map<String, Object> issueTokens(JdbcClient db, Config cfg, UUID id, Auth.Role role, boolean isNew, UUID family, String device) {
         Auth.OpaqueToken refresh = Auth.newRefreshToken();
-        Sql.on(db, "INSERT INTO refresh_tokens (token_hash, subject, role, expires_at, family_id) VALUES ($1, $2, $3, $4, $5)",
+        Sql.on(db, "INSERT INTO refresh_tokens (token_hash, subject, role, expires_at, family_id, device_id) VALUES ($1, $2, $3, $4, $5, $6)",
                 refresh.hash(), id, role.asStr(), OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(REFRESH_TTL_SECS),
-                family == null ? RequestId.uuidV7() : family).update();
+                family == null ? RequestId.uuidV7() : family, device).update();
         int epoch = role.isStaff() ? Auth.staffEpoch(db, id).orElse(0) : 0;
         return Json.obj("access_token", Auth.issueAccessEpoch(cfg.jwtSecret(), id, role, epoch, Edge.currentSite()), "refresh_token", refresh.token(),
                 "role", role.asStr(), "subject", id.toString(), "is_new", isNew);
@@ -325,8 +342,8 @@ public class AuthRoutes {
         // Rotation: the presented token is revoked as it is used, atomically.
         Optional<Object[]> row = Sql.on(db, """
                 UPDATE refresh_tokens SET revoked_at = now(), rotated_at = now()
-                         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() RETURNING subject, role, family_id""", hash)
-                .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class)}).optional();
+                         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() RETURNING subject, role, family_id, device_id""", hash)
+                .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getString(4)}).optional();
         if (row.isEmpty()) {
             rejectReuse(hash);
             throw ApiError.unauthorized();
@@ -334,7 +351,9 @@ public class AuthRoutes {
         UUID id = (UUID) row.get()[0];
         Auth.Role role = Auth.Role.parse((String) row.get()[1]).orElseThrow(ApiError::unauthorized);
         ensureActive(id, role);
-        return tokenResponse(req, issueTokens(id, role, false, (UUID) row.get()[2]));
+        String device = (String) row.get()[3];
+        if (!TeamDevices.refreshAllowed(db, id, role, device)) throw ApiError.unauthorized();
+        return tokenResponse(req, issueTokens(db, cfg, id, role, false, (UUID) row.get()[2], device));
     }
 
     /** A rotated token presented again means a copy was used: the whole family is revoked, thief and holder alike. */
