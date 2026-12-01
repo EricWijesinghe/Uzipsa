@@ -159,6 +159,19 @@ class IntakeAppTest {
         assertEquals(enc, col(id, "access_code_enc"));
         assertEquals(1L, app.count("SELECT count(*) FROM booking_events WHERE booking_id = $1 AND kind = 'stage'", id));
 
+        // A road typed in by hand (no juso codes) drops the old zip and legal-dong code and is flagged for the office.
+        Map<String, Object> typed = form(token);
+        typed.put("road_address", "서울특별시 강남구 논현로 1");
+        typed.remove("zip_code");
+        typed.remove("district_code");
+        typed.remove("legal_dong_code");
+        assertEquals(200, submit(typed).status());
+        assertNull(Json.str(SerdeJson.parse((String) col(id, "address::text")), "zip_code"));
+        assertNull(col(id, "legal_dong_code"));
+        assertEquals(true, Json.at(SerdeJson.parse((String) col(id, "intake_answers::text")), "address_unverified"));
+        assertEquals(200, submit(form(token)).status(), "a juso pick verifies it again");
+        assertNull(Json.at(SerdeJson.parse((String) col(id, "intake_answers::text")), "address_unverified"));
+
         Res staff = app.call("GET", "/v1/admin/bookings/" + id + "/intake", app.staffToken("consultant"), null);
         assertEquals(200, staff.status(), staff.toString());
         assertEquals("김지은", staff.at("depositor_name"));
@@ -171,6 +184,9 @@ class IntakeAppTest {
         assertTrue(items.stream().anyMatch(i -> id.toString().equals(Json.str(i, "id"))));
         assertEquals(400, app.call("GET", "/v1/admin/intake?state=all", app.staffToken("consultant"), null).status());
         assertEquals(403, app.call("GET", "/v1/admin/bookings/" + id + "/intake", c.token(), null).status(), "the customer's own token is not staff");
+        String export = SerdeJson.write(app.call("GET", "/v1/me/export", c.token(), null).body());
+        assertTrue(export.contains("\"intake_answers\"") && export.contains("\"contract_snapshot\"") && export.contains("김지은"),
+                "the 열람 export carries the intake record: " + export);
     }
 
     @Test

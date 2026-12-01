@@ -188,8 +188,13 @@ public class IntakeRoutes {
         if (c.detail() != null) addr.put("detail", c.detail());
         if (c.zip() != null) addr.put("zip_code", c.zip());
         String otherDistrict = c.district() != null && !c.district().equals(b.districtCode()) ? c.district() : null;
+        // A typed road drops the old zip and legal-dong codes and is flagged, so the office checks its district by hand.
+        String storedRoad = Json.str(b.address(), "road_address");
+        boolean dropCodes = Intake.typedNewRoad(storedRoad, c);
+        boolean unverified = Intake.addressUnverified(storedRoad, c, Boolean.TRUE.equals(Json.at(b.answers(), "address_unverified")));
         Map<String, Object> answers = Json.obj("preferred_date", c.preferredDate() == null ? null : c.preferredDate().toString(),
                 "juso_district_code", otherDistrict, "pipa_version", Intake.PIPA_VERSION);
+        if (unverified) answers.put("address_unverified", true);
         Map<String, Object> snapshot = Json.obj("pipa_version", Intake.PIPA_VERSION, "pipa_agreed_at", now.toString(),
                 "contract", k == null ? null : Json.obj("id", k.id(), "title", k.title(), "upload_id", k.uploadId() == null ? null : k.uploadId().toString(),
                         "file", k.file()),
@@ -198,7 +203,8 @@ public class IntakeRoutes {
         Map<String, Object> current = b.notes() instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         String stage = Intake.nextStage(b.stage());
         Sql.on(db, """
-                UPDATE bookings SET address = address || $2, legal_dong_code = COALESCE($3::text, legal_dong_code),
+                UPDATE bookings SET address = CASE WHEN $15::boolean THEN address - 'zip_code' ELSE address END || $2,
+                       legal_dong_code = CASE WHEN $15::boolean THEN NULL ELSE COALESCE($3::text, legal_dong_code) END,
                        area_pyeong_customer = COALESCE($4::numeric, area_pyeong_customer), house_state = COALESCE($5::text, house_state),
                        time_slot = COALESCE($6::text, time_slot),
                        depositor_name = CASE WHEN $7::text IS NULL THEN depositor_name ELSE NULLIF($7::text, '') END,
@@ -210,7 +216,7 @@ public class IntakeRoutes {
                  WHERE id = $1""",
                 b.id(), Sql.jsonb(addr), c.legalDong(), c.area(), c.houseState(), c.timeSlot(), c.depositor(),
                 Sql.jsonb(Intake.notes(current, c.parking(), c.request())), enc, k == null ? null : k.id(), odt(now), Sql.jsonb(snapshot),
-                Sql.jsonb(answers), stage).update();
+                Sql.jsonb(answers), stage, dropCodes).update();
         if (!Objects.equals(stage, b.stage())) {
             BookingEvents.append(db, b.id(), "stage", b.stage(), stage, "customer", b.userId(), null, Json.obj("via", "intake_link"));
         }

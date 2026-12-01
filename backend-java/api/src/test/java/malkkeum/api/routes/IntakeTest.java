@@ -103,6 +103,21 @@ class IntakeTest {
     }
 
     @Test
+    void aTypedNewRoadDropsTheCodesAndStaysUnverifiedUntilAJusoPick() {
+        Intake.Checked typed = new Intake.Checked("새 주소 1", null, null, null, null, null, null, null, null, null, null, null, null);
+        Intake.Checked same = new Intake.Checked("옛 주소 2", null, null, null, null, null, null, null, null, null, null, null, null);
+        Intake.Checked picked = new Intake.Checked("새 주소 1", null, "06236", "11680", "1168010100", null, null, null, null, null, null, null, null);
+        assertTrue(Intake.typedNewRoad("옛 주소 2", typed));
+        assertTrue(Intake.addressUnverified("옛 주소 2", typed, false));
+        assertFalse(Intake.typedNewRoad("옛 주소 2", same), "the stored road unchanged keeps its codes");
+        assertFalse(Intake.addressUnverified("옛 주소 2", same, false));
+        assertTrue(Intake.addressUnverified("옛 주소 2", same, true), "a later submit keeps the flag");
+        assertFalse(Intake.typedNewRoad("옛 주소 2", picked));
+        assertFalse(Intake.addressUnverified("옛 주소 2", picked, true), "a juso pick clears it");
+        assertTrue(Intake.typedNewRoad(null, typed));
+    }
+
+    @Test
     void notesApplyParkingAndRequestAndNeverKeepADoorCode() {
         Map<String, Object> before = Map.of("entry", "9999", "parking", "old", "other", "keep");
         assertEquals(Map.of("parking", "B2"), Intake.notes(before, "B2", ""));
@@ -111,10 +126,10 @@ class IntakeTest {
     }
 
     @Test
-    void stageMovesToIntakeDoneOnlyFromTheStepsBeforeIt() {
+    void stageMovesToIntakeDoneOnlyOnceTheDepositIsIn() {
         assertEquals("intake_done", Intake.nextStage(null));
-        assertEquals("intake_done", Intake.nextStage("received"));
-        assertEquals("intake_done", Intake.nextStage("deposit_guided"));
+        assertEquals("received", Intake.nextStage("received"), "waiting for deposit stays visible");
+        assertEquals("deposit_guided", Intake.nextStage("deposit_guided"));
         assertEquals("intake_done", Intake.nextStage("deposit_confirmed"));
         assertEquals("intake_done", Intake.nextStage("intake_done"));
         assertEquals("balance_requested", Intake.nextStage("balance_requested"));

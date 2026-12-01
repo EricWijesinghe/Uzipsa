@@ -62,9 +62,23 @@ final class Intake {
         return null;
     }
 
-    /** The office stage after a submit: steps before intake move to intake_done; intake_done and later stay. */
+    /**
+     * The office stage after a submit: only a booking with its deposit in (or no stage yet) moves to intake_done. Earlier
+     * steps keep "waiting for deposit" visible to the office; intake_submitted_at already records that the form came in.
+     */
     static String nextStage(String stage) {
-        return stage == null || List.of("received", "deposit_guided", "deposit_confirmed").contains(stage) ? "intake_done" : stage;
+        return stage == null || "deposit_confirmed".equals(stage) ? "intake_done" : stage;
+    }
+
+    /** True when the customer typed a new road address instead of picking a juso result (no codes came with it). */
+    static boolean typedNewRoad(String storedRoad, Checked c) {
+        return c.zip() == null && c.legalDong() == null && !c.road().equals(storedRoad);
+    }
+
+    /** The address stays unverified until a juso pick (codes) comes in; a typed new road makes it unverified. */
+    static boolean addressUnverified(String storedRoad, Checked c, boolean wasUnverified) {
+        boolean picked = c.zip() != null || c.legalDong() != null;
+        return !picked && (wasUnverified || typedNewRoad(storedRoad, c));
     }
 
     /** What the page sends. Null keeps the stored value; an empty text clears it (the door code included). */
