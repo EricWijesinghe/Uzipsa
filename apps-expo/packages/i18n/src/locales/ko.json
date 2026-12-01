@@ -1289,6 +1289,7 @@
  "err_duplicate_booking": "같은 예약이 두 번 들어 있어요.",
  "err_email_taken": "이미 사용 중인 이메일이에요.",
  "err_entry_code_not_today": "방문 당일에만 볼 수 있어요.",
+ "err_extra_changed": "잔금 문자를 보내는 사이 추가금이 바뀌었어요. 금액을 확인하고 다시 보내 주세요.",
  "err_fee_changed": "취소 수수료가 바뀌었어요. 금액을 다시 확인해 주세요.",
  "err_file_too_large": "파일이 너무 커요. 더 작은 파일을 올려 주세요.",
  "err_forbidden": "이 작업을 할 권한이 없어요.",

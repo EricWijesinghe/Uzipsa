@@ -168,6 +168,25 @@ describe('현장 진행', () => {
     expect(await screen.findByText(tr('tmPhotoCount', { n: 1 }))).toBeTruthy();
   });
 
+  it('asks for the balance into the leader account only', async () => {
+    const calls = await setup((c) => {
+      const r = `${c.method} ${c.path}`;
+      if (r === 'GET /v1/team/jobs/j1/field') return { body: FIELD };
+      if (r === 'GET /v1/team/jobs/j1/balance-request')
+        return { body: { body: '잔금 250,000원', account: null, throttled_until: null } };
+      if (r === 'POST /v1/team/jobs/j1/balance-request')
+        return { body: { ...FIELD, balance_requested_at: '2030-01-10T00:00:00Z', balance_collect: 'leader' } };
+      return undefined;
+    }, '/job/field/j1');
+    await fireEvent.press(await screen.findByRole('button', { name: tr('tmBalanceOpen') }));
+    expect(screen.queryByText(tr('fldCollectOffice'))).toBeNull();
+    expect(await screen.findByText('잔금 250,000원')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: tr('tmSendOffice') }));
+    await waitFor(() =>
+      expect(at(calls, 'POST /v1/team/jobs/j1/balance-request')[0]?.body).toEqual({ collect: 'leader' }),
+    );
+  });
+
   it('opens from the job when it is assigned', async () => {
     await setup((c) => {
       const r = `${c.method} ${c.path}`;
