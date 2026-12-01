@@ -43,12 +43,14 @@ describe('nav', () => {
       'settings',
       'rules',
       'notify',
+      'sms',
       'ops',
       'audit',
       'privacy',
       'renewals',
     ]);
     expect(consultant).not.toContain('finance');
+    expect(consultant).not.toContain('sms');
   });
 });
 

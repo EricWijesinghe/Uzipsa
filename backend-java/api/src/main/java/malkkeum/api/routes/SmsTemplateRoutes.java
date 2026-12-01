@@ -88,7 +88,7 @@ public class SmsTemplateRoutes {
                  WHERE s.booking_id = $1 ORDER BY s.created_at DESC, s.id DESC LIMIT 50""", id)
                 .query((rs, n) -> (Object) Json.obj("id", rs.getLong(1), "kind", rs.getString(2), "body", rs.getString(3),
                         "account", rs.getString(4) == null ? null : SerdeJson.parse(rs.getString(4)), "sent_by_name", rs.getString(5),
-                        "at", rs.getObject(6, OffsetDateTime.class), "status", rs.getString(7)))
+                        "at", rs.getObject(6, OffsetDateTime.class).toInstant().toString(), "status", rs.getString(7)))
                 .list();
         return Http.json(200, Json.obj("enabled", Features.on(db, Features.SMS_CUSTOMER), "items", items));
     }
@@ -99,7 +99,7 @@ public class SmsTemplateRoutes {
         guard.staff(req);
         UUID id = BookingRoutes.path(idText);
         SmsTemplates.Rendered r = SmsTemplates.render(db, cfg.dataKey(), id, kind, Map.of());
-        return Http.json(200, Json.obj("body", r.text(), "throttled_until", SmsTemplates.throttledUntil(db, r.userId(), kind).orElse(null)));
+        return Http.json(200, Json.obj("body", r.text(), "throttled_until", SmsTemplates.throttledUntil(db, r.userId(), kind).map(t -> t.toInstant().toString()).orElse(null)));
     }
 
     @PostMapping("/v1/admin/bookings/{id}/sms/{kind}")
