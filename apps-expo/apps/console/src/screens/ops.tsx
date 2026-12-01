@@ -359,6 +359,12 @@ function DeveloperGuardSection() {
         value={f.features?.['sms.customer'] === true}
         onChange={(v) => void run(() => setFeature(api, 'sms.customer', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('teamAppSwitch')}
+        hint={t('teamAppHint')}
+        value={f.features?.team_app === true}
+        onChange={(v) => void run(() => setFeature(api, 'team_app', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

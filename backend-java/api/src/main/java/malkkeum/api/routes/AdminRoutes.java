@@ -263,6 +263,7 @@ public class AdminRoutes {
             BookingEvents.append(db, id, "assign", null, crew.toString(), "staff", st.id(), null, Json.obj());
             notify.notify(Recipient.pro(crew), "job.assigned", "새 현장이 배정됐어요", b.number(), Json.obj("booking_id", id.toString()));
         }
+        if (c.status() == 1 && b.proId() != null) crewUnassigned(b, st.id());
         if (to == BookingStatus.COMPLETED) {
             // Rewards, the chat line and the review request, the same as the next-day completion.
             BookingRow done = BookingRow.load(db, id);
@@ -290,6 +291,21 @@ public class AdminRoutes {
         }
         if (teamApp && to == BookingStatus.TEAM_ASSIGNED && b.proId() == null && named == null) throw ApiError.badRequest("pro_required");
         return named;
+    }
+
+    /**
+     * A status reset to paid took a DODA team leader (pros kind crew) off the job: logged and announced like an unassign
+     * on the assignment board, so the leader's app and the board stay right. Marketplace partners are left as before.
+     * Java only (Uzipsa team app).
+     */
+    private void crewUnassigned(BookingRow b, UUID staff) {
+        boolean crew = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM pros WHERE id = $1 AND kind = 'crew')", b.proId()).query(Boolean.class).single();
+        if (!crew) return;
+        Map<String, Object> via = Json.obj("via", "status");
+        BookingEvents.append(db, b.id(), "assign", b.proId().toString(), null, "staff", staff, null, via);
+        BookingEvents.append(db, b.id(), "status", Short.toString(b.status()), "1", "staff", staff, null, via);
+        notify.send(Recipient.pro(b.proId()), "job.unassigned", Json.obj("booking_id", b.id().toString(), "visit_date", b.visitDate().toString()));
+        notify.send(Recipient.STAFF, "assign.changed", Json.obj("date", b.visitDate().toString()));
     }
 
     /** None = full refund; otherwise refund at most this amount (late-cancel fee). serde(deny_unknown_fields). */

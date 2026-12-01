@@ -23,7 +23,7 @@ initI18n('ko');
 
 describe('nav', () => {
   it('shows admins every Version 1 section and hides admin-only ones from consultants', () => {
-    const admin = groupsFor('staff_admin').flatMap((g) => g.sections.map((sct) => sct.slug));
+    const admin = groupsFor('staff_admin', { intake_link: true }).flatMap((g) => g.sections.map((sct) => sct.slug));
     expect(admin.slice(0, 4)).toEqual(['inbox', 'schedule', 'pricing', 'banners']);
     const consultant = groupsFor('staff_consultant').flatMap((g) => g.sections.map((sct) => sct.slug));
     expect(consultant).not.toContain('banners');
