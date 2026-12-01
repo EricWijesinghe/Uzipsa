@@ -10,6 +10,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
+import malkkeum.api.security.Crypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -34,7 +35,10 @@ public class SmsOutbox {
 
     /** A plain text, or an AlimTalk alert (template key, brand, Korean title and body). */
     public sealed interface Message permits Message.Text, Message.Alimtalk {
-        record Text(String text) implements Message {}
+        /** {@code data} is stored with the row; {@link #ACCOUNT_ENC} there puts an account number back at delivery. */
+        record Text(String text, Map<String, Object> data) implements Message {
+            public Text(String text) { this(text, Map.of()); }
+        }
 
         record Alimtalk(String template, String brand, String title, String body) implements Message {}
     }
@@ -42,10 +46,26 @@ public class SmsOutbox {
     /** Stored form: [channel, title, body, data]. AlimTalk without its template downgrades to an SMS of both lines. */
     static Object[] stored(Message msg, boolean templateReady) {
         return switch (msg) {
-            case Message.Text t -> new Object[] {Sms.CHANNEL_SMS, "", t.text(), Map.of()};
+            case Message.Text t -> new Object[] {Sms.CHANNEL_SMS, "", t.text(), t.data()};
             case Message.Alimtalk a when templateReady -> new Object[] {CHANNEL_ALIMTALK, a.title(), a.body(), Json.obj("template", a.template(), "brand", a.brand())};
             case Message.Alimtalk a -> new Object[] {Sms.CHANNEL_SMS, "", a.title() + "\n" + a.body(), Map.of()};
         };
+    }
+
+    /**
+     * Office texts (M2.3) queue the account number masked as {@link #ACCOUNT_MASK} with its ciphertext as
+     * {@link #ACCOUNT_ENC}, so neither the row nor a backup of it holds the number; delivery fills it in.
+     */
+    public static final String ACCOUNT_ENC = "account_enc";
+    public static final String ACCOUNT_MASK = "account_mask";
+
+    /** The body as it goes out: the stored body, with the masked account number replaced by the decrypted one. */
+    static String outgoing(byte[] dataKey, String body, Object data) {
+        String enc = Json.str(data, ACCOUNT_ENC);
+        String masked = Json.str(data, ACCOUNT_MASK);
+        if (enc == null || masked == null) return body;
+        String number = Crypto.decrypt(dataKey, Crypto.Aad.PAYOUT_ACCOUNT, enc).orElseThrow(() -> new Sms.SmsError("payout account unreadable", false));
+        return body.replace(masked, number);
     }
 
     /** True once a failed text has used its attempts. */
@@ -65,7 +85,11 @@ public class SmsOutbox {
 
     /** Stores the text and attempts it once on a background thread. Fails only when it cannot be stored (or Solapi is missing live). */
     public void send(Optional<UUID> owner, String phone, String kind, Message msg) {
-        long id = enqueue(owner, phone, kind, msg);
+        attempt(enqueue(owner, phone, kind, msg));
+    }
+
+    /** Attempts one stored row once on a background thread (call after its transaction commits); the job retries a failure. */
+    public void attempt(long id) {
         Thread.ofVirtual().start(() -> {
             try {
                 run(id);
@@ -147,7 +171,7 @@ public class SmsOutbox {
                 if (alimtalk) {
                     sms.sendCustomerMessage(r.phone(), textOr(Json.str(r.data(), "template")), textOr(Json.str(r.data(), "brand")), r.title(), r.body());
                 } else {
-                    sms.send(r.phone(), r.body());
+                    sms.send(r.phone(), outgoing(cfg.dataKey(), r.body(), r.data()));
                 }
             } catch (Sms.SmsError e) {
                 LOG.warn("text message failed kind={} attempts={} outbox={} error={}", r.kind(), r.attempts(), r.id(), e.getMessage());
@@ -159,7 +183,10 @@ public class SmsOutbox {
                 Sql.on(db, "UPDATE notification_outbox SET last_error = $2 WHERE id = $1", r.id(), code).update();
                 return;
             }
-            Sql.on(db, "DELETE FROM notification_outbox WHERE id = $1", r.id()).update();
+            // An office text's log row records the delivery, since the outbox row goes now (and dead ones go after 30 days).
+            Sql.on(db, r.kind().startsWith(SmsTemplates.OUTBOX_PREFIX)
+                    ? "WITH d AS (DELETE FROM notification_outbox WHERE id = $1) UPDATE sms_sends SET delivered_at = now() WHERE outbox_id = $1"
+                    : "DELETE FROM notification_outbox WHERE id = $1", r.id()).update();
         } catch (RuntimeException e) {
             LOG.warn("text outbox row not settled; it will be tried again outbox={} error={}", r.id(), e.toString());
         }

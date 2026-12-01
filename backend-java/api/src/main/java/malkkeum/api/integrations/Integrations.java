@@ -31,8 +31,9 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     public static final String TOSS_SWITCH_KEY = "payout_toss_switch";
     private static final String TEST_SECRET_PREFIX = "test_sk_";
     private static final String LIVE_SECRET_PREFIX = "live_sk_";
-    private static final List<String> TEMPLATE_KEYS = List.of("booking.confirmed", "partner.assigned", "booking.reminder",
-            "booking.arrival", "booking.completed", "payment.receipt", "booking.cancelled");
+    /** Alert keys, then the office text kinds (M2.3): their Kakao template ids are kept for later, the texts still go as SMS. */
+    private static final List<String> TEMPLATE_KEYS = java.util.stream.Stream.concat(java.util.stream.Stream.of("booking.confirmed", "partner.assigned", "booking.reminder",
+            "booking.arrival", "booking.completed", "payment.receipt", "booking.cancelled"), SmsTemplates.KINDS.keySet().stream()).toList();
     private static final int BACKUP_RETENTION_MAX = 3650;
     private static final int SECURITY_KEY_BYTES = 32;
 

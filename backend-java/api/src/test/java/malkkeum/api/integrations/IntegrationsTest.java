@@ -57,6 +57,9 @@ class IntegrationsTest {
         assertTrue(EMPTY.apply(Section.SOLAPI, m("{\"api_key\":\"k\",\"api_secret\":\"s\",\"sender\":\"02-1234-5678\"}")).has(Section.SOLAPI));
         assertThrows(Integrations.Invalid.class,
                 () -> EMPTY.apply(Section.SOLAPI, m("{\"api_key\":\"k\",\"api_secret\":\"s\",\"sender\":\"0212345678\",\"templates\":{\"x\":\"t\"}}")));
+        assertEquals(Map.of("balance_request", "KA01", "booking.arrival", "KA02"), EMPTY.apply(Section.SOLAPI,
+                m("{\"api_key\":\"k\",\"api_secret\":\"s\",\"sender\":\"0212345678\",\"templates\":{\"balance_request\":\" KA01 \",\"booking.arrival\":\"KA02\"}}"))
+                .solapi().orElseThrow().templates(), "the office text kinds keep their AlimTalk ids");
         assertTrue(EMPTY.apply(Section.PUSH, m("{\"service_account\":\"{\\\"project_id\\\":\\\"p\\\",\\\"client_email\\\":\\\"e\\\",\\\"private_key\\\":\\\"-----BEGIN PRIVATE KEY-----\\\"}\"}"))
                 .has(Section.PUSH));
         assertTrue(EMPTY.apply(Section.PAYOUT, m("{\"mode\":\"manual\"}")).has(Section.PAYOUT));
