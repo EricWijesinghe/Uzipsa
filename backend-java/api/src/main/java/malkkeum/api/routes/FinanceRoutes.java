@@ -335,11 +335,12 @@ public class FinanceRoutes {
             long[] r = byKey.getOrDefault(key, new long[4]);
             series.add(Struct.of("key", key.toString(), "jobs", r[0], "gross", r[1], "fee", r[2], "net", r[3]));
         }
+        // Only what a payout run would pay: never a leader-collected offset (PayoutRoutes.PAYABLE).
         Object nextPayout = Sql.on(db, """
                 SELECT st.payout_date AS date, COALESCE(SUM(st.net), 0)::bigint AS amount, COUNT(*)::bigint AS count
-                         FROM settlements st WHERE st.pro_id = $1 AND st.state = 'pending'
-                           AND st.payout_date = (SELECT MIN(payout_date) FROM settlements WHERE pro_id = $1 AND state = 'pending')
-                         GROUP BY st.payout_date""", a.id())
+                         FROM settlements st WHERE st.pro_id = $1 AND %1$s
+                           AND st.payout_date = (SELECT MIN(payout_date) FROM settlements WHERE pro_id = $1 AND %1$s)
+                         GROUP BY st.payout_date""".formatted(PayoutRoutes.PAYABLE), a.id())
                 .query((rs, n) -> Struct.of("date", rs.getObject(1, LocalDate.class).toString(), "amount", rs.getLong(2), "count", rs.getLong(3)))
                 .optional().orElse(null);
         long pendingTotal = Sql.on(db, "SELECT COALESCE(SUM(net), 0)::bigint FROM settlements WHERE pro_id = $1 AND state IN ('pending','waiting_balance')", a.id())

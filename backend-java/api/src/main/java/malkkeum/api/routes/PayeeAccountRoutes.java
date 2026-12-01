@@ -30,7 +30,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 /**
  * Payee bank account changes with maker-checker (M2.4). A change, typed by the payee (partner app) or by an admin for
  * a team leader or worker, leaves the account unverified; an admin who did not type it approves it with a step-up, the
- * owner gets a text, and payout runs use the account only {@link PayoutRoutes#ACCOUNT_COOLDOWN_HOURS} hours later.
+ * other admins get a text, and payout runs use the account only {@link PayoutRoutes#ACCOUNT_COOLDOWN_HOURS} hours later.
  * Account numbers never leave the server here: only the bank, holder and last four digits.
  */
 @RestController
@@ -64,13 +64,14 @@ public class PayeeAccountRoutes {
         if (!List.of("pending", "all").contains(state)) throw ApiError.badRequest("invalid_state");
         List<Object> rows = Sql.on(db, """
                 SELECT pa.pro_id, p.name, p.kind, pa.bank, pa.account_last4, pa.holder, pa.verified_at, pa.changed_at, pa.changed_by, pa.approved_by, pa.approved_at,
-                       pa.approved_at + make_interval(hours => $3) AS usable_from
-                  FROM payout_accounts pa JOIN pros p ON p.id = pa.pro_id
+                       pa.approved_at + make_interval(hours => $3) AS usable_from, s.name
+                  FROM payout_accounts pa JOIN pros p ON p.id = pa.pro_id LEFT JOIN staff s ON s.id = pa.changed_by
                  WHERE ($1 = 'all' OR pa.verified_at IS NULL) ORDER BY pa.changed_at DESC NULLS LAST LIMIT $2""",
                 state, LIST_LIMIT, PayoutRoutes.ACCOUNT_COOLDOWN_HOURS).query((rs, n) -> (Object) Json.obj(
                         "pro_id", rs.getObject(1, UUID.class).toString(), "pro_name", rs.getString(2), "kind", rs.getString(3), "bank", rs.getString(4),
                         "account_last4", rs.getString(5), "holder", rs.getString(6), "verified_at", ts(rs, 7), "changed_at", ts(rs, 8),
-                        "changed_by", id(rs, 9), "approved_by", id(rs, 10), "approved_at", ts(rs, 11), "usable_from", ts(rs, 12)))
+                        "changed_by", id(rs, 9), "approved_by", id(rs, 10), "approved_at", ts(rs, 11), "usable_from", ts(rs, 12),
+                        "changed_by_name", rs.getString(13)))
                 .list();
         return Http.json(200, Json.obj("items", rows));
     }
@@ -105,19 +106,32 @@ public class PayeeAccountRoutes {
         return Http.json(200, Json.obj("pro_id", pro.toString(), "bank", t.bank(), "account_last4", t.last4(), "holder", t.holder(), "verified", cfg.devMode()));
     }
 
+    /** {@code #[serde(deny_unknown_fields)]}: the {@code changed_at} of the change the approver saw in the list. */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record Approve(@Req String changedAt) {}
+
     /**
-     * Approves the waiting change. 404 without an account, 409 account_not_pending when nothing waits, 403 for the admin
-     * who typed it (maker-checker).
+     * Approves the waiting change the approver looked at. 404 without an account, 409 account_not_pending when nothing
+     * waits, 409 account_changed when another change replaced the one seen, 403 for the admin who typed it (maker-checker).
      */
     @PostMapping("/v1/admin/payout-accounts/{proId}/approve")
     public ResponseEntity<byte[]> approve(HttpServletRequest req, @PathVariable("proId") String proText) {
         Auth.Caller a = guard.admin(req);
         UUID pro = AuthRoutes.pathUuid(proText);
+        Approve body = BookingRoutes.strictBody(req, Approve.class);
+        java.time.Instant seen;
+        try {
+            seen = java.time.Instant.parse(body.changedAt());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw ApiError.badRequest("invalid_changed_at");
+        }
         stepUp(req, a);
         Map<String, Object> done = tx.execute(s -> {
-            Object[] row = Sql.on(db, "SELECT verified_at IS NULL, changed_by FROM payout_accounts WHERE pro_id = $1 FOR UPDATE", pro)
-                    .query((rs, n) -> new Object[] {rs.getBoolean(1), rs.getObject(2, UUID.class)}).optional().orElseThrow(ApiError::notFound);
+            Object[] row = Sql.on(db, "SELECT verified_at IS NULL, changed_by, changed_at FROM payout_accounts WHERE pro_id = $1 FOR UPDATE", pro)
+                    .query((rs, n) -> new Object[] {rs.getBoolean(1), rs.getObject(2, UUID.class), rs.getObject(3, java.time.OffsetDateTime.class)})
+                    .optional().orElseThrow(ApiError::notFound);
             if (!(Boolean) row[0]) throw ApiError.conflict("account_not_pending");
+            if (row[2] == null || !((java.time.OffsetDateTime) row[2]).toInstant().equals(seen)) throw ApiError.conflict("account_changed");
             if (a.id().equals(row[1])) throw ApiError.forbidden();
             Map<String, Object> r = Sql.on(db, """
                     UPDATE payout_accounts pa SET verified_at = now(), approved_by = $2, approved_at = now() FROM pros p
@@ -126,7 +140,7 @@ public class PayeeAccountRoutes {
             Ops.audit(db, "staff", a.id(), "payout_account.approve", pro.toString(), Json.obj("account_last4", r.get("account_last4")));
             return r;
         });
-        owner.notifyOwner("payout_account.approve", done.get("pro_name") + " 지급 계좌(" + done.get("bank") + " ****" + done.get("account_last4") + ") 변경이 승인됐어요");
+        owner.notifyAdmins(a.id(), "payout_account.approve", done.get("pro_name") + " 지급 계좌(" + done.get("bank") + " ****" + done.get("account_last4") + ") 변경이 승인됐어요");
         return Http.json(200, Json.obj("pro_id", pro.toString(), "verified", true, "usable_in_hours", (long) PayoutRoutes.ACCOUNT_COOLDOWN_HOURS));
     }
 }

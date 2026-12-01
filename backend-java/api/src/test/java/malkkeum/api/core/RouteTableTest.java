@@ -60,6 +60,7 @@ class RouteTableTest {
             // M2.4 office money (deposit link, manual confirm and refund, payee account maker-checker)
             RustRoutes.key("POST", "/v1/admin/bookings/{id}/deposit-link"), RustRoutes.key("POST", "/v1/admin/bookings/{id}/deposit-confirm"),
             RustRoutes.key("POST", "/v1/admin/bookings/{id}/manual-refund"), RustRoutes.key("GET", "/v1/admin/refund-requests/{id}/account"),
+            RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/transferred"),
             RustRoutes.key("GET", "/v1/pay-links/{token}"), RustRoutes.key("POST", "/v1/pay-links/{token}/checkout"),
             RustRoutes.key("GET", "/v1/admin/payout-accounts"), RustRoutes.key("PUT", "/v1/admin/payout-accounts/{proId}"),
             RustRoutes.key("POST", "/v1/admin/payout-accounts/{proId}/approve"));

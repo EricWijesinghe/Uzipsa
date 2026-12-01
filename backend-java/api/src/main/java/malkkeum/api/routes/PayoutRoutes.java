@@ -76,7 +76,11 @@ public class PayoutRoutes {
      * pending, and this repeats it wherever money is summed or marked paid.
      */
     static final String PAYABLE = "state = 'pending' AND settle_kind IN ('toss', 'office_collected')";
-    /** A payee account change is paid to only this long after an admin approved it (M2.4 maker-checker). */
+    /**
+     * A payee account change is paid to only this long after an admin approved it (M2.4 maker-checker).
+     * shortcut: plan §7.9's second approver for a payee's first payout or an account changed under 7 days ago is not
+     * here (run and send stay one admin); add it with a needs_second payout state when payouts move to the new console.
+     */
     static final int ACCOUNT_COOLDOWN_HOURS = 24;
 
     /**

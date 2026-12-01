@@ -45,7 +45,7 @@ import tools.jackson.databind.annotation.JsonNaming;
  * link ({@code /pay/deposit.html#<token>}); the public page opens a normal deposit checkout for exactly the linked amount
  * and Toss Payments takes it through the existing toss-confirm, so only this server ever calls the Toss API. A transfer
  * to the office account is confirmed by an admin only, with a step-up, and marks the booking {@code payment_mode = offline}
- * (the owner is texted). Off, every route here answers 404.
+ * (the other admins are texted). Off, every route here answers 404.
  */
 @RestController
 public class DepositRoutes {
@@ -115,6 +115,8 @@ public class DepositRoutes {
         String token = Codec.b64url(Codec.random(TOKEN_BYTES));
         Instant expires = linkExpiry(Instant.now(), b.payDueAt(), Peak.kstToUtc(b.visitDate(), b.startHour()).orElse(null));
         tx.executeWithoutResult(s -> {
+            // The booking row, not the link row, is the lock: a first send has no link row yet to lock.
+            Sql.on(db, "SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE", id).query(Integer.class).single();
             boolean recent = Sql.on(db, "SELECT created_at > now() - make_interval(secs => $2) FROM deposit_links WHERE booking_id = $1 FOR UPDATE",
                     id, (double) RESEND_GAP.toSeconds()).query(Boolean.class).optional().orElse(false);
             if (recent) throw ApiError.conflict("deposit_link_recent");
@@ -184,7 +186,7 @@ public class DepositRoutes {
     /**
      * An admin confirms a bank transfer to the office account as the deposit (never a consultant, always with a fresh
      * step-up): the booking is confirmed as a Toss deposit would be, marked offline (no Toss refund or reconcile ever
-     * runs for it), and the owner gets a text.
+     * runs for it), and the other admins get a text.
      */
     @PostMapping("/v1/admin/bookings/{id}/deposit-confirm")
     public ResponseEntity<byte[]> confirm(HttpServletRequest req, @PathVariable("id") String idText) {
@@ -198,6 +200,8 @@ public class DepositRoutes {
         if (depositor.isEmpty() || depositor.codePointCount(0, depositor.length()) > DEPOSITOR_MAX) throw ApiError.badRequest("invalid_depositor");
         BookingRow b = BookingRow.load(db, id);
         if (!Automation.allowed(db, id)) throw ApiError.conflict("offline_booking");
+        // An app booking pays its balance in the app; offline would lock that checkout for the whole booking.
+        if ("app".equals(Sql.on(db, "SELECT channel FROM bookings WHERE id = $1", id).query(String.class).single())) throw ApiError.conflict("app_booking");
         long deposit = BookingCore.depositDue(b);
         if (deposit <= 0) throw ApiError.badRequest("amount_required");
         tx.executeWithoutResult(s -> {
@@ -207,7 +211,7 @@ public class DepositRoutes {
             BookingEvents.append(db, id, "money", null, "deposit_confirmed", "staff", a.id(), null, Json.obj("amount", deposit, "manual", true));
             Ops.audit(db, "staff", a.id(), "deposit.manual_confirm", id.toString(), Json.obj("amount", deposit));
         });
-        owner.notifyOwner("deposit.manual_confirm", "예약 " + b.number() + " 예약금 " + won(deposit) + "원을 계좌 입금으로 확인했어요");
+        owner.notifyAdmins(a.id(), "deposit.manual_confirm", "예약 " + b.number() + " 예약금 " + won(deposit) + "원을 계좌 입금으로 확인했어요");
         BookingRow after = BookingRow.load(db, id);
         BookingCore.afterDeposit(notify, chat, after, deposit);
         return Http.json(200, after.json());
