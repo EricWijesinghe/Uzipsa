@@ -335,8 +335,6 @@
 	# Expo console: file names under _expo/ and assets/ carry content hashes, but the shell revalidates like the rest.
 	# Only the shell page (index.html) is templated, as for the Flutter shells below. A hashed file that is gone (a tab
 	# left open across an update) is a 404, not the shell with 200, so the bundle loader fails cleanly and reloads.
-	import dev-console-{args[0]}-{$DEV_ONLY}
-
 	redir /admin /admin/
 	handle_path /admin/* {
 		root * /srv/console
@@ -350,6 +348,9 @@
 		templates @console_shell
 		file_server
 	}
+
+	# The developer console at /dev/ (snippet dev-console above).
+	import dev-console-{args[0]}-{$DEV_ONLY}
 
 	# Flutter web output has no content hashes in its file names (main.dart.js, main.dart.wasm, canvaskit/,
 	# assets/), so a cached copy can be older than the bootstrap that loads it and break the app after a
@@ -451,8 +452,8 @@
 
 # The developer host. DEV_SITE is DEV_HOST (compose); without one it is this placeholder, plain HTTP on a port the
 # container does not publish. The developer console lives here (/dev/, snippet dev-console); the rest is the shared site
-# stamped `dev` (security/Edge.java). Anyone outside DEV_ALLOW (CIDRs; compose defaults it
-# to the tailnet, 100.64.0.0/10 and fd7a:115c:a1e0::/48) gets 404 for every path: rewrite runs before every handle.
+# stamped `dev` (security/Edge.java). Anyone outside DEV_ALLOW (CIDRs; compose defaults it to the tailnet, 100.64.0.0/10
+# and fd7a:115c:a1e0::/48) gets 404 for every path: rewrite runs before every handle.
 {$DEV_SITE:http://dev.invalid:2022} {
 	import tls-{$TLS_MODE}
 	@outside not remote_ip {$DEV_ALLOW:100.64.0.0/10 fd7a:115c:a1e0::/48}
