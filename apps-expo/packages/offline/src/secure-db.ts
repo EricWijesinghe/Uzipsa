@@ -33,15 +33,18 @@ function wrap(db: SQLiteDatabase): Sql {
 
 async function unlock(key: string): Promise<SQLiteDatabase> {
   const db = await openDatabaseAsync(DB_NAME);
-  const cipher = await db.getAllAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
-  if (!cipher[0]?.cipher_version) {
-    await db.closeAsync();
-    throw new Error('sqlcipher_missing');
+  try {
+    const cipher = await db.getAllAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
+    if (!cipher[0]?.cipher_version) throw new Error('sqlcipher_missing');
+    await db.execAsync(`PRAGMA key = "x'${key}'"`);
+    // A wrong key fails here, not on the first real read.
+    await db.getAllAsync('SELECT count(*) FROM sqlite_master');
+    return db;
+  } catch (e) {
+    // Closed before the caller deletes the file (an open database cannot be deleted); the first error is the one thrown.
+    await db.closeAsync().catch(() => undefined);
+    throw e;
   }
-  await db.execAsync(`PRAGMA key = "x'${key}'"`);
-  // A wrong key fails here, not on the first real read.
-  await db.getAllAsync('SELECT count(*) FROM sqlite_master');
-  return db;
 }
 
 /**

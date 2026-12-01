@@ -27,6 +27,7 @@ export interface SyncPage {
 
 export const DONE_KEEP_MS = 2 * 60 * 60 * 1000;
 const CURSOR = 'sync.cursor';
+const OWNER = 'owner';
 
 /** The view as stored: everything but the customer's phone. */
 export function storable(j: JobView): JobView {
@@ -69,11 +70,25 @@ export class JobCache {
     );
   }
 
+  /** The leader whose jobs these are (the session subject), or null for a store from before owners were kept. */
+  async owner(): Promise<string | null> {
+    const [r] = await this.sql.all<{ value: string }>('SELECT value FROM kv WHERE key = ?', OWNER);
+    return r?.value ?? null;
+  }
+
+  async setOwner(subject: string): Promise<void> {
+    await this.putKv(OWNER, subject);
+  }
+
   private async setCursor(cursor: number) {
+    await this.putKv(CURSOR, String(cursor));
+  }
+
+  private async putKv(key: string, value: string) {
     await this.sql.run(
       'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      CURSOR,
-      String(cursor),
+      key,
+      value,
     );
   }
 

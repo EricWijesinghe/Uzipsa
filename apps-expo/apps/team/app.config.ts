@@ -66,6 +66,9 @@ export function buildConfig(env: Env): ExpoConfig {
       versionCode: build,
       adaptiveIcon: { backgroundColor: '#27A2BD' },
       permissions: [],
+      // No Auto Backup: it would copy the queued job photos (plain files) to the cloud and restore a job store whose
+      // Keystore key never comes back.
+      allowBackup: false,
     },
     locales: {
       ko: { ios: { CFBundleDisplayName: '우집사 팀' }, android: { app_name: '우집사 팀' } },
