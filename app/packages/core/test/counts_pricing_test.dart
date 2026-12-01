@@ -102,7 +102,7 @@ void main() {
       expect(s.isMultiSelect, isTrue);
       expect(s.countCap, 1);
       expect(s.multiDiscountBps, 1000);
-      expect(s.fromPrice, 80000);
+      expect(s.units.single.price, 80000);
     });
 
     test('service without max_each allows up to kMaxCount per option', () {

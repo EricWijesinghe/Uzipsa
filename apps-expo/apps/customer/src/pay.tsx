@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Modal, Platform, StyleSheet, View } from 'react-native';
 
 import {
   applyCoupon,
@@ -18,11 +18,12 @@ import {
 } from '@uzipsa/api';
 import { couponDiscount, couponsFor, type Coupon } from '@uzipsa/domain';
 import { i18next, useT, type MessageKey } from '@uzipsa/i18n';
-import { BottomSheet, ConfirmDialog, InfoRow, ListRow, useToast, space } from '@uzipsa/ui';
+import { BottomSheet, InfoRow, ListRow, PayButton, useToast, space } from '@uzipsa/ui';
 
 import { methodLabel } from './flow';
 import { PAY_APP_SCHEME } from './paylinks';
 import { savePending } from './pending';
+import { Screen } from './screen';
 
 /**
  * Hosted page address per checkout, for the WebView screen. Kept here rather than in route params, which the router
@@ -62,8 +63,8 @@ function priced(b: Booking): Priced | null {
 }
 
 /**
- * The payment of a payment request card (c16-c18): coupon sheet (skipped without usable coupons), the amount check
- * (확정 금액 / 쿠폰 할인 / 결제 금액), the Toss method when there is more than one, then the hosted Toss page. The
+ * The payment of a payment request card (c16-c18): coupon sheet (skipped without usable coupons), the checkout screen
+ * (확정 금액 / 쿠폰 할인 / 결제 금액 over a fixed PayButton), the Toss method when there is more than one, then the hosted Toss page. The
  * coupon is put on the booking before the amount check, so the amount shown is the amount charged.
  */
 export function usePay(): {
@@ -181,6 +182,10 @@ export function usePay(): {
     });
 
   const close = () => setStep(null);
+  // Leaving the checkout waits for a running payment step, as the dialog's cancel did.
+  const leaveCheckout = () => {
+    if (!busy) close();
+  };
   const ui = (
     <>
       <BottomSheet visible={step?.kind === 'coupon'} title={t('coupon')} onClose={close} closeLabel={t('close')}>
@@ -203,23 +208,30 @@ export function usePay(): {
           </View>
         ) : null}
       </BottomSheet>
-      <ConfirmDialog
-        visible={step?.kind === 'confirm'}
-        title={t('payConfirmTitle')}
-        confirmLabel={t('quotePayFull')}
-        cancelLabel={t('cancel')}
-        busy={busy}
-        onCancel={close}
-        onConfirm={() => step?.kind === 'confirm' && void pay(step.booking, step.quoteId)}
-      >
+      <Modal visible={step?.kind === 'confirm'} animationType="slide" onRequestClose={leaveCheckout}>
         {step?.kind === 'confirm' ? (
-          <View style={s.list}>
-            <InfoRow label={t('payQuoteAmount')} value={won(step.booking.final_price)} />
-            <InfoRow label={t('payCouponDiscount')} value={`−${won(step.booking.discount ?? 0)}`} />
-            <InfoRow label={t('payDueAmount')} value={won(step.booking.deposit)} strong />
-          </View>
+          <Screen
+            title={t('payConfirmTitle')}
+            onBack={leaveCheckout}
+            footer={
+              <PayButton
+                label={
+                  step.booking.deposit > 0 ? t('payAmount', { amount: won(step.booking.deposit) }) : t('quotePayFull')
+                }
+                note={t('payNoExtraCharge')}
+                busy={busy}
+                onPress={() => void pay(step.booking, step.quoteId)}
+              />
+            }
+          >
+            <View style={s.list}>
+              <InfoRow label={t('payQuoteAmount')} value={won(step.booking.final_price)} />
+              <InfoRow label={t('payCouponDiscount')} value={`−${won(step.booking.discount ?? 0)}`} />
+              <InfoRow label={t('payDueAmount')} value={won(step.booking.deposit)} strong />
+            </View>
+          </Screen>
         ) : null}
-      </ConfirmDialog>
+      </Modal>
       <BottomSheet
         visible={step?.kind === 'method'}
         title={t('apPgPickMethod')}

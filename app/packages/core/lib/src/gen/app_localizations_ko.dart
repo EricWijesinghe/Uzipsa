@@ -1645,11 +1645,6 @@ class TKo extends T {
   }
 
   @override
-  String fromPrice(String price) {
-    return '$price~';
-  }
-
-  @override
   String get quoteBadge => '견적';
 
   @override
@@ -1896,6 +1891,9 @@ class TKo extends T {
   String payAmount(String amount) {
     return '$amount 결제하기';
   }
+
+  @override
+  String get payNoExtraCharge => '결제 후 추가 금액이 발생하지 않습니다.';
 
   @override
   String get needMethod => '결제수단을 등록해 주세요';
@@ -6289,7 +6287,60 @@ class TKo extends T {
   String get cRbCheck_dns_keep_old => '예전 A/AAAA 레코드는 닫을 때까지 두고, www.새도메인 추가';
 
   @override
+  String get cRbCheck_work_host_dns =>
+      '직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기';
+
+  @override
   String get cRbCheck_version_floor => '새 스토어 앱이 나온 뒤: 사업자 정보에서 최소 앱 버전 올리기';
+
+  @override
+  String get cRbWorkTitle => '직원용 주소';
+
+  @override
+  String cRbWorkNone(String domain) {
+    return '아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.$domain). DNS에 A 레코드를 먼저 추가하세요.';
+  }
+
+  @override
+  String cRbWorkCurrent(String host) {
+    return '직원용 주소: $host';
+  }
+
+  @override
+  String get cRbWorkSplitOn => '분리 켜짐: 콘솔은 직원용 주소에서만 열려요';
+
+  @override
+  String get cRbWorkSplitOff => '분리 꺼짐: 콘솔이 서비스 주소에서도 열려요';
+
+  @override
+  String cRbWorkInvalid(String domain) {
+    return '도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.$domain';
+  }
+
+  @override
+  String get cRbWorkSplit => '콘솔을 직원용 주소에서만 열기';
+
+  @override
+  String get cRbWorkSplitWarn =>
+      '켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.';
+
+  @override
+  String get cRbWorkSplitQueued => '분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.';
+
+  @override
+  String get cRbWorkUnsplit => '분리 끄기';
+
+  @override
+  String get cRbWorkClear => '직원용 주소 지우기';
+
+  @override
+  String get cRbWorkRunning => '서버에서 바꾸는 중이에요';
+
+  @override
+  String get cRbWorkDone => '바꿨어요';
+
+  @override
+  String get cRbWorkOpen => '직원용 주소로 열기';
 
   @override
   String cRbServerMoved(String base) {
@@ -6379,57 +6430,6 @@ class TKo extends T {
 
   @override
   String get cRbKindDomainSet => '도메인 바꾸기';
-
-  @override
-  String get cRbCheck_work_host_dns => '직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기';
-
-  @override
-  String get cRbWorkTitle => '직원용 주소';
-
-  @override
-  String cRbWorkNone(String domain) {
-    return '아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.$domain). DNS에 A 레코드를 먼저 추가하세요.';
-  }
-
-  @override
-  String cRbWorkCurrent(String host) {
-    return '직원용 주소: $host';
-  }
-
-  @override
-  String get cRbWorkSplitOn => '분리 켜짐: 콘솔은 직원용 주소에서만 열려요';
-
-  @override
-  String get cRbWorkSplitOff => '분리 꺼짐: 콘솔이 서비스 주소에서도 열려요';
-
-  @override
-  String cRbWorkInvalid(String domain) {
-    return '도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.$domain';
-  }
-
-  @override
-  String get cRbWorkSplit => '콘솔을 직원용 주소에서만 열기';
-
-  @override
-  String get cRbWorkSplitWarn => '켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.';
-
-  @override
-  String get cRbWorkSplitQueued => '분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.';
-
-  @override
-  String get cRbWorkUnsplit => '분리 끄기';
-
-  @override
-  String get cRbWorkClear => '직원용 주소 지우기';
-
-  @override
-  String get cRbWorkRunning => '서버에서 바꾸는 중이에요';
-
-  @override
-  String get cRbWorkDone => '바꿨어요';
-
-  @override
-  String get cRbWorkOpen => '직원용 주소로 열기';
 
   @override
   String get cRbKindWorkhostSet => '직원용 주소 정하기';
