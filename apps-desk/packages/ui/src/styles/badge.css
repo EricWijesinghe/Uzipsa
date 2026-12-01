@@ -1,0 +1,228 @@
+/* ── 토글 · 배지 · 태그 ────────────────────────────────── */
+/* 토글 버튼: 켜고 끄는 거름 조건. 켜지면 옅은 파랑(파랑 채움은 한 화면에 하나뿐이라 쓰지 않는다). */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-control-bottom);
+  border-radius: var(--r-4);
+  background: var(--control);
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .toggle:hover {
+    background: var(--control-hover);
+  }
+}
+.toggle:active {
+  background: var(--control-press);
+}
+.toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--blue-200);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.toggle svg {
+  width: 14px;
+  height: 14px;
+}
+.toggle__count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 배지: 상태를 알린다. 옅은 바탕 + 같은 색 글자. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-4);
+  background: var(--st-mute-soft);
+  color: var(--st-mute-text);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.badge--ring {
+  background: var(--st-ring-soft);
+  color: var(--st-ring-text);
+}
+.badge--ok {
+  background: var(--st-ok-soft);
+  color: var(--st-ok-text);
+}
+.badge--miss {
+  background: var(--st-miss-soft);
+  color: var(--st-miss-text);
+}
+.badge--warn {
+  background: var(--st-warn-soft);
+  color: var(--st-warn-text);
+}
+.badge--l {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-13);
+}
+.badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 태그: 브랜드 · 유입 경로 같은 분류 이름. 색을 쓰지 않는다(강조색이 늘어나면 상태가 묻힌다). */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--r-4);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag--strong {
+  background: var(--grey-900);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--st-mute);
+}
+.dot--ring {
+  background: var(--st-ring);
+}
+.dot--ok {
+  background: var(--st-ok);
+}
+.dot--miss {
+  background: var(--st-miss);
+}
+.dot--warn {
+  background: var(--st-warn);
+}
+/* 울리는 중만 숨을 쉰다 — 상태를 알리는 움직임이라 장식이 아니다. 움직임 줄이기에선 멈춘다. */
+.dot--live {
+  position: relative;
+}
+.dot--live::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  color: var(--st-ring);
+  opacity: 0;
+  animation: breathe 1.6s var(--ease) infinite;
+}
+@keyframes breathe {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot--live::after {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+/* 숫자 배지 — 메뉴 아이콘 위에 붙는 빨간 동그라미. */
+.count {
+  display: inline-grid;
+  place-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--st-miss);
+  color: #ffffff;
+  font-size: var(--fs-11);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.count--quiet {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.kbd-group {
+  display: inline-flex;
+  gap: 2px;
+}
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-control-bottom);
+  border-radius: var(--r-4);
+  background: var(--control);
+  color: var(--text-3);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  /* <kbd> 의 기본 글꼴(고정폭)을 쓰지 않는다. */
+  font-family: inherit;
+}
+
+.avatar {
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.avatar--s {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-11);
+}
+.avatar--l {
+  width: 48px;
+  height: 48px;
+  font-size: var(--fs-18);
+}

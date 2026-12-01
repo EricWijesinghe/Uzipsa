@@ -1,0 +1,236 @@
+/*
+  일하는 영역 안의 칸. 칸마다 따로 굴러가고, 칸 사이의 선을 끌어 너비를 바꾼다(두 번 누르면 처음 너비).
+  창이 좁아지면 옆 칸이 접혀 떠 있는 칸이 된다 — 단추로 열고, 바깥을 누르거나 Esc 를 누르면 닫힌다.
+*/
+.pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.splitter {
+  position: relative;
+  background: var(--line);
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+/* 선은 1px 이지만 잡는 자리는 양옆으로 4px 씩 넓다. */
+.splitter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+}
+.splitter:hover,
+.splitter[data-active='true'] {
+  background: var(--accent);
+}
+
+/* ── 상담 화면: 오늘 들어온 전화 | 통화 | 견적 ──
+   wide: 세 칸 · mid: 목록 접힘 · narrow · compact: 목록 · 견적 접힘 */
+.desk {
+  --today-w: 296px;
+  --quote-w: 336px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--today-w) 1px minmax(0, 1fr) 1px var(--quote-w);
+}
+
+/* 칸마다 열을 박아 둔다 — 접혀 떠 있는 칸이 흐름에서 빠져도 통화 칸이 제 열에 남는다. */
+.pane--today {
+  grid-column: 1;
+  background: var(--layer);
+}
+.splitter[data-split='today'] {
+  grid-column: 2;
+}
+.pane--call {
+  grid-column: 3;
+  background: var(--surface);
+}
+.splitter[data-split='quote'] {
+  grid-column: 4;
+}
+.pane--quote {
+  grid-column: 5;
+  background: var(--layer);
+}
+
+.win:not([data-bp='wide']) .desk {
+  grid-template-columns: 0 0 minmax(0, 1fr) 1px var(--quote-w);
+}
+.win:not([data-bp='wide']) .pane--today {
+  grid-column: auto;
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: min(320px, 86%);
+  border-right: 1px solid var(--stroke);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(-104%);
+  visibility: hidden;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    visibility 0s linear var(--dur-base);
+}
+.win:not([data-bp='wide']) .desk[data-open='today'] .pane--today {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.win:not([data-bp='wide']) .splitter[data-split='today'] {
+  display: none;
+}
+
+.win[data-bp='narrow'] .desk,
+.win[data-bp='compact'] .desk {
+  grid-template-columns: 0 0 minmax(0, 1fr) 0 0;
+}
+.win[data-bp='narrow'] .pane--quote,
+.win[data-bp='compact'] .pane--quote {
+  grid-column: auto;
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(360px, 92%);
+  border-left: 1px solid var(--stroke);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(104%);
+  visibility: hidden;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    visibility 0s linear var(--dur-base);
+}
+.win[data-bp='narrow'] .desk[data-open='quote'] .pane--quote,
+.win[data-bp='compact'] .desk[data-open='quote'] .pane--quote {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.win[data-bp='narrow'] .splitter[data-split='quote'],
+.win[data-bp='compact'] .splitter[data-split='quote'] {
+  display: none;
+}
+
+/* 통화 칸 위쪽 줄. 접힌 칸을 여는 단추가 여기에 놓인다. */
+.calltabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 6px 0 6px;
+  background: var(--layer);
+  border-bottom: 1px solid var(--line);
+}
+.calltabs__tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 39px;
+  flex-shrink: 0;
+}
+.calltabs__list {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.calltabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── 수신 기록 · 검색 · 설정: 위에 도구 줄, 아래에 목록 | 상세 ── */
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 6px;
+  flex-shrink: 0;
+  min-height: 52px;
+  padding: 10px 12px 10px 16px;
+  background: var(--layer);
+  border-bottom: 1px solid var(--line);
+}
+.toolbar__title {
+  font-size: var(--fs-16);
+  font-weight: 600;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+/* 상세 칸은 줄을 골랐을 때만 열린다. 창이 좁으면 목록 위에 떠서 열린다. */
+.split {
+  --detail-w: 420px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0 0;
+}
+.split[data-detail='open'] {
+  grid-template-columns: minmax(0, 1fr) 1px var(--detail-w);
+}
+.split > .pane--list {
+  grid-column: 1;
+}
+.split > .splitter {
+  grid-column: 2;
+}
+.split > .pane--detail {
+  grid-column: 3;
+}
+.split:not([data-detail='open']) > .splitter,
+.split:not([data-detail='open']) > .pane--detail {
+  display: none;
+}
+.pane--list {
+  background: var(--surface);
+  container-type: inline-size;
+  container-name: list;
+}
+.pane--detail {
+  background: var(--surface);
+}
+
+.win:is([data-bp='narrow'], [data-bp='compact']) .split[data-detail='open'] {
+  grid-template-columns: minmax(0, 1fr) 0 0;
+}
+.win:is([data-bp='narrow'], [data-bp='compact']) .split > .splitter {
+  display: none;
+}
+.win:is([data-bp='narrow'], [data-bp='compact']) .split > .pane--detail {
+  grid-column: auto;
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(420px, 94%);
+  border-left: 1px solid var(--stroke);
+  box-shadow: var(--shadow-pop);
+}

@@ -1,0 +1,10 @@
+{
+  // 작업 공간 뿌리의 설정 파일만 검사한다. 앱 · 패키지는 각자의 tsconfig 가 맡는다.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["node"]
+  },
+  "include": ["eslint.config.js", "vitest.config.ts"]
+}

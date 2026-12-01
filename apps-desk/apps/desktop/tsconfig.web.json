@@ -1,0 +1,10 @@
+{
+  // 창 안(브라우저 환경)에서 도는 코드. node · electron 타입을 넣지 않는다.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src/renderer", "src/shared"]
+}
