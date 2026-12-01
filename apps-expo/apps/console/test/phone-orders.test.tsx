@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import type { BookingOffice } from '@uzipsa/api';
 import type { FakeCall } from '@uzipsa/api/src/testing';
 
 import { findSection, groupsFor, isGated } from '../src/nav';
@@ -157,7 +158,7 @@ describe('전화 주문', () => {
 });
 
 describe('사무실 정보', () => {
-  const office = {
+  const office: BookingOffice = {
     brand_id: 2,
     inflow_source_id: null,
     channel: 'phone',
