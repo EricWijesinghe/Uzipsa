@@ -972,5 +972,9 @@
   "devSetupMore": "The business profile, service connections, payment methods and the review account are in Settings.",
   "devShowMore": "Show more",
   "devShowLess": "Show less",
-  "cRbStoreOutsideList": "· Merchant name on card statements (Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names"
+  "cRbStoreOutsideList": "· Merchant name on card statements (Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names",
+  "npkSwitch": "Passkeys in the console apps",
+  "npkHint": "On: the desk and admin apps sign in with this address's passkeys. First add both apps' signing certificate fingerprints and the Apple Team ID under app links.",
+  "err_passkey_add_on_web": "On this device, add the passkey in the web console. The app can then sign in with it.",
+  "err_web_only": "Please use this in the web console."
 }

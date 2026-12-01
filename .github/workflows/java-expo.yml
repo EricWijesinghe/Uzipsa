@@ -230,12 +230,48 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node --test scripts/ota-bundle.test.mjs
+      - run: node --test scripts/check-console-bundles.test.mjs
       # The public intake page (website/intake.html) loads no staff code and calls only the public intake routes.
       - run: node --test ../website/tests/intake.test.mjs
       - run: npm run check:banned
       # check:web reads the exported web bundles, so both builds run first.
       - run: npm run build:customer && npm run build:console
       - run: npm run check:web
+      # The served console carries the admin and developer sections (and so proves both markers survive the build).
+      - run: node scripts/check-console-bundles.mjs web apps/console/dist
+
+  # Console store apps (M5.1, plan §5 and §7.8): the staff (iOS, Android) and admin (Android) variants bundle with the
+  # left-out sections and browser-only modules resolved to their stand-ins, and the check fails a bundle that still
+  # carries admin or developer code. Plain JS output (no bytecode) so the check reads the strings. No signing, no upload.
+  console-native-bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_BASE: https://work.ci-placeholder.invalid
+    defaults:
+      run:
+        working-directory: apps-expo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps-expo/package-lock.json
+      - run: npm ci
+      - name: Staff app bundles (iOS, Android)
+        working-directory: apps-expo/apps/console
+        env: { APP_VARIANT: staff }
+        run: npx expo export --platform all --no-bytecode --clear --output-dir dist/staff
+      - name: Admin app bundle (Android)
+        working-directory: apps-expo/apps/console
+        env: { APP_VARIANT: admin }
+        run: npx expo export --platform all --no-bytecode --clear --output-dir dist/admin
+      - run: node scripts/check-console-bundles.mjs staff apps/console/dist/staff
+      - run: node scripts/check-console-bundles.mjs admin apps/console/dist/admin
 
   # Native Android build of the customer app for testing only (debug keystore, not a store build).
   android-apk: # runs beside expo, for faster feedback

@@ -297,6 +297,12 @@ final class StaffMfa {
                 .list();
     }
 
+    /** {@link #origin}, plus the console apps' Android signing keys while feature.native_passkeys is on (M5.1). */
+    static WebAuthn.Origin nativeOrigin(JdbcClient db, HttpServletRequest req, Config cfg) {
+        WebAuthn.Origin o = origin(req, cfg);
+        return new WebAuthn.Origin(o.rpId(), o.allowHttp(), AppLinks.consoleApkKeyHashes(db, cfg));
+    }
+
     // ------------------------------------------------------------------ proofs and resets
 
     /**
@@ -308,7 +314,7 @@ final class StaffMfa {
         if (given != 1) throw ApiError.badRequest("mfa_proof_required");
         if (code != null) return Codec.utf8(code).length <= MAX_PROOF_BYTES && checkTotp(db, cfg, id, code, false);
         if (recovery != null) return useRecoveryCode(db, id, recovery);
-        return checkPasskey(db, origin(req, cfg), id, purpose, passkey);
+        return checkPasskey(db, nativeOrigin(db, req, cfg), id, purpose, passkey);
     }
 
     /** Every factor of a staff member goes; call inside the caller's transaction. */

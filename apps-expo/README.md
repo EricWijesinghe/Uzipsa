@@ -4,7 +4,7 @@
 
 ```
 apps/customer    고객 앱 (Expo Router)
-apps/console     운영 콘솔 (Expo 웹, /admin 에서 서비스)
+apps/console     운영 콘솔 (Expo 웹, /admin 에서 서비스; APP_VARIANT=staff|admin 으로 상담·관리 앱, docs/store/console-apps.md)
 packages/api     서버 연결: OpenAPI 타입, 로그인 토큰, 자동 재로그인
 packages/domain  가격 계산, 전화번호 등 화면과 무관한 규칙
 packages/i18n    한국어/영어 문구 (ARB 파일에서 생성)

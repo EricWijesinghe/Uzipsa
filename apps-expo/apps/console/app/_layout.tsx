@@ -9,9 +9,11 @@ import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
 import { ConsoleBrand, startLang } from '../src/brand';
+import { installPasskeys } from '../src/passkeys';
 import { StepUpProvider } from '../src/stepup';
 
 initI18n(startLang());
+installPasskeys();
 // The previous console's face, a Pretendard subset (@font-face "Console Sans" in public/index.html, public/fonts).
 setTextFont(
   '"Console Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, sans-serif',

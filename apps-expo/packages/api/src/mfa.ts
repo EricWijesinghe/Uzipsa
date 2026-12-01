@@ -111,10 +111,93 @@ const credentials = (): CredentialsLike | null => {
   return typeof pkc === 'function' && nav?.credentials ? nav.credentials : null;
 };
 
-/** Web passkeys need a browser with WebAuthn (native passkeys come with the console store build, M5.1). */
-export const passkeysSupported = () => credentials() !== null;
+/**
+ * A platform passkey API taking and returning WebAuthn JSON (every binary field base64url). The console's native
+ * builds register one (apps/console/src/passkeys.native.ts); the customer and team apps never do.
+ */
+export interface NativePasskeys {
+  supported(): boolean;
+  get(request: Record<string, unknown>): Promise<{
+    id: string;
+    rawId?: string;
+    response: { clientDataJSON: string; authenticatorData: string; signature: string };
+  }>;
+  create(request: Record<string, unknown>): Promise<{
+    id: string;
+    rawId?: string;
+    response: {
+      clientDataJSON: string;
+      authenticatorData?: string;
+      publicKey?: string;
+      publicKeyAlgorithm?: number;
+      transports?: string[];
+    };
+  }>;
+}
+
+let native: NativePasskeys | null = null;
+
+/** Installs (or with null removes) the platform passkey API; the browser's WebAuthn is used while none is set. */
+export const setNativePasskeys = (impl: NativePasskeys | null) => {
+  native = impl;
+};
+
+/** Passkeys need a browser with WebAuthn, or the console app's platform API (M5.1). */
+export const passkeysSupported = () => (native ? native.supported() : credentials() !== null);
 
 type Options = { challenge_id: string; public_key: Record<string, unknown> };
+
+/** The platform API's refusals: a closed prompt or a timeout is a cancel; anything else (no passkey here) a failure. */
+const nativeRefusal = (e: unknown) => {
+  const code = (e as { error?: unknown } | null)?.error;
+  return new ApiError(
+    0,
+    code === 'UserCancelled' || code === 'TimedOut' || code === 'Interrupted' ? 'cancelled' : 'passkey_failed',
+  );
+};
+
+async function nativeAssertion(api: NativePasskeys, options: Options): Promise<PasskeyProof> {
+  let cred: Awaited<ReturnType<NativePasskeys['get']>>;
+  try {
+    cred = await api.get(options.public_key);
+  } catch (e) {
+    throw nativeRefusal(e);
+  }
+  return {
+    challenge_id: options.challenge_id,
+    credential_id: cred.rawId ?? cred.id,
+    client_data_json: cred.response.clientDataJSON,
+    authenticator_data: cred.response.authenticatorData,
+    signature: cred.response.signature,
+  };
+}
+
+/**
+ * A new passkey from the platform API. The server takes the key as SubjectPublicKeyInfo, which Android hands over;
+ * where the platform gives only the attestation object (iOS), the passkey is added in the web console instead, and
+ * the app then signs in with it (same work host).
+ */
+async function nativeCreate(api: NativePasskeys, options: Options, name: string) {
+  let cred: Awaited<ReturnType<NativePasskeys['create']>>;
+  try {
+    cred = await api.create(options.public_key);
+  } catch (e) {
+    throw nativeRefusal(e);
+  }
+  const r = cred.response;
+  if (!r.publicKey || !r.authenticatorData || r.publicKeyAlgorithm === undefined)
+    throw new ApiError(0, 'passkey_add_on_web');
+  return {
+    challenge_id: options.challenge_id,
+    credential_id: cred.rawId ?? cred.id,
+    client_data_json: r.clientDataJSON,
+    authenticator_data: r.authenticatorData,
+    public_key: r.publicKey,
+    public_key_algorithm: r.publicKeyAlgorithm,
+    transports: r.transports ?? [],
+    name,
+  };
+}
 type Cred = { type: string; id: string; transports?: string[] };
 
 const withBytes = (list: unknown) =>
@@ -133,6 +216,7 @@ const browserRefusal = (e: unknown) => {
 
 /** Asks the browser for an assertion over the server's options (sign-in or step-up). Cancelled = ApiError(0, 'cancelled'). */
 export async function passkeyAssertion(options: Options): Promise<PasskeyProof> {
+  if (native) return nativeAssertion(native, options);
   const creds = credentials();
   if (!creds) throw new ApiError(0, 'passkey_unsupported');
   const pk = options.public_key;
@@ -170,6 +254,7 @@ interface AttestationLike {
 }
 
 async function createPasskey(options: Options, name: string) {
+  if (native) return nativeCreate(native, options, name);
   const creds = credentials();
   if (!creds) throw new ApiError(0, 'passkey_unsupported');
   const pk = options.public_key;
