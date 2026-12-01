@@ -85,7 +85,15 @@ class RouteTableTest {
             RustRoutes.key("POST", "/v1/leads"), RustRoutes.key("GET", "/v1/admin/leads"), RustRoutes.key("PUT", "/v1/admin/leads/{id}"),
             RustRoutes.key("GET", "/v1/admin/leads/export"), RustRoutes.key("GET", "/v1/admin/price-matrix"),
             RustRoutes.key("POST", "/v1/admin/price-matrix"), RustRoutes.key("PUT", "/v1/admin/price-matrix/{id}"),
-            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"));
+            RustRoutes.key("PUT", "/v1/admin/price-extras"), RustRoutes.key("GET", "/v1/admin/price-matrix/quote"),
+            // M3.3 worker pool
+            RustRoutes.key("GET", "/v1/team/crew"), RustRoutes.key("GET", "/v1/team/crew/available"), RustRoutes.key("POST", "/v1/team/crew/requests"),
+            RustRoutes.key("POST", "/v1/team/crew/requests/{id}/cancel"), RustRoutes.key("DELETE", "/v1/team/crew/days/{id}"),
+            RustRoutes.key("GET", "/v1/team/worker/days"), RustRoutes.key("POST", "/v1/team/worker/days/{id}/accept"),
+            RustRoutes.key("POST", "/v1/team/worker/days/{id}/reject"), RustRoutes.key("PUT", "/v1/team/worker/days-off"),
+            RustRoutes.key("GET", "/v1/admin/workers"), RustRoutes.key("POST", "/v1/admin/workers"), RustRoutes.key("PUT", "/v1/admin/workers/{id}/wage"),
+            RustRoutes.key("POST", "/v1/admin/workers/{id}/remove"), RustRoutes.key("GET", "/v1/admin/crew-requests"),
+            RustRoutes.key("POST", "/v1/admin/crew-requests/{id}/decide"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
