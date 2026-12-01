@@ -329,6 +329,7 @@ public class CallDeskRoutes {
         MemoInput in = StaffRoutes.strict(req, MemoInput.class);
         String body = in.body().strip();
         if (body.codePointCount(0, body.length()) > MEMO_MAX) throw ApiError.badRequest("memo_too_long");
+        if (in.revision() < 0 || in.revision() >= 1_000_000) throw ApiError.badRequest("invalid_revision");
         if (Sql.on(db, "SELECT count(*) FROM calls WHERE id = $1", id).query(Long.class).single() == 0) throw ApiError.notFound();
         int next = in.revision() + 1;
         // The revision check is in the statement: two editors starting from the same text cannot both win.

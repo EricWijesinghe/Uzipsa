@@ -76,12 +76,18 @@ final class CallStats {
             if (h != null) byHash.computeIfAbsent(h, k -> new ArrayList<>()).add(c);
         }
         byHash.values().forEach(l -> l.sort(Comparator.comparing(Call::startedAt)));
+        Map<String, java.util.TreeSet<Instant>> orderTimes = new HashMap<>();
+        for (Order o : orders) {
+            if (o.phoneHash() != null) orderTimes.computeIfAbsent(o.phoneHash(), k -> new java.util.TreeSet<>()).add(o.orderedAt());
+        }
         List<Call> out = new ArrayList<>();
         for (Order o : orders) {
-            List<Call> mine = o.phoneHash() == null ? List.of() : byHash.getOrDefault(o.phoneHash(), List.of());
-            Instant previous = orders.stream().filter(p -> p != o && o.phoneHash() != null && o.phoneHash().equals(p.phoneHash())
-                    && p.orderedAt().isBefore(o.orderedAt())).map(Order::orderedAt).max(Comparator.naturalOrder()).orElse(null);
-            out.add(chainStart(mine, o.orderedAt(), previous));
+            if (o.phoneHash() == null) {
+                out.add(null);
+                continue;
+            }
+            Instant previous = orderTimes.get(o.phoneHash()).lower(o.orderedAt());
+            out.add(chainStart(byHash.getOrDefault(o.phoneHash(), List.of()), o.orderedAt(), previous));
         }
         return out;
     }

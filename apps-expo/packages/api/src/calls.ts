@@ -13,6 +13,8 @@ export type CallStatus = 'ringing' | 'answered' | 'missed' | 'unknown';
 /** Where a live call rang: the keyphone and the staff member at that desk. */
 export interface CallRing {
   phone_id: number;
+  /** Detail only. */
+  staff_id?: string | null;
   label: string;
   number: string;
   staff_name: string | null;
@@ -34,6 +36,7 @@ export interface CallRow {
   connected_at: string | null;
   ended_at?: string | null;
   in_duration_sec?: number | null;
+  answered_by?: string | null;
   answered_by_name?: string | null;
   memo: string | null;
   memo_revision: number | null;
@@ -81,6 +84,9 @@ export const callDetail = (api: Api, callId: number) => call<CallDetail>(api, 'G
 /** `revision`: the one the text was started from (0: none). 409 `memo_changed` when someone saved in between. */
 export const saveCallMemo = (api: Api, callId: number, body: string, revision: number) =>
   call<CallDetail>(api, 'PUT', `/v1/admin/calls/${callId}/memo`, { body: { body, revision } });
+/** A person's fix of the brand or who answered (marked manual: a later CDR or ring keeps it). `answered_by` "" clears. */
+export const fixCallAttribution = (api: Api, callId: number, body: { brand_id?: number; answered_by?: string }) =>
+  call<CallDetail>(api, 'PUT', `/v1/admin/calls/${callId}/attribution`, { body });
 
 /** One group's numbers (a desk, source, brand, 050 number or hour). */
 export interface CallMeasures {
