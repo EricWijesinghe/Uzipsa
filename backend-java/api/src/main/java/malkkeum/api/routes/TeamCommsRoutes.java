@@ -179,6 +179,8 @@ public class TeamCommsRoutes {
     @GetMapping("/v1/team/notices")
     public ResponseEntity<byte[]> myNotices(HttpServletRequest req) {
         Crew c = crew(req);
+        // The store-review demo crew sees no company notice (demo scope, M3.1).
+        if (c.leader() && Sql.on(db, "SELECT demo FROM pros WHERE id = $1", c.id()).query(Boolean.class).single()) return Http.json(200, List.of());
         List<String> aud = audiencesFor(c.leader());
         List<Object> rows = Sql.on(db, "SELECT " + NOTICE_COLS + " FROM crew_notices WHERE active AND audience IN ($1, $2) ORDER BY pinned DESC, created_at DESC LIMIT $3",
                 aud.get(0), aud.get(1), (long) NOTICE_LIMIT).query((rs, n) -> (Object) notice(rs)).list();
@@ -270,7 +272,7 @@ public class TeamCommsRoutes {
     private void announce(long id, String audience, String title) {
         Map<String, Object> data = Json.obj("notice_id", id);
         if (!audience.equals("workers")) {
-            for (UUID pro : Sql.on(db, "SELECT id FROM pros WHERE kind = 'crew' AND status = 'verified' AND deleted_at IS NULL").query(UUID.class).list()) {
+            for (UUID pro : Sql.on(db, "SELECT id FROM pros WHERE kind = 'crew' AND status = 'verified' AND deleted_at IS NULL AND NOT demo").query(UUID.class).list()) {
                 notify.notify(Recipient.pro(pro), "crew.notice", "사무실 공지", title, data);
             }
         }
