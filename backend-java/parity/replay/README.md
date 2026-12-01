@@ -34,7 +34,7 @@ marked `last` (they end an identity or the data the rest uses: sign-out-all, own
 
 ## Intentional differences (Rust-only behaviour kept out of the Java server, with the reason)
 
-In the replay, `explained` holds three: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had, `GET /v1/admin/domains #happy` and `GET /v1/admin/pros #happy` (the work host and pro kind rows below). The others differ by design and are outside the corpus:
+In the replay, `explained` holds four: the Solapi card test answers extra fields (`dead_letters`, the check details) that Rust never had, `GET /v1/admin/domains #happy`, `GET /v1/admin/pros #happy` and `GET /v1/admin/bookings/{id} #happy` (the work host, pro kind and office rows below). The others differ by design and are outside the corpus:
 
 | Where | Rust | Java | Why |
 |---|---|---|---|
