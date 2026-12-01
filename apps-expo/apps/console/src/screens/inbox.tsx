@@ -231,7 +231,18 @@ function ThreadRow({ thread, selected, onPress }: { thread: ChatThread; selected
   );
 }
 
-function ThreadView({ thread, onBack }: { thread: ChatThread; onBack?: () => void }) {
+/** One thread with its composer; `title`/`subtitle` replace the customer heading (crew threads in 팀). */
+export function ThreadView({
+  thread,
+  onBack,
+  title,
+  subtitle,
+}: {
+  thread: ChatThread;
+  onBack?: () => void;
+  title?: string;
+  subtitle?: string;
+}) {
   const { t, service } = useT();
   const api = useApi();
   const messages = useAdmin(['thread', thread.id], (a) => adminMessages(a, thread.id));
@@ -253,10 +264,10 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack?: () => voi
           <TextButton label={`‹ ${t('back')}`} onPress={onBack} />
           <View style={s.grow}>
             <Txt weight="700" numberOfLines={1}>
-              {thread.topic === 'other' ? t('topicOther') : service(thread.topic)}
+              {title ?? (thread.topic === 'other' ? t('topicOther') : service(thread.topic))}
             </Txt>
             <Txt variant="small" color={light.inkSoft} numberOfLines={1}>
-              {customerLine(t, thread.customer_name, thread.customer_phone)}
+              {subtitle ?? customerLine(t, thread.customer_name, thread.customer_phone)}
             </Txt>
           </View>
         </View>
@@ -351,7 +362,8 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
   const api = useApi();
   const { run, busy } = useRun();
   const b = (m.body ?? {}) as Record<string, unknown>;
-  const mine = m.sender !== 'customer';
+  // The office's side: staff and system lines; customers and crew members write on the other side.
+  const mine = m.sender !== 'customer' && m.sender !== 'crew';
   if (m.kind === 'system') {
     return (
       <Txt variant="small" color={light.inkMuted} style={s.system}>

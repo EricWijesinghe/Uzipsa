@@ -5,6 +5,8 @@ import {
   isApiError,
   memoryKeyStore,
   myCapabilities,
+  readTeamChat,
+  sendTeamChat,
   TEAM_DEVICE_KEY,
   TEAM_DEVICE_SECRET,
   TEAM_KEY_HEADER,
@@ -15,7 +17,12 @@ import {
   teamJob,
   teamJobs,
   teamVerify,
+  teamChat,
+  teamChatMessages,
+  teamNotices,
+  teamStats,
   teamWorkerMe,
+  workerStats,
 } from '../src';
 import { fakeApi } from '../src/testing';
 
@@ -115,5 +122,31 @@ describe('team reads', () => {
       'GET /v1/team/devices',
       'POST /v1/team/devices/d1/approve',
     ]);
+  });
+});
+
+describe('team stats, chat and notices (M3.5)', () => {
+  it('uses the team routes with the range, the text body and the paging cursor', async () => {
+    const { api, calls } = fakeApi(() => ({ body: [] }), 'team');
+    await api.session.save(tokens);
+    await teamStats(api, '2026-12-01', '2026-12-07');
+    await workerStats(api, '2026-12-01', '2026-12-31');
+    await teamChat(api);
+    await teamChatMessages(api);
+    await teamChatMessages(api, '2026-12-01T00:00:00Z');
+    await sendTeamChat(api, '도착했어요');
+    await readTeamChat(api);
+    await teamNotices(api);
+    expect(calls.map((c) => `${c.method} ${c.path}${c.query}`)).toEqual([
+      'GET /v1/team/stats?from=2026-12-01&to=2026-12-07',
+      'GET /v1/team/worker/stats?from=2026-12-01&to=2026-12-31',
+      'GET /v1/team/chat',
+      'GET /v1/team/chat/messages',
+      'GET /v1/team/chat/messages?before=2026-12-01T00%3A00%3A00Z',
+      'POST /v1/team/chat/messages',
+      'POST /v1/team/chat/read',
+      'GET /v1/team/notices',
+    ]);
+    expect(calls[5]?.body).toEqual({ kind: 'text', text: '도착했어요' });
   });
 });

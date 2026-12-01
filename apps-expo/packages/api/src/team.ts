@@ -8,6 +8,7 @@ import { ApiError } from './errors';
 import { call } from './http';
 import { randomKey } from './idempotency';
 import type { KeyStore } from './session';
+import type { ChatMessage, ChatThread } from './v1';
 
 const id = encodeURIComponent;
 
@@ -160,3 +161,60 @@ export async function approveTeamDevice(api: Api, requestId: string, store: KeyS
   });
   if (!res.ok) throw ApiError.from(res.status, await res.json().catch(() => undefined));
 }
+
+// ---- M3.5: own stats, the crew chat with the office, and office notices ----
+/** A team leader's numbers over visit dates; the rates are null while nothing was measured. */
+export interface TeamStats {
+  from: string;
+  to: string;
+  jobs_assigned: number;
+  jobs_done: number;
+  jobs_cancelled: number;
+  /** Final price plus 추가금 of done jobs, in won. */
+  revenue: number;
+  rating_avg: number | null;
+  rating_count: number;
+  checked_in: number;
+  on_time: number;
+  /** 0..1: check-ins by the booked start plus ten minutes. */
+  on_time_rate: number | null;
+}
+/** At most 62 days. */
+export const teamStats = (api: Api, from: string, to: string) =>
+  call<TeamStats>(api, 'GET', '/v1/team/stats', { query: { from, to } });
+
+/** A worker's days and the pay of accepted days up to today. */
+export interface WorkerStats {
+  from: string;
+  to: string;
+  days_offered: number;
+  days_accepted: number;
+  days_rejected: number;
+  days_pending: number;
+  days_worked: number;
+  pay: number;
+  /** Worked days whose wage the office has not set yet. */
+  days_wage_unset: number;
+}
+export const workerStats = (api: Api, from: string, to: string) =>
+  call<WorkerStats>(api, 'GET', '/v1/team/worker/stats', { query: { from, to } });
+
+/** The caller's one thread with the office (made on first use). */
+export const teamChat = (api: Api) => call<ChatThread>(api, 'GET', '/v1/team/chat');
+/** Newest page, oldest first; `before` pages back. */
+export const teamChatMessages = (api: Api, before?: string) =>
+  call<ChatMessage[]>(api, 'GET', '/v1/team/chat/messages', { query: { before } });
+export const sendTeamChat = (api: Api, text: string) =>
+  call<ChatMessage>(api, 'POST', '/v1/team/chat/messages', { body: { kind: 'text', text } });
+export const readTeamChat = (api: Api) => call(api, 'POST', '/v1/team/chat/read', { body: {} });
+
+export interface TeamNotice {
+  id: number;
+  audience: 'all' | 'leaders' | 'workers';
+  title: string;
+  body: string;
+  pinned: boolean;
+  created_at: string;
+}
+/** Active notices for the caller: pinned first, newest first. */
+export const teamNotices = (api: Api) => call<TeamNotice[]>(api, 'GET', '/v1/team/notices');

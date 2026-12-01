@@ -7,6 +7,7 @@ import AccountScreen from './account';
 import AssignScreen from './assign';
 import AuditScreen from './audit';
 import BannersScreen from './content';
+import CrewScreen from './crew';
 import CustomersScreen from './customers';
 import FieldSettleScreen from './field-settle';
 import InboxScreen from './inbox';
@@ -54,6 +55,7 @@ const SCREENS: Record<string, ComponentType> = {
   'price-matrix': PriceMatrixScreen,
   'team-devices': TeamDevicesScreen,
   workers: WorkersScreen,
+  crew: CrewScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */
