@@ -166,7 +166,7 @@ public class TeamProgressRoutes {
     private Optional<Map<String, Object>> replay(Job j, UUID leader, String op) {
         Optional<Long> seq = applied(j.id(), leader, op);
         if (seq.isPresent()) return Optional.of(answer(j, seq.get(), true));
-        if (!leader.equals(j.proId())) throw ApiError.notFound();
+        if (!leader.equals(j.proId()) || !TeamRoutes.sameScope(db, j.id(), leader)) throw ApiError.notFound();
         return Optional.empty();
     }
 
@@ -307,6 +307,7 @@ public class TeamProgressRoutes {
                 SELECT e.id, e.booking_id, e.kind, e.to_value, e.at FROM booking_events e JOIN bookings b ON b.id = e.booking_id
                  WHERE e.id > $1 AND\s""" + visible + """
                  AND (b.pro_id = $2 OR (e.kind = 'assign' AND (e.from_value = $3 OR e.to_value = $3)))
+                 AND b.demo = (SELECT demo FROM pros WHERE id = $2)
                  ORDER BY e.id LIMIT $4""", Math.max(0, since - LATE_COMMIT_OVERLAP), a.id(), me, SYNC_PAGE + 1)
                 .query((rs, n) -> {
                     String kind = rs.getString(3);
