@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { SettleRow } from '@uzipsa/api';
 
-import { amountOf, extraInput, fieldSteps, settleDraft, settleItems, smsUrl } from '../src/field';
+import { amountOf, extraInput, fieldSteps, kstStamp, settleDraft, settleItems, smsUrl } from '../src/field';
 
 const row = (over: Partial<SettleRow>): SettleRow => ({
   settle_kind: 'toss',
@@ -47,6 +47,11 @@ describe('field inputs', () => {
     expect(extraInput('30,000', ' 베란다 ')).toEqual({ amount: 30000, note: '베란다' });
     expect(extraInput('30000', '')).toBeNull();
     expect(extraInput('5000001', 'x')).toBeNull();
+  });
+
+  it('shows send times in Korea time', () => {
+    expect(kstStamp('2026-12-01T15:30:00Z')).toBe('12.02 00:30');
+    expect(kstStamp('nope')).toBe('nope');
   });
 
   it('builds a text link for each platform', () => {

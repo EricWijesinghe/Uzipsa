@@ -2,6 +2,10 @@
 
 import type { Collect, FieldState, SettleItem, SettleRow } from '@uzipsa/api';
 
+/** Query keys of the field screens, under the team app's ['team'] root. */
+export const fieldKey = (bookingId: string) => ['team', 'field', bookingId] as const;
+export const settleKey = (date: string) => ['team', 'settle', date] as const;
+
 /** The server's caps (TeamField.MAX_EXTRA, TeamSettleRoutes.MAX_EXPENSE, the note length). */
 export const MAX_EXTRA = 5_000_000;
 export const MAX_EXPENSE = 1_000_000;
@@ -12,6 +16,14 @@ export function amountOf(text: string): number | null {
   const digits = text.replace(/[,\s]/g, '');
   if (!/^\d{1,9}$/.test(digits)) return null;
   return Number(digits);
+}
+
+/** "12.01 14:05" in Korea time for an ISO instant. */
+export function kstStamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const d = new Date(ms + 9 * 3_600_000).toISOString();
+  return `${d.slice(5, 7)}.${d.slice(8, 10)} ${d.slice(11, 16)}`;
 }
 
 /** A 추가금 to save: in range, with a reason whenever it is not 0. */
