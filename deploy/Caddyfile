@@ -78,7 +78,7 @@
 		path /admin /admin/* /admin-legacy /admin-legacy/*
 	}
 	redir @to_work https://{$WORK_SITE}{uri} 302
-	@work_only path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/openapi.json
+	@work_only path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/desk /v1/desk/* /v1/openapi.json
 	handle @work_only {
 		respond 404
 	}

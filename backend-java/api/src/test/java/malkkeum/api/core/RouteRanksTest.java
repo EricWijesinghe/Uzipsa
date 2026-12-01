@@ -74,7 +74,9 @@ public class RouteRanksTest {
             "DELETE /v1/admin/domains/{host}", "PUT /v1/admin/domains/checklist/{id}", "POST /v1/admin/app-updates",
             "POST /v1/admin/app-updates/{id}/publish", "POST /v1/admin/app-updates/{id}/rollback", "POST /v1/admin/demo/load",
             "POST /v1/admin/demo/clear", "POST /v1/admin/owner/transfer", "POST /v1/admin/staff/{id}/mfa/reset",
-            "PUT /v1/admin/setup/team-review", "DELETE /v1/admin/setup/team-review", "PUT /v1/admin/call-desk/phones/{id}/centrex-password");
+            "PUT /v1/admin/setup/team-review", "DELETE /v1/admin/setup/team-review", "PUT /v1/admin/call-desk/phones/{id}/centrex-password",
+            // The desk's update feed: what every seat PC installs (the owner's offline signature is checked on the desk too).
+            "PUT /v1/admin/desk/update", "DELETE /v1/admin/desk/update");
 
     @Test
     void criticalSettingsAreTheDevelopers() throws Exception {
@@ -85,6 +87,9 @@ public class RouteRanksTest {
             // The console's routes are staff and up; the team and customer apps never reach one.
             if (route.contains(" /v1/admin/")) assertTrue(Rank.valueOf(rank).compareTo(Rank.STAFF) >= 0, route + " is " + rank);
             // The team app's phone sign-in is the one way in without a token; every other team route is team rank.
+            // The counselor desk is a staff seat; only its signed update feed is open (the desk updates while signed out).
+            if (route.contains(" /v1/desk/update/")) assertEquals("PUBLIC", rank, route);
+            else if (route.contains(" /v1/desk/")) assertEquals("STAFF", rank, route);
             if (route.contains(" /v1/team/auth/")) assertEquals("PUBLIC", rank, route);
             else if (route.matches("\\w+ /v1/(team|partner|member)(/.*)?")) assertEquals("TEAM", rank, route);
         });

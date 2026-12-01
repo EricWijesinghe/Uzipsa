@@ -277,8 +277,18 @@ public class CallDeskRoutes {
         if (body.codePointCount(0, body.length()) > MEMO_MAX) throw ApiError.badRequest("memo_too_long");
         if (Sql.on(db, "SELECT count(*) FROM calls WHERE id = $1", id).query(Long.class).single() == 0) throw ApiError.notFound();
         int next = in.revision() + 1;
-        // The revision check is in the statement: two editors starting from the same text cannot both win.
-        int n = Sql.on(db, """
+        if (!writeMemo(db, id, body, in.revision(), a.id())) throw ApiError.conflict("memo_changed", Json.obj("call", detail(id)));
+        Ops.audit(db, a.role().asStr(), a.id(), "call.memo", Long.toString(id), Json.obj("revision", next));
+        return Http.json(200, detail(id));
+    }
+
+    /**
+     * Saves {@code body} as the memo revision after {@code revision} (0 = none yet) and keeps it in the history; false
+     * when another save got there first. The revision check is in the statement: two editors starting from the same
+     * text cannot both win. Also the counselor desk's memo save (DeskCallRoutes).
+     */
+    static boolean writeMemo(JdbcClient db, long id, String body, int revision, UUID by) {
+        return Sql.on(db, """
                 WITH m AS (INSERT INTO call_memos (call_id, body, revision, updated_by)
                            SELECT $1, $2, $3, $4 WHERE $3 = 1 OR EXISTS (SELECT 1 FROM call_memos WHERE call_id = $1)
                            ON CONFLICT (call_id) DO UPDATE SET body = EXCLUDED.body, revision = EXCLUDED.revision, updated_by = EXCLUDED.updated_by,
@@ -286,9 +296,6 @@ public class CallDeskRoutes {
                             WHERE call_memos.revision = $3 - 1
                            RETURNING call_id)
                 INSERT INTO call_memo_revisions (call_id, revision, body, written_by) SELECT call_id, $3, $2, $4 FROM m""",
-                id, body, next, a.id()).update();
-        if (n == 0) throw ApiError.conflict("memo_changed", Json.obj("call", detail(id)));
-        Ops.audit(db, a.role().asStr(), a.id(), "call.memo", Long.toString(id), Json.obj("revision", next));
-        return Http.json(200, detail(id));
+                id, body, revision + 1, by).update() > 0;
     }
 }
