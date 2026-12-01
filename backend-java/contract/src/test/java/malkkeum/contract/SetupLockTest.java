@@ -25,8 +25,10 @@ class SetupLockTest extends ConsoleSuite {
 
     static Map<String, Object> keys(String secret) { return Map.of("client_key", "test_ck_lockfake0000000001", "secret_key", secret); }
 
+    /** A card's save, clear and test, the developer's with a step-up always, get a fresh one when the test passes none. */
     private Common.Res owner(String method, String uri, String token, String stepup, Object body) {
-        return callOwner(app, method, uri, token, stepup, body);
+        boolean cardWrite = !method.equals("GET") && uri.matches("/v1/admin/setup/[a-z_]+(/test)?") && !uri.equals("/v1/admin/setup/review");
+        return callOwner(app, method, uri, token, stepup == null && cardWrite ? stepupFor(token) : stepup, body);
     }
 
     private void save(String token, String secret) {
@@ -165,7 +167,7 @@ class SetupLockTest extends ConsoleSuite {
         Common.Res r = owner("DELETE", CARD, o, null, null);
         assertEquals(200, r.status(), r.toString());
         String a = tok(admin());
-        assertEquals("409 card_locked", code(owner("PUT", CARD, a, stepupFor(a), keys("test_sk_another0000000001"))));
+        assertEquals("403 forbidden", code(owner("PUT", CARD, a, stepupFor(a), keys("test_sk_another0000000001"))), "an admin never writes a card");
         assertTrue(tossCard(a).get("locked").asBoolean());
     }
 

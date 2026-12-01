@@ -1,13 +1,13 @@
-// 내 계정: password change (needs only the current password), and for the owner the alert phone, sign out
-// everywhere and handing the owner role to another admin. With no owner yet, an admin can claim it. Owner actions
-// ask for the password again through the step-up dialog.
+// 내 계정: password change (needs only the current password), and for the developer the alert phone, sign out
+// everywhere and handing the developer role to another admin (with that admin's email typed out). Nobody claims the
+// role here: setup names the first admin, and the server shell (owner-reset) recovers it. Developer actions ask for
+// the password again through the step-up dialog.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   changePassword,
-  claimOwner,
   logout,
   myAccount,
   setAlertPhone,
@@ -38,6 +38,10 @@ import { SecurityCard } from './security';
 /** Staff passwords: at least 12 characters (server rule). */
 export const PASSWORD_MIN = 12;
 
+/** The typed confirmation matches the chosen admin's email (case and outer spaces aside, as the server compares). */
+export const transferConfirmed = (typed: string, email: string) =>
+  email !== '' && typed.trim().toLowerCase() === email.toLowerCase();
+
 /** Admins who can take the owner role: active, not invited, not me. */
 export const transferTargets = (staff: Json[], me: unknown) =>
   staff.filter(
@@ -64,7 +68,6 @@ function Account({ a }: { a: Json }) {
       </Card>
       <PasswordCard />
       <SecurityCard />
-      {a.owner_exists === false ? <ClaimCard /> : null}
       {owner ? (
         <>
           <AlertPhoneCard masked={str(a.alert_phone_masked)} />
@@ -112,23 +115,6 @@ function PasswordCard() {
         label={t('oaPassword')}
         onPress={() => void save()}
         disabled={current === '' || next === ''}
-        busy={busy}
-      />
-    </Card>
-  );
-}
-
-function ClaimCard() {
-  const { t } = useT();
-  const api = useApi();
-  const { run, busy } = useRun();
-  return (
-    <Card title={t('oaClaimTitle')}>
-      <Muted>{t('oaClaimBody')}</Muted>
-      <PrimaryButton
-        compact
-        label={t('oaClaim')}
-        onPress={() => void run(() => claimOwner(api), { done: 'oaClaimDone' })}
         busy={busy}
       />
     </Card>
@@ -197,10 +183,12 @@ function TransferCard({ me }: { me: unknown }) {
   const { run, busy } = useRun();
   const staff = useAdmin(['staff'], staffList);
   const [to, setTo] = useState('');
+  const [typed, setTyped] = useState('');
   const [ask, setAsk] = useState(false);
   const targets = transferTargets(staff.data ?? [], me);
+  const email = str(targets.find((m) => m.id === to)?.email);
   const confirm = async () => {
-    await run(() => transferOwner(api, to), { done: 'oaTransferDone' });
+    await run(() => transferOwner(api, to, typed.trim()), { done: 'oaTransferDone' });
     setAsk(false);
   };
   return (
@@ -219,7 +207,19 @@ function TransferCard({ me }: { me: unknown }) {
             value={to}
             onChange={setTo}
           />
-          <SecondaryButton label={t('oaTransfer')} onPress={() => setAsk(true)} disabled={to === ''} />
+          <LabeledField
+            label={t('oaTransferConfirm')}
+            placeholder={email}
+            value={typed}
+            onChangeText={setTyped}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <SecondaryButton
+            label={t('oaTransfer')}
+            onPress={() => setAsk(true)}
+            disabled={to === '' || !transferConfirmed(typed, email)}
+          />
         </View>
       )}
       <GlassDialog

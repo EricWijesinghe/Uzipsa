@@ -332,7 +332,7 @@ function IntegrationCard({ card, webhook }: { card: Json; webhook: string }) {
   const [result, setResult] = useState<Json | null>(null);
   const [ask, setAsk] = useState(false);
   const configured = card.configured === true;
-  // Keys are the developer's under the developer guard: other admins see the card read-only.
+  // Keys are the developer's: every other admin sees the card read-only.
   const devLock = useDevLock();
   const locked = card.locked === true || devLock;
   const unlocked = card.unlock_expires_at != null;

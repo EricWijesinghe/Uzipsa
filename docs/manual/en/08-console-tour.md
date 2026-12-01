@@ -188,7 +188,7 @@ Give the owner role to another admin. Your account then loses owner powers.
 ### Signed in as an admin who is not the owner
 
 The top card says **Only the owner can change account security and server settings.**
-If nobody is owner yet, the **Claim the owner role** card and the **[Make me the owner]** button appear.
+Nobody can take the owner role from the console. If there is no owner, or the owner account is lost, it is recovered on the server with `sudo dahae owner-reset`. Handing the role over asks for the password and the new owner's email typed out.
 Pressing it asks for your password once more.
 
 ---

@@ -91,7 +91,9 @@ public class StaffRoutes {
                 || pwBytes < MIN_STAFF_PASSWORD) {
             throw ApiError.badRequest("invalid_staff");
         }
-        // An admin account carries the whole console, so only the owner, with a password step-up, can make one.
+        // The new role sits below the maker; an admin account carries the whole console, so only the developer, with a
+        // password step-up, can make one.
+        guard.mayGrant(a, n.role());
         if (n.role().equals("admin")) {
             guard.developer(req, a);
             Owner.requireOwnerSms(db, a.id());
@@ -117,13 +119,14 @@ public class StaffRoutes {
         UUID id = AuthRoutes.pathUuid(idText);
         Active x = strict(req, Active.class);
         if (id.equals(a.id()) && !x.active()) throw ApiError.badRequest("cannot_deactivate_self");
+        guard.outranksStaff(a, id);
         Optional<Row> row = Sql.on(db, "SELECT is_owner, role FROM staff WHERE id = $1", id).query((rs, n) -> new Row(rs.getBoolean(1), rs.getString(2))).optional();
         // The owner leaves the console only by handing the role over (transfer), never by deactivation.
         if (row.isPresent() && row.get().owner() && !x.active()) throw ApiError.badRequest("owner_cannot_deactivate");
         // Switching an admin back on is making an admin: the owner, as for a new one.
         boolean revivesAdmin = x.active() && row.isPresent() && row.get().role().equals("admin");
-        // Under the developer guard switching an admin off is the developer's too: an admin cannot remove another.
-        boolean removesAdmin = !x.active() && row.isPresent() && row.get().role().equals("admin") && guard.guarded();
+        // Switching an admin off is the developer's too: an admin never acts on another admin.
+        boolean removesAdmin = !x.active() && row.isPresent() && row.get().role().equals("admin");
         if (removesAdmin) guard.developer(req, a);
         if (revivesAdmin) {
             guard.developer(req, a);

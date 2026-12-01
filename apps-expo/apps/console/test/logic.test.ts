@@ -7,7 +7,7 @@ import { i18next, initI18n, labels, type T } from '@uzipsa/i18n';
 import { firstRunError } from '../app/first-run';
 import { pickFile, saveBlob } from '../src/files';
 import { devLocked, localized, str, toInt } from '../src/kit';
-import { PASSWORD_MIN, transferTargets } from '../src/screens/account';
+import { PASSWORD_MIN, transferConfirmed, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, auditStamp, periodQuery } from '../src/screens/audit';
 import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
@@ -35,7 +35,7 @@ import {
 } from '../src/screens/pricing';
 import { groupBody, groupDraft, groupProblem, toggleIn } from '../src/screens/pricing-groups';
 import { phoneMatches, requestLine } from '../src/screens/privacy';
-import { ruleChanges, ruleLabel, ruleLabelKey, type RuleItem } from '../src/screens/rules';
+import { devOnlyKey, ruleChanges, ruleLabel, ruleLabelKey, viewerItems, type RuleItem } from '../src/screens/rules';
 import { areaOf, byDay, dayHeader, matchesStage, NO_FILTERS, paidCounts, scheduleQuery } from '../src/screens/schedule';
 import {
   businessBody,
@@ -425,12 +425,31 @@ describe('content and coupons', () => {
   });
 });
 
-describe('developer guard', () => {
-  it('closes developer settings only to a viewer who is not the developer, and only while the guard is on', () => {
+describe('developer lock', () => {
+  it('closes developer settings to every viewer but the developer, with no switch to open them', () => {
     expect(devLocked(undefined)).toBe(false);
-    expect(devLocked({ features: { developer_guard: false }, viewer_is_developer: false })).toBe(false);
-    expect(devLocked({ features: { developer_guard: true }, viewer_is_developer: false })).toBe(true);
-    expect(devLocked({ features: { developer_guard: true }, viewer_is_developer: true })).toBe(false);
+    expect(devLocked({ features: {}, viewer_is_developer: false })).toBe(true);
+    expect(devLocked({ features: { developer_guard: false }, viewer_is_developer: false })).toBe(true);
+    expect(devLocked({ features: {}, viewer_is_developer: true })).toBe(false);
+  });
+
+  it('turns developer-only rules read-only for anyone but the developer', () => {
+    const items: RuleItem[] = [
+      { key: 'maintenance_on', type: 'bool', value: false },
+      { key: 'backup_late_hours', type: 'int', value: 26 },
+      { key: 'unassigned_alert_hours', type: 'int', value: 24 },
+    ];
+    expect(viewerItems(items, true).map((i) => i.dev_only === true)).toEqual([true, true, false]);
+    expect(viewerItems(items, true).map((i) => i.read_only === true)).toEqual([true, true, false]);
+    expect(viewerItems(items, false)).toEqual(items);
+    expect(devOnlyKey('feature.cutover.brain')).toBe(true);
+    expect(devOnlyKey('consult_first')).toBe(false);
+  });
+
+  it("asks for the new developer's email typed out before the handover", () => {
+    expect(transferConfirmed(' M@u.kr ', 'm@u.kr')).toBe(true);
+    expect(transferConfirmed('m@u.k', 'm@u.kr')).toBe(false);
+    expect(transferConfirmed('', '')).toBe(false);
   });
 
   it("leaves admin rows' codes and switches to the developer", () => {

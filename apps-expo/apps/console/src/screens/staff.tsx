@@ -103,7 +103,7 @@ export default function StaffScreen() {
   );
 }
 
-/** Codes and on/off for this row: an admin's are the developer's under the developer guard. */
+/** Codes and on/off for this row: an admin's are the developer's (nobody acts on their own rank or above). */
 export const staffActionsOpen = (m: Json, devLock: boolean) => m.role !== 'admin' || !devLock;
 
 function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {

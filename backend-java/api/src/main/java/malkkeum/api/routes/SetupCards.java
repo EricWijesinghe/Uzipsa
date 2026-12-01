@@ -148,8 +148,7 @@ public class SetupCards {
     @PutMapping("/v1/admin/setup/{section}")
     @SuppressWarnings("unchecked")
     public ResponseEntity<byte[]> putSection(HttpServletRequest req, @PathVariable("section") String code) {
-        boolean developerOnly = guard.guarded();
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         Object input = Body.value(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
@@ -158,12 +157,10 @@ public class SetupCards {
         if (!(input instanceof Map<?, ?> incoming)) throw ApiError.badRequest("invalid_input");
         Map<String, Object> current = Integrations.loadSection(db, cfg.dataKey(), sec);
         Map<String, Object> merged = Integrations.merge(sec, current, (Map<String, Object>) incoming);
-        // The developer guard, and the first save of a card that moves money, need the owner with a password step-up (an
-        // unlock already checked a money card). Refused before the input checks, as the Rust server does; the single-use
-        // token is spent only after them, so a typo does not cost the password.
+        // Every integration key is the developer's with a password step-up. Refused before the input checks; the
+        // single-use token is spent only after them, so a typo does not cost the password.
         boolean moneyCard = sec == Section.TOSS_PAYMENTS || (sec == Section.PAYOUT && isToss(merged));
-        boolean needsDeveloper = developerOnly || (moneyCard && lock instanceof LockState.Unsaved);
-        if (needsDeveloper) guard.checkDeveloper(req, a);
+        guard.checkDeveloper(req, a);
         // Validate against env-only keys so this section stands on its own.
         Integrations base = Integrations.fromConfig(cfg);
         if (sec == Section.PAYOUT) base = base.withPayoutTossReady(payoutTossReady(merged));
@@ -172,7 +169,7 @@ public class SetupCards {
         } catch (Integrations.Invalid e) {
             throw ApiError.badRequest(e.getMessage());
         }
-        if (needsDeveloper) guard.developer(req, a);
+        guard.developer(req, a);
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
         if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");
@@ -187,7 +184,7 @@ public class SetupCards {
 
     @DeleteMapping("/v1/admin/setup/{section}")
     public ResponseEntity<byte[]> clearSection(HttpServletRequest req, @PathVariable("section") String code) {
-        Auth.Caller a = guard.adminOrDeveloper(req);
+        Auth.Caller a = guard.developer(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
         if (lock instanceof LockState.Locked) throw ApiError.conflict("card_locked");
@@ -265,7 +262,7 @@ public class SetupCards {
 
     @PostMapping("/v1/admin/setup/{section}/unlock")
     public ResponseEntity<byte[]> unlockSection(HttpServletRequest req, @PathVariable("section") String code) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         Section sec = section(code);
         try {
             Instant until = tryUnlock(req, a, sec);
@@ -410,7 +407,7 @@ public class SetupCards {
 
     @PostMapping("/v1/admin/setup/{section}/test")
     public ResponseEntity<byte[]> testSection(HttpServletRequest req, @PathVariable("section") String code) {
-        Auth.Caller a = guard.adminOrDeveloper(req);
+        Auth.Caller a = guard.developer(req);
         Section sec = section(code);
         LockState lock = Integrations.lockState(db, sec);
         boolean isOwner = owner.isOwner(a.id());

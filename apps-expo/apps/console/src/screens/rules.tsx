@@ -8,7 +8,7 @@ import { getSettings, putSettings, useApi, type Json, type SettingsGroup } from 
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
 
 /** Groups V1 shows: points are off and partner quality is not used. */
 export const RULE_GROUPS: { key: SettingsGroup; label: MessageKey }[] = [
@@ -31,7 +31,16 @@ export interface RuleItem {
   tighten?: string | null;
   read_only?: boolean;
   source?: string;
+  /** Set here: a developer-only key shown to anyone else (read-only, with the 개발자만 note). */
+  dev_only?: boolean;
 }
+
+/** Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches. */
+export const devOnlyKey = (key: string) => /^(maintenance_|backup_|disk_|feature\.)/.test(key);
+
+/** The items as this viewer may edit them: developer-only keys turn read-only for everyone but the developer. */
+export const viewerItems = (items: RuleItem[], devLock: boolean): RuleItem[] =>
+  items.map((i) => (devLock && devOnlyKey(i.key) ? { ...i, read_only: true, dev_only: true } : i));
 
 /** max_open_quote_requests -> ruleMaxOpenQuoteRequests. */
 export const ruleLabelKey = (key: string) =>
@@ -68,6 +77,7 @@ export default function RulesScreen() {
   const { t } = useT();
   const [group, setGroup] = useState<SettingsGroup>('business');
   const settings = useAdmin(['settings', group], (api) => getSettings(api, group));
+  const devLock = useDevLock();
   return (
     <Screen>
       <Muted>{t('rulesIntro')}</Muted>
@@ -82,7 +92,10 @@ export default function RulesScreen() {
           <GroupForm
             key={group}
             group={group}
-            items={((d.items ?? []) as RuleItem[]).filter((i) => !HIDDEN_KEYS.has(i.key))}
+            items={viewerItems(
+              ((d.items ?? []) as RuleItem[]).filter((i) => !HIDDEN_KEYS.has(i.key)),
+              devLock,
+            )}
           />
         )}
       </Loaded>
@@ -113,6 +126,7 @@ function GroupForm({ group, items }: { group: SettingsGroup; items: RuleItem[] }
           {i.type === 'bool' ? (
             <ToggleRow
               label={ruleLabel(t, i.key)}
+              hint={i.dev_only ? t('cDevOnly') : undefined}
               value={edits[i.key] === true}
               disabled={i.read_only}
               onChange={(v) => setEdits({ ...edits, [i.key]: v })}
@@ -139,6 +153,7 @@ function GroupForm({ group, items }: { group: SettingsGroup; items: RuleItem[] }
 }
 
 function hintFor(t: T, i: RuleItem): string {
+  if (i.dev_only) return t('cDevOnly');
   if (i.read_only) return t('rulesReadOnly');
   const parts: string[] = [];
   if (i.type === 'int' && i.min !== undefined && i.max !== undefined)

@@ -108,7 +108,10 @@ class StaffSmsTest extends AuthSuite {
         UUID active = insert("active-admin@test.local", "admin", "010-2222-3333");
         String plainTok = adminToken(plain);
         String ownerTok = adminToken(owner);
-        for (Object[] tc : new Object[][] {{pending, "copy"}, {active, "sms"}}) {
+        // An admin's code goes to that admin's own phone only, a pending invite included: never shown to the caller.
+        Common.Res copy = callOwner(app, "POST", "/v1/admin/staff/" + pending + "/password-reset", ownerTok, Common.stepupToken(owner), Map.of("channel", "copy"));
+        assertEquals("400 sms_required", copy.status() + " " + copy.code(), copy.toString());
+        for (Object[] tc : new Object[][] {{pending, "sms"}, {active, "sms"}}) {
             UUID target = (UUID) tc[0];
             String uri = "/v1/admin/staff/" + target + "/password-reset";
             Common.Res b = resetCode(plainTok, target);

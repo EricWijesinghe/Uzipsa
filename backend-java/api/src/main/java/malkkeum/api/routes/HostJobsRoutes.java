@@ -104,8 +104,8 @@ public class HostJobsRoutes {
             throw ApiError.badRequest(e.code());
         }
         Path dir = jobsDir();
-        // Under the developer guard every job but a status refresh is the developer's; admins keep reading the status.
-        boolean developerJob = spec.kind().needsOwner() || (spec.kind() != Kind.STATUS_REFRESH && guard.guarded());
+        // Every job but a status refresh is the developer's (updates, backups, restore, keys, domains); admins read the status.
+        boolean developerJob = spec.kind() != Kind.STATUS_REFRESH;
         if (developerJob) guard.developer(req, a);
         UUID id = RequestId.uuidV7();
         String token = HostJobs.newProgressToken();

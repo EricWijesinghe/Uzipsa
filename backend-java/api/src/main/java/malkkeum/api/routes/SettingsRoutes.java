@@ -65,8 +65,8 @@ public class SettingsRoutes {
         p.end();
         if (b.values() == null || !b.values().isObject()) throw Body.invalid(); // Map<String, Value>
         Map<String, Object> values = (Map<String, Object>) SerdeJson.parse(b.values().toString());
-        // Maintenance mode is a kill switch: the developer's under the developer guard, like PUT /v1/admin/config.
-        if (touchesMaintenance(group, values) && guard.guarded()) guard.developer(req, a);
+        // Maintenance, backup and disk alerts and the cutover switches are the developer's, like PUT /v1/admin/config.
+        if (values.keySet().stream().anyMatch(SettingsRegistry::critical)) guard.developer(req, a);
         SettingsRegistry.ensureCanWrite(db, a.id());
         Map<String, Object> saved = SettingsRegistry.saveGroup(db, tx, cfg, group, a.id(), values);
         // The ops group holds the maintenance switch that the public config document reads.
@@ -84,13 +84,9 @@ public class SettingsRoutes {
         return Http.json(200, ConfigRoutes.publicDocument(ConfigRoutes.load(db, ConfigRoutes.CONFIG_KEY), ConfigRoutes.load(db, ConfigRoutes.BUSINESS_KEY), maintenance));
     }
 
-    static boolean touchesMaintenance(String group, Map<String, Object> values) {
-        return group.equals("ops") && (values.containsKey("maintenance_on") || values.containsKey("maintenance_message"));
-    }
-
     @PutMapping("/v1/admin/config")
     public ResponseEntity<byte[]> putConfig(HttpServletRequest req) {
-        Auth.Caller a = guard.adminOrDeveloper(req);
+        Auth.Caller a = guard.developer(req);
         Object input = Body.value(req);
         Map<String, Object> value = cleanConfig(input);
         SettingsRegistry.ensureCanWrite(db, a.id());

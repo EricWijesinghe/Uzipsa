@@ -8,6 +8,16 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Changed
+- One fixed order of power everywhere: developer, then admin, then staff (consultants), then team (team leaders and workers), then customers. Nobody can act on an account of their own level or higher: an admin cannot create, switch off, reset or change another admin or the developer, and nobody can grant a role equal to or above their own. Changing your own password and sign-in factors is still yours.
+- The developer lock is permanent. It used to be a switch (개발자 보호); now it is always on and no screen, setting or server value can turn it off.
+- Only the developer, with the password asked again, can change the critical settings: every connection key (payments, texts, push, Apple, Kakao and other sign-ins, address search, backups), domains and app links, server updates, rollbacks, backups and other server jobs, feature switches, maintenance mode, the backup and disk alerts, demo data and data imports. Admins still see their status, with the note 개발자만 바꿀 수 있어요. Prices, services and other business settings stay with the admins.
+- The developer role cannot be claimed from the console any more. It moves only when the developer hands it to another admin, with the password and that admin's email typed out; a lost developer account is recovered on the server with `sudo dahae owner-reset`, which also names the first admin the developer on an install that has none.
+- The team and customer apps cannot open any office (console) address, including the console's chat view.
+
+### Fixed
+- Saving a phone-quote price row with a broken address no longer answers with a server error before the sign-in check.
+
 ## [3.3.2] - 2026-12-01
 
 ### Changed

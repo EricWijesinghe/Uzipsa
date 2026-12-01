@@ -177,9 +177,13 @@ class HostJobsContractTest extends OpsConsoleSuite {
     }
 
     @Test
-    void domainCheckNeedsOnlyAnAdminAndCarriesTheDomain() {
-        String admin = staff("staff_admin");
-        Common.Res job = send("POST", JOBS, admin, null, KEY, Map.of("kind", "domain-check", "arg", "new.co.kr"));
+    void domainCheckIsTheDevelopersAndCarriesTheDomain() {
+        String other = staff("staff_admin");
+        assertEquals(403, send("POST", JOBS, other, stepupOf(other), KEY, Map.of("kind", "domain-check", "arg", "new.co.kr")).status(),
+                "an admin reads the server status, never queues a server job");
+        assertTrue(jobFiles().isEmpty());
+        String admin = owner();
+        Common.Res job = send("POST", JOBS, admin, stepupOf(admin), KEY, Map.of("kind", "domain-check", "arg", "new.co.kr"));
         assertEquals(202, job.status(), job.toString());
         String text = read(jobFiles().get(0));
         assertTrue(text.contains("\nkind=domain-check\narg=new.co.kr\ntoken="), text);

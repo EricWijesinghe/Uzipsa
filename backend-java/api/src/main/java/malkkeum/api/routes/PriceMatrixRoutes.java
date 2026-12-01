@@ -163,9 +163,16 @@ public class PriceMatrixRoutes {
 
     /** Replaces the row and its bands; {@code active: false} switches it off (rows are never deleted). */
     @PutMapping("/v1/admin/price-matrix/{id}")
-    public ResponseEntity<byte[]> update(HttpServletRequest req, @PathVariable("id") long id) {
+    public ResponseEntity<byte[]> update(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = guard.admin(req);
         requireOn();
+        // Parsed after the role check: a bound long answered 500 to any caller before it was refused.
+        long id;
+        try {
+            id = Long.parseLong(idText);
+        } catch (NumberFormatException e) {
+            throw ApiError.notFound();
+        }
         RowInput r = StaffRoutes.strict(req, RowInput.class);
         check(r);
         write(() -> {

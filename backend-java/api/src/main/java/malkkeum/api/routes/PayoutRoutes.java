@@ -570,7 +570,7 @@ public class PayoutRoutes {
      */
     @PostMapping("/v1/admin/settlements/payouts/{id}/not-sent")
     public ResponseEntity<byte[]> confirmNotSent(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.admin(req);
+        Auth.Caller a = guard.developerRank(req);
         UUID id = AuthRoutes.pathUuid(idText);
         Auth.liveAdmin(db, a.id());
         guard.developer(req, a);

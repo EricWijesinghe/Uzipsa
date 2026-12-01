@@ -88,7 +88,9 @@ class StaffStepUpTest extends AuthSuite {
         assertEquals(200, b.status(), b.toString());
         assertEquals(5, b.body().get("valid_minutes").asInt());
         String step = b.str("stepup_token");
-        assertEquals(200, callOwner(app, "POST", SENSITIVE, token, step, null).status());
+        // Past the step-up the claim meets the permanent developer lock: the step-up itself was accepted.
+        Common.Res claimed = callOwner(app, "POST", SENSITIVE, token, step, null);
+        assertEquals("409 developer_guard_on", claimed.status() + " " + claimed.code(), claimed.toString());
         // The step-up token is not a session: it cannot stand in for the access token.
         assertEquals(401, callOwner(app, "GET", "/v1/admin/me/account", step, null, null).status());
         assertEquals(1, Common.count("SELECT count(*) FROM audit_log WHERE action = 'staff.stepup'"));

@@ -25,9 +25,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * feature.developer_guard (M0.2): on moves developer settings to the owner with a step-up, asks an admin's own cancel
- * for the password, and keeps admin accounts and admin codes with the developer. A consultant's refund waits for an
- * admin either way (approve with a step-up, once; or reject). Runs against the fake Toss API like CancelRefundTossAppTest.
+ * The permanent developer lock: developer settings are the owner's with a step-up, an admin's own cancel asks for the
+ * password, and admin accounts and admin codes stay with the developer (an action on another account needs a higher
+ * rank). A consultant's refund waits for an admin (approve with a step-up, once; or reject). Runs against the fake Toss
+ * API like CancelRefundTossAppTest.
  */
 class DeveloperGuardAppTest {
     private static final String PROVIDER = "tosspayments_billing";
@@ -49,7 +50,6 @@ class DeveloperGuardAppTest {
     @AfterAll
     static void stop() {
         if (app != null) {
-            Features.set(app.db, Features.DEVELOPER_GUARD, false);
             // The owner row is single (partial unique index): leave none behind for the next class.
             app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
             app.clearToss();
@@ -62,7 +62,6 @@ class DeveloperGuardAppTest {
     void fresh() {
         toss.reset();
         app.setToss(FakeToss.card(true));
-        Features.set(app.db, Features.DEVELOPER_GUARD, true);
         app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
         owner = app.staff("admin");
         Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", owner.id()).update();
@@ -139,22 +138,18 @@ class DeveloperGuardAppTest {
     }
 
     @Test
-    void anAdminRefundsAtOnceWithThePasswordAndAConsultantQueuesEvenWithTheGuardOff() throws Exception {
+    void anAdminRefundsAtOnceWithThePasswordAndAConsultantOnlyQueues() throws Exception {
         UUID byAdmin = book(app.customer());
         String path = "/v1/admin/bookings/" + byAdmin + "/cancel";
-        assertEquals("stepup_required", post(path, admin.token(), Map.of()).code(), "an admin's own cancel asks for the password under the guard");
+        assertEquals("stepup_required", post(path, admin.token(), Map.of()).code(), "an admin's own cancel asks for the password");
         assertEquals(200, post(path, admin.token(), Map.of(), "x-step-up", admin.stepup()).status());
         assertEquals(PRICE, refunded(byAdmin), "an admin's cancel refunds at once");
 
-        Features.set(app.db, Features.DEVELOPER_GUARD, false);
         UUID id = book(app.customer());
         Res r = post("/v1/admin/bookings/" + id + "/cancel", app.staffToken("consultant"), Map.of());
         assertEquals(200, r.status(), r.toString());
-        assertEquals(0, refunded(id), "a consultant never refunds, switch or not");
+        assertEquals(0, refunded(id), "a consultant never refunds");
         assertEquals("pending", state((String) r.at("refund_request_id")));
-        UUID other = book(app.customer());
-        assertEquals(200, post("/v1/admin/bookings/" + other + "/cancel", admin.token(), Map.of()).status(), "no extra password with the guard off");
-        assertEquals(PRICE, refunded(other));
     }
 
     @Test
@@ -242,16 +237,23 @@ class DeveloperGuardAppTest {
         assertEquals(403, post("/v1/admin/setup/juso/test", admin.token(), null).status());
         Res setup = app.call("GET", "/v1/admin/setup", admin.token(), null);
         assertEquals(200, setup.status(), setup.toString());
-        for (Object c : (List<?>) setup.at("integrations")) assertEquals(false, Json.at(c, "can_test"), "admins run no tests under the guard");
+        for (Object c : (List<?>) setup.at("integrations")) assertEquals(false, Json.at(c, "can_test"), "admins run no tests");
 
-        // Maintenance is the developer's; the alert thresholds of the same group stay with the admins.
+        // Maintenance is the developer's; the business alerts of the same group stay with the admins.
         assertEquals(403, app.call("PUT", "/v1/admin/settings/ops", admin.token(), Json.obj("values", Json.obj("maintenance_on", false)),
                 "x-step-up", admin.stepup()).status());
-        assertEquals(200, app.call("PUT", "/v1/admin/settings/ops", admin.token(), Json.obj("values", Json.obj("disk_low_pct", 10L))).status());
+        assertEquals(200, app.call("PUT", "/v1/admin/settings/ops", admin.token(), Json.obj("values", Json.obj("unassigned_alert_hours", 24L))).status());
+        assertEquals(403, app.call("PUT", "/v1/admin/settings/ops", admin.token(), Json.obj("values", Json.obj("disk_low_pct", 10L)),
+                "x-step-up", admin.stepup()).status(), "server alerts are the developer's");
         assertEquals(200, app.call("PUT", "/v1/admin/settings/ops", owner.token(), Json.obj("values", Json.obj("maintenance_on", false)),
                 "x-step-up", owner.stepup()).status(), "the developer's path");
+        // Backup alerts and the cutover switches are the developer's too.
+        assertEquals(403, app.call("PUT", "/v1/admin/settings/ops", admin.token(), Json.obj("values", Json.obj("backup_late_hours", 20L)),
+                "x-step-up", admin.stepup()).status());
+        assertEquals(403, app.call("PUT", "/v1/admin/settings/cutover", admin.token(), Json.obj("values", Json.obj("feature.cutover.brain", false)),
+                "x-step-up", admin.stepup()).status());
 
-        // A domain check is a host job: the developer's under the guard.
+        // A domain check is a host job: the developer's.
         Map<String, Object> job = Json.obj("kind", "domain-check", "arg", "example.com");
         assertEquals(403, post("/v1/admin/host/jobs", admin.token(), job, "x-step-up", admin.stepup(), "idempotency-key", "dg-" + UUID.randomUUID()).status());
         // A replayable route drops the body of a 403 (as Rust does), so the step-up refusal shows as the status alone.
@@ -281,17 +283,19 @@ class DeveloperGuardAppTest {
     }
 
     @Test
-    void onlyTheDeveloperSwitchesFeatures() throws Exception {
+    void onlyTheDeveloperSwitchesFeaturesAndTheLockIsNoSwitch() throws Exception {
         Res view = app.call("GET", "/v1/admin/features", admin.token(), null);
-        assertEquals(true, view.at("features", "developer_guard"));
+        assertEquals(null, view.at("features", "developer_guard"), "the lock is not a switch: " + view);
         assertEquals(false, view.at("viewer_is_developer"));
         assertEquals(true, app.call("GET", "/v1/admin/features", owner.token(), null).at("viewer_is_developer"));
-        String path = "/v1/admin/features/" + Features.DEVELOPER_GUARD;
-        assertEquals(403, app.call("PUT", path, admin.token(), Json.obj("on", false), "x-step-up", admin.stepup()).status());
+        assertEquals(404, app.call("PUT", "/v1/admin/features/developer_guard", owner.token(), Json.obj("on", false), "x-step-up", owner.stepup()).status(),
+                "not even the developer turns the lock off");
+        String path = "/v1/admin/features/" + Features.LEADS;
+        boolean was = Features.on(app.db, Features.LEADS);
+        assertEquals(403, app.call("PUT", path, admin.token(), Json.obj("on", !was), "x-step-up", admin.stepup()).status());
         assertEquals(404, app.call("PUT", "/v1/admin/features/nope", owner.token(), Json.obj("on", true), "x-step-up", owner.stepup()).status());
-        Res off = app.call("PUT", path, owner.token(), Json.obj("on", false), "x-step-up", owner.stepup());
-        assertEquals(200, off.status(), off.toString());
-        assertFalse(Features.on(app.db, Features.DEVELOPER_GUARD));
+        Res set = app.call("PUT", path, owner.token(), Json.obj("on", was), "x-step-up", owner.stepup());
+        assertEquals(200, set.status(), set.toString());
     }
 
     @Test
@@ -310,14 +314,50 @@ class DeveloperGuardAppTest {
         assertEquals("sms_required", copy.code(), copy.toString());
 
         UUID invited = Sql.on(app.db, """
-                INSERT INTO staff (email, name, role, phone, password_hash, active) VALUES ($1, 'dg', 'admin', '01055550000', '', FALSE) RETURNING id""",
-                "dg-" + UUID.randomUUID() + "@test.local").query(UUID.class).single();
+                INSERT INTO staff (email, name, role, phone, password_hash, active) VALUES ($1, 'dg', 'admin', $2, '', FALSE) RETURNING id""",
+                "dg-" + UUID.randomUUID() + "@test.local", "010" + ThreadLocalRandom.current().nextLong(10_000_000L, 99_999_999L)).query(UUID.class).single();
         Res resend = post("/v1/admin/staff/" + invited + "/password-reset", owner.token(), Json.obj("channel", "copy"), "x-step-up", owner.stepup());
         assertEquals("sms_required", resend.code(), "a pending admin invite is resent by text only: " + resend);
     }
 
     @Test
-    void nobodyClaimsTheOwnerRowUnderTheGuard() throws Exception {
+    void accountActionsNeedAHigherRank() throws Exception {
+        Staff other = app.staff("admin");
+        Map<String, Object> newAdmin = Json.obj("email", "dg-" + UUID.randomUUID() + "@test.local", "name", "dg", "role", "admin", "password", "correct-horse-1");
+        assertEquals(403, post("/v1/admin/staff", admin.token(), newAdmin, "x-step-up", admin.stepup()).status(), "an admin makes no admin");
+        Map<String, Object> invite = Json.obj("email", "dg-" + UUID.randomUUID() + "@test.local", "name", "dg", "role", "admin", "phone", "01055551111", "channel", "copy");
+        assertEquals(403, post("/v1/admin/staff/invite", admin.token(), invite, "x-step-up", admin.stepup()).status(), "nor invites one");
+        assertEquals(403, post("/v1/admin/staff/" + other.id() + "/password-reset", admin.token(), Json.obj("channel", "sms"), "x-step-up", admin.stepup()).status(),
+                "nor sends another admin a reset code");
+        assertEquals(403, post("/v1/admin/staff/" + owner.id() + "/password-reset", admin.token(), Json.obj("channel", "sms"), "x-step-up", admin.stepup()).status(),
+                "nor the developer");
+        assertEquals(403, post("/v1/admin/staff/" + owner.id() + "/active", admin.token(), Json.obj("active", false), "x-step-up", admin.stepup()).status());
+        assertEquals(403, post("/v1/admin/staff/" + other.id() + "/mfa/reset", admin.token(), null, "x-step-up", admin.stepup()).status());
+        assertTrue(Sql.on(app.db, "SELECT active FROM staff WHERE id = $1", other.id()).query(Boolean.class).single());
+        // The developer acts on admins; a consultant is below an admin.
+        assertEquals(200, post("/v1/admin/staff/" + other.id() + "/mfa/reset", owner.token(), null, "x-step-up", owner.stepup()).status());
+        Staff consultant = app.staff("consultant");
+        assertEquals(200, post("/v1/admin/staff/" + consultant.id() + "/mfa/reset", owner.token(), null, "x-step-up", owner.stepup()).status());
+    }
+
+    @Test
+    void theDeveloperRoleMovesOnlyByTransferWithTheTypedEmail() throws Exception {
+        Sql.on(app.db, "UPDATE staff SET phone = $2 WHERE id = $1", owner.id(), "010" + ThreadLocalRandom.current().nextLong(10_000_000L, 99_999_999L)).update();
+        String email = Sql.on(app.db, "SELECT email FROM staff WHERE id = $1", admin.id()).query(String.class).single();
+        assertEquals(403, post("/v1/admin/owner/transfer", admin.token(), Json.obj("to", admin.id().toString(), "confirm", email), "x-step-up", admin.stepup()).status(),
+                "an admin cannot make themselves the developer");
+        Res wrong = post("/v1/admin/owner/transfer", owner.token(), Json.obj("to", admin.id().toString(), "confirm", "someone@else"), "x-step-up", owner.stepup());
+        assertEquals("owner_confirm_mismatch", wrong.code(), wrong.toString());
+        assertTrue(Sql.on(app.db, "SELECT is_owner FROM staff WHERE id = $1", owner.id()).query(Boolean.class).single());
+        Res ok = post("/v1/admin/owner/transfer", owner.token(), Json.obj("to", admin.id().toString(), "confirm", " " + email.toUpperCase(java.util.Locale.ROOT) + " "),
+                "x-step-up", owner.stepup());
+        assertEquals(200, ok.status(), ok.toString());
+        assertTrue(Sql.on(app.db, "SELECT is_owner FROM staff WHERE id = $1", admin.id()).query(Boolean.class).single());
+        assertFalse(Sql.on(app.db, "SELECT is_owner FROM staff WHERE id = $1", owner.id()).query(Boolean.class).single());
+    }
+
+    @Test
+    void nobodyClaimsTheOwnerRow() throws Exception {
         app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
         Res r = post("/v1/admin/owner/claim", admin.token(), null, "x-step-up", admin.stepup());
         assertEquals("developer_guard_on", r.code(), r.toString());

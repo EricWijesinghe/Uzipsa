@@ -30,6 +30,8 @@ abstract class OpsConsoleSuite extends AuthSuite {
     /** The owner admin (enrolled_admin / owner_token in the Rust tests). */
     static String owner() {
         Object[] t = Common.staffToken("staff_admin");
+        // One developer row at a time (partial unique index): a later call in the same test takes the flag over.
+        Common.exec("UPDATE staff SET is_owner = FALSE WHERE is_owner");
         Common.makeOwner((UUID) t[1]);
         return (String) t[0];
     }
