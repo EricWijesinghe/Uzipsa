@@ -371,6 +371,12 @@ function DeveloperGuardSection() {
         value={f.features?.leads === true}
         onChange={(v) => void run(() => setFeature(api, 'leads', v), { done: 'cSaved' })}
       />
+      <ToggleRow
+        label={t('wkSmsSwitch')}
+        hint={t('wkSmsHint')}
+        value={f.features?.['sms.worker'] === true}
+        onChange={(v) => void run(() => setFeature(api, 'sms.worker', v), { done: 'cSaved' })}
+      />
     </Card>
   );
 }

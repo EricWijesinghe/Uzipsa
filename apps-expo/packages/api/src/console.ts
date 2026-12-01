@@ -514,3 +514,46 @@ export const swapLeaders = (api: Api, date: string, a: string, b: string) =>
 /** A pool worker joins a leader for the day; `null` takes the worker off it. */
 export const setCrewDay = (api: Api, date: string, memberId: string, leaderId: string | null) =>
   call(api, 'PUT', '/v1/admin/assign/crew-days', { body: { date, member_id: memberId, leader_id: leaderId } });
+
+// ---- 작업자 인력풀 (M3.3, feature.team_app; 404 while off) ----
+export interface PoolWorker {
+  id: string;
+  name: string;
+  phone: string;
+  status: 'pending_approval' | 'active';
+  base_day_wage: number | null;
+}
+export interface CrewRequest {
+  id: number;
+  date: string;
+  leader_id: string;
+  leader_name: string;
+  /** Set on a leader's proposal of that worker. */
+  member_id: string | null;
+  member_name: string | null;
+  headcount: number;
+  note: string | null;
+  status: 'open' | 'approved' | 'declined' | 'cancelled';
+  created_at: string;
+}
+export const poolWorkers = (api: Api) => call<{ workers: PoolWorker[] }>(api, 'GET', '/v1/admin/workers');
+/** Admin only; 409 `worker_exists` for a phone already in the pool. */
+export const addPoolWorker = (api: Api, name: string, phone: string, baseDayWage: number | null) =>
+  call<{ id: string }>(api, 'POST', '/v1/admin/workers', {
+    body: { name, phone, base_day_wage: baseDayWage },
+  });
+/** Admin only; `null` clears the wage. Coming days offered without a wage get the new one. */
+export const setPoolWage = (api: Api, workerId: string, baseDayWage: number | null) =>
+  call<{ days_filled: number }>(api, 'PUT', `/v1/admin/workers/${id(workerId)}/wage`, {
+    body: { base_day_wage: baseDayWage },
+  });
+/** Admin only: sign-in ends and the worker's coming days are removed. */
+export const removePoolWorker = (api: Api, workerId: string) =>
+  call<{ days_removed: number }>(api, 'POST', `/v1/admin/workers/${id(workerId)}/remove`);
+export const crewRequests = (api: Api, status: CrewRequest['status'] = 'open') =>
+  call<{ requests: CrewRequest[] }>(api, 'GET', '/v1/admin/crew-requests', { query: { status } });
+/** Approve offers the day to `memberIds` (default: the proposed worker); 409 `worker_taken` / `worker_day_off`. */
+export const decideCrewRequest = (api: Api, requestId: number, approve: boolean, memberIds?: readonly string[]) =>
+  call<{ status: string; offered: number }>(api, 'POST', `/v1/admin/crew-requests/${requestId}/decide`, {
+    body: memberIds && memberIds.length > 0 ? { approve, member_ids: memberIds } : { approve },
+  });
