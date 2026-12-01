@@ -651,6 +651,15 @@ reset_owner
 t  "owner-reset asks the API for the reset code" eq "$(cat "$SB/owner-reset.args" 2>/dev/null)" "exec -T api api owner-reset"
 nt "no server approval command left"     grep -qF "cmd_host_approval" "$ROOT/deploy/install.sh"
 
+# devhost: the console job (devhost-set) passes no CIDR, so a range set on the server survives a new developer address
+devhost_run() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"; domain_dns_ok() { return 0; }; dc() { return 0; }; wait_healthy() { return 0; }; wait_https() { return 0; }; cmd_devhost "$@" ) >/dev/null 2>&1; }
+devhost_run dev.selftest.example 203.0.113.7/32
+t  "devhost: the shell sets an office range"       eq "$(env_get DEV_ALLOW)" 203.0.113.7/32
+devhost_run dev2.selftest.example
+t  "devhost: the console job keeps that range"      eq "$(env_get DEV_ALLOW)" 203.0.113.7/32
+t  "devhost: the console job moves the address"     eq "$(env_get DEV_HOST)" dev2.selftest.example
+env_set DEV_ALLOW ""; env_set DEV_HOST ""
+
 # version history: a version label is recorded once; a label that is not a version is skipped
 # shellcheck disable=SC2034 # NEW_API is read by the sourced record_version
 record_label() { ( DAHAE_SELFTEST=1 . "$SB/dahae"; cd "$SB"; docker() { echo "$LABEL"; }; NEW_API=img; LABEL="$1"; record_version ) >/dev/null 2>&1; }

@@ -529,7 +529,7 @@ USAGE='사용법: dahae <명령>
   domain <새 도메인> [--yes]  서비스 주소 바꾸기 (예전 주소도 계속 응답해요. 새 주소가 응답하지 않으면 되돌려요)
   workhost <직원용 주소>|off  콘솔·직원 전용 주소 정하기 (예: work.도메인. DNS A 레코드 먼저)
   edge console|off [--yes]    콘솔·직원 경로를 직원용 주소에서만 열기 (off: 예전처럼)
-  devhost <개발자 주소> [CIDR...]|off  개발자 콘솔(https://주소/dev/) 주소. CIDR 밖에서는 404 (기본: Tailscale 테일넷)
+  devhost <개발자 주소> [CIDR...]|off  개발자 콘솔(https://주소/dev/) 주소. CIDR 밖에서는 404 (생략하면 정해 둔 대역, 처음엔 Tailscale 테일넷)
   owner-reset                 사장님 비밀번호를 잊었을 때: 1시간 동안 한 번 쓰는 재설정 코드 (콘솔 로그인 화면에 입력)
   applinks --android-sha256 지문[,지문] --apple-team-id 팀ID   앱 링크 설정
   demo load [--force] | demo clear   체험용 데이터
@@ -1429,7 +1429,8 @@ cmd_devhost() { # dahae devhost <개발자 주소> [CIDR...]|off : 개발자 콘
   new_domain_ok "$new" || die "도메인 형식이 올바르지 않아요: $new (예: dev.$(env_get DOMAIN))"
   # 같은 주소의 사이트가 둘이면 Caddy 가 설정을 거부해서 서비스 전체가 멈춰요
   case "$new" in "$(env_get DOMAIN)"|"www.$(env_get DOMAIN)"|"$(env_get WORK_HOST)") die "서비스·직원용 주소와 겹치지 않는 주소를 쓰세요 (예: dev.$(env_get DOMAIN))" ;; esac
-  allow="$*"
+  # 콘솔 작업(devhost-set)은 대역을 넘기지 않아요: 서버에서 정한 대역을 그대로 둬요 (없으면 기본: 테일넷)
+  allow="$*"; [ -n "$allow" ] || allow=$(env_get DEV_ALLOW)
   # 잘못된 대역은 Caddy 가 설정을 거부해서 서비스 전체가 멈춰요: 여기서 막아요
   for c in $allow; do
     printf '%s' "$c" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$|^[0-9a-fA-F:]+:[0-9a-fA-F:]*/[0-9]{1,3}$' || die "허용 대역은 CIDR 로 쓰세요 (예: 203.0.113.7/32): $c"
@@ -1442,7 +1443,7 @@ cmd_devhost() { # dahae devhost <개발자 주소> [CIDR...]|off : 개발자 콘
     { dc up -d api web >/dev/null 2>&1 && wait_healthy && wait_https; } || warn "예전 값으로 되돌렸지만 서비스가 응답하지 않아요. 'dahae status' 를 확인하세요."
     die "설정 뒤 서비스가 응답하지 않아 되돌렸어요. 'dahae logs' 를 확인하세요."
   fi
-  ok "개발자 콘솔: https://$new/dev/ (허용: ${allow:-Tailscale 테일넷}). 이 주소에서 개발자로 로그인되면 그 화면에서 이전 콘솔(/admin-legacy/)을 끌 수 있어요."
+  ok "개발자 콘솔: https://$new/dev/ (허용: ${allow:-Tailscale 테일넷}). 이 주소에서 개발자로 로그인되면 그 화면에서 이전 콘솔(/admin-legacy/)을 끌 수 있어요. 끄기 전까지는 기존 주소의 /dev/ 도 그대로 열려요."
 }
 
 cmd_applinks() { # dahae applinks --android-sha256 지문[,지문] --apple-team-id 팀ID

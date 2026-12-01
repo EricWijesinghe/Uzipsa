@@ -20,7 +20,9 @@ stays signed in across the switch, in either console, and after a rollback to an
 (`scripts/ci/check-native.py` and `deploy/e2e-install.sh` check them). Until then the developer closes it from the
 developer console on the developer host (`feature.legacy_admin_off`, off by default; Caddy asks the API before every
 file, docs/OPERATIONS.md "개발자 주소와 이전 콘솔 끄기"). The developer console itself is served at `/dev/`: on the main and
-work hosts only until a `DEV_HOST` is set (`dahae devhost`), from then on only there, to the addresses in `DEV_ALLOW`.
+work hosts while no `DEV_HOST` is set (`dahae devhost`); with one, on the developer host to the addresses in `DEV_ALLOW`,
+and on the main and work hosts too until the developer has closed the former console there (the self-test), after which
+the API also takes developer calls only through the developer host (`guard.developer()`).
 
 ## 0. Release gate
 

@@ -117,10 +117,27 @@ public class Guard {
     }
 
     /** The developer gate for a caller a handler already has (a condition decided inside the handler). */
-    public void developer(HttpServletRequest req, Auth.Caller a) { owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
+    public void developer(HttpServletRequest req, Auth.Caller a) {
+        requireDevHost(req);
+        owner.requireOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+    }
 
     /** The same refusals as {@link #developer(HttpServletRequest, Auth.Caller)} without spending the step-up. */
-    public void checkDeveloper(HttpServletRequest req, Auth.Caller a) { owner.checkOwner(a, req.getHeader(StepUp.STEP_UP_HEADER)); }
+    public void checkDeveloper(HttpServletRequest req, Auth.Caller a) {
+        requireDevHost(req);
+        owner.checkOwner(a, req.getHeader(StepUp.STEP_UP_HEADER));
+    }
+
+    /**
+     * M5.3: once the developer host's self-test has passed (feature.legacy_admin_off, switched on only through that host),
+     * developer requests come only through it (404 elsewhere, before the step-up is spent). Switching the former console
+     * back on stays open on every host, the documented way back when the developer host stops answering.
+     */
+    private void requireDevHost(HttpServletRequest req) {
+        if (Edge.throughDevHost(req.getHeader(Edge.HEADER)) || !Features.on(db, Features.LEGACY_ADMIN_OFF)) return;
+        if (req.getRequestURI().equals("/v1/admin/features/" + Features.LEGACY_ADMIN_OFF)) return;
+        throw ApiError.notFound();
+    }
 
     /**
      * The developer's rank without the step-up: an admin token and the live owner flag (403 otherwise). For a developer

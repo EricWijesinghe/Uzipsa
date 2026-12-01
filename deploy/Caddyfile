@@ -78,7 +78,7 @@
 (gate-public-console) {
 	@to_work {
 		method GET HEAD
-		path /admin /admin/* /admin-legacy /admin-legacy/*
+		path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/*
 	}
 	redir @to_work https://{$WORK_SITE}{uri} 302
 	@work_only path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/openapi.json
@@ -107,7 +107,8 @@
 }
 
 # The developer console (/dev/, the developer variant built with base /dev): on the developer host always, elsewhere
-# only until a developer host is set (DEV_ONLY is `on` once DEV_HOST is, compose), picked like the gates above.
+# while no developer host is set, and with one (DEV_ONLY is `on` once DEV_HOST is, compose) only until the self-test
+# below has passed; picked like the gates above.
 (dev-console) {
 	handle_path /dev/* {
 		root * /srv/console-dev
@@ -131,9 +132,25 @@
 (dev-console-dev-) {
 	import dev-console
 }
+# With a developer host set, the main and work hosts keep /dev/ until the developer has signed in through the
+# developer host and closed the former console there (feature.legacy_admin_off, the self-test; FeatureRoutes): Caddy
+# asks the API like /admin-legacy/ below, so a developer host nobody can reach never locks the developer out.
 (dev-console-public-on) {
+	import dev-console-elsewhere
 }
 (dev-console-work-on) {
+	import dev-console-elsewhere
+}
+(dev-console-elsewhere) {
+	@dev_elsewhere path /dev /dev/*
+	forward_auth @dev_elsewhere api:8080 {
+		uri /internal/legacy-admin
+		@dev_closed status 404
+		handle_response @dev_closed {
+			error 404
+		}
+	}
+	import dev-console
 }
 (dev-console-dev-on) {
 	import dev-console
@@ -363,6 +380,11 @@
 	@legacy_console path /admin-legacy /admin-legacy/*
 	forward_auth @legacy_console api:8080 {
 		uri /internal/legacy-admin
+		# The API's bare 404 becomes the site's error, so handle_errors shows the website's 404 page.
+		@legacy_closed status 404
+		handle_response @legacy_closed {
+			error 404
+		}
 	}
 	handle_path /admin-legacy/* {
 		root * /srv/console-legacy

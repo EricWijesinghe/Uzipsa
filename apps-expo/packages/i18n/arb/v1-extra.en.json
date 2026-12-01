@@ -982,7 +982,7 @@
   "legacyOffDevHost": "Turn this on from the developer address (the developer console there). Nothing changed.",
   "cRbKindDevhostSet": "Set the developer address",
   "dvhTitle": "Developer address",
-  "dvhHint": "This developer console then opens only on that address and only from the tailnet (Tailscale). Add its DNS A record first; other address ranges are set on the server with its devhost command.",
+  "dvhHint": "This developer console then opens only on that address and only from the tailnet (Tailscale). Add its DNS A record (the server's public IP) first; to open it over the tailnet, add a line 'server's tailnet IP, the developer address' to the developer PC's hosts file. The current address keeps the console until you have signed in there and turned on 'Close the previous console'. Other address ranges are set on the server with its devhost command.",
   "dvhDone": "Set. Open the developer console on the new address.",
   "dvhCleared": "Cleared. The developer console opens here again.",
   "dvhClear": "Clear the developer address",

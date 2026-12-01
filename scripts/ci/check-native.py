@@ -668,14 +668,19 @@ def check_console_web(caddy):
     check(dev is not None and "import site dev" in body and "import dev-console-{args[0]}-{$DEV_ONLY}" in caddy
           and re.search(r"^\(dev-console\) \{\n\thandle_path /dev/\* \{\n\t\troot \* /srv/console-dev\n", caddy, re.M) is not None,
           "deploy/Caddyfile: the shared site imports dev-console-<site>-{$DEV_ONLY} and the developer host imports `site dev`")
-    for site_name, served in [("public", False), ("work", False), ("dev", True)]:
+    # With a developer host, the other sites keep /dev/ only until the self-test (legacy_admin_off): Caddy asks the API.
+    for site_name, want in [("public", "import dev-console-elsewhere"), ("work", "import dev-console-elsewhere"), ("dev", "import dev-console")]:
         snip = re.search(rf"^\(dev-console-{site_name}-on\) \{{\n(.*?)^\}}", caddy, re.S | re.M)
-        check(snip is not None and ("import dev-console" in snip.group(1)) == served,
-              f"deploy/Caddyfile: with a developer host, /dev/ is {'served' if served else 'not served'} on the {site_name} site")
+        check(snip is not None and snip.group(1).strip() == want, f"deploy/Caddyfile: with a developer host, the {site_name} site has {want}")
+    elsewhere = re.search(r"^\(dev-console-elsewhere\) \{\n(.*?)^\}", caddy, re.S | re.M)
+    check(elsewhere is not None and "@dev_elsewhere path /dev /dev/*" in elsewhere.group(1)
+          and re.search(r"forward_auth @dev_elsewhere api:8080 \{\s+uri /internal/legacy-admin\s", elsewhere.group(1)) is not None
+          and elsewhere.group(1).rstrip().endswith("import dev-console"),
+          "deploy/Caddyfile: /dev/ off the developer host asks the API first (forward_auth /internal/legacy-admin) until the self-test")
     check("@outside not remote_ip {$DEV_ALLOW:" in body and "rewrite @outside /internal/" in body,
           "deploy/Caddyfile: the developer host rewrites clients outside DEV_ALLOW to the 404 /internal path")
     check(caddy.count("/srv/console-dev") == 1, "deploy/Caddyfile: /srv/console-dev is served on the developer host only")
-    check(re.search(r"forward_auth @legacy_console api:8080 \{\s+uri /internal/legacy-admin\s+\}", caddy) is not None
+    check(re.search(r"forward_auth @legacy_console api:8080 \{\s+uri /internal/legacy-admin\s", caddy) is not None
           and "@legacy_console path /admin-legacy /admin-legacy/*" in caddy,
           "deploy/Caddyfile: /admin-legacy asks the API first (forward_auth /internal/legacy-admin, feature.legacy_admin_off)")
     check({"/admin-legacy", "/admin-legacy/*", "/app/*", "/pay/*"} <= app, "deploy/Caddyfile: the Flutter apps and payment pages keep the app CSP")
