@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Config;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
@@ -64,6 +65,16 @@ public final class TeamField {
         String t = raw.strip();
         if (t.codePointCount(0, t.length()) > max || t.codePoints().anyMatch(Character::isISOControl)) throw ApiError.badRequest(code);
         return t.isEmpty() ? null : t;
+    }
+
+    /**
+     * The stored /files/ paths of upload links, or null when one is not ours. The team app runs on the work host, whose
+     * signed links carry that origin, so every allowed origin counts as ours next to the public and former domains.
+     */
+    static List<String> ownFiles(Config cfg, List<String> urls) {
+        List<String> bases = new ArrayList<>(Domains.formerBases);
+        bases.addAll(cfg.allowedOrigins());
+        return Util.ownUploads(cfg.publicBaseUrl(), bases, urls);
     }
 
     static void checkExtra(long amount) {
