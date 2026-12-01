@@ -185,10 +185,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {/* Each language named in itself, so either reader finds the way back. */}
         <Txt color={light.inkSoft}>{lang === 'ko' ? 'English' : '한국어'}</Txt>
       </Pressable>
-      <Pressable accessibilityRole="link" onPress={openLegacyConsole} style={s.footerRow}>
-        <MaterialIcons name="open-in-new" size={20} color={light.inkSoft} />
-        <Txt color={light.inkSoft}>{t('legacyConsole')}</Txt>
-      </Pressable>
+      {switches?.features?.legacy_admin_off === true ? null : (
+        <Pressable accessibilityRole="link" onPress={openLegacyConsole} style={s.footerRow}>
+          <MaterialIcons name="open-in-new" size={20} color={light.inkSoft} />
+          <Txt color={light.inkSoft}>{t('legacyConsole')}</Txt>
+        </Pressable>
+      )}
       {/* The whole row is the switch: a full-size target and one tab stop; the Switch only shows the state. */}
       <Pressable
         accessibilityRole="switch"

@@ -976,5 +976,15 @@
   "npkSwitch": "Passkeys in the console apps",
   "npkHint": "On: the desk and admin apps sign in with this address's passkeys. First add both apps' signing certificate fingerprints and the Apple Team ID under app links.",
   "err_passkey_add_on_web": "On this device, add the passkey in the web console. The app can then sign in with it.",
-  "err_web_only": "Please use this in the web console."
+  "err_web_only": "Please use this in the web console.",
+  "legacyOffSwitch": "Close the previous console",
+  "legacyOffHint": "On: /admin-legacy/ answers 404 on every address. Turn it on only from the developer address, after every screen here opened there. Off brings it back from any address.",
+  "legacyOffDevHost": "Turn this on from the developer address (the developer console there). Nothing changed.",
+  "cRbKindDevhostSet": "Set the developer address",
+  "dvhTitle": "Developer address",
+  "dvhHint": "This developer console then opens only on that address and only from the tailnet (Tailscale). Add its DNS A record first; other address ranges are set on the server with its devhost command.",
+  "dvhDone": "Set. Open the developer console on the new address.",
+  "dvhCleared": "Cleared. The developer console opens here again.",
+  "dvhClear": "Clear the developer address",
+  "dvhOpen": "Open the developer address"
 }

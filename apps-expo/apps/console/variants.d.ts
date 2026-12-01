@@ -1,4 +1,4 @@
-export type Variant = 'web' | 'staff' | 'admin';
+export type Variant = 'web' | 'developer' | 'staff' | 'admin';
 export declare const VARIANTS: readonly Variant[];
 export declare const WEB_ONLY: readonly string[];
 export declare function variantOf(env: Record<string, string | undefined>): Variant;

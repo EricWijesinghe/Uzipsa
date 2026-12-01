@@ -22,6 +22,7 @@ export type HostJobKind =
   | 'domain-check'
   | 'domain-set'
   | 'workhost-set'
+  | 'devhost-set'
   | 'edge-split'
   | 'heartbeat'
   | 'rollback'
