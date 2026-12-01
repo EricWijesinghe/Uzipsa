@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { passkeyAssertion } from '@uzipsa/api';
+import { addPasskey, passkeyAssertion, passkeysSupported, setNativePasskeys, type NativePasskeys } from '@uzipsa/api';
+import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 
 import { refreshCookieFor } from '../src/api';
 import { codeDigits, groupKey, qrRuns } from '../src/mfa';
@@ -82,5 +83,95 @@ describe('passkey prompt errors', () => {
     await expect(failWith('NotAllowedError')).rejects.toMatchObject({ code: 'cancelled' });
     await expect(failWith('AbortError')).rejects.toMatchObject({ code: 'cancelled' });
     await expect(failWith('SecurityError')).rejects.toMatchObject({ code: 'passkey_failed' });
+  });
+});
+
+describe('native passkeys (console apps)', () => {
+  afterEach(() => setNativePasskeys(null));
+  const options = {
+    challenge_id: 'c1',
+    public_key: { challenge: 'AA', rpId: 'work.example.com', allowCredentials: [] },
+  };
+  const assertion = { clientDataJSON: 'cd', authenticatorData: 'ad', signature: 'sig' };
+  const platform = (over: Partial<NativePasskeys>): NativePasskeys => ({
+    supported: () => true,
+    get: async () => ({ id: 'id1', rawId: 'raw1', response: assertion }),
+    create: async () => ({ id: 'id1', response: { clientDataJSON: 'cd' } }),
+    ...over,
+  });
+
+  it('hands the server options to the platform as they are and maps the answer to a proof', async () => {
+    const get = jest.fn(async (_request: Record<string, unknown>) => ({ id: 'id1', response: assertion }));
+    setNativePasskeys(platform({ get }));
+    expect(passkeysSupported()).toBe(true);
+    await expect(passkeyAssertion(options)).resolves.toEqual({
+      challenge_id: 'c1',
+      credential_id: 'id1',
+      client_data_json: 'cd',
+      authenticator_data: 'ad',
+      signature: 'sig',
+    });
+    expect(get).toHaveBeenCalledWith(options.public_key);
+  });
+
+  it('reads a closed prompt or a timeout as a cancel and no passkey as a failure to show', async () => {
+    const failWith = (error: string) => {
+      setNativePasskeys(platform({ get: () => Promise.reject({ error, message: error }) }));
+      return passkeyAssertion(options);
+    };
+    await expect(failWith('UserCancelled')).rejects.toMatchObject({ code: 'cancelled' });
+    await expect(failWith('TimedOut')).rejects.toMatchObject({ code: 'cancelled' });
+    await expect(failWith('NoCredentials')).rejects.toMatchObject({ code: 'passkey_failed' });
+  });
+
+  it('follows the platform on support and falls back to the browser once removed', () => {
+    setNativePasskeys(platform({ supported: () => false }));
+    expect(passkeysSupported()).toBe(false);
+    setNativePasskeys(null);
+    expect(passkeysSupported()).toBe(false); // the test runtime has no WebAuthn either
+  });
+
+  const registration = () => {
+    const { api, calls } = fakeApi((c: FakeCall) => {
+      if (c.path === '/v1/admin/me/mfa/passkeys/options')
+        return { body: { challenge_id: 'r1', public_key: { challenge: 'BB', rp: { id: 'work.example.com' } } } };
+      if (c.path === '/v1/admin/me/mfa/passkeys') return { body: { id: 'p1', recovery_codes: ['x'] } };
+      return undefined;
+    }, 'console');
+    return { api, calls };
+  };
+
+  it('adds a passkey where the platform hands over the public key (Android)', async () => {
+    const { api, calls } = registration();
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'me' });
+    setNativePasskeys(
+      platform({
+        create: async () => ({
+          id: 'id9',
+          rawId: 'raw9',
+          response: { clientDataJSON: 'cd', authenticatorData: 'ad', publicKey: 'spki', publicKeyAlgorithm: -7 },
+        }),
+      }),
+    );
+    await expect(addPasskey(api, 'Phone')).resolves.toEqual(['x']);
+    const saved = calls.find((c) => c.path === '/v1/admin/me/mfa/passkeys');
+    expect(saved?.body).toEqual({
+      challenge_id: 'r1',
+      credential_id: 'raw9',
+      client_data_json: 'cd',
+      authenticator_data: 'ad',
+      public_key: 'spki',
+      public_key_algorithm: -7,
+      transports: [],
+      name: 'Phone',
+    });
+  });
+
+  it('sends the user to the web console where the platform gives only an attestation (iOS)', async () => {
+    const { api, calls } = registration();
+    await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'me' });
+    setNativePasskeys(platform({}));
+    await expect(addPasskey(api, 'Phone')).rejects.toMatchObject({ code: 'passkey_add_on_web' });
+    expect(calls.some((c) => c.path === '/v1/admin/me/mfa/passkeys')).toBe(false);
   });
 });
