@@ -139,7 +139,7 @@
   "crashTitle": "화면을 보여주지 못했어요",
   "uzipsaTagline": "우리들의 집사",
   "legacyConsole": "이전 콘솔 열기",
-  "legacyConsoleHint": "정산·재무·구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
+  "legacyConsoleHint": "정산·구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
   "legacyServerTitle": "서버 업데이트 · 되돌리기",
   "err_deposit_required": "결제가 끝난 예약만 바꿀 수 있어요.",
   "quoteDepositNow": "지금 결제",
@@ -917,5 +917,9 @@
   "tmPinned": "고정",
   "tmPhoto": "사진",
   "err_owner_confirm_mismatch": "입력한 이메일이 넘겨받을 관리자의 이메일과 달라요.",
-  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요"
+  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요",
+  "fRangeHint": "두 날짜를 YYYY-MM-DD로 입력하세요 (시작이 종료보다 앞).",
+  "tApprovalHint": "영문, 숫자, - 만 40자까지 쓸 수 있어요.",
+  "tIssuedOnHint": "YYYY-MM-DD, 오늘 이후 날짜는 안 돼요.",
+  "err_not_requested": "이미 처리된 요청이에요. 목록을 새로 불러왔어요."
 }

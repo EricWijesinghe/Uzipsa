@@ -19,19 +19,25 @@ import { isYmd } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { DataRow, FilterChips, InfoRow, SecondaryButton, Txt, light, radii, space, statusHues } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, s as kit, str, useAdmin } from '../kit';
-import { TaxSection, useExport } from './finance-tax';
+import { Card, LabeledField, Loaded, Muted, Reveal, Screen, s as kit, str } from '../kit';
+import { TaxSection, useExport, usePeriodQuery } from './finance-tax';
 import PayoutAccountsScreen from './payout-accounts';
 
 export type Period = 'day' | 'week' | 'month' | 'custom';
 export type Grain = 'day30' | 'day90' | 'week' | 'month';
 type Tab = 'report' | 'tax' | 'payee';
 
-/** The period as the server reads it. A custom range that is not two dates in order falls back to the month, as before. */
-export function periodQuery(period: Period, from: string, to: string): Query {
+/**
+ * The period as the server reads it, or null while a custom range is not two real dates in order: nothing loads or
+ * exports then (a silent fallback to the month would export, and mark, the wrong rows).
+ */
+export function periodQuery(period: Period, from: string, to: string): Query | null {
   if (period !== 'custom') return { period };
-  return isYmd(from) && isYmd(to) && from <= to ? { period, from, to } : { period: 'month' };
+  return isYmd(from) && isYmd(to) && from <= to ? { period, from, to } : null;
 }
+
+/** Report reads stay out of `['admin']`: realtime events and actions refetch that prefix, and these are aggregates. */
+const REPORT_KEY = 'finance';
 
 export const GRAIN_QUERY: Record<Grain, Query> = {
   day30: { grain: 'day', days: 30 },
@@ -76,7 +82,7 @@ export default function FinanceScreen() {
         value={period}
         onChange={setPeriod}
       />
-      {period === 'custom' ? (
+      <Reveal show={period === 'custom'}>
         <View style={kit.row}>
           <View style={st.date}>
             <LabeledField
@@ -91,7 +97,10 @@ export default function FinanceScreen() {
             <LabeledField label={t('fTo')} value={to} onChangeText={setTo} placeholder="2026-01-31" maxLength={10} />
           </View>
         </View>
-      ) : null}
+        <Reveal show={query === null}>
+          <Muted>{t('fRangeHint')}</Muted>
+        </Reveal>
+      </Reveal>
     </>
   );
   return (
@@ -105,25 +114,28 @@ export default function FinanceScreen() {
         value={tab}
         onChange={setTab}
       />
-      {tab === 'payee' ? (
-        <PayoutAccountsScreen />
-      ) : (
-        <Screen>
-          {periodBar}
-          {tab === 'report' ? <Report query={query} /> : <TaxSection query={query} />}
-        </Screen>
-      )}
+      {/* A new tab fades in under its own key instead of cutting in (design spec 9). */}
+      <Reveal key={tab} show style={st.tabBody}>
+        {tab === 'payee' ? (
+          <PayoutAccountsScreen />
+        ) : (
+          <Screen>
+            {periodBar}
+            {tab === 'report' ? <Report query={query} /> : <TaxSection query={query} />}
+          </Screen>
+        )}
+      </Reveal>
     </View>
   );
 }
 
-function Report({ query }: { query: Query }) {
+function Report({ query }: { query: Query | null }) {
   const { t } = useT();
   const [grain, setGrain] = useState<Grain>('day30');
-  const summary = useAdmin(['finance', 'summary', query], (api) => financeSummary(api, query));
-  const series = useAdmin(['finance', 'series', grain], (api) => financeSeries(api, GRAIN_QUERY[grain]));
-  const partners = useAdmin(['finance', 'partners', query], (api) => financePartners(api, query));
-  const services = useAdmin(['finance', 'services', query], (api) => financeServices(api, query));
+  const summary = usePeriodQuery([REPORT_KEY, 'summary'], query, financeSummary);
+  const series = usePeriodQuery([REPORT_KEY, 'series'], GRAIN_QUERY[grain], financeSeries);
+  const partners = usePeriodQuery([REPORT_KEY, 'partners'], query, financePartners);
+  const services = usePeriodQuery([REPORT_KEY, 'services'], query, financeServices);
   return (
     <>
       <Loaded query={summary}>
@@ -317,7 +329,7 @@ function Services({ services }: { services: Json[] }) {
   );
 }
 
-function Exports({ query }: { query: Query }) {
+function Exports({ query }: { query: Query | null }) {
   const { t } = useT();
   const api = useApi();
   const { save, busy } = useExport();
@@ -333,8 +345,10 @@ function Exports({ query }: { query: Query }) {
           <SecondaryButton
             key={kind}
             label={t(label)}
-            onPress={() => void save(() => financeExport(api, kind, query), `${kind}.csv`)}
-            disabled={busy}
+            onPress={() => {
+              if (query) void save(() => financeExport(api, kind, query), `${kind}.csv`);
+            }}
+            disabled={busy || !query}
           />
         ))}
       </View>
@@ -344,6 +358,7 @@ function Exports({ query }: { query: Query }) {
 
 const st = StyleSheet.create({
   page: { flex: 1, gap: space.sm, paddingTop: space.sm },
+  tabBody: { flex: 1 },
   date: { flex: 1, minWidth: 140 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   kpi: {
@@ -361,9 +376,9 @@ const st = StyleSheet.create({
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   swatch: { width: 10, height: 10, borderRadius: 2 },
   meterRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  meterLabel: { width: 110 },
+  meterLabel: { width: 110, flexShrink: 1 },
   track: { flex: 1, height: 14, borderRadius: 6, backgroundColor: light.line, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6, backgroundColor: light.brand },
-  meterValue: { width: 130, textAlign: 'right' },
+  meterValue: { minWidth: 100, textAlign: 'right' },
   table: { minWidth: 720 },
 });

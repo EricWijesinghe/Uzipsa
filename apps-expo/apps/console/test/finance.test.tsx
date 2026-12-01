@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import FinanceScreen, { bpsPercent, n, payout, periodQuery, share } from '../src/screens/finance';
 import { approvalOk, invoiceLine, issuedOnOk, vatYear } from '../src/screens/finance-tax';
-import { mount, needsStepUp, sent, STEP_UP, t } from './harness';
+import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
 jest.setTimeout(30_000);
 const mockSaved: string[] = [];
@@ -60,15 +60,16 @@ async function stepUp() {
 }
 
 describe('finance helpers', () => {
-  it('sends a custom range only when it is two dates in order', () => {
+  it('sends a custom range only when it is two dates in order, and nothing otherwise', () => {
     expect(periodQuery('week', '', '')).toEqual({ period: 'week' });
     expect(periodQuery('custom', '2026-11-01', '2026-11-30')).toEqual({
       period: 'custom',
       from: '2026-11-01',
       to: '2026-11-30',
     });
-    expect(periodQuery('custom', '2026-11-30', '2026-11-01')).toEqual({ period: 'month' });
-    expect(periodQuery('custom', '2026-02-30', '2026-03-01')).toEqual({ period: 'month' });
+    expect(periodQuery('custom', '2026-11-30', '2026-11-01')).toBeNull();
+    expect(periodQuery('custom', '2026-02-30', '2026-03-01')).toBeNull();
+    expect(periodQuery('custom', '2026-11-0', '')).toBeNull();
   });
 
   it('reads money and rates without trusting the shape', () => {
@@ -164,5 +165,84 @@ describe('재무 screen', () => {
       approval_number: '20261130-ab',
       issued_on: '2026-11-30',
     });
+  });
+  it('loads and exports nothing for a custom range until both dates are real and in order', async () => {
+    mockSaved.length = 0;
+    const { calls } = await mount(<FinanceScreen />, {
+      ...STEP_UP,
+      ...REPORT,
+      'GET /v1/admin/finance/export/ledger': needsStepUp('csv'),
+    });
+    expect(await screen.findByText('12.3%')).toBeTruthy();
+    const ledger = () => screen.getByRole('button', { name: t('fExportLedger') });
+
+    await fireEvent.press(screen.getByRole('button', { name: t('fPeriodCustom') }));
+    expect(await screen.findByText(t('fRangeHint'))).toBeTruthy();
+    expect(ledger().props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText(t('fFrom')), '2026-11-30');
+    await fireEvent.changeText(screen.getByLabelText(t('fTo')), '2026-11-01');
+    expect(ledger().props.accessibilityState?.disabled).toBe(true);
+    expect(sent(calls, 'GET /v1/admin/finance/summary').map((c) => c.query)).toEqual(['?period=month']);
+
+    await fireEvent.changeText(screen.getByLabelText(t('fTo')), '2026-12-01');
+    const range = '?period=custom&from=2026-11-30&to=2026-12-01';
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/finance/summary').at(-1)?.query).toBe(range));
+    await waitFor(() => expect(ledger().props.accessibilityState?.disabled).toBeFalsy());
+    await fireEvent.press(ledger());
+    await stepUp();
+    await waitFor(() => expect(mockSaved).toEqual(['ledger.csv']));
+    expect(sent(calls, 'GET /v1/admin/finance/export/ledger').at(-1)?.query).toBe(range);
+  });
+
+  it('sends the period with the password on the withholding and tax-invoice exports', async () => {
+    mockSaved.length = 0;
+    const { calls } = await mount(<FinanceScreen />, {
+      ...STEP_UP,
+      ...REPORT,
+      'GET /v1/admin/finance/tax-invoices': [],
+      'GET /v1/admin/finance/export/withholding': needsStepUp('csv'),
+      'GET /v1/admin/finance/export/tax-invoices': needsStepUp('csv'),
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press((await screen.findAllByRole('button', { name: t('fPeriodWeek') }))[0]!);
+    await fireEvent.press(await screen.findByRole('button', { name: t('tExportWithholding') }));
+    await stepUp();
+    await waitFor(() => expect(mockSaved).toEqual(['withholding.csv']));
+    await fireEvent.press(screen.getByRole('button', { name: t('tExportTaxInvoices') }));
+    await waitFor(() => expect(mockSaved).toEqual(['withholding.csv', 'tax-invoices.csv']));
+    for (const route of ['GET /v1/admin/finance/export/withholding', 'GET /v1/admin/finance/export/tax-invoices']) {
+      expect(sent(calls, route).at(-1)?.query).toBe('?period=week');
+      expect(sent(calls, route).at(-1)?.headers.get('X-Step-Up')).toBe('su1');
+    }
+  });
+
+  it('closes the issue dialog and reloads the queue when the request is no longer queued', async () => {
+    let issued = false;
+    const { calls } = await mount(<FinanceScreen />, {
+      ...REPORT,
+      'GET /v1/admin/finance/tax-invoices': () => ({
+        body: [issued ? { ...INVOICE, state: 'issued', approval_number: 'B2', issued_on: '2026-11-29' } : INVOICE],
+      }),
+      'POST /v1/admin/finance/tax-invoices/ti1/issued': () => {
+        issued = true;
+        return fail(409, 'not_requested')();
+      },
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press((await screen.findAllByRole('button', { name: t('tMarkIssued') }))[0]!);
+    expect(await screen.findByText(t('tApprovalHint'))).toBeTruthy();
+    await fireEvent.changeText(await screen.findByLabelText(t('tApprovalNumber')), 'A1');
+    await fireEvent.changeText(screen.getByLabelText(t('tIssuedOn')), '2026-11-30');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('tMarkIssued') }).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/finance/tax-invoices/ti1/issued')).toHaveLength(1));
+    expect(await screen.findByText(`${t('tApprovalNumber')}: B2 · 2026-11-29`)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText(t('tApprovalNumber'))).toBeNull());
+  });
+
+  it('still shows the payee approval list on its tab', async () => {
+    await mount(<FinanceScreen />, { ...REPORT, 'GET /v1/admin/payout-accounts': { items: [] } });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cPayeeTitle') }));
+    expect(await screen.findByText(t('cPayeeEmpty'))).toBeTruthy();
+    expect(screen.getByText(t('cPayeeHint'))).toBeTruthy();
   });
 });

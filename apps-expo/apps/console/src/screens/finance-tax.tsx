@@ -2,15 +2,18 @@
 // tax-invoice CSVs, a confirmed re-export of a lost file, and the tax-invoice queue where an issued request gets its
 // approval number. Exports go through the password step-up; the server marks exported rows and writes the audit row.
 
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   financeExport,
+  isApiError,
   markTaxInvoiceIssued,
   reExportTaxInvoices,
   taxInvoices,
   useApi,
+  type Api,
   type Json,
   type Query,
 } from '@uzipsa/api';
@@ -20,7 +23,7 @@ import { PrimaryButton, SecondaryButton, Txt, space } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { saveBlob } from '../files';
-import { Card, LabeledField, Loaded, Muted, s as kit, str, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Reveal, adminKey, s as kit, str, useRun } from '../kit';
 
 /** The year typed for the VAT export, or null outside 2000-2100. */
 export function vatYear(text: string): number | null {
@@ -42,6 +45,23 @@ export const invoiceLine = (t: T, r: Json) =>
     ? t('tCashPending')
     : `${t('tApprovalNumber')}: ${str(r.approval_number)} · ${str(r.issued_on)}`;
 
+/**
+ * A period read: off while the period is not valid (`null`), and a new period keeps the old figures on screen until the
+ * new ones arrive instead of collapsing to a spinner.
+ */
+export function usePeriodQuery<T>(key: unknown[], query: Query | null, load: (api: Api, q: Query) => Promise<T>) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...key, query],
+    queryFn: () => load(api, query ?? {}),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The tax-invoice queue: under `['admin']`, so marking one issued (and realtime) refreshes it. */
+const QUEUE_KEY = adminKey('finance', 'tax-invoices');
+
 /** One CSV through the password step-up, saved under `name`. */
 export function useExport() {
   const { t } = useT();
@@ -53,7 +73,7 @@ export function useExport() {
   return { save, busy };
 }
 
-export function TaxSection({ query }: { query: Query }) {
+export function TaxSection({ query }: { query: Query | null }) {
   const { t } = useT();
   const api = useApi();
   const { save, busy } = useExport();
@@ -62,7 +82,7 @@ export function TaxSection({ query }: { query: Query }) {
   const y = vatYear(year);
   const reExport = () => {
     setConfirming(false);
-    void save(() => reExportTaxInvoices(api, query), 'tax-invoices-again.csv');
+    if (query) void save(() => reExportTaxInvoices(api, query), 'tax-invoices-again.csv');
   };
   return (
     <>
@@ -89,15 +109,19 @@ export function TaxSection({ query }: { query: Query }) {
         <View style={kit.row}>
           <SecondaryButton
             label={t('tExportWithholding')}
-            disabled={busy}
-            onPress={() => void save(() => financeExport(api, 'withholding', query), 'withholding.csv')}
+            disabled={busy || !query}
+            onPress={() => {
+              if (query) void save(() => financeExport(api, 'withholding', query), 'withholding.csv');
+            }}
           />
           <SecondaryButton
             label={t('tExportTaxInvoices')}
-            disabled={busy}
-            onPress={() => void save(() => financeExport(api, 'tax-invoices', query), 'tax-invoices.csv')}
+            disabled={busy || !query}
+            onPress={() => {
+              if (query) void save(() => financeExport(api, 'tax-invoices', query), 'tax-invoices.csv');
+            }}
           />
-          <SecondaryButton label={t('tReExport')} disabled={busy} onPress={() => setConfirming(true)} />
+          <SecondaryButton label={t('tReExport')} disabled={busy || !query} onPress={() => setConfirming(true)} />
         </View>
         <Muted>{t('tTaxLayoutNote')}</Muted>
       </Card>
@@ -115,9 +139,9 @@ export function TaxSection({ query }: { query: Query }) {
   );
 }
 
-function Queue({ query }: { query: Query }) {
+function Queue({ query }: { query: Query | null }) {
   const { t } = useT();
-  const list = useAdmin(['finance', 'tax-invoices', query], (api) => taxInvoices(api, query));
+  const list = usePeriodQuery(QUEUE_KEY, query, taxInvoices);
   const [issuing, setIssuing] = useState<Json | null>(null);
   const held = useHeld(issuing);
   return (
@@ -132,11 +156,9 @@ function Queue({ query }: { query: Query }) {
                 <View key={str(r.id)} style={st.item}>
                   <Txt>{`${str(r.company_name)} · ${str(r.business_number)}`}</Txt>
                   <Muted>{invoiceLine(t, r)}</Muted>
-                  {r.state === 'requested' ? (
-                    <View style={st.itemButton}>
-                      <PrimaryButton compact label={t('tMarkIssued')} onPress={() => setIssuing(r)} />
-                    </View>
-                  ) : null}
+                  <Reveal show={r.state === 'requested'} style={st.itemButton}>
+                    <PrimaryButton compact label={t('tMarkIssued')} onPress={() => setIssuing(r)} />
+                  </Reveal>
                 </View>
               ))}
             </>
@@ -154,12 +176,22 @@ function IssuedDialog({ row, visible, onClose }: { row: Json; visible: boolean; 
   const { t } = useT();
   const api = useApi();
   const { run, busy } = useRun();
+  const queryClient = useQueryClient();
   const [approval, setApproval] = useState('');
   const [day, setDay] = useState(seoulDate());
   const ok = approvalOk(approval) && issuedOnOk(day);
   const save = async () => {
     if (!ok) return;
-    const out = await run(() => markTaxInvoiceIssued(api, str(row.id), approval.trim(), day));
+    const out = await run(() => markTaxInvoiceIssued(api, str(row.id), approval.trim(), day), {
+      // Someone else issued or withdrew it: close and show the queue as it is now.
+      failure: (e) => {
+        if (isApiError(e, 'not_requested')) {
+          onClose();
+          void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+        }
+        return null;
+      },
+    });
     if (out !== undefined) onClose();
   };
   return (
@@ -180,8 +212,16 @@ function IssuedDialog({ row, visible, onClose }: { row: Json; visible: boolean; 
         onChangeText={setApproval}
         autoCapitalize="characters"
         maxLength={40}
+        hint={t('tApprovalHint')}
       />
-      <LabeledField label={t('tIssuedOn')} value={day} onChangeText={setDay} placeholder="2026-01-31" maxLength={10} />
+      <LabeledField
+        label={t('tIssuedOn')}
+        value={day}
+        onChangeText={setDay}
+        placeholder="2026-01-31"
+        maxLength={10}
+        hint={t('tIssuedOnHint')}
+      />
     </GlassDialog>
   );
 }
