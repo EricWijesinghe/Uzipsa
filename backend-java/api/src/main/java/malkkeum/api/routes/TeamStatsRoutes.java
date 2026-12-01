@@ -138,7 +138,9 @@ public class TeamStatsRoutes {
         enabled();
         LocalDate[] r = range(req);
         Tally t = new Tally();
-        Sql.on(db, "SELECT " + JOB_COLS + " FROM bookings b WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3", a.id(), r[0], r[1])
+        // Demo scope (M3.1): the store-review demo crew counts demo bookings only, a real crew never one.
+        Sql.on(db, "SELECT " + JOB_COLS + " FROM bookings b WHERE b.pro_id = $1 AND b.visit_date BETWEEN $2 AND $3 AND b.demo = (SELECT demo FROM pros WHERE id = $1)",
+                        a.id(), r[0], r[1])
                 .query((rs, n) -> t.add(job(rs))).list();
         return Http.json(200, withRange(r, t.json()));
     }
@@ -164,7 +166,7 @@ public class TeamStatsRoutes {
         return Http.json(200, withRange(r, m));
     }
 
-    /** Office board: every live leader (and any leader with jobs in the range) with their numbers, and the totals. */
+    /** Office board: every live leader (and any leader with jobs in the range) with their numbers, and the totals; never the demo crew. */
     @GetMapping("/v1/admin/team-stats")
     public ResponseEntity<byte[]> office(HttpServletRequest req) {
         guard.staff(req);
@@ -172,13 +174,14 @@ public class TeamStatsRoutes {
         LocalDate[] r = range(req);
         Map<UUID, Tally> by = new LinkedHashMap<>();
         List<Object[]> leaders = Sql.on(db, """
-                SELECT id, name, team_name FROM pros WHERE kind = 'crew'
+                SELECT id, name, team_name FROM pros WHERE kind = 'crew' AND NOT demo
                    AND ((status = 'verified' AND deleted_at IS NULL) OR id IN (SELECT pro_id FROM bookings WHERE visit_date BETWEEN $1 AND $2 AND pro_id IS NOT NULL))
                  ORDER BY team_name NULLS LAST, name, id""", r[0], r[1])
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).list();
         for (Object[] l : leaders) by.put((UUID) l[0], new Tally());
         Tally total = new Tally();
-        Sql.on(db, "SELECT " + JOB_COLS + " FROM bookings b JOIN pros p ON p.id = b.pro_id AND p.kind = 'crew' WHERE b.visit_date BETWEEN $1 AND $2", r[0], r[1])
+        Sql.on(db, "SELECT " + JOB_COLS + " FROM bookings b JOIN pros p ON p.id = b.pro_id AND p.kind = 'crew' AND NOT p.demo"
+                + " WHERE b.visit_date BETWEEN $1 AND $2 AND NOT b.demo", r[0], r[1])
                 .query((rs, n) -> {
                     Job j = job(rs);
                     total.add(j);

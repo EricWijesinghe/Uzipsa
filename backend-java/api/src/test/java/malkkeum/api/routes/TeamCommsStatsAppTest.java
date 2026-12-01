@@ -248,6 +248,26 @@ class TeamCommsStatsAppTest {
         assertNull(Sql.on(app.db, "SELECT id FROM crew_notices WHERE id = $1", id).query(Long.class).optional().orElse(null));
     }
 
+    @Test
+    void demoCrewCountsDemoJobsOnlyGetsNoNoticesAndStaysOffTheOfficeBoard() throws Exception {
+        UUID demo = pro("crew");
+        Sql.on(app.db, "UPDATE pros SET demo = true WHERE id = $1", demo).update();
+        UUID demoJob = job(demo, day, 3, 50_000, 0, 0);
+        Sql.on(app.db, "UPDATE bookings SET demo = true WHERE id = $1", demoJob).update();
+        job(demo, day, 3, 70_000, 0, 0); // a real booking wrongly on the demo crew never counts for it
+        String t = token(demo, Auth.Role.PRO);
+        Res me = app.call("GET", "/v1/team/stats" + range(), t, null);
+        assertEquals(200, me.status(), me.toString());
+        assertEquals(50_000L, ((Number) me.at("revenue")).longValue());
+
+        String title = "전체 공지 " + UUID.randomUUID();
+        assertEquals(200, app.call("POST", "/v1/admin/crew-notices", app.staffToken("admin"), notice("all", title, false)).status());
+        assertEquals(List.of(), app.call("GET", "/v1/team/notices", t, null).body());
+
+        Res office = app.call("GET", "/v1/admin/team-stats" + range(), app.staffToken("consultant"), null);
+        assertTrue(((List<?>) office.at("leaders")).stream().noneMatch(o -> demo.toString().equals(((Map<?, ?>) o).get("id"))));
+    }
+
     private static Map<String, Object> notice(String audience, String title, boolean pinned) {
         return Json.obj("audience", audience, "title", title, "body", "내일 오전 7시 사무실 집합", "pinned", pinned);
     }

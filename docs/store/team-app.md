@@ -21,7 +21,7 @@
 | 사용자 콘텐츠 · 사진 | 작업 전후 사진, 채팅 사진 | `uploads`, `chat_messages` | 예 | 아니요 | 앱 기능 |
 | 사용자 콘텐츠 · 기타 사용자 콘텐츠 | 고객 검수 서명, 현장 메모, 추가금 사유 | `completion_reports`, `booking_events` | 예 | 아니요 | 앱 기능 |
 | 사용자 콘텐츠 · 고객 지원 | 사무실 채팅 | `chat_messages` (audience `crew`) | 예 | 아니요 | 앱 기능 |
-| 식별자 · 기기 ID | 기기 등록(로그인 기기 묶기), 알림 토큰 | `team_devices`, `push_tokens` | 예 | 아니요 | 앱 기능, 보안 |
+| 식별자 · 기기 ID | 기기 등록(로그인 기기 묶기), 알림 토큰 | `device_bindings`, `push_tokens` | 예 | 아니요 | 앱 기능, 보안 |
 | 사용 데이터 · 제품 상호 작용 | 출근·퇴근·도착 시각, 작업 진행 기록 | `crew_days`, `bookings.checked_in_at`, `booking_events` | 예 | 아니요 | 앱 기능 |
 | 진단 · 충돌 데이터 | 앱 오류 보고(외부 SDK 없음) | `client_errors` (14일 뒤 삭제) | 아니요 | 아니요 | 앱 기능 |
 
