@@ -1521,6 +1521,7 @@
  "introStart": "Continue with phone number",
  "introTitle": "Professional cleaning,\nbooked in a minute",
  "itkActive": "Link open until {date}",
+ "itkAddressUnverified": "The customer typed the address instead of picking a search result. The zip and legal-dong codes are empty, so please check the district.",
  "itkAgreedAt": "{title} · {date}",
  "itkArea": "Size (customer)",
  "itkAreaValue": "{n} pyeong",

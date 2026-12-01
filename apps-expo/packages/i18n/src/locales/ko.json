@@ -1521,6 +1521,7 @@
  "introStart": "휴대폰 번호로 시작하기",
  "introTitle": "전문가의 청소를\n가장 쉽게 예약하세요",
  "itkActive": "링크 열림 · {date}까지",
+ "itkAddressUnverified": "고객이 주소를 검색하지 않고 직접 적었어요. 우편번호와 법정동 코드가 비어 있으니 구역을 확인해 주세요.",
  "itkAgreedAt": "{title} · {date}",
  "itkArea": "평수 (고객 입력)",
  "itkAreaValue": "{n}평",

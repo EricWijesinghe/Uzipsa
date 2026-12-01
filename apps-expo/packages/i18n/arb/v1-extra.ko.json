@@ -329,6 +329,7 @@
   "itkContract": "계약 동의",
   "itkAgreedAt": "{title} · {date}",
   "itkDistrictDiff": "고객이 고른 주소의 구 코드({code})가 예약과 달라요. 주소를 확인해 주세요.",
+  "itkAddressUnverified": "고객이 주소를 검색하지 않고 직접 적었어요. 우편번호와 법정동 코드가 비어 있으니 구역을 확인해 주세요.",
   "itkSwitch": "기재사항 링크",
   "itkSwitchHint": "직원이 고객에게 기재사항 링크를 보낼 수 있어요. 끄면 보낸 링크도 열리지 않아요.",
   "err_intake_closed": "방문 팀이 배정되었거나 방문일이 지나 고칠 수 없어요.",
