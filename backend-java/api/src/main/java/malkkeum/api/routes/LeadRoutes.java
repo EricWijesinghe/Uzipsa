@@ -262,7 +262,7 @@ public class LeadRoutes {
         String status = q.opt("status").orElse(null);
         if (!KINDS.contains(kind)) throw ApiError.badRequest("invalid_kind");
         if (status != null && !STATUSES.contains(status)) throw ApiError.badRequest("invalid_status");
-        StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        StepUp.requireStaffStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         List<List<Cell>> rows = new ArrayList<>();
         rows.add(CSV_HEADER.stream().map(h -> (Cell) new Cell.Text(h)).toList());
         rows.addAll(Sql.on(db, """

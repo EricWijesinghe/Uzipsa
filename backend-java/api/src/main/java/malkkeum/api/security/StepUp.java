@@ -60,6 +60,11 @@ public final class StepUp {
         }
     }
 
+    /** Staff-wide actions (the lead hand-off CSV): the same check for any active staff role, token left unspent. */
+    public static void requireStaffStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) {
+        checkedStepup(db, cfg, caller, header, false, false);
+    }
+
     private static UUID checkedStepup(JdbcClient db, Config cfg, Auth.Caller caller, String header) { return checkedStepup(db, cfg, caller, header, true, false); }
 
     /**
