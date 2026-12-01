@@ -10,13 +10,13 @@ import BannersScreen from './content';
 import CrewScreen from './crew';
 import CustomersScreen from './customers';
 import FieldSettleScreen from './field-settle';
+import FinanceScreen from './finance';
 import InboxScreen from './inbox';
 import IntakeScreen from './intake';
 import LeadsScreen from './leads';
 import MarketingScreen from './marketing';
 import NotifyScreen from './notify';
 import OpsScreen from './ops';
-import PayoutAccountsScreen from './payout-accounts';
 import PhoneOrdersScreen from './phone-orders';
 import PriceMatrixScreen from './price-matrix';
 import PricingScreen from './pricing';
@@ -41,8 +41,8 @@ const SCREENS: Record<string, ComponentType> = {
   customers: CustomersScreen,
   intake: IntakeScreen,
   staff: StaffScreen,
-  // 재무: payee account approvals (M2.4); payouts themselves are still in the previous console.
-  finance: PayoutAccountsScreen,
+  // 재무: reports, tax tools and payee account approvals (M5.2b); payouts themselves are still in the previous console.
+  finance: FinanceScreen,
   account: AccountScreen,
   settings: SettingsScreen,
   rules: RulesScreen,
