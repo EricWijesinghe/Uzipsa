@@ -22,6 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class BookingParityTest {
     private static final List<String> HEADERS = List.of("content-type", "x-next-cursor", "allow", "x-brand-version");
+    /** Uzipsa only (parity/replay/README.md): the export's booking rows also carry the intake record (M2.2); Rust has none. */
+    private static final List<String> EXPORT_INTAKE_FIELDS = List.of("depositor_name", "visit_notes", "contract_snapshot", "intake_answers");
     final Target app = Target.underTest();
     private Target ref;
 
@@ -55,6 +57,9 @@ class BookingParityTest {
         if (drop.isEmpty() || text.isEmpty()) return text;
         JsonNode n = Common.JSON.readTree(text);
         if (n instanceof ObjectNode o) for (String k : drop) if (o.has(k)) o.put(k, "<" + k + ">");
+        if (n instanceof ObjectNode o && o.has("exported_at")) {
+            for (JsonNode row : o.path("bookings")) if (row instanceof ObjectNode b) for (String k : EXPORT_INTAKE_FIELDS) b.remove(k);
+        }
         return n.toString();
     }
 

@@ -59,6 +59,27 @@ class NetTest {
     }
 
     @Test
+    void intakeAddressSearchSharesTheAddressBucket() {
+        assertEquals(RateLimit.Bucket.ADDRESS_SEARCH, RateLimit.bucketFor("/v1/public/intake/address-search"));
+        assertEquals(RateLimit.Bucket.INTAKE, RateLimit.bucketFor("/v1/public/intake/submit"));
+        assertEquals(RateLimit.Bucket.INTAKE, RateLimit.bucketFor("/v1/public/intake"));
+        assertFalse(RateLimit.Bucket.INTAKE.isDurable());
+    }
+
+    @Test
+    void intakeAllowsTwentyAnHourPerAddress() {
+        long now = 0;
+        RateLimit.Limiter l = limiter(5, now);
+        Ip a = ip("10.0.0.9");
+        for (int i = 0; i < RateLimit.INTAKE_PER_HOUR; i++) assertTrue(l.check(RateLimit.Bucket.INTAKE, a, now + i * SEC));
+        assertFalse(l.check(RateLimit.Bucket.INTAKE, a, now + 120 * SEC), "a minute later is still the same hour");
+        assertTrue(l.check(RateLimit.Bucket.INTAKE, ip("10.0.0.10"), now + 120 * SEC), "another address has its own budget");
+        assertTrue(l.check(RateLimit.Bucket.GENERAL, a, now + 120 * SEC), "the general budget is apart");
+        assertFalse(l.check(RateLimit.Bucket.INTAKE, a, now + 3599 * SEC), "the idle sweep keeps the hourly log");
+        assertTrue(l.check(RateLimit.Bucket.INTAKE, a, now + 3600 * SEC), "the first hit is an hour old");
+    }
+
+    @Test
     void otaAssetDownloadsHaveTheirOwnBucketNotTheManifest() {
         assertEquals(RateLimit.Bucket.APP_UPDATE_ASSET, RateLimit.bucketFor("/v1/app-updates/assets/" + "A".repeat(43)));
         assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/app-updates/manifest"));

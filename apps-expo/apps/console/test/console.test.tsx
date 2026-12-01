@@ -29,12 +29,20 @@ describe('nav', () => {
     expect(consultant).not.toContain('banners');
     expect(consultant).not.toContain('staff');
     expect(findSection('banners', 'staff_consultant')).toBeUndefined();
+    // 기재사항 waits for feature.intake_link in the sidebar; its route stays reachable for the off notice
+    const slugs = (f: Record<string, boolean>) =>
+      groupsFor('staff_consultant', f).flatMap((g) => g.sections.map((sct) => sct.slug));
+    expect(slugs({})).not.toContain('intake');
+    expect(slugs({ intake_link: false })).not.toContain('intake');
+    expect(slugs({ intake_link: true })).toContain('intake');
+    expect(findSection('intake', 'staff_consultant')?.slug).toBe('intake');
     // 더보기 keeps every folded row of the V1 spec, in its order
     expect(admin.slice(4)).toEqual([
       'quotes',
       'marketing',
       'partners',
       'customers',
+      'intake',
       'staff',
       'settlements',
       'finance',

@@ -8,6 +8,9 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+### Added
+- Customer intake link (기재사항), off until the developer turns it on under 시스템 상태: from a booking, staff make a link (valid 7 days; a new one stops the old) and text it to the customer. The customer opens it without an app or account, finds the address through the road-name address search (or types it), adds the home size and state, a preferred date and time, the depositor name, parking notes, requests and the building door code, reads the privacy notice and the contract, and agrees. The door code is stored encrypted and never shown in the console. The page can be changed until a team is assigned or the visit day passes; after that it shows no personal details. Staff see what came in on the booking and under 기재사항 in the console, and can turn a link off at once. A submit marks the booking as filled in only once its deposit is in, so a booking still waiting for its deposit keeps showing that. An address typed by hand instead of picked from the search is flagged for the office to check. The page allows 20 opens and saves per hour from one address, and the customer's data export includes what they sent and agreed to.
+
 ## [3.2.0] - 2026-12-01
 
 3.2.0 gets the console and the server ready for DODA's own crews and office work: two-step sign-in for staff, team leader and worker roles, the groundwork for office records, app updates without a store release, and a new console look. Two-step sign-in and the team app stay off until they are switched on; everything else works right after the update.
