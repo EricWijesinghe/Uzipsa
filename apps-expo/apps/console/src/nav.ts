@@ -70,7 +70,8 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         routeOpen: true,
       },
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
-      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments' },
+      // M5.2a: every settlement and payout route is admin rank on the server.
+      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments', adminOnly: true },
       { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
       { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle' },
       { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },

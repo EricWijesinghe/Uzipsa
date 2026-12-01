@@ -939,5 +939,7 @@
   "tmPinned": "Pinned",
   "tmPhoto": "Photo",
   "err_owner_confirm_mismatch": "The email you typed is not the new admin's email.",
-  "oaTransferConfirm": "To confirm, type the email of the admin who takes over"
+  "oaTransferConfirm": "To confirm, type the email of the admin who takes over",
+  "pS_offset": "Kept by leader",
+  "stlEmpty": "No settlement lines"
 }

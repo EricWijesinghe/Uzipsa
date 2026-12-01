@@ -1,4 +1,4 @@
-// Section slug -> screen. Slugs without a screen (견적 데스크, 파트너, 정산, 정기 청소 구독, 갱신 일정) open the
+// Section slug -> screen. Slugs without a screen (견적 데스크, 파트너, 정기 청소 구독, 갱신 일정) open the
 // "준비 중이에요" page, as 04_화면_명세_관리자 asks for the rows V1 keeps folded.
 
 import { createElement, type ComponentType, type ReactElement } from 'react';
@@ -24,6 +24,7 @@ import PrivacyScreen from './privacy';
 import RulesScreen from './rules';
 import ScheduleScreen from './schedule';
 import SettingsScreen from './settings';
+import SettlementsScreen from './settlements';
 import SmsScreen from './sms';
 import StaffScreen from './staff';
 import TeamDevicesScreen from './team-devices';
@@ -41,6 +42,7 @@ const SCREENS: Record<string, ComponentType> = {
   customers: CustomersScreen,
   intake: IntakeScreen,
   staff: StaffScreen,
+  settlements: SettlementsScreen,
   // 재무: payee account approvals (M2.4); payouts themselves are still in the previous console.
   finance: PayoutAccountsScreen,
   account: AccountScreen,

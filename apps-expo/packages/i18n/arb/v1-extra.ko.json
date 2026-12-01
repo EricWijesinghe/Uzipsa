@@ -917,5 +917,7 @@
   "tmPinned": "고정",
   "tmPhoto": "사진",
   "err_owner_confirm_mismatch": "입력한 이메일이 넘겨받을 관리자의 이메일과 달라요.",
-  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요"
+  "oaTransferConfirm": "확인을 위해 넘겨받을 관리자의 이메일을 그대로 입력해 주세요",
+  "pS_offset": "팀장 보관",
+  "stlEmpty": "정산 내역이 없어요"
 }
