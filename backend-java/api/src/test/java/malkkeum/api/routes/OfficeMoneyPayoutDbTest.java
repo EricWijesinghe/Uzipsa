@@ -65,8 +65,9 @@ class OfficeMoneyPayoutDbTest {
                 + verified + ", " + approved + ")", pro).update();
     }
 
+    // gross = net + fee keeps settlements_money_consistent; leader_collected offsets are exempt from it.
     private static UUID settlement(UUID pro, long net, String state, String kind) {
-        return Sql.on(db, "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, state, settle_kind, payout_date) VALUES ($1, $2, 100, 10, $3, $4, $5, CURRENT_DATE) RETURNING id",
+        return Sql.on(db, "INSERT INTO settlements (pro_id, booking_id, gross, fee, net, state, settle_kind, payout_date) VALUES ($1, $2, GREATEST($3, 0) + 10, 10, $3, $4, $5, CURRENT_DATE) RETURNING id",
                 pro, booking(), net, state, kind).query(UUID.class).single();
     }
 
