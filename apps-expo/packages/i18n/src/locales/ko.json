@@ -2304,6 +2304,7 @@
  "payLeaveGo": "닫기",
  "payLeaveStay": "계속 결제",
  "payLeaveTitle": "결제 화면을 닫을까요?",
+ "payNoExtraCharge": "결제 후 추가 금액이 발생하지 않습니다.",
  "payPendingKeep": "결제를 확인하고 있어요. 확인이 끝나기 전에는 다시 결제하지 마세요.",
  "payQuoteAmount": "확정 금액",
  "payStatusClosed": "결제되지 않음",
