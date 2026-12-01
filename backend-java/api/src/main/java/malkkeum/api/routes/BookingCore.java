@@ -319,6 +319,12 @@ public final class BookingCore {
      */
     public static Completed completeJob(JdbcClient db, TransactionTemplate tx, Config cfg, BookingRow b, UUID pro, UUID member, CompletionBody c,
             Notify notify, ChatRoutes chat) {
+        return completeJob(db, tx, cfg, b, pro, member, c, notify, chat, () -> {});
+    }
+
+    /** {@link #completeJob} with {@code alsoInTx} run inside the completion transaction (the team app's progress row and event). */
+    public static Completed completeJob(JdbcClient db, TransactionTemplate tx, Config cfg, BookingRow b, UUID pro, UUID member, CompletionBody c,
+            Notify notify, ChatRoutes chat, Runnable alsoInTx) {
         requirePhone(db, pro);
         List<List<String>> report = checkedReport(db, cfg, pro, member, c);
         Optional<Completed> once = settledOnce(db, b.id(), pro);
@@ -337,6 +343,7 @@ public final class BookingCore {
             int moved = Sql.on(db, "UPDATE bookings SET status = %d, completed_at = now(), updated_at = now() WHERE id = $1 AND pro_id = $2 AND status = %d"
                     .formatted(BookingStatus.COMPLETED.asI16(), BookingStatus.TEAM_ASSIGNED.asI16()), b.id(), pro).update();
             if (moved == 0) throw ApiError.conflict("job_not_active");
+            alsoInTx.run();
             if (overrideReason != null) Ops.audit(db, "pro", pro, "check_in.override", b.id().toString(), Json.obj("reason", overrideReason));
             Sql.on(db, "INSERT INTO completion_reports (booking_id, before_photos, after_photos, checklist, submitted_by) VALUES ($1,$2,$3,$4,$5)",
                     b.id(), report.get(0).toArray(String[]::new), report.get(1).toArray(String[]::new), Sql.jsonb(c.checklist()),

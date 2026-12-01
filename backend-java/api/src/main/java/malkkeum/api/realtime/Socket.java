@@ -69,9 +69,13 @@ final class Socket extends Endpoint {
             if (!queue.offer(e)) lagged.set(true);
         };
         live.hub().subscribe(sub);
+        live.hub().join(this, who);
     }
 
-    void release() { live.hub().unsubscribe(sub); }
+    void release() {
+        live.hub().unsubscribe(sub);
+        live.hub().leave(this);
+    }
 
     @Override
     public void onOpen(Session session, EndpointConfig config) {
