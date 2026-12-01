@@ -578,3 +578,64 @@ export const decideCrewRequest = (api: Api, requestId: number, approve: boolean,
   call<{ status: string; offered: number }>(api, 'POST', `/v1/admin/crew-requests/${requestId}/decide`, {
     body: memberIds && memberIds.length > 0 ? { approve, member_ids: memberIds } : { approve },
   });
+
+// ---- 팀 (M3.5, feature.team_app): crew stats, crew chat threads and crew notices ----
+/** One leader's (or all leaders') numbers over visit dates; rates are null while nothing was measured. */
+export interface CrewTally {
+  jobs_assigned: number;
+  jobs_done: number;
+  jobs_cancelled: number;
+  /** Final price plus 추가금 of done jobs, in won. */
+  revenue: number;
+  rating_avg: number | null;
+  rating_count: number;
+  checked_in: number;
+  on_time: number;
+  /** 0..1: check-ins by the booked start plus ten minutes. */
+  on_time_rate: number | null;
+}
+export interface OfficeTeamStats {
+  from: string;
+  to: string;
+  totals: CrewTally;
+  leaders: (CrewTally & { id: string; name: string | null; team_name: string | null })[];
+}
+/** At most 62 days. */
+export const officeTeamStats = (api: Api, from: string, to: string) =>
+  call<OfficeTeamStats>(api, 'GET', '/v1/admin/team-stats', { query: { from, to } });
+
+/** A crew thread: the office answers it with adminMessages/adminSendText/adminMarkRead like any thread. */
+export interface CrewThread extends ChatThread {
+  role: 'team_leader' | 'worker';
+  member_id: string | null;
+  person_name: string | null;
+  team_name: string | null;
+}
+export const crewThreads = (api: Api) => call<CrewThread[]>(api, 'GET', '/v1/admin/crew-threads');
+
+export type CrewAudience = 'all' | 'leaders' | 'workers';
+export interface CrewNotice {
+  id: number;
+  audience: CrewAudience;
+  title: string;
+  body: string;
+  pinned: boolean;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+export interface CrewNoticeInput {
+  audience: CrewAudience;
+  title: string;
+  body: string;
+  pinned: boolean;
+  active?: boolean;
+}
+export const crewNotices = (api: Api) => call<CrewNotice[]>(api, 'GET', '/v1/admin/crew-notices');
+/** Admin only; the crews in the audience get a push. */
+export const createCrewNotice = (api: Api, input: CrewNoticeInput) =>
+  call<{ id: number }>(api, 'POST', '/v1/admin/crew-notices', { body: input });
+export const updateCrewNotice = (api: Api, noticeId: number, input: CrewNoticeInput) =>
+  call(api, 'PUT', `/v1/admin/crew-notices/${noticeId}`, { body: input });
+export const deleteCrewNotice = (api: Api, noticeId: number) =>
+  call(api, 'DELETE', `/v1/admin/crew-notices/${noticeId}`);

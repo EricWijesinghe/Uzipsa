@@ -27,6 +27,7 @@ import malkkeum.api.realtime.Hub;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.RateLimit;
 import malkkeum.api.settingsregistry.SettingsRegistry;
@@ -130,11 +131,14 @@ public class ChatRoutes {
 
     /** Fan-out after commit: live event to both sides, push to the member when staff/system wrote. */
     public void broadcastMessage(MessageRow msg) {
-        UUID[] owners = Sql.on(db, "SELECT user_id, pro_id FROM chat_threads WHERE id = $1", msg.threadId())
-                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).single();
+        // owners[3] is non-null for a crew thread: the office talking to one of its own leaders or workers.
+        UUID[] owners = Sql.on(db, "SELECT user_id, pro_id, member_id, CASE WHEN audience = 'crew' THEN id END FROM chat_threads WHERE id = $1", msg.threadId())
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class)})
+                .single();
         UUID userId = owners[0];
         UUID proId = owners[1];
-        Recipient member = userId != null ? Recipient.user(userId) : proId != null ? Recipient.pro(proId) : null;
+        Recipient member = userId != null ? Recipient.user(userId) : proId != null ? Recipient.pro(proId)
+                : owners[2] != null ? Recipient.member(owners[2]) : null;
         if (member == null) throw ApiError.notFound();
         Map<String, Object> data = Json.obj("message", msg.json());
         // Live sockets get signed photo URLs; the stored notification keeps the plain path.
@@ -143,7 +147,7 @@ public class ChatRoutes {
         String text = Json.str(msg.body(), "text");
         String preview = text == null ? "" : RustStr.takeChars(text, PREVIEW_CHARS);
         if (msg.sender().equals("staff") || msg.sender().equals("system")) {
-            notify.notify(member, "chat.message", "상담팀", preview, data);
+            notify.notify(member, "chat.message", owners[3] != null ? "사무실" : "상담팀", preview, data);
             return;
         }
         hub.send(member, "chat.message", live);
@@ -285,9 +289,18 @@ public class ChatRoutes {
 
     /** Members may only touch their own threads; staff may touch any. */
     public static void authorizeThread(JdbcClient db, Auth.Caller a, UUID thread) {
-        if (a.role().isStaff()) return;
-        String col = memberFilter(a)[1];
-        boolean ok = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM chat_threads WHERE id = $1 AND " + col + " = $2)", thread, a.id()).query(Boolean.class).single();
+        if (a.role().isStaff()) {
+            // Crew threads follow feature.team_app on the office side too (404, as /v1/admin/crew-threads).
+            if (!Features.on(db, Features.TEAM_APP)
+                    && Sql.on(db, "SELECT EXISTS (SELECT 1 FROM chat_threads WHERE id = $1 AND audience = 'crew')", thread).query(Boolean.class).single()) {
+                throw ApiError.notFound();
+            }
+            return;
+        }
+        String[] f = memberFilter(a);
+        // Audience too: a team leader's crew thread goes through /v1/team/chat, never the partner chat routes.
+        boolean ok = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM chat_threads WHERE id = $1 AND " + f[1] + " = $2 AND audience = $3)", thread, a.id(), f[0])
+                .query(Boolean.class).single();
         if (!ok) throw ApiError.notFound();
     }
 
