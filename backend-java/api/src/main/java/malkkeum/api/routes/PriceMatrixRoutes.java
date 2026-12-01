@@ -98,8 +98,12 @@ public class PriceMatrixRoutes {
     record RowInput(Long brandId, String regionCode, Long inflowSourceId, @Req String service, @Req long pricePerPyeong, Boolean active,
                     List<TierInput> tiers) {}
 
-    static void checkMultiplier(BigDecimal m) {
-        if (m == null || m.signum() <= 0 || m.compareTo(MAX_MULTIPLIER) > 0 || m.stripTrailingZeros().scale() > 3) {
+    /** Shared condition/housing multipliers keep 3 decimals (NUMERIC(5,3)); size bands 6 (NUMERIC(9,6), migration 9151). */
+    static final int ADJUSTMENT_SCALE = 3;
+    static final int TIER_SCALE = 6;
+
+    static void checkMultiplier(BigDecimal m, int scale) {
+        if (m == null || m.signum() <= 0 || m.compareTo(MAX_MULTIPLIER) > 0 || m.stripTrailingZeros().scale() > scale) {
             throw ApiError.badRequest("invalid_multiplier");
         }
     }
@@ -113,7 +117,7 @@ public class PriceMatrixRoutes {
         if (tiers.size() > MAX_TIERS) throw ApiError.badRequest("invalid_tiers");
         Set<Integer> bounds = new HashSet<>();
         for (TierInput t : tiers) {
-            checkMultiplier(t.multiplier());
+            checkMultiplier(t.multiplier(), TIER_SCALE);
             if (t.maxPyeong() != null && t.maxPyeong() <= 0) throw ApiError.badRequest("invalid_tiers");
             if (!bounds.add(t.maxPyeong())) throw ApiError.badRequest("invalid_tiers");
         }
@@ -194,7 +198,7 @@ public class PriceMatrixRoutes {
         ExtrasInput in = StaffRoutes.strict(req, ExtrasInput.class);
         List<AdjustmentInput> adj = in.adjustments() == null ? List.of() : in.adjustments();
         List<AddonInput> addons = in.addons() == null ? List.of() : in.addons();
-        adj.forEach(x -> checkMultiplier(x.multiplier()));
+        adj.forEach(x -> checkMultiplier(x.multiplier(), ADJUSTMENT_SCALE));
         for (AddonInput x : addons) {
             if (x.code() == null || !x.code().matches("^[a-z0-9_]{1,40}$")) throw ApiError.badRequest("invalid_addon");
             if (LeadRoutes.text(x.name(), LeadRoutes.NAME_MAX, "invalid_addon") == null) throw ApiError.badRequest("invalid_addon");

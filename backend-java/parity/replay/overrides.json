@@ -191,6 +191,7 @@
  "explained": {
   "POST /v1/admin/setup/{section}/test #happy": "the Solapi card test also answers dead_letters (and the check details once keys are saved) so the console can show the cause and resend failed texts; Rust is not run and keeps the old shape",
   "GET /v1/admin/domains #happy": "Uzipsa only: the checklist has a work_host_dns item (dahae workhost) that Rust lacks; the rest is compared in OpsConsoleParityTest",
-  "GET /v1/admin/pros #happy": "Uzipsa only: each row also carries pros.kind (partner, crew or pool) so the console tells DODA team leaders and the pool row from partners; Rust has no kind column"
+  "GET /v1/admin/pros #happy": "Uzipsa only: each row also carries pros.kind (partner, crew or pool) so the console tells DODA team leaders and the pool row from partners; Rust has no kind column",
+  "GET /v1/me/export #happy": "Uzipsa only: the export also lists the lead forms left with the customer's phone number (leads, migration 9151); Rust has no leads table"
  }
 }

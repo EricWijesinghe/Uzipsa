@@ -17,11 +17,12 @@ CREATE TABLE price_matrix (
 CREATE UNIQUE INDEX price_matrix_combo ON price_matrix (COALESCE(brand_id, 0), COALESCE(region_code, ''), COALESCE(inflow_source_id, 0), service);
 
 -- Size bands of one row: the first band whose max_pyeong (inclusive) covers the size, NULL = open top band. A size
--- above every band, or a row without bands, is priced at 1.000.
+-- above every band, or a row without bands, is priced at 1.000. Six decimals so a band imported as an absolute
+-- per-pyeong price (brain: band price / row price) gives back the same whole won for row prices under 1,000,000.
 CREATE TABLE price_tiers (
     matrix_id  BIGINT NOT NULL REFERENCES price_matrix (id) ON DELETE CASCADE,
     max_pyeong INT CHECK (max_pyeong IS NULL OR max_pyeong > 0),
-    multiplier NUMERIC(5, 3) NOT NULL CHECK (multiplier > 0)
+    multiplier NUMERIC(9, 6) NOT NULL CHECK (multiplier > 0)
 );
 CREATE INDEX price_tiers_matrix_idx ON price_tiers (matrix_id);
 
@@ -55,6 +56,8 @@ CREATE TABLE price_addons (
 -- Public lead forms and the office's shared lead pool (brain consultation, commercial and blind tables). payload holds
 -- the form answers, options the chosen add-ons with their price at the time, estimate the matrix total (NULL without
 -- a matching row). Staff ids carry no foreign key, like audit_log. ip_hash is a keyed digest, never the address.
+-- third_party_at: when the customer agreed to their blind/internet request going to the outside partner (제3자 제공);
+-- the hand-off CSV carries only those rows.
 CREATE TABLE leads (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     kind             TEXT NOT NULL CHECK (kind IN ('callback', 'text_estimate', 'commercial', 'blind', 'survey', 'internet')),
@@ -71,6 +74,7 @@ CREATE TABLE leads (
     brand_id         BIGINT REFERENCES brands (id) ON DELETE RESTRICT,
     inflow_source_id BIGINT REFERENCES inflow_sources (id) ON DELETE RESTRICT,
     ip_hash          TEXT,
+    third_party_at   TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );

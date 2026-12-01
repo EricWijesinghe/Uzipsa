@@ -54,7 +54,7 @@ class LeadAppTest {
     }
 
     private static Map<String, Object> form(String kind, Object... extra) {
-        Map<String, Object> m = Json.obj("kind", kind, "phone", "010-2222-3333", "name", "김고객", "consent", true);
+        Map<String, Object> m = Json.obj("kind", kind, "phone", "010-2222-3333", "name", "김고객", "consent", true, "third_party_consent", true);
         for (int i = 0; i + 1 < extra.length; i += 2) m.put((String) extra[i], extra[i + 1]);
         return m;
     }
@@ -86,7 +86,15 @@ class LeadAppTest {
         assertEquals(1, items.size());
         assertEquals("01022223333", Json.str(items.get(0), "phone"));
         assertEquals("거실 블라인드", Json.str(items.get(0), "payload", "message"));
-        assertEquals(1, app.count("SELECT count(*) FROM leads WHERE ip_hash IS NOT NULL"));
+        assertEquals(1, app.count("SELECT count(*) FROM leads WHERE ip_hash IS NOT NULL AND third_party_at IS NOT NULL"));
+        Map<String, Object> noHandOff = form("blind");
+        noHandOff.remove("third_party_consent");
+        assertEquals("third_party_consent_required", app.call("POST", "/v1/leads", null, noHandOff).code());
+        // a size on a curtain request is kept for the partner but never priced as a cleaning
+        priceRow(11000);
+        Res sized = app.call("POST", "/v1/leads", null, form("blind", "area_pyeong", 8));
+        assertEquals(201, sized.status(), sized.toString());
+        assertNull(sized.at("estimate"));
     }
 
     @Test
@@ -130,15 +138,33 @@ class LeadAppTest {
     }
 
     @Test
-    void unconvertedLeadsGoAfterAYear() throws Exception {
+    void leadsWithoutABookingGoAfterAYear() throws Exception {
         app.call("POST", "/v1/leads", null, form("callback"));
         app.call("POST", "/v1/leads", null, form("blind"));
         app.call("POST", "/v1/leads", null, form("internet"));
+        app.call("POST", "/v1/leads", null, form("commercial"));
         app.db.sql("UPDATE leads SET created_at = now() - interval '400 days'").update();
+        // "converted" without a booking (set by hand, or its booking deleted) keeps nothing
         app.db.sql("UPDATE leads SET status = 'converted' WHERE kind = 'blind'").update();
         app.db.sql("UPDATE leads SET created_at = now() - interval '300 days' WHERE kind = 'internet'").update();
-        assertEquals(1, malkkeum.api.jobs.Retention.purgeLeads(app.db));
-        assertEquals(List.of("blind", "internet"), app.db.sql("SELECT kind FROM leads ORDER BY kind").query(String.class).list());
+        java.util.UUID booking = app.request(app.customer().id(), 100000, 0, 24, 3);
+        Sql.on(app.db, "UPDATE leads SET status = 'converted', booking_id = $1 WHERE kind = 'commercial'", booking).update();
+        assertEquals(2, malkkeum.api.jobs.Retention.purgeLeads(app.db));
+        assertEquals(List.of("commercial", "internet"), app.db.sql("SELECT kind FROM leads ORDER BY kind").query(String.class).list());
+    }
+
+    @Test
+    void aDeletedCustomersLeadsAreInTheirExportThenGo() throws Exception {
+        MoneyApp.Customer c = app.customer();
+        String phone = Sql.on(app.db, "SELECT phone FROM users WHERE id = $1", c.id()).query(String.class).single();
+        assertEquals(201, app.call("POST", "/v1/leads", null, form("callback", "phone", phone, "message", "연락 주세요")).status());
+        Res export = app.call("GET", "/v1/me/export", c.token(), null);
+        assertEquals(200, export.status(), export.toString());
+        List<?> leads = (List<?>) export.at("leads");
+        assertEquals(1, leads.size());
+        assertEquals("연락 주세요", Json.str(leads.get(0), "payload", "message"));
+        assertEquals(200, app.call("DELETE", "/v1/me", c.token(), null).status());
+        assertEquals(0, app.count("SELECT count(*) FROM leads WHERE phone = $1", phone));
     }
 
     @Test
@@ -153,6 +179,27 @@ class LeadAppTest {
         assertTrue(csv.body().contains("01022223333"));
         assertTrue(csv.body().contains("'=cmd"), "a formula is defused");
         assertEquals(1, app.count("SELECT count(*) FROM audit_log WHERE action = 'lead.export'"));
+    }
+
+    @Test
+    void staffHandOffOnlyPartnerKindsAndOnlyConsentedRows() throws Exception {
+        app.call("POST", "/v1/leads", null, form("callback"));
+        app.call("POST", "/v1/leads", null, form("blind", "message", "동의함"));
+        // a hand-off row without the 제3자 제공 consent (an import, or a form from before it) stays out of the file
+        app.db.sql("INSERT INTO leads (kind, phone, payload) VALUES ('blind', '01099998888', '{\"message\":\"동의 없음\"}'::jsonb)").update();
+        assertEquals(403, app.call("GET", "/v1/admin/leads/export?kind=callback", consultant.token(), null, "x-step-up", consultant.stepup()).status());
+        String blind = csv("blind", consultant);
+        assertTrue(blind.contains("동의함"));
+        assertTrue(!blind.contains("동의 없음") && !blind.contains("01099998888"), blind);
+        assertTrue(csv("callback", admin).contains("01022223333"), "an admin still exports any kind with a step-up");
+    }
+
+    private static String csv(String kind, Staff who) throws Exception {
+        java.net.http.HttpResponse<String> r = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest
+                .newBuilder(java.net.URI.create(app.base + "/v1/admin/leads/export?kind=" + kind)).header("authorization", "Bearer " + who.token())
+                .header("x-step-up", who.stepup()).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, r.statusCode(), r.body());
+        return r.body();
     }
 
     @Test

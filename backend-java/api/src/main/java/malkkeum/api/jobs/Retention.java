@@ -130,8 +130,9 @@ public class Retention {
         return new Report(otp, refresh, uploads, codes, analytics, snapshots, closed, legacyAi);
     }
 
+    /** A lead without a booking goes after a year whatever its status: "converted" alone, or a deleted booking, keeps nothing. */
     public static long purgeLeads(JdbcClient db) {
-        return Sql.on(db, "DELETE FROM leads WHERE booking_id IS NULL AND status <> 'converted' AND created_at < now() - make_interval(days => $1)",
+        return Sql.on(db, "DELETE FROM leads WHERE booking_id IS NULL AND created_at < now() - make_interval(days => $1)",
                 LEAD_RETENTION_DAYS).update();
     }
 

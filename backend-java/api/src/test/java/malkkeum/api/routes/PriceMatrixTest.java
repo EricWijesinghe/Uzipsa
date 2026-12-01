@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.routes.PriceMatrix.Addon;
@@ -83,6 +84,28 @@ class PriceMatrixTest {
         assertEquals("invalid_condition", code(new Ask(null, null, null, "move_in", 10, "NEW_BUILD", null, null)));
         assertEquals("invalid_housing", code(new Ask(null, null, null, "move_in", 10, null, "castle", null)));
         assertEquals("invalid_addons", code(new Ask(null, null, null, "move_in", 10, null, null, java.util.Collections.nCopies(21, "a"))));
+    }
+
+    @Test
+    void aBandImportedAsItsOwnPriceComesBackToTheWon() {
+        // brain keeps an absolute price per band; M7 imports it as band / row price at six decimals (migration 9151).
+        for (long row : new long[] {9000, 15000, 33333, 120000, 999999}) {
+            for (long band = 1000; band <= 300000; band += 997) {
+                BigDecimal m = BigDecimal.valueOf(band).divide(BigDecimal.valueOf(row), 6, RoundingMode.HALF_UP);
+                assertEquals(band, quote(row, List.of(new Tier(null, m)), 1, "1", "1", List.of()).tierPerPyeong(), row + " -> " + band);
+            }
+        }
+    }
+
+    @Test
+    void bandsTakeSixDecimalsTheSharedMultipliersThree() {
+        PriceMatrixRoutes.TierInput t = new PriceMatrixRoutes.TierInput(null, new BigDecimal("0.933333"));
+        assertDoesNotThrow(() -> PriceMatrixRoutes.check(new PriceMatrixRoutes.RowInput(null, null, null, "move_in", 15000, null, List.of(t))));
+        PriceMatrixRoutes.TierInput seven = new PriceMatrixRoutes.TierInput(null, new BigDecimal("0.9333333"));
+        assertEquals("invalid_multiplier", assertThrows(ApiError.class,
+                () -> PriceMatrixRoutes.check(new PriceMatrixRoutes.RowInput(null, null, null, "move_in", 15000, null, List.of(seven)))).code());
+        assertEquals("invalid_multiplier", assertThrows(ApiError.class,
+                () -> PriceMatrixRoutes.checkMultiplier(new BigDecimal("1.1505"), PriceMatrixRoutes.ADJUSTMENT_SCALE)).code());
     }
 
     private static String code(Ask ask) { return assertThrows(ApiError.class, () -> PriceMatrix.check(ask)).code(); }
