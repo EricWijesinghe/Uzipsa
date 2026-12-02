@@ -8,6 +8,18 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.6.0] - Unreleased
+
+### Added
+- 로그인 방식·앱 잠금 (switch `sign_in_choices`, off until the developer turns it on): under 운영 규칙 > 로그인, the office sets the lowest sign-in each role must use. Consultants: password or authenticator code (an admin decides). Admins: password, authenticator code or passkey (only the developer decides, and only to a step the developer's own account already has). Someone below it sets up the authenticator app at their next sign-in.
+- 앱 잠금: the console app on a phone and the team app can be locked with a 6-digit PIN, and fingerprint or face on top. It asks when the app opens and after a minute away. Five wrong PINs sign that phone out. The PIN never leaves the phone; the server only knows which lock a phone uses.
+- 팀 앱 잠금 필수: the office can require the lock on every team phone; a phone without one sets a PIN before it shows any work.
+- 내 계정 > 로그인 방식 shows your minimum, lets you choose which step is asked first, and lists the phones signed in to the console app; any of them can be signed out from there. 계정 관리 shows an account's phones, and an admin signs one out without touching the others (admin accounts stay the developer's).
+- The developer turns the switch on only after setting an app lock on their own phone and meeting the admin minimum.
+
+### Upgrade notes
+- The console and team phone apps need a new store build for the app lock (new fingerprint module). Going back to 3.5.x ignores the minimums and the lock records; phones keep their local lock until the app is updated back.
+
 ## [3.5.2] - 2026-12-02
 
 ### Added
