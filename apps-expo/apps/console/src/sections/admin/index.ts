@@ -11,6 +11,7 @@ import NotifyScreen from '../../screens/notify';
 import PayoutAccountsScreen from '../../screens/payout-accounts';
 import RulesScreen from '../../screens/rules';
 import SettingsScreen from '../../screens/settings';
+import SettlementsScreen from '../../screens/settlements';
 import SmsScreen from '../../screens/sms';
 import StaffScreen from '../../screens/staff';
 import TeamDevicesScreen from '../../screens/team-devices';
@@ -21,7 +22,8 @@ export const ADMIN_MARK = '__ADMIN_ONLY__';
 export const ADMIN_SCREENS: Record<string, ComponentType> = {
   banners: BannersScreen,
   staff: StaffScreen,
-  // 재무: payee account approvals (M2.4); payouts themselves are still in the previous console.
+  settlements: SettlementsScreen,
+  // 재무: payee account approvals (M2.4); settlements and payouts are their own row (settlements).
   finance: PayoutAccountsScreen,
   account: AccountScreen,
   settings: SettingsScreen,

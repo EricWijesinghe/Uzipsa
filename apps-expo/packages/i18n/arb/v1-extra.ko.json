@@ -139,7 +139,9 @@
   "crashTitle": "화면을 보여주지 못했어요",
   "uzipsaTagline": "우리들의 집사",
   "legacyConsole": "이전 콘솔 열기",
-  "legacyConsoleHint": "정산·재무·구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
+  "legacyConsoleHint": "재무·구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
+  "err_owner_phone_required": "소유자 휴대폰 번호를 먼저 등록해 주세요. 소유자 권한 작업은 이 번호로 문자를 보내요.",
+  "poAccountBody": "{holder} · {bank} · {account}\n{amount}을 위 계좌로 보낸 뒤 확인을 눌러 주세요.",
   "legacyServerTitle": "서버 업데이트 · 되돌리기",
   "err_deposit_required": "결제가 끝난 예약만 바꿀 수 있어요.",
   "quoteDepositNow": "지금 결제",
@@ -1043,5 +1045,7 @@
   "npkKeysHint": "상담 앱과 관리 앱의 Play 앱 서명 키 SHA-256 지문이에요 (Play Console → 앱 무결성). 한 줄에 하나, 최대 4개. 이 키만 콘솔 패스키에 서명할 수 있어요. 업로드 키나 다른 앱의 키는 넣지 마세요.",
   "err_app_link_fingerprint": "SHA-256 지문이 아닌 줄이 있어요 (AB:CD:… 처럼 32쌍).",
   "err_app_link_too_many_certs": "지문이 너무 많아요.",
-  "npkKeysSave": "서명 키 저장"
+  "npkKeysSave": "서명 키 저장",
+  "pS_offset": "팀장 보관",
+  "stlEmpty": "정산 내역이 없어요"
 }

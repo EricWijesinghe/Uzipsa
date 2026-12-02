@@ -143,7 +143,9 @@
   "crashTitle": "Something went wrong on this screen",
   "uzipsaTagline": "Your home butler",
   "legacyConsole": "Open the previous console",
-  "legacyConsoleHint": "Settlements, finance, subscriptions, renewals, server update and rollback, and the setup wizard are in the previous console (same sign-in).",
+  "legacyConsoleHint": "Finance, subscriptions, renewals, server update and rollback, and the setup wizard are in the previous console (same sign-in).",
+  "err_owner_phone_required": "Add the owner's phone first. Owner changes are texted to it.",
+  "poAccountBody": "Send {amount} to {holder} · {bank} · {account}, then tap confirm.",
   "legacyServerTitle": "Server update · rollback",
   "dfStatusNote": "※ Our team sends the final price and visit date in chat. Paying confirms your booking.",
   "sys_job_completed": "All done! How was it? Leave a review from the booking details.",
@@ -1065,5 +1067,7 @@
   "npkKeysHint": "The SHA-256 fingerprints of the Play app-signing keys of the desk app and the admin app (Play Console, App integrity), one per line, at most 4. Only these keys may sign console passkeys: never add an upload key or another app's key.",
   "err_app_link_fingerprint": "One of the lines is not a SHA-256 fingerprint (32 pairs like AB:CD:…).",
   "err_app_link_too_many_certs": "Too many fingerprints.",
-  "npkKeysSave": "Save signing keys"
+  "npkKeysSave": "Save signing keys",
+  "pS_offset": "Kept by leader",
+  "stlEmpty": "No settlement lines"
 }
