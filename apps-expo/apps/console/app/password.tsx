@@ -65,16 +65,26 @@ function WithCode({ owner }: { owner: boolean }) {
             onChangeText={setWho}
             keyboardType="email-address"
             autoCapitalize="none"
-            autoComplete="email"
+            autoComplete="username"
+            textContentType="username"
           />
         ) : (
-          <LabeledField label={t('cStaffPhone')} value={who} onChangeText={setWho} keyboardType="phone-pad" />
+          <LabeledField
+            label={t('cStaffPhone')}
+            value={who}
+            onChangeText={setWho}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+          />
         )}
         <LabeledField
           label={t(owner ? 'cServerCode' : 'cStaffCodeTitle')}
           value={code}
           onChangeText={setCode}
           autoCapitalize="none"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
         />
         <LabeledField
           label={t('oaNewPassword')}
@@ -83,6 +93,7 @@ function WithCode({ owner }: { owner: boolean }) {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="new-password"
+          textContentType="newPassword"
         />
         {message ? (
           <Txt
@@ -156,6 +167,7 @@ function ChangePassword() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="new-password"
+          textContentType="newPassword"
         />
         {canSuggest ? (
           <View style={s.start}>

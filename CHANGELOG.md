@@ -8,6 +8,16 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.6.0] - Unreleased
+
+### Added
+- 접근 점검 (switch `access_review`, off until the developer turns it on): under 직원 > 접근 점검 an admin sees every account below them — role, switched off or not, how it signs in, waiting for a new password, number of devices, last sign-in — and downloads the list as CSV after entering their password again (logged).
+- 오래 안 쓴 계정: with a number of days set under 운영 규칙 (0 = never, the default), staff accounts with no sign-in or use for that long are switched off once a day and signed out everywhere. Never the developer; admins only when the developer allows it; team members are only listed. 미리 보기 shows who would be switched off before anything changes, and the developer turns the switch on only after a preview in the last 24 hours. An admin switches a wrongly closed account back on from 직원.
+- 비밀번호 자동 채우기: every sign-in, password and code field tells browsers and phones what it is, so saved passwords and texted codes fill in. With the switch `autofill_links` on, the desk, admin and team apps can use the passwords saved for this address.
+
+### Upgrade notes
+- Going back to 3.5.x ignores the new columns; accounts the stale-accounts job switched off stay off until an admin switches them on.
+
 ## [3.5.2] - 2026-12-02
 
 ### Added
