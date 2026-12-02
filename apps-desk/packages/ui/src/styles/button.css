@@ -1,0 +1,185 @@
+/* ── 버튼 ─────────────────────────────────────────────── */
+.btn {
+  --btn-bg: var(--control);
+  --btn-bg-hover: var(--control-hover);
+  --btn-bg-press: var(--control-press);
+  --btn-fg: var(--text);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--h-m);
+  padding: 0 12px;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-control-bottom);
+  border-radius: var(--r-6);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease);
+  user-select: none;
+}
+.btn:hover {
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    background: var(--btn-bg-hover);
+  }
+}
+.btn:active:not(:disabled) {
+  background: var(--btn-bg-press);
+  color: var(--text-2);
+}
+/* 이 버튼에서 펼친 메뉴 · 달력이 열려 있는 동안. */
+.btn[data-popup-open] {
+  background: var(--btn-bg-press);
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: var(--disabled-opacity);
+}
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.btn--primary {
+  --btn-bg: var(--accent);
+  --btn-bg-hover: var(--accent-hover);
+  --btn-bg-press: var(--accent-press);
+  --btn-fg: var(--text-on-accent);
+  border-color: transparent;
+  border-bottom-color: rgba(0, 0, 0, 0.18);
+  font-weight: 600;
+}
+.btn--primary:active:not(:disabled) {
+  color: rgba(255, 255, 255, 0.85);
+}
+/* 바탕 없는 버튼 — 도구 막대 · 목록 안에서 쓴다. */
+.btn--subtle {
+  --btn-bg: transparent;
+  --btn-bg-hover: var(--subtle-hover);
+  --btn-bg-press: var(--subtle-press);
+  border-color: transparent;
+  padding: 0 8px;
+}
+.btn--accent-text {
+  --btn-bg: transparent;
+  --btn-bg-hover: var(--subtle-hover);
+  --btn-bg-press: var(--subtle-press);
+  --btn-fg: var(--accent-text);
+  border-color: transparent;
+  padding: 0 8px;
+}
+.btn--danger {
+  --btn-bg: var(--danger);
+  --btn-bg-hover: var(--danger-hover);
+  --btn-bg-press: var(--danger-hover);
+  --btn-fg: #ffffff;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.btn--s {
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-13);
+  border-radius: var(--r-4);
+}
+.btn--s svg {
+  width: 14px;
+  height: 14px;
+}
+.btn--l {
+  height: var(--h-l);
+  padding: 0 16px;
+  font-size: var(--fs-15);
+}
+.btn--block {
+  display: flex;
+  width: 100%;
+}
+
+/* 불러오는 중: 글자가 사라지고 같은 색 점 세 개가 깜빡인다. */
+.btn[data-loading='true'] {
+  color: transparent;
+  pointer-events: none;
+}
+.btn[data-loading='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--btn-fg);
+  color: var(--btn-fg);
+  box-shadow:
+    -8px 0 0 currentColor,
+    8px 0 0 currentColor;
+  animation: dots 900ms var(--ease) infinite;
+}
+@keyframes dots {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-6);
+  background: transparent;
+  color: var(--text-2);
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--subtle-hover);
+    color: var(--text);
+  }
+}
+.icon-btn:active {
+  background: var(--subtle-press);
+  color: var(--text-2);
+}
+.icon-btn:disabled {
+  opacity: var(--disabled-opacity);
+  background: transparent;
+}
+.icon-btn[aria-pressed='true'] {
+  background: var(--subtle-selected);
+  color: var(--text);
+}
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.icon-btn--s {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-4);
+}
+.icon-btn--s svg {
+  width: 14px;
+  height: 14px;
+}

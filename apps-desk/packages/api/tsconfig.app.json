@@ -1,0 +1,9 @@
+{
+  // 화면(브라우저)과 Electron main 양쪽에서 도는 코드. node 전역은 쓰지 않는다.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src"]
+}

@@ -78,7 +78,11 @@
 		path /admin /admin/* /admin-legacy /admin-legacy/*
 	}
 	redir @to_work https://{$WORK_SITE}{uri} 302
-	@work_only path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/openapi.json
+	@work_only {
+		path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/* /v1/admin /v1/admin/* /v1/dev /v1/dev/* /v1/staff /v1/staff/* /v1/team /v1/team/* /v1/auth/staff /v1/auth/staff/* /v1/desk /v1/desk/* /v1/openapi.json
+		# The desk update feed is signed and public: a desk built with the public address must still fetch a fixed build.
+		not path /v1/desk/update /v1/desk/update/*
+	}
 	handle @work_only {
 		respond 404
 	}

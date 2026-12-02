@@ -1,0 +1,9 @@
+{
+  // node 에서 도는 설정 파일.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["vitest.config.ts"]
+}

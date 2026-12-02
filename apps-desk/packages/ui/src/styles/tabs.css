@@ -1,0 +1,60 @@
+/* ── 탭 — 글자 밑 3px 파랑 막대. 막대는 미끄러져 옮겨 간다. ── */
+/* 탭 줄을 감싼 틀. 자리가 모자라면 이것이 줄어들고 탭 줄이 그 안에서 옆으로 밀린다. */
+.tabs-root {
+  min-width: 0;
+}
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs__tab {
+  position: relative;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-6);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+  transition:
+    color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tabs__tab:hover {
+    color: var(--text);
+    background: var(--subtle-hover);
+  }
+}
+.tabs__tab[aria-selected='true'],
+.tabs__tab[data-active] {
+  color: var(--text);
+  font-weight: 600;
+}
+/* 막대는 고른 탭의 글자 폭만큼(양옆 10px 안쪽)이다. 위치와 폭은 Tabs 가 변수로 넣어 준다. */
+.tabs__ind {
+  position: absolute;
+  left: calc(var(--active-tab-left) + 10px);
+  bottom: 2px;
+  width: calc(var(--active-tab-width) - 20px);
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  transition:
+    left var(--dur-base) var(--ease),
+    width var(--dur-base) var(--ease);
+  pointer-events: none;
+}

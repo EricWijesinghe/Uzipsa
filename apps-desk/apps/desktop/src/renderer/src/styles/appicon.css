@@ -1,0 +1,16 @@
+/* 앱 아이콘(파란 네모 안의 전화기). 상담 창의 제목 표시줄과 울림 알림창의 머리 줄이 같이 쓴다. */
+.appicon {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #ffffff;
+  display: grid;
+  place-content: center;
+}
+.appicon svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
+}

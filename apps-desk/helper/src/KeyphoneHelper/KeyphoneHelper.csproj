@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 키폰 부품(OCX)이 32비트라 이 프로그램도 32비트여야 한다. .NET Framework 4.8 은 Windows 10 · 11 에 이미 깔려 있다. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <PlatformTarget>x86</PlatformTarget>
+    <Prefer32Bit>true</Prefer32Bit>
+    <RootNamespace>KeyphoneHelper</RootNamespace>
+    <AssemblyName>KeyphoneHelper</AssemblyName>
+    <Version>0.1.0</Version>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KeyphoneHelper.Core\KeyphoneHelper.Core.csproj" />
+  </ItemGroup>
+
+</Project>

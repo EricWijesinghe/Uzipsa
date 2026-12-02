@@ -1,0 +1,637 @@
+/* 상담 화면의 내용: 오늘 들어온 전화 · 통화 탭 · 통화 · 대기 화면. 세 칸의 틀은 panes.css 에 있다. */
+
+/* ── 오늘 들어온 전화 ── */
+.today__filter {
+  padding: 0 12px 8px;
+  flex-shrink: 0;
+}
+.today__filter .seg {
+  width: 100%;
+}
+.today__filter .seg__item {
+  flex: 1 1 0;
+}
+.call-row {
+  min-height: 52px;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+}
+.call-row__icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.call-row__icon svg {
+  width: 16px;
+  height: 16px;
+}
+.call-row__icon--ring {
+  color: var(--st-ring);
+}
+.call-row__icon--ok {
+  color: var(--st-ok);
+}
+.call-row__icon--miss {
+  color: var(--st-miss);
+}
+.call-row__icon--warn {
+  color: var(--st-warn);
+}
+.call-row .row__title {
+  font-variant-numeric: tabular-nums;
+}
+.call-row[data-tone='miss'] .row__title {
+  color: var(--st-miss-text);
+}
+.call-row__time {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.call-row__who {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.call-row__who--me {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.call-row--live {
+  cursor: default;
+}
+.group-head .count {
+  margin-left: 2px;
+}
+.t-warn {
+  color: var(--st-warn-text);
+}
+
+/* ── 통화 칸: 위쪽 탭 ── */
+.calltab {
+  position: relative;
+  flex: 0 1 220px;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--r-8) var(--r-8) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .calltab:hover:not([aria-selected='true']) {
+    background: var(--subtle-hover);
+  }
+}
+.calltab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--line);
+  margin-bottom: -1px;
+  height: 35px;
+}
+.calltab__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.calltab__label small {
+  font-weight: 400;
+  color: var(--text-3);
+  margin-left: 4px;
+  font-size: var(--fs-12);
+}
+.calltab .icon-btn--s {
+  opacity: 0.8;
+}
+.calltab .dot {
+  width: 7px;
+  height: 7px;
+}
+.calltab__icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+/* ── 통화 칸: 명령 줄 ── */
+.cmdbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 8px 12px 8px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.cmdbar__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+.cmdbar__status .badge {
+  flex-shrink: 0;
+}
+.cmdbar__status .badge .dot {
+  width: 6px;
+  height: 6px;
+}
+.cmdbar__timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+/* 통화 중의 녹음 표시. 녹음이 안 될 때는 살펴보라는 색으로 바뀐다. */
+.rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  color: var(--st-miss-text);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rec i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st-miss);
+  animation: rec-blink 1.6s var(--ease) infinite;
+}
+@keyframes rec-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec i {
+    animation: none;
+  }
+}
+.rec--off {
+  color: var(--st-warn-text);
+}
+.rec--off svg {
+  width: 12px;
+  height: 12px;
+}
+.cmdbar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.cmdbar__sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.callview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.callview[data-status='TALKING'] .cmdbar {
+  background: var(--st-ok-soft);
+}
+.callview[data-status='RINGING'] .cmdbar {
+  background: var(--st-ring-soft);
+}
+.callview__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  container-type: inline-size;
+  container-name: call;
+}
+.callview__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.callview__lead {
+  padding: 20px 24px 24px;
+  min-width: 0;
+}
+.callview__side {
+  padding: 0 24px 24px;
+  min-width: 0;
+}
+@container call (min-width: 780px) {
+  .callview__grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 1fr);
+    min-height: 100%;
+  }
+  .callview__side {
+    padding: 20px 24px 24px;
+    border-left: 1px solid var(--line);
+  }
+}
+@container call (max-width: 560px) {
+  .cmdbar__label {
+    display: none;
+  }
+}
+
+/* ── 대기 화면 ── */
+.idle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 32px 24px 64px;
+  text-align: center;
+}
+.idle > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--text-4);
+  margin-bottom: 8px;
+}
+.idle__title {
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+.idle__seat {
+  color: var(--text-3);
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+}
+/* 숫자 셋과 예약 표를 같은 폭으로 세운다. 폭은 숫자 셋이 정한다. */
+.idle__panel {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+  max-width: 100%;
+}
+.idle__stats {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-8);
+  overflow: hidden;
+  background: var(--layer);
+}
+/* 상담사끼리 서로 보는 예약 수. */
+.board {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-8);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--layer);
+  text-align: left;
+  font-size: var(--fs-13);
+}
+.board__title {
+  padding: 0 0 6px 2px;
+  caption-side: top;
+  text-align: left;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.board th,
+.board td {
+  height: 32px;
+  padding: 0 16px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.board thead th {
+  height: 28px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line);
+}
+.board tbody tr + tr th,
+.board tbody tr + tr td {
+  border-top: 1px solid var(--line);
+}
+.board tbody th {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.board .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.board td {
+  color: var(--text-2);
+  width: 1%;
+}
+.board .board__month {
+  color: var(--text);
+  font-weight: 600;
+}
+.board .board__rank {
+  width: 14px;
+  color: var(--text-4);
+  text-align: left;
+  font-size: var(--fs-12);
+}
+.board__me th {
+  font-weight: 600;
+}
+.board__me th,
+.board__me td {
+  background: var(--subtle-selected);
+}
+/* 맨 아래 줄이 내 줄이면 바탕이 둥근 모서리 밖으로 나가지 않게. */
+.board tbody tr:last-child th {
+  border-bottom-left-radius: 7px;
+}
+.board tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 7px;
+}
+.stat {
+  padding: 12px 20px;
+  min-width: 120px;
+  text-align: left;
+}
+.stat + .stat {
+  border-left: 1px solid var(--line);
+}
+.stat__label {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.stat__value {
+  margin-top: 2px;
+  font-size: var(--fs-20);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stat__value small {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-3);
+  margin-left: 2px;
+}
+
+/* ── 견적 ── */
+.quote__body {
+  padding: 4px 16px 20px;
+}
+.quote__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+.quote__grid .field--wide {
+  grid-column: 1 / -1;
+}
+.pyeong {
+  margin-top: 14px;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 6px;
+}
+.presets .seg__item {
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.quote__opt {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quote__opt .seg {
+  width: 100%;
+}
+.quote__opt .seg__item {
+  flex: 1 1 0;
+  padding: 0 6px;
+}
+.seg--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.result {
+  margin-top: 16px;
+  padding: 14px 14px 12px;
+  border-radius: var(--r-8);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+}
+.result__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.result__label {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.result__copy {
+  margin-left: auto;
+  margin-right: -6px;
+  margin-top: -4px;
+}
+.result__total {
+  margin-top: 2px;
+  font-size: var(--fs-28);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.result__total--empty {
+  color: var(--text-4);
+}
+.result__range {
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+.result__why {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.result__why dt {
+  color: var(--text-3);
+}
+.result__why dd {
+  text-align: right;
+}
+/* 견적을 받아 오지 못했을 때. 스스로 다시 받아 오므로 단추는 없다. */
+.result__failed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--st-miss-text);
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.result__failed svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.result--none {
+  background: var(--st-warn-soft);
+  border-color: transparent;
+}
+.result--none .result__title {
+  font-size: var(--fs-15);
+  font-weight: 600;
+}
+.result--none .result__desc {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+/* 같은 지역의 다른 조합. 줄 = 유입 경로, 칸 = 브랜드. */
+.matrix {
+  margin-top: 16px;
+  container-type: inline-size;
+}
+.matrix__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 28px;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.matrix__title span {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.matrix table {
+  width: 100%;
+  font-size: var(--fs-12);
+  table-layout: fixed;
+  border: 1px solid var(--line);
+  border-radius: var(--r-6);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.matrix th {
+  height: 28px;
+  padding: 0 6px;
+  color: var(--text-3);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--line);
+  background: var(--layer);
+}
+.matrix th:first-child {
+  text-align: left;
+  width: 72px;
+}
+.matrix tbody th {
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.matrix td {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.matrix tr:last-child td,
+.matrix tr:last-child th {
+  border-bottom: 0;
+}
+.matrix__cell {
+  width: 100%;
+  height: 40px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  text-align: right;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+}
+.matrix__cell b {
+  font-size: var(--fs-12);
+  font-weight: 600;
+}
+.matrix__cell small {
+  font-size: var(--fs-11);
+  color: var(--text-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .matrix__cell:hover {
+    background: var(--subtle-hover);
+  }
+}
+.matrix__cell[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--blue-200);
+}
+.matrix__cell[aria-pressed='true'] b {
+  color: var(--accent-text);
+}
+.matrix__empty {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px;
+  color: var(--text-4);
+}
+@container (max-width: 300px) {
+  .matrix__cell small {
+    display: none;
+  }
+}

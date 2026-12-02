@@ -1,0 +1,279 @@
+/* ── 날짜 고르기(DateSelector) ─────────────────────────── */
+/* [‹] [달력 11월 10일 (화) 오늘 ⌄] [›] */
+.datesel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.datesel__step {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-4);
+}
+.datesel__step:disabled {
+  opacity: var(--disabled-opacity);
+  background: transparent;
+}
+.datesel__btn {
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  min-width: 148px;
+  justify-content: flex-start;
+}
+.datesel__btn > svg:last-child {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.datesel__btn > svg:first-child {
+  color: var(--text-2);
+}
+/* 자리만 잡는 견본. 높이 없는 줄로 깔아 칸의 폭만 벌린다 — 보이는 글자가 짧아도 단추 폭이 그대로다. */
+.datesel__main,
+.datesel__note {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.datesel__main::after,
+.datesel__note::after {
+  content: attr(data-wide);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+/* 덧붙는 말의 견본은 그 딱지와 같은 글자 · 안쪽 여백이어야 폭이 맞는다. */
+.datesel__note::after {
+  padding: 0 6px;
+  font-size: var(--fs-11);
+  font-weight: 600;
+}
+.datesel__main {
+  font-weight: 600;
+  color: var(--text);
+}
+.datesel__rel {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-4);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  font-weight: 600;
+}
+.datesel__btn[data-popup-open] {
+  background: var(--control-press);
+}
+
+/* 달력 칸 — 왼쪽 자주 쓰는 기간, 오른쪽 달력. 기간은 이어진 옅은 파랑 띠, 시작 · 끝은 파랑 동그라미. */
+.calpop {
+  display: flex;
+  border-radius: var(--r-8);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  outline: none;
+  user-select: none;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+.calpop[data-starting-style],
+.calpop[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.cal__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 116px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--line);
+}
+.cal__preset {
+  position: relative;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-4);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: var(--fs-13);
+  cursor: default;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cal__preset:hover {
+    background: var(--subtle-hover);
+  }
+}
+.cal__preset[aria-pressed='true'] {
+  background: var(--subtle-selected);
+  font-weight: 600;
+}
+.cal__preset[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.cal {
+  padding: 10px 12px 8px;
+  width: calc(7 * 38px + 24px);
+}
+.cal__head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding-left: 6px;
+  margin-bottom: 2px;
+}
+.cal__title {
+  flex: 1;
+  font-size: var(--fs-14);
+  font-weight: 600;
+}
+.cal__wd {
+  display: grid;
+  grid-template-columns: repeat(7, 38px);
+  height: 28px;
+  align-items: center;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.cal__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cal__row {
+  display: grid;
+  grid-template-columns: repeat(7, 38px);
+}
+.cal__day {
+  position: relative;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+.cal__day > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 2px auto;
+  border-radius: 50%;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cal__day:not(:disabled):not(.cal__day--edge):hover > span {
+    background: var(--subtle-hover);
+  }
+}
+.cal__day:focus-visible {
+  outline: none;
+}
+.cal__day:focus-visible > span {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.cal__day--sun {
+  color: var(--st-miss-text);
+}
+.cal__day--out {
+  color: var(--text-4);
+}
+.cal__day:disabled {
+  color: var(--text-4);
+  opacity: 0.45;
+}
+.cal__day--today:not(.cal__day--edge) > span {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+/* 기간 띠 — 칸을 이어 붙이고, 시작 · 끝과 줄의 양 끝만 둥글게 */
+.cal__day--in {
+  background: var(--accent-soft);
+}
+.cal__day--from,
+.cal__row > .cal__day--in:first-child {
+  border-radius: 18px 0 0 18px;
+}
+.cal__day--to,
+.cal__row > .cal__day--in:last-child {
+  border-radius: 0 18px 18px 0;
+}
+.cal__day--from.cal__day--to,
+.cal__row > .cal__day--from:last-child,
+.cal__row > .cal__day--to:first-child,
+.cal__row > .cal__day--in:first-child:last-child {
+  border-radius: 18px;
+}
+.cal__day--edge > span {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+.cal__dot {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.cal__day--in .cal__dot {
+  background: var(--accent);
+  opacity: 0.6;
+}
+.cal__day--edge .cal__dot {
+  background: var(--text-on-accent);
+  opacity: 0.9;
+  bottom: 6px;
+}
+.cal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 0 0 0;
+  border-top: 1px solid var(--line);
+}
+.cal__foot .btn {
+  margin-left: -8px;
+}
+.cal__sel {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .cal__presets {
+    display: none;
+  }
+}

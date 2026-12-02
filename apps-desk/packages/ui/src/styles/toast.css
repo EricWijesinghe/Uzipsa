@@ -1,0 +1,72 @@
+/* ── 토스트 ───────────────────────────────────────────── */
+/* 토스트 — 창 아래 가운데에 잠깐 떴다 사라진다. 새것이 아래에 쌓인다. */
+.toasts {
+  position: fixed;
+  z-index: 120;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  display: flex;
+  /* 목록의 첫째가 가장 새것이다. 뒤집어서 새것이 아래로 가게 한다. */
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  padding: 0 16px;
+}
+.toast {
+  max-width: 100%;
+  border-radius: var(--r-6);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  pointer-events: auto;
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+}
+.toast[data-starting-style] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.toast[data-ending-style] {
+  opacity: 0;
+  transition-duration: var(--dur-base);
+}
+.toast__content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px 0 10px;
+}
+.toast__title {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.toast__icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--st-ok);
+  color: #ffffff;
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+}
+.toast__icon svg {
+  width: 10px;
+  height: 10px;
+}
+.toast__action {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: default;
+}

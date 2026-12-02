@@ -1,0 +1,182 @@
+/*
+  상담 데스크 디자인 토큰 — 상담사 프로그램(Windows 데스크톱 앱)과 관리자 웹이 같이 쓴다.
+
+  모양은 Windows 11 앱을 따른다.
+  - 창의 바탕(제목 표시줄 · 왼쪽 메뉴 · 상태 표시줄)은 옅은 회색, 일하는 면은 흰색. 면 사이는 1px 선으로 나눈다.
+  - 파랑은 하나. 파랑을 채운 버튼은 한 화면에 하나뿐이다.
+  - 그림자는 떠 있는 것(메뉴 · 대화상자 · 알림창 · 창 자체)에만.
+  - 크기는 데스크톱 밀도다: 본문 14px, 버튼 · 입력칸 32px, 둥글기 4 · 6 · 8.
+
+  아래쪽 역할 토큰(--base, --surface, --text, --accent …)만 화면에서 부른다. 팔레트(--grey-*, --blue-*)는 역할을 만들 때만 쓴다.
+*/
+:root {
+  color-scheme: light;
+
+  /* 팔레트 — 라이트 */
+  --grey-50: #f8f9fb;
+  --grey-100: #f1f3f6;
+  --grey-200: #e4e7eb;
+  --grey-300: #d0d5db;
+  --grey-400: #aeb6c0;
+  --grey-500: #8a93a0;
+  --grey-600: #6a7482;
+  --grey-700: #4c5664;
+  --grey-800: #333c49;
+  --grey-900: #1a1f27;
+
+  --blue-50: #ebf2fe;
+  --blue-100: #d7e5fd;
+  --blue-200: #afcbfa;
+  --blue-500: #2a66e8;
+  --blue-600: #1f55cf;
+  --blue-700: #1946b0;
+
+  --green-50: #e6f5ee;
+  --green-500: #0e8a55;
+  --green-600: #0b7447;
+  --red-50: #fdecee;
+  --red-500: #e5323f;
+  --red-600: #c82a36;
+  --orange-50: #fef2e6;
+  --orange-500: #ee7a12;
+  --orange-700: #a4500a;
+
+  /* 역할 — 바탕과 면.
+     base: 창 바탕(제목 표시줄 · 왼쪽 메뉴 · 상태 표시줄). layer: 일하는 영역 전체. surface: 그 위의 주 면.
+     control: 버튼 · 입력칸 바탕. subtle-*: 바탕 없는 것(목록 줄, 아이콘 버튼)에 마우스를 올리거나 골랐을 때. */
+  --base: #ebeef2;
+  --layer: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: var(--grey-100);
+  --surface-3: var(--grey-200);
+  --control: #ffffff;
+  --control-hover: #f7f8fa;
+  --control-press: #f1f3f6;
+  --subtle-hover: rgba(26, 31, 39, 0.045);
+  --subtle-press: rgba(26, 31, 39, 0.075);
+  --subtle-selected: rgba(26, 31, 39, 0.06);
+  --line: var(--grey-200);
+  --line-2: var(--grey-300);
+  --stroke: rgba(20, 28, 40, 0.09);
+  --stroke-strong: rgba(20, 28, 40, 0.16);
+  /* 버튼 아랫변이 살짝 진하다 — Windows 버튼의 입체감이다. */
+  --stroke-control-bottom: rgba(20, 28, 40, 0.2);
+  --line-subtle: rgba(20, 28, 40, 0.06);
+  --scrim: rgba(15, 18, 24, 0.3);
+  --bg: var(--base);
+
+  /* 역할 — 글자. text-4 는 입력칸 안내문 · 꺼진 글자 전용(본문에 쓰지 않는다). */
+  --text: var(--grey-900);
+  --text-2: var(--grey-700);
+  --text-3: var(--grey-600);
+  --text-4: var(--grey-500);
+  --text-on-accent: #ffffff;
+
+  /* 역할 — 강조(누를 수 있는 것, 지금 고른 것, 초점, 울리는 전화) */
+  --accent: var(--blue-500);
+  --accent-hover: var(--blue-600);
+  --accent-press: var(--blue-700);
+  --accent-soft: var(--blue-50);
+  --accent-soft-2: var(--blue-100);
+  --accent-text: #1e56d6;
+  --focus: var(--blue-500);
+
+  /* 역할 — 통화 상태. soft 는 배지 바탕, text 는 그 위 글자. */
+  --st-ring: var(--blue-500);
+  --st-ring-soft: var(--blue-50);
+  --st-ring-text: #1e56d6;
+  --st-ok: var(--green-500);
+  --st-ok-soft: var(--green-50);
+  --st-ok-text: var(--green-600);
+  --st-miss: var(--red-500);
+  --st-miss-soft: var(--red-50);
+  --st-miss-text: var(--red-600);
+  --st-warn: var(--orange-500);
+  --st-warn-soft: var(--orange-50);
+  --st-warn-text: var(--orange-700);
+  --st-mute: var(--grey-500);
+  --st-mute-soft: var(--grey-100);
+  --st-mute-text: var(--grey-700);
+
+  --danger: var(--red-500);
+  --danger-hover: var(--red-600);
+
+  /* 글자 — Pretendard. 본문 14px 이 기본이다(Windows 앱 밀도). 12px 은 시각 · 보조 정보에만. */
+  --font:
+    'Pretendard Variable', Pretendard, 'Segoe UI Variable Text', 'Segoe UI', 'Malgun Gothic',
+    -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif;
+
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-18: 18px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-28: 28px;
+  --fs-32: 32px;
+
+  --ls-tight: -0.02em;
+  --ls-snug: -0.01em;
+  --ls-body: -0.005em;
+
+  /* 간격 — 4px 단위. 화면 바깥 여백 24, 목록 줄 사이 16, 라벨과 입력칸 사이 8. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* 둥글기 — Windows 11 처럼 작게. 입력 · 버튼 6, 면 · 메뉴 8, 대화상자 · 알림창 12. */
+  --r-2: 2px;
+  --r-4: 4px;
+  --r-6: 6px;
+  --r-8: 8px;
+  --r-12: 12px;
+  --r-full: 999px;
+
+  /* 높이 — S 24 · M 32 · L 40. */
+  --h-s: 24px;
+  --h-m: 32px;
+  --h-l: 40px;
+
+  /* 창의 틀 */
+  --titlebar-h: 40px;
+  --rail-w: 72px;
+  --statusbar-h: 26px;
+  --caption-w: 138px;
+  --pane-head-h: 44px;
+
+  /* 그림자 — 떠 있는 것에만. */
+  --shadow-tip: 0 2px 6px rgba(20, 28, 40, 0.1);
+  --shadow-menu: 0 8px 16px rgba(20, 28, 40, 0.14), 0 0 1px rgba(20, 28, 40, 0.1);
+  --shadow-pop: 0 24px 48px rgba(20, 28, 40, 0.18), 0 0 1px rgba(20, 28, 40, 0.12);
+  --shadow-window: 0 32px 64px rgba(10, 14, 20, 0.28), 0 2px 21px rgba(10, 14, 20, 0.18);
+  --shadow-toast: 0 8px 16px rgba(20, 28, 40, 0.14);
+
+  /* 움직임 — 튕기지 않는다. 320ms 를 넘는 움직임은 없다. */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  --disabled-opacity: 0.36;
+}
+
+/* 움직임 줄이기: 끊어 보이지 않게(튀어나오지 않게) 짧은 페이드는 남긴다. 미끄러짐은 각 화면이 끈다. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 120ms;
+    --dur-base: 120ms;
+    --dur-slow: 120ms;
+  }
+}

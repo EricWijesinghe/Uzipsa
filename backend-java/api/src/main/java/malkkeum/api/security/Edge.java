@@ -23,7 +23,9 @@ public record Edge(String workHost, Split split) {
     static final String ATTR = "malkkeum.edge.site";
     public static final String PUBLIC = "public";
     private static final List<String> TRUSTED_SITES = List.of("work", "dev");
-    private static final List<String> CONSOLE_PATHS = List.of("/v1/admin", "/v1/dev", "/v1/staff", "/v1/team", "/v1/auth/staff", "/v1/openapi.json");
+    private static final List<String> CONSOLE_PATHS = List.of("/v1/admin", "/v1/dev", "/v1/staff", "/v1/team", "/v1/auth/staff", "/v1/desk", "/v1/openapi.json");
+    /** Signed and public: a desk built with the public address keeps its update feed when the split goes on. */
+    private static final List<String> OPEN_PATHS = List.of("/v1/desk/update");
     private static final List<String> PARTNER_PATHS = List.of("/v1/partner", "/v1/member");
 
     /** OFF = today's behaviour; CONSOLE closes the console and staff paths on the public site; ALL also the partner ones. */
@@ -58,6 +60,7 @@ public record Edge(String workHost, Split split) {
     public boolean workOnlyPath(String path) {
         if (!active()) return false;
         String p = routePath(path);
+        if (matches(OPEN_PATHS, p)) return false;
         return matches(CONSOLE_PATHS, p) || (split == Split.ALL && matches(PARTNER_PATHS, p));
     }
 

@@ -1,0 +1,322 @@
+/*
+  상담사 프로그램의 창 틀. 테두리 없는 창에 화면이 직접 그린다.
+  - 제목 표시줄: 끌어서 창을 옮기는 자리. 오른쪽 138px 은 Windows 가 그리는 최소화 · 최대화 · 닫기 단추 자리다.
+  - 왼쪽 메뉴 막대, 일하는 영역(왼쪽 위 모서리만 둥글다), 아래 상태 표시줄.
+  - 창 폭에 따라 data-bp 가 바뀐다: wide ≥1320 · mid ≥900 · narrow ≥720 · compact <720.
+*/
+
+/* ── 창 ── */
+.win {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  user-select: none;
+}
+.win__frame {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: var(--titlebar-h) minmax(0, 1fr) var(--statusbar-h);
+  background: var(--base);
+  color: var(--text);
+  overflow: hidden;
+}
+/* 글자를 고를 수 있는 곳은 내용뿐이다. 틀(메뉴 · 단추 · 제목)은 고르지 않는다. */
+.win input,
+.win textarea,
+.win .selectable {
+  user-select: text;
+}
+
+/* 처음 그릴 때는 움직임 없이 제자리에 놓는다. */
+.win:not([data-ready]) * {
+  transition: none !important;
+}
+
+/* ── 제목 표시줄 ── */
+.titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 14px;
+  padding-right: var(--caption-w);
+  -webkit-app-region: drag;
+}
+.titlebar button,
+.titlebar input,
+.titlebar a,
+.titlebar [data-no-drag] {
+  -webkit-app-region: no-drag;
+}
+.titlebar__app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.titlebar__name {
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.titlebar__center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 36%);
+}
+.titlebar__search .input {
+  height: 30px;
+  border-radius: var(--r-6);
+  font-size: var(--fs-13);
+  background: var(--control);
+  border-color: var(--stroke);
+  border-bottom-color: var(--stroke);
+}
+.titlebar__search .input:focus {
+  border-bottom-color: var(--accent);
+}
+.titlebar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.titlebar__seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+}
+/* 내 키폰에 붙지 못했다. */
+.titlebar__seat[data-tone='miss'] {
+  color: var(--st-miss-text);
+}
+.me-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: var(--r-6);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .me-btn:hover {
+    background: var(--subtle-hover);
+  }
+}
+.me-btn .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-11);
+  background: var(--surface-3);
+}
+
+/* ── 몸통: 메뉴 막대 + 일하는 영역 ── */
+.win__body {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 6px;
+  min-height: 0;
+}
+.rail__spacer {
+  flex: 1;
+}
+.rail__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 56px;
+  border-radius: var(--r-6);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.rail__item:hover {
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rail__item:hover {
+    background: var(--subtle-hover);
+    color: var(--text);
+  }
+}
+.rail__item:active {
+  background: var(--subtle-press);
+}
+.rail__item svg {
+  width: 20px;
+  height: 20px;
+}
+.rail__item[aria-current='page'] {
+  background: var(--subtle-selected);
+  color: var(--text);
+  font-weight: 600;
+}
+.rail__item[aria-current='page'] svg {
+  color: var(--accent);
+}
+.rail__item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+/* 메뉴 항목 오른쪽 위에 붙는 표시: 부재중 수 · 내 자리가 울리는 중. */
+.rail__badge {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 5px);
+}
+.rail__live {
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 8px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st-ring);
+  box-shadow: 0 0 0 2px var(--base);
+}
+
+/* 일하는 영역 — 왼쪽 위만 둥글고, 위 · 왼쪽에 헤어라인. 안의 칸마다 따로 굴러간다(창 전체는 굴러가지 않는다). */
+.win__content {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--layer);
+  border-top: 1px solid var(--stroke);
+  border-left: 1px solid var(--stroke);
+  border-top-left-radius: var(--r-8);
+  overflow: hidden;
+}
+
+/* 연결이 끊겼을 때 일하는 영역 맨 위에 붙는 정보 막대의 자리. */
+.conn-slot {
+  padding: 8px 8px 0;
+  flex-shrink: 0;
+}
+/* 켜는 중: 사람 정보를 받아 오는 동안 일하는 영역 가운데에 보인다. */
+.win__starting {
+  flex: 1;
+  display: grid;
+  place-content: center;
+}
+
+/* ── 상태 표시줄 ── */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px 0 calc(var(--rail-w) + 12px);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.statusbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.statusbar__item .dot {
+  width: 6px;
+  height: 6px;
+}
+.statusbar__item[data-tone='miss'] {
+  color: var(--st-miss-text);
+  font-weight: 600;
+}
+/* 상태 표시줄에서 누를 수 있는 글자. 올리면 밑줄이 생긴다. */
+.statusbar__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.statusbar__action:hover {
+  text-decoration: underline;
+}
+.statusbar__end {
+  margin-left: auto;
+  display: flex;
+  gap: 16px;
+}
+
+/* ── 창 폭에 따라 ── */
+.win[data-bp='compact'] {
+  --rail-w: 52px;
+}
+.win[data-bp='compact'] .rail__item {
+  height: 44px;
+  font-size: 0;
+  gap: 0;
+}
+.win[data-bp='compact'] .rail__badge {
+  top: 4px;
+}
+.win[data-bp='compact'] .rail__live {
+  top: 8px;
+}
+.win[data-bp='compact'] .titlebar__center,
+.win[data-bp='narrow'] .titlebar__center {
+  position: static;
+  transform: none;
+  width: auto;
+  flex: 1;
+  max-width: 320px;
+  margin-left: 8px;
+}
+.win[data-bp='compact'] .titlebar__name {
+  display: none;
+}
+.win[data-bp='compact'] .titlebar__seat span {
+  display: none;
+}
+.win[data-bp='compact'] .statusbar__end {
+  display: none;
+}
+
+/* macOS(개발용): 창 단추가 오른쪽이 아니라 왼쪽 위에 온다. 그 자리를 비우고 오른쪽 자리는 돌려받는다. */
+.win[data-platform='darwin'] .titlebar {
+  padding-left: 84px;
+  padding-right: 8px;
+}
