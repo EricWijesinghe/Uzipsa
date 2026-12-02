@@ -313,6 +313,17 @@ class BookingCheckoutTest {
     }
 
     @Test
+    void aStoreAppBuiltForConsultFirstStillBooksAConsultationWithPayNowOn() {
+        // Store builds before pay-now send POST /v1/bookings with no payment method; they must not start failing.
+        Common.exec("DELETE FROM settings WHERE key = 'reg.consult_first'");
+        Bk.Customer c = Bk.customer(app, "010-7190-0002");
+        Common.Res b = call(app, "POST", "/v1/bookings", c.token(), studio(c, 13));
+        assertEquals(200, b.status(), "an old app keeps working: " + b);
+        List<Object> row = Common.rows("SELECT status FROM bookings WHERE id = $1", UUID.fromString(b.str("id"))).get(0);
+        assertEquals(0L, ((Number) row.get(0)).longValue(), "a consultation request, nothing charged");
+    }
+
+    @Test
     void aBookingCheckoutIsClosedWhileConsultFirstIsOn() {
         Bk.setting("consult_first", "true");
         Bk.Customer c = Bk.customer(app, "010-7100-0008");
