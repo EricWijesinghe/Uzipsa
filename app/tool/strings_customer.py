@@ -41,7 +41,7 @@ S = {
   # brand-neutral app chrome
   "tabHome": ["홈", "Home"],
   "tabBookings": ["내 예약", "My bookings"],
-  "tabChat": ["상담", "Chat"],
+  "tabChat": ["문의", "Chat"],
   "tabMore": ["더보기", "More"],
   # auth
   "introTitle": ["전문가의 청소를\n가장 쉽게 예약하세요", "Professional cleaning,\nbooked in a minute"],
@@ -132,7 +132,7 @@ S = {
   "notIncluded": ["꼭 확인해 주세요", "Good to know"],
   "studioBlockedTitle": ["{size}평은 원룸 청소 대상이 아니에요", "{size} pyeong is too large for studio cleaning"],
   "studioBlockedBody": ["상담팀이 집에 맞는 서비스를 추천해 드릴게요.", "Our team will suggest the right service for your home."],
-  "consultCta": ["상담으로 문의하기", "Ask our team"],
+  "consultCta": ["문의하기", "Ask us"],
   "addressTitle": ["어디로 방문할까요?", "Where should we go?"],
   "addressAdd": ["주소 추가", "Add address"],
   "addressLabel": ["이름", "Label"],
@@ -214,7 +214,7 @@ S = {
   "prepAllSet": ["모두 준비됐어요", "All set"],
   "visitAddress": ["방문 주소", "Address"],
   "paid": ["결제", "Paid"],
-  "askTeam": ["상담팀에 문의하기", "Message our team"],
+  "askTeam": ["문의하기", "Message us"],
   "cancelBooking": ["예약 취소", "Cancel booking"],
   "cancelTitle": ["예약을 취소할까요?", "Cancel this booking?"],
   "cancelFree": ["지금 취소하면 결제 금액 전액이 환불되고 쿠폰도 돌려드려요.", "You'll get a full refund and your coupon back."],

@@ -34,8 +34,10 @@ Future<FakeApi> _openCheckout(
   routes?.call(fake);
   fake
     ..reply('GET', '/me/points', wallet)
+    // Two channels: none is picked for the customer, so the pay button opens the method sheet.
     ..reply('GET', '/payments/methods', [
       {'code': 'transfer', 'flow': 'checkout'},
+      {'code': 'card', 'flow': 'checkout'},
     ])
     ..reply('GET', '/slots', [
       for (final h in const [8, 9, 13, 14]) slotJson(h),

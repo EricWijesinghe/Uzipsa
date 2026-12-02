@@ -8,7 +8,7 @@
 S = {
   "moreGreeting": ["오늘도 집안일은 {brand}에 맡기세요.", "Leave today's chores to {brand}."],
   "moreBrandTips": ["{brand} 팁", "{brand} tips"],
-  "moreContact": ["상담하기", "Chat with us"],
+  "moreContact": ["문의하기", "Chat with us"],
   "moreVersionInfo": ["버전 정보", "Version"],
   "payAvailableTitle": ["사용할 수 있는 결제수단", "Available payment methods"],
   "accountLoginKakao": ["카카오", "Kakao"],

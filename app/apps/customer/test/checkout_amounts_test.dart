@@ -43,8 +43,10 @@ Future<FakeApi> _checkout(
   if (price != null) fake.onPost('/bookings/price', price);
   fake
     ..reply('GET', '/me/points', wallet ?? {'enabled': false})
+    // Two channels: none is picked for the customer, so the pay button opens the method sheet.
     ..reply('GET', '/payments/methods', [
       {'code': 'transfer', 'flow': 'checkout'},
+      {'code': 'card', 'flow': 'checkout'},
     ])
     ..reply('POST', '/bookings', bookingJson(id: 'bk-new'))
     // Refused on purpose: the test reads the request, the PG window is not part of it.
@@ -138,6 +140,23 @@ void main() {
         isNull,
       );
       expect(find.text(_pay(45000)), findsOneWidget);
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'one window channel and no saved card: the pay button pays at once',
+    (tester) async {
+      await _checkout(
+        tester,
+        savedCard: false,
+        price: (_) => _price(),
+        routes: (f) => f.reply('GET', '/payments/methods', [
+          {'code': 'card', 'flow': 'checkout'},
+        ]),
+      );
+      expect(find.text(_pay(45000)), findsOneWidget);
+      expect(find.text(koT.needMethod), findsNothing);
       await unmount(tester);
     },
   );

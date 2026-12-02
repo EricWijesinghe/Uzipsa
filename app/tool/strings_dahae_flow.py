@@ -48,7 +48,7 @@ ROWS = {
   "dfDuration": ["소요 시간", "Duration"],
   "dfPriceVat": ["금액 (VAT 포함)", "Price (VAT incl.)"],
   "dfDetails": ["자세히", "Details"],
-  "dfStudioNote": ["※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.", "※ Homes over {max} pyeong can't book studio cleaning. We'll suggest the right service in chat."],
+  "dfStudioNote": ["※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.", "※ Homes over {max} pyeong can't book studio cleaning. Please choose another cleaning service."],
   "dfBookNow": ["예약하기", "Book now"],
   "dfMustCheck": ["꼭 확인해 주세요", "Please check"],
   # Address (p09)
@@ -64,7 +64,7 @@ ROWS = {
   "dfChange": ["변경", "Change"],
   "dfVisitDay": ["방문 일", "Visit date"],
   "dfVisitTime": ["방문 시간", "Visit time"],
-  "dfConsultNote": ["상담으로 안내해 드릴게요.", "We'll help you with this in chat."],
+  "dfConsultNote": ["문의해 주시면 맞는 서비스를 안내해 드려요.", "Ask us and we'll point you to the right service."],
   "dfSelect": ["선택", "Choose"],
   "dfSlotClosed": ["마감", "Full"],
   "dfSelectDone": ["선택 완료", "Done"],
@@ -76,7 +76,7 @@ ROWS = {
   "dfPrepHeader": ["{name}님\n서비스 전 꼭 준비해 주세요!", "{name},\nplease have these ready!"],
   "dfPrepTools": ["준비할 청소도구", "Cleaning tools to prepare"],
   "dfNoTools": ["도구가 없으신가요?", "Missing some tools?"],
-  "dfNoToolsBody": ["상담팀에 준비물을 물어보세요", "Ask our team what to prepare"],
+  "dfNoToolsBody": ["준비물이 궁금하면 문의하기로 물어보세요", "Questions about what to prepare? Ask us"],
   # Checkout (p12)
   "dfPayTitle": ["할인 및 결제 수단을 선택해 주세요.", "Choose discounts and payment."],
   "dfPoints": ["포인트", "Points"],

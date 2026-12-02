@@ -108,7 +108,10 @@ public class Consult {
     public UUID createCore(UUID user, BookingBody body, UUID paymentMethodId, Long expectedTotal) {
         Prepared prep = BookingCore.prepare(db, user, body);
         boolean consultFirst = enabled();
-        if (consultFirst || prep.service().isQuote()) return create(user, body, prep, consultFirst);
+        // An app built for consult-first (store builds before pay-now) books with no payment method: it stays a
+        // consultation instead of failing. The web pays through /v1/checkouts and never reaches this branch.
+        boolean legacyApp = !consultFirst && paymentMethodId == null && !prep.service().isQuote();
+        if (consultFirst || legacyApp || prep.service().isQuote()) return create(user, body, prep, consultFirst || legacyApp);
         return createPaid(user, body, paymentMethodId, expectedTotal, prep);
     }
 

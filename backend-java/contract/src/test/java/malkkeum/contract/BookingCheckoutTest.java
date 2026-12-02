@@ -297,6 +297,33 @@ class BookingCheckoutTest {
     }
 
     @Test
+    void aNewInstallPaysAFixedServiceInFullAtBookingWithNoConsultation() {
+        // No stored switch: the default (consult_first off) holds, as on a fresh install or after migration 9500.
+        Common.exec("DELETE FROM settings WHERE key = 'reg.consult_first'");
+        Bk.Customer c = Bk.customer(app, "010-7190-0001");
+        Common.Res intent = call(app, "POST", "/v1/checkouts", c.token(), Map.of("kind", "booking", "method", "card", "booking", studio(c, 11)));
+        assertEquals(200, intent.status(), "payable at booking: " + intent);
+        long total = intent.body().get("total").asLong();
+        assertTrue(total > 0, "the final price is set by the server: " + intent);
+        assertEquals(total, intent.body().get("amount").asLong(), "the card pays the whole price, nothing later");
+        Common.Res done = confirm(c, intent.str("id"), "dev:paid");
+        assertEquals(List.of(200, "paid"), List.of(done.status(), String.valueOf(done.str("status"))), done.toString());
+        List<Object> row = Common.rows("SELECT status, paid_amount FROM bookings WHERE id = $1", UUID.fromString(done.str("booking_id"))).get(0);
+        assertEquals(List.of(1L, total), row.stream().map(v -> ((Number) v).longValue()).toList(), "confirmed and paid, not a consultation");
+    }
+
+    @Test
+    void aStoreAppBuiltForConsultFirstStillBooksAConsultationWithPayNowOn() {
+        // Store builds before pay-now send POST /v1/bookings with no payment method; they must not start failing.
+        Common.exec("DELETE FROM settings WHERE key = 'reg.consult_first'");
+        Bk.Customer c = Bk.customer(app, "010-7190-0002");
+        Common.Res b = call(app, "POST", "/v1/bookings", c.token(), studio(c, 13));
+        assertEquals(200, b.status(), "an old app keeps working: " + b);
+        List<Object> row = Common.rows("SELECT status FROM bookings WHERE id = $1", UUID.fromString(b.str("id"))).get(0);
+        assertEquals(0L, ((Number) row.get(0)).longValue(), "a consultation request, nothing charged");
+    }
+
+    @Test
     void aBookingCheckoutIsClosedWhileConsultFirstIsOn() {
         Bk.setting("consult_first", "true");
         Bk.Customer c = Bk.customer(app, "010-7100-0008");

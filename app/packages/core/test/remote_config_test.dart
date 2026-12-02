@@ -76,9 +76,9 @@ void main() {
   });
 
   test(
-    'booking rules: consult-first on unless the server says off, sane visit hours',
+    'booking rules: pay at booking unless the server turns consult-first on, sane visit hours',
     () {
-      expect(RemoteConfig.fromJson(const {}).consultFirst, isTrue);
+      expect(RemoteConfig.fromJson(const {}).consultFirst, isFalse);
       final on = RemoteConfig.fromJson(const {
         'booking': {
           'consult_first': true,
