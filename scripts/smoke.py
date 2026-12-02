@@ -217,16 +217,15 @@ def consult_flow(staff, cust, big, card, bad_card, pros, visit):
     assert [m["kind"] for m in msgs] == ["system", "card"], msgs
     step("move-in request: status 0, estimate 580,800, thread with system line + card")
 
-    call("POST", f"/v1/partner/jobs/{q['id']}/quote", {"amount": 560000, "note": "분진 많음"}, pros[1])
-    quotes = call("GET", f"/v1/admin/bookings/{q['id']}/quotes", token=staff)
+    # Consult-first: the office sets the price; partners do not bid on the request.
+    closed = call("POST", f"/v1/partner/jobs/{q['id']}/quote", {"amount": 560000, "note": "분진 많음"}, pros[1], expect=409)
+    assert closed["error"]["code"] == "request_closed", closed
     call("POST", f"/v1/chat/threads/{q['thread_id']}/messages", {"kind": "text", "text": "사진 보내드릴게요"}, cust)
     call("POST", f"/v1/admin/threads/{q['thread_id']}/messages", {"kind": "text", "text": "네, 확인할게요"}, staff)
-    call("POST", f"/v1/admin/bookings/{q['id']}/send-quote", {"final_price": 560000, "quote_id": quotes[0]["id"]}, staff)
+    call("POST", f"/v1/admin/bookings/{q['id']}/send-quote", {"final_price": 560000}, staff)
     paid = call("POST", f"/v1/bookings/{q['id']}/deposit", {"payment_method_id": card["id"]}, cust)
-    assert (paid["status"], paid["deposit"], paid["paid_amount"]) == (2, 560000, 560000), paid  # consult-first: whole price at once
-    my_q = call("GET", "/v1/partner/quotes", token=pros[1])
-    assert my_q[0]["state"] == "selected", my_q
-    step("pro quote -> staff quote 560,000 -> paid in full -> pro attached, quote selected")
+    assert (paid["status"], paid["deposit"], paid["paid_amount"]) == (1, 560000, 560000), paid  # whole price at once, no pro yet
+    step("partner quote -> 409 request_closed; staff quote 560,000 -> paid in full, waiting for a pro")
 
     threads = call("GET", "/v1/chat/threads", token=cust)
     assert threads[0]["unread_member"] >= 1
