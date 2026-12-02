@@ -8,6 +8,17 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.6.0] - Unreleased
+
+### Changed
+- 클린어스 이관 준비: 예약을 옮길 때 추가금, 시간대(오전·오후·사이·무관), 진행 단계, 입금자명, 평수, 법정동 코드, 기재사항 제출 시각, 계약서 동의, 잔금 요청 시각과 잔금 받은 쪽(팀장·사무실)까지 함께 옮겨요. "사이" 시간대 주문도 이제 점검에서 막히지 않아요. The CLEANUS import now carries every booking detail Uzipsa already has a place for, and orders booked for the "between" slot no longer stop the check.
+- 클린어스의 두 단계 태그(예: 브랜드 › 지판단)를 태그 묶음과 순서를 지닌 채로 옮기고, 예약에 붙은 태그도 함께 붙여요. 같은 이름의 값은 묶음이 다르면 따로 둘 수 있어요. CLEANUS two-level tags arrive with their group, colour, order and who may see them, and stay on their bookings.
+- 방문 안내·계좌 안내 문자도 보관함으로 옮겨요. 검수 사인은 검수 사인 자리로 옮길 준비를 했고, 고지 문구 없이 받은 옛 사인에는 "(CLEANUS 기록: 고지 문구 없이 받은 사인)"을 붙여요. Visit-guide and bank texts are archived too; old inspection signs taken without a notice get a fixed note.
+- 이관 점검 보고서에 사장님이 정할 항목(지운 주문, 계좌, 문자 속 계좌 번호, 정산, 문자 문구, 지역 목록)의 현재 선택을 함께 보여 줘요. The import report lists the owner's open choices with the default each one uses.
+
+### Security
+- 계좌번호는 이관할 때 통째로 옮기지 않아요. 은행, 예금주, 끝 4자리만 남기고, 보관하는 문자와 메모 속 계좌번호처럼 보이는 숫자도 끝 4자리 말고는 가려요. Bank account numbers are never copied whole: only the bank, the holder and the last 4 digits are kept, and account-like numbers inside archived texts and notes are masked.
+
 ## [3.5.2] - 2026-12-02
 
 ### Fixed
