@@ -1155,7 +1155,7 @@
   "accChangeAgain": "Sign in again with the temporary password.",
   "err_temp_password_expired": "The temporary password has expired. Ask your admin for a new one.",
   "err_password_reused": "Choose a password different from the temporary one and your recent ones.",
-  "err_self_service": "Change your own account under Settings > Security.",
+  "err_self_service": "This is not for your own account. Your own phones are under My account > Sign-in; for a new password, ask for a password reset code.",
   "err_selftest_required": "First, from the developer account, issue a temporary password to a test account, sign in with it and set its new password.",
   "err_staff_inactive": "This account is switched off. Switch it on first.",
   "err_invalid_role": "Pick the role again.",

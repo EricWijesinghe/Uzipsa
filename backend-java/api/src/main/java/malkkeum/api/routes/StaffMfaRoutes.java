@@ -12,6 +12,7 @@ import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
+import malkkeum.api.integrations.Sms;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
@@ -46,10 +47,12 @@ public class StaffMfaRoutes {
     private final Guard guard;
     private final Lockout lockout;
     private final PasswordHygiene hygiene;
+    private final Sms sms;
 
-    public StaffMfaRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout, PasswordHygiene hygiene) {
+    public StaffMfaRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout, PasswordHygiene hygiene, Sms sms) {
         this.db = db;
         this.hygiene = hygiene;
+        this.sms = sms;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -295,17 +298,21 @@ public class StaffMfaRoutes {
         Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         boolean consultant = Rank.ofStaff(db, id).equals(Optional.of(Rank.STAFF));
-        if (consultant && !a.id().equals(id) && Features.on(db, Features.ACCOUNT_CONTROL)) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        boolean byAdmin = consultant && !a.id().equals(id) && Features.on(db, Features.ACCOUNT_CONTROL);
+        if (byAdmin) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         else guard.developer(req, a);
         guard.outranksStaff(a, id);
-        boolean found = Boolean.TRUE.equals(tx.execute(s -> {
-            if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", id).query(Integer.class).optional().isEmpty()) return false;
+        String[] phone = tx.execute(s -> {
+            List<String[]> row = Sql.on(db, "SELECT phone FROM staff WHERE id = $1 FOR UPDATE", id).query((rs, n) -> new String[] {rs.getString(1)}).list();
+            if (row.isEmpty()) return null;
             StaffMfa.clearTx(db, id);
             Owner.endSessionsTx(db, id);
-            return true;
-        }));
-        if (!found) throw ApiError.notFound();
-        Ops.audit(db, "staff", a.id(), "staff.mfa_reset", id.toString(), Map.of());
+            Ops.audit(db, "staff", a.id(), "staff.mfa_reset", id.toString(), Map.of());
+            return row.get(0);
+        });
+        if (phone == null) throw ApiError.notFound();
+        // An admin's reset is new power over a consultant: the holder is told, as with a temporary password.
+        if (byAdmin) StaffAccessRoutes.notice(db, sms, id, phone[0], "staff.mfa_reset_notice", "관리자가 2단계 인증을 초기화했어요");
         return Http.json(200, Json.obj("ok", true));
     }
 }

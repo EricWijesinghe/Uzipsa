@@ -256,6 +256,45 @@ class StaffAccessAppTest {
         assertEquals(401, post(path, consultant.token(), null).status(), "the reset ended every session of the account");
     }
 
+    private static long skipped(String kind, UUID target, String reason) {
+        return app.count("SELECT count(*) FROM audit_log WHERE action = $1 AND target = $2 AND data->>'reason' = $3", kind + "_skipped", target.toString(), reason);
+    }
+
+    @Test
+    void aNoticeThatCannotGoOutIsAudited() throws Exception {
+        Features.set(app.db, Features.ACCOUNT_CONTROL, true);
+        Account admin = account("admin");
+        Account consultant = account("consultant");
+        assertEquals(200, issue(admin, consultant).status());
+        assertEquals(1, skipped("staff.temp_password_notice", consultant.id(), "no_phone"));
+        Sql.on(app.db, "UPDATE staff SET phone = '01055550000' WHERE id = $1", consultant.id()).update();
+        assertEquals(200, issue(admin, consultant).status());
+        assertEquals(1, skipped("staff.temp_password_notice", consultant.id(), "not_queued"), "no text provider outside dev mode");
+        assertEquals(200, post(at(consultant.id(), "mfa/reset"), admin.token(), null, STEP, admin.staff().stepup()).status());
+        assertEquals(1, skipped("staff.mfa_reset_notice", consultant.id(), "not_queued"), "an admin's factor reset tells the holder too");
+    }
+
+    @Test
+    void aFailedAuditKeepsTheOldPassword() throws Exception {
+        Features.set(app.db, Features.ACCOUNT_CONTROL, true);
+        Account admin = account("admin");
+        Account consultant = account("consultant");
+        // Refuse only this account's issue row, so other classes sharing the database are untouched.
+        app.db.sql("CREATE FUNCTION j7a_refuse_audit() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN"
+                + " IF NEW.action = 'staff.temp_password_issued' AND NEW.target = '" + consultant.id() + "' THEN RAISE EXCEPTION 'refused'; END IF;"
+                + " RETURN NEW; END $f$").update();
+        app.db.sql("CREATE TRIGGER j7a_refuse_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION j7a_refuse_audit()").update();
+        int before = epoch(consultant.id());
+        try {
+            assertEquals(500, issue(admin, consultant).status());
+        } finally {
+            app.db.sql("DROP TRIGGER j7a_refuse_audit ON audit_log").update();
+            app.db.sql("DROP FUNCTION j7a_refuse_audit()").update();
+        }
+        assertEquals(before, epoch(consultant.id()), "sessions kept");
+        assertEquals(200, login(consultant.email(), PASSWORD).status(), "the password was not replaced without its record");
+    }
+
     @Test
     void theSwitchWaitsForTheDevelopersOwnCycle() throws Exception {
         Account dev = developer();

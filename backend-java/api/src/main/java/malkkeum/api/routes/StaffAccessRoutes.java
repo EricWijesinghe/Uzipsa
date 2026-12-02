@@ -83,7 +83,7 @@ public class StaffAccessRoutes {
         return a;
     }
 
-    /** The target of an admin action: not the caller (own account: 설정 > 보안), strictly below the caller, existing. */
+    /** The target of an admin action: not the caller (no self-service here; own password by reset code), strictly below the caller, existing. */
     private Rank target(Auth.Caller a, UUID id) {
         if (a.id().equals(id)) throw ApiError.badRequest("self_service");
         guard.outranksStaff(a, id);
@@ -156,23 +156,33 @@ public class StaffAccessRoutes {
                      WHERE id = $1 RETURNING temp_password_expires_at""", id, hash, TEMP_PASSWORD_HOURS, a.id()).query(OffsetDateTime.class).single();
             clearLockoutsTx(db, id, (String) row[0]);
             Owner.endSessionsTx(db, id);
+            Ops.audit(db, "staff", a.id(), "staff.temp_password_issued", id.toString(), Json.obj("target_rank", adminTarget ? "admin" : "staff"));
             return new Object[] {row[1], expires};
         });
-        Ops.audit(db, "staff", a.id(), "staff.temp_password_issued", id.toString(), Json.obj("target_rank", adminTarget ? "admin" : "staff"));
         if (adminTarget) owner.notify(a.id(), "owner.notice", "관리자 계정에 임시 비밀번호를 발급했어요");
-        notice((String) done[0]);
+        notice(db, sms, id, (String) done[0], "staff.temp_password_notice", "관리자가 임시 비밀번호를 발급했어요");
         return ResponseEntity.status(200).header("cache-control", "no-store").contentType(MediaType.APPLICATION_JSON)
                 .body(SerdeJson.bytes(Json.obj("password", password, "expires_at", iso((OffsetDateTime) done[1]))));
     }
 
-    /** The account holder learns of it (never the password). Best effort: the password is already set. */
-    private void notice(String phone) {
-        if (phone == null || phone.isEmpty()) return;
+    /**
+     * The account holder learns of an admin's change to their sign-in (never a secret). Best effort: the change is
+     * already made. No phone or no text queued leaves audit {@code <kind>_skipped}, so the owner sees the holder was not told.
+     */
+    static void notice(JdbcClient db, Sms sms, UUID id, String phone, String kind, String what) {
+        boolean noPhone = phone == null || phone.isBlank();
         try {
-            sms.enqueue(Optional.empty(), phone, "staff.temp_password_notice",
-                    "[" + Brand.shortBrand(db) + "] 관리자가 임시 비밀번호를 발급했어요. 본인이 요청하지 않았다면 관리자에게 알려 주세요.");
+            if (!noPhone) {
+                sms.enqueue(Optional.empty(), phone, kind, "[" + Brand.shortBrand(db) + "] " + what + ". 본인이 요청하지 않았다면 관리자에게 알려 주세요.");
+                return;
+            }
         } catch (RuntimeException e) {
-            LOG.warn("temporary password notice not queued: {}", e.toString());
+            LOG.warn("{} not queued: {}", kind, e.toString());
+        }
+        try {
+            Ops.audit(db, "system", null, kind + "_skipped", id.toString(), Json.obj("reason", noPhone ? "no_phone" : "not_queued"));
+        } catch (RuntimeException e) {
+            LOG.warn("{} skip not audited: {}", kind, e.toString());
         }
     }
 
@@ -181,8 +191,10 @@ public class StaffAccessRoutes {
         Auth.Caller a = admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         adminTargetGate(req, a, id);
-        tx.executeWithoutResult(s -> Owner.endSessionsTx(db, id));
-        Ops.audit(db, "staff", a.id(), "staff.sessions_revoked", id.toString(), Map.of());
+        tx.executeWithoutResult(s -> {
+            Owner.endSessionsTx(db, id);
+            Ops.audit(db, "staff", a.id(), "staff.sessions_revoked", id.toString(), Map.of());
+        });
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -195,8 +207,8 @@ public class StaffAccessRoutes {
             String email = Sql.on(db, "UPDATE staff SET failed_logins = 0, locked_until = NULL WHERE id = $1 RETURNING email", id)
                     .query(String.class).optional().orElseThrow(ApiError::notFound);
             clearLockoutsTx(db, id, email);
+            Ops.audit(db, "staff", a.id(), "staff.unlocked", id.toString(), Map.of());
         });
-        Ops.audit(db, "staff", a.id(), "staff.unlocked", id.toString(), Map.of());
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -219,8 +231,8 @@ public class StaffAccessRoutes {
         tx.executeWithoutResult(s -> {
             if (Sql.on(db, "UPDATE staff SET role = $2 WHERE id = $1 AND NOT is_owner", id, in.role()).update() == 0) throw ApiError.notFound();
             Owner.endSessionsTx(db, id);
+            Ops.audit(db, "staff", a.id(), "staff.role_changed", id.toString(), Json.obj("role", in.role()));
         });
-        Ops.audit(db, "staff", a.id(), "staff.role_changed", id.toString(), Json.obj("role", in.role()));
         if (promote) owner.notify(a.id(), "owner.notice", "직원을 관리자로 바꿨어요");
         return Http.json(200, Json.obj("ok", true, "changed", true));
     }
@@ -258,13 +270,13 @@ public class StaffAccessRoutes {
                                      temp_password_issued_by = NULL, password_changed_at = now(), failed_logins = 0, locked_until = NULL
                      WHERE id = $1""", p.id(), hash).update();
             Owner.endSessionsTx(db, p.id());
+            if (p.temporary()) {
+                Ops.audit(db, "staff", p.id(), CHANGED, p.id().toString(), Json.obj("issued_by", p.issuedBy() == null ? null : p.issuedBy().toString()));
+            } else {
+                Ops.audit(db, "staff", p.id(), "staff.breached_password_changed", p.id().toString(), Map.of());
+            }
         });
         lockout.success(keys);
-        if (p.temporary()) {
-            Ops.audit(db, "staff", p.id(), CHANGED, p.id().toString(), Json.obj("issued_by", p.issuedBy() == null ? null : p.issuedBy().toString()));
-        } else {
-            Ops.audit(db, "staff", p.id(), "staff.breached_password_changed", p.id().toString(), Map.of());
-        }
         return Http.json(200, warnings.isEmpty() ? Json.obj("ok", true) : Json.obj("ok", true, "warnings", warnings));
     }
 

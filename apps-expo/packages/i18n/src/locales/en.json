@@ -1749,7 +1749,7 @@
  "err_same_leader": "Choose two different team leaders.",
  "err_schedule_overlap": "You already have a job at this time",
  "err_self_referral": "You can't use your own code",
- "err_self_service": "Change your own account under Settings > Security.",
+ "err_self_service": "This is not for your own account. Your own phones are under My account > Sign-in; for a new password, ask for a password reset code.",
  "err_selftest_required": "First, from the developer account, issue a temporary password to a test account, sign in with it and set its new password.",
  "err_seller_declined": "Toss did not approve the seller registration. Check the business details.",
  "err_settle_locked": "The office confirmed this settle, so it cannot change. Ask the office.",

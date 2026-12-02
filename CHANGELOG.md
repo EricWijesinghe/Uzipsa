@@ -30,6 +30,9 @@ from the release branches; no tags existed for them.
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
 - A password set by SMS code, owner reset or 내 계정 clears a pending temporary password. Staff sign-ins record 마지막 로그인.
+- An admin's 2단계 인증 초기화 of a consultant texts that consultant, as a temporary password does. When either text cannot go out (no phone on file, texts not set up), the audit log says so (`staff.temp_password_notice_skipped`, `staff.mfa_reset_notice_skipped`).
+- 계정 관리 actions write their audit row in the same step as the change, so a change is never kept without its record.
+- Turning on 유출된 비밀번호 확인 or 접근 점검 before its self-test now says which self-test to do, instead of the temporary-password one. Trying an admin action on your own account says where your own phones and password are handled.
 - The release checks no longer stop on the list of letters used for temporary passwords; it is a character set, not a secret.
 - 클린어스 이관 준비: 예약을 옮길 때 추가금, 시간대(오전·오후·사이·무관), 진행 단계, 입금자명, 평수, 법정동 코드, 기재사항 제출 시각, 계약서 동의, 잔금 요청 시각과 잔금 받은 쪽(팀장·사무실)까지 함께 옮겨요. "사이" 시간대 주문도 이제 점검에서 막히지 않아요. The CLEANUS import now carries every booking detail Uzipsa already has a place for, and orders booked for the "between" slot no longer stop the check.
 - 클린어스의 두 단계 태그(예: 브랜드 › 지판단)를 태그 묶음과 순서를 지닌 채로 옮기고, 예약에 붙은 태그도 함께 붙여요. 같은 이름의 값은 묶음이 다르면 따로 둘 수 있어요. CLEANUS two-level tags arrive with their group, colour, order and who may see them, and stay on their bookings.
