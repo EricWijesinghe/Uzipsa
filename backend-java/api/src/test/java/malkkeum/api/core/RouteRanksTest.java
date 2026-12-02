@@ -73,7 +73,7 @@ public class RouteRanksTest {
             "PUT /v1/admin/features/{name}", "POST /v1/admin/keys/bundle", "POST /v1/admin/keys/verify", "PUT /v1/admin/app-links",
             "DELETE /v1/admin/domains/{host}", "PUT /v1/admin/domains/checklist/{id}", "POST /v1/admin/app-updates",
             "POST /v1/admin/app-updates/{id}/publish", "POST /v1/admin/app-updates/{id}/rollback", "POST /v1/admin/demo/load",
-            "POST /v1/admin/demo/clear", "POST /v1/admin/owner/transfer", "POST /v1/admin/staff/{id}/mfa/reset",
+            "POST /v1/admin/demo/clear", "POST /v1/admin/owner/transfer", "PUT /v1/admin/staff/{id}/role",
             "PUT /v1/admin/setup/team-review", "DELETE /v1/admin/setup/team-review", "PUT /v1/admin/call-desk/phones/{id}/centrex-password",
             // The desk's update feed: what every seat PC installs (the owner's offline signature is checked on the desk too).
             "PUT /v1/admin/desk/update", "DELETE /v1/admin/desk/update");

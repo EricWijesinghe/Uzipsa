@@ -11,6 +11,7 @@ export * from './finance';
 export * from './http';
 export * from './idempotency';
 export * from './mfa';
+export * from './password';
 export * from './query';
 export * from './react';
 export * from './realtime';

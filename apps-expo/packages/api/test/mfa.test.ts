@@ -110,6 +110,14 @@ describe('staff second step', () => {
     expect(parseChallenge({ mfa_required: true, mfa_token: 'm1' })).toBeNull();
   });
 
+  it('a temporary password asks for a new one first, with no session', async () => {
+    const session = new Session(memoryKeyStore(), 'console');
+    const f = fake(() => json(200, { password_change_required: true, change_token: 'ct1' }));
+    const api = createApi({ baseUrl: BASE, session, fetch: f.fn });
+    await expect(staffLogin(api, 'a@b.kr', 'temp')).resolves.toEqual({ changeToken: 'ct1' });
+    expect(session.snapshot().signedIn).toBe(false);
+  });
+
   it('the code finishes the sign-in', async () => {
     const session = new Session(memoryKeyStore(), 'console');
     const f = fake(() => json(200, cookieTokens));
