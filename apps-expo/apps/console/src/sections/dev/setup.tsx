@@ -34,6 +34,7 @@ import { duration, transition } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Reveal, Screen, str, ToggleRow, useAdmin, useRun } from '../../kit';
 import { V1_CARDS } from '../../screens/integration-card';
+import { DevHostCard } from './devhost';
 import { DomainCard } from './domains';
 import { seoulStamp, useJob } from './server';
 
@@ -51,6 +52,7 @@ export default function SetupWizardScreen() {
             <HeartbeatCard configured={d.heartbeat_configured === true} />
             <AppLinksSection />
             <DomainCard business={(d.business ?? {}) as Json} />
+            <DevHostCard />
             <PayoutSwitchCard on={payoutOn(d.payout_toss_switch)} />
           </>
         )}

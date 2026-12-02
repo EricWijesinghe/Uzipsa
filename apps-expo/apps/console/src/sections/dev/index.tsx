@@ -39,6 +39,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['leads', 'ldDevSwitch', 'ldDevHint'],
   ['sms.worker', 'wkSmsSwitch', 'wkSmsHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
+  ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
@@ -57,7 +58,13 @@ export function DeveloperGuardSection() {
             label={t(label)}
             hint={t(hint)}
             value={f.features?.[name] === true}
-            onChange={(v) => void run(() => setFeature(api, name, v), { done: 'cSaved' })}
+            onChange={(v) =>
+              void run(() => setFeature(api, name, v), {
+                done: 'cSaved',
+                // The former console closes only through the developer host (its self-test).
+                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
+              })
+            }
           />
         ))}
       </Card>

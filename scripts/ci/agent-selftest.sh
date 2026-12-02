@@ -370,6 +370,17 @@ id=$(uuid7); t  "domain-set without a token refused"  refuse "$id" "id=$id\nkind
 id=$(uuid7); t  "domain-set to localhost refused"     refuse "$id" "id=$id\nkind=domain-set\narg=localhost\ntoken=$TOK3\n"
 id=$(uuid7); t  "domain-set with shell chars refused" refuse "$id" "id=$id\nkind=domain-set\narg=a.com;id\ntoken=$TOK3\n"
 
+# devhost-set: the developer host, run by dahae devhost (no address ranges from the console)
+id=$(uuid7); submit "$id" "id=$id
+kind=devhost-set
+arg=dev.new.co.kr
+"
+t  "devhost-set runs dahae devhost"        argv_has "devhost dev.new.co.kr YES=1"
+id=$(uuid7); t  "devhost-set with a range refused" refuse "$id" "id=$id
+kind=devhost-set
+arg=dev.new.co.kr 1.2.3.4/32
+"
+
 # workhost-set / edge-split: the work host and the host split, each run by its dahae command
 id=$(uuid7); submit "$id" "id=$id
 kind=workhost-set

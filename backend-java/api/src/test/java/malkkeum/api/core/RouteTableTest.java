@@ -41,6 +41,8 @@ class RouteTableTest {
     /** Routes of the company-merge work, which lands on the Java server only (the Rust tree is files only from here on). */
     private static final Set<String> JAVA_ONLY = Set.of(
             RustRoutes.key("GET", "/v1/admin/features"), RustRoutes.key("PUT", "/v1/admin/features/{name}"),
+            // M5.3 Caddy asks before it serves a file of the former console (feature.legacy_admin_off)
+            RustRoutes.key("GET", "/internal/legacy-admin"),
             RustRoutes.key("GET", "/v1/admin/refund-requests"), RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/approve"),
             RustRoutes.key("POST", "/v1/admin/refund-requests/{id}/reject"),
             RustRoutes.key("GET", "/v1/team/jobs"), RustRoutes.key("GET", "/v1/team/jobs/{id}"), RustRoutes.key("GET", "/v1/team/jobs/{id}/entry-code"),

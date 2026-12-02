@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# The developer console export (build:console:dev).
+dist-dev/
 .expo/
 coverage/
 expo-env.d.ts
