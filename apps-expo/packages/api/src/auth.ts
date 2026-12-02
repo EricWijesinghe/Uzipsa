@@ -47,12 +47,25 @@ export async function verifyOtp(
   return tokens.is_new ?? false;
 }
 
+/** A temporary password signed in: the account sets its own first. Keep the token in memory only. */
+export interface PasswordChange {
+  changeToken: string;
+}
+
+const passwordChangeSchema = z.object({ password_change_required: z.literal(true), change_token: z.string().min(1) });
+
 /**
- * Staff sign-in with the password. Null when signed in; otherwise the second step the server asks for (a factor, or
- * the authenticator set-up the developer made mandatory for admins).
+ * Staff sign-in with the password. Null when signed in; otherwise the second step the server asks for (a factor, the
+ * authenticator set-up the developer made mandatory for admins, or a new password after a temporary one).
  */
-export async function staffLogin(api: Api, email: string, password: string): Promise<MfaChallenge | null> {
+export async function staffLogin(
+  api: Api,
+  email: string,
+  password: string,
+): Promise<MfaChallenge | PasswordChange | null> {
   const body = await postJson(api, '/v1/auth/staff/login', { email, password }, api.tokenHeaders());
+  const change = passwordChangeSchema.safeParse(body);
+  if (change.success) return { changeToken: change.data.change_token };
   const challenge = parseChallenge(body);
   if (challenge) return challenge;
   await api.session.save(api.parseTokens(body, 200));

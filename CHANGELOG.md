@@ -8,6 +8,20 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-02
+
+### Added
+- 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
+- 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
+- The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
+
+### Changed
+- 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
+- A password set by SMS code, owner reset or 내 계정 clears a pending temporary password. Staff sign-ins record 마지막 로그인.
+
+### Upgrade notes
+- Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
+
 ## [3.5.1] - 2026-12-02
 
 3.5.1 closes the gaps found while checking the website for the Toss Payments review: a customer always sees the final amount before paying, pays it at once, and nothing is added later.

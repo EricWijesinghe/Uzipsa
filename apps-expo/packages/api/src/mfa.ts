@@ -317,6 +317,6 @@ export async function addPasskey(api: Api, name: string): Promise<string[]> {
   return codesOf(await call(api, 'POST', '/v1/admin/me/mfa/passkeys', { body }));
 }
 
-/** Developer only: clears a staff member's factors and ends their sessions. */
+/** Developer; with account control on, also an admin for a consultant (step-up). Clears the factors and ends the sessions. */
 export const resetStaffMfa = (api: Api, staffId: string) =>
   call(api, 'POST', `/v1/admin/staff/${encodeURIComponent(staffId)}/mfa/reset`);
