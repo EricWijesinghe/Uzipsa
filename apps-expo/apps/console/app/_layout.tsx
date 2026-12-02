@@ -10,6 +10,7 @@ import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
 import { ConsoleBrand, startLang } from '../src/brand';
+import { ConsoleLockGate, createConsoleLock } from '../src/lock';
 import { installPasskeys } from '../src/passkeys';
 import { StepUpProvider } from '../src/stepup';
 
@@ -23,6 +24,7 @@ if (Platform.OS === 'web')
   );
 const api = createConsoleApi();
 const queryClient = createQueryClient();
+const lock = createConsoleLock(api);
 // Live updates: any server event refetches the admin queries (lists, details, the 상담함 badge).
 const realtime = new Realtime(api);
 bindRealtime(queryClient, realtime, 'console');
@@ -60,7 +62,9 @@ export default function RootLayout() {
           <GlassProvider>
             <ToastProvider>
               <StepUpProvider>
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+                <ConsoleLockGate lock={lock}>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+                </ConsoleLockGate>
               </StepUpProvider>
             </ToastProvider>
           </GlassProvider>

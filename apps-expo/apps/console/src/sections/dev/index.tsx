@@ -42,6 +42,9 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['call_desk', 'cdDevSwitch', 'cdDevHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
+  ['sign_in_choices', 'sicSwitch', 'sicHint'],
+  ['autofill_links', 'afSwitch', 'afHint'],
+  ['access_review', 'arSwitch', 'arSwitchHint'],
   ['breach_check', 'brSwitch', 'brHint'],
 ];
 
@@ -65,12 +68,8 @@ export function DeveloperGuardSection() {
               void run(() => setFeature(api, name, v), {
                 done: 'cSaved',
                 // The former console closes only through the developer host (its self-test).
-                failure: (e) =>
-                  isApiError(e, 'dev_host_required')
-                    ? t('legacyOffDevHost')
-                    : isApiError(e, 'selftest_required')
-                      ? t('brSelftestFirst')
-                      : null,
+                // Each self-test refusal has its own err_<code> text; null falls back to it.
+                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
               })
             }
           />

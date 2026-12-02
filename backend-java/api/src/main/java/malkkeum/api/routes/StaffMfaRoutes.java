@@ -136,7 +136,10 @@ public class StaffMfaRoutes {
         LoginVerify in = AuthRoutes.body(req, LoginVerify.class);
         Pending p = pending(in.mfaToken());
         // No factor (a set-up is due): leftover recovery codes must not stand in for one.
-        if (!StaffMfa.factors(db, p.id()).any()) throw ApiError.conflict("mfa_enrol_required");
+        StaffMfa.Factors held = StaffMfa.factors(db, req, cfg, p.id());
+        if (!held.any()) throw ApiError.conflict("mfa_enrol_required");
+        // M10.2: with a passkey minimum and a passkey on this host, the authenticator code no longer finishes a sign-in.
+        if (in.code() != null && !SignInPolicy.totpAllowed(SignInPolicy.minimum(db, p.role()), held)) throw ApiError.unauthorized("passkey_required");
         List<Lockout.Key> keys = keys(req, p.id());
         if (!StaffMfa.check(db, cfg, req, p.id(), "login", in.code(), in.recoveryCode(), in.passkey())) {
             failed(keys, p.id(), "staff.mfa_failed");

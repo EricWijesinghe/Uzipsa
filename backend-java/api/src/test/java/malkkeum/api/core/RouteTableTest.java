@@ -156,7 +156,15 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/desk/update/manifest"), RustRoutes.key("PUT", "/v1/admin/desk/update"),
             RustRoutes.key("DELETE", "/v1/admin/desk/update"),
             // M5.1 console app signing keys (native passkeys)
-            RustRoutes.key("GET", "/v1/admin/console-app-keys"), RustRoutes.key("PUT", "/v1/admin/console-app-keys"));
+            RustRoutes.key("GET", "/v1/admin/console-app-keys"), RustRoutes.key("PUT", "/v1/admin/console-app-keys"),
+            // M10.2 sign-in choices: own sign-in, the minimums, console and team phone unlocks
+            RustRoutes.key("GET", "/v1/admin/me/sign-in"), RustRoutes.key("PUT", "/v1/admin/me/sign-in"), RustRoutes.key("GET", "/v1/admin/access/policy"),
+            RustRoutes.key("POST", "/v1/staff/devices"), RustRoutes.key("DELETE", "/v1/staff/devices/{id}"),
+            RustRoutes.key("GET", "/v1/admin/staff/{id}/devices"), RustRoutes.key("POST", "/v1/admin/staff/{id}/devices/{dev}/revoke"),
+            RustRoutes.key("GET", "/v1/team/sign-in"), RustRoutes.key("PUT", "/v1/team/devices/unlock"),
+            // M10.5 access review and the stale-accounts preview
+            RustRoutes.key("GET", "/v1/admin/access/review"), RustRoutes.key("GET", "/v1/admin/access/review.csv"),
+            RustRoutes.key("GET", "/v1/admin/access/stale-preview"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

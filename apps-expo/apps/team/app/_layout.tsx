@@ -9,12 +9,14 @@ import { initI18n, pickLang } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createQueryClient, createTeamApi } from '../src/api';
+import { createTeamLock, TeamLockGate } from '../src/lock';
 import { OfflineProvider } from '../src/offline';
 import { GlassPrefProvider } from '../src/store';
 
 initI18n(pickLang(null, Intl.DateTimeFormat().resolvedOptions().locale));
 const api = createTeamApi();
 const queryClient = createQueryClient();
+const lock = createTeamLock(api);
 
 /** Restores the session, then the stack: sign-in, the tabs and job detail, over the leader's offline store. White theme only. */
 export default function RootLayout() {
@@ -42,13 +44,15 @@ export default function RootLayout() {
           <ToastProvider>
             <OfflineProvider>
               <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: light.canvas },
-                  animation: 'fade',
-                }}
-              />
+              <TeamLockGate lock={lock}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: light.canvas },
+                    animation: 'fade',
+                  }}
+                />
+              </TeamLockGate>
             </OfflineProvider>
           </ToastProvider>
         </GlassPrefProvider>

@@ -2,6 +2,7 @@ package malkkeum.api.importer;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,22 +25,53 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 final class Planner {
     static final String ORDERS = "orders";
     static final String MESSAGES = "order_message_logs";
+    static final String TAGS = "company_tag_values";
+    private static final String TAG_GROUPS = "company_tags";
+    private static final String ORDER_TAGS = "order_tag_values";
+    /** Mapped tables a company may have no rows in; missing from the dump they still block (the dump is incomplete). */
+    private static final Set<String> MAY_BE_EMPTY = Set.of("order_intakes", "balance_requests", TAG_GROUPS, TAGS, ORDER_TAGS);
 
     private Planner() {}
 
-    record BookingOp(String srcKey, String checksum, Transform.Booking b, String dstId) {}
+    /** {@code tagKeys}: the tags entity keys the booking carries. */
+    record BookingOp(String srcKey, String checksum, Transform.Booking b, List<String> tagKeys, String dstId) {}
+
+    /** {@code srcKey} is the tag's group and name, so a value deleted and made again in CLEANUS stays one tags row. */
+    record TagOp(String srcKey, String checksum, Transform.Tag t, String dstId) {}
 
     record MessageOp(String srcKey, String checksum, String orderKey, String body, LocalDateTime sentAt, Map<String, Object> account,
             String phoneMasked, String dstId) {}
 
     record Tomb(String entity, String srcKey) {}
 
-    record Plan(List<BookingOp> bookings, List<MessageOp> messages, List<Tomb> tombs, Map<String, Long> kept, Map<String, Object> report,
+    record Plan(List<TagOp> tags, List<BookingOp> bookings, List<MessageOp> messages, List<Tomb> tombs, Map<String, Long> kept, Map<String, Object> report,
             String hash) {}
 
     private record Staged(String key, Map<String, Object> data, String checksum) {}
 
     private record Cur(String dstId, String checksum, boolean tombstoned) {}
+
+    /** What an order's child rows add to its booking: fields read onto the row, tag keys, and checksum parts for the re-diff. */
+    private record Children(Map<String, Map<String, Object>> fields, Map<String, Set<String>> tags, Map<String, List<String>> sums) {
+        Children() { this(new HashMap<>(), new HashMap<>(), new HashMap<>()); }
+
+        void sum(String order, String part) { sums.computeIfAbsent(order, k -> new ArrayList<>()).add(part); }
+
+        /** Keeps the latest {@code from} of the order's rows as {@code to}. */
+        void latest(Staged s, String from, String to) {
+            String order = Transform.text(s.data().get("order_id"));
+            sum(order, s.checksum());
+            LocalDateTime v = Transform.time(s.data().get(from));
+            Map<String, Object> f = fields.computeIfAbsent(order, k -> new HashMap<>());
+            if (v != null && (f.get(to) == null || v.isAfter(Transform.time(f.get(to))))) f.put(to, s.data().get(from));
+        }
+
+        String checksum(Staged order) {
+            List<String> parts = sums.get(order.key());
+            if (parts == null) return order.checksum();
+            return Codec.sha256Hex(Codec.utf8(order.checksum() + "|" + String.join(",", parts.stream().sorted().toList())));
+        }
+    }
 
     /** Per-entity reconciliation counters. */
     private static final class Stats {
@@ -86,22 +118,31 @@ final class Planner {
             if (!t.mapped()) continue;
             Long n = tables.get(t.name());
             if (n == null) blocking.add("mapped_table_missing:" + t.name());
-            else if (n == 0) blocking.add("mapped_table_empty:" + t.name());
+            else if (n == 0 && !MAY_BE_EMPTY.contains(t.name())) blocking.add("mapped_table_empty:" + t.name());
         }
         if (tables.isEmpty()) blocking.add("dump_empty");
         Map<String, Cur> curOrders = current.getOrDefault(ORDERS, Map.of());
         Map<String, String> held = held(db, source);
+        Stats ts = new Stats();
+        List<TagOp> tagOps = new ArrayList<>();
+        Set<String> keptTags = new HashSet<>();
+        Map<String, String> tagOfValue = tags(staged, current.getOrDefault(TAGS, Map.of()), ts, tagOps, keptTags, unmapped);
+        Children children = children(staged, tagOfValue, flagged);
+        signs(staged, flagged);
         for (Staged s : staged.getOrDefault(ORDERS, List.of())) {
             os.rows++;
-            Transform.Result r = transform(source, s.data(), opt, keys, flagged);
+            Map<String, Object> row = new HashMap<>(s.data());
+            row.putAll(children.fields().getOrDefault(s.key(), Map.of()));
+            Transform.Result r = transform(source, row, opt, keys, flagged);
             if (r.unmapped() != null) unmapped.merge(r.unmapped(), 1L, (a, b) -> (Long) a + (Long) b);
             if (r.booking() == null) {
                 os.drop(r.drop() != null ? r.drop() : "unmapped");
                 continue;
             }
             Transform.Booking b = r.booking();
+            String checksum = children.checksum(s);
             Cur c = curOrders.get(s.key());
-            boolean same = c != null && !c.tombstoned() && c.checksum().equals(s.checksum());
+            boolean same = c != null && !c.tombstoned() && c.checksum().equals(checksum);
             if (!same && c != null && held.containsKey(s.key())) {
                 // The app changed the booking or erased its customer since the import: the old system does not win.
                 os.drop(held.get(s.key()));
@@ -117,16 +158,18 @@ final class Planner {
             else {
                 if (c == null) os.created++;
                 else os.changed++;
-                bookings.add(new BookingOp(s.key(), s.checksum(), b, c == null ? null : c.dstId()));
+                List<String> tagKeys = children.tags().getOrDefault(s.key(), Set.of()).stream().sorted().toList();
+                bookings.add(new BookingOp(s.key(), checksum, b, tagKeys, c == null ? null : c.dstId()));
             }
         }
         Stats ms = new Stats();
         List<MessageOp> messages = new ArrayList<>();
         Set<String> keptMessages = new HashSet<>();
-        long orphans = messages(staged, current, source, orderPhone, keptOrders, held, ms, messages, keptMessages);
+        long orphans = messages(staged, current, source, orderPhone, keptOrders, held, ms, messages, keptMessages, unmapped);
         List<Tomb> tombs = new ArrayList<>();
         long orderTombs = tombs(curOrders, keptOrders, ORDERS, tombs);
         long msgTombs = tombs(current.getOrDefault(MESSAGES, Map.of()), keptMessages, MESSAGES, tombs);
+        long tagTombs = tombs(current.getOrDefault(TAGS, Map.of()), keptTags, TAGS, tombs);
         if (!unmapped.isEmpty()) blocking.add("unmapped_values");
         // shortcut: brain status reads the main flags only until M7.4's full table; Transform.VERSION re-maps every row then.
         if (source == Source.BRAIN && !keptOrders.isEmpty()) flagged.put("brain_status_provisional", (long) keptOrders.size());
@@ -134,6 +177,7 @@ final class Planner {
         Map<String, Object> entities = new TreeMap<>();
         if (source.table(ORDERS).filter(Source.Table::mapped).isPresent()) entities.put(ORDERS, os.json(orderTombs, tables.getOrDefault(ORDERS, 0L)));
         if (source.table(MESSAGES).filter(Source.Table::mapped).isPresent()) entities.put(MESSAGES, ms.json(msgTombs, tables.getOrDefault(MESSAGES, 0L)));
+        if (source.table(TAGS).filter(Source.Table::mapped).isPresent()) entities.put(TAGS, ts.json(tagTombs, tables.getOrDefault(TAGS, 0L)));
         entities.forEach((name, e) -> {
             if (!Boolean.TRUE.equals(((Map<?, ?>) e).get("balanced"))) blocking.add("unbalanced:" + name);
         });
@@ -141,6 +185,7 @@ final class Planner {
         report.put("source", source.wire());
         report.put("dump_sha256", dumpSha);
         report.put("options", opt.json());
+        if (source == Source.CLEANUS) report.put("decisions", Decisions.json());
         report.put("tables", tableList(source, tables, staged));
         report.put("entities", entities);
         report.put("users", users(db, bookings));
@@ -151,8 +196,8 @@ final class Planner {
         report.put("unmapped", unmapped);
         report.put("flagged", flagged);
         report.put("blocking", blocking);
-        Map<String, Long> kept = Map.of(ORDERS, (long) keptOrders.size(), MESSAGES, (long) keptMessages.size());
-        return new Plan(bookings, messages, tombs, kept, report, Codec.sha256Hex(Codec.utf8(SerdeJson.write(report))));
+        Map<String, Long> kept = Map.of(ORDERS, (long) keptOrders.size(), MESSAGES, (long) keptMessages.size(), TAGS, (long) keptTags.size());
+        return new Plan(tagOps, bookings, messages, tombs, kept, report, Codec.sha256Hex(Codec.utf8(SerdeJson.write(report))));
     }
 
     private static Transform.Result transform(Source source, Map<String, Object> d, Options opt, Map<Integer, byte[]> keys, Map<String, Object> flagged) {
@@ -162,7 +207,7 @@ final class Planner {
         long executor = Transform.num(d.get("executor_company_id"));
         if (doda == null || (owner != doda && executor != doda)) return Transform.Result.dropped("other_company");
         if (owner != executor) return Transform.Result.dropped("subcontract_q3");
-        if (d.get("deleted_at") != null) return Transform.Result.dropped("deleted_in_source");
+        if (d.get("deleted_at") != null && !Decisions.IMPORT_SOFT_DELETED_ORDERS) return Transform.Result.dropped("deleted_in_source");
         if (keys.isEmpty()) {
             flagged.merge("phone_needs_key", 1L, (a, b) -> (Long) a + (Long) b);
             return Transform.Result.dropped("phone_needs_key");
@@ -176,7 +221,7 @@ final class Planner {
     }
 
     private static long messages(Map<String, List<Staged>> staged, Map<String, Map<String, Cur>> current, Source source, Map<String, String> orderPhone,
-            Set<String> keptOrders, Map<String, String> held, Stats ms, List<MessageOp> out, Set<String> kept) {
+            Set<String> keptOrders, Map<String, String> held, Stats ms, List<MessageOp> out, Set<String> kept, Map<String, Object> unmapped) {
         if (source != Source.CLEANUS) return 0;
         Set<String> stagedOrders = new HashSet<>();
         for (Staged o : staged.getOrDefault(ORDERS, List.of())) stagedOrders.add(o.key());
@@ -194,6 +239,12 @@ final class Planner {
                 ms.drop("order_not_imported");
                 continue;
             }
+            String kind = Transform.messageKind(s.data().get("kind")).orElse(null);
+            if (kind == null) {
+                unmapped.merge("message_kind:" + Transform.text(s.data().get("kind")), 1L, (a, b) -> (Long) a + (Long) b);
+                ms.drop("unmapped");
+                continue;
+            }
             Cur c = cur.get(s.key());
             boolean same = c != null && !c.tombstoned() && c.checksum().equals(s.checksum());
             if (!same && held.containsKey(order)) {
@@ -208,12 +259,78 @@ final class Planner {
             }
             if (c == null) ms.created++;
             else ms.changed++;
-            Map<String, Object> account = new TreeMap<>();
-            for (String k : List.of("kind", "bank_code", "account_number", "holder_name")) account.put(k, s.data().get(k));
-            out.add(new MessageOp(s.key(), s.checksum(), order, Transform.text(s.data().get("rendered_body")), Transform.time(s.data().get("created_at")),
-                    account, Transform.maskPhone(orderPhone.get(order)), c == null ? null : c.dstId()));
+            Map<String, Object> account = Transform.accountSnapshot(kind, s.data().get("bank_code"), s.data().get("account_number"), s.data().get("holder_name"));
+            String body = Transform.text(s.data().get("rendered_body"));
+            out.add(new MessageOp(s.key(), s.checksum(), order, Decisions.REDACT_ACCOUNT_DIGITS_IN_SMS ? Transform.maskAccounts(body) : body,
+                    Transform.time(s.data().get("created_at")), account, Transform.maskPhone(orderPhone.get(order)), c == null ? null : c.dstId()));
         }
         return orphans;
+    }
+
+    /**
+     * CLEANUS tag values as tags rows, one per group and name: a live value wins over a deleted one of the same name,
+     * then the oldest. Returns each staged value's tags key, for the orders' tags.
+     */
+    private static Map<String, String> tags(Map<String, List<Staged>> staged, Map<String, Cur> cur, Stats ts, List<TagOp> out, Set<String> kept,
+            Map<String, Object> unmapped) {
+        Map<String, Staged> groups = new HashMap<>();
+        for (Staged g : staged.getOrDefault(TAG_GROUPS, List.of())) groups.put(g.key(), g);
+        List<Staged> values = new ArrayList<>(staged.getOrDefault(TAGS, List.of()));
+        values.sort(Comparator.comparing((Staged v) -> v.data().get("deleted_at") != null).thenComparingLong(v -> Transform.num(v.data().get("id"))));
+        Map<String, String> keyOf = new HashMap<>();
+        for (Staged v : values) {
+            ts.rows++;
+            Staged g = groups.get(Transform.text(v.data().get("tag_id")));
+            if (g == null) {
+                ts.drop("tag_group_missing");
+                continue;
+            }
+            Transform.Tag t = Transform.cleanusTag(g.data(), v.data()).orElse(null);
+            if (t == null) {
+                unmapped.merge("tag_color:" + Transform.text(g.data().get("color")), 1L, (a, b) -> (Long) a + (Long) b);
+                ts.drop("unmapped");
+                continue;
+            }
+            String key = SerdeJson.write(List.of(t.group(), t.name()));
+            keyOf.put(v.key(), key);
+            if (!kept.add(key)) {
+                ts.drop("same_name_in_group");
+                continue;
+            }
+            String checksum = Codec.sha256Hex(Codec.utf8(v.checksum() + "|" + g.checksum()));
+            Cur c = cur.get(key);
+            if (c != null && !c.tombstoned() && c.checksum().equals(checksum)) ts.unchanged++;
+            else {
+                if (c == null) ts.created++;
+                else ts.changed++;
+                out.add(new TagOp(key, checksum, t, c == null ? null : c.dstId()));
+            }
+        }
+        return keyOf;
+    }
+
+    /** The order_intakes, balance_requests and order_tag_values rows of each order. */
+    private static Children children(Map<String, List<Staged>> staged, Map<String, String> tagOfValue, Map<String, Object> flagged) {
+        Children ch = new Children();
+        for (Staged s : staged.getOrDefault("order_intakes", List.of())) ch.latest(s, "submitted_at", "intake_submitted_at");
+        for (Staged s : staged.getOrDefault("balance_requests", List.of())) ch.latest(s, "requested_at", "balance_requested_at");
+        for (Staged s : staged.getOrDefault(ORDER_TAGS, List.of())) {
+            String order = Transform.text(s.data().get("order_id"));
+            String tag = tagOfValue.get(Transform.text(s.data().get("tag_value_id")));
+            if (tag == null) {
+                flagged.merge("order_tag_value_not_imported", 1L, (a, b) -> (Long) a + (Long) b);
+                continue;
+            }
+            if (ch.tags().computeIfAbsent(order, k -> new HashSet<>()).add(tag)) ch.sum(order, tag);
+        }
+        return ch;
+    }
+
+    /** Signs wait for their images and leaders (pending); the report counts those that will get the fixed notice. */
+    private static void signs(Map<String, List<Staged>> staged, Map<String, Object> flagged) {
+        long missing = staged.getOrDefault("order_inspection_signs", List.of()).stream()
+                .filter(s -> Transform.SIGN_NOTICE_MISSING.equals(Transform.signNotice(s.data().get("notice")))).count();
+        if (missing > 0) flagged.put("inspection_sign_notice_missing", missing);
     }
 
     private static long tombs(Map<String, Cur> cur, Set<String> kept, String entity, List<Tomb> out) {

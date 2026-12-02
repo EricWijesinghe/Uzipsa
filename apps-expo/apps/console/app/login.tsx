@@ -142,7 +142,8 @@ export default function Login() {
           onChangeText={setEmail}
           placeholder={t('cEmail')}
           accessibilityLabel={t('cEmail')}
-          autoComplete="email"
+          autoComplete="username"
+          textContentType="username"
           keyboardType="email-address"
           autoCapitalize="none"
         />
@@ -152,6 +153,7 @@ export default function Login() {
           placeholder={t('cPassword')}
           accessibilityLabel={t('cPassword')}
           autoComplete="current-password"
+          textContentType="password"
           secureTextEntry
           onSubmitEditing={() => (ready ? void submit() : undefined)}
         />

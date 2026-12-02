@@ -10,6 +10,8 @@
 #                            web.Dockerfile build once the Expo console covers everything
 #   https://DOMAIN/v1, /health   API (uploads: /v1/files, signed URLs only)
 #   https://DOMAIN/.well-known/assetlinks.json, apple-app-site-association   App Links, served by the API from env
+#                            on every site (work host too): passkeys (feature.native_passkeys) and password autofill
+#                            (feature.autofill_links) of the console and team apps, webcredentials / get_login_creds
 #   https://www.DOMAIN/*     permanent redirect to https://DOMAIN/* (needs a www DNS record; harmless without one)
 #   https://DOMAIN/auth/naver/callback   Naver login: the app takes this URL (App Link); the page is only the browser fallback
 #   https://OLD/*            a former domain after a console domain change: everything is served as on DOMAIN (installed
