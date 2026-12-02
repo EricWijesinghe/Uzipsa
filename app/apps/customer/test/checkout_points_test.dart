@@ -34,7 +34,7 @@ Future<FakeApi> _openCheckout(
   routes?.call(fake);
   fake
     ..reply('GET', '/me/points', wallet)
-    // Two channels: none is picked for the customer, so the pay button opens the method sheet.
+    // Two channels, card second: with no saved card the card window is picked for the customer.
     ..reply('GET', '/payments/methods', [
       {'code': 'transfer', 'flow': 'checkout'},
       {'code': 'card', 'flow': 'checkout'},
@@ -85,12 +85,11 @@ void main() {
     (tester) async {
       final fake = await _openCheckout(tester, wallet: _wallet());
 
-      // No method yet: "포인트 우선 사용" is offered but cannot be switched on.
-      expect(find.text(koT.checkoutPointsNeedsWindow), findsOneWidget);
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
-
-      // The pay button opens the method sheet while no method is chosen.
-      await tester.tap(find.text(koT.needMethod).last);
+      // No saved card: the card window is already picked, so "포인트 우선 사용" can be switched on.
+      expect(find.text(koT.checkoutPointsNeedsWindow), findsNothing);
+      expect(find.text(koT.payMethod('card')), findsOneWidget);
+      // The method row still changes it.
+      await tester.tap(find.text(koT.dfChange).last);
       await settle(tester);
       await tester.tap(find.text(koT.payMethod('transfer')).last);
       await settle(tester);

@@ -260,6 +260,7 @@ async fn estimate_prices_ac_addons_from_the_catalog_with_the_formula_discount(po
 #[sqlx::test(migrations = "../../migrations")]
 async fn quote_booking_stores_the_addon_estimate_and_rejects_hourly_slots(pool: PgPool) {
     seed_catalog(&pool).await;
+    common::consult_first(&pool, true).await; // a quote service is booked only with consult-first on
     let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5000-0401").await;
     let visit = api::util::today_kst() + Duration::days(10);

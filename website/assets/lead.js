@@ -15,7 +15,7 @@ const ERRORS = {
   address_too_long: '주소는 200자까지 쓸 수 있어요.',
   message_too_long: '요청 사항은 1000자까지 쓸 수 있어요.',
   rate_limited: '신청이 많아요. 잠시 뒤 다시 시도해 주세요.',
-  not_found: '지금은 온라인 상담 신청을 받지 않아요. 고객센터로 연락해 주세요.',
+  not_found: '지금은 온라인 문의를 받지 않아요. 고객센터로 연락해 주세요.',
 };
 const GENERIC = '신청을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 const KINDS = ['callback', 'blind', 'internet'];

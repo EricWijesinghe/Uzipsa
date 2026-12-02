@@ -11,14 +11,21 @@ import 'service.dart';
 
 /// Where a home group tile leads: `move` asks its questions, `direct` opens its one service,
 /// `list` shows the member picker. A direct group with no member in the catalogue shows the picker.
+/// Pay-now (consult-first off): quote services cannot be booked, so a `move` group opens its one fixed-price
+/// member directly, or the picker (which lists only fixed-price members) when it has several.
 void openServiceGroup(
   BuildContext context,
   ServiceGroup group,
   List<Service> services,
 ) {
   final members = groupMembers(group, services);
+  final payNow = !RemoteConfigScope.of(context).consultFirst;
+  final fixed = members.where((s) => !s.isQuote).toList();
   final Widget page = switch (group.chooser) {
-    'move' => MoveChooserScreen(group: group),
+    'move' when payNow && fixed.length == 1 => ServiceScreen(
+      service: fixed.single,
+    ),
+    'move' when !payNow => MoveChooserScreen(group: group),
     'direct' when members.isNotEmpty => ServiceScreen(service: members.first),
     _ => ServiceGroupScreen(group: group),
   };

@@ -365,7 +365,7 @@ S = {
   "cpWhenSameDay": ["방문 당일", "On the day of the visit"],
   "cpFree": ["전액 환불", "Full refund"],
   "cpFee": ["수수료 {percent}% ({fee}), 환불 {refund}", "{percent}% fee ({fee}), refund {refund}"],
-  "cpClosed": ["앱에서 취소 불가 (상담팀 확인)", "Not cancellable in the app (team review)"],
+  "cpClosed": ["앱에서 취소 불가 (고객센터 확인)", "Not cancellable in the app (customer support review)"],
   "hhTitle": ["가구 정보", "Household"],
   "hhAddPet": ["반려동물 추가", "Add pet"],
   "hhPetCount": ["마리 수", "Count"],

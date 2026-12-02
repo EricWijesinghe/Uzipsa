@@ -156,7 +156,7 @@ public class SellerRoutes {
         StringBuilder rows = new StringBuilder();
         for (CancelPolicy.Tier t : policy.tiers()) {
             String when = t.minDays() == 0 ? "방문 당일 취소" : t.minDays() > 0 ? "방문일 " + t.minDays() + "일 전까지 취소" : "방문 후";
-            String what = t.percent() == null ? "앱에서 취소 불가, 상담팀 확인 후 처리"
+            String what = t.percent() == null ? "앱에서 취소 불가, 고객센터 확인 후 처리"
                     : t.percent() == 0 ? "전액 환불" : "결제 금액의 " + t.percent() + "% 취소 수수료 (최소 " + Seo.krw(policy.minFee()) + ")";
             rows.append("<li>").append(when).append(": ").append(what).append("</li>");
         }

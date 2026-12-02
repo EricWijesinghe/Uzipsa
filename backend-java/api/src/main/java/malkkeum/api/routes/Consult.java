@@ -84,7 +84,7 @@ public class Consult {
     /** What a request asks for, priced as an estimate only. */
     record Ask(Quote.QuoteAnswers answers, Long estimate, Integer minutes, long peak, short[] unitCounts) {}
 
-    Ask ask(BookingBody b, Prepared prep, boolean consultFirst) {
+    Ask ask(BookingBody b, Prepared prep) {
         var service = prep.service();
         if (!service.isQuote()) {
             long peak = BookingCore.fixedPeakBps(db, b.visitDate(), b.startHour());
@@ -93,7 +93,7 @@ public class Consult {
             return new Ask(null, price.total().value(), (int) price.minutes(), 0, BookingCore.storedCounts(service, b));
         }
         if (b.answers() == null) {
-            if (!consultFirst || ANSWERS_REQUIRED.contains(service.code())) throw ApiError.badRequest("answers_required");
+            if (ANSWERS_REQUIRED.contains(service.code())) throw ApiError.badRequest("answers_required");
             return new Ask(null, null, null, 0, null);
         }
         Quote.QuoteAnswers answers = Quote.fixedAnswersFor(service.code(), b.answers().withHomeBuilding());
@@ -110,8 +110,10 @@ public class Consult {
         boolean consultFirst = enabled();
         // An app built for consult-first (store builds before pay-now) books with no payment method: it stays a
         // consultation instead of failing. The web pays through /v1/checkouts and never reaches this branch.
-        boolean legacyApp = !consultFirst && paymentMethodId == null && !prep.service().isQuote();
-        if (consultFirst || legacyApp || prep.service().isQuote()) return create(user, body, prep, consultFirst || legacyApp);
+        // Pay-now: a quote service would need a price set later by staff, so it is not bookable at all.
+        if (!consultFirst && prep.service().isQuote()) throw ApiError.badRequest("quote_not_bookable");
+        boolean legacyApp = !consultFirst && paymentMethodId == null;
+        if (consultFirst || legacyApp) return create(user, body, prep);
         return createPaid(user, body, paymentMethodId, expectedTotal, prep);
     }
 
@@ -145,9 +147,9 @@ public class Consult {
      * A consultation request: status 0, no price, no payment, no seat (only a full wished slot is refused). Opens the
      * customer's chat with the request card and tells staff. At most max_open_quote_requests open per customer.
      */
-    UUID create(UUID user, BookingBody b, Prepared prep, boolean consultFirst) {
+    UUID create(UUID user, BookingBody b, Prepared prep) {
         // Anything needing its own pool connection is read before the locks are taken.
-        Ask ask = ask(b, prep, consultFirst);
+        Ask ask = ask(b, prep);
         long limit = SettingsRegistry.getInt(db, cfg, "max_open_quote_requests");
         Map<String, Object> notes = new TreeMap<>(prep.notes());
         String code = Safety.takeEntry(notes);

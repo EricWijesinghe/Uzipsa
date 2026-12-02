@@ -228,7 +228,8 @@ class AdminDeskTest {
 
     /** A weekend move-out consultation; its breakdown on the desk carries the peak and totals the quoted estimate. */
     private void weekendBreakdownMatches(String phone, int ahead, boolean rate) {
-        Bk.setting("consult_first", "false");
+        // A quote service is booked only while consult-first is on.
+        Bk.setting("consult_first", "true");
         Bk.Customer c = Bk.customer(app, phone);
         Map<String, Object> body = new java.util.HashMap<>(Map.of("service_code", "move_out", "address_id", c.address().toString(),
                 "visit_date", saturdayFrom(ahead).toString(), "start_hour", 8, "visit_notes", Map.of()));

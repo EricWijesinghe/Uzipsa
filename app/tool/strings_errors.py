@@ -15,6 +15,7 @@ S = {
   "err_checkout_refund_pending": ["결제를 취소하고 환불을 진행하고 있어요. 환불이 끝나면 알려드릴게요.", "We cancelled this payment and the refund is on its way. We'll let you know once it's done."],
   "err_payment_not_for_checkout": ["이 결제는 지금 주문과 맞지 않아요. 다시 결제해 주세요.", "This payment doesn't match this order. Please pay again."],
   "err_already_paid": ["이미 결제가 끝났어요.", "This is already paid."],
+  "err_quote_not_bookable": ["이 서비스는 지금 예약할 수 없어요. 고객센터로 문의해 주세요.", "This service can't be booked right now. Please contact customer support."],
   "err_quote_not_payable": ["아직 결제할 수 없는 견적이에요. 상담팀에 확인해 주세요.", "This quote can't be paid yet. Check with our team."],
   "err_payment_method_disabled": ["지금은 이 결제수단을 쓸 수 없어요.", "This payment method isn't available right now."],
   "err_payment_methods_empty": ["결제 수단을 하나 이상 켜 주세요. 모두 끄면 고객이 결제할 수 없어요.", "Keep at least one payment method on. With none on, customers can't pay."],

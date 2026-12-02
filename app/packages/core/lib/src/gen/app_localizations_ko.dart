@@ -2455,7 +2455,7 @@ class TKo extends T {
   }
 
   @override
-  String get cpClosed => '앱에서 취소 불가 (상담팀 확인)';
+  String get cpClosed => '앱에서 취소 불가 (고객센터 확인)';
 
   @override
   String get hhTitle => '가구 정보';
@@ -3228,6 +3228,9 @@ class TKo extends T {
 
   @override
   String get err_already_paid => '이미 결제가 끝났어요.';
+
+  @override
+  String get err_quote_not_bookable => '이 서비스는 지금 예약할 수 없어요. 고객센터로 문의해 주세요.';
 
   @override
   String get err_quote_not_payable => '아직 결제할 수 없는 견적이에요. 상담팀에 확인해 주세요.';
