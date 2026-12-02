@@ -114,7 +114,18 @@ describe('staff second step', () => {
     const session = new Session(memoryKeyStore(), 'console');
     const f = fake(() => json(200, { password_change_required: true, change_token: 'ct1' }));
     const api = createApi({ baseUrl: BASE, session, fetch: f.fn });
-    await expect(staffLogin(api, 'a@b.kr', 'temp')).resolves.toEqual({ changeToken: 'ct1' });
+    await expect(staffLogin(api, 'a@b.kr', 'temp')).resolves.toEqual({ changeToken: 'ct1', breached: false });
+    expect(session.snapshot().signedIn).toBe(false);
+  });
+
+  it('a breached password asks for a new one after the factor, with no session', async () => {
+    const session = new Session(memoryKeyStore(), 'console');
+    const f = fake(() => json(200, { password_change_required: true, change_token: 'ct2', reason: 'breached' }));
+    const api = createApi({ baseUrl: BASE, session, fetch: f.fn, refreshCookie: true });
+    await expect(staffLoginVerify(api, 'm1', { code: '123456' })).resolves.toEqual({
+      changeToken: 'ct2',
+      breached: true,
+    });
     expect(session.snapshot().signedIn).toBe(false);
   });
 
@@ -122,7 +133,7 @@ describe('staff second step', () => {
     const session = new Session(memoryKeyStore(), 'console');
     const f = fake(() => json(200, cookieTokens));
     const api = createApi({ baseUrl: BASE, session, fetch: f.fn, refreshCookie: true });
-    await staffLoginVerify(api, 'm1', { code: '123456' });
+    await expect(staffLoginVerify(api, 'm1', { code: '123456' })).resolves.toBeNull();
     expect(f.calls[0]).toMatchObject({
       path: '/v1/auth/staff/login/verify',
       body: { mfa_token: 'm1', code: '123456' },

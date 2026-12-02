@@ -27,6 +27,7 @@ import malkkeum.api.security.Guard;
 import malkkeum.api.security.Ip;
 import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
 import malkkeum.api.security.RateLimit;
 import malkkeum.domain.Req;
@@ -80,9 +81,11 @@ public class AuthRoutes {
     private final Guard guard;
     private final Lockout lockout;
     private final Sms sms;
+    private final PasswordHygiene hygiene;
 
-    public AuthRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout, Sms sms) {
+    public AuthRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout, Sms sms, PasswordHygiene hygiene) {
         this.db = db;
+        this.hygiene = hygiene;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -488,15 +491,28 @@ public class AuthRoutes {
         // M10.1: a temporary password signs in to one thing only, setting the account's own (StaffAccessRoutes.change).
         if ((Boolean) row.get()[3]) {
             if ((Boolean) row.get()[4]) throw ApiError.unauthorized("temp_password_expired");
-            return Http.json(200, Json.obj("password_change_required", true, "change_token", Auth.issuePwChange(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0))));
+            return Http.json(200, changeRequired(db, cfg, id, "temporary"));
         }
+        // M10.3: a breached password is marked here; the change is asked once the sign-in is complete (after the factor).
+        boolean breached = hygiene.breachedAtSignIn(id, r.password());
         StaffMfa.Factors f = StaffMfa.factors(db, req, cfg, id);
         boolean enrol = !f.any() && StaffMfa.required(db, (String) row.get()[2]);
         if (f.any() || enrol) {
             String token = Auth.issueMfa(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0));
             return Http.json(200, Json.obj("mfa_required", true, "mfa_token", token, "methods", enrol ? List.of() : f.methods(), "enrol", enrol));
         }
+        // No factor: the password alone would open a session, so a change token gives nothing more.
+        if (breached) return Http.json(200, changeRequired(db, cfg, id, "breached"));
         return tokenResponse(req, issueTokens(id, role, false, null));
+    }
+
+    /**
+     * In place of a session: the account sets its own password first (StaffAccessRoutes.change) with this 10-minute
+     * token. {@code reason}: {@code temporary} (an admin's temporary password) or {@code breached} (M10.3).
+     */
+    static Map<String, Object> changeRequired(JdbcClient db, Config cfg, UUID id, String reason) {
+        return Json.obj("password_change_required", true, "change_token", Auth.issuePwChange(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0)),
+                "reason", reason);
     }
 
     /**

@@ -75,6 +75,8 @@ final class MoneyApp implements AutoCloseable {
         app.setDefaultProperties(Map.of("server.port", "0", "server.address", "127.0.0.1"));
         app.addInitializers(c -> c.getBeanFactory().registerSingleton("config", cfg));
         ConfigurableApplicationContext ctx = app.run();
+        // Never the real breach service from a test: a closed local port answers "unknown" at once (fail-open).
+        ctx.getBean(malkkeum.api.security.PwnedRange.class).withBase("http://127.0.0.1:9");
         MoneyApp m = new MoneyApp(ctx, t.get().db(), cfg);
         Sql.on(m.db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT (code) DO NOTHING", SERVICE).update();
         return Optional.of(m);

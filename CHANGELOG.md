@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.6.0] - Unreleased
+
+### Added
+- 유출된 비밀번호 확인 (switch `breach_check`, off until the developer turns it on): a new staff password is checked against lists of passwords leaked elsewhere and refused if it is on one. Only the first 5 characters of a scrambled form of the password leave the server; if the check service does not answer within 2 seconds, the password is let through.
+- Staff cannot reuse any of their last 5 passwords while the switch is on.
+- A sign-in with a leaked password marks the account (계정 관리 shows 유출된 비밀번호) and asks for a new password before the sign-in finishes; accounts with a second sign-in step choose it after that step.
+- The developer turns the switch on only after 유출 확인 시험 shows the check works.
+
 ## [3.5.2] - 2026-12-02
 
 ### Added

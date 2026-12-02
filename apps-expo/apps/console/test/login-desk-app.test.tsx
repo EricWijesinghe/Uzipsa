@@ -75,6 +75,29 @@ async function show(ui: ReactElement, answer: Parameters<typeof fakeApi>[0]) {
   return calls;
 }
 
+describe('a breached password (M10.3)', () => {
+  it('after the factor, sends the sign-in to 새 비밀번호 정하기 with the breach text', async () => {
+    await show(<Login />, (c) =>
+      c.path === '/v1/auth/staff/login'
+        ? { body: { mfa_required: true, mfa_token: 'm1', methods: ['totp'], enrol: false } }
+        : c.path === '/v1/auth/staff/login/verify'
+          ? { body: { password_change_required: true, change_token: 'ct9', reason: 'breached' } }
+          : undefined,
+    );
+    await fireEvent.changeText(screen.getByLabelText(t('cEmail')), 'a@b.kr');
+    await fireEvent.changeText(screen.getByLabelText(t('cPassword')), 'pw');
+    await fireEvent.press(screen.getByRole('button', { name: t('cLogin') }));
+    await fireEvent.changeText(await screen.findByLabelText(t('mfCode')), '123456');
+    await fireEvent.press(screen.getByRole('button', { name: t('mfConfirm') }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/password?mode=change&reason=breached'));
+    expect(heldChangeToken()).toBe('ct9');
+    mockParams = { mode: 'change', reason: 'breached' };
+    await show(<PasswordWithCode />, () => undefined);
+    expect(screen.getByText(t('brChangeBody'))).toBeTruthy();
+    mockParams = {};
+  });
+});
+
 describe('a temporary password', () => {
   it('sends the sign-in to 새 비밀번호 정하기 with the token in memory, not in the address', async () => {
     await show(<Login />, (c) =>
