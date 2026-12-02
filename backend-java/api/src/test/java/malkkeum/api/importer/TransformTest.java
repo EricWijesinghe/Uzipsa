@@ -221,4 +221,69 @@ class TransformTest {
         g.put("color", "MAUVE");
         assertEquals(Optional.empty(), Transform.cleanusTag(g, v), "an unknown colour key blocks instead of guessing");
     }
+    @Test
+    void counselorCallsMapWithoutGuessing() {
+        assertEquals(Optional.of("answered"), CounselorImport.callStatus("ANSWERED"));
+        assertEquals(Optional.of("missed"), CounselorImport.callStatus("MISSED"));
+        assertEquals(Optional.of("unknown"), CounselorImport.callStatus("RINGING"), "a call still ringing in a frozen dump is over");
+        assertEquals(Optional.of("unknown"), CounselorImport.callStatus("UNKNOWN"));
+        assertEquals(Optional.empty(), CounselorImport.callStatus("ON_HOLD"));
+        assertEquals(Optional.of("manual"), CounselorImport.how("MANUAL"));
+        assertEquals(Optional.of(""), CounselorImport.how(null));
+        assertEquals(Optional.empty(), CounselorImport.how("ROBOT"));
+    }
+
+    @Test
+    void counselorAdjustmentsAndRecordingNames() {
+        assertEquals(Optional.of("condition:occupied"), CounselorImport.adjustment("CONDITION", "OCCUPIED"));
+        assertEquals(Optional.of("condition:new"), CounselorImport.adjustment("CONDITION", "NEW_BUILD"));
+        assertEquals(Optional.of("housing:detached"), CounselorImport.adjustment("HOUSING_TYPE", "DETACHED_HOUSE"));
+        assertEquals(Optional.empty(), CounselorImport.adjustment("HOUSING_TYPE", "CASTLE"));
+        assertEquals(Optional.empty(), CounselorImport.adjustment("SEASON", "NEW_BUILD"));
+        assertEquals(Optional.of("20261001-0900.wav"), CounselorImport.recordingName("C:\\rec\\20261001-0900.wav"));
+        assertEquals(Optional.of("a.wav"), CounselorImport.recordingName("D:/x/a.wav"));
+        assertEquals(Optional.of("b.wav"), CounselorImport.recordingName("b.wav"));
+        assertEquals(Optional.empty(), CounselorImport.recordingName("C:/rec/"));
+        assertEquals(Optional.empty(), CounselorImport.recordingName("C:/rec/what?.wav"));
+        assertEquals(Optional.empty(), CounselorImport.recordingName("x".repeat(201)));
+    }
+
+    private static Map<String, Object> band(long id, Long max, String mult, long sort) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", id);
+        m.put("max_pyeong", max);
+        m.put("multiplier", mult);
+        m.put("sort_order", sort);
+        return m;
+    }
+
+    @Test
+    void counselorPriceBandsKeepTheirMeaning() {
+        List<Object[]> t = CounselorImport.tiers(List.of(band(2, null, "1.1", 2), band(1, 20L, "1", 1))).orElseThrow();
+        assertEquals(2, t.size());
+        assertEquals(20L, t.get(0)[0], "in the counselor's order");
+        assertNull(t.get(1)[0]);
+        assertEquals("1.1", t.get(1)[1]);
+        assertEquals(0, CounselorImport.tiers(List.of()).orElseThrow().size());
+        assertTrue(CounselorImport.tiers(List.of(band(1, 30L, "1", 1), band(2, 20L, "1.1", 2))).isEmpty(), "falling bounds would price differently");
+        assertTrue(CounselorImport.tiers(List.of(band(1, null, "1", 1), band(2, 20L, "1.1", 2))).isEmpty(), "only the last band may be open");
+        assertTrue(CounselorImport.tiers(List.of(band(1, 20L, "1", 1), band(2, 20L, "1.1", 2))).isEmpty(), "two bands, one bound");
+        assertTrue(CounselorImport.tiers(List.of(band(1, 20L, "0", 1))).isEmpty());
+    }
+
+    @Test
+    void counselorStatementsAreFixedAndNumbered() {
+        for (CounselorImport.Target t : CounselorImport.Target.values()) {
+            for (String sql : List.of(t.insertSql(), t.updateSql(), t.logBeforeSql(), t.deleteSql(), t.restoreSql(), t.heldSql())) {
+                assertFalse(sql.contains("?"), t + ": " + sql);
+                assertTrue(malkkeum.api.core.Sql.rewrite(sql).order().length > 0, t + ": " + sql);
+            }
+            long params = t.cols.stream().filter(c -> c.sql().contains("?")).count();
+            int[] order = malkkeum.api.core.Sql.rewrite(t.updateSql()).order();
+            assertEquals(params + 1, java.util.Arrays.stream(order).max().orElseThrow(), t + " update takes its values then the id");
+            assertTrue(t.restoreSql().contains(t.updated == null ? t.restoreCols() : t.updated), t.toString());
+        }
+        assertEquals(Optional.of(CounselorImport.Target.MEMOS), CounselorImport.Target.of("call_memos"));
+        assertEquals(Optional.empty(), CounselorImport.Target.of("bookings"), "booking tables keep their own undo");
+    }
 }

@@ -4,7 +4,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The owner's open choices for the CLEANUS import (schema map M7.3, "Owner decisions"), each at its documented default.
+ * The owner's open choices for the CLEANUS import (schema map M7.3, "Owner decisions") and, nested, the counselor import
+ * (M7.2), each at its documented default.
  * Only the default is built; picking the other choice means changing this value and the code that reads it. The dry-run
  * report lists them, so the owner signs off on the choices together with the counts.
  */
@@ -23,6 +24,47 @@ final class Decisions {
     static final boolean REPLACE_SEEDED_SMS_TEXTS = true;
     /** D6: the canonical region list is CLEANUS's city/county table. */
     static final String CANONICAL_REGIONS = "cleanus";
+
+    /** Counselor (M7.2, schema map counselor-schema-map.md "Decisions"), at the defaults the dry run reports. */
+    static final class Counselor {
+        /** D1: the Centrex web passwords are not imported; the admin enters each again (encrypted under our key). */
+        static final boolean IMPORT_CENTREX_PASSWORDS = false;
+        /** D2: recordings come as file names only; the audio stays on the seat PCs. */
+        static final boolean RECORDING_FILES = false;
+        /** D3: counselor accounts are not created; calls, rings, memos and phones link to the one active staff member of the same name. */
+        static final String STAFF_LINK = "same_name";
+        /** D4: raw vendor signals (call_events) are not imported: the calls hold their merged result. */
+        static final boolean IMPORT_CALL_EVENTS = false;
+        /** D5: the CLEANUS conversion tables are not imported; they are rebuilt from calls and the imported CLEANUS bookings. */
+        static final boolean IMPORT_CONVERSION = false;
+        /** D6: a counselor region joins the Uzipsa region of the same name, else it is added as counselor-<id>. */
+        static final String REGIONS = "join_by_name";
+        /** D7: a call Uzipsa already holds (same Delphicom id) keeps the Uzipsa copy. */
+        static final String CALL_IN_BOTH = "keep_uzipsa";
+        /** D8: answered-on-mobile (answered_via MOBILE) and staff mobile numbers are not kept; the report counts them. */
+        static final boolean KEEP_MOBILE_ANSWERS = false;
+        /** D9: sign-in sessions are not imported; staff sign in to Uzipsa. */
+        static final boolean IMPORT_SESSIONS = false;
+        /** D10: a memo over 2000 characters is cut on the call; its revision keeps the full text. */
+        static final int MEMO_MAX = 2000;
+
+        private Counselor() {}
+
+        static Map<String, Object> json() {
+            Map<String, Object> m = new TreeMap<>();
+            m.put("d1_import_centrex_passwords", IMPORT_CENTREX_PASSWORDS);
+            m.put("d2_recording_files", RECORDING_FILES);
+            m.put("d3_staff_link", STAFF_LINK);
+            m.put("d4_import_call_events", IMPORT_CALL_EVENTS);
+            m.put("d5_import_conversion", IMPORT_CONVERSION);
+            m.put("d6_regions", REGIONS);
+            m.put("d7_call_in_both", CALL_IN_BOTH);
+            m.put("d8_keep_mobile_answers", KEEP_MOBILE_ANSWERS);
+            m.put("d9_import_sessions", IMPORT_SESSIONS);
+            m.put("d10_memo_max", (long) MEMO_MAX);
+            return m;
+        }
+    }
 
     private Decisions() {}
 
