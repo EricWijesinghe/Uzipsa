@@ -18,6 +18,9 @@ from the release branches; no tags existed for them.
 - Every item is locked with its own key, and documents are encrypted before they are stored. Showing or copying a password asks a consultant or admin for their password again, is recorded in the audit log (never the password itself), hides again after 30 seconds and is limited to 30 per hour per person. A one-time code item shows only the current 6-digit code, never the key behind it.
 - The developer can rotate the vault keys from the vault screen; the stored content stays as it is. The switch turns on only after the developer has created a test item, shown it once and rotated the keys.
 
+### Fixed
+- Test builds: the Android test apps install their native toolkit with retries before building, so one broken download no longer fails the build, and a server image build no longer fails when its build cache cannot be saved.
+
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
 - A password set by SMS code, owner reset or 내 계정 clears a pending temporary password. Staff sign-ins record 마지막 로그인.

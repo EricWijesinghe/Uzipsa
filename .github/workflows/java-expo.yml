@@ -294,6 +294,14 @@ jobs:
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
         working-directory: apps-expo
+      # The runner image has no NDK of this version, and Gradle's own one-shot download fails the build on a broken zip.
+      - name: Install the NDK (retried)
+        working-directory: apps-expo
+        run: |
+          v=$(sed -nE 's/^ndkVersion = "([^"]+)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
+          test -n "$v"
+          for i in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
+          exit 1
       - name: CI-only Firebase placeholder (fake ids; the real file is per owner and not in git)
         working-directory: apps-expo/apps/customer
         run: |
@@ -345,6 +353,14 @@ jobs:
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
         working-directory: apps-expo
+      # The runner image has no NDK of this version, and Gradle's own one-shot download fails the build on a broken zip.
+      - name: Install the NDK (retried)
+        working-directory: apps-expo
+        run: |
+          v=$(sed -nE 's/^ndkVersion = "([^"]+)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
+          test -n "$v"
+          for i in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
+          exit 1
       - name: Type check
         working-directory: apps-expo
         run: npx tsc --noEmit -p apps/team/tsconfig.json && npm run typecheck
