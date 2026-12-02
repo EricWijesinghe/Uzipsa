@@ -1117,5 +1117,7 @@
   "dvhDone": "Set. Open the developer console on the new address.",
   "dvhCleared": "Cleared. The developer console opens here again.",
   "dvhClear": "Clear the developer address",
-  "dvhOpen": "Open the developer address"
+  "dvhOpen": "Open the developer address",
+  "cdDevSwitch": "Call desk",
+  "cdDevHint": "On: 050 call records and keyphone rings come in, and the Calls and Keyphones · 050 screens and the counselor desk app open. Off, nothing is stored."
 }

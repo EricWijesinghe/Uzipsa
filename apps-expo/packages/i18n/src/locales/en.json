@@ -890,6 +890,8 @@
  "cdCardCleanus": "CLEANUS order bridge",
  "cdCardDelphicom": "Delphicom 050",
  "cdDeskOf": "{name}'s desk",
+ "cdDevHint": "On: 050 call records and keyphone rings come in, and the Calls and Keyphones · 050 screens and the counselor desk app open. Off, nothing is stored.",
+ "cdDevSwitch": "Call desk",
  "cdDistrict": "District",
  "cdEdit": "Edit",
  "cdExten": "ext. {exten}",

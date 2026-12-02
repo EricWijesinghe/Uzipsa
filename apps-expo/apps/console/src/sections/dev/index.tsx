@@ -38,6 +38,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['team_app', 'teamAppSwitch', 'teamAppHint'],
   ['leads', 'ldDevSwitch', 'ldDevHint'],
   ['sms.worker', 'wkSmsSwitch', 'wkSmsHint'],
+  ['call_desk', 'cdDevSwitch', 'cdDevHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
 ];
