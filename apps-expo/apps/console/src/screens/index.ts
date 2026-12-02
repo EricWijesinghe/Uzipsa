@@ -21,10 +21,13 @@ import QuotesScreen from './quotes';
 import ScheduleScreen from './schedule';
 import WorkersScreen from './workers';
 import { ADMIN_SCREENS } from '../sections/admin';
+import { DEV_SCREENS } from '../sections/dev';
 
-// Admin-only screens come from sections/admin, which the staff native build leaves out.
+// Admin-only screens come from sections/admin, which the staff native build leaves out; developer screens from
+// sections/dev, which only the developer console (/dev/) builds in.
 const SCREENS: Record<string, ComponentType> = {
   ...ADMIN_SCREENS,
+  ...DEV_SCREENS,
   inbox: InboxScreen,
   schedule: ScheduleScreen,
   assign: AssignScreen,

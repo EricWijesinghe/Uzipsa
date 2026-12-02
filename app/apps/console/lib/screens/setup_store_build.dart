@@ -8,6 +8,7 @@ import 'package:ui/ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../state.dart';
+import 'stepup.dart';
 
 /// What needs a new store build: the brand values store apps bake in that changed since the last
 /// recorded build (`store_build` in `/admin/setup`), the build page, and [빌드했어요] (owner) to record it.
@@ -44,18 +45,20 @@ class _StoreBuildCardState extends State<StoreBuildCard> {
   Future<void> _ack() async {
     final t = context.t, url = _url.text.trim();
     setState(() => _busy = true);
+    final Object? sent;
     try {
-      await context.api.post('/admin/setup/store-build/ack', {
-        if (url.isNotEmpty) 'build_url': url,
-      });
-      if (!mounted) return;
-      showToast(context, t.cRbStoreAcked);
-      widget.onAcked();
-    } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      // A developer write: the server asks for a single-use step-up.
+      sent = await runOwnerAction(
+        context,
+        () => context.api.post('/admin/setup/store-build/ack', {
+          if (url.isNotEmpty) 'build_url': url,
+        }),
+        done: t.cRbStoreAcked,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (sent != null && mounted) widget.onAcked();
   }
 
   @override
@@ -78,7 +81,10 @@ class _StoreBuildCardState extends State<StoreBuildCard> {
               ),
               const SizedBox(width: Space.sm),
               Expanded(
-                child: KeepAllText(t.cRbStoreTitle, style: context.text.titleSmall),
+                child: KeepAllText(
+                  t.cRbStoreTitle,
+                  style: context.text.titleSmall,
+                ),
               ),
             ],
           ),
@@ -131,12 +137,18 @@ class _StoreBuildCardState extends State<StoreBuildCard> {
             ),
             expandedAlignment: Alignment.centerLeft,
             children: [
-              KeepAllText(t.cRbStoreBuildTimeList, style: context.text.bodySmall),
+              KeepAllText(
+                t.cRbStoreBuildTimeList,
+                style: context.text.bodySmall,
+              ),
             ],
           ),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: KeepAllText(t.cRbStoreOutsideTitle, style: context.text.labelLarge),
+            title: KeepAllText(
+              t.cRbStoreOutsideTitle,
+              style: context.text.labelLarge,
+            ),
             expandedAlignment: Alignment.centerLeft,
             children: [
               KeepAllText(t.cRbStoreOutsideList, style: context.text.bodySmall),

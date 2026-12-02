@@ -10,6 +10,8 @@ export interface ConsoleSection {
   label: MessageKey;
   hint?: MessageKey;
   adminOnly?: boolean;
+  /** Developer variant (plan §5): listed and routed only for the developer (`viewer_is_developer`). */
+  devOnly?: boolean;
   /** Listed only while this server switch (`feature.<name>`) is on (GET /v1/admin/features). */
   feature?: string;
   /** The route stays reachable while `feature` is off: the screen says so itself. Otherwise the route waits for the switch. */
@@ -134,6 +136,14 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       },
     ],
   },
+  {
+    // M5.2d: the server updates and the setup wizard of the previous console, for the developer only.
+    label: 'navGroupDev',
+    sections: [
+      { slug: 'server', icon: 'c_monitor', label: 'navServer', hint: 'navHintServer', devOnly: true },
+      { slug: 'setup', icon: 'c_settings', label: 'navSetupWizard', hint: 'navHintSetupWizard', devOnly: true },
+    ],
+  },
 ];
 
 export const LANDING = 'inbox';
@@ -144,29 +154,39 @@ export const isAdmin = (role: string | null) => ADMIN_BUILD && role === 'staff_a
 /** The switches as GET /v1/admin/features answers them; missing means off. */
 export type Features = Record<string, boolean> | undefined;
 
-/** Groups as one role sees them: consultants do not get admin-only rows; switched rows show only when their switch is on. */
-export function groupsFor(role: string | null, features?: Features): ConsoleGroup[] {
+/** Whether this viewer may open the section by role: admin-only rows need an admin, developer rows the developer. */
+const allowed = (sct: ConsoleSection, role: string | null, developer: boolean) =>
+  (!sct.adminOnly || isAdmin(role)) && (!sct.devOnly || (developer && isAdmin(role)));
+
+/**
+ * Groups as one role sees them: consultants do not get admin-only rows, only the developer gets developer rows;
+ * switched rows show only when their switch is on.
+ */
+export function groupsFor(role: string | null, features?: Features, developer = false): ConsoleGroup[] {
   return CONSOLE_GROUPS.map((g) => ({
     ...g,
     sections: g.sections.filter(
-      (sct) => (!sct.adminOnly || isAdmin(role)) && (!sct.feature || features?.[sct.feature] === true),
+      (sct) => allowed(sct, role, developer) && (!sct.feature || features?.[sct.feature] === true),
     ),
   })).filter((g) => g.sections.length > 0);
 }
 
-/** Whether the slug names a section behind a switch: its link waits for the switches before giving up on it. */
+/** Whether the slug names a section behind a switch or the developer flag: its link waits for them before giving up. */
 export const isGated = (slug: string | undefined) =>
-  CONSOLE_GROUPS.some((g) => g.sections.some((sct) => sct.slug === slug && sct.feature !== undefined));
+  CONSOLE_GROUPS.some((g) =>
+    g.sections.some((sct) => sct.slug === slug && (sct.feature !== undefined || sct.devOnly === true)),
+  );
 
 export function findSection(
   slug: string | undefined,
   role: string | null,
   features?: Features,
+  developer = false,
 ): ConsoleSection | undefined {
   return CONSOLE_GROUPS.flatMap((g) => g.sections).find(
     (sct) =>
       sct.slug === slug &&
-      (!sct.adminOnly || isAdmin(role)) &&
+      allowed(sct, role, developer) &&
       (!sct.feature || sct.routeOpen === true || features?.[sct.feature] === true),
   );
 }

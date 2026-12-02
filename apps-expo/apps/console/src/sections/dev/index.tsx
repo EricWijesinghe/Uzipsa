@@ -1,7 +1,7 @@
 // Developer-only console pieces (plan §5, §7.8). The staff and admin native builds resolve this folder to
 // src/stubs/dev (metro.config.js), so none of it ships in a store binary; the CI bundle check looks for the marker.
 
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { adminFeatures, isApiError, useApi } from '@uzipsa/api';
@@ -17,9 +17,17 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import { SecondaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, ToggleRow, useAdmin, useRun } from '../../kit';
+import ServerScreen from './server';
+import SetupWizardScreen from './setup';
 
 /** Found in a bundle only when this folder was built in (scripts/check-console-bundles.mjs). */
 export const DEV_MARK = '__DEV_ONLY__';
+
+/** Developer screens by section slug (nav.ts `devOnly` rows); the only import of them outside tests. */
+export const DEV_SCREENS: Record<string, ComponentType> = {
+  server: ServerScreen,
+  setup: SetupWizardScreen,
+};
 
 /** Server switches (`feature.<name>`) in the order the card lists them: name, label, hint. */
 const SWITCHES: readonly [string, MessageKey, MessageKey][] = [

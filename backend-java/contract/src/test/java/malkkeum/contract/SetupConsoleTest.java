@@ -214,7 +214,8 @@ class SetupConsoleTest extends ConsoleSuite {
         assertEquals("[\"name\",\"color\"]", after.get("changed").toString(), after.toString());
         assertEquals(403, call(app, "POST", "/v1/admin/setup/store-build/ack", tok(admin()), Map.of()).status(), "only the owner acks");
         assertEquals("400 invalid_link", code(call(app, "POST", "/v1/admin/setup/store-build/ack", t, Map.of("build_url", "http://x"))));
-        Common.Res ack = call(app, "POST", "/v1/admin/setup/store-build/ack", t, Map.of("build_url", " https://builds.example/1 "));
+        assertEquals("403 stepup_required", code(owner("POST", "/v1/admin/setup/store-build/ack", t, null, Map.of())), "a new baseline is a developer write");
+        Common.Res ack = owner("POST", "/v1/admin/setup/store-build/ack", t, stepupFor(t), Map.of("build_url", " https://builds.example/1 "));
         assertEquals(200, ack.status(), ack.toString());
         assertEquals("https://builds.example/1", ack.str("build_url"));
         JsonNode done = call(app, "GET", "/v1/admin/setup", t, null).body().get("store_build");

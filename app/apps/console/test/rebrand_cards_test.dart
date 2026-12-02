@@ -63,7 +63,8 @@ void main() {
   ) async {
     setViewport(tester, tallPhoneSize);
     final fake = FakeApi()
-      ..reply('POST', '/admin/setup/store-build/ack', {'ok': true});
+      ..on('POST', '/admin/setup/store-build/ack', gated((_) => {'ok': true}));
+    allowStepUp(fake);
     final env = await TestEnv.create(fake: fake, role: 'staff_admin');
     var acked = 0;
     await pumpConsoleScreen(
@@ -100,9 +101,12 @@ void main() {
     );
     await tester.tap(find.text(koT.cRbStoreAck));
     await settle(tester);
-    expect(fake.lastCall('POST', '/admin/setup/store-build/ack')!.body, {
-      'build_url': 'https://github.com/acme/app/actions',
-    });
+    // The baseline is a developer write: the password is asked, then the ack is sent again with the step-up.
+    expect(acked, 0);
+    await enterStepUpPassword(tester);
+    final ack = fake.lastCall('POST', '/admin/setup/store-build/ack')!;
+    expect(ack.headers['x-step-up'], testStepUp);
+    expect(ack.body, {'build_url': 'https://github.com/acme/app/actions'});
     expect(acked, 1);
     await unmount(tester);
   });

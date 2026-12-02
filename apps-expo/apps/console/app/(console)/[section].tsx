@@ -21,7 +21,7 @@ export default function SectionPage() {
   const wide = useWide();
   const [detailOpen, setDetailOpen] = useState(false);
   const features = useAdmin(['features'], adminFeatures);
-  const section = findSection(slug, role, features.data?.features);
+  const section = findSection(slug, role, features.data?.features, features.data?.viewer_is_developer === true);
   // A switched-on section opened by its link waits for the switches instead of bouncing to 상담함.
   if (!section && features.isPending && isGated(slug)) return null;
   if (!section) return <Redirect href={`/${LANDING}`} />;

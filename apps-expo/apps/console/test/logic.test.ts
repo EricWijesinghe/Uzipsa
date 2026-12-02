@@ -667,11 +667,16 @@ describe('browser files', () => {
     try {
       expect(await pickFile('image/png')).toBe(file);
       expect(input).toMatchObject({ type: 'file', accept: 'image/png' });
+      jest.useFakeTimers();
       saveBlob(file, 'customer-u1.csv');
       expect(link).toMatchObject({ href: 'blob:1', download: 'customer-u1.csv' });
       expect(link.click).toHaveBeenCalled();
+      // Revoked later, not right after the click, which some browsers take as a cancelled download.
+      expect(revoke).not.toHaveBeenCalled();
+      jest.runAllTimers();
       expect(revoke).toHaveBeenCalledWith('blob:1');
     } finally {
+      jest.useRealTimers();
       g.document = saved.document;
       URL.createObjectURL = saved.create;
       URL.revokeObjectURL = saved.revoke;
