@@ -16,6 +16,7 @@ import { light, space, StatusPill, useToast } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
+import { AppLockCard } from '../../src/lock';
 import { BigButton, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
 import { appStore, useGlassPref } from '../../src/store';
 
@@ -89,6 +90,7 @@ export default function Me() {
             </FadeIn>
           ) : null}
         </Card>
+        <AppLockCard />
         <Card>
           <View style={s.row}>
             <View style={s.grow}>

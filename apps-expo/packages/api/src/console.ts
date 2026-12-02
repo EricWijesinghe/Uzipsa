@@ -9,6 +9,7 @@ import { sendQuoteBody, type PaymentRequestInput, type Service, type ServiceGrou
 import { staffLogin } from './auth';
 import type { Api } from './client';
 import { call, download, page, type Query } from './http';
+import type { UnlockKind } from './unlock';
 import {
   bookingSchema,
   type AdminBookingDetail,
@@ -483,7 +484,7 @@ export const priceQuote = (api: Api, query: Query) =>
   call<{ quote: Json | null }>(api, 'GET', '/v1/admin/price-matrix/quote', { query });
 
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
-export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops';
+export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops' | 'access';
 /** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */
 export const getSettings = (api: Api, group: SettingsGroup) => call<Json>(api, 'GET', `/v1/admin/settings/${group}`);
 /** Body `{values: {key: value | null}}`; null puts a key back to its default. */
@@ -706,3 +707,50 @@ export const updateCrewNotice = (api: Api, noticeId: number, input: CrewNoticeIn
   call(api, 'PUT', `/v1/admin/crew-notices/${noticeId}`, { body: input });
 export const deleteCrewNotice = (api: Api, noticeId: number) =>
   call(api, 'DELETE', `/v1/admin/crew-notices/${noticeId}`);
+
+// ---- 로그인 방식 (M10.2, feature.sign_in_choices): own sign-in, the minimums, console phone unlocks ----
+export type SignInFactor = 'password' | 'totp' | 'passkey';
+export interface SignInDevice {
+  id: string;
+  platform: 'ios' | 'android';
+  unlock_kind: UnlockKind;
+  created_at: string;
+  last_seen_at: string;
+  /** False once the phone's session ended (signed out, revoked, expired). */
+  signed_in: boolean;
+}
+export interface MySignIn {
+  minimum: SignInFactor;
+  meets: boolean;
+  /** The minimum is a passkey and none answers on this host yet. */
+  passkey_due: boolean;
+  preferred: 'passkey' | 'totp' | null;
+  methods: string[];
+  passkeys_allowed: boolean;
+  devices: SignInDevice[];
+}
+export const mySignIn = (api: Api) => call<MySignIn>(api, 'GET', '/v1/admin/me/sign-in');
+export const setSignInPreferred = (api: Api, preferred: 'passkey' | 'totp' | null) =>
+  call(api, 'PUT', '/v1/admin/me/sign-in', { body: { preferred } });
+/** The console app on a phone records its unlock; the refresh token only proves which session it is (never kept). */
+export const registerStaffDevice = (
+  api: Api,
+  body: { platform: 'ios' | 'android'; unlock_kind: UnlockKind; refresh_token: string },
+) => call<{ id: string; unlock_kind: UnlockKind }>(api, 'POST', '/v1/staff/devices', { body });
+/** Signs that phone out. */
+export const forgetStaffDevice = (api: Api, deviceId: string) =>
+  call(api, 'DELETE', `/v1/staff/devices/${id(deviceId)}`);
+export interface AccessPolicy {
+  on: boolean;
+  stored: { auth_min_admin: SignInFactor; auth_min_staff: SignInFactor; auth_min_team: 'device' | 'unlock' };
+  choices: Record<string, string[]>;
+  /** Active accounts per stored role below their minimum: they set a factor up at their next sign-in. */
+  below: Record<string, number>;
+  team_phones_without_unlock: number;
+}
+export const accessPolicy = (api: Api) => call<AccessPolicy>(api, 'GET', '/v1/admin/access/policy');
+export const staffDevices = (api: Api, staffId: string) =>
+  call<{ devices: SignInDevice[] }>(api, 'GET', `/v1/admin/staff/${id(staffId)}/devices`);
+/** An admin account's phone needs the developer (step-up). */
+export const revokeStaffDevice = (api: Api, staffId: string, deviceId: string) =>
+  call(api, 'POST', `/v1/admin/staff/${id(staffId)}/devices/${id(deviceId)}/revoke`);

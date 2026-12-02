@@ -120,11 +120,12 @@ public class RouteRanksTest {
     @Test
     void criticalSettingKeysAreTheDevelopers() {
         for (String k : List.of("maintenance_on", "maintenance_message", "backup_stale_hours", "backup_late_hours", "disk_low_pct", "disk_warn_pct",
-                "feature.cutover.brain", "feature.cutover.cleanus", "feature.cutover.counselor")) {
+                "feature.cutover.brain", "feature.cutover.cleanus", "feature.cutover.counselor", "auth_min_admin")) {
             assertTrue(SettingsRegistry.critical(k), k);
             assertTrue(SettingsRegistry.find(k) != null, "a registry key: " + k);
         }
-        for (String k : List.of("unassigned_alert_hours", "consult_first", "freq_cap_per_week", "points_adjust_max", "quality_window_days")) {
+        for (String k : List.of("unassigned_alert_hours", "consult_first", "freq_cap_per_week", "points_adjust_max", "quality_window_days",
+                "auth_min_staff", "auth_min_team")) {
             assertFalse(SettingsRegistry.critical(k), k);
         }
     }

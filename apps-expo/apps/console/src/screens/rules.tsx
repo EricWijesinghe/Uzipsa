@@ -15,6 +15,7 @@ export const RULE_GROUPS: { key: SettingsGroup; label: MessageKey }[] = [
   { key: 'business', label: 'rulesGroupBusiness' },
   { key: 'marketing', label: 'rulesGroupMarketing' },
   { key: 'ops', label: 'rulesGroupOps' },
+  { key: 'access', label: 'rulesGroupAccess' },
 ];
 
 /** Keys that belong to features Uzipsa does not have; V1 is consultation-first only, so that switch stays on. */
@@ -33,10 +34,15 @@ export interface RuleItem {
   source?: string;
   /** Set here: a developer-only key shown to anyone else (read-only, with the 개발자만 note). */
   dev_only?: boolean;
+  /** Text keys that take one word of a list (the sign-in minimums, M10.2). */
+  choices?: string[];
 }
 
-/** Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches. */
-export const devOnlyKey = (key: string) => /^(maintenance_|backup_|disk_|feature\.)/.test(key);
+/**
+ * Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches,
+ * and the admin sign-in minimum.
+ */
+export const devOnlyKey = (key: string) => /^(maintenance_|backup_|disk_|feature\.|auth_min_admin$)/.test(key);
 
 /** The items as this viewer may edit them: developer-only keys turn read-only for everyone but the developer. */
 export const viewerItems = (items: RuleItem[], devLock: boolean): RuleItem[] =>
@@ -131,6 +137,12 @@ function GroupForm({ group, items }: { group: SettingsGroup; items: RuleItem[] }
               disabled={i.read_only}
               onChange={(v) => setEdits({ ...edits, [i.key]: v })}
             />
+          ) : i.choices ? (
+            <ChoiceRow
+              item={i}
+              value={String(edits[i.key] ?? '')}
+              onChange={(v) => setEdits({ ...edits, [i.key]: v })}
+            />
           ) : (
             <LabeledField
               label={ruleLabel(t, i.key)}
@@ -149,6 +161,27 @@ function GroupForm({ group, items }: { group: SettingsGroup; items: RuleItem[] }
       ))}
       <PrimaryButton compact label={t('rulesSave')} onPress={save} busy={busy} />
     </Card>
+  );
+}
+
+/** One word of a fixed list; read-only items show their value with the note. */
+function ChoiceRow({ item, value, onChange }: { item: RuleItem; value: string; onChange: (v: string) => void }) {
+  const { t } = useT();
+  const label = (c: string) => t(`ruleChoice_${c}` as MessageKey);
+  return (
+    <View style={s.item}>
+      <Muted>{ruleLabel(t, item.key)}</Muted>
+      {item.read_only ? (
+        <Muted>{`${label(value)} · ${hintFor(t, item)}`}</Muted>
+      ) : (
+        <FilterChips
+          inset={0}
+          options={(item.choices ?? []).map((c) => ({ key: c, label: label(c) }))}
+          value={value}
+          onChange={onChange}
+        />
+      )}
+    </View>
   );
 }
 

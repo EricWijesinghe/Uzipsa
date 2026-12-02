@@ -354,6 +354,8 @@ public class AuthRoutes {
         ensureActive(id, role);
         String device = (String) row.get()[3];
         if (!TeamDevices.refreshAllowed(db, id, role, device)) throw ApiError.unauthorized();
+        // M10.2: a console phone's last use, for its account's phone list (SignInRoutes).
+        if (role.isStaff()) Sql.on(db, "UPDATE staff_devices SET last_seen_at = now() WHERE family_id = $1", row.get()[2]).update();
         return tokenResponse(req, issueTokens(db, cfg, id, role, false, (UUID) row.get()[2], device));
     }
 
@@ -385,7 +387,7 @@ public class AuthRoutes {
      * a step-up token (reusable for 5 minutes) and the access token carry no family, so the epoch is what ends them when
      * one device signs out. The other devices' access tokens refresh on their next 401; their step-up tokens end too.
      */
-    private static final String BUMP_STAFF_EPOCH =
+    static final String BUMP_STAFF_EPOCH =
             "UPDATE staff SET session_epoch = session_epoch + 1 WHERE id IN (SELECT subject FROM gone WHERE role IN ('staff_admin', 'staff_consultant'))";
 
     /** Signs out this device: its whole rotation family is revoked, and for staff the epoch moves on. */
@@ -471,9 +473,10 @@ public class AuthRoutes {
         // No hard lock on the staff row: anyone could keep the developer out with five wrong tries. The per-IP pair lock
         // refuses and the account key only delays (Lockout.keys).
         Optional<Object[]> row = Sql.on(db, """
-                SELECT id, password_hash, role, must_change_password, COALESCE(temp_password_expires_at <= now(), TRUE)
+                SELECT id, password_hash, role, must_change_password, COALESCE(temp_password_expires_at <= now(), TRUE), sign_in_preferred
                   FROM staff WHERE lower(email) = lower($1) AND active""",
-                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getBoolean(5)})
+                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getBoolean(5),
+                        rs.getString(6)})
                 .list().stream().findFirst();
         // Verify against a dummy hash when the account is missing to keep timing uniform.
         String hash = row.map(x -> (String) x[1]).orElse(Passwords.DUMMY_HASH);
@@ -491,10 +494,15 @@ public class AuthRoutes {
             return Http.json(200, Json.obj("password_change_required", true, "change_token", Auth.issuePwChange(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0))));
         }
         StaffMfa.Factors f = StaffMfa.factors(db, req, cfg, id);
+        // M10.2: below the role's minimum (SignInPolicy) the account sets up TOTP here, as feature.staff_mfa asks admins to.
         boolean enrol = !f.any() && StaffMfa.required(db, (String) row.get()[2]);
         if (f.any() || enrol) {
             String token = Auth.issueMfa(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0));
-            return Http.json(200, Json.obj("mfa_required", true, "mfa_token", token, "methods", enrol ? List.of() : f.methods(), "enrol", enrol));
+            String min = SignInPolicy.minimum(db, (String) row.get()[2]);
+            Map<String, Object> out = Json.obj("mfa_required", true, "mfa_token", token, "methods", enrol ? List.of() : SignInPolicy.methods(min, f, (String) row.get()[5]),
+                    "enrol", enrol);
+            if (SignInPolicy.passkeyDue(min, f)) out.put("passkey_due", true);
+            return Http.json(200, out);
         }
         return tokenResponse(req, issueTokens(id, role, false, null));
     }

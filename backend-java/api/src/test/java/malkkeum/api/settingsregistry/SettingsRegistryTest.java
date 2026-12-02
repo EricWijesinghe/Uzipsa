@@ -60,6 +60,15 @@ class SettingsRegistryTest {
     }
 
     @Test
+    void signInMinimumsTakeOnlyTheirWords() {
+        assertTrue(ok("auth_min_admin", "passkey") && ok("auth_min_admin", " totp ") && ok("auth_min_staff", "totp") && ok("auth_min_team", "unlock"));
+        assertTrue(!ok("auth_min_staff", "passkey"), "consultants cannot hold a passkey");
+        assertTrue(!ok("auth_min_team", "totp") && !ok("auth_min_admin", "sms") && !ok("auth_min_admin", ""));
+        assertEquals("invalid_choice", assertThrows(ApiError.class, () -> SettingsRegistry.validate(byKey("auth_min_team"), "passkey")).code());
+        for (String k : SettingsRegistry.CHOICES.keySet()) assertTrue(ok(k, byKey(k).defaultValue()), "default of " + k);
+    }
+
+    @Test
     void destructiveFloorsRefuseValuesThatDeleteTooSoon() {
         assertTrue(!ok("upload_orphan_days", 6L) && !ok("noshow_grace_minutes", 9L));
     }

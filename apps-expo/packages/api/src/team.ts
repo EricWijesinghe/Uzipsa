@@ -146,6 +146,8 @@ export interface TeamDevice {
   approved_via: string | null;
   created_at: string;
   approved_at: string | null;
+  /** M10.2: the phone's PIN or fingerprint unlock. */
+  unlock_kind?: 'none' | 'pin' | 'biometric';
 }
 export const teamDevices = (api: Api) => call<TeamDevice[]>(api, 'GET', '/v1/team/devices');
 /**
@@ -160,6 +162,25 @@ export async function approveTeamDevice(api: Api, requestId: string, store: KeyS
     body: '{}',
   });
   if (!res.ok) throw ApiError.from(res.status, await res.json().catch(() => undefined));
+}
+
+// ---- M10.2: the phone's PIN or fingerprint unlock (feature.sign_in_choices; off, 404) ----
+export const teamSignInPolicy = (api: Api) => call<{ unlock_required: boolean }>(api, 'GET', '/v1/team/sign-in');
+/** Records this phone's unlock kind, proven by its device key like an approval. */
+export async function setTeamUnlock(
+  api: Api,
+  unlockKind: 'none' | 'pin' | 'biometric',
+  store: KeyStore,
+): Promise<{ unlock_required: boolean }> {
+  const key = await store.get(TEAM_DEVICE_SECRET);
+  const res = await api.request('/v1/team/devices/unlock', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(key ? { [TEAM_KEY_HEADER]: key } : {}) },
+    body: JSON.stringify({ unlock_kind: unlockKind }),
+  });
+  const body: unknown = await res.json().catch(() => undefined);
+  if (!res.ok) throw ApiError.from(res.status, body);
+  return body as { unlock_required: boolean };
 }
 
 // ---- M3.5: own stats, the crew chat with the office, and office notices ----

@@ -124,7 +124,8 @@ public class TeamAuthRoutes {
     private static Map<String, Object> row(java.sql.ResultSet rs) throws java.sql.SQLException {
         return Json.obj("id", rs.getObject("id", UUID.class).toString(), "label", rs.getString("label"), "status", rs.getString("status"),
                 "approved_via", rs.getString("approved_via"), "created_at", String.valueOf(rs.getObject("created_at", java.time.OffsetDateTime.class)),
-                "approved_at", Optional.ofNullable(rs.getObject("approved_at", java.time.OffsetDateTime.class)).map(String::valueOf).orElse(null));
+                "approved_at", Optional.ofNullable(rs.getObject("approved_at", java.time.OffsetDateTime.class)).map(String::valueOf).orElse(null),
+                "unlock_kind", rs.getString("unlock_kind")); // M10.2: the phone's PIN or fingerprint unlock (SignInRoutes)
     }
 
     /** The caller's bound device and fresh waiting requests, newest first. */

@@ -65,7 +65,11 @@ describe('console build variants', () => {
     expect(cfg.android?.allowBackup).toBe(false);
     expect(cfg.userInterfaceStyle).toBe('light');
     expect(cfg.updates?.enabled).toBe(false);
-    expect(cfg.plugins).toContainEqual(['expo-secure-store', { faceIDPermission: false }]);
+    expect(cfg.plugins).toContainEqual(['expo-secure-store', { faceIDPermission: expect.stringContaining('Face ID') }]);
+    expect(cfg.plugins).toContainEqual([
+      'expo-local-authentication',
+      { faceIDPermission: expect.stringContaining('Face ID') },
+    ]);
     expect(cfg.extra?.appVariant).toBe('staff');
   });
 

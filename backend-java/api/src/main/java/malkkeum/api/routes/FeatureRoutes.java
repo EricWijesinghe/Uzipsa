@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.TreeMap;
 import malkkeum.api.core.ApiError;
+import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
@@ -27,11 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class FeatureRoutes {
     private final JdbcClient db;
+    private final Config cfg;
     private final Guard guard;
     private final Owner owner;
 
-    public FeatureRoutes(JdbcClient db, Guard guard, Owner owner) {
+    public FeatureRoutes(JdbcClient db, Config cfg, Guard guard, Owner owner) {
         this.db = db;
+        this.cfg = cfg;
         this.guard = guard;
         this.owner = owner;
     }
@@ -61,6 +64,8 @@ public class FeatureRoutes {
         if (name.equals(Features.LEGACY_ADMIN_OFF) && t.on() && !Edge.throughDevHost(req.getHeader(Edge.HEADER))) throw ApiError.conflict("dev_host_required");
         // Account control's self-test: the developer issued a temporary password and that account set its own with it.
         if (name.equals(Features.ACCOUNT_CONTROL) && t.on() && !StaffAccessRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
+        // Sign-in choices' self-test: the developer set up a phone unlock and already meets the admin minimum on this host.
+        if (name.equals(Features.SIGN_IN_CHOICES) && t.on() && !SignInPolicy.selfTested(db, req, cfg, a.id())) throw ApiError.conflict("unlock_selftest_required");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));

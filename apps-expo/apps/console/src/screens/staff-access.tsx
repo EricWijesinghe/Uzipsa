@@ -8,9 +8,11 @@ import { StyleSheet, View } from 'react-native';
 import {
   issueTempPassword,
   resetStaffMfa,
+  revokeStaffDevice,
   revokeStaffSessions,
   setStaffRole,
   staffAccess,
+  staffDevices,
   unlockStaff,
   useApi,
   type Json,
@@ -23,6 +25,7 @@ import { GlassDialog, GlassSheet, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Loaded, Muted, str, useAdmin, useRun } from '../kit';
 import { atLabel } from './intake-card';
+import { PhoneList } from './sign-in';
 
 /** The status lines of the sheet, in reading order. */
 export function accessLines(t: T, a: StaffAccess, lang: DateLang): string[] {
@@ -122,6 +125,7 @@ export function StaffAccessSheet({
             </View>
           )}
         </Loaded>
+        <StaffPhones staffId={staffId} />
       </View>
       {confirmHeld ? (
         <GlassDialog
@@ -140,6 +144,26 @@ export function StaffAccessSheet({
         <TempPasswordDialog visible={issued !== null} issued={issuedHeld} onClose={() => setIssued(null)} />
       ) : null}
     </GlassSheet>
+  );
+}
+
+/** M10.2: the account's console phones (feature.sign_in_choices; off, the server answers 404 and nothing shows). */
+function StaffPhones({ staffId }: { staffId: string }) {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const phones = useAdmin(['staff-devices', staffId], (a) => staffDevices(a, staffId));
+  if (!phones.isSuccess) return null;
+  return (
+    <View style={s.lines}>
+      <Muted>{t('accPhones', { n: phones.data.devices.filter((d) => d.signed_in).length })}</Muted>
+      <PhoneList
+        devices={phones.data.devices}
+        label={t('accPhoneRevoke')}
+        busy={busy}
+        onSignOut={(id) => void run(() => revokeStaffDevice(api, staffId, id), { done: 'cDone' })}
+      />
+    </View>
   );
 }
 

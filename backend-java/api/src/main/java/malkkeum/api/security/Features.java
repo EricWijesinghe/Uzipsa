@@ -57,8 +57,14 @@ public final class Features {
      * only after the developer's own cycle (StaffAccessRoutes.selfTested).
      */
     public static final String ACCOUNT_CONTROL = "account_control";
+    /**
+     * M10.2: the minimum sign-in factor per role (settings group {@code access}), own sign-in choices, and the PIN or
+     * fingerprint unlock of the phone apps. Off, the minimums are "password" and the new routes answer 404 to all but the
+     * developer. Turned on only after the developer enrolled an unlock on a phone (SignInPolicy.selfTested).
+     */
+    public static final String SIGN_IN_CHOICES = "sign_in_choices";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES);
 
     private Features() {}
 
