@@ -77,4 +77,21 @@ void main() {
       expect(setupMessage(en, code), isNot(en.cInvalidValue), reason: code);
     }
   });
+
+  test(
+    'a Solapi key missing a permission names the scope, not a wrong key',
+    () {
+      final ko = lookupT(const Locale('ko'));
+      final text = setupMessage(
+        ko,
+        'missing_permission',
+        scope: 'senderid:read',
+      );
+      expect(
+        text,
+        '키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 senderid:read 권한을 추가해 주세요.',
+      );
+      expect(text, isNot(ko.cSetupInvalidKey));
+    },
+  );
 }
