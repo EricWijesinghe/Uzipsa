@@ -157,6 +157,13 @@ class RouteTableTest {
             RustRoutes.key("DELETE", "/v1/admin/desk/update"),
             // M5.1 console app signing keys (native passkeys)
             RustRoutes.key("GET", "/v1/admin/console-app-keys"), RustRoutes.key("PUT", "/v1/admin/console-app-keys"),
+            // M10.4 shared company vault
+            RustRoutes.key("GET", "/v1/staff/vault/items"), RustRoutes.key("POST", "/v1/staff/vault/items/{id}/reveal"),
+            RustRoutes.key("POST", "/v1/staff/vault/items/{id}/copy"), RustRoutes.key("GET", "/v1/staff/vault/items/{id}/totp"),
+            RustRoutes.key("GET", "/v1/team/vault/items"), RustRoutes.key("POST", "/v1/team/vault/items/{id}/reveal"),
+            RustRoutes.key("POST", "/v1/admin/vault/items"), RustRoutes.key("PUT", "/v1/admin/vault/items/{id}"),
+            RustRoutes.key("DELETE", "/v1/admin/vault/items/{id}"), RustRoutes.key("PUT", "/v1/admin/vault/items/{id}/shares"),
+            RustRoutes.key("POST", "/v1/admin/vault/rotate"),
             // M10.2 sign-in choices: own sign-in, the minimums, console and team phone unlocks
             RustRoutes.key("GET", "/v1/admin/me/sign-in"), RustRoutes.key("PUT", "/v1/admin/me/sign-in"), RustRoutes.key("GET", "/v1/admin/access/policy"),
             RustRoutes.key("POST", "/v1/staff/devices"), RustRoutes.key("DELETE", "/v1/staff/devices/{id}"),

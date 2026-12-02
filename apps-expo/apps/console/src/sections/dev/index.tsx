@@ -42,6 +42,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['call_desk', 'cdDevSwitch', 'cdDevHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
+  ['company_vault', 'vltDevSwitch', 'vltDevHint'],
   ['sign_in_choices', 'sicSwitch', 'sicHint'],
   ['autofill_links', 'afSwitch', 'afHint'],
   ['access_review', 'arSwitch', 'arSwitchHint'],

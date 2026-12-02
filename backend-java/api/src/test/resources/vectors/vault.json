@@ -1,0 +1,39 @@
+{
+  "data_key": "0707070707070707070707070707070707070707070707070707070707070707",
+  "item": "00000000-0000-4000-8000-000000000001",
+  "kek": [
+    {
+      "version": 1,
+      "kek": "3c50fd0d03d3332fdfbd3ba6ed5753c31685e32c85d1c6f12551ccce5bc8721a"
+    },
+    {
+      "version": 2,
+      "kek": "cf86bc623b9c0e718aeff17e3a58119aec96f04285e5893933bd1404ae0bc9da"
+    },
+    {
+      "version": 7,
+      "kek": "082ba7381d42d004f45cfc00e525e310e1255115698165ccbb3e6914f06ca674"
+    }
+  ],
+  "wrap": {
+    "version": 1,
+    "dek": "1111111111111111111111111111111111111111111111111111111111111111",
+    "nonce": "0102030405060708090a0b0c",
+    "aad": "vault_items:00000000-0000-4000-8000-000000000001:dek",
+    "wrapped": "v1:AQIDBAUGBwgJCgsMNQq1O0wMuaTU+y7cERdI5OoS6ZTv4ufwC9ghhaxREuyOXu2h27+L0NzAX3XtwmUqm8ogtHhrOjp0/Sc2"
+  },
+  "field": {
+    "dek": "1111111111111111111111111111111111111111111111111111111111111111",
+    "nonce": "222222222222222222222222",
+    "aad": "vault_items:00000000-0000-4000-8000-000000000001:secret",
+    "plaintext": "hunter2-비밀번호",
+    "sealed": "v1:IiIiIiIiIiIiIiIif4JpPaW9rXIOhlrX+CYCZ5d+VVrDwmlBjhxIh6IE92m/fCam"
+  },
+  "file": {
+    "dek": "1111111111111111111111111111111111111111111111111111111111111111",
+    "nonce": "333333333333333333333333",
+    "aad": "vault_items:00000000-0000-4000-8000-000000000001:file",
+    "plain": "255044462d312e340a7661756c7420746573740a",
+    "sealed": "333333333333333333333333a1d31600e7a35b18b8ce8a18cb5fc35c63bb7b3ee6964ade45ee3d2738031a081632fe4f"
+  }
+}

@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.UUID;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -72,6 +73,64 @@ public final class Crypto {
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, r, 0, NONCE_LEN));
             if (v1) c.updateAAD(Codec.utf8(aad));
             return utf8(c.doFinal(r, NONCE_LEN, r.length - NONCE_LEN));
+        } catch (GeneralSecurityException e) {
+            return Optional.empty();
+        }
+    }
+
+    // ---- M10.4 company vault: envelope encryption with versioned key-encryption keys
+
+    private static final String VAULT_KEK_LABEL = "malkkeum/vault-kek/v";
+    public static final int DEK_BYTES = 32;
+
+    /**
+     * Key-encryption key of one vault key version, derived from DATA_KEY so the owner keeps one secret to protect. A
+     * rotation moves every item's DEK to the next version; the item secrets themselves are not re-encrypted.
+     */
+    public static byte[] vaultKek(byte[] dataKey, int version) {
+        if (version < 1) throw new IllegalArgumentException("vault key version");
+        return Codec.hmacSha256(dataKey, Codec.utf8(VAULT_KEK_LABEL + version));
+    }
+
+    /** AAD of one field of one vault item: a value moved to another item or field fails to open. */
+    public static String vaultAad(UUID item, String field) { return "vault_items:" + item + ":" + field; }
+
+    public static byte[] newDek() { return Codec.random(DEK_BYTES); }
+
+    /** The item's DEK under a key-encryption key (v1 text format, AAD {@code vault_items:<id>:dek}). */
+    public static String wrapDek(byte[] kek, UUID item, byte[] dek) { return encrypt(kek, vaultAad(item, "dek"), Codec.b64(dek)); }
+
+    /** Only a v1 value of exactly one DEK opens; anything else is absent. */
+    public static Optional<byte[]> unwrapDek(byte[] kek, UUID item, String wrapped) {
+        if (wrapped == null || !wrapped.startsWith(V1_PREFIX)) return Optional.empty();
+        return decrypt(kek, vaultAad(item, "dek"), wrapped).flatMap(Codec::unb64).filter(d -> d.length == DEK_BYTES);
+    }
+
+    /** Binary form for files: {@code nonce(12) || ciphertext || tag(16)}, AAD-bound. */
+    public static byte[] seal(byte[] key, String aad, byte[] plain) { return sealWithNonce(key, aad, plain, Codec.random(NONCE_LEN)); }
+
+    /** Package-private for known-answer tests only. */
+    static byte[] sealWithNonce(byte[] key, String aad, byte[] plain, byte[] nonce) {
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, nonce));
+            c.updateAAD(Codec.utf8(aad));
+            byte[] ct = c.doFinal(plain);
+            byte[] out = Arrays.copyOf(nonce, NONCE_LEN + ct.length);
+            System.arraycopy(ct, 0, out, NONCE_LEN, ct.length);
+            return out;
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("AES-GCM encryption cannot fail for a valid key", e);
+        }
+    }
+
+    public static Optional<byte[]> open(byte[] key, String aad, byte[] sealed) {
+        if (sealed == null || sealed.length <= NONCE_LEN) return Optional.empty();
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_LEN));
+            c.updateAAD(Codec.utf8(aad));
+            return Optional.of(c.doFinal(sealed, NONCE_LEN, sealed.length - NONCE_LEN));
         } catch (GeneralSecurityException e) {
             return Optional.empty();
         }

@@ -66,6 +66,8 @@ public class FeatureRoutes {
         if (name.equals(Features.ACCOUNT_CONTROL) && t.on() && !StaffAccessRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
         // Breach check's self-test: the developer's lookup of a known-breached word answered a hit (BreachCheckRoutes).
         if (name.equals(Features.BREACH_CHECK) && t.on() && !BreachCheckRoutes.selfTested(db, a.id())) throw ApiError.conflict("breach_selftest_required");
+        // The vault's self-test: the developer created, revealed and rotated (audit trio).
+        if (name.equals(Features.COMPANY_VAULT) && t.on() && !VaultRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
         // Sign-in choices' self-test: the developer set up a phone unlock and already meets the admin minimum on this host.
         if (name.equals(Features.SIGN_IN_CHOICES) && t.on() && !SignInPolicy.selfTested(db, req, cfg, a.id())) throw ApiError.conflict("unlock_selftest_required");
         // Access review's self-test: the developer looked at who the stale-accounts job would switch off, within a day.

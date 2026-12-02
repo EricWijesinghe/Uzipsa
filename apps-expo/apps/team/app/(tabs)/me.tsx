@@ -19,6 +19,7 @@ import { teamKeys } from '../../src/api';
 import { AppLockCard } from '../../src/lock';
 import { BigButton, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
 import { appStore, useGlassPref } from '../../src/store';
+import { TeamVaultCard } from '../../src/vault';
 
 /** Who is signed in, the bound phone and any phone waiting to take over, the glass switch and sign-out. */
 export default function Me() {
@@ -90,6 +91,7 @@ export default function Me() {
             </FadeIn>
           ) : null}
         </Card>
+        <TeamVaultCard />
         <AppLockCard />
         <Card>
           <View style={s.row}>
