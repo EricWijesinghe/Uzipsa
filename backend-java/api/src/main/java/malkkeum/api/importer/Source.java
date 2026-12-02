@@ -41,7 +41,16 @@ public enum Source {
             Table.mapped("orders", "bookings", "id", "uuid", "order_no", "owner_company_id", "executor_company_id", "status",
                     "customer_phone", "quote_amount", "deposit_amount", "extra_amount", "area_pyeong", "staff_note", "customer_name",
                     "road_address", "detail_address", "scheduled_date", "scheduled_time", "customer_request", "canceled_at",
-                    "settled_at", "deleted_at", "created_at").where(Scope.ORDER),
+                    "settled_at", "deleted_at", "created_at", "depositor_name", "legal_dong_code", "settle_kind", "contract_agreed_at",
+                    "contract_agreed_title").where(Scope.ORDER),
+            // Read onto the order's booking (intake and balance-request times); the request's account is never staged.
+            Table.mapped("order_intakes", "bookings.intake_submitted_at", "id", "order_id", "submitted_at").where(Scope.ORDER_ROWS),
+            Table.mapped("balance_requests", "bookings.balance_requested_at", "id", "order_id", "requested_at").where(Scope.ORDER_ROWS),
+            // Two-level tags: a tag (group) holds values; each value becomes one tags row named within its group (9700).
+            Table.mapped("company_tags", "tags.tag_group", "id", "uuid", "company_id", "name", "multi_select", "representative", "show_staff",
+                    "show_manager", "show_branch_manager", "show_leader", "show_customer", "sort_order", "color", "deleted_at").where(Scope.COMPANY_ROWS),
+            Table.mapped("company_tag_values", "tags", "id", "tag_id", "name", "sort_order", "deleted_at").where(Scope.TAG_VALUES),
+            Table.mapped("order_tag_values", "booking_tags", "id", "order_id", "tag_value_id").where(Scope.ORDER_ROWS),
             Table.mapped("order_message_logs", "message_archive", "id", "order_id", "kind", "rendered_body", "created_at",
                     "bank_code", "account_number", "holder_name").where(Scope.ORDER_ROWS),
             Table.pending("company_members", "staff", "id", "uuid", "company_id", "user_id", "default_daily_wage", "status", "joined_at",
@@ -54,13 +63,12 @@ public enum Source {
                     "created_at").where(Scope.ORDER_ROWS),
             Table.pending("settle_expenses", "settlements.expense_*", "id", "uuid", "company_id", "member_id", "settle_date", "amount",
                     "content", "recorded_at").where(Scope.COMPANY_ROWS),
-            Table.pending("order_inspection_signs", "completion_reports", "id", "uuid", "order_id", "captured_by", "file_id",
+            // Needs the sign images (R2) and the leaders as pros first; Transform.signNotice fills a missing notice.
+            Table.pending("order_inspection_signs", "inspection_signs", "id", "uuid", "order_id", "captured_by", "file_id", "notice",
                     "signed_at").where(Scope.ORDER_ROWS),
             Table.pending("files", "uploads", "id", "uuid", "storage_key", "original_name", "content_type", "byte_size", "purpose", "status",
                     "created_at", "deleted_at").where(Scope.SIGN_FILES),
-            Table.pending("message_templates", "notify_templates", "id", "company_id", "kind", "body").where(Scope.COMPANY_ROWS),
-            Table.pending("company_tags", "tags / brands", "id", "uuid", "company_id", "name", "multi_select", "sort_order",
-                    "deleted_at").where(Scope.COMPANY_ROWS))),
+            Table.pending("message_templates", "notify_templates", "id", "company_id", "kind", "body").where(Scope.COMPANY_ROWS))),
     COUNSELOR("counselor", "IN", List.of(
             Table.pending("calls", "calls", "id", "caller_number", "virtual_number", "brand_id", "brand_name", "brand_source", "region_id",
                     "region", "district", "inflow_source_id", "inflow_source_name", "status", "started_at", "connected_at", "ended_at",
@@ -97,6 +105,7 @@ public enum Source {
         static final String ORDER_ROWS = "order_id IN (" + ORDERS + ")";
         static final String COMPANY_ROWS = "company_id = ?";
         static final String MEMBER_ROWS = "user_id IN (SELECT user_id FROM company_members WHERE company_id = ?)";
+        static final String TAG_VALUES = "tag_id IN (SELECT id FROM company_tags WHERE company_id = ?)";
         static final String SIGN_FILES = "id IN (SELECT file_id FROM order_inspection_signs WHERE " + ORDER_ROWS + ")";
 
         private Scope() {}
