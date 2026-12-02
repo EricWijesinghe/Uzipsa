@@ -115,7 +115,8 @@ def main():
     call("POST", "/v1/auth/staff/login", {"email": ADMIN[0], "password": "wrong"}, expect=401)
     step("staff login, wrong password rejected")
     # One design for the whole run. Phase 1 (here, through social_flow) is the pay-up-front flow, so consult-first is
-    # off for it. Phase 2 (consult_flow, last) switches it back on, the V1 default, and checks the consult request.
+    # off for it. Phase 2 (consult_flow, last) switches it back on, the V1 default, and checks the consult request
+    # and the quote flow (quote services are bookable only while consult-first is on).
     call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": False}}, staff)
     step("phase 1 (pay-up-front): consult-first off")
 
@@ -181,6 +182,34 @@ def main():
     step("completion needs photos; payout 41,600 (52,000 - 20%) scheduled")
 
     answers = {"cleaning_type": "after_interior", "luggage": "empty", "building": "apartment", "layout": "three_rooms", "duplex": False, "bathrooms": 2, "balconies": 2, "elevator": True, "floor_3_or_higher": True}
+    refused = call("POST", "/v1/bookings", {"service_code": "move_in", "address_id": big["id"], "visit_date": visit, "start_hour": 8, "answers": answers}, cust, expect=400)
+    assert refused["error"]["code"] == "quote_not_bookable", refused
+    step("pay-up-front never books a quote service: move_in -> 400 quote_not_bookable")
+
+    c = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 14, "payment_method_id": card["id"]}, cust)
+    cancelled = call("POST", f"/v1/bookings/{c['id']}/cancel", {}, cust)
+    assert cancelled["status"] == -1
+    detail = call("GET", f"/v1/admin/bookings/{c['id']}", token=staff)
+    assert detail["payments"][0]["status"] == "refunded", detail["payments"]
+    step("free cancellation refunds in full")
+
+    dash = call("GET", "/v1/admin/dashboard", token=staff)
+    call("GET", "/v1/admin/dashboard", token=cust, expect=403)
+    step(f"dashboard (30d bookings: {dash['bookings_30d']}); customer blocked from console")
+    social_flow(staff, visit)
+    consult_flow(staff, cust, big, card, bad_card, pros, visit)
+    print("ALL SMOKE CHECKS PASSED")
+
+
+def consult_flow(staff, cust, big, card, bad_card, pros, visit):
+    """Phase 2: consult-first on (the V1 default). A request takes no card, even a declined one."""
+    call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": True}}, staff)
+    step("phase 2 (V1 consult-first): consult-first on")
+    req = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust)
+    assert (req["status"], req["paid_amount"]) == (0, 0), req
+    step("consult request with a declined card: no card tried, nothing charged, status 0")
+
+    answers = {"cleaning_type": "after_interior", "luggage": "empty", "building": "apartment", "layout": "three_rooms", "duplex": False, "bathrooms": 2, "balconies": 2, "elevator": True, "floor_3_or_higher": True}
     assert call("POST", "/v1/quote/estimate", {**answers, "service_code": "move_in"})["total"] == 580800
     q = call("POST", "/v1/bookings", {"service_code": "move_in", "address_id": big["id"], "visit_date": visit, "start_hour": 8, "answers": answers}, cust)
     assert (q["status"], q["estimate"]) == (0, 580800) and q["thread_id"], q
@@ -194,38 +223,16 @@ def main():
     call("POST", f"/v1/admin/threads/{q['thread_id']}/messages", {"kind": "text", "text": "네, 확인할게요"}, staff)
     call("POST", f"/v1/admin/bookings/{q['id']}/send-quote", {"final_price": 560000, "quote_id": quotes[0]["id"]}, staff)
     paid = call("POST", f"/v1/bookings/{q['id']}/deposit", {"payment_method_id": card["id"]}, cust)
-    assert (paid["status"], paid["deposit"], paid["paid_amount"]) == (2, 56000, 56000), paid
+    assert (paid["status"], paid["deposit"], paid["paid_amount"]) == (2, 560000, 560000), paid  # consult-first: whole price at once
     my_q = call("GET", "/v1/partner/quotes", token=pros[1])
     assert my_q[0]["state"] == "selected", my_q
-    step("pro quote -> staff quote 560,000 -> 56,000 deposit -> pro attached, quote selected")
+    step("pro quote -> staff quote 560,000 -> paid in full -> pro attached, quote selected")
 
     threads = call("GET", "/v1/chat/threads", token=cust)
     assert threads[0]["unread_member"] >= 1
     call("POST", f"/v1/chat/threads/{q['thread_id']}/read", token=cust)
     step("chat unread counts and read receipts")
-
-    c = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 14, "payment_method_id": card["id"]}, cust)
-    cancelled = call("POST", f"/v1/bookings/{c['id']}/cancel", {}, cust)
-    assert cancelled["status"] == -1
-    detail = call("GET", f"/v1/admin/bookings/{c['id']}", token=staff)
-    assert detail["payments"][0]["status"] == "refunded", detail["payments"]
-    step("free cancellation refunds in full")
-
-    dash = call("GET", "/v1/admin/dashboard", token=staff)
-    call("GET", "/v1/admin/dashboard", token=cust, expect=403)
-    step(f"dashboard (30d bookings: {dash['bookings_30d']}); customer blocked from console")
-    social_flow(staff, visit)
-    consult_flow(staff, cust, big, bad_card, visit)
-    print("ALL SMOKE CHECKS PASSED")
-
-
-def consult_flow(staff, cust, big, bad_card, visit):
-    """Phase 2: consult-first on (the V1 default). A request takes no card, even a declined one."""
-    call("PUT", "/v1/admin/settings/business", {"values": {"consult_first": True}}, staff)
-    step("phase 2 (V1 consult-first): consult-first on")
-    req = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 13, "payment_method_id": bad_card["id"]}, cust)
-    assert (req["status"], req["paid_amount"]) == (0, 0), req
-    step("consult request with a declined card: no card tried, nothing charged, status 0")
+    quote_limit(visit)
 
 
 def raw(method, path, body=None, headers=None):
@@ -319,8 +326,6 @@ def social_flow(staff, visit):
     refused = call("POST", f"/v1/partner/jobs/{done['booking_id']}/accept", token=pt, expect=409)
     assert refused["error"]["code"] == "phone_required", refused
     step("social pro without a phone: accept -> 409 phone_required")
-
-    quote_limit(visit)
 
 
 def toss_leg(sc, body, visit):
