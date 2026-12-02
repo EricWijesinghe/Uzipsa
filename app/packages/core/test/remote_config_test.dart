@@ -75,38 +75,41 @@ void main() {
     expect(seen.single['api_base'], 'https://new.test');
   });
 
-  test('booking rules: pay at booking unless the server turns consult-first on, sane visit hours', () {
-    expect(RemoteConfig.fromJson(const {}).consultFirst, isFalse);
-    final on = RemoteConfig.fromJson(const {
-      'booking': {
-        'consult_first': true,
-        'visit_hour_start': 9,
-        'visit_hour_end': 18,
-      },
-    });
-    expect(
-      (on.consultFirst, on.visitHourStart, on.visitHourEnd),
-      (true, 9, 18),
-    );
-    final off = RemoteConfig.fromJson(const {
-      'booking': {'consult_first': false},
-    });
-    expect(
-      (off.consultFirst, off.visitHourStart, off.visitHourEnd),
-      (false, 7, 20),
-    );
-    // Hours out of range or reversed fall back to the defaults.
-    final bad = RemoteConfig.fromJson(const {
-      'booking': {'visit_hour_start': 21, 'visit_hour_end': 8},
-    });
-    expect((bad.visitHourStart, bad.visitHourEnd), (7, 20));
-    expect(
-      RemoteConfig.fromJson(const {
-        'booking': {'visit_hour_start': 30},
-      }).visitHourStart,
-      7,
-    );
-  });
+  test(
+    'booking rules: pay at booking unless the server turns consult-first on, sane visit hours',
+    () {
+      expect(RemoteConfig.fromJson(const {}).consultFirst, isFalse);
+      final on = RemoteConfig.fromJson(const {
+        'booking': {
+          'consult_first': true,
+          'visit_hour_start': 9,
+          'visit_hour_end': 18,
+        },
+      });
+      expect(
+        (on.consultFirst, on.visitHourStart, on.visitHourEnd),
+        (true, 9, 18),
+      );
+      final off = RemoteConfig.fromJson(const {
+        'booking': {'consult_first': false},
+      });
+      expect(
+        (off.consultFirst, off.visitHourStart, off.visitHourEnd),
+        (false, 7, 20),
+      );
+      // Hours out of range or reversed fall back to the defaults.
+      final bad = RemoteConfig.fromJson(const {
+        'booking': {'visit_hour_start': 21, 'visit_hour_end': 8},
+      });
+      expect((bad.visitHourStart, bad.visitHourEnd), (7, 20));
+      expect(
+        RemoteConfig.fromJson(const {
+          'booking': {'visit_hour_start': 30},
+        }).visitHourStart,
+        7,
+      );
+    },
+  );
 
   test('a booking reads its consult-first stage', () async {
     final t = await T.delegate.load(const Locale('ko'));
