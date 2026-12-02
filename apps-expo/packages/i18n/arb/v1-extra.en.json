@@ -1073,5 +1073,6 @@
   "fRangeHint": "Enter both dates as YYYY-MM-DD, start first.",
   "tApprovalHint": "Letters, digits and - only, up to 40.",
   "tIssuedOnHint": "YYYY-MM-DD, not after today.",
-  "err_not_requested": "This request was already handled. The list is refreshed."
+  "err_not_requested": "This request was already handled. The list is refreshed.",
+  "subListCapped": "Only the 200 most recent are shown."
 }

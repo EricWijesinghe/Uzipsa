@@ -3099,6 +3099,7 @@
  "subDiscountNote": "정기 청소는 방문마다 {percent}% 할인돼요",
  "subEvery4Weeks": "4주마다",
  "subHour": "시작 시간",
+ "subListCapped": "최근 200개만 보여요.",
  "subListEmpty": "아직 정기 청소가 없어요",
  "subMove": "날짜 변경",
  "subNeedAddress": "방문할 주소를 먼저 등록해 주세요",

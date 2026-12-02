@@ -1051,5 +1051,6 @@
   "fRangeHint": "두 날짜를 YYYY-MM-DD로 입력하세요 (시작이 종료보다 앞).",
   "tApprovalHint": "영문, 숫자, - 만 40자까지 쓸 수 있어요.",
   "tIssuedOnHint": "YYYY-MM-DD, 오늘 이후 날짜는 안 돼요.",
-  "err_not_requested": "이미 처리된 요청이에요. 목록을 새로 불러왔어요."
+  "err_not_requested": "이미 처리된 요청이에요. 목록을 새로 불러왔어요.",
+  "subListCapped": "최근 200개만 보여요."
 }

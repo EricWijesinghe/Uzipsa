@@ -3099,6 +3099,7 @@
  "subDiscountNote": "Subscriptions get {percent}% off each visit",
  "subEvery4Weeks": "Every 4 weeks",
  "subHour": "Arrival time",
+ "subListCapped": "Only the 200 most recent are shown.",
  "subListEmpty": "No subscriptions yet",
  "subMove": "Move this visit",
  "subNeedAddress": "Add a visit address first",
