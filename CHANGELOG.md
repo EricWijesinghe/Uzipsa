@@ -8,6 +8,26 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-05
+
+3.5.0 brings the call desk for DODA's counselors (calls in the console and a Windows desk app), the console apps for phones, and the last screens of the previous console: settlements and payouts, finance, quotes, subscriptions and renewals, server updates and the setup wizard. It also gives the developer their own console on their own address. The call desk and the app passkeys stay off until the developer turns them on under 개발자 설정; the console apps are ready for store review but not yet submitted.
+
+### Added
+- Call desk (상담 전화): calls to DODA's 050 numbers and rings on the office keyphones come in from the phone companies (Delphicom 050 and LG U+ Centrex). Staff see the calls ringing right now, a searchable call log with memos (an earlier memo is kept, and two people saving at once cannot overwrite each other), numbers by desk, source, brand, 050 number and hour with a CSV download that asks the password again, and which orders from CLEANUS followed a call. Call records follow the retention rules and are erased with a customer's other personal data.
+- Keyphones and 050 numbers (키폰·050, admins): which keyphone sits at whose desk, what each 050 number stands for (brand, source, region) and the phone company keys. Only the developer can set a keyphone's Centrex password.
+- Counselor desk app for Windows (상담 데스크): a ring card pops up for calls on the counselor's own keyphone with the caller's earlier calls; memos save on their own after two seconds or on leaving the field, and brand and who answered can be corrected. Quick tags, the quote lookup and the booking board come from the server. A keyphone's Centrex password goes only to that seat's counselor, and every hand-out is logged for a year. The app installs per user, so updates need no administrator, and installs only an update whose signature checks out; admins choose the update it gets.
+- Console apps for phones: 상담 앱 for staff (iPhone and Android) and 관리 앱 for admins (Android, through Managed Google Play). With 앱 패스키 on, they sign in with the same passkeys as the web console; the developer first enters both apps' signing key fingerprints. The staff app carries no admin screens and neither app carries the developer's.
+- Settlements and payouts (정산, admins): settlement lines by state with hold and release, payout runs per day, Toss sending, manual bank transfer with the account number shown only on request and recorded, Toss checks, failures with a reason, retry, payee tax type and Toss seller registration. Every money step asks the password again.
+- Finance (재무, admins): the finance report, the tax tools and the tax invoice queue, next to the payout account approvals.
+- Quotes desk (견적 데스크), regular cleaning subscriptions (정기 청소 구독, admins) and the renewal calendar (갱신 일정, admins).
+- Server updates and the setup wizard for the developer (서버 업데이트, 설정 마법사): update now, update channel and schedule, skip, backup, restart, rollback, the sealed key copy and the update log; setup progress, store build, heartbeat, app links, domain move with a DNS check, former addresses, the move checklist, the work address and split, and the Toss payout switch. Every server job asks the password first.
+- Developer console and developer address: the developer's screens now live in their own console at /dev/, and the /admin console no longer has them. Once the developer sets a developer address (from the console, or `sudo dahae devhost`), /dev/ opens only there and only from the developer's own network (Tailscale).
+- 이전 콘솔 끄기 (close the previous console): turned on only from the developer address. From then on the previous console shows the website's 404 page and developer actions work only through the developer address; it can be turned off again from any address.
+
+### Changed
+- Confirming the store build in the previous console now asks for the developer's password again.
+- The previous console is only needed for 파트너 (partners) now.
+
 ## [3.4.0] - 2026-12-03
 
 3.4.0 brings the team app (우집사 팀) for DODA's team leaders and workers, and the console screens that go with it. The team app parts stay off until the developer turns on the team app switch under 시스템 상태. It also fixes one order of power across every app (developer, admin, staff, team, customer) and makes the critical settings the developer's alone. The team app is ready for store review but not yet submitted.
