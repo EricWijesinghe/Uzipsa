@@ -118,12 +118,12 @@ class BreachCheckAppTest {
         Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", dev.id()).update();
         Account admin = account("admin");
         String put = "/v1/admin/features/" + Features.BREACH_CHECK;
-        assertEquals("selftest_required", app.call("PUT", put, dev.staff().token(), Json.obj("on", true), STEP, dev.staff().stepup()).code());
+        assertEquals("breach_selftest_required", app.call("PUT", put, dev.staff().token(), Json.obj("on", true), STEP, dev.staff().stepup()).code());
         assertEquals(403, post("/v1/admin/access/breach-test", admin.staff().token(), null).status(), "the developer's only");
         Res miss = post("/v1/admin/access/breach-test", dev.staff().token(), null);
         assertEquals(false, miss.at("hit"), miss.toString());
         assertEquals(true, miss.at("reachable"));
-        assertEquals("selftest_required", app.call("PUT", put, dev.staff().token(), Json.obj("on", true), STEP, dev.staff().stepup()).code(),
+        assertEquals("breach_selftest_required", app.call("PUT", put, dev.staff().token(), Json.obj("on", true), STEP, dev.staff().stepup()).code(),
                 "a miss is no proof");
         listed("password");
         assertEquals(true, post("/v1/admin/access/breach-test", dev.staff().token(), null).at("hit"));

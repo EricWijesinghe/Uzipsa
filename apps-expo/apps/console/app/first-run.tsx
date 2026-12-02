@@ -68,7 +68,8 @@ export default function FirstRun() {
           onChangeText={(email) => set({ email })}
           keyboardType="email-address"
           autoCapitalize="none"
-          autoComplete="email"
+          autoComplete="username"
+          textContentType="username"
         />
         <LabeledField
           label={t('cPassword')}
@@ -77,6 +78,7 @@ export default function FirstRun() {
           onChangeText={(password) => set({ password })}
           secureTextEntry
           autoComplete="new-password"
+          textContentType="newPassword"
         />
         {failure ? (
           <Txt color={light.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">

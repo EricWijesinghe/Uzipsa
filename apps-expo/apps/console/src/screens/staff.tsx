@@ -21,6 +21,7 @@ import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, 
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
+import { AccessReviewView } from './access-review';
 import { StaffAccessSheet } from './staff-access';
 
 type Channel = 'sms' | 'copy';
@@ -60,8 +61,31 @@ export default function StaffScreen() {
   const resettingHeld = useHeld(resetting);
   // The dialog unmounts after its exit fade, so the one-time code does not stay in its held content.
   const codeHeld = useHeld(code);
+  // 접근 점검: with the switch on, or for the developer's preview (the switch's self-test) while it is off.
+  const features = useAdmin(['features'], adminFeatures).data;
+  const reviewOpen = features?.features?.access_review === true || features?.viewer_is_developer === true;
+  const [tab, setTab] = useState<'staff' | 'review'>('staff');
+  const tabs = reviewOpen ? (
+    <FilterChips
+      inset={0}
+      options={[
+        { key: 'staff' as const, label: t('arTabStaff') },
+        { key: 'review' as const, label: t('arTab') },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  ) : null;
+  if (reviewOpen && tab === 'review')
+    return (
+      <Screen>
+        {tabs}
+        <AccessReviewView />
+      </Screen>
+    );
   return (
     <Screen>
+      {tabs}
       <View style={s.end}>
         <PrimaryButton compact label={t('cStaffInvite')} onPress={() => setInviting(true)} />
       </View>

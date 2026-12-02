@@ -1,11 +1,14 @@
 package malkkeum.api.importer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.crypto.Cipher;
@@ -123,5 +126,99 @@ class TransformTest {
     void maskKeepsOnlyTheEnds() {
         assertEquals("010****5678", Transform.maskPhone("01012345678"));
         assertEquals("010***5678", Transform.maskPhone("0101235678"));
+    }
+
+    @Test
+    void accountNumbersNeverLeaveWhole() {
+        assertEquals("입금 계좌 ***-******-**-3333 시험상호", Transform.maskAccounts("입금 계좌 999-111111-22-3333 시험상호"));
+        assertEquals("************3333", Transform.maskAccounts("9991111122223333"));
+        assertEquals("*** ****** 3333", Transform.maskAccounts("999 111111 3333"));
+        String plain = "예약금 100000원, 2026-10-20 오전, 문의 02-123-4567";
+        assertEquals(plain, Transform.maskAccounts(plain), "amounts, dates and short numbers stay");
+        assertNull(Transform.maskAccounts(null));
+        Map<String, Object> snap = Transform.accountSnapshot("deposit_guide", "004", "999-111111-22-3333", "시험상호");
+        assertEquals("3333", snap.get("account_last4"));
+        assertEquals("004", snap.get("bank_code"));
+        assertEquals("시험상호", snap.get("holder_name"));
+        assertFalse(snap.containsKey("account_number"));
+        assertFalse(snap.toString().contains("111111"));
+        assertNull(Transform.accountSnapshot("intake_request", null, null, null).get("account_last4"));
+        Map<String, Object> r = new HashMap<>(Map.of("status", "RECEIVED", "created_at", "2026-11-01T08:30", "staff_note", "환불 계좌 999-111111-22-3333"));
+        String memo = Transform.cleanus(r, "01044445555").booking().memo();
+        assertTrue(memo.contains("***-******-**-3333") && !memo.contains("111111"), memo);
+    }
+
+    @Test
+    void everyCleanusTimeAndTextKindMaps() {
+        String[][] cases = {{"MORNING", "morning", "9"}, {"AFTERNOON", "afternoon", "13"}, {"BETWEEN", "between", "9"}, {"ANY", "any", "9"}};
+        for (String[] c : cases) {
+            Transform.Result res = Transform.cleanus(Map.of("status", "RECEIVED", "scheduled_time", c[0], "created_at", "2026-11-01T08:30"), "01044445555");
+            assertNull(res.unmapped(), c[0]);
+            assertEquals(c[1], res.booking().timeSlot());
+            assertEquals(Short.parseShort(c[2]), res.booking().startHour());
+        }
+        Transform.Booking none = Transform.cleanus(Map.of("status", "RECEIVED", "created_at", "2026-11-01T08:30"), "01044445555").booking();
+        assertNull(none.timeSlot());
+        assertEquals(9, none.startHour());
+        String[][] kinds = {{"DEPOSIT_GUIDE", "deposit_guide"}, {"INTAKE_REQUEST", "intake_request"}, {"BALANCE_REQUEST", "balance_request"},
+                {"VISIT_GUIDE", "visit_guide"}, {"BANK", "bank_guide"}};
+        for (String[] k : kinds) assertEquals(Optional.of(k[1]), Transform.messageKind(k[0]));
+        assertEquals(Optional.empty(), Transform.messageKind("PROMO"));
+    }
+
+    @Test
+    void signsWithoutNoticeGetTheFixedText() {
+        assertEquals(Transform.SIGN_NOTICE_MISSING, Transform.signNotice(null), "pre-V27 sign");
+        assertEquals(Transform.SIGN_NOTICE_MISSING, Transform.signNotice("  "));
+        assertEquals("작업 확인 고지", Transform.signNotice("작업 확인 고지"));
+    }
+
+    @Test
+    void cleanusBookingCarriesTheOfficeColumns() {
+        Map<String, Object> r = new HashMap<>();
+        r.put("status", "BALANCE_REQUESTED");
+        r.put("created_at", "2026-11-01T08:30");
+        r.put("extra_amount", 30_000L);
+        r.put("depositor_name", "시험입금");
+        r.put("legal_dong_code", "1111010100");
+        r.put("contract_agreed_at", "2026-11-02T10:00");
+        r.put("contract_agreed_title", "시험 계약서");
+        r.put("intake_submitted_at", "2026-11-02T10:05");
+        r.put("balance_requested_at", "2026-11-09T17:00");
+        Transform.Booking b = Transform.cleanus(r, "01044445555").booking();
+        assertEquals("balance_requested", b.stage());
+        assertEquals(30_000L, b.extra());
+        assertEquals("시험입금", b.depositorName());
+        assertEquals("1111010100", b.legalDongCode());
+        assertEquals(LocalDateTime.parse("2026-11-02T10:05"), b.intakeSubmittedAt());
+        assertEquals(LocalDateTime.parse("2026-11-09T17:00"), b.balanceRequestedAt());
+        assertEquals(LocalDateTime.parse("2026-11-02T10:00"), b.contractAgreedAt());
+        assertEquals("시험 계약서", ((Map<?, ?>) b.contractSnapshot().get("contract")).get("title"));
+        assertEquals("2026-11-02T10:00+09:00", b.contractSnapshot().get("contract_agreed_at"));
+        assertNull(b.balanceCollect(), "only a closed order says who collected the balance");
+        r.put("legal_dong_code", "11110");
+        assertNull(Transform.cleanus(r, "01044445555").booking().legalDongCode(), "not a 10-digit legal-dong code");
+        r.put("status", "CLOSED");
+        assertNull(Transform.cleanus(r, "01044445555").booking().stage());
+        assertEquals("office", Transform.cleanus(r, "01044445555").booking().balanceCollect(), "an old CLOSED order without settle_kind was the office's");
+        r.put("settle_kind", "LEADER");
+        assertEquals("leader", Transform.cleanus(r, "01044445555").booking().balanceCollect());
+        r.put("settle_kind", "TEAM");
+        assertEquals("settle_kind:team", Transform.cleanus(r, "01044445555").unmapped());
+    }
+
+    @Test
+    void cleanusTagsKeepTheirGroupColourAndVisibility() {
+        Map<String, Object> g = new HashMap<>(Map.of("name", "브랜드", "color", "PURPLE", "multi_select", true, "representative", 0L, "show_manager", 1L,
+                "show_leader", false, "show_customer", true, "sort_order", 2L));
+        Map<String, Object> v = new HashMap<>(Map.of("name", "시험브랜드", "sort_order", 3L));
+        Transform.Tag t = Transform.cleanusTag(g, v).orElseThrow();
+        assertEquals(new Transform.Tag("브랜드", "시험브랜드", "#AF52DE", true, false, List.of("admin", "staff"), true, true, 2003), t);
+        g.remove("color");
+        assertEquals("#8E8E93", Transform.cleanusTag(g, v).orElseThrow().color());
+        v.put("deleted_at", "2026-10-01T09:00");
+        assertFalse(Transform.cleanusTag(g, v).orElseThrow().active());
+        g.put("color", "MAUVE");
+        assertEquals(Optional.empty(), Transform.cleanusTag(g, v), "an unknown colour key blocks instead of guessing");
     }
 }

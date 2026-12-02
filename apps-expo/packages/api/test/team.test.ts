@@ -13,6 +13,8 @@ import {
   teamClaim,
   teamDeviceId,
   teamDevices,
+  teamSignInPolicy,
+  setTeamUnlock,
   teamEntryCode,
   teamJob,
   teamJobs,
@@ -113,6 +115,10 @@ describe('team reads', () => {
     await store.set(TEAM_DEVICE_SECRET, 'dk1');
     await approveTeamDevice(api, 'd1', store);
     expect(calls.at(-1)?.headers.get(TEAM_KEY_HEADER)).toBe('dk1');
+    await teamSignInPolicy(api);
+    await setTeamUnlock(api, 'pin', store);
+    expect(calls.at(-1)?.headers.get(TEAM_KEY_HEADER)).toBe('dk1');
+    expect(calls.at(-1)?.body).toEqual({ unlock_kind: 'pin' });
     expect(calls.map((c) => `${c.method} ${c.path}${c.query}`)).toEqual([
       'GET /v1/team/jobs?from=2030-01-01&to=2030-01-07',
       'GET /v1/team/jobs/j%2F1',
@@ -121,6 +127,8 @@ describe('team reads', () => {
       'GET /v1/me/capabilities',
       'GET /v1/team/devices',
       'POST /v1/team/devices/d1/approve',
+      'GET /v1/team/sign-in',
+      'PUT /v1/team/devices/unlock',
     ]);
   });
 });

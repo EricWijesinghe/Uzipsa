@@ -58,13 +58,30 @@ public final class Features {
      */
     public static final String ACCOUNT_CONTROL = "account_control";
     /**
+     * M10.2: the minimum sign-in factor per role (settings group {@code access}), own sign-in choices, and the PIN or
+     * fingerprint unlock of the phone apps. Off, the minimums are "password" and the new routes answer 404 to all but the
+     * developer. Turned on only after the developer enrolled an unlock on a phone (SignInPolicy.selfTested).
+     */
+    public static final String SIGN_IN_CHOICES = "sign_in_choices";
+    /**
+     * M10.5: the well-known files name the staff, admin and team apps for saved passwords and sign-in codes
+     * (webcredentials, Android get_login_creds), as {@link #NATIVE_PASSKEYS} does for passkeys. Off, the files stay as before.
+     */
+    public static final String AUTOFILL_LINKS = "autofill_links";
+    /**
+     * M10.5: the access review (accounts below the caller, CSV with a recent step-up), the stale-accounts preview and the
+     * daily stale-accounts job (setting stale_account_days). Off, those routes answer 404 to all but the developer and the
+     * job does nothing. Turned on only after the developer viewed the preview within 24 h (AccessReviewRoutes.selfTested).
+     */
+    public static final String ACCESS_REVIEW = "access_review";
+    /**
      * M10.3: new staff passwords are checked against the Pwned Passwords range API (only 5 hex characters of the SHA-1
      * leave) and the account's last five; a breached password found at sign-in is marked and must be changed. Turned on
      * only after the developer's breach self-test answered a hit (BreachCheckRoutes.selfTested).
      */
     public static final String BREACH_CHECK = "breach_check";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, BREACH_CHECK);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK);
 
     private Features() {}
 
