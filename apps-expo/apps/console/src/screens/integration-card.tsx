@@ -75,6 +75,7 @@ export const SETUP_RESULTS: Record<string, MessageKey> = {
   provider_error: 'cSetupUnreachable',
   not_configured: 'cSetupNotConnected',
   ip_not_allowed: 'cSetupSmsIpNotAllowed',
+  missing_permission: 'cSetupSmsMissingPermission',
   sender_not_registered: 'cSetupSmsSenderMissing',
   sender_pending: 'cSetupSmsSenderPending',
   sender_unusable: 'cSetupSmsSenderUnusable',
@@ -82,11 +83,21 @@ export const SETUP_RESULTS: Record<string, MessageKey> = {
   low_balance: 'cSetupSmsLowBalance',
 };
 
-/** What the Solapi test found: the server IP for the allow-list, the balance, Solapi's own words, failed texts to resend. */
+/** What a missing Solapi permission leaves unchecked, shown above the permission to add. */
+const SCOPE_EFFECT: Record<string, MessageKey> = {
+  'cash:read': 'cSetupSmsBalanceHidden',
+  'senderid:read': 'cSetupSmsSenderUnchecked',
+};
+
+/**
+ * What the Solapi test found: the server IP for the allow-list, the balance, permissions the key lacks but the check
+ * passes without, Solapi's own words, failed texts to resend.
+ */
 function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; busy: boolean }) {
   const { t, won } = useT();
   const last = (r.last_send_error ?? null) as Json | null;
   const dead = Number(r.dead_letters ?? 0);
+  const warnings = (Array.isArray(r.warnings) ? r.warnings : []) as Json[];
   const ipCause = r.code === 'ip_not_allowed' || r.hint === 'ip_not_allowed';
   const reason = !last
     ? ''
@@ -104,6 +115,15 @@ function SmsCheckDetail({ r, onRetry, busy }: { r: Json; onRetry: () => void; bu
         <Muted>{t('cSetupSmsEgressIpUnknown')}</Muted>
       ) : null}
       {typeof r.balance === 'number' ? <Muted>{t('cSetupSmsBalance', { amount: won(r.balance) })}</Muted> : null}
+      {warnings.map((w) => {
+        const effect = SCOPE_EFFECT[str(w.scope)];
+        return (
+          <View key={str(w.scope)}>
+            {effect ? <Muted>{t(effect)}</Muted> : null}
+            <Muted>{t('cSetupSmsMissingPermission', { scope: str(w.scope) })}</Muted>
+          </View>
+        );
+      })}
       {r.provider_message ? <Muted>{t('cSetupSmsProviderSays', { message: str(r.provider_message) })}</Muted> : null}
       {last ? <Txt color={light.danger}>{t('cSetupSmsLastFail', { reason })}</Txt> : null}
       {dead > 0 ? (
@@ -214,7 +234,10 @@ export function IntegrationCard({ card, webhook }: { card: Json; webhook: string
         <Txt color={result.ok ? light.brand : light.danger} accessibilityLiveRegion="polite">
           {result.ok
             ? t('cSetupConnected')
-            : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue', { status: str(result.sender_status) })}
+            : t(SETUP_RESULTS[str(result.code)] ?? 'cInvalidValue', {
+                status: str(result.sender_status),
+                scope: str(result.scope),
+              })}
         </Txt>
       ) : null}
       {result && code === 'solapi' ? <SmsCheckDetail r={result} onRetry={() => void retry()} busy={busy} /> : null}
