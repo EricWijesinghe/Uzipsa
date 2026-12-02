@@ -275,7 +275,14 @@ class _HomeTabState extends State<HomeTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _GroupGrid(groups: _groups, services: app.services),
+                _GroupGrid(
+                  // A group none of whose services are offered (이사·입주 quotes switched off) has nothing to book.
+                  groups: [
+                    for (final g in _groups)
+                      if (groupMembers(g, app.services).isNotEmpty) g,
+                  ],
+                  services: app.services,
+                ),
                 if (!signedIn) const WelcomeOfferLine(),
                 const SizedBox(height: Space.md),
                 Divider(height: 1, thickness: 1, color: c.line),

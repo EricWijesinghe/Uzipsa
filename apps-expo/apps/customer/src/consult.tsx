@@ -2,17 +2,98 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import { getMe, queryKeys, requestConsultation, useApi } from '@uzipsa/api';
+import {
+  getMe,
+  paymentMethods,
+  queryKeys,
+  requestConsultation,
+  startBookingCheckout,
+  useApi,
+  type CheckoutIntent,
+} from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { ConfirmDialog, PrimaryButton, useToast } from '@uzipsa/ui';
 
 import { consultDraft, setDraft, useDraft } from './draft';
+import { useConsultFirst } from './gates';
+import { openPayPage } from './pay';
 
 /**
- * The last step's button (c11): asks once, then sends the request without payment (`consult: true`) and opens the
- * done screen (c12) in place of the flow. A nameless account gives its name first.
+ * The last step's button. With the owner's consult_first switch off (the Uzipsa default) it shows the final price and
+ * pays it at once; on, it asks for a consultation.
  */
 export function ConsultButton({ label }: { label?: string }) {
+  return useConsultFirst() ? <AskButton label={label} /> : <PayNowButton label={label} />;
+}
+
+/**
+ * Pay-now: the server prices the booking (a checkout), the dialog shows that final amount, and 결제하기 opens the Toss
+ * page. Nothing is added after payment. A nameless account gives its name first.
+ */
+function PayNowButton({ label }: { label?: string }) {
+  const { t, won, error } = useT();
+  const api = useApi();
+  const router = useRouter();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const body = consultDraft(useDraft());
+  const [intent, setIntent] = useState<CheckoutIntent | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (step: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await step();
+    } catch (e) {
+      toast(error(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const price = () =>
+    run(async () => {
+      if (!body) return;
+      const me = await queryClient.fetchQuery({ queryKey: queryKeys.me, queryFn: () => getMe(api) });
+      if (!me.name?.trim()) {
+        router.push({ pathname: '/sign-in', params: { step: 'profile' } });
+        return;
+      }
+      const methods = (await paymentMethods(api))
+        .filter((m) => m.flow === 'checkout' && m.gateway === 'tosspayments')
+        .map((m) => m.code);
+      // shortcut: card when offered, else the first method; add pay.tsx's method sheet if several must be chosen here.
+      const method = methods.includes('card') ? 'card' : methods[0];
+      if (!method) throw Object.assign(new Error('disabled'), { code: 'payment_method_disabled' });
+      setIntent(await startBookingCheckout(api, method, body));
+    });
+  const pay = (i: CheckoutIntent) =>
+    run(async () => {
+      setIntent(null);
+      await openPayPage(api, router, i, '');
+    });
+
+  return (
+    <>
+      <PrimaryButton label={label ?? t('next')} onPress={() => void price()} disabled={!body} busy={busy} />
+      <ConfirmDialog
+        visible={intent !== null}
+        title={intent ? t('payAmount', { amount: won(intent.amount) }) : ''}
+        body={t('payNoExtraCharge')}
+        confirmLabel={t('payDeposit')}
+        cancelLabel={t('cancel')}
+        onConfirm={() => intent && void pay(intent)}
+        onCancel={() => setIntent(null)}
+        busy={busy}
+      />
+    </>
+  );
+}
+
+/**
+ * Consult-first: asks once, then sends the request without payment (`consult: true`) and opens the done screen (c12)
+ * in place of the flow. A nameless account gives its name first.
+ */
+function AskButton({ label }: { label?: string }) {
   const { t, error } = useT();
   const api = useApi();
   const router = useRouter();

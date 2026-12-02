@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1369,7 +1370,7 @@ class TEn extends T {
 
   @override
   String get svcNotes_disinfection =>
-      'Prices assume about 30 pyeong\nLarger homes are adjusted in chat';
+      'Prices assume about 30 pyeong\nNo additional charges after payment.';
 
   @override
   String get ok => 'OK';
@@ -1772,7 +1773,7 @@ class TEn extends T {
       'Our team will suggest the right service for your home.';
 
   @override
-  String get consultCta => 'Ask our team';
+  String get consultCta => 'Ask us';
 
   @override
   String get addressTitle => 'Where should we go?';
@@ -1938,9 +1939,6 @@ class TEn extends T {
   }
 
   @override
-  String get payNoExtraCharge => 'No additional charges after payment.';
-
-  @override
   String get needMethod => 'Add a payment method first';
 
   @override
@@ -2036,7 +2034,7 @@ class TEn extends T {
   String get paid => 'Paid';
 
   @override
-  String get askTeam => 'Message our team';
+  String get askTeam => 'Message us';
 
   @override
   String get cancelBooking => 'Cancel booking';
@@ -2103,6 +2101,9 @@ class TEn extends T {
 
   @override
   String get payDeposit => 'Pay now';
+
+  @override
+  String get payNoExtraCharge => 'No additional charges after payment.';
 
   @override
   String get waitingQuote => 'Our team is preparing your quote';
@@ -2738,7 +2739,7 @@ class TEn extends T {
 
   @override
   String dfStudioNote(String max) {
-    return '※ Homes over $max pyeong can\'t book studio cleaning. We\'ll suggest the right service in chat.';
+    return '※ Homes over $max pyeong can\'t book studio cleaning. Please choose another cleaning service.';
   }
 
   @override
@@ -2785,7 +2786,8 @@ class TEn extends T {
   String get dfVisitTime => 'Visit time';
 
   @override
-  String get dfConsultNote => 'We\'ll help you with this in chat.';
+  String get dfConsultNote =>
+      'Ask us and we\'ll point you to the right service.';
 
   @override
   String get dfSelect => 'Choose';
@@ -2822,7 +2824,7 @@ class TEn extends T {
   String get dfNoTools => 'Missing some tools?';
 
   @override
-  String get dfNoToolsBody => 'Ask our team what to prepare';
+  String get dfNoToolsBody => 'Questions about what to prepare? Ask us';
 
   @override
   String get dfPayTitle => 'Choose discounts and payment.';
@@ -3934,18 +3936,18 @@ class TEn extends T {
   String get guestFlowTitle => 'Here is how a booking works';
 
   @override
-  String get guestFlowQuote => 'Request';
+  String get guestFlowQuote => 'Choose';
 
   @override
   String get guestFlowQuoteBody =>
-      'Tell us the service and the day you would like';
+      'Pick the service and the day you would like';
 
   @override
-  String get guestFlowConfirm => 'Price and date';
+  String get guestFlowConfirm => 'Pay';
 
   @override
   String get guestFlowConfirmBody =>
-      'We send the price and visit date in chat. Paying confirms the booking';
+      'See the final price and pay to confirm the booking';
 
   @override
   String get guestFlowVisit => 'Visit';
@@ -4429,7 +4431,7 @@ class TEn extends T {
 
   @override
   String get svcNote_studio_limit =>
-      'Homes over 10 pyeong can\'t book studio cleaning. We\'ll suggest the right service in chat.';
+      'Homes over 10 pyeong can\'t book studio cleaning. Please choose another cleaning service.';
 
   @override
   String get cOps => 'System status';

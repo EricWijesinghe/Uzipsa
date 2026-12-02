@@ -15,9 +15,10 @@ import { useServices } from '../../src/api';
 import { setDraft, updateDraft } from '../../src/draft';
 import { addressStep, serviceRoute } from '../../src/flow';
 import { BackHeader } from '../../src/header';
+import { useConsultFirst } from '../../src/gates';
 import { requireSignIn } from '../../src/sign-in';
 
-/** Service detail (c07). Prices read 예상 금액: the amount is set in the consultation. */
+/** Service detail (c07). Pay-now: the price is final; with consult_first on it reads 예상 금액, set in the consultation. */
 export default function ServiceScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const services = useServices();
@@ -64,6 +65,8 @@ function ScopeLink({ code }: { code: string }) {
 
 function Detail({ s }: { s: Service }) {
   const { t, service, serviceDesc, serviceNotes, unitTitle, unit, duration, won, error } = useT();
+  // Pay-now (consult_first off): the shown price is the final price, nothing is settled in a consultation.
+  const consult = useConsultFirst();
   const router = useRouter();
   const api = useApi();
   const toast = useToast();
@@ -136,9 +139,9 @@ function Detail({ s }: { s: Service }) {
               {type === 'fixed' ? <Fact label={t('dfDuration')} value={duration(minutes)} /> : null}
               {type === 'fixed' ? <View style={st.factRule} /> : null}
               <Fact
-                label={t('estimate')}
+                label={t(consult ? 'estimate' : 'dfPriceVat')}
                 value={price === null ? t('v1PriceAfterConsult') : won(price)}
-                note={price === null ? undefined : t('v1PriceAfterConsult')}
+                note={price === null ? undefined : t(consult ? 'v1PriceAfterConsult' : 'payNoExtraCharge')}
               />
             </View>
           </View>
@@ -217,18 +220,20 @@ function Detail({ s }: { s: Service }) {
                 {won(price)}
               </Txt>
               <Txt variant="small" color={light.inkMuted}>
-                {[t('estimate'), minutes > 0 ? duration(minutes) : null, t('vatIncluded')].filter(Boolean).join(' · ')}
+                {[consult ? t('estimate') : null, minutes > 0 ? duration(minutes) : null, t('vatIncluded')]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Txt>
             </>
           ) : (
             <Txt variant="small" color={light.inkMuted}>
-              {t('v1PriceAfterConsult')}
+              {consult ? t('v1PriceAfterConsult') : ''}
             </Txt>
           )}
         </View>
         <View style={st.barButton}>
           <PrimaryButton
-            label={type === 'fixed' || type === 'quote' ? t('dfBookNow') : t('next')}
+            label={type === 'fixed' || type === 'quote' ? t(consult ? 'consultAskButton' : 'dfBookNow') : t('next')}
             onPress={() => void next()}
             disabled={type === 'counts' && items === 0}
             busy={busy}

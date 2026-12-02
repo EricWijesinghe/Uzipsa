@@ -26,10 +26,10 @@ class CustomerTestHost extends StatelessWidget {
   final AppState app;
   final Widget home;
 
-  /// The booking flow before consult-first (checkout, deposit wording, team step): what most screen tests cover.
+  /// Pay-now booking (checkout, the Uzipsa default): what most screen tests cover.
   /// Consult-first tests pass [consultFlow].
   static const legacyFlow = RemoteConfig(consultFirst: false);
-  static const consultFlow = RemoteConfig();
+  static const consultFlow = RemoteConfig(consultFirst: true);
 
   /// Server switches (maintenance). Wraps the whole app so pushed routes see them too.
   final RemoteConfig config;
