@@ -87,6 +87,11 @@ public class StaffAccessRoutes {
         return Rank.ofStaff(db, id).orElseThrow(ApiError::notFound);
     }
 
+    /** An admin account is the developer's: the developer gate (single-use step-up) on top of the rank check. */
+    private void adminTargetGate(HttpServletRequest req, Auth.Caller a, UUID id) {
+        if (target(a, id) == Rank.ADMIN) guard.developer(req, a);
+    }
+
     /** Lockout rows of one account: its staff sign-in keys by email (exact match, no LIKE on the email) and its factor keys by id. */
     static int clearLockoutsTx(JdbcClient db, UUID id, String email) {
         return Sql.on(db, """
@@ -170,7 +175,7 @@ public class StaffAccessRoutes {
     public ResponseEntity<byte[]> revokeSessions(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
-        target(a, id);
+        adminTargetGate(req, a, id);
         tx.executeWithoutResult(s -> Owner.endSessionsTx(db, id));
         Ops.audit(db, "staff", a.id(), "staff.sessions_revoked", id.toString(), Map.of());
         return Http.json(200, Json.obj("ok", true));
@@ -180,7 +185,7 @@ public class StaffAccessRoutes {
     public ResponseEntity<byte[]> unlock(HttpServletRequest req, @PathVariable("id") String idText) {
         Auth.Caller a = admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
-        target(a, id);
+        adminTargetGate(req, a, id);
         tx.executeWithoutResult(s -> {
             String email = Sql.on(db, "UPDATE staff SET failed_logins = 0, locked_until = NULL WHERE id = $1 RETURNING email", id)
                     .query(String.class).optional().orElseThrow(ApiError::notFound);

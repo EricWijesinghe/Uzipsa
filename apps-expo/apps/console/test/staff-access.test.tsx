@@ -55,6 +55,7 @@ describe('계정 관리', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: t('accUnlock') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/staff/s1/unlock')).toHaveLength(1));
+    expect(await screen.findByText(t('cDone'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('accTempIssue') }));
     expect(await screen.findByText(t('accTempConfirm'))).toBeTruthy();
