@@ -573,6 +573,7 @@
  "cRbCheck_work_host_dns": "직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기",
  "cRbChecklistHint": "바깥 서비스마다 새 값을 복사해 넣고 체크하세요.",
  "cRbChecklistTitle": "옮긴 뒤 할 일",
+ "cRbDaily": "매일",
  "cRbDays": "월,화,수,목,금,토,일",
  "cRbDeriveFailed": "로고로 이미지를 만들지 못했어요. 다른 PNG나 JPG 파일로 해 보세요.",
  "cRbDomainAliases": "예전 주소 (계속 연결돼요)",

@@ -227,7 +227,7 @@ flowchart LR
 | 업데이트 | `dahae update`로 새 버전을 받아요. 먼저 백업하고, 새 버전이 응답하지 않으면 이전 버전으로 되돌려요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update`, `cmd_rollback`) |
 | 되돌리기 | `dahae rollback`으로 이전 버전 이미지로 돌아가요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`cmd_rollback`) |
 | 채널 | 안정(stable)과 베타(beta) 채널 중에서 고르고, 채널 설치 주소도 달라요. | 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`cmd_channel`) |
-| 자동 업데이트 | 요일과 시각을 정하면 그때 업데이트해요. 백업과 같은 잠금을 써서 겹치지 않아요. | 시스템, 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update_schedule`, `cmd_auto_update`) |
+| 자동 업데이트 | 요일(또는 매일)과 시각을 정하면 그때 업데이트해요. 백업과 같은 잠금을 써서 겹치지 않아요. | 시스템, 사장님 | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update_schedule`, `cmd_auto_update`) |
 | 콘솔에서 서버 작업 | 콘솔에서 백업 실행, 업데이트, 채널 변경, 재시작 같은 작업을 요청해요. 요청은 작업 파일이 되고, 서버의 실행 스크립트가 정해진 종류만 실행해요. | 사장님 | [`host_jobs.rs`](../backend/crates/api/src/host_jobs.rs), [`host_status.rs`](../backend/crates/api/src/host_status.rs), [deploy 폴더](../deploy) |
 | 운영 상태 | 외부 연동별 마지막 성공과 실패, 디스크, 데이터베이스 상태를 보여 줘요. 오류 코드만 저장하고 제공사 메시지는 저장하지 않아요. | 사장님 | [`ops.rs`](../backend/crates/api/src/ops.rs), [`routes/ops.rs`](../backend/crates/api/src/routes/ops.rs) |
 | 사장님 알림 | 실패, 백업 문제, 디스크 부족을 콘솔, 문자, 푸시로 알려요. 같은 사건은 쿨다운 동안 한 번만 보내요. 밤 시간(KST)에는 보류했다가 아침에 보내요. | 사장님 | [`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) |
@@ -572,7 +572,7 @@ This edition (Uzipsa) has no automatic (AI) replies. Customer and partner chats 
 | Update | `dahae update` takes a backup first and rolls back to the previous version if the new one does not answer. | Owner | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update`, `cmd_rollback`) |
 | Rollback | `dahae rollback` returns to the previous image. | Owner | [`deploy/install.sh`](../deploy/install.sh) (`cmd_rollback`) |
 | Channels | Stable or beta; the install address differs per channel. | Owner | [`deploy/install.sh`](../deploy/install.sh) (`cmd_channel`) |
-| Scheduled update | A chosen weekday and time; shares the lock with backups so they never overlap. | System, owner | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update_schedule`, `cmd_auto_update`) |
+| Scheduled update | A chosen weekday (or every day) and time; shares the lock with backups so they never overlap. | System, owner | [`deploy/install.sh`](../deploy/install.sh) (`cmd_update_schedule`, `cmd_auto_update`) |
 | Server jobs from the console | Owner queues backup, update, channel, restart and similar jobs; a request becomes a job file, and the server-side script executes only the listed kinds. | Owner | [`host_jobs.rs`](../backend/crates/api/src/host_jobs.rs), [`host_status.rs`](../backend/crates/api/src/host_status.rs), [deploy 폴더](../deploy) |
 | Operations status | Last success and failure per integration, disk and database figures; only short error codes stored. | Owner | [`ops.rs`](../backend/crates/api/src/ops.rs), [`routes/ops.rs`](../backend/crates/api/src/routes/ops.rs) |
 | Owner alerts | Failures, backup problems and low disk reach the console, SMS and push; cooldown per incident; quiet hours (KST) hold messages until morning. | Owner | [`ops_alerts.rs`](../backend/crates/api/src/ops_alerts.rs) |

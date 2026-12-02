@@ -59,6 +59,9 @@ describe('server job helpers', () => {
     expect(scheduleArg('off', 'x')).toBe('off');
     expect(scheduleArg('tue', '24:00')).toBeNull();
     expect(scheduleArg('mon', '4:00')).toBeNull();
+    expect(scheduleArg('daily', '04:00')).toBe('daily@04:00');
+    expect(scheduleArg('daily', '4:00')).toBeNull();
+    expect(scheduleArg('everyday', '04:00')).toBeNull();
     expect(heartbeatArg(' https://hb.example.com/ping/abc ')).toBe('https://hb.example.com/ping/abc');
     expect(heartbeatArg('off')).toBe('off');
     expect(heartbeatArg('https://hb.example.com/?a=b')).toBeNull();
@@ -147,6 +150,11 @@ describe('서버 업데이트', () => {
     await stepUp();
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(3));
     expect(sent(calls, 'POST /v1/admin/host/jobs')[2]?.body).toEqual({ kind: 'schedule', arg: 'tue@05:30' });
+    await fireEvent.press(screen.getByRole('button', { name: t('cRbDaily') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cRbApply') })[1]!);
+    await stepUp();
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(4));
+    expect(sent(calls, 'POST /v1/admin/host/jobs')[3]?.body).toEqual({ kind: 'schedule', arg: 'daily@05:30' });
   });
 
   it('turns 지금 업데이트 off while an update runs, and a closed password dialog sends nothing', async () => {

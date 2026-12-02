@@ -535,7 +535,7 @@ USAGE='사용법: dahae <명령>
   demo load [--force] | demo clear   체험용 데이터
   logs [api|web|db]           로그 보기
   setup-code [--renew]        사장님 계정 설치 코드 (7일 동안 써요. --renew 로 새 코드를 받아요)
-  update-schedule mon@04:00|off  자동 업데이트 요일·시각 (off: 자동 업데이트 끄기)
+  update-schedule mon@04:00|daily@04:00|off  자동 업데이트 요일(daily: 매일)·시각 (off: 자동 업데이트 끄기)
   uninstall [--yes]           서비스 끄기 (데이터와 백업은 남겨요)
   uninstall --purge [--confirm 도메인]  데이터와 백업까지 삭제 (도메인을 입력해 확인. --yes 로는 넘어가지 않아요)
   keys-backup                 비밀 키 사본을 비밀번호로 잠가 만들기 (서버 밖에 보관: 외부 백업을 풀 때 필요)
@@ -1500,11 +1500,11 @@ cmd_uninstall() { # dahae uninstall [--yes] | dahae uninstall --purge [--confirm
   fi
 }
 
-cmd_write_cron() { # 예약 작업표(/etc/cron.d/malkkeum)를 다시 써요: 백업, 자동 업데이트(요일·시각), 가동 확인
+cmd_write_cron() { # 예약 작업표(/etc/cron.d/malkkeum)를 다시 써요: 백업, 자동 업데이트(요일 또는 매일·시각), 가동 확인
   local spec dow="" hh mm tmp="$DIR/.cron.new"
   spec=$(cat "$DIR/update-schedule" 2>/dev/null || echo mon@04:00)
   hh=${spec#*@}; hh=${hh%:*}; mm=${spec##*:}
-  case "${spec%@*}" in mon) dow=1 ;; tue) dow=2 ;; wed) dow=3 ;; thu) dow=4 ;; fri) dow=5 ;; sat) dow=6 ;; sun) dow=0 ;; esac
+  case "${spec%@*}" in daily) dow='*' ;; mon) dow=1 ;; tue) dow=2 ;; wed) dow=3 ;; thu) dow=4 ;; fri) dow=5 ;; sat) dow=6 ;; sun) dow=0 ;; esac
   # 잠금(flock)을 같이 써요: 작업이 도는 중이면 백업은 기다리고, 자동 업데이트는 이번 차례를 건너뛰어요 (실패로 알리지 않아요)
   {
     echo "30 3 * * * root flock -w 3600 /run/dahae.lock $BIN/dahae backup >> $DIR/backups/backup.log 2>&1 || $BIN/dahae alert backup >> $DIR/backups/backup.log 2>&1"
@@ -1521,10 +1521,10 @@ cmd_write_cron() { # 예약 작업표(/etc/cron.d/malkkeum)를 다시 써요: �
   mv -f "$tmp" /etc/cron.d/malkkeum   # cron 은 점(.)이 든 파일 이름을 무시하므로 임시 파일은 설치 폴더에 둬요
 }
 
-cmd_update_schedule() { # dahae update-schedule mon@04:00 | off : 자동 업데이트 요일·시각을 바꾸고 예약표를 다시 써요
+cmd_update_schedule() { # dahae update-schedule mon@04:00 | daily@04:00 | off : 자동 업데이트 요일(또는 매일)·시각을 바꾸고 예약표를 다시 써요
   local spec="${1:-}"
-  printf '%s' "$spec" | grep -Eq '^(off|(mon|tue|wed|thu|fri|sat|sun)@([01][0-9]|2[0-3]):[0-5][0-9])$' \
-    || die "사용법: dahae update-schedule mon@04:00 | off  (요일: mon, tue, wed, thu, fri, sat, sun)"
+  printf '%s' "$spec" | grep -Eq '^(off|(daily|mon|tue|wed|thu|fri|sat|sun)@([01][0-9]|2[0-3]):[0-5][0-9])$' \
+    || die "사용법: dahae update-schedule mon@04:00 | daily@04:00 | off  (요일: mon, tue, wed, thu, fri, sat, sun. daily 는 매일)"
   printf '%s\n' "$spec" > "$DIR/update-schedule"
   cmd_write_cron
   ok "자동 업데이트 예약: $spec"

@@ -129,7 +129,7 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/
 | `dahae demo load [--force]` / `dahae demo clear` | 체험용 데이터 넣기 / 지우기 (실제 고객 데이터는 지우지 않아요) | `demo clear` 는 확인 문구 `yes` |
 | `dahae logs [api\|web\|db]` | 최근 200줄을 보고 계속 따라가요 (기본 api) | Ctrl+C 로 나가요 |
 | `dahae setup-code [--renew]` | 사장님 계정 설치 코드 보기 (설치할 때부터 7일) | `--renew` 는 새 코드 |
-| `dahae update-schedule mon@04:00\|off` | 자동 업데이트 요일·시각 (또는 끄기) | 예약표를 다시 써요 |
+| `dahae update-schedule mon@04:00\|daily@04:00\|off` | 자동 업데이트 요일(또는 매일 `daily`)·시각 (또는 끄기) | 예약표를 다시 써요 |
 | `dahae keys-backup` | 비밀 키(`DATA_KEY`·`JWT_SECRET`)를 비밀번호로 잠근 사본 만들기 (12자 이상) | 보관 확인 문구 입력. 콘솔에서도 돼요 ([§6](#비밀-키-가장-중요)) |
 | `dahae keys-confirm` | 비밀 키 사본을 서버 밖에 보관했다고 기록 (`KEY_ESCROW_AT`) | 콘솔에서 사본을 내려받고 **서버 밖에 보관했어요** 를 누르면 작업 실행기가 불러요 |
 | `dahae keys-restore 파일 [--yes]` | 새 서버에 예전 `DATA_KEY`·`JWT_SECRET` 넣기 | `restore-offsite` 보다 먼저 |
@@ -154,7 +154,7 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/
 - 발행 전에 [ci.yml](../.github/workflows/ci.yml) 과 [e2e.yml](../.github/workflows/e2e.yml) 이 태그 커밋에서 통과해야 해요. [release-tools.yml](../.github/workflows/release-tools.yml) 은 워크플로 파일 검사라서 발행 조건은 아니에요.
 
 ### 자동 업데이트
-- 기본: 매주 월요일 04:00 (한국 시간). `dahae update-schedule` 로 바꾸거나 끌 수 있어요. 근거: `cmd_write_cron`, `write_schedules` in [deploy/install.sh](../deploy/install.sh).
+- 기본: 매주 월요일 04:00 (한국 시간). `dahae update-schedule` 로 바꾸거나 끌 수 있어요. `daily@04:00` 은 매일 04:00 이에요: 수요일에 나온 베타를 다음 월요일까지 기다리지 않고 받아요. 위 점검(건너뛰기, 기다리는 작업, 되돌린 버전 지키기, 안정 채널 24시간 대기)은 매일 일정에도 그대로예요. 근거: `cmd_write_cron`, `write_schedules` in [deploy/install.sh](../deploy/install.sh).
 - 자동 업데이트는 먼저 점검해요: (1) 건너뛰기 표시가 있으면 이번 차례는 건너뛰어요, (2) 기다리는 작업이 있으면 미뤄요,
   (3) 안정 채널은 새 이미지를 처음 본 뒤 24시간을 기다려요 (`stable_seasoned`). 근거: `cmd_auto_update` in [deploy/install.sh](../deploy/install.sh).
 - 실패하면 `dahae alert update` 가 외부 가동 확인 주소로 알려요.
@@ -492,7 +492,7 @@ Secrets live in `/opt/malkkeum/.env` (mode 600). Integration keys are entered in
 The full list is in `USAGE` and `main()` of [deploy/install.sh](../deploy/install.sh). Key commands: `status`, `update [tag]`, `rollback`,
 `channel stable|beta`, `version`, `backup`, `restore FILE [--yes]`, `restore-offsite [NAME] [--yes]`, `load FILE.tar`, `heartbeat URL|off`,
 `owner-reset`, `applinks`, `demo load|clear`, `logs [api|web|db]`, `setup-code [--renew]`,
-`update-schedule mon@04:00|off`, `keys-backup`, `keys-confirm`, `keys-restore FILE [--yes]`, `alert update|backup|ssh`, `uninstall [--yes]`, `uninstall --purge --confirm DOMAIN`.
+`update-schedule mon@04:00|daily@04:00|off`, `keys-backup`, `keys-confirm`, `keys-restore FILE [--yes]`, `alert update|backup|ssh`, `uninstall [--yes]`, `uninstall --purge --confirm DOMAIN`.
 Destructive commands ask you to type a word (`yes`, `초기화`, or the domain for purge); `--yes` skips that only where the code allows it.
 Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
 

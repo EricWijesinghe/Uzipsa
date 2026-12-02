@@ -494,6 +494,12 @@ cron_cli cmd_update_schedule tue@06:30
 t  "schedule tue 06:30 in the cron table" grep -qF "30 6 * * 2 root flock -n -E 0" "$SB/cron-out"
 t  "schedule kept in its file"           eq "$(cat "$SB/update-schedule")" tue@06:30
 nt "bad schedule refused"                cron_cli cmd_update_schedule mon@4:00
+cron_cli cmd_update_schedule daily@05:15
+t  "daily 05:15: every day in the cron table" grep -qF "15 5 * * * root flock -n -E 0 /run/dahae.lock /usr/local/bin/dahae auto-update" "$SB/cron-out"
+t  "daily schedule kept in its file"     eq "$(cat "$SB/update-schedule")" daily@05:15
+nt "bad daily schedule refused"          cron_cli cmd_update_schedule daily@4:00
+t  "refused daily keeps the old schedule" eq "$(cat "$SB/update-schedule")" daily@05:15
+nt "bare daily refused"                  cron_cli cmd_update_schedule daily
 cron_cli cmd_update_schedule off
 nt "off removes the update line"         grep -qF "auto-update" "$SB/cron-out"
 t  "off keeps the backup line"           grep -qF "dahae backup" "$SB/cron-out"

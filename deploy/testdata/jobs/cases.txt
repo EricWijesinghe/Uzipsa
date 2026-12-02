@@ -4,8 +4,10 @@
 ok-backup-now.job run backup YES=1
 ok-channel-beta.job run channel beta YES=1
 ok-schedule-mon.job run update-schedule mon@04:00 YES=1
+ok-schedule-daily.job run update-schedule daily@04:00 YES=1
 ok-progress-token.job run backup YES=1
 refuse-schedule-bad-time.job refuse
+refuse-schedule-daily-bad-time.job refuse
 refuse-stale-16min.job refuse
 refuse-future.job refuse
 refuse-unknown-key.job refuse

@@ -25,7 +25,7 @@ The install folder on the server is `/opt/malkkeum`. `sudo dahae help` prints th
 | `dahae update [tag]` | Fetch and verify that release's host tools → backup → new version → health check (rolls back by itself if it does not answer) → replace the host tools (CLI, job agent, systemd units, cron, compose) with that release's `install.sh` in tools mode. Any signature or hash mismatch stops before the backup. Exit 3 = rolled back, 5 = new version fine but the tools were not replaced (run the install line once) |
 | `dahae rollback` | Go back to the previous program version (data stays). Backs up first, puts the previous host tools back too, refuses while a Toss payout waits (exit 4), exit 5 = tools not put back, 6 = no previous version. Holds the weekly auto-update on the rolled-back version (`host/rollback-hold`) until the channel moves on; a manual update ends the hold. The console's **Recovery** card does the same (chapter 26) |
 | `dahae channel stable\|beta` | Switch the update channel. Updates to that channel's version straight away |
-| `dahae update-schedule mon@04:00\|off` | Automatic update day and time. `off` turns automatic updates off (days: mon, tue, wed, thu, fri, sat, sun) |
+| `dahae update-schedule mon@04:00\|daily@04:00\|off` | Automatic update day and time. `daily` runs it every day, `off` turns automatic updates off (days: mon, tue, wed, thu, fri, sat, sun) |
 | `dahae load file.tar` | Load pre-downloaded images (offline update, demos) |
 | `dahae heartbeat <https url>\|off` | Set the outside uptime ping URL (for example healthchecks.io; period 5 min, grace 15 min suggested) |
 | `dahae domain <new domain> [--yes]` | Move the service address: back up `.env` → set `DOMAIN` → restart api and web → check `/health` on the new address (up to 5 minutes). On failure it restores `.env` and exits with code 3. Normally done in the console (chapter 28, 28.8) |
@@ -41,7 +41,7 @@ The install folder on the server is `/opt/malkkeum`. `sudo dahae help` prints th
 
 **Scheduled jobs** (the installer writes `/etc/cron.d/malkkeum`):
 - Daily 03:30 `dahae backup` (on failure, `dahae alert backup`).
-- Automatic update, by default every Monday 04:00 (change with `update-schedule`).
+- Automatic update, by default every Monday 04:00 (change with `update-schedule`; every day is `daily@04:00`, or **Every day** on the console's server update screen).
 - Outside uptime ping every 5 minutes (when a URL is set).
 - With WAL archiving on, a full backup every Sunday at 02:15 (33.8).
 - The automatic update (`dahae auto-update`) is skipped when an `update-skip` mark or a queued server job is there. On the stable channel it takes a new `stable` image only 24 hours after first seeing it.

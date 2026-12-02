@@ -166,6 +166,7 @@ function HostSettingsCard() {
           value={day}
           onChange={setDay}
           options={[
+            { key: 'daily', label: t('cRbDaily') },
             ...DAYS.map((d, i) => ({ key: d as string, label: dayNames[i] ?? d })),
             { key: 'off', label: t('cRbOff') },
           ]}

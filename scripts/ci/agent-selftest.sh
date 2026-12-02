@@ -217,6 +217,16 @@ id=$(uuid7); submit "$id" "id=$id\nkind=schedule\narg=mon@04:00\n"
 t  "schedule runs update-schedule" argv_has "update-schedule mon@04:00 YES=1"
 id=$(uuid7); submit "$id" "id=$id\nkind=schedule\narg=off\n"
 t  "schedule off accepted"         argv_has "update-schedule off YES=1"
+id=$(uuid7); submit "$id" "id=$id
+kind=schedule
+arg=daily@04:00
+"
+t  "schedule daily accepted"       argv_has "update-schedule daily@04:00 YES=1"
+id=$(uuid7); submit "$id" "id=$id
+kind=schedule
+arg=daily@4:00
+"
+nt "schedule daily@4:00 refused"   argv_has "update-schedule daily@4:00 YES=1"
 
 # ---- outcomes of update: a reverted update is rolled_back, a failed one is failed ----
 touch "$SB/rollback-next"
@@ -257,6 +267,10 @@ t  "host.json: a channel host is not pinned" grep -q '"pinned":false' "$DAHAE_HO
 cp "$DAHAE_DIR/.env" "$SB/env.keep"; sed -i 's/^VERSION=.*/VERSION=v1.6.4/' "$DAHAE_DIR/.env"; host_refresh
 t  "host.json: a host on a fixed tag is pinned" grep -q '"version":"v1.6.4","pinned":true' "$DAHAE_HOST_DIR/host.json"
 mv -f "$SB/env.keep" "$DAHAE_DIR/.env"
+echo daily@04:00 > "$DAHAE_DIR/update-schedule"
+nu=$(next_update | tr -d '"'); nu_in=$(( $(date -d "$nu" +%s) - $(date +%s) ))
+t  "daily next update is within a day" test "$nu_in" -gt 0 -a "$nu_in" -le 86400
+t  "daily next update is at 04:00"     eq "$(date -d "$nu" +%H:%M)" 04:00
 echo off > "$DAHAE_DIR/update-schedule"; host_refresh
 t  "host.json next update null when off" grep -q '"next_update":null' "$DAHAE_HOST_DIR/host.json"
 # ---- fail2ban counts for host.json (failed ssh logins, current bans) ----
