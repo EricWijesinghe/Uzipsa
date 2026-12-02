@@ -3,7 +3,6 @@ package malkkeum.api.routes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -188,7 +187,7 @@ class VaultAppTest {
         assertEquals(404, reveal(admin, doc).status());
         assertFalse(ids(call("GET", "/v1/staff/vault/items", admin.token(), null)).contains(doc));
         assertFalse(java.nio.file.Files.exists(app.cfg.uploadDir().resolve("vault").resolve(upload)));
-        assertNull(Sql.on(app.db, "SELECT dek_wrapped FROM vault_items WHERE id = $1::uuid", doc).query(String.class).single(), "crypto-shredded");
+        assertTrue(Sql.on(app.db, "SELECT dek_wrapped IS NULL FROM vault_items WHERE id = $1::uuid", doc).query(Boolean.class).single(), "crypto-shredded");
     }
 
     @Test

@@ -300,7 +300,7 @@ jobs:
         run: |
           v=$(sed -nE 's/^ndkVersion = "([^"]+)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
           test -n "$v"
-          for i in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
+          for _ in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
           exit 1
       - name: CI-only Firebase placeholder (fake ids; the real file is per owner and not in git)
         working-directory: apps-expo/apps/customer
@@ -359,7 +359,7 @@ jobs:
         run: |
           v=$(sed -nE 's/^ndkVersion = "([^"]+)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
           test -n "$v"
-          for i in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
+          for _ in 1 2 3; do (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$v" >/dev/null && test -f "$ANDROID_HOME/ndk/$v/source.properties" && exit 0; sleep 30; done
           exit 1
       - name: Type check
         working-directory: apps-expo
