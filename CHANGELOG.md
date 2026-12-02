@@ -23,9 +23,15 @@ from the release branches; no tags existed for them.
 - Staff cannot reuse any of their last 5 passwords while the switch is on.
 - A sign-in with a leaked password marks the account (계정 관리 shows 유출된 비밀번호) and asks for a new password before the sign-in finishes; accounts with a second sign-in step choose it after that step.
 - The developer turns the switch on only after 유출 확인 시험 shows the check works.
+- 회사 금고 (switch `company_vault`, off until the developer turns it on): shared logins, one-time codes, notes and documents in one place in the console. Admins add items and share each one only with ranks below them (consultants, team leaders and workers, or single people); consultants see what is shared with them, team leaders and workers see shared logins in the team app under 공용 계정.
+- Every item is locked with its own key, and documents are encrypted before they are stored. Showing or copying a password asks a consultant or admin for their password again, is recorded in the audit log (never the password itself), hides again after 30 seconds and is limited to 30 per hour per person. A one-time code item shows only the current 6-digit code, never the key behind it.
+- The developer can rotate the vault keys from the vault screen; the stored content stays as it is. The switch turns on only after the developer has created a test item, shown it once and rotated the keys.
 - 접근 점검 (switch `access_review`, off until the developer turns it on): under 직원 > 접근 점검 an admin sees every account below them — role, switched off or not, how it signs in, waiting for a new password, number of devices, last sign-in — and downloads the list as CSV after entering their password again (logged).
 - 오래 안 쓴 계정: with a number of days set under 운영 규칙 (0 = never, the default; otherwise 30 or more), staff accounts with no sign-in or use for that long are switched off once a day and signed out everywhere. Never the developer; admins only when the developer allows it; team members are only listed. 미리 보기 shows who would be switched off before anything changes, and the developer turns the switch on only after a preview in the last 24 hours. An admin switches a wrongly closed account back on from 직원.
 - 비밀번호 자동 채우기: every sign-in, password and code field tells browsers and phones what it is, so saved passwords and texted codes fill in. With the switch `autofill_links` on, the desk, admin and team apps can use the passwords saved for this address.
+
+### Fixed
+- Test builds: the Android test apps install their native toolkit with retries before building, so one broken download no longer fails the build, and a server image build no longer fails when its build cache cannot be saved.
 
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
@@ -45,6 +51,7 @@ from the release branches; no tags existed for them.
 ### Upgrade notes
 - The console and team phone apps need a new store build for the app lock (new fingerprint module). Going back to 3.5.x ignores the minimums and the lock records; phones keep their local lock until the app is updated back.
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
+- The vault is locked with the server's data key: keep the backup copy of `DATA_KEY` safe, losing it loses the vault. Going back to 3.5.x leaves the vault tables unused and unreadable from the console.
 - Going back to 3.5.x ignores the new access columns; accounts the stale-accounts job switched off stay off until an admin switches them on.
 
 ## [3.5.2] - 2026-12-02
