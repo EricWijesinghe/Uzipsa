@@ -17,14 +17,16 @@ import malkkeum.api.importer.Planner.MessageOp;
 import malkkeum.api.importer.Planner.Plan;
 import malkkeum.api.importer.Planner.TagOp;
 import malkkeum.api.importer.Planner.Tomb;
+import malkkeum.api.security.Features;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * One import batch through its life: stage a source dump, dry run (report + hash), approve that hash, commit in one
  * transaction (re-planned, refused if the report changed), revert by batch id (latest committed batch first). An
- * import writes bookings, users, aliases, tags and archived messages only: never a payment, outbox row, case, points row,
- * settlement or payout. Bookings are {@code channel='import'}, so the automation guard (migration 9030) skips them.
+ * import writes bookings, users, aliases, tags, archived messages and (counselor) the call desk and its prices only:
+ * never a payment, outbox row, case, points row, settlement or payout. Bookings are {@code channel='import'}, so the
+ * automation guard (migration 9030) skips them.
  */
 public final class Importer {
     private static final String KST = "'Asia/Seoul'";
@@ -142,6 +144,8 @@ public final class Importer {
         tx.executeWithoutResult(st -> {
             Batch b = load(id, true);
             if (!"approved".equals(b.state())) throw ApiError.conflict("import_not_approved");
+            // The owner signs off the counselor report before its switch goes on; the switch only guards the writes.
+            if (b.source() == Source.COUNSELOR && !Features.on(db, Features.IMPORT_COUNSELOR)) throw ApiError.conflict("import_switched_off");
             Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), b.options(), keys);
             if (!p.hash().equals(b.reportHash())) throw ApiError.conflict("import_report_changed");
             Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
@@ -151,7 +155,7 @@ public final class Importer {
                     (Object) b.source().tables().stream().filter(Source.Table::mapped).map(Source.Table::name).toArray(String[]::new)).update();
             Sql.on(db, "UPDATE import_batches SET state = 'committed', committed_at = clock_timestamp() WHERE id = $1", id).update();
             audit(actor, "import.commit", id, Json.obj("tags", (long) p.tags().size(), "bookings", (long) p.bookings().size(), "messages",
-                    (long) p.messages().size(), "tombstones", (long) p.tombs().size()));
+                    (long) p.messages().size(), "desk_rows", (long) p.desk().size(), "tombstones", (long) p.tombs().size()));
         });
         return view(id);
     }
@@ -231,6 +235,7 @@ public final class Importer {
                 bookingByOrder.put(op.srcKey(), id);
             }
             for (MessageOp op : p.messages()) message(db, batch, source, op, bookingByOrder.get(op.orderKey()));
+            CounselorImport.apply(db, batch, source, p.desk());
             for (Tomb t : p.tombs()) {
                 logMap(db, batch, source, t.entity(), t.srcKey());
                 Sql.on(db, "UPDATE import_rows SET tombstoned_at = now(), batch_id = $4 WHERE source = $1 AND entity = $2 AND src_key = $3",
@@ -343,7 +348,7 @@ public final class Importer {
             map(db, batch, source, Planner.MESSAGES, op.srcKey(), "message_archive", id, op.checksum());
         }
 
-        private static void map(JdbcClient db, UUID batch, Source source, String entity, String key, String table, String id, String checksum) {
+        static void map(JdbcClient db, UUID batch, Source source, String entity, String key, String table, String id, String checksum) {
             logMap(db, batch, source, entity, key);
             Sql.on(db, """
                     INSERT INTO import_rows (source, entity, src_key, dst_table, dst_id, checksum, batch_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -365,7 +370,7 @@ public final class Importer {
                     + " FROM " + table + " WHERE id::text = $3) t", batch, table, id).update();
         }
 
-        private static void log(JdbcClient db, UUID batch, String kind, String entity, String key, String table, String id, Object before) {
+        static void log(JdbcClient db, UUID batch, String kind, String entity, String key, String table, String id, Object before) {
             Sql.on(db, "INSERT INTO import_log (batch_id, kind, entity, src_key, dst_table, dst_id, before) VALUES ($1, $2, $3, $4, $5, $6, $7)",
                     batch, kind, entity, key, table, id, Sql.jsonb(before)).update();
         }
@@ -381,6 +386,7 @@ public final class Importer {
                     .query((rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6))).list();
             String source = Sql.on(db, "SELECT source FROM import_batches WHERE id = $1", batch).query(String.class).single();
             for (Entry e : log) {
+                if (!"map".equals(e.kind()) && CounselorImport.undo(db, e.kind(), e.table(), e.id(), e.before())) continue;
                 if ("dst_insert".equals(e.kind()) && "users".equals(e.table()) && userInUse(db, e.id())) {
                     kept++;
                     continue;
@@ -432,7 +438,7 @@ public final class Importer {
 
         private static String prefixed(String cols) { return "r." + cols.replace(", ", ", r."); }
 
-        private static Object[] concat(Object[] a, Object... b) {
+        static Object[] concat(Object[] a, Object... b) {
             Object[] out = java.util.Arrays.copyOf(a, a.length + b.length);
             System.arraycopy(b, 0, out, a.length, b.length);
             return out;

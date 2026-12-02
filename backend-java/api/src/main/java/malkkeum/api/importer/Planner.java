@@ -44,12 +44,13 @@ final class Planner {
 
     record Tomb(String entity, String srcKey) {}
 
-    record Plan(List<TagOp> tags, List<BookingOp> bookings, List<MessageOp> messages, List<Tomb> tombs, Map<String, Long> kept, Map<String, Object> report,
-            String hash) {}
+    /** {@code desk}: the counselor rows (M7.2). */
+    record Plan(List<TagOp> tags, List<BookingOp> bookings, List<MessageOp> messages, List<CounselorImport.Op> desk, List<Tomb> tombs, Map<String, Long> kept,
+            Map<String, Object> report, String hash) {}
 
-    private record Staged(String key, Map<String, Object> data, String checksum) {}
+    record Staged(String key, Map<String, Object> data, String checksum) {}
 
-    private record Cur(String dstId, String checksum, boolean tombstoned) {}
+    record Cur(String dstId, String checksum, boolean tombstoned) {}
 
     /** What an order's child rows add to its booking: fields read onto the row, tag keys, and checksum parts for the re-diff. */
     private record Children(Map<String, Map<String, Object>> fields, Map<String, Set<String>> tags, Map<String, List<String>> sums) {
@@ -74,9 +75,11 @@ final class Planner {
     }
 
     /** Per-entity reconciliation counters. */
-    private static final class Stats {
+    static final class Stats {
         long rows;
         long created;
+        /** New in the source, matched to a row Uzipsa already had (counselor masters), so updated instead of added. */
+        long joined;
         long changed;
         long unchanged;
         final Map<String, Object> dropped = new TreeMap<>();
@@ -89,11 +92,12 @@ final class Planner {
             Map<String, Object> m = new TreeMap<>();
             m.put("source_rows", rows);
             m.put("new", created);
+            m.put("joined", joined);
             m.put("changed", changed);
             m.put("unchanged", unchanged);
             m.put("dropped", dropped);
             m.put("tombstoned", tombstoned);
-            m.put("balanced", sourceRows == rows && rows == created + changed + unchanged + droppedSum);
+            m.put("balanced", sourceRows == rows && rows == created + joined + changed + unchanged + droppedSum);
             return m;
         }
     }
@@ -117,8 +121,10 @@ final class Planner {
         for (Source.Table t : source.tables()) {
             if (!t.mapped()) continue;
             Long n = tables.get(t.name());
+            // A counselor office may have no recordings, prices or rings yet; a dump without calls is not the desk's.
+            boolean mayBeEmpty = source == Source.COUNSELOR ? !t.name().equals("calls") : MAY_BE_EMPTY.contains(t.name());
             if (n == null) blocking.add("mapped_table_missing:" + t.name());
-            else if (n == 0 && !MAY_BE_EMPTY.contains(t.name())) blocking.add("mapped_table_empty:" + t.name());
+            else if (n == 0 && !mayBeEmpty) blocking.add("mapped_table_empty:" + t.name());
         }
         if (tables.isEmpty()) blocking.add("dump_empty");
         Map<String, Cur> curOrders = current.getOrDefault(ORDERS, Map.of());
@@ -170,6 +176,9 @@ final class Planner {
         long orderTombs = tombs(curOrders, keptOrders, ORDERS, tombs);
         long msgTombs = tombs(current.getOrDefault(MESSAGES, Map.of()), keptMessages, MESSAGES, tombs);
         long tagTombs = tombs(current.getOrDefault(TAGS, Map.of()), keptTags, TAGS, tombs);
+        CounselorImport.Result desk = source == Source.COUNSELOR ? CounselorImport.plan(db, staged, current, tables, flagged, unmapped)
+                : new CounselorImport.Result(List.of(), Map.of(), Map.of(), List.of(), null);
+        tombs.addAll(desk.tombs());
         if (!unmapped.isEmpty()) blocking.add("unmapped_values");
         // shortcut: brain status reads the main flags only until M7.4's full table; Transform.VERSION re-maps every row then.
         if (source == Source.BRAIN && !keptOrders.isEmpty()) flagged.put("brain_status_provisional", (long) keptOrders.size());
@@ -178,6 +187,7 @@ final class Planner {
         if (source.table(ORDERS).filter(Source.Table::mapped).isPresent()) entities.put(ORDERS, os.json(orderTombs, tables.getOrDefault(ORDERS, 0L)));
         if (source.table(MESSAGES).filter(Source.Table::mapped).isPresent()) entities.put(MESSAGES, ms.json(msgTombs, tables.getOrDefault(MESSAGES, 0L)));
         if (source.table(TAGS).filter(Source.Table::mapped).isPresent()) entities.put(TAGS, ts.json(tagTombs, tables.getOrDefault(TAGS, 0L)));
+        entities.putAll(desk.entities());
         entities.forEach((name, e) -> {
             if (!Boolean.TRUE.equals(((Map<?, ?>) e).get("balanced"))) blocking.add("unbalanced:" + name);
         });
@@ -186,6 +196,10 @@ final class Planner {
         report.put("dump_sha256", dumpSha);
         report.put("options", opt.json());
         if (source == Source.CLEANUS) report.put("decisions", Decisions.json());
+        if (source == Source.COUNSELOR) {
+            report.put("decisions", Decisions.Counselor.json());
+            report.put("staff", desk.staff());
+        }
         report.put("tables", tableList(source, tables, staged));
         report.put("entities", entities);
         report.put("users", users(db, bookings));
@@ -196,8 +210,9 @@ final class Planner {
         report.put("unmapped", unmapped);
         report.put("flagged", flagged);
         report.put("blocking", blocking);
-        Map<String, Long> kept = Map.of(ORDERS, (long) keptOrders.size(), MESSAGES, (long) keptMessages.size(), TAGS, (long) keptTags.size());
-        return new Plan(tagOps, bookings, messages, tombs, kept, report, Codec.sha256Hex(Codec.utf8(SerdeJson.write(report))));
+        Map<String, Long> kept = new HashMap<>(desk.kept());
+        kept.putAll(Map.of(ORDERS, (long) keptOrders.size(), MESSAGES, (long) keptMessages.size(), TAGS, (long) keptTags.size()));
+        return new Plan(tagOps, bookings, messages, desk.ops(), tombs, kept, report, Codec.sha256Hex(Codec.utf8(SerdeJson.write(report))));
     }
 
     private static Transform.Result transform(Source source, Map<String, Object> d, Options opt, Map<Integer, byte[]> keys, Map<String, Object> flagged) {
@@ -333,7 +348,7 @@ final class Planner {
         if (missing > 0) flagged.put("inspection_sign_notice_missing", missing);
     }
 
-    private static long tombs(Map<String, Cur> cur, Set<String> kept, String entity, List<Tomb> out) {
+    static long tombs(Map<String, Cur> cur, Set<String> kept, String entity, List<Tomb> out) {
         long n = 0;
         for (Map.Entry<String, Cur> e : new TreeMap<>(cur).entrySet()) {
             if (e.getValue().tombstoned() || kept.contains(e.getKey())) continue;
@@ -364,7 +379,7 @@ final class Planner {
             String status = t == null ? "dropped" : t.mapped() ? "mapped" : "pending_target";
             rows.put(name, row(name, n, status, t == null ? null : t.target(), staged.getOrDefault(name, List.of()).size()));
         });
-        for (Source.Table t : source.tables()) if (!tables.containsKey(t.name())) rows.put(t.name(), row(t.name(), 0L, "missing_in_dump", t.target(), 0));
+        for (Source.Table t : source.tables()) if (!tables.containsKey(t.name()) && !t.dropped()) rows.put(t.name(), row(t.name(), 0L, "missing_in_dump", t.target(), 0));
         return new ArrayList<>(rows.values());
     }
 

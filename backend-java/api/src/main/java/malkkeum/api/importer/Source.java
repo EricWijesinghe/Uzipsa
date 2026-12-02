@@ -69,31 +69,38 @@ public enum Source {
             Table.pending("files", "uploads", "id", "uuid", "storage_key", "original_name", "content_type", "byte_size", "purpose", "status",
                     "created_at", "deleted_at").where(Scope.SIGN_FILES),
             Table.pending("message_templates", "notify_templates", "id", "company_id", "kind", "body").where(Scope.COMPANY_ROWS))),
+    // M7.2: mapped onto the call desk (9301, 9330) and price_matrix (9151) by Counselor; users are only read to link staff
+    // by name (D3). The Centrex web password and the ring callback token are never listed, so never staged (D1).
     COUNSELOR("counselor", "IN", List.of(
-            Table.pending("calls", "calls", "id", "caller_number", "virtual_number", "brand_id", "brand_name", "brand_source", "region_id",
-                    "region", "district", "inflow_source_id", "inflow_source_name", "status", "started_at", "connected_at", "ended_at",
-                    "in_duration_sec", "out_duration_sec", "answered_phone_id", "answered_by_user_id", "answered_via", "picked_up",
+            Table.mapped("users", "staff (linked by name, not created)", "id", "name"),
+            Table.mapped("brands", "brands", "id", "name", "is_active"),
+            Table.mapped("inflow_sources", "inflow_sources", "id", "name", "is_active"),
+            Table.mapped("regions", "regions", "id", "name", "sort_order", "is_active"),
+            Table.mapped("quick_tags", "call_quick_tags", "id", "name", "sort_order"),
+            Table.mapped("price_adjustments", "price_adjustments", "id", "kind", "code", "multiplier"),
+            Table.mapped("phones", "desk_phones", "id", "number_070", "exten", "label", "assigned_user_id", "is_active"),
+            Table.mapped("virtual_numbers", "virtual_numbers", "id", "number", "brand_id", "region_id", "district", "inflow_source_id", "memo",
+                    "is_active"),
+            Table.mapped("price_policies", "price_matrix", "id", "brand_id", "region_id", "inflow_source_id", "price_per_pyeong"),
+            Table.mapped("price_tiers", "price_tiers", "id", "price_policy_id", "max_pyeong", "multiplier", "sort_order"),
+            Table.mapped("calls", "calls", "id", "caller_number", "virtual_number", "brand_id", "brand_name", "brand_source", "region_id",
+                    "region_name", "district", "inflow_source_id", "inflow_source_name", "status", "started_at", "connected_at", "ended_at",
+                    "in_duration_sec", "out_duration_sec", "closed_from", "end_cause", "answered_phone_id", "answered_by_user_id",
+                    "answered_by_source", "answered_via", "program_answered_at", "picked_up", "last_signal_at", "delphicom_callid", "delphicom_seq",
                     "created_at"),
-            Table.pending("call_rings", "call_rings", "id", "call_id", "phone_id", "user_id", "rang_at"),
-            Table.pending("call_memos", "call_memo_revisions", "call_id", "content", "updated_by", "created_at", "updated_at"),
-            Table.pending("call_events", "call_events", "id", "source", "received_at", "caller_number", "phone_id", "call_id", "result"),
-            Table.pending("recordings", "recordings (names only)", "id", "call_id", "phone_id", "file_name", "reported_at"),
-            Table.pending("cleanus_orders", "cleanus_order_links", "id", "uuid", "phone_hash", "status", "ordered_at", "scheduled_date",
-                    "canceled_at", "deleted_at", "quote_amount", "created_by_member_id", "created_at"),
-            Table.pending("caller_keys", "inquiries.customer_key", "caller_number", "customer_key", "phone_hash", "created_at"),
-            Table.pending("inquiries", "inquiries", "id", "customer_key", "first_call_id", "first_call_at", "last_call_at", "call_count",
-                    "order_id", "booked_at", "created_at"),
-            Table.pending("users", "staff", "id", "login_id", "name", "role", "status", "created_at"),
-            Table.pending("brands", "brands", "id", "name", "is_active"),
-            Table.pending("regions", "regions", "id", "name", "sort_order", "is_active"),
-            Table.pending("inflow_sources", "inflow_sources", "id", "name", "is_active"),
-            Table.pending("virtual_numbers", "virtual_numbers", "id", "number", "brand_id", "region_id", "region", "district",
-                    "inflow_source_id", "memo", "is_active"),
-            Table.pending("phones", "desk_phones", "id", "number_070", "exten", "label", "assigned_user_id", "is_active"),
-            Table.pending("price_policies", "price_matrix", "id", "brand_id", "region_id", "region", "inflow_source_id", "price_per_pyeong"),
-            Table.pending("price_tiers", "price_tiers", "id", "price_policy_id", "max_pyeong", "multiplier", "sort_order"),
-            Table.pending("price_adjustments", "price_adjustments", "id", "kind", "code", "multiplier"),
-            Table.pending("quick_tags", "tags", "id", "name", "sort_order")));
+            Table.mapped("call_rings", "call_rings", "id", "call_id", "phone_id", "user_id", "rang_at"),
+            Table.mapped("call_memos", "call_memos + call_memo_revisions", "call_id", "content", "updated_by", "updated_at"),
+            Table.mapped("recordings", "call_recordings (file names only)", "id", "call_id", "phone_id", "file_name", "reported_at"),
+            Table.dropped("refresh_tokens", "d9: sign-in sessions, staff sign in to Uzipsa"),
+            Table.dropped("user_mobile_numbers", "d8: staff mobile numbers, not used by the Uzipsa desk"),
+            Table.dropped("call_events", "d4: raw vendor signals (hold old callback tokens)"),
+            Table.dropped("cleanus_orders", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("cleanus_order_events", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("cleanus_members", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("caller_keys", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("inquiries", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("conversion_state", "d5: conversion data, rebuilt after the CLEANUS import"),
+            Table.dropped("flyway_schema_history", "schema history of the old system")));
 
     /**
      * CLEANUS row filters, each {@code ?} bound to DODA's company id. Fixed text, never built from input; plain SQL that
@@ -115,13 +122,19 @@ public enum Source {
     static final Pattern DENIED_COLUMN = Pattern.compile("(?i).*(password|secret|token|ci_hash|_enc|pass_hash).*");
 
     /**
-     * One source table: mapped (target exists now) or pending (target comes in Phase 1-3). Only the listed columns are
-     * staged; a mapped table must have all of them, a pending one stages those it has. {@code where}: the rows to take.
+     * One source table: mapped (target exists now), pending (target comes in Phase 1-3) or dropped with a reason. Only
+     * the listed columns are staged; a mapped table must have all of them, a pending one stages those it has.
+     * {@code where}: the rows to take.
      */
     public record Table(String name, String target, boolean mapped, List<String> columns, String where) {
         static Table mapped(String name, String target, String... columns) { return new Table(name, target, true, List.of(columns), null); }
 
         static Table pending(String name, String target, String... columns) { return new Table(name, target, false, List.of(columns), null); }
+
+        /** Counted, never staged; {@code why} is the owner decision the report shows for it. */
+        static Table dropped(String name, String why) { return new Table(name, why, false, List.of(), null); }
+
+        boolean dropped() { return !mapped && columns.isEmpty(); }
 
         Table where(String filter) { return new Table(name, target, mapped, columns, filter); }
     }
