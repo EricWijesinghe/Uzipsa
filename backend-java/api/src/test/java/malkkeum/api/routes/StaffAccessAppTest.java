@@ -176,6 +176,8 @@ class StaffAccessAppTest {
         assertEquals(403, app.call("GET", at(dev.id(), "access"), admin.token(), null).status());
         assertEquals(404, post(at(UUID.randomUUID(), "unlock"), admin.token(), null).status());
 
+        assertEquals("stepup_required", post(at(other.id(), "unlock"), dev.token(), null).code(), "admin rows: developer step-up");
+        assertEquals(200, post(at(other.id(), "sessions/revoke"), dev.token(), null, STEP, dev.staff().stepup()).status());
         assertEquals("stepup_required", post(at(other.id(), "temp-password"), dev.token(), null).code());
         String step = dev.staff().stepup();
         Res toAdmin = post(at(other.id(), "temp-password"), dev.token(), null, STEP, step);

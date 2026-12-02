@@ -67,7 +67,9 @@ async function show(ui: ReactElement, answer: Parameters<typeof fakeApi>[0]) {
   const { api, calls } = fakeApi(answer, 'console');
   await render(
     <ApiProvider api={api}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        {ui}
+      </QueryClientProvider>
     </ApiProvider>,
   );
   return calls;
@@ -87,7 +89,9 @@ describe('a temporary password', () => {
 
   it('says so when it has expired', async () => {
     await show(<Login />, (c) =>
-      c.path === '/v1/auth/staff/login' ? { status: 401, body: { error: { code: 'temp_password_expired' } } } : undefined,
+      c.path === '/v1/auth/staff/login'
+        ? { status: 401, body: { error: { code: 'temp_password_expired' } } }
+        : undefined,
     );
     await fireEvent.changeText(screen.getByLabelText(t('cEmail')), 'a@b.kr');
     await fireEvent.changeText(screen.getByLabelText(t('cPassword')), 'x');
@@ -112,7 +116,10 @@ describe('a temporary password', () => {
     expect(screen.getByText(suggested)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('accChangeDone'))).toBeTruthy();
-    expect(sent(calls, 'POST /v1/auth/staff/password/change')[0]?.body).toEqual({ change_token: 'ct1', new_password: suggested });
+    expect(sent(calls, 'POST /v1/auth/staff/password/change')[0]?.body).toEqual({
+      change_token: 'ct1',
+      new_password: suggested,
+    });
     expect(heldChangeToken()).toBeNull();
     mockParams = {};
   });
