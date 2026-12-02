@@ -1107,5 +1107,15 @@
   "devSetupMore": "The business profile, service connections, payment methods and the review account are in Settings.",
   "devShowMore": "Show more",
   "devShowLess": "Show less",
-  "cRbStoreOutsideList": "· Merchant name on card statements (Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names"
+  "cRbStoreOutsideList": "· Merchant name on card statements (Toss)\n· Kakao channel name and AlimTalk wording (Kakao approval)\n· SMS sender number registration\n· App name on social sign-in consent screens\n· Store listing names",
+  "legacyOffSwitch": "Close the previous console",
+  "legacyOffHint": "On: /admin-legacy/ answers 404 on every address. Turn it on only from the developer address, after every screen here opened there. Off brings it back from any address.",
+  "legacyOffDevHost": "Turn this on from the developer address (the developer console there). Nothing changed.",
+  "cRbKindDevhostSet": "Set the developer address",
+  "dvhTitle": "Developer address",
+  "dvhHint": "This developer console then opens only on that address and only from the tailnet (Tailscale). Add its DNS A record (the server's public IP) first; to open it over the tailnet, add a line 'server's tailnet IP, the developer address' to the developer PC's hosts file. The current address keeps the console until you have signed in there and turned on 'Close the previous console'. Other address ranges are set on the server with its devhost command.",
+  "dvhDone": "Set. Open the developer console on the new address.",
+  "dvhCleared": "Cleared. The developer console opens here again.",
+  "dvhClear": "Clear the developer address",
+  "dvhOpen": "Open the developer address"
 }

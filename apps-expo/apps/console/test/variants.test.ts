@@ -4,9 +4,11 @@ import { APP_IDS, buildConfig, workHost } from '../app.config';
 import * as adminBuild from '../src/sections/admin/build';
 import * as adminSection from '../src/sections/admin';
 import * as devSection from '../src/sections/dev';
+import * as devBuild from '../src/sections/dev/build';
 import * as adminBuildStub from '../src/stubs/admin/build';
 import * as adminStub from '../src/stubs/admin';
 import * as devStub from '../src/stubs/dev';
+import * as devBuildStub from '../src/stubs/dev/build';
 import * as filesStub from '../src/stubs/web/files';
 import { stubFor, variantOf } from '../variants';
 
@@ -43,7 +45,15 @@ describe('console build variants', () => {
     expect(cfg.platforms).toEqual(['web']);
     expect(cfg.experiments?.baseUrl).toBe('/admin');
     expect(buildConfig({ APP_VARIANT: ' web ' })).toBe(cfg);
-    expect(() => variantOf({ APP_VARIANT: 'developer' })).toThrow('APP_VARIANT developer');
+    expect(() => variantOf({ APP_VARIANT: 'dev' })).toThrow('APP_VARIANT dev');
+  });
+
+  it('builds the developer console for the web under /dev', () => {
+    const cfg = buildConfig({ APP_VARIANT: 'developer' });
+    expect(cfg.platforms).toEqual(['web']);
+    expect(cfg.experiments?.baseUrl).toBe('/dev');
+    expect(cfg.userInterfaceStyle).toBe('light');
+    expect(cfg.slug).not.toBe(buildConfig({}).slug);
   });
 
   it('builds the staff app for both stores with passkeys tied to the work host', () => {
@@ -78,12 +88,15 @@ describe('Metro stand-ins', () => {
   const at = (rel: string) => join(SRC, rel);
   const yes = () => true;
 
-  it('leaves admin and developer sections out of the staff app and only developer ones out of the admin app', () => {
+  it('leaves developer sections out of every build but the developer console', () => {
     expect(stubFor(at('sections/admin/index.ts'), 'staff', 'ios', ROOT, yes)).toBe(at('stubs/admin/index.ts'));
     expect(stubFor(at('sections/dev/index.tsx'), 'staff', 'android', ROOT, yes)).toBe(at('stubs/dev/index.tsx'));
     expect(stubFor(at('sections/admin/index.ts'), 'admin', 'android', ROOT, yes)).toBeNull();
     expect(stubFor(at('sections/dev/index.tsx'), 'admin', 'android', ROOT, yes)).toBe(at('stubs/dev/index.tsx'));
-    expect(stubFor(at('sections/dev/index.tsx'), 'web', 'web', ROOT, yes)).toBeNull();
+    expect(stubFor(at('sections/dev/index.tsx'), 'web', 'web', ROOT, yes)).toBe(at('stubs/dev/index.tsx'));
+    expect(stubFor(at('sections/dev/build.ts'), 'web', 'web', ROOT, yes)).toBe(at('stubs/dev/build.ts'));
+    expect(stubFor(at('sections/dev/index.tsx'), 'developer', 'web', ROOT, yes)).toBeNull();
+    expect(stubFor(at('sections/admin/index.ts'), 'developer', 'web', ROOT, yes)).toBeNull();
     expect(stubFor(at('nav.ts'), 'staff', 'ios', ROOT, yes)).toBeNull();
     expect(stubFor(join(ROOT, '..', '..', 'packages', 'ui', 'src', 'index.ts'), 'staff', 'ios', ROOT, yes)).toBeNull();
   });
@@ -97,14 +110,23 @@ describe('Metro stand-ins', () => {
     expect(stubFor(at('files.ts'), 'web', 'web', ROOT, yes)).toBeNull();
   });
 
-  it('has a stand-in with the same exports for every section file', () => {
-    for (const path of files(join(SRC, 'sections'))) {
-      const rel = relative(join(SRC, 'sections'), path);
-      expect(existsSync(join(SRC, 'stubs', rel))).toBe(true);
+  it('has a stand-in with the same exports for every section file the rest of the app imports', () => {
+    // A section's other files are reached only through these entries, so a left-out entry leaves them out too.
+    const entry = /from '(?:\.\.?\/)+sections\/(admin|dev)(?:\/([\w-]+))?'/g;
+    const outside = [...files(SRC), ...files(join(ROOT, 'app'))].filter((p) => !p.startsWith(join(SRC, 'sections')));
+    const used = outside.flatMap((p) =>
+      [...readFileSync(p, 'utf8').matchAll(entry)].map((m) => `${m[1]}/${m[2] ?? 'index'}`),
+    );
+    expect(used.length).toBeGreaterThan(0);
+    for (const rel of new Set(used)) {
+      expect([`${rel}.ts`, `${rel}.tsx`].some((f) => existsSync(join(SRC, 'stubs', f)))).toBe(true);
     }
     expect(Object.keys(adminStub).sort()).toEqual(Object.keys(adminSection).sort());
     expect(Object.keys(adminBuildStub).sort()).toEqual(Object.keys(adminBuild).sort());
     expect(Object.keys(devStub).sort()).toEqual(Object.keys(devSection).sort());
+    expect(Object.keys(devBuildStub).sort()).toEqual(Object.keys(devBuild).sort());
+    expect(devBuildStub.DEV_BUILD).toBe(false);
+    expect(devStub.DEV_SCREENS).toEqual({});
     expect(adminBuildStub.ADMIN_BUILD).toBe(false);
     expect(adminStub.ADMIN_SCREENS).toEqual({});
     expect(devStub.DeveloperGuardSection()).toBeNull();
@@ -116,6 +138,14 @@ describe('Metro stand-ins', () => {
     expect(() => filesStub.saveBlob(new Blob(['x']), 'a.csv')).toThrow();
   });
 
+  it('reaches developer screens only through the sections/dev entries', () => {
+    const inner = /from '(?:\.\.?\/)+sections\/dev\/(server|setup|domains|jobs|devhost)'/;
+    const outside = [...files(SRC), ...files(join(ROOT, 'app'))].filter(
+      (p) => !p.startsWith(join(SRC, 'sections', 'dev')) && inner.test(readFileSync(p, 'utf8')),
+    );
+    expect(outside.map((p) => relative(ROOT, p))).toEqual([]);
+  });
+
   it('reaches admin-only screens only through sections/admin', () => {
     // Every module the admin screen map imports, so a screen added there is covered without editing this test.
     const index = readFileSync(join(SRC, 'sections', 'admin', 'index.ts'), 'utf8');
@@ -123,7 +153,11 @@ describe('Metro stand-ins', () => {
     expect(names).toEqual(expect.arrayContaining(['account', 'audit', 'banners', 'sms', 'staff', 'team-devices']));
     const adminOnly = new RegExp(`from '(\\.\\.?/)+(screens/)?(${names.join('|')})'`);
     const outside = [...files(SRC), ...files(join(ROOT, 'app'))].filter(
-      (p) => !p.startsWith(join(SRC, 'sections', 'admin')) && adminOnly.test(readFileSync(p, 'utf8')),
+      // Developer sections ship only in the developer console, which carries every admin screen too.
+      (p) =>
+        !p.startsWith(join(SRC, 'sections', 'admin')) &&
+        !p.startsWith(join(SRC, 'sections', 'dev')) &&
+        adminOnly.test(readFileSync(p, 'utf8')),
     );
     expect(outside.map((p) => relative(ROOT, p))).toEqual([]);
   });

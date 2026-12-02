@@ -22,6 +22,8 @@ public record Edge(String workHost, Split split) {
     /** Request attribute with the checked stamp, read when tokens are issued. */
     static final String ATTR = "malkkeum.edge.site";
     public static final String PUBLIC = "public";
+    /** The developer host's stamp (deploy/Caddyfile, the DEV_SITE block). */
+    public static final String DEV = "dev";
     private static final List<String> TRUSTED_SITES = List.of("work", "dev");
     private static final List<String> CONSOLE_PATHS = List.of("/v1/admin", "/v1/dev", "/v1/staff", "/v1/team", "/v1/auth/staff", "/v1/desk", "/v1/openapi.json");
     /** Signed and public: a desk built with the public address keeps its update feed when the split goes on. */
@@ -49,6 +51,12 @@ public record Edge(String workHost, Split split) {
     }
 
     public boolean active() { return split != Split.OFF; }
+
+    /**
+     * Whether a request came through the developer host, with or without a work host: every Caddy site that proxies to
+     * the API overwrites the client's copy of {@link #HEADER} with its own name, and the API publishes no port.
+     */
+    public static boolean throughDevHost(String header) { return DEV.equals(header); }
 
     /** The site a request came through: null without a work host; {@code work}/{@code dev} as stamped; else public. */
     public String site(String header) {

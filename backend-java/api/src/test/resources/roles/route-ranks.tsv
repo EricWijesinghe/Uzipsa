@@ -441,6 +441,7 @@ PUBLIC	GET /.well-known/assetlinks.json
 PUBLIC	GET /c/{service}/{district}
 PUBLIC	GET /c/{service}/{district}/og.svg
 PUBLIC	GET /health
+PUBLIC	GET /internal/legacy-admin
 PUBLIC	GET /internal/tls-ask
 PUBLIC	GET /metrics
 PUBLIC	GET /notices.xml

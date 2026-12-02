@@ -16,6 +16,7 @@
     "test": "jest",
     "build:customer": "npm run build --workspace @uzipsa/customer",
     "build:console": "npm run build --workspace @uzipsa/console",
+    "build:console:dev": "npm run build:dev --workspace @uzipsa/console",
     "check:web": "node scripts/check-web-base.mjs"
   },
   "devDependencies": {

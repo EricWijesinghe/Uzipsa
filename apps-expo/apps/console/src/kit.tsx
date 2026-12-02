@@ -236,10 +236,14 @@ export function Reveal({ show, children, style }: { show: boolean; children: Rea
 export const LEGACY_CONSOLE = '/admin-legacy/';
 export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);
 
+/** The developer closed the previous console (feature.legacy_admin_off): its links go. */
+export const useLegacyClosed = () => useAdmin(['features'], adminFeatures).data?.features?.legacy_admin_off === true;
+
 /** One-line note plus a button to the previous console, for screens this console does not have yet. `centered` under
  * the centred empty-state art. */
 export function LegacyConsoleLink({ centered = false }: { centered?: boolean }) {
   const { t } = useT();
+  if (useLegacyClosed()) return null;
   return (
     <View style={[s.legacy, centered ? s.legacyCentered : null]}>
       <Txt variant="small" color={light.inkMuted} style={centered ? s.textCentered : null}>

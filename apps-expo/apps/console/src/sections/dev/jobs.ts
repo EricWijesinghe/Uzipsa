@@ -24,6 +24,7 @@ const KINDS: Record<string, MessageKey> = {
   'domain-set': 'cRbKindDomainSet',
   'workhost-set': 'cRbKindWorkhostSet',
   'edge-split': 'cRbKindEdgeSplit',
+  'devhost-set': 'cRbKindDevhostSet',
   rollback: 'srKindRollback',
   'keys-backup': 'srKindKeysBackup',
   'keys-confirm': 'srKindKeysConfirm',

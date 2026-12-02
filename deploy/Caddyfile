@@ -15,6 +15,9 @@
 #   https://OLD/*            a former domain after a console domain change: everything is served as on DOMAIN (installed
 #                            apps keep working), only website pages get a 302 to DOMAIN. The API decides which hosts
 #                            (crates/api/src/domains.rs); nothing about them is in compose or .env.
+#   https://DEV_HOST/dev/    the developer console (DEV_HOST in .env, `dahae devhost`), on that host only and only for the
+#                            addresses in DEV_ALLOW (default: the Tailscale tailnet). Until a DEV_HOST is set, /dev/ is
+#                            served like /admin/ (the developer keeps the developer screens across the auto-update).
 #   https://WORK_HOST/*      the console and staff host (WORK_HOST in .env, `dahae workhost`): served like DOMAIN. Once
 #                            EDGE_SPLIT is set (`dahae edge console|all`), the console and staff paths answer only there
 #                            (the main and former domains send /admin to it and 404 the rest). Both unset = as before.
@@ -75,7 +78,7 @@
 (gate-public-console) {
 	@to_work {
 		method GET HEAD
-		path /admin /admin/* /admin-legacy /admin-legacy/*
+		path /admin /admin/* /admin-legacy /admin-legacy/* /dev /dev/*
 	}
 	redir @to_work https://{$WORK_SITE}{uri} 302
 	@work_only {
@@ -99,6 +102,62 @@
 (gate-work-console) {
 }
 (gate-work-all) {
+}
+(gate-dev-) {
+}
+(gate-dev-console) {
+}
+(gate-dev-all) {
+}
+
+# The developer console (/dev/, the developer variant built with base /dev): on the developer host always, elsewhere
+# while no developer host is set, and with one (DEV_ONLY is `on` once DEV_HOST is, compose) only until the self-test
+# below has passed; picked like the gates above.
+(dev-console) {
+	handle_path /dev/* {
+		root * /srv/console-dev
+		@dev_console_route {
+			not path /_expo/* /assets/* /icons/*
+			file {path} /index.html
+		}
+		rewrite @dev_console_route {file_match.relative}
+		header Cache-Control "no-cache"
+		@dev_console_shell path / /index.html
+		templates @dev_console_shell
+		file_server
+	}
+}
+(dev-console-public-) {
+	import dev-console
+}
+(dev-console-work-) {
+	import dev-console
+}
+(dev-console-dev-) {
+	import dev-console
+}
+# With a developer host set, the main and work hosts keep /dev/ until the developer has signed in through the
+# developer host and closed the former console there (feature.legacy_admin_off, the self-test; FeatureRoutes): Caddy
+# asks the API like /admin-legacy/ below, so a developer host nobody can reach never locks the developer out.
+(dev-console-public-on) {
+	import dev-console-elsewhere
+}
+(dev-console-work-on) {
+	import dev-console-elsewhere
+}
+(dev-console-elsewhere) {
+	@dev_elsewhere path /dev /dev/*
+	forward_auth @dev_elsewhere api:8080 {
+		uri /internal/legacy-admin
+		@dev_closed status 404
+		handle_response @dev_closed {
+			error 404
+		}
+	}
+	import dev-console
+}
+(dev-console-dev-on) {
+	import dev-console
 }
 
 # Edge rate limits for sign-in, on with the split (any EDGE_SPLIT value), by client address. Signed-in calls are
@@ -184,9 +243,9 @@
 	# Three CSPs, chosen by path (the website's list is the other two together, so exactly one applies).
 	# The console gets its own strict policy; the Flutter apps, payment pages and API-rendered pages get the app policy;
 	# the static website gets the strict one after it.
-	@console_csp path /admin /admin/*
+	@console_csp path /admin /admin/* /dev /dev/*
 	@app_csp path /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
-	@site_csp not path /admin /admin/* /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
+	@site_csp not path /admin /admin/* /dev /dev/* /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
 	# Console (Expo web, /admin): it keeps the staff refresh token in this origin's localStorage, so no inline or
 	#   third-party script and no call off the origin. Its bundle is external files under /admin/_expo/ (Metro loads
 	#   route chunks with script tags, no eval). style-src 'unsafe-inline': react-native-web and the export's reset
@@ -311,12 +370,26 @@
 		file_server
 	}
 
+	# The developer console at /dev/ (snippet dev-console above).
+	import dev-console-{args[0]}-{$DEV_ONLY}
+
 	# Flutter web output has no content hashes in its file names (main.dart.js, main.dart.wasm, canvaskit/,
 	# assets/), so a cached copy can be older than the bootstrap that loads it and break the app after a
 	# deploy. Everything revalidates (ETag -> 304 when unchanged); only /webfonts/ above is immutable.
 	# The shell page (index.html) takes the business name and icons from the API with {{httpInclude}}. Only that page
 	# is templated: other Flutter output (assets/NOTICES) can hold "{{" and must be served as it is.
+	# The developer's switch feature.legacy_admin_off closes it on every host: Caddy asks the API before each file (204
+	# serves it, 404 is sent on; FeatureRoutes). forward_auth runs before every handle, the manifest's included.
 	redir /admin-legacy /admin-legacy/
+	@legacy_console path /admin-legacy /admin-legacy/*
+	forward_auth @legacy_console api:8080 {
+		uri /internal/legacy-admin
+		# The API's bare 404 becomes the site's error, so handle_errors shows the website's 404 page.
+		@legacy_closed status 404
+		handle_response @legacy_closed {
+			error 404
+		}
+	}
 	handle_path /admin-legacy/* {
 		root * /srv/console-legacy
 		try_files {path} /index.html
@@ -416,6 +489,22 @@ http://{$DOMAIN} {
 	import tls-{$TLS_MODE}
 	redir / /admin/
 	import site work
+}
+
+# The developer host. DEV_SITE is DEV_HOST (compose); without one it is this placeholder, plain HTTP on a port the
+# container does not publish. The developer console lives here (/dev/, snippet dev-console); the rest is the shared site
+# stamped `dev` (security/Edge.java). Anyone outside DEV_ALLOW (CIDRs; compose defaults it to the tailnet, 100.64.0.0/10
+# and fd7a:115c:a1e0::/48) gets 404 for every path: rewrite runs before every handle.
+{$DEV_SITE:http://dev.invalid:2022} {
+	import tls-{$TLS_MODE}
+	@outside not remote_ip {$DEV_ALLOW:100.64.0.0/10 fd7a:115c:a1e0::/48}
+	rewrite @outside /internal/dev-host
+	@dev_root {
+		path / /dev
+		remote_ip {$DEV_ALLOW:100.64.0.0/10 fd7a:115c:a1e0::/48}
+	}
+	redir @dev_root /dev/
+	import site dev
 }
 
 # www -> apex. HSTS above covers subdomains, so without this site a visitor typing www gets a TLS error.

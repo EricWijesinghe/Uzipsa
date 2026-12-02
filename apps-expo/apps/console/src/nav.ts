@@ -1,6 +1,7 @@
 import type { MessageKey } from '@uzipsa/i18n';
 
 import { ADMIN_BUILD } from './sections/admin/build';
+import { DEV_BUILD } from './sections/dev/build';
 
 export interface ConsoleSection {
   /** URL segment: /admin/<slug> */
@@ -156,7 +157,7 @@ export type Features = Record<string, boolean> | undefined;
 
 /** Whether this viewer may open the section by role: admin-only rows need an admin, developer rows the developer. */
 const allowed = (sct: ConsoleSection, role: string | null, developer: boolean) =>
-  (!sct.adminOnly || isAdmin(role)) && (!sct.devOnly || (developer && isAdmin(role)));
+  (!sct.adminOnly || isAdmin(role)) && (!sct.devOnly || (DEV_BUILD && developer && isAdmin(role)));
 
 /**
  * Groups as one role sees them: consultants do not get admin-only rows, only the developer gets developer rows;

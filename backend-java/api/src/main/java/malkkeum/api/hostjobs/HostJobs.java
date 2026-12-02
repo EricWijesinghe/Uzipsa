@@ -44,6 +44,8 @@ public final class HostJobs {
         WORKHOST_SET("workhost-set", "직원용 주소 정하기"),
         /** EDGE_SPLIT: {@code console}, {@code all} or {@code off}; `dahae edge` checks the work host first. */
         EDGE_SPLIT("edge-split", "직원용 주소 분리"),
+        /** DEV_HOST, the developer console's own host ({@code off} clears it); `dahae devhost` (tailnet only from here). */
+        DEVHOST_SET("devhost-set", "개발자 주소 정하기"),
         HEARTBEAT("heartbeat", "외부 가동 확인 주소 변경"),
         ROLLBACK("rollback", "이전 버전으로 되돌리기"),
         /** DATA_KEY and JWT_SECRET sealed with the owner's passphrase ({@code arg}, hex), handed out once through output. */
@@ -106,7 +108,7 @@ public final class HostJobs {
             case SCHEDULE -> validSchedule(arg);
             case DOMAIN_CHECK, DOMAIN_SET -> Domains.validDomain(arg);
             case HEARTBEAT -> arg.equals("off") || validHeartbeatUrl(arg);
-            case WORKHOST_SET -> arg.equals("off") || Domains.validDomain(arg);
+            case WORKHOST_SET, DEVHOST_SET -> arg.equals("off") || Domains.validDomain(arg);
             case EDGE_SPLIT -> List.of("off", "console", "all").contains(arg);
         };
         if (!ok) throw new Invalid("invalid_job_arg");

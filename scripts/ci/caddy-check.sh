@@ -57,9 +57,12 @@ hst() { wget -S -O /dev/null "http://shop.example.com$1" 2>&1 | sed -n "s/^ *HTT
 echo "RING=$(hst "/v1/webhooks/centrex/ring.html?t=$TOKEN")"
 # busybox wget follows the redirect and fails on the internal CA; the first status is the redirect.
 echo "PLAIN=$(hst /v1/admin/setup)"
+echo "DEVOUT=$(wget -S -O /dev/null --no-check-certificate https://dev.shop.example.com/v1/admin/setup 2>&1 | sed -n "s/^ *HTTP\/[0-9.]* \([0-9]*\).*/\1/p" | head -1)"
 cat /var/log/caddy/access.log'
-if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 \
+# The developer host here admits only 192.0.2.1, so this loopback client is outside: every path is 404.
+if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host dev.shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
+    -e DEV_SITE=dev.shop.example.com -e DEV_ONLY=on -e DEV_ALLOW=192.0.2.1/32 \
     -e "TICKET=$ticket" -e "TOKEN=$token" -e "SIG=$sig" -e "PROGRESS=$progress" -e "PHONE=$phone" -e "NAME=$name" \
     -e "STEPUP=$stepup" -e "BEARER=$bearer" -e "COOKIE=$cookie" -e "REFERER=$referer" \
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$probe"); then
@@ -77,7 +80,8 @@ grep -qxF 'READY=404' <<< "$out" || { echo "::error::/ready is not 404 at the ed
 # The Centrex ring path reaches the API over plain HTTP (502 here: no API behind it); anything else goes to HTTPS.
 grep -qxF 'RING=502' <<< "$out" || { echo "::error::the Centrex ring callback does not reach the API over HTTP"; fail=1; }
 grep -qxF 'PLAIN=308' <<< "$out" || { echo "::error::plain HTTP is not redirected to HTTPS"; fail=1; }
-[ "$fail" = 0 ] && echo "ok: edge access log redacts secrets, /ready is 404, plain HTTP serves only the Centrex ring"
+grep -qxF 'DEVOUT=404' <<< "$out" || { echo "::error::the developer host answers a client outside DEV_ALLOW"; fail=1; }
+[ "$fail" = 0 ] && echo "ok: edge access log redacts secrets, /ready is 404, plain HTTP serves only the Centrex ring, the developer host refuses outside clients"
 
 # Host split (EDGE_SPLIT=all): the public host sends the console to WORK_HOST and 404s the staff and partner API, the
 # work host serves them (502 here: no API behind it), and the edge limit answers 429 after 30 sign-ins a minute.
@@ -92,15 +96,25 @@ echo "STAFF=$(st --post-data=x https://shop.example.com/v1/auth/staff/login)"
 echo "PARTNER=$(st https://shop.example.com/v1/partner/jobs)"
 echo "WORK=$(st https://work.shop.example.com/v1/admin/setup)"
 n=0; while [ "$n" -lt 31 ]; do last=$(st --post-data=x https://work.shop.example.com/v1/auth/staff/login); n=$((n + 1)); done
-echo "LIMIT=$last"'
+echo "LIMIT=$last"
+echo "DEVIN=$(st https://dev.shop.example.com/v1/admin/setup)"
+echo "DEVPUB=$(st https://work.shop.example.com/dev/)"
+echo "DEVMAIN=$(st https://shop.example.com/dev/)"
+echo "LEGACY=$(st https://work.shop.example.com/admin-legacy/)"'
+# The developer host admits loopback here: its API paths reach the (missing) API. /dev/ on the work host and the former
+# console first ask the API (forward_auth, until the developer host's self-test), so with no API each is an error,
+# never a served file; /dev/ on the main host goes to the work host like the console.
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host work.shop.example.com:127.0.0.1 \
+    --add-host dev.shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
-    -e WORK_SITE=work.shop.example.com -e EDGE_SPLIT=all \
+    -e WORK_SITE=work.shop.example.com -e EDGE_SPLIT=all -e DEV_SITE=dev.shop.example.com -e DEV_ONLY=on -e DEV_ALLOW=127.0.0.0/8 \
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$split_probe"); then
   echo "::error::host split check could not run Caddy"; exit 1
 fi
-for want in CONSOLE=302 ADMIN=404 STAFF=404 PARTNER=404 WORK=502 LIMIT=429; do
+for want in CONSOLE=302 ADMIN=404 STAFF=404 PARTNER=404 WORK=502 LIMIT=429 DEVIN=502 DEVMAIN=302; do
   grep -qxF "$want" <<< "$out" || { echo "::error::host split: expected $want, got: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 done
-[ "$fail" = 0 ] && echo "ok: host split closes the public host and rate-limits sign-in"
+grep -Eqx 'LEGACY=50[23]' <<< "$out" || { echo "::error::/admin-legacy/ is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
+grep -Eqx 'DEVPUB=50[23]' <<< "$out" || { echo "::error::/dev/ off the developer host is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
+[ "$fail" = 0 ] && echo "ok: host split closes the public host and rate-limits sign-in; the developer host and the former console's switch hold"
 exit "$fail"
