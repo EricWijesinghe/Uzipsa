@@ -72,6 +72,7 @@
     "price_changed",
     "provider_unreachable",
     "quote_locked",
+    "quote_not_bookable",
     "quote_not_payable",
     "rate_limited",
     "referee_already_booked",

@@ -2508,7 +2508,7 @@ class TEn extends T {
   }
 
   @override
-  String get cpClosed => 'Not cancellable in the app (team review)';
+  String get cpClosed => 'Not cancellable in the app (customer support review)';
 
   @override
   String get hhTitle => 'Household';
@@ -3298,6 +3298,10 @@ class TEn extends T {
 
   @override
   String get err_already_paid => 'This is already paid.';
+
+  @override
+  String get err_quote_not_bookable =>
+      'This service can\'t be booked right now. Please contact customer support.';
 
   @override
   String get err_quote_not_payable =>

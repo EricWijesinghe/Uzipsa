@@ -232,6 +232,43 @@ void main() {
     },
   );
 
+  testWidgets(
+    'pay-now: a moving group with a fixed-price member opens that service, never the quote questions',
+    (tester) async {
+      setViewport(tester, phoneSize);
+      final fake = FakeApi();
+      fake.reply('GET', '/service-groups', {
+        'groups': [
+          {
+            'code': 'moving',
+            'title': {'ko': '이사·입주 청소', 'en': 'Move cleaning'},
+            'sort_order': 0,
+            'active': true,
+            'chooser': 'move',
+            'icon': 'svc_move',
+            'badge': null,
+            'services': ['move_in', 'move_out', 'studio'],
+            'config': const <String, Object?>{},
+          },
+        ],
+      });
+      stockCustomerApi(fake);
+      final env = await TestEnv.create(fake: fake);
+
+      await pumpCustomerApp(tester, env);
+      await pumpUntilFound(tester, find.text('이사·입주 청소'));
+      await tester.tap(find.text('이사·입주 청소'));
+      await settle(tester);
+
+      expect(find.byType(MoveChooserScreen), findsNothing);
+      expect(
+        tester.widget<ServiceScreen>(find.byType(ServiceScreen)).service.code,
+        'studio',
+      );
+      await unmount(tester);
+    },
+  );
+
   testWidgets('the moving tile asks the home type before any service opens', (
     tester,
   ) async {

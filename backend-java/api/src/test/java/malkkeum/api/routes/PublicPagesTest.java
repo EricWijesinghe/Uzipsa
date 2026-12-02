@@ -108,7 +108,7 @@ class PublicPagesTest {
         CancelPolicy p = Serde.read("{\"tiers\":[{\"min_days\":3,\"percent\":0},{\"min_days\":1,\"percent\":30},{\"min_days\":0,\"percent\":null}],"
                 + "\"min_fee\":10000,\"reschedule_min_days\":2}", CancelPolicy.class);
         assertEquals("<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li>"
-                + "<li>방문 당일 취소: 앱에서 취소 불가, 상담팀 확인 후 처리</li>", SellerRoutes.cancelRows(p));
+                + "<li>방문 당일 취소: 앱에서 취소 불가, 고객센터 확인 후 처리</li>", SellerRoutes.cancelRows(p));
         assertEquals("", SellerRoutes.legalHtml(j("{\"ko\":\"약관\"}"), j("{\"text\":{\"ko\":\"  \"}}")));
         String html = SellerRoutes.legalHtml(j("{\"ko\":\"이용약관\"}"), j("{\"text\":{\"ko\":\"제1조 <목적>\\n줄바꿈\\n\\n제2조\"}}"));
         assertEquals("\n    <h1>이용약관</h1>\n    <p>제1조 &lt;목적&gt;<br>줄바꿈</p>\n    <p>제2조</p>\n", html);

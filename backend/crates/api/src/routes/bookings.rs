@@ -232,9 +232,13 @@ pub(crate) async fn create_core(s: &AppState, user: Uuid, req: &CreateBooking) -
     let consult_first = consult::enabled(s).await?;
     // An app built for consult-first (store builds before pay-now) books with no payment method: it stays a
     // consultation instead of failing. The web pays through /v1/checkouts and never reaches this branch.
-    let legacy_app = !consult_first && req.payment_method_id.is_none() && !prep.service.is_quote();
-    if consult_first || legacy_app || prep.service.is_quote() {
-        consult::create(s, user, &req.body, &prep, consult_first || legacy_app).await
+    // Pay-now: a quote service would need a price set later by staff, so it is not bookable at all.
+    if !consult_first && prep.service.is_quote() {
+        return Err(ApiError::BadRequest("quote_not_bookable"));
+    }
+    let legacy_app = !consult_first && req.payment_method_id.is_none();
+    if consult_first || legacy_app {
+        consult::create(s, user, &req.body, &prep).await
     } else {
         create_paid(s, user, req, &prep).await
     }

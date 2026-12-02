@@ -44,6 +44,7 @@
   "guestFirstQuoteCta": "Browse services",
   "profileLater": "Tell us your name",
   "navCloseMenu": "Close menu",
+  "err_quote_not_bookable": "This service can't be booked right now. Please contact customer support.",
   "err_fee_changed": "The cancellation fee has changed. Please check the amount again.",
   "err_quote_not_sent": "No payment request has been sent yet.",
   "err_already_confirmed": "This booking is already paid.",

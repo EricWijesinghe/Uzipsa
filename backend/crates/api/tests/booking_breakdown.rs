@@ -28,6 +28,7 @@ fn next_saturday() -> chrono::NaiveDate {
 #[sqlx::test(migrations = "../../migrations")]
 async fn weekend_booking_breakdown_total_equals_its_estimate(pool: PgPool) {
     seed_catalog(&pool).await;
+    common::consult_first(&pool, true).await; // a quote service is booked only with consult-first on
     let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0042").await;
     let answers: Value = serde_json::from_str(MOVE_ANSWERS).expect("answers");

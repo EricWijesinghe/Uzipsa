@@ -282,6 +282,8 @@ Future<void> openFeedCard(BuildContext context, Json card) async {
   final code = card['service'] as String?;
   final service = code == null ? null : context.appRead.service(code);
   if (service == null) return;
+  // Pay-now: a quote service's price would come later, so its card opens nothing.
+  if (service.isQuote && !RemoteConfigScope.of(context).consultFirst) return;
   if (card['kind'] == 'subscription' && !Deps.read(context).session.signedIn) {
     if (!await requireSignIn(context) || !context.mounted) return;
   }

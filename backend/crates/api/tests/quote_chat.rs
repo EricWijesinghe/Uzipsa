@@ -15,7 +15,7 @@ use axum::{
     http::{HeaderMap, Request, StatusCode, header},
 };
 use chrono::Duration;
-use common::{Customer, SECRET, app, call, call_keyed, customer, seed_catalog, verified_pro};
+use common::{Customer, SECRET, app, call, call_keyed, consult_first, customer, seed_catalog, verified_pro};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::net::SocketAddr;
@@ -60,8 +60,10 @@ async fn consultant(pool: &PgPool) -> String {
 const MOVE_ANSWERS: &str = r#"{"cleaning_type":"standard","luggage":"empty","building":"apartment","layout":"two_rooms",
   "duplex":false,"bathrooms":1,"balconies":1,"elevator":true,"floor_3_or_higher":true}"#;
 
-/// A move-out consultation `days` out. Returns (booking id, estimate).
-async fn quote_booking(app: &Router, c: &Customer, days: i64) -> (String, i64) {
+/// A move-out request `days` out, priced before pay-now: these cases cover the deposit card such a request still
+/// gets after the switch went off (a new quote request is refused then). Returns (booking id, estimate).
+async fn quote_booking(app: &Router, pool: &PgPool, c: &Customer, days: i64) -> (String, i64) {
+    consult_first(pool, true).await;
     let visit = api::util::today_kst() + Duration::days(days);
     let answers: Value = serde_json::from_str(MOVE_ANSWERS).expect("answers");
     let (st, b) = call(
@@ -77,7 +79,16 @@ async fn quote_booking(app: &Router, c: &Customer, days: i64) -> (String, i64) {
     .await;
     assert_eq!(st, StatusCode::OK, "quote request: {b}");
     assert_eq!(b["status"], 0, "consultation until the deposit: {b}");
-    (b["id"].as_str().expect("booking id").to_string(), b["estimate"].as_i64().expect("estimate"))
+    consult_first(pool, false).await;
+    let id = b["id"].as_str().expect("booking id").to_string();
+    let estimate = b["estimate"].as_i64().expect("estimate");
+    sqlx::query("UPDATE bookings SET final_price = $2 WHERE id = $1::uuid")
+        .bind(&id)
+        .bind(estimate)
+        .execute(pool)
+        .await
+        .expect("priced before pay-now");
+    (id, estimate)
 }
 
 async fn send_quote(app: &Router, token: &str, id: &str, body: Value) -> (StatusCode, Value) {
@@ -101,7 +112,7 @@ async fn send_quote_without_a_slot_refuses_a_kept_visit_that_already_started(poo
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0009").await;
-    let (id, estimate) = quote_booking(&app, &c, 12).await;
+    let (id, estimate) = quote_booking(&app, &pool, &c, 12).await;
     let desk = consultant(&pool).await;
     // The kept slot is today: its visit has begun, so the payment window would already be closed.
     sqlx::query("UPDATE bookings SET visit_date = $2 WHERE id = $1::uuid")
@@ -126,7 +137,7 @@ async fn quote_card_carries_the_booking_and_the_deposit_is_paid_once_then_refund
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0001").await;
-    let (id, estimate) = quote_booking(&app, &c, 10).await;
+    let (id, estimate) = quote_booking(&app, &pool, &c, 10).await;
     let visit = api::util::today_kst() + Duration::days(10);
 
     let desk = consultant(&pool).await;
@@ -178,7 +189,7 @@ async fn a_re_quote_after_the_card_was_shown_is_refused_with_the_new_amount(pool
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0003").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (_, old) = send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await;
     // Re-quote while the customer still looks at the 35,000 card.
@@ -243,7 +254,7 @@ async fn race_deposit_against(pool: PgPool, phone: &str, requote: &str) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, phone).await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let (_, pro) = verified_pro(&app, &pool, "010-5400-0104").await;
     let quote: Uuid = sqlx::query_scalar("INSERT INTO quotes (booking_id, pro_id, amount) VALUES ($1::uuid, $2, 350000) RETURNING id")
         .bind(&id)
@@ -306,7 +317,7 @@ async fn send_quote_validates_price_note_ratio_and_who_may_send(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0002").await;
-    let (id, estimate) = quote_booking(&app, &c, 12).await;
+    let (id, estimate) = quote_booking(&app, &pool, &c, 12).await;
     let desk = consultant(&pool).await;
 
     for (price, why) in [(0, "zero"), (49, "rounds to 0"), (9_900, "under the minimum"), (50_000_100, "over the maximum")] {
@@ -376,7 +387,7 @@ async fn send_quote_ignores_card_fields_in_the_request(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0005").await;
-    let (id, estimate) = quote_booking(&app, &c, 12).await;
+    let (id, estimate) = quote_booking(&app, &pool, &c, 12).await;
     let visit = api::util::today_kst() + Duration::days(12);
     let desk = consultant(&pool).await;
     let price = (estimate / 100) * 100 + 49;
@@ -398,7 +409,7 @@ async fn a_small_re_quote_or_a_newer_quote_message_is_price_changed(pool: PgPool
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0006").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (_, first) = send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await;
     // Same deposit (round100 of 10%), different price.
@@ -431,7 +442,7 @@ async fn override_rights_come_from_the_staff_row_not_the_token(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0007").await;
-    let (id, estimate) = quote_booking(&app, &c, 10).await;
+    let (id, estimate) = quote_booking(&app, &pool, &c, 10).await;
     // A consultant row carrying an admin token (e.g. demoted after sign-in).
     let (_, demoted) = staff(&pool, "demoted@test.local", Role::StaffConsultant).await;
     let stale_admin = auth::issue_access(SECRET, demoted, Role::StaffAdmin).expect("token");
@@ -444,7 +455,7 @@ async fn an_old_app_without_expected_fields_still_pays(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0008").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     assert_eq!(send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await.0, StatusCode::OK);
     let uri = format!("/v1/bookings/{id}/deposit");
@@ -458,7 +469,7 @@ async fn a_partial_card_binding_is_a_bad_request(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0010").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     assert_eq!(send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await.0, StatusCode::OK);
     let uri = format!("/v1/bookings/{id}/deposit");
@@ -484,7 +495,7 @@ async fn settle_after_requote(pool: PgPool, phone: &str, requote_price: i64, bou
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, phone).await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (_, card) = send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await;
     let ck = if bound {
@@ -542,7 +553,7 @@ async fn an_unbound_checkout_settled_after_a_same_deposit_re_quote_is_refunded(p
 async fn deposit_checkout(app: &Router, pool: &PgPool, phone: &str) -> (Customer, String, String) {
     seed_catalog(pool).await;
     let c = customer(app, pool, phone).await;
-    let (id, _) = quote_booking(app, &c, 10).await;
+    let (id, _) = quote_booking(app, pool, &c, 10).await;
     let desk = consultant(pool).await;
     let (_, card) = send_quote(app, &desk, &id, json!({ "final_price": 350_000 })).await;
     let ck = json!({ "kind": "deposit", "method": "card", "booking_id": id, "expected_deposit": 35_000,
@@ -653,7 +664,7 @@ async fn a_quote_card_is_stamped_when_written_not_when_its_transaction_began(poo
     seed_catalog(&pool).await;
     let app = app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0016").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (_, card) = send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await;
     // `bookings.updated_at` is the send-quote transaction's now(); the card must be later than it,
@@ -672,7 +683,7 @@ async fn resend_repeats_the_last_quote_card_unchanged_and_is_audited(pool: PgPoo
     seed_catalog(&pool).await;
     let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0011").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (_, first) = send_quote(&app, &desk, &id, json!({ "final_price": 350_000 })).await;
     let (st, again) = call(&app, "POST", &format!("/v1/admin/bookings/{id}/resend-quote"), Some(&desk), None).await;
@@ -693,8 +704,42 @@ async fn resend_before_any_quote_was_sent_is_a_conflict(pool: PgPool) {
     seed_catalog(&pool).await;
     let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0012").await;
-    let (id, _) = quote_booking(&app, &c, 10).await;
+    let (id, _) = quote_booking(&app, &pool, &c, 10).await;
     let desk = consultant(&pool).await;
     let (st, body) = call(&app, "POST", &format!("/v1/admin/bookings/{id}/resend-quote"), Some(&desk), None).await;
     assert_eq!(st, StatusCode::CONFLICT, "resend-quote: {body}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pay_now_refuses_a_new_quote_request_and_a_first_price_on_an_open_one(pool: PgPool) {
+    seed_catalog(&pool).await;
+    let app = common::app(pool.clone());
+    let c = customer(&app, &pool, "010-5400-0013").await;
+    let visit = api::util::today_kst() + Duration::days(10);
+    let answers: Value = serde_json::from_str(MOVE_ANSWERS).expect("answers");
+    let body = json!({
+        "service_code": "move_out", "address_id": c.address, "visit_date": visit, "start_hour": 8,
+        "answers": answers, "visit_notes": {}
+    });
+    // Pay-now (consult-first off): a quote service has no price yet, so it cannot be booked at all.
+    let (st, b) = call(&app, "POST", "/v1/bookings", Some(c.token.as_str()), Some(body.clone())).await;
+    assert_eq!((st, code(&b)), (StatusCode::BAD_REQUEST, "quote_not_bookable"), "{b}");
+    // A request opened while consult-first was on and never priced: staff cannot put a price on it now.
+    consult_first(&pool, true).await;
+    let (st, b) = call(&app, "POST", "/v1/bookings", Some(c.token.as_str()), Some(body)).await;
+    assert_eq!(st, StatusCode::OK, "quote request: {b}");
+    consult_first(&pool, false).await;
+    let id = b["id"].as_str().expect("booking id");
+    let desk = consultant(&pool).await;
+    let (st, r) = send_quote(&app, &desk, id, json!({ "final_price": 350_000 })).await;
+    assert_eq!((st, code(&r)), (StatusCode::CONFLICT, "quote_not_bookable"), "{r}");
+    let (deposit, cards): (Option<i64>, i64) = sqlx::query_as(
+        "SELECT b.deposit, (SELECT count(*) FROM chat_messages m WHERE m.kind = 'quote' AND m.body->>'booking_id' = b.id::text)
+           FROM bookings b WHERE b.id = $1::uuid",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .expect("booking");
+    assert_eq!((deposit, cards), (None, 0), "no payment request was made");
 }

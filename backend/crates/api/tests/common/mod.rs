@@ -197,6 +197,16 @@ fn stepup_for(token: &str) -> Option<String> {
 }
 
 /// Catalogue, quote formula, slot capacity and starter content (what first boot inserts).
+/// Sets the owner's consult-first switch, as the console would. Tests run with it off (pay-now), where a quote
+/// service cannot be booked.
+pub async fn consult_first(db: &PgPool, on: bool) {
+    sqlx::query("INSERT INTO settings (key, value) VALUES ('reg.consult_first', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value")
+        .bind(serde_json::json!(on))
+        .execute(db)
+        .await
+        .expect("consult_first");
+}
+
 pub async fn seed_catalog(db: &PgPool) {
     seed::run(db, &test_config()).await.expect("seed");
 }
