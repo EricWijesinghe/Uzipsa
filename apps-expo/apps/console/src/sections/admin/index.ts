@@ -9,11 +9,13 @@ import BannersScreen from '../../screens/banners';
 import CallDeskScreen from '../../screens/call-desk';
 import FinanceScreen from '../../screens/finance';
 import NotifyScreen from '../../screens/notify';
+import RenewalsScreen from '../../screens/renewals';
 import RulesScreen from '../../screens/rules';
 import SettingsScreen from '../../screens/settings';
 import SettlementsScreen from '../../screens/settlements';
 import SmsScreen from '../../screens/sms';
 import StaffScreen from '../../screens/staff';
+import SubscriptionsScreen from '../../screens/subscriptions';
 import TeamDevicesScreen from '../../screens/team-devices';
 
 /** Found in a bundle only when the screen map below was built in (scripts/check-console-bundles.mjs). */
@@ -34,4 +36,7 @@ export const ADMIN_SCREENS: Record<string, ComponentType> = {
   'team-devices': TeamDevicesScreen,
   // M4.2: 키폰·050 (keyphones and 050 numbers).
   'call-desk': CallDeskScreen,
+  // M5.2c: ported from the previous console.
+  subscriptions: SubscriptionsScreen,
+  renewals: RenewalsScreen,
 };
