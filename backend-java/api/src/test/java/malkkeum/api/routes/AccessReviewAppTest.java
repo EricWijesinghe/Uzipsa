@@ -63,6 +63,8 @@ class AccessReviewAppTest {
 
     private static Staff developer() {
         Staff d = account("admin");
+        // Another test class on this database may have left its owner; only one row may hold the flag.
+        app.db.sql("UPDATE staff SET is_owner = FALSE WHERE is_owner").update();
         Sql.on(app.db, "UPDATE staff SET is_owner = TRUE WHERE id = $1", d.id()).update();
         return d;
     }
