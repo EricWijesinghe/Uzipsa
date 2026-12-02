@@ -47,7 +47,7 @@ pub struct Config {
     pub rate_general_per_min: u32,
     pub upload_daily_quota: u32,
     pub max_open_quote_requests: u32,
-    /// Seed for the `consult_first` setting (`CONSULT_FIRST`, on unless 0/false); the console value wins.
+    /// Seed for the `consult_first` setting (`CONSULT_FIRST`, off unless set and not 0/false); the console value wins.
     pub consult_first: bool,
     /// Distinct reporters before a review is hidden pending staff decision.
     pub review_report_threshold: u32,
@@ -330,7 +330,7 @@ impl Config {
             rate_general_per_min: number("RATE_LIMIT_GENERAL_PER_MIN", 300, 1)?,
             upload_daily_quota: number("UPLOAD_DAILY_QUOTA", 100, 1)?,
             max_open_quote_requests: number("MAX_OPEN_QUOTE_REQUESTS", 3, 1)?,
-            consult_first: env::var("CONSULT_FIRST").map_or(true, |v| !matches!(v.trim(), "0" | "false")),
+            consult_first: env::var("CONSULT_FIRST").map_or(false, |v| !matches!(v.trim(), "0" | "false")),
             review_report_threshold: number("REVIEW_REPORT_THRESHOLD", 3, 1)?,
             max_threads_per_day: number("MAX_CHAT_THREADS_PER_DAY", 10, 1)?,
             reconcile_interval_secs: number("RECONCILE_INTERVAL_SECS", 60, 10)?,

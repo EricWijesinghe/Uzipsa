@@ -11,6 +11,7 @@ import { MIN_TOUCH, MonthCalendar, PrimaryButton, Txt, light, radii, space } fro
 import { ConsultButton } from '../../src/consult';
 import { updateDraft, useDraft } from '../../src/draft';
 import { firstWishDay, lastWishDay } from '../../src/flow';
+import { useConsultFirst } from '../../src/gates';
 import { Loading, Screen, Section } from '../../src/screen';
 
 /**
@@ -22,6 +23,7 @@ export default function Schedule() {
   const api = useApi();
   const router = useRouter();
   const draft = useDraft();
+  const consult = useConsultFirst();
   const first = firstWishDay();
   const last = lastWishDay();
   const day = draft?.visitDate ?? first;
@@ -47,9 +49,11 @@ export default function Schedule() {
         )
       }
     >
-      <Txt variant="small" color={light.inkMuted}>
-        {t('dfWishNote')}
-      </Txt>
+      {consult ? (
+        <Txt variant="small" color={light.inkMuted}>
+          {t('dfWishNote')}
+        </Txt>
+      ) : null}
       <MonthCalendar
         year={month.year}
         month={month.month}

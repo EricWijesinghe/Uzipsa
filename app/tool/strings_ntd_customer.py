@@ -11,5 +11,5 @@ S = {
   "svcShort_whole_home": ["집 전체", "Whole home"],
   "svcShort_window": ["창문", "Window"],
   "svcShort_disinfection": ["방역·소독", "Disinfection"],
-  "svcNote_studio_limit": ["※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.", "Homes over 10 pyeong can't book studio cleaning. We'll suggest the right service in chat."],
+  "svcNote_studio_limit": ["※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.", "Homes over 10 pyeong can't book studio cleaning. Please choose another cleaning service."],
 }

@@ -44,13 +44,35 @@ const ROUTES = {
 };
 
 function server(
-  opts: { addresses?: unknown[]; consult?: { status: number; body: unknown }; name?: string | null } = {},
+  opts: {
+    addresses?: unknown[];
+    consult?: { status: number; body: unknown };
+    name?: string | null;
+    consultFirst?: boolean;
+  } = {},
 ) {
   const created = booking({ id: 'b9', visit_date: firstWishDay(), start_hour: 9 });
   const route: Server = (call) => {
     switch (`${call.method} ${call.path}`) {
+      case 'GET /v1/config':
+        return { body: { booking: { consult_first: opts.consultFirst ?? true } } };
       case 'GET /v1/services':
         return { body: SERVICES };
+      case 'GET /v1/payments/methods':
+        return { body: [{ code: 'card', flow: 'checkout', gateway: 'tosspayments' }] };
+      case 'POST /v1/checkouts':
+        return {
+          body: {
+            id: 'ck1',
+            amount: 45000,
+            total: 45000,
+            points: 0,
+            order_name: '주방 청소',
+            method: 'card',
+            gateway: 'tosspayments',
+            channel_key: '',
+          },
+        };
       case 'GET /v1/me/addresses':
         return { body: opts.addresses ?? [ADDRESS, BIG] };
       case 'GET /v1/me':
@@ -77,6 +99,31 @@ function server(
 }
 
 const lastButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
+
+describe('pay now (consult_first off, the Uzipsa default)', () => {
+  it('goes service → address → day and hour → the final price → Toss, with no consultation step', async () => {
+    const { calls, pending } = await setup(ROUTES, server({ consultFirst: false }), '/service/kitchen');
+    expect(await screen.findByText('결제 후 추가 금액이 발생하지 않습니다.')).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
+    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+    await fireEvent.press(await screen.findByText('오전 9시'));
+    expect(screen.queryByText(/상담/)).toBeNull();
+    await fireEvent.press(lastButton('다음'));
+
+    expect(await screen.findByText('45,000원 결제하기')).toBeTruthy();
+    expect(screen.getAllByText('결제 후 추가 금액이 발생하지 않습니다.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('상담을 신청할까요?')).toBeNull();
+    expect(callsTo(calls, 'POST', '/v1/checkouts')[0]?.body).toMatchObject({
+      kind: 'booking',
+      method: 'card',
+      booking: { service_code: 'kitchen', address_id: 'a1', visit_date: firstWishDay(), start_hour: 9 },
+    });
+    await fireEvent.press(lastButton('결제하기'));
+    await waitFor(async () => expect(await pending.get('customer.pay.pending')).toContain('ck1'));
+    expect(callsTo(calls, 'POST', '/v1/bookings')).toHaveLength(0);
+  });
+});
 
 describe('consultation request', () => {
   it('goes service → address → wished day and hour → ask → done, without payment', async () => {
@@ -140,7 +187,7 @@ describe('consultation request', () => {
   it('keeps a home over the size limit out of a studio request', async () => {
     await setup(ROUTES, server(), '/service/studio');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
-    expect(await screen.findByText('상담으로 안내해 드릴게요.')).toBeTruthy();
+    expect(await screen.findByText('문의해 주시면 맞는 서비스를 안내해 드려요.')).toBeTruthy();
     await fireEvent.press(screen.getByText('사무실 · 30평'));
     expect(await screen.findByText('원룸 청소는 10평 이하만 가능해요.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();

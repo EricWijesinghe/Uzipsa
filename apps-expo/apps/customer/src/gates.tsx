@@ -29,6 +29,7 @@ type Brand = {
 type Config = {
   maintenance?: { on?: unknown; message?: unknown };
   app_versions?: { customer?: { min_app_version?: unknown } };
+  booking?: { consult_first?: unknown };
 };
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -65,6 +66,20 @@ export function BrandProvider({ children }: { children: ReactNode }) {
       </FillProvider>
     </BrandNameProvider>
   );
+}
+
+/**
+ * Owner switch `booking.consult_first`: on, the last booking step asks for a consultation; off or missing (the Uzipsa
+ * default), the customer sees the final price and pays at once.
+ */
+export function useConsultFirst(): boolean {
+  const api = useApi();
+  const config = useQuery({
+    queryKey: CONFIG_KEY,
+    queryFn: () => getConfig(api) as Promise<Config>,
+    staleTime: CONFIG_STALE_MS,
+  });
+  return config.data?.booking?.consult_first === true;
 }
 
 /**

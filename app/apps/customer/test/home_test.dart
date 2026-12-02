@@ -491,10 +491,13 @@ void main() {
       final fake = FakeApi();
       _stockContent(fake);
       stockCustomerApi(fake, bookings: [booking]);
+      fake.reply('GET', '/config', {
+        'booking': {'consult_first': true},
+      });
       final env = await TestEnv.create(fake: fake);
 
       await pumpCustomerApp(tester, env);
-      // Consult-first (the app default): a request without a price is not a visit yet.
+      // Consult-first switched on: a request without a price is not a visit yet.
       await pumpUntilFound(tester, find.text(koT.homeRequestWaiting));
       await settle(tester);
 
@@ -523,7 +526,7 @@ void main() {
   );
 
   testWidgets(
-    'a guest sees the banner, the 4 group tiles and the news without any account call',
+    'a guest sees the banner, the group tiles and the news without any account call',
     (tester) async {
       setViewport(tester, _tallPhone);
       final fake = FakeApi();
@@ -536,10 +539,11 @@ void main() {
       await settle(tester);
 
       expect(find.text(_hero), findsOneWidget);
+      // The stock catalogue offers no 방역 service, so that group has nothing to book and stays off the grid.
       for (final group in defaultServiceGroups) {
         expect(
           find.text(group.titleFor('ko')),
-          findsWidgets,
+          group.code == 'disinfection' ? findsNothing : findsWidgets,
           reason: 'tile for ${group.code}',
         );
       }

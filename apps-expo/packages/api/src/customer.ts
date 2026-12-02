@@ -148,6 +148,17 @@ export const startCheckout = (api: Api, p: PayStart) =>
     schema: checkoutIntentSchema,
   });
 
+/**
+ * Pay-now (owner switch consult_first off): opens a checkout for a new fixed-price booking. The server sets the price;
+ * the answer's `amount` is the final amount the Toss page charges. 400 `consultation_required` while the switch is on.
+ */
+export const startBookingCheckout = (api: Api, method: string, draft: ConsultDraft) =>
+  call(api, 'POST', '/v1/checkouts', {
+    body: { kind: 'booking', method, booking: { ...consultBody(draft), consult: false } },
+    idempotent: true,
+    schema: checkoutIntentSchema,
+  });
+
 /** 409 `payment_pending`: ask again; `slot_full` after payment shows as paid but slot taken. */
 export const confirmCheckout = (api: Api, checkoutId: string, paymentId: string) =>
   call(api, 'POST', `/v1/checkouts/${id(checkoutId)}/confirm`, {
