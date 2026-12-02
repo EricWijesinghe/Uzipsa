@@ -11,6 +11,11 @@ from the release branches; no tags existed for them.
 ## [3.6.0] - Unreleased
 
 ### Added
+- 로그인 방식·앱 잠금 (switch `sign_in_choices`, off until the developer turns it on): under 운영 규칙 > 로그인, the office sets the lowest sign-in each role must use. Consultants: password or authenticator code (an admin decides). Admins: password, authenticator code or passkey (only the developer decides, and only to a step the developer's own account already has). Someone below it sets up the authenticator app at their next sign-in.
+- 앱 잠금: the console app on a phone and the team app can be locked with a 6-digit PIN, and fingerprint or face on top. It asks when the app opens and after a minute away. Five wrong PINs sign that phone out. The PIN never leaves the phone; the server only knows which lock a phone uses.
+- 팀 앱 잠금 필수: the office can require the lock on every team phone; a phone without one sets a PIN before it shows any work.
+- 내 계정 > 로그인 방식 shows your minimum, lets you choose which step is asked first, and lists the phones signed in to the console app; any of them can be signed out from there. 계정 관리 shows an account's phones, and an admin signs one out without touching the others (admin accounts stay the developer's).
+- The developer turns the switch on only after setting an app lock on their own phone and meeting the admin minimum.
 - 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
 - 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
 - The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
@@ -28,6 +33,7 @@ from the release branches; no tags existed for them.
 - 계좌번호는 이관할 때 통째로 옮기지 않아요. 은행, 예금주, 끝 4자리만 남기고, 보관하는 문자와 메모 속 계좌번호처럼 보이는 숫자도 끝 4자리 말고는 가려요. Bank account numbers are never copied whole: only the bank, the holder and the last 4 digits are kept, and account-like numbers inside archived texts and notes are masked.
 
 ### Upgrade notes
+- The console and team phone apps need a new store build for the app lock (new fingerprint module). Going back to 3.5.x ignores the minimums and the lock records; phones keep their local lock until the app is updated back.
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
 
 ## [3.5.2] - 2026-12-02
