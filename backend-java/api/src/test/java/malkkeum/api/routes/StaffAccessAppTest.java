@@ -249,10 +249,11 @@ class StaffAccessAppTest {
         String path = at(consultant.id(), "mfa/reset");
         assertEquals(403, post(path, admin.token(), null, STEP, admin.staff().stepup()).status(), "off: the developer's");
         Features.set(app.db, Features.ACCOUNT_CONTROL, true);
+        assertEquals(403, post(path, consultant.token(), null).status(), "asked before the reset, which ends the consultant's sessions");
         assertEquals("stepup_required", post(path, admin.token(), null).code());
         assertEquals(200, post(path, admin.token(), null, STEP, admin.staff().stepup()).status());
         assertEquals(403, post(at(other.id(), "mfa/reset"), admin.token(), null, STEP, admin.staff().stepup()).status(), "admins stay the developer's");
-        assertEquals(403, post(path, consultant.token(), null).status());
+        assertEquals(401, post(path, consultant.token(), null).status(), "the reset ended every session of the account");
     }
 
     @Test
