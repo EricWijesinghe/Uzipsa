@@ -3,11 +3,16 @@ package malkkeum.api.importer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -20,18 +25,42 @@ import malkkeum.api.security.Codec;
  */
 public final class Transform {
     /** Bump on any change to how a row maps: the next re-diff then rewrites every imported row, changed source or not. */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     private static final int GCM_IV = 12;
     private static final int GCM_TAG_BITS = 128;
     private static final short MORNING = 9;
     private static final short AFTERNOON = 13;
+    private static final ZoneOffset KST = ZoneOffset.ofHours(9);
+    /** A CLEANUS CLOSED order from before settle_kind existed was settled by the office (CLEANUS orders DDL). */
+    private static final String OLD_CLOSED_COLLECT = "office";
+    /** inspection_signs.notice is required; CLEANUS signs from before V27 were taken with no notice shown. */
+    static final String SIGN_NOTICE_MISSING = "(CLEANUS 기록: 고지 문구 없이 받은 사인)";
+    /** A digit run this long (hyphens and single spaces allowed between digits) is read as an account number. */
+    static final int ACCOUNT_MIN_DIGITS = 10;
+    /** Digits of an account number that stay readable, so staff can still tell accounts apart. */
+    static final int ACCOUNT_KEEP_DIGITS = 4;
+    private static final Pattern DIGIT_RUN = Pattern.compile("[0-9](?:[- ]?[0-9])+");
+    /** Imported tags sort by group, then by value inside the group. */
+    static final int GROUP_SORT_STRIDE = 1000;
+    /** CLEANUS TagColor keys to the hex the tags table stores (the 10 iOS system colours CLEANUS draws). */
+    static final Map<String, String> TAG_COLORS = Map.of("GRAY", "#8E8E93", "RED", "#FF3B30", "ORANGE", "#FF9500", "YELLOW", "#FFCC00",
+            "GREEN", "#34C759", "TEAL", "#30B0C7", "BLUE", "#007AFF", "INDIGO", "#5856D6", "PURPLE", "#AF52DE", "PINK", "#FF2D55");
 
     private Transform() {}
 
     /** The fields an import writes on a booking. Money is won; times are the source's local (KST) times. */
     public record Booking(String phone, String name, short status, LocalDate visitDate, boolean dateDefaulted, short startHour,
             String road, String detail, Long sizePyeong, Long estimate, Long deposit, Long finalPrice, long paidAmount, boolean balancePaid,
-            String memo, LocalDateTime createdAt, LocalDateTime cancelledAt, LocalDateTime completedAt, Long extra, List<String> aliases) {}
+            String memo, LocalDateTime createdAt, LocalDateTime cancelledAt, LocalDateTime completedAt, Long extra, List<String> aliases,
+            String timeSlot, String stage, String depositorName, String legalDongCode, LocalDateTime intakeSubmittedAt,
+            LocalDateTime contractAgreedAt, Map<String, Object> contractSnapshot, LocalDateTime balanceRequestedAt, String balanceCollect) {}
+
+    /** A booking time slot and the start hour it stands for. */
+    record Slot(String code, short hour) {}
+
+    /** One CLEANUS tag value as a tags row: {@code group} is the CLEANUS tag it belongs to. */
+    public record Tag(String group, String name, String color, boolean multi, boolean representative, List<String> visibleRoles,
+            boolean visibleCustomer, boolean active, int sort) {}
 
     /** A mapped row, or why it was not imported ({@code drop}) or what value is unknown ({@code unmapped}). */
     public record Result(Booking booking, String drop, String unmapped) {
@@ -66,10 +95,79 @@ public final class Transform {
         return Optional.of((short) 0);
     }
 
-    static Optional<Short> startHour(Object slot) {
-        String s = lower(slot);
-        if (s == null || List.of("any", "regardless").contains(s) || "morning".equals(s)) return Optional.of(MORNING);
-        return "afternoon".equals(s) ? Optional.of(AFTERNOON) : Optional.empty();
+    /** CLEANUS ScheduledTime (MORNING, AFTERNOON, BETWEEN, ANY) and brain clean_time; empty for a value not known. */
+    static Optional<Slot> slot(Object v) {
+        String s = lower(v);
+        if (s == null) return Optional.of(new Slot(null, MORNING));
+        return Optional.ofNullable(switch (s) {
+            case "morning" -> new Slot("morning", MORNING);
+            case "afternoon" -> new Slot("afternoon", AFTERNOON);
+            case "between" -> new Slot("between", MORNING);
+            case "any", "regardless" -> new Slot("any", MORNING);
+            default -> null;
+        });
+    }
+
+    /** The office step a CLEANUS status keeps inside the -1..3 status (bookings.stage, 9073); null where none applies. */
+    static String cleanusStage(String status) {
+        return switch (status) {
+            case "RECEIVED", "DEPOSIT_GUIDED", "DEPOSIT_CONFIRMED", "INTAKE_DONE", "BALANCE_REQUESTED" -> status.toLowerCase(Locale.ROOT);
+            default -> null;
+        };
+    }
+
+    /** CLEANUS TemplateKind of an archived text as the Uzipsa template kind; empty for a kind not known. */
+    static Optional<String> messageKind(Object kind) {
+        return Optional.ofNullable(switch (text(kind)) {
+            case "DEPOSIT_GUIDE", "INTAKE_REQUEST", "BALANCE_REQUEST", "VISIT_GUIDE" -> lower(kind);
+            case "BANK" -> "bank_guide";
+            default -> null;
+        });
+    }
+
+    /** The account a text named, as bank, holder and the last digits: never the whole number. */
+    static Map<String, Object> accountSnapshot(String kind, Object bankCode, Object accountNumber, Object holder) {
+        Map<String, Object> m = new TreeMap<>();
+        m.put("kind", kind);
+        m.put("bank_code", bankCode);
+        m.put("holder_name", holder);
+        String digits = text(accountNumber).replaceAll("[^0-9]", "");
+        m.put("account_last4", digits.length() < ACCOUNT_KEEP_DIGITS ? null : digits.substring(digits.length() - ACCOUNT_KEEP_DIGITS));
+        return m;
+    }
+
+    /** Every digit run that looks like an account number, with all but its last 4 digits starred; other text unchanged. */
+    public static String maskAccounts(String text) {
+        if (text == null) return null;
+        return DIGIT_RUN.matcher(text).replaceAll(m -> Matcher.quoteReplacement(maskRun(m.group())));
+    }
+
+    private static String maskRun(String run) {
+        long digits = run.chars().filter(c -> c >= '0' && c <= '9').count();
+        if (digits < ACCOUNT_MIN_DIGITS) return run;
+        StringBuilder sb = new StringBuilder(run.length());
+        long seen = 0;
+        for (char c : run.toCharArray()) sb.append(c >= '0' && c <= '9' && ++seen <= digits - ACCOUNT_KEEP_DIGITS ? '*' : c);
+        return sb.toString();
+    }
+
+    /** The notice an inspection sign was taken under; signs from before CLEANUS V27 have none and get the fixed text. */
+    static String signNotice(Object notice) {
+        String n = text(notice).strip();
+        return n.isEmpty() ? SIGN_NOTICE_MISSING : n;
+    }
+
+    /** A CLEANUS tag value under its tag (group); empty when the group's colour key is not known. */
+    public static Optional<Tag> cleanusTag(Map<String, Object> group, Map<String, Object> value) {
+        String color = TAG_COLORS.get(text(group.get("color")).isEmpty() ? "GRAY" : text(group.get("color")));
+        if (color == null) return Optional.empty();
+        List<String> roles = new ArrayList<>(List.of("admin"));
+        if (bool(group.get("show_staff")) || bool(group.get("show_manager")) || bool(group.get("show_branch_manager"))) roles.add("staff");
+        if (bool(group.get("show_leader"))) roles.add("team_leader");
+        int sort = Math.toIntExact(num(group.get("sort_order")) * GROUP_SORT_STRIDE + num(value.get("sort_order")));
+        return Optional.of(new Tag(text(group.get("name")), text(value.get("name")), color, bool(group.get("multi_select")),
+                bool(group.get("representative")), List.copyOf(roles), bool(group.get("show_customer")),
+                group.get("deleted_at") == null && value.get("deleted_at") == null, sort));
     }
 
     public static Result brain(Map<String, Object> r) {
@@ -77,8 +175,8 @@ public final class Transform {
         if (phone.isEmpty()) return Result.dropped("phone_invalid");
         Optional<Short> status = brainStatus(r);
         if (status.isEmpty()) return Result.unknown("settlement_status:" + lower(r.get("settlement_status")));
-        Optional<Short> hour = startHour(r.get("clean_time"));
-        if (hour.isEmpty()) return Result.unknown("clean_time:" + lower(r.get("clean_time")));
+        Optional<Slot> slot = slot(r.get("clean_time"));
+        if (slot.isEmpty()) return Result.unknown("clean_time:" + lower(r.get("clean_time")));
         long estimate = num(r.get("estimate_amount"));
         long fee = num(r.get("reservation_fee"));
         long extra = num(r.get("additional_fee"));
@@ -94,17 +192,23 @@ public final class Transform {
         String memo = memo("brain", null, r.get("counselor_notes"), r.get("other_requirements"));
         List<String> aliases = r.get("order_number") == null ? List.of() : List.of(text(r.get("order_number")));
         return Result.ok(new Booking(phone.get(), text(r.get("name")), st, date != null ? date : created.toLocalDate(), date == null,
-                hour.get(), text(r.get("address")), "", size, estimate, fee, estimate + extra, paid, restPaid, memo, created,
+                slot.get().hour(), text(r.get("address")), "", size, estimate, fee, estimate + extra, paid, restPaid, memo, created,
                 st == -1 ? time(r.get("deleted_at")) : null, st == 3 ? (date != null ? date.atTime(AFTERNOON, 0) : created) : null,
-                extra, aliases));
+                extra, aliases, slot.get().code(), null, null, null, null, null, null, null, null));
     }
 
-    /** {@code phone} is the decrypted customer phone, or null when it could not be read. */
+    /**
+     * {@code phone} is the decrypted customer phone, or null when it could not be read. {@code r} also carries the
+     * order's {@code intake_submitted_at} and latest {@code balance_requested_at}, which the planner takes from the
+     * order_intakes and balance_requests rows.
+     */
     public static Result cleanus(Map<String, Object> r, String phone) {
         Optional<Short> status = cleanusStatus(text(r.get("status")));
         if (status.isEmpty()) return Result.unknown("status:" + text(r.get("status")));
-        Optional<Short> hour = startHour(r.get("scheduled_time"));
-        if (hour.isEmpty()) return Result.unknown("scheduled_time:" + lower(r.get("scheduled_time")));
+        Optional<Slot> slot = slot(r.get("scheduled_time"));
+        if (slot.isEmpty()) return Result.unknown("scheduled_time:" + lower(r.get("scheduled_time")));
+        String settle = lower(r.get("settle_kind"));
+        if (settle != null && !List.of("leader", "office").contains(settle)) return Result.unknown("settle_kind:" + settle);
         Optional<String> norm = phone == null ? Optional.empty() : Auth.normalizePhone(phone);
         if (norm.isEmpty()) return Result.dropped("phone_invalid");
         long quote = num(r.get("quote_amount"));
@@ -119,10 +223,27 @@ public final class Transform {
         List<String> aliases = new ArrayList<>();
         for (String k : List.of("order_no", "uuid")) if (r.get(k) != null) aliases.add(text(r.get(k)));
         LocalDateTime settled = time(r.get("settled_at"));
+        String dong = text(r.get("legal_dong_code"));
+        LocalDateTime agreed = time(r.get("contract_agreed_at"));
         return Result.ok(new Booking(norm.get(), text(r.get("customer_name")), st, date != null ? date : created.toLocalDate(), date == null,
-                hour.get(), text(r.get("road_address")), text(r.get("detail_address")), nullableNum(r.get("area_pyeong")), quote, deposit,
+                slot.get().hour(), text(r.get("road_address")), text(r.get("detail_address")), nullableNum(r.get("area_pyeong")), quote, deposit,
                 quote + extra, paid, st == 3, memo, created, st == -1 ? time(r.get("canceled_at")) : null,
-                st == 3 ? (settled != null ? settled : created) : null, extra, List.copyOf(aliases)));
+                st == 3 ? (settled != null ? settled : created) : null, extra, List.copyOf(aliases), slot.get().code(),
+                cleanusStage(text(r.get("status"))), r.get("depositor_name") == null ? null : text(r.get("depositor_name")),
+                dong.matches("[0-9]{10}") ? dong : null, time(r.get("intake_submitted_at")), agreed, contractSnapshot(agreed, r.get("contract_agreed_title")),
+                time(r.get("balance_requested_at")), settle != null ? settle : st == 3 ? OLD_CLOSED_COLLECT : null));
+    }
+
+    /** What the customer agreed to, in the shape the intake link writes; the contract file follows with the file import. */
+    private static Map<String, Object> contractSnapshot(LocalDateTime agreed, Object title) {
+        if (agreed == null) return null;
+        Map<String, Object> contract = new LinkedHashMap<>();
+        contract.put("title", title == null ? null : text(title));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("contract", contract);
+        m.put("contract_agreed_at", agreed.atOffset(KST).toString());
+        m.put("via", "cleanus_import");
+        return m;
     }
 
     /**
@@ -177,8 +298,9 @@ public final class Transform {
     private static String memo(String source, String status, Object note, Object request) {
         StringBuilder sb = new StringBuilder("[" + source + " 이관]");
         if (status != null) sb.append(" 원래 상태: ").append(status);
-        if (note != null && !text(note).isBlank()) sb.append("\n상담 메모: ").append(text(note));
-        if (request != null && !text(request).isBlank()) sb.append("\n고객 요청: ").append(text(request));
+        // Free text can carry an account number: it is never copied whole (schema map 1.3-2).
+        if (note != null && !text(note).isBlank()) sb.append("\n상담 메모: ").append(maskAccounts(text(note)));
+        if (request != null && !text(request).isBlank()) sb.append("\n고객 요청: ").append(maskAccounts(text(request)));
         return sb.toString();
     }
 
