@@ -67,6 +67,10 @@ public class SettingsRoutes {
         Map<String, Object> values = (Map<String, Object>) SerdeJson.parse(b.values().toString());
         // Maintenance, backup and disk alerts and the cutover switches are the developer's, like PUT /v1/admin/config.
         if (values.keySet().stream().anyMatch(SettingsRegistry::critical)) guard.developer(req, a);
+        // M10.2: the admin sign-in minimum rises only to a factor the developer holds on this host (no self lock-out).
+        if (values.get(SignInPolicy.ADMIN_KEY) instanceof String min && !SignInPolicy.developerHolds(RustStr.trim(min), StaffMfa.factors(db, req, cfg, a.id()))) {
+            throw ApiError.conflict("factor_not_held");
+        }
         SettingsRegistry.ensureCanWrite(db, a.id());
         Map<String, Object> saved = SettingsRegistry.saveGroup(db, tx, cfg, group, a.id(), values);
         // The ops group holds the maintenance switch that the public config document reads.

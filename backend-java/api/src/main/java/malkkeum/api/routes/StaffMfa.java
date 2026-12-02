@@ -86,8 +86,13 @@ final class StaffMfa {
                 .query((rs, n) -> new Factors(rs.getBoolean(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).optional().orElse(new Factors(false, 0, 0, 0));
     }
 
-    /** Whether a factor is mandatory for this stored staff role now: admins (the developer is one) once the switch is on. */
-    static boolean required(JdbcClient db, String role) { return "admin".equals(role) && Features.on(db, Features.STAFF_MFA); }
+    /**
+     * Whether a factor is mandatory for this stored staff role now: admins (the developer is one) once feature.staff_mfa
+     * is on, and any role whose sign-in minimum (M10.2 SignInPolicy) is above the password.
+     */
+    static boolean required(JdbcClient db, String role) {
+        return ("admin".equals(role) && Features.on(db, Features.STAFF_MFA)) || !SignInPolicy.PASSWORD.equals(SignInPolicy.minimum(db, role));
+    }
 
     static String role(JdbcClient db, UUID id) {
         return Sql.on(db, "SELECT role FROM staff WHERE id = $1 AND active", id).query(String.class).optional().orElseThrow(ApiError::unauthorized);
