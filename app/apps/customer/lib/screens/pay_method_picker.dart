@@ -23,6 +23,25 @@ final class ChannelChoice extends PayChoice {
   final PayChannel channel;
 }
 
+/// The channels this device can pay with. A saved-method channel it cannot register (no gateway saves it, or
+/// web/Windows, which have no card registration) is paid once in the window instead: `POST /checkouts` takes every
+/// offered method.
+Future<(List<PayChannel>, BillingSetup)> offeredPayChannels(
+  ApiClient api,
+) async {
+  final channels = await fetchPayChannels(api);
+  final setup = await fetchBillingSetup(api);
+  return (
+    [
+      for (final c in channels)
+        c.isBilling && !setup.supports(c.code)
+            ? PayChannel(code: c.code, flow: 'checkout')
+            : c,
+    ],
+    setup,
+  );
+}
+
 /// Every payment method in one picker: saved one-tap methods first, then the full channel grid.
 /// Billing channels register once (then they behave like saved methods); checkout channels
 /// are picked per payment and open the PG window on pay.
@@ -53,18 +72,10 @@ class _PayMethodPickerState extends State<PayMethodPicker> {
     _channels = _loadChannels();
   }
 
-  /// A saved-method channel this device cannot register (no gateway saves it, or web/Windows, which have no card
-  /// registration) is paid once in the window instead: `POST /checkouts` takes every offered method.
   Future<List<PayChannel>> _loadChannels() async {
-    final api = context.api;
-    final channels = await fetchPayChannels(api);
-    _setup = await fetchBillingSetup(api);
-    return [
-      for (final c in channels)
-        c.isBilling && !_setup.supports(c.code)
-            ? PayChannel(code: c.code, flow: 'checkout')
-            : c,
-    ];
+    final (channels, setup) = await offeredPayChannels(context.api);
+    _setup = setup;
+    return channels;
   }
 
   void _reload() {

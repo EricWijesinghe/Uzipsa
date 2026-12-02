@@ -276,10 +276,16 @@ class _HomeTabState extends State<HomeTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _GroupGrid(
-                  // A group none of whose services are offered (이사·입주 quotes switched off) has nothing to book.
+                  // A group with nothing to book stays off home: no member offered, or (pay-now) only quote services,
+                  // whose price would come later.
                   groups: [
                     for (final g in _groups)
-                      if (groupMembers(g, app.services).isNotEmpty) g,
+                      if (groupMembers(g, app.services).any(
+                        (s) =>
+                            !s.isQuote ||
+                            RemoteConfigScope.of(context).consultFirst,
+                      ))
+                        g,
                   ],
                   services: app.services,
                 ),

@@ -384,6 +384,10 @@ void main() {
     (tester) async {
       setViewport(tester, phoneSize);
       final fake = FakeApi();
+      // Quote services show on home only while consult-first is on.
+      fake.reply('GET', '/config', {
+        'booking': {'consult_first': true},
+      });
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake);
       await pumpCustomerApp(tester, env);

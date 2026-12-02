@@ -394,11 +394,12 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     if q.note.as_ref().is_some_and(|n| n.chars().count() > MAX_NOTE) {
         return Err(ApiError::BadRequest("note_too_long"));
     }
-    let consult_first = consult::enabled(&s).await?;
     let b = load_booking(&s.db, id).await?;
-    if b.status()? != BookingStatus::Consultation || (!consult_first && b.answers.is_none()) {
+    if b.status()? != BookingStatus::Consultation {
         return Err(ApiError::Conflict("not_open_quote"));
     }
+    // A request without answers was opened while consult-first was on: it keeps that flow after the switch goes off.
+    let consult_first = b.answers.is_none() || consult::enabled(&s).await?;
     // Bounded before rounding so the arithmetic below cannot overflow.
     if !(1..=MAX_QUOTE_PRICE).contains(&q.final_price) {
         return Err(ApiError::BadRequest("invalid_amount"));
@@ -484,7 +485,7 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
 /// estimate are not recomputed, so the desk cannot change the amount through this action.
 async fn resend_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<Uuid>) -> ApiResult<Json<MessageRow>> {
     let b = load_booking(&s.db, id).await?;
-    if b.status()? != BookingStatus::Consultation || (b.answers.is_none() && !consult::enabled(&s).await?) {
+    if b.status()? != BookingStatus::Consultation {
         return Err(ApiError::Conflict("not_open_quote"));
     }
     // The same card keeps its deadline: once past, a new price must be sent.

@@ -102,6 +102,7 @@ FakeApi _homeApi({bool tipFails = false, bool Function()? bookingsUp}) {
     (_) => (bookingsUp?.call() ?? true) ? [booking] : down,
   );
   _stockContent(fake);
+  _quotesOffered(fake);
   stockCustomerApi(fake);
   return fake;
 }
@@ -137,6 +138,12 @@ final _groupTitles = [for (final g in defaultServiceGroups) g.titleFor('ko')];
 /// The 거주 청소 / 가전·가구 청소 tiles hold the services these tests open from home.
 final _appliance = homeGroupTitle('sofa');
 
+/// The full catalogue on home, quote groups (이사·입주) included: they show only while consult-first is on, since
+/// with pay-now a quote's price would come later.
+void _quotesOffered(FakeApi fake) => fake.reply('GET', '/config', {
+  'booking': {'consult_first': true},
+});
+
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text).first).dy;
 
@@ -148,6 +155,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final fake = FakeApi();
     _stockBadges(fake);
+    _quotesOffered(fake);
     stockCustomerApi(fake, name: '지민');
     final env = await TestEnv.create(fake: fake);
 
@@ -209,11 +217,27 @@ void main() {
     },
   );
 
+  testWidgets(
+    'pay-now: home leaves out the quote-only group, whose price would come later',
+    (tester) async {
+      setViewport(tester, phoneSize);
+      final fake = FakeApi();
+      stockCustomerApi(fake);
+      final env = await TestEnv.create(fake: fake);
+
+      await pumpCustomerApp(tester, env);
+      await pumpUntilFound(tester, find.text(_appliance));
+      expect(find.text(homeGroupTitle('move_in')), findsNothing);
+      await unmount(tester);
+    },
+  );
+
   testWidgets('the moving tile asks the home type before any service opens', (
     tester,
   ) async {
     setViewport(tester, phoneSize);
     final fake = FakeApi();
+    _quotesOffered(fake);
     stockCustomerApi(fake);
     final env = await TestEnv.create(fake: fake);
 
@@ -231,6 +255,7 @@ void main() {
       setViewport(tester, _tallPhone);
       final fake = FakeApi();
       _stockContent(fake);
+      _quotesOffered(fake);
       stockCustomerApi(
         fake,
         coupons: [couponJson(id: 'cp-1', name: 'welcome_any', amount: 15000)],
@@ -390,6 +415,7 @@ void main() {
       setViewport(tester, _tallPhone);
       final fake = FakeApi();
       _stockContent(fake);
+      _quotesOffered(fake);
       stockCustomerApi(
         fake,
         feed: [
@@ -531,6 +557,7 @@ void main() {
       setViewport(tester, _tallPhone);
       final fake = FakeApi();
       _stockContent(fake);
+      _quotesOffered(fake);
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake, signedIn: false);
 
@@ -561,6 +588,7 @@ void main() {
   ) async {
     setViewport(tester, phoneSize);
     final fake = FakeApi();
+    _quotesOffered(fake);
     stockCustomerApi(fake, name: '');
     final env = await TestEnv.create(fake: fake);
 

@@ -2890,7 +2890,7 @@ abstract class T {
   /// No description provided for @tabChat.
   ///
   /// In ko, this message translates to:
-  /// **'상담'**
+  /// **'문의'**
   String get tabChat;
 
   /// No description provided for @tabMore.
@@ -6016,7 +6016,7 @@ abstract class T {
   /// No description provided for @moreContact.
   ///
   /// In ko, this message translates to:
-  /// **'상담하기'**
+  /// **'문의하기'**
   String get moreContact;
 
   /// No description provided for @moreVersionInfo.
@@ -7366,7 +7366,7 @@ abstract class T {
   /// No description provided for @guestFirstQuoteCta.
   ///
   /// In ko, this message translates to:
-  /// **'첫 청소 견적 보기'**
+  /// **'첫 청소 예약하기'**
   String get guestFirstQuoteCta;
 
   /// No description provided for @guestFaqTitle.

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1443,7 +1442,7 @@ class TKo extends T {
   String get tabBookings => '내 예약';
 
   @override
-  String get tabChat => '상담';
+  String get tabChat => '문의';
 
   @override
   String get tabMore => '더보기';
@@ -3130,7 +3129,7 @@ class TKo extends T {
   }
 
   @override
-  String get moreContact => '상담하기';
+  String get moreContact => '문의하기';
 
   @override
   String get moreVersionInfo => '버전 정보';
@@ -3855,7 +3854,7 @@ class TKo extends T {
   String get guestFlowDoneBody => '청소가 끝나면 후기를 남길 수 있어요';
 
   @override
-  String get guestFirstQuoteCta => '첫 청소 견적 보기';
+  String get guestFirstQuoteCta => '첫 청소 예약하기';
 
   @override
   String get guestFaqTitle => '자주 묻는 질문';
