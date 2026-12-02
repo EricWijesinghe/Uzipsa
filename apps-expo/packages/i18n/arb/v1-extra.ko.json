@@ -139,7 +139,7 @@
   "crashTitle": "화면을 보여주지 못했어요",
   "uzipsaTagline": "우리들의 집사",
   "legacyConsole": "이전 콘솔 열기",
-  "legacyConsoleHint": "재무·구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
+  "legacyConsoleHint": "구독·갱신, 서버 업데이트와 이전 버전으로 되돌리기, 설정 마법사는 이전 콘솔에 있어요 (같은 계정).",
   "err_owner_phone_required": "소유자 휴대폰 번호를 먼저 등록해 주세요. 소유자 권한 작업은 이 번호로 문자를 보내요.",
   "poAccountBody": "{holder} · {bank} · {account}\n{amount}을 위 계좌로 보낸 뒤 확인을 눌러 주세요.",
   "legacyServerTitle": "서버 업데이트 · 되돌리기",
@@ -1047,5 +1047,9 @@
   "err_app_link_too_many_certs": "지문이 너무 많아요.",
   "npkKeysSave": "서명 키 저장",
   "pS_offset": "팀장 보관",
-  "stlEmpty": "정산 내역이 없어요"
+  "stlEmpty": "정산 내역이 없어요",
+  "fRangeHint": "두 날짜를 YYYY-MM-DD로 입력하세요 (시작이 종료보다 앞).",
+  "tApprovalHint": "영문, 숫자, - 만 40자까지 쓸 수 있어요.",
+  "tIssuedOnHint": "YYYY-MM-DD, 오늘 이후 날짜는 안 돼요.",
+  "err_not_requested": "이미 처리된 요청이에요. 목록을 새로 불러왔어요."
 }
