@@ -40,7 +40,7 @@ import {
   useLast,
   useRun,
 } from '../kit';
-import { IntegrationCard } from './settings';
+import { IntegrationCard } from './integration-card';
 
 const NONE = '';
 

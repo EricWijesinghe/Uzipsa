@@ -1056,5 +1056,14 @@
   "clFixAnswered": "Answered by",
   "clMe": "Me",
   "clAllDates": "Any date",
-  "clNobody": "No one"
+  "clNobody": "No one",
+  "npkSwitch": "Passkeys in the console apps",
+  "npkHint": "On: the desk and admin apps sign in with this address's passkeys. First add both apps' app-signing key fingerprints below and the Apple Team ID under app links.",
+  "err_passkey_add_on_web": "On this device, add the passkey in the web console. The app can then sign in with it.",
+  "err_web_only": "Please use this in the web console.",
+  "npkKeysTitle": "Console app signing keys",
+  "npkKeysHint": "The SHA-256 fingerprints of the Play app-signing keys of the desk app and the admin app (Play Console, App integrity), one per line, at most 4. Only these keys may sign console passkeys: never add an upload key or another app's key.",
+  "err_app_link_fingerprint": "One of the lines is not a SHA-256 fingerprint (32 pairs like AB:CD:…).",
+  "err_app_link_too_many_certs": "Too many fingerprints.",
+  "npkKeysSave": "Save signing keys"
 }

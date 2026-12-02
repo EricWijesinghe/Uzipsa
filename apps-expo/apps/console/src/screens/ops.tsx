@@ -6,14 +6,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
-  adminFeatures,
   clientErrors,
   getAdminConfig,
   getOpsAlerts,
   opsStatus,
   putAdminConfig,
   putOpsAlerts,
-  setFeature,
   useApi,
   type Json,
 } from '@uzipsa/api';
@@ -35,6 +33,7 @@ import {
   useDevLock,
   useRun,
 } from '../kit';
+import { DeveloperGuardSection } from '../sections/dev';
 
 const LEVELS: Record<string, { tone: 'paid' | 'consult' | 'cancelled'; label: MessageKey }> = {
   green: { tone: 'paid', label: 'oLevelGreen' },
@@ -336,61 +335,6 @@ function ConfigForm({ c }: { c: Json }) {
       ) : (
         <PrimaryButton compact label={t('save')} onPress={save} busy={busy} />
       )}
-    </Card>
-  );
-}
-
-/** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
-function DeveloperGuardSection() {
-  const { t } = useT();
-  const api = useApi();
-  const { run } = useRun();
-  const f = useAdmin(['features'], adminFeatures).data;
-  if (f?.viewer_is_developer !== true) return null;
-  return (
-    <Card title={t('devGuardTitle')}>
-      <ToggleRow
-        label={t('mfDevSwitch')}
-        hint={t('mfDevHint')}
-        value={f.features?.staff_mfa === true}
-        onChange={(v) => void run(() => setFeature(api, 'staff_mfa', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('phnDevSwitch')}
-        hint={t('phnDevHint')}
-        value={f.features?.phone_orders === true}
-        onChange={(v) => void run(() => setFeature(api, 'phone_orders', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('itkSwitch')}
-        hint={t('itkSwitchHint')}
-        value={f.features?.intake_link === true}
-        onChange={(v) => void run(() => setFeature(api, 'intake_link', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('smsDevSwitch')}
-        hint={t('smsDevHint')}
-        value={f.features?.['sms.customer'] === true}
-        onChange={(v) => void run(() => setFeature(api, 'sms.customer', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('teamAppSwitch')}
-        hint={t('teamAppHint')}
-        value={f.features?.team_app === true}
-        onChange={(v) => void run(() => setFeature(api, 'team_app', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('ldDevSwitch')}
-        hint={t('ldDevHint')}
-        value={f.features?.leads === true}
-        onChange={(v) => void run(() => setFeature(api, 'leads', v), { done: 'cSaved' })}
-      />
-      <ToggleRow
-        label={t('wkSmsSwitch')}
-        hint={t('wkSmsHint')}
-        value={f.features?.['sms.worker'] === true}
-        onChange={(v) => void run(() => setFeature(api, 'sms.worker', v), { done: 'cSaved' })}
-      />
     </Card>
   );
 }

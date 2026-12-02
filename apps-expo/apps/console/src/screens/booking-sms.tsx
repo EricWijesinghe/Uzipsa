@@ -8,9 +8,19 @@ import { bookingSms, previewBookingSms, sendBookingSms, useApi, type Json } from
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, Txt, light, space } from '@uzipsa/ui';
 
-import { Card, Muted, str, useAdmin, useRun } from '../kit';
-import { auditStamp } from './audit';
-import { SMS_LABELS } from './sms';
+import { Card, Muted, auditStamp, str, useAdmin, useRun } from '../kit';
+
+/** The office text kinds' names, here and on the admin 문자 화면 (sms.tsx). */
+export const SMS_LABELS: Record<string, MessageKey> = {
+  deposit_guide: 'smsKindDepositGuide',
+  intake_request: 'smsKindIntakeRequest',
+  visit_guide: 'smsKindVisitGuide',
+  clean_info: 'smsKindCleanInfo',
+  inspection_request: 'smsKindInspectionRequest',
+  balance_request: 'smsKindBalanceRequest',
+  complete: 'smsKindComplete',
+  addon_promo: 'smsKindAddonPromo',
+};
 
 const STATUS: Record<string, MessageKey> = {
   sent: 'smsStatusSent',
