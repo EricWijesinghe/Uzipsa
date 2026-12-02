@@ -4780,7 +4780,7 @@ abstract class T {
   /// No description provided for @cpClosed.
   ///
   /// In ko, this message translates to:
-  /// **'앱에서 취소 불가 (상담팀 확인)'**
+  /// **'앱에서 취소 불가 (고객센터 확인)'**
   String get cpClosed;
 
   /// No description provided for @hhTitle.
@@ -6192,6 +6192,12 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'이미 결제가 끝났어요.'**
   String get err_already_paid;
+
+  /// No description provided for @err_quote_not_bookable.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 서비스는 지금 예약할 수 없어요. 고객센터로 문의해 주세요.'**
+  String get err_quote_not_bookable;
 
   /// No description provided for @err_quote_not_payable.
   ///

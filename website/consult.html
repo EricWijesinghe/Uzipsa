@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{httpInclude "/v1/public/seller-info?field=name"}} · 상담 신청</title>
-  <meta name="description" content="{{httpInclude "/v1/public/seller-info?field=name"}} 상담 신청: 전화 상담, 커튼·블라인드 상담, 인터넷 가입 상담을 남겨 주시면 연락드려요.">
+  <meta name="robots" content="noindex">
+  <title>{{httpInclude "/v1/public/seller-info?field=name"}} · 문의</title>
+  <meta name="description" content="{{httpInclude "/v1/public/seller-info?field=name"}} 문의: 전화 문의, 커튼·블라인드 문의, 인터넷 가입 문의를 남겨 주시면 연락드려요.">
   <meta name="theme-color" content="#FFFFFF">
   <link rel="canonical" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/consult.html">
   <link rel="icon" href="{{httpInclude "/v1/public/seller-info?field=favicon"}}">
@@ -60,14 +61,14 @@
     <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">{{httpInclude "/v1/public/seller-info?field=logo_img"}}</span><span>{{httpInclude "/v1/public/seller-info?field=name"}}</span></a>
   </header>
   <main id="main">
-    <h1>상담 신청</h1>
+    <h1>문의하기</h1>
     <p class="lede">남겨 주시면 담당자가 확인하고 연락드려요.</p>
     <div class="card">
       <form id="lead" novalidate>
         <fieldset>
-          <legend>상담 종류</legend>
+          <legend>문의 종류</legend>
           <div class="kinds">
-            <label><input type="radio" name="kind" value="callback" checked>전화 상담</label>
+            <label><input type="radio" name="kind" value="callback" checked>전화 문의</label>
             <label><input type="radio" name="kind" value="blind">커튼·블라인드</label>
             <label><input type="radio" name="kind" value="internet">인터넷 가입</label>
           </div>
@@ -82,7 +83,7 @@
         <div class="field"><label for="message">요청 사항 <span class="hint">(선택)</span></label><textarea id="message" name="message" maxlength="1000"></textarea></div>
         <label class="consent"><input id="consent" type="checkbox" required><span>상담 연락을 위해 이름, 휴대폰 번호와 남긴 내용을 수집·이용하는 데 동의해요. 예약으로 이어지지 않은 신청은 1년 뒤 지워요. <a href="privacy.html">개인정보처리방침</a></span></label>
         <label id="third-row" class="consent third" hidden><input id="third" type="checkbox"><span>상담과 시공 안내를 위해 이름, 휴대폰 번호, 주소, 평수, 희망일, 요청 사항을 협력 업체(커튼·블라인드는 시공 업체, 인터넷 가입은 가입 상담 업체)에 제공하는 데 동의해요. 받는 업체는 상담에만 쓰고 상담이 끝나면 지워요(최대 1년). 동의하지 않으면 이 상담은 신청할 수 없지만 전화 상담은 신청할 수 있어요. <a href="privacy.html">개인정보처리방침 4항</a></span></label>
-        <button id="send" type="submit">상담 신청하기</button>
+        <button id="send" type="submit">문의하기</button>
         <p id="msg" class="msg" role="alert" aria-live="polite"></p>
       </form>
       <div id="done" class="done" hidden tabindex="-1">

@@ -866,7 +866,7 @@
  "cpWhenSameDay": "On the day of the visit",
  "cpFree": "Full refund",
  "cpFee": "{percent}% fee ({fee}), refund {refund}",
- "cpClosed": "Not cancellable in the app (team review)",
+ "cpClosed": "Not cancellable in the app (customer support review)",
  "hhTitle": "Household",
  "hhAddPet": "Add pet",
  "hhPetCount": "Count",

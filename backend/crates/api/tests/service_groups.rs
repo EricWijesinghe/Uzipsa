@@ -191,6 +191,7 @@ async fn quote_estimate_accepts_a_known_home_type_and_refuses_others(pool: PgPoo
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_chooser_quote_keeps_its_home_type_and_is_never_filed_as_other(pool: PgPool) {
     common::seed_catalog(&pool).await;
+    common::consult_first(&pool, true).await; // a quote service is booked only with consult-first on
     let app = common::app(pool.clone());
     let c = customer(&app, &pool, "010-5400-0101").await;
     let answers = json!({

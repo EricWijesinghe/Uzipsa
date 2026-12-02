@@ -44,15 +44,22 @@ class QuoteChatTest {
 
     record Quoted(UUID id, long estimate) {}
 
-    /** A move-out consultation {@code days} out at 8. */
+    /**
+     * A move-out request {@code days} out at 8, priced before pay-now: these cases cover the deposit card such a request
+     * still gets after the switch went off (a new quote request is refused then). rust: quote_chat.rs::quote_booking.
+     */
     static Quoted quoteBooking(Target app, Bk.Customer c, int days) {
+        Bk.setting("consult_first", "true");
         Map<String, Object> body = new HashMap<>(Map.of("service_code", "move_out", "address_id", c.address().toString(),
                 "visit_date", Bk.todayKst().plusDays(days).toString(), "start_hour", 8, "visit_notes", Map.of()));
         body.put("answers", Common.JSON.readValue(MOVE_ANSWERS, Map.class));
         Common.Res b = call(app, "POST", "/v1/bookings", c.token(), body);
         assertEquals(200, b.status(), "quote request: " + b);
         assertEquals(0, b.body().get("status").asInt(), "consultation until the deposit: " + b);
-        return new Quoted(UUID.fromString(b.str("id")), b.body().get("estimate").asLong());
+        Bk.setting("consult_first", "false");
+        Quoted q = new Quoted(UUID.fromString(b.str("id")), b.body().get("estimate").asLong());
+        Common.exec("UPDATE bookings SET final_price = $2 WHERE id = $1", q.id(), q.estimate());
+        return q;
     }
 
     static Common.Res sendQuote(Target app, String token, UUID id, Object body) {
@@ -465,5 +472,27 @@ class QuoteChatTest {
         Bk.Customer c = Bk.customer(app, "010-5400-0012");
         Quoted q = quoteBooking(app, c, 10);
         assertEquals(409, call(app, "POST", "/v1/admin/bookings/" + q.id() + "/resend-quote", desk, null).status());
+    }
+
+    /** rust: pay_now_refuses_a_new_quote_request_and_a_first_price_on_an_open_one. */
+    @Test
+    void payNowRefusesANewQuoteRequestAndAFirstPriceOnAnOpenOne() {
+        Bk.Customer c = Bk.customer(app, "010-5400-0013");
+        Map<String, Object> body = new HashMap<>(Map.of("service_code", "move_out", "address_id", c.address().toString(),
+                "visit_date", Bk.todayKst().plusDays(10).toString(), "start_hour", 8, "visit_notes", Map.of()));
+        body.put("answers", Common.JSON.readValue(MOVE_ANSWERS, Map.class));
+        // Pay-now (consult-first off): a quote service has no price yet, so it cannot be booked at all.
+        Common.Res b = call(app, "POST", "/v1/bookings", c.token(), body);
+        assertEquals(List.of(400, "quote_not_bookable"), List.of(b.status(), String.valueOf(b.code())), b.toString());
+        // A request opened while consult-first was on and never priced: staff cannot put a price on it now.
+        Bk.setting("consult_first", "true");
+        b = call(app, "POST", "/v1/bookings", c.token(), body);
+        assertEquals(200, b.status(), "quote request: " + b);
+        Bk.setting("consult_first", "false");
+        UUID id = UUID.fromString(b.str("id"));
+        Common.Res r = sendQuote(app, desk, id, Map.of("final_price", 350_000));
+        assertEquals(List.of(409, "quote_not_bookable"), List.of(r.status(), String.valueOf(r.code())), r.toString());
+        assertNull(Common.one("SELECT deposit FROM bookings WHERE id = $1", id), "no payment request was made");
+        assertEquals(0, Common.count("SELECT count(*) FROM chat_messages WHERE kind = 'quote' AND body->>'booking_id' = $1", id.toString()));
     }
 }

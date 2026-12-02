@@ -198,6 +198,9 @@ public class Seo {
     record Review(long rating, String body, String name) {}
 
     /** Everything one service x district page shows. */
+    /** Pay-now: the price shown is what is charged, and nothing is added after payment. rust: seo.rs::NO_EXTRA_CHARGE. */
+    static final String NO_EXTRA_CHARGE = "표시된 금액이 최종 결제 금액이며, 결제 후 추가 금액이 발생하지 않습니다.";
+
     record ServicePage(String base, BrandFacts brand, String service, String keyword, String english, String districtCode, String district,
             String districtEn, long[] price, String priceLine, List<String[]> faqs, long reviewCount, double reviewAvg, List<Review> reviews, List<String[]> verify) {
         String path() { return "/c/" + service + "/" + districtCode; }
@@ -216,7 +219,7 @@ public class Seo {
         List<String[]> faqItems() {
             List<String[]> out = new ArrayList<>();
             out.add(new String[] {district + " " + keyword + " 가격은 얼마인가요?",
-                district + " " + keyword + " 가격은 " + priceLine + "입니다. 최종 금액은 예약 전 앱에서 확인할 수 있어요."});
+                district + " " + keyword + " 가격은 " + priceLine + "입니다. " + NO_EXTRA_CHARGE});
             out.add(new String[] {district + " " + keyword + " 예약은 어떻게 하나요?", brand.name() + " 앱에서 날짜와 시간을 고르면 바로 예약할 수 있어요."});
             out.addAll(faqs.stream().limit(FAQ_LIMIT).toList());
             return out;
@@ -266,7 +269,8 @@ public class Seo {
         h.append("<h1>").append(escapeHtml(p.district())).append(' ').append(escapeHtml(p.keyword())).append("</h1>\n<p lang=\"en\">")
                 .append(escapeHtml(p.english())).append(" in ").append(escapeHtml(p.districtEn())).append(", Seoul. Vetted cleaners from ")
                 .append(brand).append(".</p>\n");
-        h.append("<section><h2>가격</h2><p class=\"price\">").append(escapeHtml(p.priceLine())).append("</p></section>\n");
+        h.append("<section><h2>가격</h2><p class=\"price\">").append(escapeHtml(p.priceLine())).append("</p><p>").append(NO_EXTRA_CHARGE)
+                .append("</p></section>\n");
         h.append("<p><a class=\"cta\" href=\"").append(escapeHtml(p.cta())).append("\">앱에서 ").append(escapeHtml(p.keyword())).append(" 예약하기</a></p>\n");
         h.append(reviewsHtml(p));
         h.append("<section><h2>자주 묻는 질문</h2>\n");

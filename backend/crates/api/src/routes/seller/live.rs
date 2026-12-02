@@ -137,7 +137,7 @@ pub fn cancel_rows(policy: &domain::cancel_policy::CancelPolicy) -> String {
             _ => "방문 후".to_owned(),
         };
         let what = match t.percent {
-            None => "앱에서 취소 불가, 상담팀 확인 후 처리".to_owned(),
+            None => "앱에서 취소 불가, 고객센터 확인 후 처리".to_owned(),
             Some(0) => "전액 환불".to_owned(),
             Some(p) => format!("결제 금액의 {p}% 취소 수수료 (최소 {})", crate::seo::krw(policy.min_fee)),
         };
@@ -317,7 +317,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             cancel_rows(&p),
-            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 상담팀 확인 후 처리</li>"
+            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 고객센터 확인 후 처리</li>"
         );
     }
 

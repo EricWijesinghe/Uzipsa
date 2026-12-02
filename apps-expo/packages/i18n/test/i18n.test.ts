@@ -62,6 +62,7 @@ describe('labels', () => {
       'too_many_open_requests',
       'fee_changed',
       'quote_not_sent',
+      'quote_not_bookable',
       'payment_pending',
       'bad_response',
       'payment_request_expired',
