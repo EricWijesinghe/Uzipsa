@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 키폰 부품 없이도 돌아가는 부분. 보조 프로그램(.NET Framework)과 테스트(.NET)가 같이 쓰려고 netstandard2.0 으로 둔다. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>KeyphoneHelper.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

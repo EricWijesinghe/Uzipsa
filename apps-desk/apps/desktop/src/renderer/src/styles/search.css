@@ -1,0 +1,111 @@
+/* ── 검색: 도구 줄 아래에 고객 번호별 결과 | 한 번호의 통화 ── */
+/* 번호 조건: 지우는 단추가 안에 붙어 있어 오른쪽 여백을 줄인다. */
+.filter-chip {
+  padding-right: 2px;
+}
+
+.group-row {
+  min-height: 64px;
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+.group-row .row__title {
+  font-variant-numeric: tabular-nums;
+}
+.group-row__meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.group-row__memo {
+  margin-top: 3px;
+}
+.group-row__count {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.group-row__count b {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+/* 찾은 글자는 형광펜이 아니라 굵기와 파랑으로 표시한다. */
+mark {
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+}
+.thread__item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.thread__item:first-child {
+  border-top: 0;
+}
+.thread__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-13);
+}
+.thread__when {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.thread__where {
+  margin-top: 2px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.thread__memo {
+  margin-top: 6px;
+}
+.thread__memo .textarea {
+  min-height: 64px;
+  font-size: var(--fs-14);
+}
+.thread__memo-text {
+  font-size: var(--fs-14);
+  line-height: 1.6;
+  white-space: pre-line;
+  padding: 6px 10px;
+  margin: 0 -10px;
+  border-radius: var(--r-6);
+  cursor: text;
+}
+@media (hover: hover) and (pointer: fine) {
+  .thread__memo-text:hover {
+    background: var(--subtle-hover);
+  }
+}
+.thread__memo-text--none {
+  color: var(--text-4);
+}
+.thread__edit-state {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.thread__end {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+/* 서버가 한 번호의 통화를 다 주지 않았을 때(50건까지) 맨 아래에 적는 한 줄. */
+.thread__more {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}

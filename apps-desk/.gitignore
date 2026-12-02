@@ -1,0 +1,12 @@
+node_modules/
+
+### 빌드 산출물 ###
+dist/
+out/
+# 설치 파일에 넣으려고 옮겨 둔 키폰 보조 프로그램(HELPER 를 빌드한 것).
+apps/desktop/keyphone/
+*.tsbuildinfo
+
+### 도구 캐시 · 보고서 ###
+.eslintcache
+coverage/

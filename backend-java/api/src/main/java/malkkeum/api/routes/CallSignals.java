@@ -19,8 +19,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Merges the vendor signals of one call (Delphicom start and end CDRs, Centrex rings) into one calls row, whatever
  * order they arrive in, and applies a resent signal once. Ported from counselor CallSignalService; its single-server
  * CallerLocks became pg_advisory_xact_lock(hashtext(caller)), held to commit, so a second API node waits for the first
- * one's row instead of splitting the call. The keyphone program and Centrex inbound-history signals come with the desk
- * (M4.3): until then answered/missed is the end CDR's connect time.
+ * one's row instead of splitting the call. The desk program's own answered/ended signals (M4.3, DeskCallRoutes) take the
+ * same lock; a call the desk said it answered stays answered whatever the end CDR says, and keeps that keyphone.
+ * Centrex inbound-history reconciliation is not ported: without the desk, answered/missed is the end CDR's connect time.
  */
 @Component
 public class CallSignals {
@@ -35,11 +36,13 @@ public class CallSignals {
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final Notify notify;
+    private final DeskEvents desk;
 
-    public CallSignals(JdbcClient db, TransactionTemplate tx, Notify notify) {
+    public CallSignals(JdbcClient db, TransactionTemplate tx, Notify notify, DeskEvents desk) {
         this.db = db;
         this.tx = tx;
         this.notify = notify;
+        this.desk = desk;
     }
 
     public enum Source {
@@ -84,6 +87,8 @@ public class CallSignals {
             return Optional.empty();
         }
         notify.send(Recipient.STAFF, "call.updated", Json.obj("call_id", call, "signal", source.code));
+        // The counselor desk's ring card and live row, after the commit.
+        desk.afterSignal(source, call, phoneId);
         return Optional.of(call);
     }
 
@@ -138,11 +143,13 @@ public class CallSignals {
                 .orElseGet(() -> insert(e.caller(), e.startedAt()));
         fillNumber(call, e.virtualNumber());
         Sql.on(db, """
-                UPDATE calls SET delphicom_seq = $2, connected_at = $3::timestamptz, ended_at = $4::timestamptz, in_duration_sec = $5::int,
-                       out_duration_sec = $6::int, closed_from = $7::text, end_cause = $8::text,
-                       status = CASE WHEN $3::timestamptz IS NULL THEN 'missed' ELSE 'answered' END
+                UPDATE calls SET delphicom_seq = $2, connected_at = COALESCE($3::timestamptz, program_answered_at), ended_at = $4::timestamptz,
+                       in_duration_sec = $5::int, out_duration_sec = COALESCE($6::int, out_duration_sec), closed_from = $7::text, end_cause = $8::text,
+                       status = CASE WHEN $3::timestamptz IS NULL AND program_answered_at IS NULL THEN 'missed' ELSE 'answered' END
                  WHERE id = $1""", call, e.seq(), e.connectedAt(), e.endedAt(), e.inDurationSec(), e.outDurationSec(), e.closedFrom(), e.cause()).update();
-        if (e.connectedAt() != null) {
+        // The desk program reported which keyphone answered: that beats "where it rang last".
+        boolean deskAnswered = Sql.on(db, "SELECT program_answered_at IS NOT NULL FROM calls WHERE id = $1", call).query(Boolean.class).single();
+        if (e.connectedAt() != null && !deskAnswered) {
             // Answered where it rang last; a person's correction of who answered stays.
             Sql.on(db, """
                     UPDATE calls c SET answered_phone_id = r.phone_id,

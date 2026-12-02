@@ -1,0 +1,39 @@
+{
+  // 모든 패키지가 물려받는 컴파일 설정. 느슨하게 바꿀 때는 여기 한 곳만 보면 된다.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // 번들러가 파일을 하나씩 따로 옮긴다. 타입만 가져오는 import 는 import type 으로 써야 지워진다.
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    // enum · namespace · 생성자 매개변수 속성처럼 지워지지 않는 문법을 막는다.
+    "erasableSyntaxOnly": true,
+
+    // 전역 타입은 패키지마다 필요한 것만 적는다 — 화면 코드에서 node 전역이 타입 검사를 통과하지 않게.
+    "types": [],
+
+    "strict": true,
+    // 배열 · 객체를 색인으로 꺼내면 undefined 일 수 있다고 본다.
+    "noUncheckedIndexedAccess": true,
+    // 있을 수도 없을 수도 있는 속성에 undefined 를 일부러 넣는 것과 안 넣는 것을 구분한다.
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false
+  }
+}

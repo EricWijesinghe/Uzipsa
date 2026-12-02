@@ -1,0 +1,757 @@
+{
+  "callDetailBare": {
+    "success": true,
+    "data": {
+      "callId": 103,
+      "status": "UNKNOWN",
+      "callerNumber": null,
+      "virtualNumber": null,
+      "brandId": null,
+      "brandName": null,
+      "brandSource": null,
+      "regionId": null,
+      "regionName": null,
+      "district": null,
+      "inflowSourceId": null,
+      "inflowSourceName": null,
+      "startedAt": "2026-11-10T14:05:00",
+      "connectedAt": null,
+      "endedAt": null,
+      "inDurationSec": null,
+      "outDurationSec": null,
+      "closedFrom": null,
+      "answeredPhone": null,
+      "answeredByUserId": null,
+      "answeredByName": null,
+      "answeredBySource": null,
+      "answeredVia": null,
+      "inboundConfirmed": false,
+      "programAnswered": false,
+      "pickedUp": false,
+      "rings": [],
+      "recordings": [],
+      "memo": null,
+      "sameCallerCount": 0
+    }
+  },
+  "callDetail": {
+    "success": true,
+    "data": {
+      "callId": 101,
+      "status": "ANSWERED",
+      "callerNumber": "01012345678",
+      "virtualNumber": "050712345678",
+      "brandId": 1,
+      "brandName": "가브랜드",
+      "brandSource": "AUTO",
+      "regionId": "gwangju",
+      "regionName": "광주",
+      "district": "북구",
+      "inflowSourceId": 5,
+      "inflowSourceName": "네이버",
+      "startedAt": "2026-11-10T14:05:00",
+      "connectedAt": "2026-11-10T14:05:08",
+      "endedAt": "2026-11-10T14:08:10",
+      "inDurationSec": 190,
+      "outDurationSec": 182,
+      "closedFrom": "in",
+      "answeredPhone": {
+        "id": 11,
+        "label": "자리 2",
+        "number070": "07012340002"
+      },
+      "answeredByUserId": "00000000-0000-7000-8000-000000000002",
+      "answeredByName": "김상담",
+      "answeredBySource": "AUTO",
+      "answeredVia": "KEYPHONE",
+      "inboundConfirmed": true,
+      "programAnswered": false,
+      "pickedUp": false,
+      "rings": [
+        {
+          "phone": {
+            "id": 10,
+            "label": "자리 1",
+            "number070": "07012340001"
+          },
+          "userId": null,
+          "userName": null,
+          "rangAt": "2026-11-10T14:05:01"
+        },
+        {
+          "phone": {
+            "id": 11,
+            "label": "자리 2",
+            "number070": "07012340002"
+          },
+          "userId": "00000000-0000-7000-8000-000000000002",
+          "userName": "김상담",
+          "rangAt": "2026-11-10T14:05:04"
+        }
+      ],
+      "recordings": [
+        {
+          "id": 7,
+          "phone": {
+            "id": 11,
+            "label": "자리 2",
+            "number070": "07012340002"
+          },
+          "fileName": "0002-01012345678_20261110140508_mix.wav",
+          "reportedAt": "2026-11-10T14:08:40"
+        }
+      ],
+      "memo": {
+        "content": "32평 견적 안내",
+        "updatedByUserId": "00000000-0000-7000-8000-000000000002",
+        "updatedByName": "김상담",
+        "updatedAt": "2026-11-10T14:05:07.123456"
+      },
+      "sameCallerCount": 3
+    }
+  },
+  "callDetailPickedUp": {
+    "success": true,
+    "data": {
+      "callId": 101,
+      "status": "ANSWERED",
+      "callerNumber": "01012345678",
+      "virtualNumber": "050712345678",
+      "brandId": 1,
+      "brandName": "가브랜드",
+      "brandSource": "AUTO",
+      "regionId": "gwangju",
+      "regionName": "광주",
+      "district": "북구",
+      "inflowSourceId": 5,
+      "inflowSourceName": "네이버",
+      "startedAt": "2026-11-10T14:05:00",
+      "connectedAt": "2026-11-10T14:05:08",
+      "endedAt": "2026-11-10T14:08:10",
+      "inDurationSec": 190,
+      "outDurationSec": 182,
+      "closedFrom": "in",
+      "answeredPhone": {
+        "id": 11,
+        "label": "자리 2",
+        "number070": "07012340002"
+      },
+      "answeredByUserId": "00000000-0000-7000-8000-000000000002",
+      "answeredByName": "김상담",
+      "answeredBySource": "AUTO",
+      "answeredVia": "KEYPHONE",
+      "inboundConfirmed": false,
+      "programAnswered": true,
+      "pickedUp": true,
+      "rings": [
+        {
+          "phone": {
+            "id": 10,
+            "label": "자리 1",
+            "number070": "07012340001"
+          },
+          "userId": null,
+          "userName": null,
+          "rangAt": "2026-11-10T14:05:01"
+        }
+      ],
+      "recordings": [],
+      "memo": {
+        "content": "32평 견적 안내",
+        "updatedByUserId": "00000000-0000-7000-8000-000000000002",
+        "updatedByName": "김상담",
+        "updatedAt": "2026-11-10T14:05:07.123456"
+      },
+      "sameCallerCount": 3
+    }
+  },
+  "callsByCaller": {
+    "success": true,
+    "data": {
+      "currentPage": 0,
+      "totalPages": 1,
+      "totalElements": 2,
+      "size": 50,
+      "first": true,
+      "last": true,
+      "hasNext": false,
+      "hasPrevious": false,
+      "content": [
+        {
+          "callerNumber": "01012345678",
+          "totalCallCount": 3,
+          "matchedCount": 1,
+          "lastCallAt": "2026-11-10T14:05:00",
+          "lastRegionId": "gwangju",
+          "lastRegionName": "광주",
+          "lastDistrict": "북구",
+          "agentNames": ["김상담"],
+          "calls": [
+            {
+              "callId": 101,
+              "status": "ANSWERED",
+              "callerNumber": "01012345678",
+              "virtualNumber": "050712345678",
+              "brandId": 1,
+              "brandName": "가브랜드",
+              "brandSource": "MANUAL",
+              "regionId": "gwangju",
+              "regionName": "광주",
+              "district": "북구",
+              "inflowSourceId": 5,
+              "inflowSourceName": "네이버",
+              "startedAt": "2026-11-10T14:05:00",
+              "connectedAt": "2026-11-10T14:05:08",
+              "endedAt": "2026-11-10T14:08:10",
+              "inDurationSec": 190,
+              "outDurationSec": 182,
+              "answeredByUserId": "00000000-0000-7000-8000-000000000002",
+              "answeredByName": "김상담",
+              "answeredVia": "KEYPHONE",
+              "pickedUp": false,
+              "memo": "32평 견적 안내"
+            }
+          ]
+        },
+        {
+          "callerNumber": null,
+          "totalCallCount": 1,
+          "matchedCount": 1,
+          "lastCallAt": "2026-11-10T14:05:00",
+          "lastRegionId": null,
+          "lastRegionName": null,
+          "lastDistrict": null,
+          "agentNames": [],
+          "calls": [
+            {
+              "callId": 103,
+              "status": "MISSED",
+              "callerNumber": null,
+              "virtualNumber": null,
+              "brandId": null,
+              "brandName": null,
+              "brandSource": null,
+              "regionId": null,
+              "regionName": null,
+              "district": null,
+              "inflowSourceId": null,
+              "inflowSourceName": null,
+              "startedAt": "2026-11-10T14:05:00",
+              "connectedAt": null,
+              "endedAt": null,
+              "inDurationSec": null,
+              "outDurationSec": null,
+              "answeredByUserId": null,
+              "answeredByName": null,
+              "answeredVia": null,
+              "pickedUp": false,
+              "memo": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "calls": {
+    "success": true,
+    "data": {
+      "currentPage": 0,
+      "totalPages": 1,
+      "totalElements": 2,
+      "size": 50,
+      "first": true,
+      "last": true,
+      "hasNext": false,
+      "hasPrevious": false,
+      "content": [
+        {
+          "callId": 101,
+          "status": "ANSWERED",
+          "callerNumber": "01012345678",
+          "virtualNumber": "050712345678",
+          "brandId": 1,
+          "brandName": "가브랜드",
+          "brandSource": "MANUAL",
+          "regionId": "gwangju",
+          "regionName": "광주",
+          "district": "북구",
+          "inflowSourceId": 5,
+          "inflowSourceName": "네이버",
+          "startedAt": "2026-11-10T14:05:00",
+          "connectedAt": "2026-11-10T14:05:08",
+          "endedAt": "2026-11-10T14:08:10",
+          "inDurationSec": 190,
+          "outDurationSec": 182,
+          "answeredByUserId": "00000000-0000-7000-8000-000000000002",
+          "answeredByName": "김상담",
+          "answeredVia": "KEYPHONE",
+          "pickedUp": false,
+          "memo": "32평 견적 안내"
+        },
+        {
+          "callId": 103,
+          "status": "MISSED",
+          "callerNumber": null,
+          "virtualNumber": null,
+          "brandId": null,
+          "brandName": null,
+          "brandSource": null,
+          "regionId": null,
+          "regionName": null,
+          "district": null,
+          "inflowSourceId": null,
+          "inflowSourceName": null,
+          "startedAt": "2026-11-10T14:05:00",
+          "connectedAt": null,
+          "endedAt": null,
+          "inDurationSec": null,
+          "outDurationSec": null,
+          "answeredByUserId": null,
+          "answeredByName": null,
+          "answeredVia": null,
+          "pickedUp": false,
+          "memo": null
+        }
+      ]
+    }
+  },
+  "errorValidation": {
+    "success": false,
+    "message": "올바르지 않은 요청입니다.",
+    "errorCode": "INVALID_REQUEST",
+    "validationErrors": [
+      {
+        "errorCode": "LOGIN_ID_INVALID_FORMAT",
+        "message": "아이디는 4~20자의 영문과 숫자만 쓸 수 있습니다."
+      },
+      {
+        "errorCode": "NAME_REQUIRED",
+        "message": "이름을 입력해 주세요."
+      }
+    ]
+  },
+  "error": {
+    "success": false,
+    "message": "아이디 또는 비밀번호가 맞지 않습니다.",
+    "errorCode": "INVALID_CREDENTIALS"
+  },
+  "live": {
+    "success": true,
+    "data": {
+      "serverTime": "2026-11-10T14:05:07.123456",
+      "live": [
+        {
+          "callId": 101,
+          "status": "RINGING",
+          "callerNumber": "01012345678",
+          "virtualNumber": "050712345678",
+          "brandName": "가브랜드",
+          "receivedAt": "2026-11-10T14:05:07.123456",
+          "unlocatedFrom": null,
+          "visibleUntil": "2026-11-10T14:06:30",
+          "currentPhoneLabel": "자리 2",
+          "currentUserName": "김상담",
+          "answeredAt": null,
+          "pickedUp": false
+        },
+        {
+          "callId": 103,
+          "status": "RINGING",
+          "callerNumber": null,
+          "virtualNumber": null,
+          "brandName": null,
+          "receivedAt": "2026-11-10T14:05:00",
+          "unlocatedFrom": "2026-11-10T14:05:05",
+          "visibleUntil": "2026-11-10T14:06:30",
+          "currentPhoneLabel": null,
+          "currentUserName": null,
+          "answeredAt": null,
+          "pickedUp": false
+        }
+      ],
+      "myCards": [
+        {
+          "callId": 101,
+          "status": "RINGING",
+          "callerNumber": "01012345678",
+          "virtualNumber": "050712345678",
+          "brandId": 1,
+          "brandName": "가브랜드",
+          "regionId": "gwangju",
+          "regionName": "광주",
+          "district": "북구",
+          "inflowSourceId": 5,
+          "inflowSourceName": "네이버",
+          "startedAt": "2026-11-10T14:05:00",
+          "myPhone": {
+            "id": 11,
+            "label": "자리 2",
+            "number070": "07012340002"
+          },
+          "answeredByName": null,
+          "answeredVia": null,
+          "answeredAt": null,
+          "answeredPhone": null,
+          "pickedUp": false,
+          "today": {
+            "sameRegionCount": 4,
+            "sameInflowSourceCount": 2
+          },
+          "history": {
+            "previousCallCount": 2,
+            "recent": [
+              {
+                "callId": 90,
+                "startedAt": "2026-11-07T14:05:00",
+                "status": "ANSWERED",
+                "answeredByName": "김상담",
+                "brandName": "가브랜드",
+                "regionName": "광주",
+                "district": "북구",
+                "inflowSourceName": "네이버",
+                "memo": "32평 견적 안내"
+              },
+              {
+                "callId": 80,
+                "startedAt": "2026-11-01T14:05:00",
+                "status": "MISSED",
+                "answeredByName": null,
+                "brandName": null,
+                "regionName": null,
+                "district": null,
+                "inflowSourceName": null,
+                "memo": null
+              }
+            ]
+          }
+        },
+        {
+          "callId": 102,
+          "status": "ANSWERED",
+          "callerNumber": null,
+          "virtualNumber": null,
+          "brandId": null,
+          "brandName": null,
+          "regionId": null,
+          "regionName": null,
+          "district": null,
+          "inflowSourceId": null,
+          "inflowSourceName": null,
+          "startedAt": "2026-11-10T14:05:07.123456",
+          "myPhone": null,
+          "answeredByName": "박상담",
+          "answeredVia": "MOBILE",
+          "answeredAt": null,
+          "answeredPhone": null,
+          "pickedUp": false,
+          "today": {
+            "sameRegionCount": null,
+            "sameInflowSourceCount": null
+          },
+          "history": null
+        }
+      ]
+    }
+  },
+  "liveTalking": {
+    "success": true,
+    "data": {
+      "serverTime": "2026-11-10T14:05:07.123456",
+      "live": [
+        {
+          "callId": 101,
+          "status": "RINGING",
+          "callerNumber": "01012345678",
+          "virtualNumber": "050712345678",
+          "brandName": "가브랜드",
+          "receivedAt": "2026-11-10T14:05:07.123456",
+          "unlocatedFrom": null,
+          "visibleUntil": "2026-11-10T16:05:06",
+          "currentPhoneLabel": "자리 2",
+          "currentUserName": "김상담",
+          "answeredAt": "2026-11-10T14:05:06",
+          "pickedUp": true
+        }
+      ],
+      "myCards": [
+        {
+          "callId": 101,
+          "status": "RINGING",
+          "callerNumber": "01012345678",
+          "virtualNumber": "050712345678",
+          "brandId": 1,
+          "brandName": "가브랜드",
+          "regionId": "gwangju",
+          "regionName": "광주",
+          "district": "북구",
+          "inflowSourceId": 5,
+          "inflowSourceName": "네이버",
+          "startedAt": "2026-11-10T14:05:00",
+          "myPhone": {
+            "id": 11,
+            "label": "자리 2",
+            "number070": "07012340002"
+          },
+          "answeredByName": "김상담",
+          "answeredVia": "KEYPHONE",
+          "answeredAt": "2026-11-10T14:05:06",
+          "answeredPhone": {
+            "id": 11,
+            "label": "자리 2",
+            "number070": "07012340002"
+          },
+          "pickedUp": true,
+          "today": {
+            "sameRegionCount": 4,
+            "sameInflowSourceCount": 2
+          },
+          "history": {
+            "previousCallCount": 2,
+            "recent": [
+              {
+                "callId": 90,
+                "startedAt": "2026-11-07T14:05:00",
+                "status": "ANSWERED",
+                "answeredByName": "김상담",
+                "brandName": "가브랜드",
+                "regionName": "광주",
+                "district": "북구",
+                "inflowSourceName": "네이버",
+                "memo": "32평 견적 안내"
+              },
+              {
+                "callId": 80,
+                "startedAt": "2026-11-01T14:05:00",
+                "status": "MISSED",
+                "answeredByName": null,
+                "brandName": null,
+                "regionName": null,
+                "district": null,
+                "inflowSourceName": null,
+                "memo": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "login": {
+    "success": true,
+    "data": {
+      "accessToken": "access.jwt.value",
+      "refreshToken": "refresh-token-value",
+      "role": "staff_consultant",
+      "subject": "00000000-0000-7000-8000-000000000002"
+    }
+  },
+  "me": {
+    "success": true,
+    "data": {
+      "id": "00000000-0000-7000-8000-000000000002",
+      "loginId": "agent02",
+      "name": "김상담",
+      "role": "AGENT",
+      "phones": [
+        {
+          "id": 11,
+          "number070": "07012340002",
+          "exten": null,
+          "label": "자리 2"
+        }
+      ]
+    }
+  },
+  "memo": {
+    "success": true,
+    "data": {
+      "content": "32평 견적 안내",
+      "updatedByUserId": "00000000-0000-7000-8000-000000000002",
+      "updatedByName": "김상담",
+      "updatedAt": "2026-11-10T14:05:07.123456"
+    }
+  },
+  "ok": {
+    "success": true
+  },
+  "phoneSignal": {
+    "success": true,
+    "data": {
+      "callId": 101
+    }
+  },
+  "phoneSignalNoMatch": {
+    "success": true,
+    "data": {
+      "callId": null
+    }
+  },
+  "phoneLogin": {
+    "success": true,
+    "data": {
+      "number070": "07012340002",
+      "password": "centrex-pass1"
+    }
+  },
+  "quoteUnavailable": {
+    "success": true,
+    "data": {
+      "brandId": 1,
+      "regionId": "gwangju",
+      "inflowSourceId": null,
+      "pyeong": 32,
+      "condition": "OCCUPIED",
+      "housingType": "VILLA",
+      "quote": null,
+      "unavailableCode": "PRICE_POLICY_NOT_FOUND",
+      "unavailableMessage": "이 유입 경로 · 브랜드 · 지역 조합의 가격 정책이 없습니다.",
+      "matrix": []
+    }
+  },
+  "quote": {
+    "success": true,
+    "data": {
+      "brandId": 1,
+      "regionId": "gwangju",
+      "inflowSourceId": 5,
+      "pyeong": 32,
+      "condition": "NEW_BUILD",
+      "housingType": "APARTMENT",
+      "quote": {
+        "brandId": 1,
+        "brandName": "가브랜드",
+        "regionId": "gwangju",
+        "regionName": "광주",
+        "inflowSourceId": 5,
+        "inflowSourceName": "네이버",
+        "pricePerPyeong": 12000,
+        "tierMaxPyeong": 40,
+        "tierMultiplier": 0.95,
+        "tierPricePerPyeong": 11400,
+        "areaAmount": 364800,
+        "condition": "NEW_BUILD",
+        "conditionLabel": "신축 입주",
+        "conditionMultiplier": 1.0,
+        "housingType": "APARTMENT",
+        "housingTypeLabel": "아파트",
+        "housingTypeMultiplier": 1.1,
+        "total": 401280,
+        "rangeMin": 381216,
+        "rangeMax": 433382
+      },
+      "unavailableCode": null,
+      "unavailableMessage": null,
+      "matrix": [
+        {
+          "brandId": 1,
+          "brandName": "가브랜드",
+          "inflowSourceId": 5,
+          "inflowSourceName": "네이버",
+          "pricePerPyeong": 12000,
+          "tierPricePerPyeong": 11400,
+          "total": 401280,
+          "current": true
+        },
+        {
+          "brandId": 2,
+          "brandName": "나브랜드",
+          "inflowSourceId": null,
+          "inflowSourceName": null,
+          "pricePerPyeong": 11000,
+          "tierPricePerPyeong": 10450,
+          "total": 367840,
+          "current": false
+        }
+      ]
+    }
+  },
+  "successNull": {
+    "success": true
+  },
+  "tokenRefresh": {
+    "success": true,
+    "data": {
+      "accessToken": "access.jwt.next",
+      "refreshToken": "refresh-token-next",
+      "role": "staff_consultant",
+      "subject": "00000000-0000-7000-8000-000000000002"
+    }
+  },
+  "users": {
+    "success": true,
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "name": "김상담",
+        "active": true
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000003",
+        "name": "박상담",
+        "active": true
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000004",
+        "name": "이상담",
+        "active": false
+      }
+    ]
+  },
+  "inflowSources": {
+    "success": true,
+    "data": [
+      {
+        "id": 5,
+        "name": "네이버"
+      },
+      {
+        "id": 6,
+        "name": "당근"
+      }
+    ]
+  },
+  "quickTags": {
+    "success": true,
+    "data": [
+      {
+        "id": 1,
+        "name": "견적만 문의"
+      },
+      {
+        "id": 2,
+        "name": "예약 확정"
+      }
+    ]
+  },
+  "bookingBoard": {
+    "success": true,
+    "data": {
+      "today": "2026-11-10",
+      "monthFrom": "2026-11-01",
+      "since": "2026-11-05",
+      "agents": [
+        {
+          "userId": "00000000-0000-7000-8000-000000000002",
+          "userName": "김상담",
+          "today": 1,
+          "month": 3
+        },
+        {
+          "userId": "00000000-0000-7000-8000-000000000003",
+          "userName": "이상담",
+          "today": 0,
+          "month": 0
+        }
+      ]
+    }
+  },
+  "bookingBoardNotYet": {
+    "success": true,
+    "data": {
+      "today": "2026-11-10",
+      "monthFrom": "2026-11-01",
+      "since": null,
+      "agents": []
+    }
+  }
+}

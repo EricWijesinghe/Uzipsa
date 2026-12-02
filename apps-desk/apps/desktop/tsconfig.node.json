@@ -1,0 +1,16 @@
+{
+  // node 에서 도는 코드: main · preload 와 설정 파일.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": [
+    "src/main",
+    "src/preload",
+    "src/shared",
+    "electron.vite.config.ts",
+    "electron-builder.config.ts",
+    "vitest.config.*.ts"
+  ]
+}
