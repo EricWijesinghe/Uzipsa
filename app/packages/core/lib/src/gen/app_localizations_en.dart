@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7277,6 +7278,11 @@ class TEn extends T {
   @override
   String get cSetupInvalidKey =>
       'The key was rejected. Check the value you copied';
+
+  @override
+  String cSetupSmsMissingPermission(String scope) {
+    return 'The key is correct. Add the $scope permission in Solapi console › API Key › Permissions.';
+  }
 
   @override
   String get cSetupUnreachable =>

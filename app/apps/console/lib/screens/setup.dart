@@ -489,7 +489,11 @@ class _IntegrationCardState extends State<IntegrationCard> {
         : _result == null
         ? Tag(label: t.cSetupSaved, hue: StatusHues.confirmed)
         : Tag(
-            label: setupMessage(t, _result!['code'] as String),
+            label: setupMessage(
+              t,
+              _result!['code'] as String,
+              scope: _result!['scope'] as String?,
+            ),
             hue: ok ? StatusHues.assigned : StatusHues.cancelled,
           );
     return AppCard(

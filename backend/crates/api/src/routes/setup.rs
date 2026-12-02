@@ -982,10 +982,23 @@ pub fn check_result(status: StatusCode, ok_statuses: &[StatusCode]) -> (bool, &'
     }
 }
 
-/// Solapi refuses a wrong API key or signature with 400 (InvalidApiKey, ValidationError): the balance GET
-/// sends nothing else that could be invalid.
-fn solapi_result(status: StatusCode) -> (bool, &'static str) {
-    if status == StatusCode::BAD_REQUEST {
+/// Solapi refuses a wrong API key or signature with 400 or 401 (InvalidApiKey, SignatureDoesNotMatch). An IP
+/// refusal names the IP; a permission refusal (Forbidden, "이 API Key 에는 cash:read 권한이 없습니다") means the key
+/// is right. The balance is informational, so a key without only `cash:read` passes (the Java check also warns).
+fn solapi_result(status: StatusCode, body: &str) -> (bool, &'static str) {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let message = v["errorMessage"].as_str().unwrap_or("");
+    if status.is_success() {
+        (true, "connected")
+    } else if message.contains("IP") {
+        (false, "ip_not_allowed")
+    } else if v["errorCode"] == "Forbidden" || message.contains("권한") || message.to_lowercase().contains("permission") {
+        // shortcut: the Rust card carries no scope or warnings; the scope is named by the Java server's check.
+        let other = message
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == ':'))
+            .any(|w| (w.ends_with(":read") || w.ends_with(":write")) && w != "cash:read");
+        if other { (false, "missing_permission") } else { (true, "connected") }
+    } else if status == StatusCode::BAD_REQUEST {
         (false, "invalid_key")
     } else {
         check_result(status, &[StatusCode::OK])
@@ -1003,7 +1016,7 @@ async fn probe(s: &AppState, sec: Section) -> (bool, &'static str) {
         Section::Solapi => match integ.solapi.as_ref() {
             None => (false, "not_configured"),
             Some(cfg) => match sms::check(http, cfg).await {
-                Ok(st) => solapi_result(st),
+                Ok((st, body)) => solapi_result(st, &body),
                 Err(_) => (false, "unreachable"),
             },
         },
@@ -1281,8 +1294,23 @@ mod tests {
         assert_eq!(check_result(StatusCode::NOT_FOUND, &[StatusCode::NOT_FOUND]), (true, "connected"));
         assert_eq!(check_result(StatusCode::UNAUTHORIZED, &[StatusCode::OK]), (false, "invalid_key"));
         assert_eq!(check_result(StatusCode::BAD_GATEWAY, &[StatusCode::OK]), (false, "provider_error"));
-        assert_eq!(solapi_result(StatusCode::BAD_REQUEST), (false, "invalid_key"));
-        assert_eq!(solapi_result(StatusCode::OK), (true, "connected"));
-        assert_eq!(solapi_result(StatusCode::INTERNAL_SERVER_ERROR), (false, "provider_error"));
+        assert_eq!(
+            solapi_result(StatusCode::BAD_REQUEST, r#"{"errorCode":"SignatureDoesNotMatch"}"#),
+            (false, "invalid_key")
+        );
+        assert_eq!(solapi_result(StatusCode::UNAUTHORIZED, ""), (false, "invalid_key"));
+        assert_eq!(solapi_result(StatusCode::OK, "{}"), (true, "connected"));
+        assert_eq!(solapi_result(StatusCode::INTERNAL_SERVER_ERROR, ""), (false, "provider_error"));
+    }
+
+    #[test]
+    fn solapi_permission_and_ip_refusals_are_not_a_wrong_key() {
+        let forbidden = |m: &str| format!(r#"{{"errorCode":"Forbidden","errorMessage":"{m}"}}"#);
+        let cash = forbidden("이 API Key 에는 cash:read 권한이 없습니다");
+        assert_eq!(solapi_result(StatusCode::FORBIDDEN, &cash), (true, "connected"), "the balance is informational");
+        let other = forbidden("이 API Key 에는 account:read 권한이 없습니다");
+        assert_eq!(solapi_result(StatusCode::FORBIDDEN, &other), (false, "missing_permission"));
+        let ip = forbidden("허용되지 않은 IP 입니다");
+        assert_eq!(solapi_result(StatusCode::FORBIDDEN, &ip), (false, "ip_not_allowed"));
     }
 }
