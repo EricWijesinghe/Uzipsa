@@ -598,7 +598,8 @@ api_backup() { dc run --rm --no-deps -T --user 0 -e TMPDIR=/backups -v "$DIR/bac
 # 비밀 키 사본(.env)을 비밀번호로 잠그고 풀어요. 비밀번호는 표준 입력이 아니라 환경 변수로 넘겨요(표준 입력은 내용).
 KEYS_ENC=(-aes-256-cbc -pbkdf2 -iter 600000 -md sha256)
 keys_seal() { KEYS_PASS="$1" openssl enc "${KEYS_ENC[@]}" -salt -pass env:KEYS_PASS; }
-keys_open() { KEYS_PASS="$1" openssl enc -d "${KEYS_ENC[@]}" -pass env:KEYS_PASS 2>/dev/null; }
+# CBC 는 무결성 검사가 없어 틀린 비밀번호도 약 1/256 확률로 풀려요: DATA_KEY 줄이 나와야만 열린 거예요
+keys_open() { local p; p=$(KEYS_PASS="$1" openssl enc -d "${KEYS_ENC[@]}" -pass env:KEYS_PASS 2>/dev/null | tr -d '\0') || return 1; printf '%s\n' "$p" | grep -q '^DATA_KEY=' || return 1; printf '%s\n' "$p"; }
 # 실패 신호 주소: healthchecks.io 방식으로 핑 주소 끝에 /fail 을 붙여요 (?쿼리 는 뒤에 그대로).
 fail_url() { local base="${1%%\?*}"; printf '%s/fail%s' "${base%/}" "${1#"$base"}"; }
 valid_fingerprints() { printf '%s' "$1" | grep -Eq '^([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31})(,[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31})*$'; }

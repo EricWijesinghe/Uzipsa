@@ -232,6 +232,31 @@ export function Reveal({ show, children, style }: { show: boolean; children: Rea
   return <View style={[style, enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)]}>{children}</View>;
 }
 
+/** The last non-null `value`, so a panel inside a closing {@link Reveal} keeps its content while it fades out. */
+export function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value);
+  if (value !== null && value !== last) setLast(value);
+  return value ?? last;
+}
+
+/**
+ * `render(value)` that crossfades when `value` changes: the old view fades out, then the new one fades in (design
+ * spec 9), never a cut; under reduce motion a 150 ms crossfade. `fill` for a page body that scrolls.
+ */
+export function Swap<K>({ value, render, fill = false }: { value: K; render: (v: K) => ReactNode; fill?: boolean }) {
+  const { reduceMotion } = useGlass();
+  const ms = reduceMotion ? duration.reduced : duration.short;
+  const [shown, setShown] = useState(value);
+  const { mounted, phase } = usePresence(value === shown, Math.round(ms * EXIT_FACTOR));
+  if (!mounted && value !== shown) setShown(value);
+  if (!mounted) return null;
+  return (
+    <View style={[fill ? s.fill : null, enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)]}>
+      {render(shown)}
+    </View>
+  );
+}
+
 /** The previous (Flutter) console, same origin and sign-in: 파트너 until this console has it. */
 export const LEGACY_CONSOLE = '/admin-legacy/';
 export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);
