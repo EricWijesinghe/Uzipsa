@@ -178,6 +178,7 @@ function StepUpDialog({ visible, onDone, onCancel }: { visible: boolean; onDone:
           placeholder={t('cPassword')}
           accessibilityLabel={t('cPassword')}
           autoComplete="current-password"
+          textContentType="password"
           secureTextEntry
           autoFocus
           onSubmitEditing={() => (value && !busy ? confirm() : undefined)}

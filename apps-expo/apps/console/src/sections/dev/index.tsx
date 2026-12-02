@@ -42,6 +42,8 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
   ['sign_in_choices', 'sicSwitch', 'sicHint'],
+  ['autofill_links', 'afSwitch', 'afHint'],
+  ['access_review', 'arSwitch', 'arSwitchHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
@@ -64,7 +66,13 @@ export function DeveloperGuardSection() {
               void run(() => setFeature(api, name, v), {
                 done: 'cSaved',
                 // The former console closes only through the developer host (its self-test).
-                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
+                // Access review's self-test: the developer's stale-accounts preview within 24 hours.
+                failure: (e) =>
+                  isApiError(e, 'dev_host_required')
+                    ? t('legacyOffDevHost')
+                    : name === 'access_review' && isApiError(e, 'selftest_required')
+                      ? t('arSelftest')
+                      : null,
               })
             }
           />

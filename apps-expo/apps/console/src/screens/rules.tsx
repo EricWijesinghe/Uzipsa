@@ -40,9 +40,10 @@ export interface RuleItem {
 
 /**
  * Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches,
- * and the admin sign-in minimum.
+ * the admin sign-in minimum and stale admins.
  */
-export const devOnlyKey = (key: string) => /^(maintenance_|backup_|disk_|feature\.|auth_min_admin$)/.test(key);
+export const devOnlyKey = (key: string) =>
+  /^(maintenance_|backup_|disk_|feature\.|auth_min_admin$)/.test(key) || key === 'stale_includes_admins';
 
 /** The items as this viewer may edit them: developer-only keys turn read-only for everyone but the developer. */
 export const viewerItems = (items: RuleItem[], devLock: boolean): RuleItem[] =>

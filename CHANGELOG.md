@@ -19,6 +19,9 @@ from the release branches; no tags existed for them.
 - 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
 - 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
 - The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
+- 접근 점검 (switch `access_review`, off until the developer turns it on): under 직원 > 접근 점검 an admin sees every account below them — role, switched off or not, how it signs in, waiting for a new password, number of devices, last sign-in — and downloads the list as CSV after entering their password again (logged).
+- 오래 안 쓴 계정: with a number of days set under 운영 규칙 (0 = never, the default; otherwise 30 or more), staff accounts with no sign-in or use for that long are switched off once a day and signed out everywhere. Never the developer; admins only when the developer allows it; team members are only listed. 미리 보기 shows who would be switched off before anything changes, and the developer turns the switch on only after a preview in the last 24 hours. An admin switches a wrongly closed account back on from 직원.
+- 비밀번호 자동 채우기: every sign-in, password and code field tells browsers and phones what it is, so saved passwords and texted codes fill in. With the switch `autofill_links` on, the desk, admin and team apps can use the passwords saved for this address.
 
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
@@ -35,6 +38,7 @@ from the release branches; no tags existed for them.
 ### Upgrade notes
 - The console and team phone apps need a new store build for the app lock (new fingerprint module). Going back to 3.5.x ignores the minimums and the lock records; phones keep their local lock until the app is updated back.
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
+- Going back to 3.5.x ignores the new access columns; accounts the stale-accounts job switched off stay off until an admin switches them on.
 
 ## [3.5.2] - 2026-12-02
 

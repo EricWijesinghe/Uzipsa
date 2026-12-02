@@ -63,8 +63,19 @@ public final class Features {
      * developer. Turned on only after the developer enrolled an unlock on a phone (SignInPolicy.selfTested).
      */
     public static final String SIGN_IN_CHOICES = "sign_in_choices";
+    /**
+     * M10.5: the well-known files name the staff, admin and team apps for saved passwords and sign-in codes
+     * (webcredentials, Android get_login_creds), as {@link #NATIVE_PASSKEYS} does for passkeys. Off, the files stay as before.
+     */
+    public static final String AUTOFILL_LINKS = "autofill_links";
+    /**
+     * M10.5: the access review (accounts below the caller, CSV with a recent step-up), the stale-accounts preview and the
+     * daily stale-accounts job (setting stale_account_days). Off, those routes answer 404 to all but the developer and the
+     * job does nothing. Turned on only after the developer viewed the preview within 24 h (AccessReviewRoutes.selfTested).
+     */
+    public static final String ACCESS_REVIEW = "access_review";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW);
 
     private Features() {}
 
