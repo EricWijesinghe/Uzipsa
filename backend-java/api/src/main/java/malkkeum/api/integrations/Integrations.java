@@ -57,7 +57,7 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     /** One card in the setup wizard. */
     public enum Section {
         PORTONE("portone"), TOSS_PAYMENTS(TOSS), SOLAPI("solapi"), PUSH("push"), KAKAO("kakao"), NAVER("naver"), GOOGLE("google"),
-        APPLE("apple"), BACKUP("backup"), PAYOUT("payout"), JUSO("juso");
+        APPLE("apple"), BACKUP("backup"), PAYOUT("payout"), JUSO("juso"), DELPHICOM("delphicom"), CENTREX("centrex"), CLEANUS_BRIDGE("cleanus_bridge");
 
         private final String code;
 
@@ -75,8 +75,16 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
     public static final List<Section> ALL = List.of(Section.TOSS_PAYMENTS, Section.SOLAPI, Section.PUSH, Section.KAKAO, Section.NAVER,
             Section.GOOGLE, Section.APPLE, Section.BACKUP, Section.PAYOUT, Section.JUSO);
 
+    /**
+     * The call desk cards (M4.1): saved, unlocked and tested through the same developer-only card routes, but kept out of
+     * the setup overview, which stays the reference server's list; the call desk console shows them (M4.2).
+     */
+    public static final List<Section> CALL_DESK_CARDS = List.of(Section.DELPHICOM, Section.CENTREX, Section.CLEANUS_BRIDGE);
+
     /** A card's code as the wizard routes take it; PortOne is not a card here. */
-    public static Optional<Section> card(String code) { return ALL.stream().filter(s -> s.code().equals(code)).findFirst(); }
+    public static Optional<Section> card(String code) {
+        return java.util.stream.Stream.concat(ALL.stream(), CALL_DESK_CARDS.stream()).filter(s -> s.code().equals(code)).findFirst();
+    }
 
     /** How a field is entered and shown in the wizard. */
     public enum Kind {
@@ -111,6 +119,11 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
                     f("access_key", Kind.SECRET, true), f("secret_key", Kind.SECRET, true), f("retention_days", Kind.TEXT, false));
             case PAYOUT -> List.of(f("mode", Kind.TEXT, true), f("secret_key", Kind.SECRET, false), f("security_key", Kind.SECRET, false));
             case JUSO -> List.of(f("confm_key", Kind.SECRET, true));
+            // M4.1 call desk. Delphicom and Centrex sign nothing: the CDR URL carries webhook_token, and only the listed
+            // sender addresses get in (Centrex rings carry a per-keyphone token instead). CLEANUS signs with HMAC.
+            case DELPHICOM -> List.of(f("webhook_token", Kind.SECRET, true), f("allowed_ips", Kind.LIST, true));
+            case CENTREX -> List.of(f("allowed_ips", Kind.LIST, true));
+            case CLEANUS_BRIDGE -> List.of(f("webhook_secret", Kind.SECRET, true), f("allowed_ips", Kind.LIST, false));
             case PORTONE -> List.of();
         };
     }
@@ -158,6 +171,8 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             case BACKUP -> backup.isPresent();
             case PAYOUT -> payout.isPresent();
             case JUSO -> jusoConfmKey.isPresent();
+            // Console only: the call desk webhooks read their card from integration_settings on each request.
+            case DELPHICOM, CENTREX, CLEANUS_BRIDGE -> false;
         };
     }
 
@@ -258,6 +273,10 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
         Optional<PayoutSettings> payout = this.payout;
         switch (section) {
             case PORTONE -> { return this; } // not in the Uzipsa edition
+            case DELPHICOM, CENTREX, CLEANUS_BRIDGE -> {
+                callDeskKeys(section, v);
+                return this;
+            }
             case SOLAPI -> {
                 String sender = digits(required(v, "sender"));
                 if (sender.length() < 8 || sender.length() > 12) throw new Invalid("invalid_sender");
@@ -294,6 +313,29 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             }
         }
         return new Integrations(kakao, kakaoAdmin, naverId, naverSecret, google, apple, appleKey, toss, sms, push, s3, juso, payout, payoutTossReady);
+    }
+
+    /** A call desk card's shared secret (null for Centrex) and the sender addresses allowed in (empty = any, CLEANUS only). */
+    public record CallDeskKeys(String secret, java.util.Set<malkkeum.api.security.Ip> allowedIps) {
+        @Override public String toString() { return "CallDeskKeys[ips=" + allowedIps.size() + "]"; }
+    }
+
+    static final int CALL_DESK_SECRET_MIN = 24;
+
+    /** The checked keys of a call desk card; Invalid when a required field is missing, short or not an address. */
+    public static CallDeskKeys callDeskKeys(Section s, Map<String, Object> v) throws Invalid {
+        String secret = null;
+        if (s != Section.CENTREX) {
+            secret = required(v, s == Section.DELPHICOM ? "webhook_token" : "webhook_secret");
+            if (secret.length() < CALL_DESK_SECRET_MIN) throw new Invalid("secret_too_short");
+        }
+        java.util.Set<malkkeum.api.security.Ip> ips = new java.util.HashSet<>();
+        for (String raw : list(v, "allowed_ips")) {
+            ips.add(malkkeum.api.security.Ip.parse(raw).orElseThrow(() -> new Invalid("invalid_ip")).toCanonical());
+        }
+        // Delphicom and Centrex prove nothing but the sender: an empty list would let anyone in.
+        if (ips.isEmpty() && s != Section.CLEANUS_BRIDGE) throw new Invalid("missing_field");
+        return new CallDeskKeys(secret, java.util.Set.copyOf(ips));
     }
 
     static String text(Map<String, Object> v, String k) {

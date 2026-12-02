@@ -117,7 +117,18 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/team/chat"), RustRoutes.key("GET", "/v1/team/chat/messages"), RustRoutes.key("POST", "/v1/team/chat/messages"),
             RustRoutes.key("POST", "/v1/team/chat/read"), RustRoutes.key("GET", "/v1/admin/crew-threads"), RustRoutes.key("GET", "/v1/team/notices"),
             RustRoutes.key("GET", "/v1/admin/crew-notices"), RustRoutes.key("POST", "/v1/admin/crew-notices"),
-            RustRoutes.key("PUT", "/v1/admin/crew-notices/{id}"), RustRoutes.key("DELETE", "/v1/admin/crew-notices/{id}"));
+            RustRoutes.key("PUT", "/v1/admin/crew-notices/{id}"), RustRoutes.key("DELETE", "/v1/admin/crew-notices/{id}"),
+            // M4.1 call desk server (vendor webhooks, keyphones, 050 mapping, call log and memos)
+            RustRoutes.key("GET", "/v1/webhooks/delphicom/call-start"), RustRoutes.key("POST", "/v1/webhooks/delphicom/call-start"),
+            RustRoutes.key("GET", "/v1/webhooks/delphicom/call-end"), RustRoutes.key("POST", "/v1/webhooks/delphicom/call-end"),
+            RustRoutes.key("GET", "/v1/webhooks/centrex/ring.html"), RustRoutes.key("POST", "/v1/webhooks/centrex/ring.html"),
+            RustRoutes.key("POST", "/v1/webhooks/cleanus/orders"), RustRoutes.key("GET", "/v1/admin/call-desk/phones"),
+            RustRoutes.key("POST", "/v1/admin/call-desk/phones"), RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}"),
+            RustRoutes.key("POST", "/v1/admin/call-desk/phones/{id}/callback-token"),
+            RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}/centrex-password"), RustRoutes.key("GET", "/v1/admin/call-desk/numbers"),
+            RustRoutes.key("PUT", "/v1/admin/call-desk/numbers/{number}"), RustRoutes.key("GET", "/v1/admin/calls"),
+            RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"),
+            RustRoutes.key("PUT", "/v1/admin/calls/{id}/attribution"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

@@ -74,7 +74,7 @@ public class RouteRanksTest {
             "DELETE /v1/admin/domains/{host}", "PUT /v1/admin/domains/checklist/{id}", "POST /v1/admin/app-updates",
             "POST /v1/admin/app-updates/{id}/publish", "POST /v1/admin/app-updates/{id}/rollback", "POST /v1/admin/demo/load",
             "POST /v1/admin/demo/clear", "POST /v1/admin/owner/transfer", "POST /v1/admin/staff/{id}/mfa/reset",
-            "PUT /v1/admin/setup/team-review", "DELETE /v1/admin/setup/team-review");
+            "PUT /v1/admin/setup/team-review", "DELETE /v1/admin/setup/team-review", "PUT /v1/admin/call-desk/phones/{id}/centrex-password");
 
     @Test
     void criticalSettingsAreTheDevelopers() throws Exception {

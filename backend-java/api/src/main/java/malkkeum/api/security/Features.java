@@ -35,7 +35,12 @@ public final class Features {
      * A worker whose phone has no push token gets the SMS with this switch off too.
      */
     public static final String SMS_WORKER = "sms.worker";
-    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER);
+    /**
+     * M4.1: the call desk: Delphicom 050 CDRs, Centrex ring callbacks, the CLEANUS order bridge, keyphones, 050 mapping,
+     * the call log and memos. Off, the webhooks and those routes answer 404 and nothing is stored.
+     */
+    public static final String CALL_DESK = "call_desk";
+    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK);
 
     private Features() {}
 
