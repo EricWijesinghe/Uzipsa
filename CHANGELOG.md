@@ -10,7 +10,15 @@ from the release branches; no tags existed for them.
 
 ## [3.6.0] - Unreleased
 
+### Added
+- 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
+- 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
+- The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
+
 ### Changed
+- 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
+- A password set by SMS code, owner reset or 내 계정 clears a pending temporary password. Staff sign-ins record 마지막 로그인.
+- The release checks no longer stop on the list of letters used for temporary passwords; it is a character set, not a secret.
 - 클린어스 이관 준비: 예약을 옮길 때 추가금, 시간대(오전·오후·사이·무관), 진행 단계, 입금자명, 평수, 법정동 코드, 기재사항 제출 시각, 계약서 동의, 잔금 요청 시각과 잔금 받은 쪽(팀장·사무실)까지 함께 옮겨요. "사이" 시간대 주문도 이제 점검에서 막히지 않아요. The CLEANUS import now carries every booking detail Uzipsa already has a place for, and orders booked for the "between" slot no longer stop the check.
 - 클린어스의 두 단계 태그(예: 브랜드 › 지판단)를 태그 묶음과 순서를 지닌 채로 옮기고, 예약에 붙은 태그도 함께 붙여요. 같은 이름의 값은 묶음이 다르면 따로 둘 수 있어요. CLEANUS two-level tags arrive with their group, colour, order and who may see them, and stay on their bookings.
 - 방문 안내·계좌 안내 문자도 보관함으로 옮겨요. 검수 사인은 검수 사인 자리로 옮길 준비를 했고, 고지 문구 없이 받은 옛 사인에는 "(CLEANUS 기록: 고지 문구 없이 받은 사인)"을 붙여요. Visit-guide and bank texts are archived too; old inspection signs taken without a notice get a fixed note.
@@ -18,6 +26,9 @@ from the release branches; no tags existed for them.
 
 ### Security
 - 계좌번호는 이관할 때 통째로 옮기지 않아요. 은행, 예금주, 끝 4자리만 남기고, 보관하는 문자와 메모 속 계좌번호처럼 보이는 숫자도 끝 4자리 말고는 가려요. Bank account numbers are never copied whole: only the bank, the holder and the last 4 digits are kept, and account-like numbers inside archived texts and notes are masked.
+
+### Upgrade notes
+- Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
 
 ## [3.5.2] - 2026-12-02
 

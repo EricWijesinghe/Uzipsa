@@ -42,7 +42,7 @@ DEVELOPER	DELETE /v1/admin/setup/{section}
 DEVELOPER	PUT /v1/admin/setup/{section}
 DEVELOPER	POST /v1/admin/setup/{section}/test
 DEVELOPER	POST /v1/admin/setup/{section}/unlock
-DEVELOPER	POST /v1/admin/staff/{id}/mfa/reset
+DEVELOPER	PUT /v1/admin/staff/{id}/role
 DEVELOPER	PUT /v1/admin/desk/update
 DEVELOPER	DELETE /v1/admin/desk/update
 ADMIN	GET /v1/admin/acquisition
@@ -163,8 +163,13 @@ ADMIN	PUT /v1/admin/sms-templates/{kind}
 ADMIN	GET /v1/admin/staff
 ADMIN	POST /v1/admin/staff
 ADMIN	POST /v1/admin/staff/invite
+ADMIN	GET /v1/admin/staff/{id}/access
 ADMIN	POST /v1/admin/staff/{id}/active
+ADMIN	POST /v1/admin/staff/{id}/mfa/reset
 ADMIN	POST /v1/admin/staff/{id}/password-reset
+ADMIN	POST /v1/admin/staff/{id}/sessions/revoke
+ADMIN	POST /v1/admin/staff/{id}/temp-password
+ADMIN	POST /v1/admin/staff/{id}/unlock
 ADMIN	GET /v1/admin/subscriptions
 ADMIN	GET /v1/admin/subscriptions/metrics
 ADMIN	GET /v1/admin/subscriptions/policy
@@ -462,6 +467,7 @@ PUBLIC	POST /v1/auth/staff/login/totp-enrol
 PUBLIC	POST /v1/auth/staff/login/totp-setup
 PUBLIC	POST /v1/auth/staff/login/verify
 PUBLIC	POST /v1/auth/staff/owner-reset
+PUBLIC	POST /v1/auth/staff/password/change
 PUBLIC	POST /v1/auth/verify
 PUBLIC	GET /v1/brand
 PUBLIC	GET /v1/brand/manifest/{app}

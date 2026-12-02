@@ -248,7 +248,8 @@ public class StaffSmsRoutes {
             int burned = Sql.on(db, "DELETE FROM staff_sms_codes WHERE id = $1", a.id()).update();
             // A reset cannot revive a deactivated account; an invite activates it.
             Optional<UUID> updated = Sql.on(db, """
-                    UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL, active = (active OR $3)
+                    UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL, active = (active OR $3),
+                                     must_change_password = FALSE, temp_password_expires_at = NULL, temp_password_issued_by = NULL, password_changed_at = now()
                              WHERE id = $1 AND (active OR $3) RETURNING id""", a.staff(), hash, invite).query(UUID.class).optional();
             if (burned == 0 || updated.isEmpty()) throw ApiError.badRequest("code_invalid");
             // Access tokens and sockets end too: a reset after a compromise must cut the attacker off.

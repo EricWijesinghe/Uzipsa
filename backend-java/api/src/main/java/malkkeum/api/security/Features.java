@@ -51,8 +51,14 @@ public final class Features {
      * developer console answers there; off again from any host.
      */
     public static final String LEGACY_ADMIN_OFF = "legacy_admin_off";
+    /**
+     * M10.1: admins manage the sign-in of accounts below them (temporary password, sign out everywhere, unlock, factor
+     * reset of a consultant); the developer changes roles. Off, those routes answer 404 to all but the developer. Turned on
+     * only after the developer's own cycle (StaffAccessRoutes.selfTested).
+     */
+    public static final String ACCOUNT_CONTROL = "account_control";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL);
 
     private Features() {}
 
