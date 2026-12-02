@@ -13356,6 +13356,12 @@ abstract class T {
   /// **'키가 올바르지 않아요. 복사한 값을 다시 확인해 주세요'**
   String get cSetupInvalidKey;
 
+  /// No description provided for @cSetupSmsMissingPermission.
+  ///
+  /// In ko, this message translates to:
+  /// **'키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 {scope} 권한을 추가해 주세요.'**
+  String cSetupSmsMissingPermission(String scope);
+
   /// No description provided for @cSetupUnreachable.
   ///
   /// In ko, this message translates to:

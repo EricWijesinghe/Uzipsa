@@ -1107,5 +1107,8 @@
   "svcNotes_disinfection": "가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.",
   "dfBookNow": "예약하기",
   "tabChat": "문의",
-  "moreContact": "문의하기"
+  "moreContact": "문의하기",
+  "cSetupSmsMissingPermission": "키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 {scope} 권한을 추가해 주세요.",
+  "cSetupSmsBalanceHidden": "잔액 조회 권한이 없어 잔액은 표시되지 않습니다.",
+  "cSetupSmsSenderUnchecked": "발신번호 조회 권한이 없어 발신번호 등록 여부는 확인하지 못했습니다."
 }
