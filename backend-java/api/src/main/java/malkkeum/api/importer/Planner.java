@@ -376,7 +376,7 @@ final class Planner {
         Map<String, Object> rows = new TreeMap<>();
         tables.forEach((name, n) -> {
             Source.Table t = source.table(name).orElse(null);
-            String status = t == null ? "dropped" : t.mapped() ? "mapped" : "pending_target";
+            String status = t == null || t.dropped() ? "dropped" : t.mapped() ? "mapped" : "pending_target";
             rows.put(name, row(name, n, status, t == null ? null : t.target(), staged.getOrDefault(name, List.of()).size()));
         });
         for (Source.Table t : source.tables()) if (!tables.containsKey(t.name()) && !t.dropped()) rows.put(t.name(), row(t.name(), 0L, "missing_in_dump", t.target(), 0));
