@@ -145,15 +145,18 @@ async fn post_to(http: &reqwest::Client, url: &str, cfg: &SolapiConfig, message:
 }
 
 /// Setup-wizard check: reads the account balance, which needs valid keys and sends nothing.
-pub async fn check(http: &reqwest::Client, cfg: &SolapiConfig) -> Result<reqwest::StatusCode, ProviderError> {
+pub async fn check(http: &reqwest::Client, cfg: &SolapiConfig) -> Result<(reqwest::StatusCode, String), ProviderError> {
     let date = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
     let auth = auth_header(&cfg.api_key, &cfg.api_secret, &date, &random_salt());
-    http.get(BALANCE_URL)
+    let r = http
+        .get(BALANCE_URL)
         .header(reqwest::header::AUTHORIZATION, auth)
         .send()
         .await
-        .map(|r| r.status())
-        .map_err(|e| ProviderError::Upstream(e.to_string()))
+        .map_err(|e| ProviderError::Upstream(e.to_string()))?;
+    let status = r.status();
+    // The body names why a read was refused (IP, permission); an unreadable body is only a status.
+    Ok((status, r.text().await.unwrap_or_default()))
 }
 
 #[cfg(test)]

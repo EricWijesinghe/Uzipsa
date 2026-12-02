@@ -2209,6 +2209,7 @@
  "cSetupFromEnv": "Using server settings",
  "cSetupCheckInApp": "Saved · confirm by signing in from the app",
  "cSetupInvalidKey": "The key was rejected. Check the value you copied",
+ "cSetupSmsMissingPermission": "The key is correct. Add the {scope} permission in Solapi console › API Key › Permissions.",
  "cSetupUnreachable": "Could not reach the service. Try again shortly",
  "cSetupKeepValue": "Saved (type only to replace)",
  "cSetupClearSlot": "Clear this slot",
