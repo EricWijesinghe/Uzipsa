@@ -43,7 +43,7 @@ Future<FakeApi> _checkout(
   if (price != null) fake.onPost('/bookings/price', price);
   fake
     ..reply('GET', '/me/points', wallet ?? {'enabled': false})
-    // Two channels: none is picked for the customer, so the pay button opens the method sheet.
+    // Two channels, card second: with no saved card the card window is picked for the customer.
     ..reply('GET', '/payments/methods', [
       {'code': 'transfer', 'flow': 'checkout'},
       {'code': 'card', 'flow': 'checkout'},
@@ -145,18 +145,18 @@ void main() {
   );
 
   testWidgets(
-    'one window channel and no saved card: the pay button pays at once',
+    'no saved card: the card window is picked, so the pay button opens Toss in one tap',
     (tester) async {
-      await _checkout(
+      final fake = await _checkout(
         tester,
         savedCard: false,
         price: (_) => _price(),
-        routes: (f) => f.reply('GET', '/payments/methods', [
-          {'code': 'card', 'flow': 'checkout'},
-        ]),
       );
-      expect(find.text(_pay(45000)), findsOneWidget);
       expect(find.text(koT.needMethod), findsNothing);
+      expect(find.text(koT.payMethod('card')), findsOneWidget);
+
+      await _tap(tester, find.text(_pay(45000)));
+      expect(fake.lastCall('POST', '/checkouts')!.json['method'], 'card');
       await unmount(tester);
     },
   );
@@ -175,7 +175,8 @@ void main() {
         'entries': const <Json>[],
       },
     );
-    await _tap(tester, find.text(koT.needMethod).last);
+    // The method row still changes the picked card window.
+    await _tap(tester, find.text(koT.dfChange).last);
     await _tap(tester, find.text(koT.payMethod('transfer')).last);
     await _tap(tester, find.byType(Checkbox));
     final pay = find.text(_pay(41500));

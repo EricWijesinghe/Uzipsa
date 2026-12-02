@@ -40,6 +40,7 @@
   "guestFirstQuoteCta": "서비스 둘러보기",
   "profileLater": "이름을 알려 주세요",
   "navCloseMenu": "메뉴 닫기",
+  "err_quote_not_bookable": "이 서비스는 지금 예약할 수 없어요. 고객센터로 문의해 주세요.",
   "err_fee_changed": "취소 수수료가 바뀌었어요. 금액을 다시 확인해 주세요.",
   "err_quote_not_sent": "아직 결제 요청을 받지 않았어요.",
   "err_already_confirmed": "이미 결제가 끝난 예약이에요.",

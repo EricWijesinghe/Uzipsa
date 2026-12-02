@@ -8,6 +8,17 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-02
+
+3.5.1 closes the gaps found while checking the website for the Toss Payments review: a customer always sees the final amount before paying, pays it at once, and nothing is added later.
+
+### Fixed
+- Quote services (이사·입주 청소 and the other services priced by staff) can no longer be booked while 모든 서비스를 상담 신청으로 시작 is off. The 이사·입주 tile then opens its fixed-price service (원룸 청소) straight away, recommendation cards for quote services open nothing, and the server refuses such a booking too. Staff cannot put a first price on an open quote request from before; one already priced can still be re-sent or re-priced, so no customer holding a payment card is left without a way to pay.
+- Checkout on the website and in the app: a customer with no saved card now has card payment picked for them, so the button reads "{금액} 결제하기" and opens Toss in one tap. 결제수단 still lets them pick another way to pay.
+- Service pages for search engines say "표시된 금액이 최종 결제 금액이며, 결제 후 추가 금액이 발생하지 않습니다." under the price and in the price answer, in place of "최종 금액은 예약 전 앱에서 확인할 수 있어요".
+- The cancellation rules in the app and on the terms page say same-day cancellations go to 고객센터 instead of 상담팀.
+- The website's inquiry page is no longer listed by search engines, and reads 문의 instead of 상담 신청. Existing links to it and to booking-detail pages keep working.
+
 ## [3.5.0] - 2026-12-05
 
 3.5.0 brings the call desk for DODA's counselors (calls in the console and a Windows desk app), the console apps for phones, and the last screens of the previous console: settlements and payouts, finance, quotes, subscriptions and renewals, server updates and the setup wizard. It also gives the developer their own console on their own address. The call desk and the app passkeys stay off until the developer turns them on under 개발자 설정; the console apps are ready for store review but not yet submitted.

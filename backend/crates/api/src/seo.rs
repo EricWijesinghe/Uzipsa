@@ -166,6 +166,9 @@ fn unit_name(key: &str) -> String {
     }
 }
 
+/// Pay-now: the price shown is what is charged, and nothing is added after payment.
+pub const NO_EXTRA_CHARGE: &str = "표시된 금액이 최종 결제 금액이며, 결제 후 추가 금액이 발생하지 않습니다.";
+
 /// Fixed list prices as the website shows them ("1곳 39,000원 · 2곳 52,000원"), never a range or "from" wording.
 /// None for quote services, which get no page.
 pub fn price_text(p: &Pricing) -> Option<String> {
@@ -303,10 +306,7 @@ impl ServicePage {
         let mut out = vec![
             (
                 format!("{} {} 가격은 얼마인가요?", self.district, self.keyword),
-                format!(
-                    "{} {} 가격은 {}입니다. 최종 금액은 예약 전 앱에서 확인할 수 있어요.",
-                    self.district, self.keyword, self.price_line
-                ),
+                format!("{} {} 가격은 {}입니다. {NO_EXTRA_CHARGE}", self.district, self.keyword, self.price_line),
             ),
             (
                 format!("{} {} 예약은 어떻게 하나요?", self.district, self.keyword),
@@ -390,7 +390,7 @@ pub fn render_service_page(p: &ServicePage) -> String {
         escape_html(p.district_en)
     ));
     h.push_str(&format!(
-        "<section><h2>가격</h2><p class=\"price\">{}</p></section>\n",
+        "<section><h2>가격</h2><p class=\"price\">{}</p><p>{NO_EXTRA_CHARGE}</p></section>\n",
         escape_html(&p.price_line)
     ));
     h.push_str(&format!(
@@ -847,6 +847,7 @@ mod tests {
         assert!(h.contains("utm_source=seo&amp;utm_medium=organic&amp;utm_campaign=move_in_11680"));
         assert!(h.contains("<meta name=\"google-site-verification\" content=\"abc123\">"));
         assert!(h.contains("45,000원"));
+        assert!(h.contains(&format!("<p>{NO_EXTRA_CHARGE}</p></section>")));
     }
 
     #[test]

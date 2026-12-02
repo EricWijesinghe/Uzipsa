@@ -415,8 +415,13 @@ public class AdminRoutes {
         if (q.note() != null && Text.charCount(q.note()) > BookingRoutes.MAX_NOTE) throw ApiError.badRequest("note_too_long");
         BookingRow b = BookingRow.load(db, id);
         if (b.statusEnum() != BookingStatus.CONSULTATION) throw ApiError.conflict("not_open_quote");
+        boolean on = consult.enabled();
+        // Pay-now: staff never put a first price on a quote service. A request priced before the switch went off keeps
+        // its flow (new price or resend), so a customer already shown a payment card is not stranded.
+        if (!on && b.finalPrice() == null && Sql.on(db, "SELECT EXISTS (SELECT 1 FROM services WHERE code = $1 AND pricing->>'type' = 'quote')", b.serviceCode())
+                .query(Boolean.class).single()) throw ApiError.conflict("quote_not_bookable");
         // A request without answers was opened while consult-first was on: it keeps that flow after the switch goes off.
-        boolean consultFirst = consult.enabled() || b.answers() == null;
+        boolean consultFirst = on || b.answers() == null;
         // Bounded before rounding so the arithmetic below cannot overflow.
         if (q.finalPrice() < 1 || q.finalPrice() > MAX_QUOTE_PRICE) throw ApiError.badRequest("invalid_amount");
         Won price = new Won(q.finalPrice()).round100();

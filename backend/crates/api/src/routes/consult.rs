@@ -62,7 +62,7 @@ struct Ask {
 /// The estimate shown to staff: the catalogue price (with the slot's peak, without coupons or offers) for fixed and
 /// counts services, the formula for questionnaire answers. A quote service other than a move may come without
 /// answers in the consult-first flow (no estimate; staff ask in the chat).
-async fn ask(s: &AppState, b: &BookingBody, prep: &Prepared, consult_first: bool) -> ApiResult<Ask> {
+async fn ask(s: &AppState, b: &BookingBody, prep: &Prepared) -> ApiResult<Ask> {
     let service = &prep.service;
     if !service.is_quote() {
         let peak = fixed_peak_bps(&s.db, b.visit_date, b.start_hour).await?;
@@ -76,7 +76,7 @@ async fn ask(s: &AppState, b: &BookingBody, prep: &Prepared, consult_first: bool
         });
     }
     let Some(sent) = b.answers.clone() else {
-        if !consult_first || ANSWERS_REQUIRED.contains(&service.code.as_str()) {
+        if ANSWERS_REQUIRED.contains(&service.code.as_str()) {
             return Err(ApiError::BadRequest("answers_required"));
         }
         return Ok(Ask {
@@ -103,10 +103,10 @@ async fn ask(s: &AppState, b: &BookingBody, prep: &Prepared, consult_first: bool
 
 /// A consultation request: status 0, no price, no payment, no seat (only a full wished slot is refused). Opens the
 /// customer's chat with the request card and tells staff. At most `max_open_quote_requests` open (status 0) per customer.
-/// With `consult_first` off only quote services come here, with their answers, as before.
-pub(crate) async fn create(s: &AppState, user: Uuid, b: &BookingBody, prep: &Prepared, consult_first: bool) -> ApiResult<Uuid> {
+/// With `consult_first` off only an app built before pay-now comes here, for a fixed or unit service.
+pub(crate) async fn create(s: &AppState, user: Uuid, b: &BookingBody, prep: &Prepared) -> ApiResult<Uuid> {
     // Anything needing its own pool connection is read before the locks are taken.
-    let ask = ask(s, b, prep, consult_first).await?;
+    let ask = ask(s, b, prep).await?;
     let limit = settings_registry::get(&s.db, &s.config, "max_open_quote_requests").await?;
     let mut notes = prep.notes.clone();
     let access_code = take_entry(&mut notes).map(|code| crypto::encrypt(&s.config.data_key, crypto::aad::ACCESS_CODE, &code));

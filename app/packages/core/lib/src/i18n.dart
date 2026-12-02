@@ -76,6 +76,7 @@ extension Labels on T {
     'checkout_refund_pending' => err_checkout_refund_pending,
     'payment_not_for_checkout' => err_payment_not_for_checkout,
     'already_paid' => err_already_paid,
+    'quote_not_bookable' => err_quote_not_bookable,
     'quote_not_payable' => err_quote_not_payable,
     'payment_method_disabled' => err_payment_method_disabled,
     'invalid_payment_method' => err_invalid_payment_method,

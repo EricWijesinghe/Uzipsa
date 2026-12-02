@@ -398,8 +398,18 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     if b.status()? != BookingStatus::Consultation {
         return Err(ApiError::Conflict("not_open_quote"));
     }
+    let on = consult::enabled(&s).await?;
+    // Pay-now: staff never put a first price on a quote service. A request priced before the switch went off keeps
+    // its flow (new price or resend), so a customer already shown a payment card is not stranded.
+    let quote: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM services WHERE code = $1 AND pricing->>'type' = 'quote')")
+        .bind(&b.service_code)
+        .fetch_one(&s.db)
+        .await?;
+    if !on && b.final_price.is_none() && quote {
+        return Err(ApiError::Conflict("quote_not_bookable"));
+    }
     // A request without answers was opened while consult-first was on: it keeps that flow after the switch goes off.
-    let consult_first = b.answers.is_none() || consult::enabled(&s).await?;
+    let consult_first = on || b.answers.is_none();
     // Bounded before rounding so the arithmetic below cannot overflow.
     if !(1..=MAX_QUOTE_PRICE).contains(&q.final_price) {
         return Err(ApiError::BadRequest("invalid_amount"));
