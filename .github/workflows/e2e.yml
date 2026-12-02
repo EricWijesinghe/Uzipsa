@@ -69,7 +69,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:e2e
           cache-from: type=gha,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
-          cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}
+          cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }},ignore-error=true
       # The live v2.0.0 Rust server, built from its own tree, in the cross-server update and rollback.
       - name: The v2.0.0 release tree (Rust)
         if: steps.impl.outputs.impl == 'java'
@@ -86,7 +86,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:2.0.0
           cache-from: type=gha,scope=malkkeum-api-rust-v2
-          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2
+          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2,ignore-error=true
       - name: Web image (website + console)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -98,7 +98,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-web:e2e
           cache-from: type=gha,scope=malkkeum-web
-          cache-to: type=gha,mode=max,scope=malkkeum-web
+          cache-to: type=gha,mode=max,scope=malkkeum-web,ignore-error=true
       # Release gate: a HIGH or CRITICAL vulnerability that has a fixed version fails the run (rebuild on
       # a newer base digest: Dependabot's docker updates). Unfixed ones are listed but do not block.
       - name: Images into the local engine for scanning
@@ -145,7 +145,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:e2e
           cache-from: type=gha,scope=malkkeum-api-${{ steps.impl.outputs.impl }}-arm64
-          cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}-arm64
+          cache-to: type=gha,mode=max,scope=malkkeum-api-${{ steps.impl.outputs.impl }}-arm64,ignore-error=true
       - name: The v2.0.0 release tree (Rust)
         if: steps.impl.outputs.impl == 'java'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,7 +161,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-api:2.0.0
           cache-from: type=gha,scope=malkkeum-api-rust-v2-arm64
-          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2-arm64
+          cache-to: type=gha,mode=max,scope=malkkeum-api-rust-v2-arm64,ignore-error=true
       - name: Web image (website + console)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -173,7 +173,7 @@ jobs:
             SECURITY_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: localhost:5000/malkkeum-web:e2e
           cache-from: type=gha,scope=malkkeum-web-arm64
-          cache-to: type=gha,mode=max,scope=malkkeum-web-arm64
+          cache-to: type=gha,mode=max,scope=malkkeum-web-arm64,ignore-error=true
       - name: Install, use, update, roll back
         env: { E2E_CROSS: "${{ steps.impl.outputs.impl == 'java' && '1' || '' }}" }
         run: bash deploy/e2e-install.sh
