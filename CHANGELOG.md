@@ -11,19 +11,12 @@ from the release branches; no tags existed for them.
 ## [3.6.0] - Unreleased
 
 ### Added
-- 접근 점검 (switch `access_review`, off until the developer turns it on): under 직원 > 접근 점검 an admin sees every account below them — role, switched off or not, how it signs in, waiting for a new password, number of devices, last sign-in — and downloads the list as CSV after entering their password again (logged).
-- 오래 안 쓴 계정: with a number of days set under 운영 규칙 (0 = never, the default), staff accounts with no sign-in or use for that long are switched off once a day and signed out everywhere. Never the developer; admins only when the developer allows it; team members are only listed. 미리 보기 shows who would be switched off before anything changes, and the developer turns the switch on only after a preview in the last 24 hours. An admin switches a wrongly closed account back on from 직원.
-- 비밀번호 자동 채우기: every sign-in, password and code field tells browsers and phones what it is, so saved passwords and texted codes fill in. With the switch `autofill_links` on, the desk, admin and team apps can use the passwords saved for this address.
-
-### Upgrade notes
-- Going back to 3.5.x ignores the new columns; accounts the stale-accounts job switched off stay off until an admin switches them on.
-
-## [3.5.2] - 2026-12-02
-
-### Added
 - 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
 - 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
 - The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
+- 접근 점검 (switch `access_review`, off until the developer turns it on): under 직원 > 접근 점검 an admin sees every account below them — role, switched off or not, how it signs in, waiting for a new password, number of devices, last sign-in — and downloads the list as CSV after entering their password again (logged).
+- 오래 안 쓴 계정: with a number of days set under 운영 규칙 (0 = never, the default; otherwise 30 or more), staff accounts with no sign-in or use for that long are switched off once a day and signed out everywhere. Never the developer; admins only when the developer allows it; team members are only listed. 미리 보기 shows who would be switched off before anything changes, and the developer turns the switch on only after a preview in the last 24 hours. An admin switches a wrongly closed account back on from 직원.
+- 비밀번호 자동 채우기: every sign-in, password and code field tells browsers and phones what it is, so saved passwords and texted codes fill in. With the switch `autofill_links` on, the desk, admin and team apps can use the passwords saved for this address.
 
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
@@ -32,6 +25,17 @@ from the release branches; no tags existed for them.
 
 ### Upgrade notes
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
+- Going back to 3.5.x ignores the new access columns; accounts the stale-accounts job switched off stay off until an admin switches them on.
+
+## [3.5.2] - 2026-12-02
+
+### Fixed
+- 문자(Solapi) 연결 확인이 권한 부족을 "키가 올바르지 않아요"로 잘못 알리던 문제를 고쳤어요. 키·시크릿·허용 IP가 맞고 권한만 빠진 경우 "키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 {권한} 권한을 추가해 주세요."라고 빠진 권한 이름(예: cash:read)을 알려 줘요. The Solapi check no longer calls a key "rejected" when only a permission is missing; it names the permission to add.
+- 잔액 조회 권한(cash:read)이 없어도 문자는 보낼 수 있으므로 확인은 통과하고, "잔액 조회 권한이 없어 잔액은 표시되지 않습니다."라는 안내만 보여 줘요. 발신번호 목록 조회 권한이 없을 때도 통과하고 발신번호는 확인하지 못했다고 알려 줘요. 마지막 발송이 발송 권한(message:write) 때문에 거부됐다면 그 권한도 함께 알려 줘요. 확인 중에 실제 문자는 보내지 않아요.
+
+### Security
+
+- The staff desk app and the phone apps now use patched versions of the helper libraries that GitHub flagged (process launching, file-pattern matching, archive unpacking and the websocket connection). Nothing changes for users; this only closes the open security alerts.
 
 ## [3.5.1] - 2026-12-02
 

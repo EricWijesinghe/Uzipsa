@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import malkkeum.api.TestDb;
@@ -52,6 +53,15 @@ class SolapiCheckDbTest {
 
         Ops.record(db, "solapi", null);
         assertNull(SolapiCheck.lastFailure(db), "a later send worked: the old failure is no longer shown");
+    }
+
+    @Test
+    void aSendRefusedForAPermissionIsKeptAsAWarningOnThePassingCheck() {
+        Sms.failed(db, Sms.refusal(403, "{\"errorCode\":\"Forbidden\",\"errorMessage\":\"이 API Key 에는 message:write 권한이 없습니다\"}"));
+        Map<String, Object> v = SolapiCheck.verdict(BALANCE, SENDERS, "02-1234-5678", "203.0.113.7", SolapiCheck.lastFailure(db));
+        assertEquals(true, v.get("ok"));
+        assertNull(v.get("hint"));
+        assertEquals(List.of(Map.of("code", "missing_permission", "scope", "message:write")), v.get("warnings"));
     }
 
     @Test

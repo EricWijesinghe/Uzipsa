@@ -505,9 +505,35 @@ describe('설정', () => {
     ).toBeTruthy();
   });
 
+  it('Solapi card: a key without the balance or sender-list permission passes and names the permission, never the copied value', async () => {
+    await mountSolapi({
+      ok: true,
+      code: 'connected',
+      egress_ip: '203.0.113.7',
+      warnings: [
+        { code: 'missing_permission', scope: 'cash:read' },
+        { code: 'missing_permission', scope: 'senderid:read' },
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupSmsBalanceHidden'))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsMissingPermission', { scope: 'cash:read' }))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsSenderUnchecked'))).toBeTruthy();
+    expect(screen.getByText(t('cSetupSmsMissingPermission', { scope: 'senderid:read' }))).toBeTruthy();
+    expect(screen.queryByText(t('cSetupInvalidKey'))).toBeNull();
+  });
+
+  it('Solapi card: a missing permission that fails the check names the scope to add', async () => {
+    await mountSolapi({ ok: false, code: 'missing_permission', scope: 'account:read', egress_ip: null });
+    await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
+    expect(await screen.findByText(t('cSetupSmsMissingPermission', { scope: 'account:read' }))).toBeTruthy();
+    expect(screen.queryByText(t('cSetupInvalidKey'))).toBeNull();
+  });
+
   it('words each Solapi cause in Korean', () => {
     for (const c of [
       'ip_not_allowed',
+      'missing_permission',
       'sender_not_registered',
       'sender_pending',
       'sender_unusable',

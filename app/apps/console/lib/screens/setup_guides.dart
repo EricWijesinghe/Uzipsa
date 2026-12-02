@@ -415,12 +415,14 @@ final guides = <String, Guide>{
   ),
 };
 
-/// Plain-language message for a setup error or test result code from the server.
-String setupMessage(T t, String code) => switch (code) {
+/// Plain-language message for a setup error or test result code from the server; [scope] is the Solapi permission a
+/// `missing_permission` result names.
+String setupMessage(T t, String code, {String? scope}) => switch (code) {
   // A Toss check records its key mode; the card's mode badge already says test or live.
   'connected' || 'sandbox_connected' || 'live_connected' => t.cSetupConnected,
   'saved_check_in_app' => t.cSetupCheckInApp,
   'invalid_key' => t.cSetupInvalidKey,
+  'missing_permission' => t.cSetupSmsMissingPermission(scope ?? ''),
   'no_instance_role' => t.cSetupNoInstanceRole,
   'unreachable' || 'provider_error' => t.cSetupUnreachable,
   'not_configured' => t.cSetupNotConnected,
