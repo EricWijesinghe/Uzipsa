@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
@@ -14,6 +15,7 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.importer.Planner.BookingOp;
 import malkkeum.api.importer.Planner.MessageOp;
 import malkkeum.api.importer.Planner.Plan;
+import malkkeum.api.importer.Planner.TagOp;
 import malkkeum.api.importer.Planner.Tomb;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,18 +23,35 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * One import batch through its life: stage a source dump, dry run (report + hash), approve that hash, commit in one
  * transaction (re-planned, refused if the report changed), revert by batch id (latest committed batch first). An
- * import writes bookings, users, aliases and archived messages only: never a payment, outbox row, case, points row,
+ * import writes bookings, users, aliases, tags and archived messages only: never a payment, outbox row, case, points row,
  * settlement or payout. Bookings are {@code channel='import'}, so the automation guard (migration 9030) skips them.
  */
 public final class Importer {
     private static final String KST = "'Asia/Seoul'";
     /** Booking columns an import writes; a revert of an update restores exactly these. */
     private static final String BOOKING_COLS = "user_id, address, visit_date, start_hour, status, estimate, final_price, deposit, paid_amount,"
-            + " balance_paid, team_memo, cancelled_at, completed_at";
+            + " balance_paid, team_memo, cancelled_at, completed_at, extra_amount, time_slot, stage, depositor_name, area_pyeong, legal_dong_code,"
+            + " intake_submitted_at, contract_agreed_at, contract_snapshot, balance_requested_at, balance_collect";
+    private static final int BOOKING_N = BOOKING_COLS.split(", ").length;
+    /** The source's local (KST) times among the booking columns. */
+    private static final Set<String> KST_COLS = Set.of("cancelled_at", "completed_at", "intake_submitted_at", "contract_agreed_at", "balance_requested_at");
+    /** {@code $1..$n} for BOOKING_COLS, local times read as KST. */
+    private static final String BOOKING_VALUES = bookingValues();
+    private static final String TAG_COLS = "tag_group, name, color, multi, representative, visible_roles, visible_customer, active, sort";
     private static final String MESSAGE_COLS = "booking_id, phone_masked, body, sent_at, account_snapshot";
 
     private final JdbcClient db;
     private final TransactionTemplate tx;
+
+    private static String bookingValues() {
+        String[] cols = BOOKING_COLS.split(", ");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < cols.length; i++) {
+            sb.append(i == 0 ? "" : ", ").append('$').append(i + 1);
+            if (KST_COLS.contains(cols[i])) sb.append("::timestamp AT TIME ZONE ").append(KST);
+        }
+        return sb.toString();
+    }
 
     /** Batch settings a dry run takes (no secrets): the service imported bookings use, DODA's CLEANUS company id. */
     public record Options(String serviceCode, Long cleanusCompanyId) {
@@ -131,8 +150,8 @@ public final class Importer {
             Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1 AND src_table = ANY($2)", id,
                     (Object) b.source().tables().stream().filter(Source.Table::mapped).map(Source.Table::name).toArray(String[]::new)).update();
             Sql.on(db, "UPDATE import_batches SET state = 'committed', committed_at = clock_timestamp() WHERE id = $1", id).update();
-            audit(actor, "import.commit", id, Json.obj("bookings", (long) p.bookings().size(), "messages", (long) p.messages().size(), "tombstones",
-                    (long) p.tombs().size()));
+            audit(actor, "import.commit", id, Json.obj("tags", (long) p.tags().size(), "bookings", (long) p.bookings().size(), "messages",
+                    (long) p.messages().size(), "tombstones", (long) p.tombs().size()));
         });
         return view(id);
     }
@@ -203,15 +222,63 @@ public final class Importer {
 
         static void run(JdbcClient db, UUID batch, Source source, String service, Plan p) {
             Map<String, UUID> users = new HashMap<>();
-            Map<String, String> bookingByOrder = new HashMap<>();
-            Sql.on(db, "SELECT src_key, dst_id FROM import_rows WHERE source = $1 AND entity = $2", source.wire(), Planner.ORDERS)
-                    .query((rs, i) -> bookingByOrder.put(rs.getString(1), rs.getString(2))).list();
-            for (BookingOp op : p.bookings()) bookingByOrder.put(op.srcKey(), booking(db, batch, source, service, op, user(db, batch, users, op.b())));
+            Map<String, String> tagIds = mapped(db, source, Planner.TAGS);
+            for (TagOp op : p.tags()) tagIds.put(op.srcKey(), tag(db, batch, source, op));
+            Map<String, String> bookingByOrder = mapped(db, source, Planner.ORDERS);
+            for (BookingOp op : p.bookings()) {
+                String id = booking(db, batch, source, service, op, user(db, batch, users, op.b()));
+                bookingTags(db, batch, id, op.tagKeys().stream().map(k -> Long.valueOf(tagIds.get(k))).toArray(Long[]::new), op.dstId() == null);
+                bookingByOrder.put(op.srcKey(), id);
+            }
             for (MessageOp op : p.messages()) message(db, batch, source, op, bookingByOrder.get(op.orderKey()));
             for (Tomb t : p.tombs()) {
                 logMap(db, batch, source, t.entity(), t.srcKey());
                 Sql.on(db, "UPDATE import_rows SET tombstoned_at = now(), batch_id = $4 WHERE source = $1 AND entity = $2 AND src_key = $3",
                         source.wire(), t.entity(), t.srcKey(), batch).update();
+            }
+        }
+
+        /** Source key to destination id of an entity's imported rows. */
+        private static Map<String, String> mapped(JdbcClient db, Source source, String entity) {
+            Map<String, String> out = new HashMap<>();
+            Sql.on(db, "SELECT src_key, dst_id FROM import_rows WHERE source = $1 AND entity = $2", source.wire(), entity)
+                    .query((rs, i) -> out.put(rs.getString(1), rs.getString(2))).list();
+            return out;
+        }
+
+        private static String tag(JdbcClient db, UUID batch, Source source, TagOp op) {
+            Transform.Tag t = op.t();
+            Object[] v = {t.group(), t.name(), t.color(), t.multi(), t.representative(), t.visibleRoles().toArray(String[]::new), t.visibleCustomer(),
+                    t.active(), t.sort()};
+            String id;
+            if (op.dstId() == null) {
+                id = Sql.on(db, "INSERT INTO tags (" + TAG_COLS + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text", v).query(String.class).single();
+                log(db, batch, "dst_insert", null, null, "tags", id, null);
+            } else {
+                id = op.dstId();
+                logBefore(db, batch, "tags", TAG_COLS, id);
+                if (Sql.on(db, "UPDATE tags SET (" + TAG_COLS + ") = ($1, $2, $3, $4, $5, $6, $7, $8, $9) WHERE id = $10::bigint", concat(v, id)).update() != 1) {
+                    throw ApiError.conflict("import_target_missing");
+                }
+            }
+            map(db, batch, source, Planner.TAGS, op.srcKey(), "tags", id, op.checksum());
+            return id;
+        }
+
+        /**
+         * Puts the source's tags on the booking. On an update the booking's tag set is logged whole first (the revert puts
+         * it back), imported tags the source no longer has come off, and tags the office added in the app stay.
+         */
+        private static void bookingTags(JdbcClient db, UUID batch, String booking, Long[] tags, boolean fresh) {
+            if (!fresh) {
+                Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', 'booking_tags', $2,"
+                        + " COALESCE(jsonb_agg(to_jsonb(bt)), '[]'::jsonb) FROM booking_tags bt WHERE bt.booking_id::text = $2", batch, booking).update();
+                Sql.on(db, "DELETE FROM booking_tags bt USING tags t WHERE bt.booking_id = $1::uuid AND t.id = bt.tag_id AND t.tag_group IS NOT NULL"
+                        + " AND t.id <> ALL($2::bigint[])", booking, tags).update();
+            }
+            if (tags.length > 0) {
+                Sql.on(db, "INSERT INTO booking_tags (booking_id, tag_id) SELECT $1::uuid, t FROM unnest($2::bigint[]) t ON CONFLICT DO NOTHING", booking, tags)
+                        .update();
             }
         }
 
@@ -231,15 +298,18 @@ public final class Importer {
         private static String booking(JdbcClient db, UUID batch, Source source, String service, BookingOp op, UUID user) {
             Transform.Booking b = op.b();
             Object address = Sql.jsonb(Json.obj("kind", "home", "label", "", "road_address", b.road(), "detail", b.detail(), "size_pyeong", b.sizePyeong()));
+            // area_pyeong must be above 0 (9073); an unknown size stays in the address only.
+            Long area = b.sizePyeong() != null && b.sizePyeong() > 0 ? b.sizePyeong() : null;
             Object[] v = {user, address, b.visitDate(), b.startHour(), b.status(), b.estimate(), b.finalPrice(), b.deposit(), b.paidAmount(), b.balancePaid(),
-                    b.memo(), b.cancelledAt(), b.completedAt()};
+                    b.memo(), b.cancelledAt(), b.completedAt(), b.extra() == null ? 0L : b.extra(), b.timeSlot(), b.stage(), b.depositorName(), area,
+                    b.legalDongCode(), b.intakeSubmittedAt(), b.contractAgreedAt(), Sql.jsonb(b.contractSnapshot()), b.balanceRequestedAt(), b.balanceCollect()};
             String id;
+            int n = BOOKING_N;
             if (op.dstId() == null) {
                 id = Sql.on(db, "INSERT INTO bookings (number, service_code, district_code, created_at, pre_v1, channel, source_system, payment_mode, " + BOOKING_COLS
-                        + ") VALUES ($14, $15, '', COALESCE($16::timestamp AT TIME ZONE " + KST + ", now()), TRUE, 'import', $17, 'offline',"
-                        + " $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamp AT TIME ZONE " + KST + ", $13::timestamp AT TIME ZONE " + KST + ")"
-                        + " RETURNING id::text", concat(v, source.numberPrefix() + "-" + op.srcKey(), service, b.createdAt(), source.wire()))
-                        .query(String.class).single();
+                        + ") VALUES ($" + (n + 1) + ", $" + (n + 2) + ", '', COALESCE($" + (n + 3) + "::timestamp AT TIME ZONE " + KST + ", now()), TRUE, 'import', $"
+                        + (n + 4) + ", 'offline', " + BOOKING_VALUES + ") RETURNING id::text",
+                        concat(v, source.numberPrefix() + "-" + op.srcKey(), service, b.createdAt(), source.wire())).query(String.class).single();
                 log(db, batch, "dst_insert", null, null, "bookings", id, null);
                 for (String alias : b.aliases()) {
                     Sql.on(db, "INSERT INTO booking_aliases (alias, source, booking_id) VALUES ($1, $2, $3::uuid)", alias, source.wire(), id).update();
@@ -248,9 +318,9 @@ public final class Importer {
             } else {
                 id = op.dstId();
                 logBefore(db, batch, "bookings", BOOKING_COLS, id);
-                int n = Sql.on(db, "UPDATE bookings SET (" + BOOKING_COLS + ", updated_at) = ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,"
-                        + " $12::timestamp AT TIME ZONE " + KST + ", $13::timestamp AT TIME ZONE " + KST + ", now()) WHERE id = $14::uuid", concat(v, id)).update();
-                if (n != 1) throw ApiError.conflict("import_target_missing");
+                int updated = Sql.on(db, "UPDATE bookings SET (" + BOOKING_COLS + ", updated_at) = (" + BOOKING_VALUES + ", now()) WHERE id = $" + (n + 1) + "::uuid",
+                        concat(v, id)).update();
+                if (updated != 1) throw ApiError.conflict("import_target_missing");
             }
             map(db, batch, source, Planner.ORDERS, op.srcKey(), "bookings", id, op.checksum());
             return id;
@@ -320,16 +390,23 @@ public final class Importer {
                         case "users" -> "DELETE FROM users WHERE id = $1::uuid";
                         case "bookings" -> "DELETE FROM bookings WHERE id = $1::uuid";
                         case "booking_aliases" -> "DELETE FROM booking_aliases WHERE alias = $1";
+                        case "tags" -> "DELETE FROM tags WHERE id = $1::bigint";
                         case "message_archive" -> "DELETE FROM message_archive WHERE id = $1::bigint";
                         default -> throw new IllegalStateException("unknown import table " + e.table());
                     }, e.id()).update();
-                    case "dst_update" -> Sql.on(db, switch (e.table()) {
-                        case "bookings" -> "UPDATE bookings b SET (" + BOOKING_COLS + ") = (SELECT " + prefixed(BOOKING_COLS)
-                                + " FROM jsonb_populate_record(NULL::bookings, $1) r) WHERE b.id = $2::uuid";
-                        case "message_archive" -> "UPDATE message_archive m SET (" + MESSAGE_COLS + ") = (SELECT " + prefixed(MESSAGE_COLS)
-                                + " FROM jsonb_populate_record(NULL::message_archive, $1) r) WHERE m.id = $2::bigint";
-                        default -> throw new IllegalStateException("unknown import table " + e.table());
-                    }, Sql.jsonb(SerdeJson.parse(e.before())), e.id()).update();
+                    case "dst_update" -> {
+                        if ("booking_tags".equals(e.table())) Sql.on(db, "DELETE FROM booking_tags WHERE booking_id = $1::uuid", e.id()).update();
+                        Sql.on(db, switch (e.table()) {
+                            case "bookings" -> "UPDATE bookings b SET (" + BOOKING_COLS + ") = (SELECT " + prefixed(BOOKING_COLS)
+                                    + " FROM jsonb_populate_record(NULL::bookings, $1) r) WHERE b.id = $2::uuid";
+                            case "message_archive" -> "UPDATE message_archive m SET (" + MESSAGE_COLS + ") = (SELECT " + prefixed(MESSAGE_COLS)
+                                    + " FROM jsonb_populate_record(NULL::message_archive, $1) r) WHERE m.id = $2::bigint";
+                            case "tags" -> "UPDATE tags t SET (" + TAG_COLS + ") = (SELECT " + prefixed(TAG_COLS)
+                                    + " FROM jsonb_populate_record(NULL::tags, $1) r) WHERE t.id = $2::bigint";
+                            case "booking_tags" -> "INSERT INTO booking_tags SELECT * FROM jsonb_populate_recordset(NULL::booking_tags, $1)";
+                            default -> throw new IllegalStateException("unknown import table " + e.table());
+                        }, Sql.jsonb(SerdeJson.parse(e.before())), e.id()).update();
+                    }
                     default -> {
                         if (e.before() == null) Sql.on(db, "DELETE FROM import_rows WHERE source = $1 AND entity = $2 AND src_key = $3", source, e.entity(), e.srcKey()).update();
                         else Sql.on(db, """

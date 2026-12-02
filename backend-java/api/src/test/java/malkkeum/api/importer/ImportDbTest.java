@@ -61,7 +61,7 @@ class ImportDbTest {
     @BeforeEach
     void clean() {
         TestDb.truncate(db, t.tx(), "import_log, import_rows, booking_aliases, import_stage_brain_rows, import_stage_cleanus_rows, import_stage_counselor_rows,"
-                + " import_batches, message_archive, user_consents, " + String.join(", ", SIDE_EFFECTS) + ", bookings, users");
+                + " import_batches, message_archive, user_consents, " + String.join(", ", SIDE_EFFECTS) + ", booking_tags, tags, bookings, users");
         Sql.on(db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT DO NOTHING", SERVICE).update();
     }
 
@@ -209,6 +209,8 @@ class ImportDbTest {
                     + " AND data->>'executor_company_id' = '2'"), "no other company's order or message is staged");
             assertEquals(2, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE batch_id = $1 AND src_table = 'order_status_histories'", noKey));
             assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE (data -> 'intake_token') IS NOT NULL"));
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE src_table = 'balance_requests' AND data ? 'account_number'"),
+                    "a balance request's account is never staged");
             Map<String, Object> v = importer.dryRun(noKey, SERVICE, Map.of(), DEV);
             assertEquals(3, n(v, "flagged", "phone_needs_key"));
             assertEquals(0, n(v, "entities", "orders", "new"));
@@ -235,17 +237,46 @@ class ImportDbTest {
             assertEquals(2, count("SELECT count(*) FROM message_archive WHERE source = 'cleanus' AND booking_id IS NOT NULL"));
             assertEquals(1, count("SELECT count(*) FROM message_archive WHERE phone_masked = '010****1111'"));
             assertEquals(2, count("SELECT count(*) FROM booking_aliases WHERE alias IN ('11-AAA', '00000000-0000-4000-8000-000000000001')"));
+            assertCleanusColumnsPrivacyAndTags(v);
             assertNoSideEffects();
 
             Run again = importAll(Source.CLEANUS, src, KEYS);
             assertEquals(2, n(again.view(), "entities", "order_message_logs", "unchanged"));
             assertEquals(2, count("SELECT count(*) FROM message_archive"));
+            assertEquals(2, n(again.view(), "entities", "company_tag_values", "unchanged"));
 
             importer.revert(again.id(), DEV);
             importer.revert(run.id(), DEV);
             assertEquals(0, count("SELECT count(*) FROM message_archive") + count("SELECT count(*) FROM bookings WHERE source_system = 'cleanus'"));
+            assertEquals(0, count("SELECT count(*) FROM tags") + count("SELECT count(*) FROM booking_tags"), "the revert takes the imported tags too");
             assertEquals(3, count("SELECT count(*) FROM users"), "the brain customers stay; only the one CLEANUS created goes");
         }
+    }
+
+    /** M7.3: the booking columns the first import left out, account digits cut to 4, and two-level tags. */
+    private static void assertCleanusColumnsPrivacyAndTags(Map<String, Object> v) {
+        assertEquals(1, count("""
+                SELECT count(*) FROM bookings WHERE number = 'IC-1' AND time_slot = 'morning' AND stage IS NULL AND balance_collect = 'office'
+                   AND depositor_name = '시험입금' AND legal_dong_code = '1111010100' AND area_pyeong = 32 AND extra_amount = 20000
+                   AND intake_submitted_at = '2026-10-02 09:00:00+09' AND balance_requested_at = '2026-10-20 17:30:00+09'
+                   AND contract_agreed_at = '2026-10-02 09:00:00+09' AND contract_snapshot -> 'contract' ->> 'title' = '시험 계약서'"""));
+        assertEquals(1, count("SELECT count(*) FROM bookings WHERE number = 'IC-2' AND time_slot = 'between' AND start_hour = 9 AND stage = 'deposit_guided'"),
+                "BETWEEN maps instead of failing the dry run");
+        assertEquals(0, count("SELECT count(*) FROM message_archive WHERE body ~ '999-?111111' OR account_snapshot ? 'account_number'"));
+        assertEquals(2, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'account_last4' = '3333' AND body LIKE '%3333%'"));
+        assertEquals(1, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'kind' = 'bank_guide'"));
+        assertEquals(1, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'kind' = 'deposit_guide'"));
+        assertEquals(3, n(v, "entities", "company_tag_values", "source_rows"), "DODA's tag values only");
+        assertEquals(2, n(v, "entities", "company_tag_values", "new"));
+        assertEquals(1, n(v, "entities", "company_tag_values", "dropped", "same_name_in_group"));
+        assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", "company_tag_values", "balanced"));
+        assertEquals(Boolean.FALSE, Json.at(v, "report", "decisions", "d1_import_soft_deleted_orders"));
+        assertEquals(1, count("""
+                SELECT count(*) FROM tags WHERE tag_group = '브랜드' AND name = '시험브랜드' AND color = '#007AFF' AND representative AND NOT multi
+                   AND active AND visible_roles = '{admin,staff,team_leader}' AND sort = 1002"""));
+        assertEquals(1, count("SELECT count(*) FROM tags WHERE tag_group = '청소종류' AND name = '입주' AND NOT active AND visible_customer"));
+        assertEquals(2, count("SELECT count(*) FROM booking_tags bt JOIN bookings b ON b.id = bt.booking_id WHERE b.number = 'IC-1'"),
+                "the deleted value's order carries the live value of the same name");
     }
 
     @Test
