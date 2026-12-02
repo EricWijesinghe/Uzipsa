@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-02
+
+### Security
+
+- The staff desk app and the phone apps now use patched versions of the helper libraries that GitHub flagged (process launching, file-pattern matching, archive unpacking and the websocket connection). Nothing changes for users; this only closes the open security alerts.
+
 ## [3.5.1] - 2026-12-02
 
 3.5.1 closes the gaps found while checking the website for the Toss Payments review: a customer always sees the final amount before paying, pays it at once, and nothing is added later.
