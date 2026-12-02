@@ -220,7 +220,18 @@ mod tests {
 
     #[test]
     fn schedule_rejects_bad_days_and_times() {
-        for bad in ["mon@24:00", "mon@12:60", "mon@1:00", "mon@+1:00", "funday@04:00", "mon@04-00", "mon04:00", "daily@4:00", "daily", "everyday@04:00"] {
+        for bad in [
+            "mon@24:00",
+            "mon@12:60",
+            "mon@1:00",
+            "mon@+1:00",
+            "funday@04:00",
+            "mon@04-00",
+            "mon04:00",
+            "daily@4:00",
+            "daily",
+            "everyday@04:00",
+        ] {
             assert_eq!(validate("schedule", bad), Err("invalid_job_arg"), "{bad}");
         }
     }
