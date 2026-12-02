@@ -148,7 +148,13 @@ pub const SPECS: &[Spec] = &[
     tightened(int("tax_deadline_remind_days", "ops", 1, 14, 7), Tighten::Up),
     boolean("maintenance_on", "ops", false),
     text("maintenance_message", "ops", 200, ""),
+    // Stale accounts: the job runs on the Java server only; kept here so both servers list the same ops settings.
+    int("stale_account_days", "ops", 0, 3_650, 0),
+    boolean("stale_includes_admins", "ops", false),
 ];
+
+/// The shortest non-zero stale_account_days.
+pub const STALE_MIN_DAYS: i64 = 30;
 
 /// Pairs whose order drives the alert levels: the first must stay below the second.
 const ORDERED_PAIRS: [(&str, &str); 3] = [
@@ -183,6 +189,10 @@ fn seed(cfg: &Config, key: &str) -> Option<Value> {
 pub fn validate(spec: &Spec, raw: &Value) -> ApiResult<Value> {
     if spec.read_only {
         return Err(ApiError::BadRequest("read_only_setting"));
+    }
+    // 0 turns the stale-accounts job off; anything else is at least a month (as the Java server checks).
+    if spec.key == "stale_account_days" && raw.as_i64().is_some_and(|n| n > 0 && n < STALE_MIN_DAYS) {
+        return Err(ApiError::BadRequest("out_of_range"));
     }
     match spec.kind {
         Kind::Int { min, max, default } => validate_int(spec.tighten, raw, min, max, default),
@@ -435,6 +445,14 @@ mod tests {
             }
             assert!(GROUPS.contains(&s.group), "unknown group for {}", s.key);
         }
+    }
+
+    #[test]
+    fn stale_days_are_off_or_at_least_a_month() {
+        let days = by_key("stale_account_days");
+        assert_eq!(validate(days, &json!(0)).ok(), Some(json!(0)));
+        assert!(validate(days, &json!(29)).is_err());
+        assert_eq!(validate(days, &json!(30)).ok(), Some(json!(30)));
     }
 
     #[test]

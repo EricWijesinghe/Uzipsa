@@ -161,7 +161,15 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/team/vault/items"), RustRoutes.key("POST", "/v1/team/vault/items/{id}/reveal"),
             RustRoutes.key("POST", "/v1/admin/vault/items"), RustRoutes.key("PUT", "/v1/admin/vault/items/{id}"),
             RustRoutes.key("DELETE", "/v1/admin/vault/items/{id}"), RustRoutes.key("PUT", "/v1/admin/vault/items/{id}/shares"),
-            RustRoutes.key("POST", "/v1/admin/vault/rotate"));
+            RustRoutes.key("POST", "/v1/admin/vault/rotate"),
+            // M10.2 sign-in choices: own sign-in, the minimums, console and team phone unlocks
+            RustRoutes.key("GET", "/v1/admin/me/sign-in"), RustRoutes.key("PUT", "/v1/admin/me/sign-in"), RustRoutes.key("GET", "/v1/admin/access/policy"),
+            RustRoutes.key("POST", "/v1/staff/devices"), RustRoutes.key("DELETE", "/v1/staff/devices/{id}"),
+            RustRoutes.key("GET", "/v1/admin/staff/{id}/devices"), RustRoutes.key("POST", "/v1/admin/staff/{id}/devices/{dev}/revoke"),
+            RustRoutes.key("GET", "/v1/team/sign-in"), RustRoutes.key("PUT", "/v1/team/devices/unlock"),
+            // M10.5 access review and the stale-accounts preview
+            RustRoutes.key("GET", "/v1/admin/access/review"), RustRoutes.key("GET", "/v1/admin/access/review.csv"),
+            RustRoutes.key("GET", "/v1/admin/access/stale-preview"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

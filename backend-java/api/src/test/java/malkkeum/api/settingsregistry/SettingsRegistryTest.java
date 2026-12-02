@@ -60,8 +60,25 @@ class SettingsRegistryTest {
     }
 
     @Test
+    void signInMinimumsTakeOnlyTheirWords() {
+        assertTrue(ok("auth_min_admin", "passkey") && ok("auth_min_admin", " totp ") && ok("auth_min_staff", "totp") && ok("auth_min_team", "unlock"));
+        assertTrue(!ok("auth_min_staff", "passkey"), "consultants cannot hold a passkey");
+        assertTrue(!ok("auth_min_team", "totp") && !ok("auth_min_admin", "sms") && !ok("auth_min_admin", ""));
+        assertEquals("invalid_choice", assertThrows(ApiError.class, () -> SettingsRegistry.validate(byKey("auth_min_team"), "passkey")).code());
+        for (String k : SettingsRegistry.CHOICES.keySet()) assertTrue(ok(k, byKey(k).defaultValue()), "default of " + k);
+    }
+
+    @Test
     void destructiveFloorsRefuseValuesThatDeleteTooSoon() {
         assertTrue(!ok("upload_orphan_days", 6L) && !ok("noshow_grace_minutes", 9L));
+    }
+
+    @Test
+    void staleDaysAreOffOrAtLeastAMonth() {
+        assertTrue(ok("stale_account_days", 0L) && ok("stale_account_days", 30L) && ok("stale_account_days", 3_650L));
+        assertTrue(!ok("stale_account_days", 1L) && !ok("stale_account_days", 29L) && !ok("stale_account_days", 3_651L));
+        assertTrue(SettingsRegistry.critical("stale_includes_admins") && !SettingsRegistry.critical("stale_account_days"),
+                "only the developer lets the job switch admins off");
     }
 
     @Test

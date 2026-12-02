@@ -78,7 +78,9 @@ export function buildConfig(env: Env): ExpoConfig {
     },
     plugins: [
       'expo-router',
-      ['expo-secure-store', { faceIDPermission: false }],
+      // M10.2 app lock: the session's PIN or Face ID / fingerprint unlock (secure-store item behind the OS prompt).
+      ['expo-secure-store', { faceIDPermission: '앱 잠금을 Face ID로 풀려면 필요해요.' }],
+      ['expo-local-authentication', { faceIDPermission: '앱 잠금을 Face ID로 풀려면 필요해요.' }],
       // The customer app's brand launch screen (wordmark on brand colour) from ./assets/splash-logo.png.
       '../customer/plugins/ios-splash',
       // The offline job store is encrypted (plan §6): SQLCipher, keyed from the Keychain / Keystore.
