@@ -412,6 +412,9 @@ const consoleRows: Row[] = [
     { audience: 'all', title: 't', body: 'b', pinned: false, active: false },
   ],
   ['deleteCrewNotice', (a) => v1.deleteCrewNotice(a, 7), 'DELETE', '/v1/admin/crew-notices/7'],
+  ['accessReview', (a) => v1.accessReview(a), 'GET', '/v1/admin/access/review'],
+  ['stalePreview', (a) => v1.stalePreview(a), 'GET', '/v1/admin/access/stale-preview'],
+  ['stalePreview days', (a) => v1.stalePreview(a, 30), 'GET', '/v1/admin/access/stale-preview?days=30'],
 ];
 
 const fieldRows: Row[] = [

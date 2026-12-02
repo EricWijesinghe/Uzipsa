@@ -706,3 +706,36 @@ export const updateCrewNotice = (api: Api, noticeId: number, input: CrewNoticeIn
   call(api, 'PUT', `/v1/admin/crew-notices/${noticeId}`, { body: input });
 export const deleteCrewNotice = (api: Api, noticeId: number) =>
   call(api, 'DELETE', `/v1/admin/crew-notices/${noticeId}`);
+
+// ---- 접근 점검 (feature.access_review): accounts below the viewer, their sign-in state, stale accounts ----
+export interface AccessRow {
+  kind: 'staff' | 'team';
+  id: string;
+  name: string;
+  /** Staff only. */
+  email: string | null;
+  rank: 'admin' | 'staff' | 'team';
+  role: string;
+  active: boolean;
+  /** `stale`: switched off by the stale-accounts job; null: by hand or still on. */
+  disabled_reason: string | null;
+  /** Staff only. */
+  factors: { totp: boolean; passkeys: number } | null;
+  last_login_at: string | null;
+  last_active_at: string | null;
+  devices: number;
+  must_change: boolean | null;
+}
+export const accessReview = (api: Api) => call<{ accounts: AccessRow[] }>(api, 'GET', '/v1/admin/access/review');
+/** Step-up. Names and emails of every account below the viewer. */
+export const exportAccessReview = (api: Api) => download(api, 'GET', '/v1/admin/access/review.csv');
+export interface StalePreview {
+  days: number;
+  includes_admins: boolean;
+  /** The daily job is switching accounts off (switch on and days above 0). */
+  running: boolean;
+  accounts: { id: string; name: string; role: string; last_active_at: string | null }[];
+}
+/** Who the stale-accounts job would switch off; `days` tries a number before it is saved. Reads only. */
+export const stalePreview = (api: Api, days?: number) =>
+  call<StalePreview>(api, 'GET', '/v1/admin/access/stale-preview', { query: { days } });

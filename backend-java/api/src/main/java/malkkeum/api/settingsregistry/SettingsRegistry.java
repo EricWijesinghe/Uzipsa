@@ -71,6 +71,9 @@ public final class SettingsRegistry {
         return new Spec(s.key(), s.group(), s.type(), s.min(), s.max(), s.dflt(), t, s.applies(), s.readOnly());
     }
 
+    /** The shortest non-zero stale_account_days. */
+    public static final long STALE_MIN_DAYS = 30;
+
     public static final List<String> GROUPS = List.of("business", "marketing", "points", "quality", "ops", "cutover");
 
     public static final List<Spec> SPECS = List.of(
@@ -111,7 +114,11 @@ public final class SettingsRegistry {
             // the stored row only, so there is no env seed). Off until that system's cutover is signed off.
             flag("feature.cutover.brain", "cutover", false),
             flag("feature.cutover.cleanus", "cutover", false),
-            flag("feature.cutover.counselor", "cutover", false));
+            flag("feature.cutover.counselor", "cutover", false),
+            // M10.5 stale accounts (jobs/StaleAccounts, while feature.access_review is on): days without activity before a
+            // staff account is switched off, 0 = never. Admins are included only when the developer allows it.
+            integer("stale_account_days", "ops", 0, 3_650, 0),
+            flag("stale_includes_admins", "ops", false));
 
     /** Pairs whose order drives the alert levels: the first must stay below the second. */
     static final String[][] ORDERED_PAIRS = {
@@ -119,11 +126,12 @@ public final class SettingsRegistry {
     };
 
     /**
-     * Keys only the developer writes (with a step-up): maintenance mode, the backup and disk alerts, and every feature
-     * switch (the cutover group). The rest are business settings an admin keeps.
+     * Keys only the developer writes (with a step-up): maintenance mode, the backup and disk alerts, every feature
+     * switch (the cutover group) and whether the stale-accounts job may switch admins off. The rest are business settings an admin keeps.
      */
     public static boolean critical(String key) {
-        return key.startsWith("maintenance_") || key.startsWith("backup_") || key.startsWith("disk_") || key.startsWith("feature.");
+        return key.startsWith("maintenance_") || key.startsWith("backup_") || key.startsWith("disk_") || key.startsWith("feature.")
+                || key.equals("stale_includes_admins");
     }
 
     public static Spec find(String key) {
@@ -167,6 +175,9 @@ public final class SettingsRegistry {
     private static Object validateInt(Spec spec, Object raw) {
         if (!(raw instanceof Long n)) throw ApiError.badRequest("invalid_input"); // as_i64: no floats, nothing past i64
         if (n < spec.min() || n > spec.max()) throw ApiError.badRequest("out_of_range");
+        // 0 turns the stale-accounts job off; anything else is at least a month, so an admin cannot use a short value
+        // to switch off accounts (admins too, once the developer allowed that) that are merely away for a few days.
+        if (spec.key().equals("stale_account_days") && n > 0 && n < STALE_MIN_DAYS) throw ApiError.badRequest("out_of_range");
         long dflt = (Long) spec.dflt();
         if (spec.tighten() == Tighten.DOWN && n > dflt) throw ApiError.badRequest("tighten_only");
         if (spec.tighten() == Tighten.UP && n < dflt) throw ApiError.badRequest("tighten_only");

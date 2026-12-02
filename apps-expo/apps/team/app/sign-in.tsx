@@ -109,6 +109,7 @@ export default function SignIn() {
                 accessibilityLabel={t('tmPhone')}
                 keyboardType="phone-pad"
                 autoComplete="tel"
+                textContentType="telephoneNumber"
                 editable={step.at === 'phone'}
                 style={fieldType('titleSmall')}
               />

@@ -176,6 +176,11 @@ class PublicPagesTest {
         // A console id the owner already listed is not named twice.
         assertEquals(List.of("ABCDE12345.kr.co.uzipsa.console"),
                 Json.at(AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.uzipsa.console"), true), "webcredentials", "apps"));
+        // Autofill (M10.5): the team app joins webcredentials, the Naver callback stays the store apps' own.
+        Map<String, Object> autofill = AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.x"), true, true);
+        assertEquals(List.of("ABCDE12345.kr.co.x", "ABCDE12345.kr.co.uzipsa.console", "ABCDE12345.kr.co.uzipsa.team"), Json.at(autofill, "webcredentials", "apps"));
+        assertEquals(List.of("ABCDE12345.kr.co.x"), Json.at(((List<?>) Json.at(autofill, "applinks", "details")).get(0), "appIDs"));
+        assertEquals(aasa, AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.x"), true, false));
     }
 
     @Test

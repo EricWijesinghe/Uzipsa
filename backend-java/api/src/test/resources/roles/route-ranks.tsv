@@ -514,3 +514,6 @@ PUBLIC	GET /v1/ws
 PUBLIC	GET /{file}
 PUBLIC	GET /v1/desk/update/latest.yml
 PUBLIC	GET /v1/desk/update/manifest
+ADMIN	GET /v1/admin/access/review
+ADMIN	GET /v1/admin/access/review.csv
+ADMIN	GET /v1/admin/access/stale-preview

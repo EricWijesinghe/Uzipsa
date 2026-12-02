@@ -35,8 +35,9 @@ export interface RuleItem {
   dev_only?: boolean;
 }
 
-/** Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches. */
-export const devOnlyKey = (key: string) => /^(maintenance_|backup_|disk_|feature\.)/.test(key);
+/** Keys only the developer writes (the server's SettingsRegistry.critical): maintenance, backup and disk alerts, switches, stale admins. */
+export const devOnlyKey = (key: string) =>
+  /^(maintenance_|backup_|disk_|feature\.)/.test(key) || key === 'stale_includes_admins';
 
 /** The items as this viewer may edit them: developer-only keys turn read-only for everyone but the developer. */
 export const viewerItems = (items: RuleItem[], devLock: boolean): RuleItem[] =>
