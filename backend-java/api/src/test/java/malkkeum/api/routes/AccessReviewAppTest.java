@@ -175,7 +175,7 @@ class AccessReviewAppTest {
         Res back = app.call("POST", "/v1/admin/staff/" + consultant.id() + "/active", dev.token(), Json.obj("active", true));
         assertEquals(200, back.status(), back.toString());
         assertTrue(active(consultant.id()));
-        assertEquals(null, Sql.on(app.db, "SELECT disabled_reason FROM staff WHERE id = $1", consultant.id()).query(String.class).single());
+        assertTrue(Sql.on(app.db, "SELECT disabled_reason IS NULL FROM staff WHERE id = $1", consultant.id()).query(Boolean.class).single(), "the reason is cleared");
     }
 
     @Test

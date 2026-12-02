@@ -266,7 +266,7 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | p384 | 0.13.1 | Apache-2.0 OR MIT | https://crates.io/crates/p384/0.13.1 |
 | parking | 2.2.1 | Apache-2.0 OR MIT | https://crates.io/crates/parking/2.2.1 |
 | pem-rfc7468 | 0.7.0 | Apache-2.0 OR MIT | https://crates.io/crates/pem-rfc7468/0.7.0 |
-| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | https://crates.io/crates/pin-project-lite/0.2.17 |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://crates.io/crates/pin-project-lite/0.2.19 |
 | pkcs1 | 0.7.5 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs1/0.7.5 |
 | pkcs8 | 0.10.2 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs8/0.10.2 |
 | polyval | 0.6.2 | Apache-2.0 OR MIT | https://crates.io/crates/polyval/0.6.2 |
