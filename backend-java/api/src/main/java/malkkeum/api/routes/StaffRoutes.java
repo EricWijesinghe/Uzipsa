@@ -134,7 +134,7 @@ public class StaffRoutes {
         }
         tx.executeWithoutResult(s -> {
             // An invite that has not been redeemed has no password yet, so it cannot be switched on by hand.
-            int changed = Sql.on(db, "UPDATE staff SET active = $2 WHERE id = $1 AND (NOT $2 OR password_hash <> '')", id, x.active()).update();
+            int changed = Sql.on(db, "UPDATE staff SET active = $2, disabled_reason = NULL WHERE id = $1 AND (NOT $2 OR password_hash <> '')", id, x.active()).update();
             if (changed == 0) throw ApiError.conflict("invite_pending");
             // Ends the live session too: the epoch bump kills access tokens and open sockets, not only refresh.
             if (!x.active()) Owner.endSessionsTx(db, id);

@@ -103,6 +103,7 @@ function PasswordCard() {
         onChangeText={setCurrent}
         secureTextEntry
         autoComplete="current-password"
+        textContentType="password"
       />
       <LabeledField
         label={t('oaNewPassword')}
@@ -111,6 +112,7 @@ function PasswordCard() {
         onChangeText={setNext}
         secureTextEntry
         autoComplete="new-password"
+        textContentType="newPassword"
       />
       <PrimaryButton
         compact

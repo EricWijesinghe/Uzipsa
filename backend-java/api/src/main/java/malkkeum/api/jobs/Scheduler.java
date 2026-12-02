@@ -174,6 +174,9 @@ public class Scheduler implements SmartLifecycle {
         loop(Reconciler.JOB, cfg.reconcileIntervalSecs(), false, reconciler::tick);
         // Leader-locked: a day must be auto-accepted and reminded once, whatever the replica count.
         loop(CrewJobs.JOB, CrewJobs.EVERY_SECS, false, () -> jobs.run(CrewJobs.JOB, () -> crew.pass(java.time.Instant.now())));
+        // Leader-locked: one replica switches stale accounts off (M10.5; nothing while the switch is off or the days are 0).
+        StaleAccounts stale = new StaleAccounts(db, cfg, tx);
+        loop(StaleAccounts.JOB, StaleAccounts.EVERY_SECS, false, () -> jobs.run(StaleAccounts.JOB, () -> stale.pass(false)));
         // Not leader-locked, as in Rust (payout_sync.rs::spawn); dev mode never starts it.
         if (!providers.dev()) loop(PayoutSync.JOB, PayoutSync.SYNC_EVERY_SECS, false, payoutSync::scheduledPass);
         running = true;

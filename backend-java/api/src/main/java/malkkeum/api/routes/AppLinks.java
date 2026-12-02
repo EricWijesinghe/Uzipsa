@@ -43,6 +43,8 @@ public class AppLinks {
      */
     static final List<String> CONSOLE_ANDROID_IDS = List.of("kr.co.uzipsa.console", "kr.co.uzipsa.admin");
     static final List<String> CONSOLE_IOS_IDS = List.of("kr.co.uzipsa.console");
+    /** M10.5 (feature.autofill_links): the team app (apps-expo/apps/team DEFAULT_APP_ID) joins webcredentials for its sign-in codes. */
+    static final List<String> TEAM_IOS_IDS = List.of("kr.co.uzipsa.team");
     /** Naver login returns here; must match the apps' intent filter and applinks entry. */
     static final String NAVER_CALLBACK_PATH = "/auth/naver/callback";
     private static final String SETTINGS_KEY = "app_links";
@@ -122,9 +124,16 @@ public class AppLinks {
 
     /** With the console apps: webcredentials (passkeys) only, never the Naver callback. */
     static Map<String, Object> aasaDocument(String team, List<String> bundleIds, boolean consoleApps) {
+        return aasaDocument(team, bundleIds, consoleApps, false);
+    }
+
+    /** With the team app too (autofill): webcredentials only, never the Naver callback. */
+    static Map<String, Object> aasaDocument(String team, List<String> bundleIds, boolean consoleApps, boolean teamApp) {
         List<String> appIds = bundleIds.stream().map(id -> team + "." + id).toList();
         List<String> credApps = new ArrayList<>(appIds);
-        if (consoleApps) CONSOLE_IOS_IDS.stream().map(id -> team + "." + id).filter(id -> !credApps.contains(id)).forEach(credApps::add);
+        List<String> extra = new ArrayList<>(consoleApps ? CONSOLE_IOS_IDS : List.of());
+        if (teamApp) extra.addAll(TEAM_IOS_IDS);
+        extra.stream().map(id -> team + "." + id).filter(id -> !credApps.contains(id)).forEach(credApps::add);
         return Json.obj("applinks", Json.obj("details", List.of(Json.obj("appIDs", appIds,
                         "components", List.of(Json.obj("/", NAVER_CALLBACK_PATH, "comment", "Naver login"))))),
                 "webcredentials", Json.obj("apps", credApps));
@@ -133,6 +142,15 @@ public class AppLinks {
     /** The console app keys while feature.native_passkeys is on; else none. A row that does not decode is a 500. */
     static List<String> consoleCerts(JdbcClient db) {
         if (!Features.on(db, Features.NATIVE_PASSKEYS)) return List.of();
+        return savedConsoleCerts(db);
+    }
+
+    /**
+     * The console app keys in assetlinks.json (get_login_creds covers saved passwords and passkeys) while either
+     * feature.native_passkeys or feature.autofill_links is on. Passkey origins stay with {@link #consoleCerts} alone.
+     */
+    static List<String> loginCredCerts(JdbcClient db) {
+        if (!Features.on(db, Features.NATIVE_PASSKEYS) && !Features.on(db, Features.AUTOFILL_LINKS)) return List.of();
         return savedConsoleCerts(db);
     }
 
@@ -151,7 +169,7 @@ public class AppLinks {
     @GetMapping("/.well-known/assetlinks.json")
     public ResponseEntity<byte[]> assetlinks() {
         Links links = current();
-        List<String> console = consoleCerts(db);
+        List<String> console = loginCredCerts(db);
         if (links.androidCertSha256().isEmpty() && console.isEmpty()) return ResponseEntity.status(404).build();
         return Http.json(200, assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages()), console));
     }
@@ -160,7 +178,9 @@ public class AppLinks {
     public ResponseEntity<byte[]> appleAppSiteAssociation() {
         Links links = current();
         if (links.appleTeamId().isEmpty()) return ResponseEntity.status(404).build();
-        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds()), Features.on(db, Features.NATIVE_PASSKEYS)));
+        boolean autofill = Features.on(db, Features.AUTOFILL_LINKS);
+        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds()),
+                autofill || Features.on(db, Features.NATIVE_PASSKEYS), autofill));
     }
 
     // ------------------------------------------------------------------ owner console

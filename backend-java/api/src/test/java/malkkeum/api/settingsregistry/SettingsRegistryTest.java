@@ -74,6 +74,14 @@ class SettingsRegistryTest {
     }
 
     @Test
+    void staleDaysAreOffOrAtLeastAMonth() {
+        assertTrue(ok("stale_account_days", 0L) && ok("stale_account_days", 30L) && ok("stale_account_days", 3_650L));
+        assertTrue(!ok("stale_account_days", 1L) && !ok("stale_account_days", 29L) && !ok("stale_account_days", 3_651L));
+        assertTrue(SettingsRegistry.critical("stale_includes_admins") && !SettingsRegistry.critical("stale_account_days"),
+                "only the developer lets the job switch admins off");
+    }
+
+    @Test
     void tightenDownRefusesAValueAboveTheDefault() {
         assertTrue(ok("freq_cap_per_week", 1L) && ok("freq_cap_per_week", 2L) && !ok("freq_cap_per_week", 3L));
         assertTrue(ok("points_adjust_max", 50_000L) && !ok("points_adjust_max", 1_000_000L), "the money guard cannot be loosened");
