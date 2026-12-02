@@ -514,3 +514,14 @@ PUBLIC	GET /v1/ws
 PUBLIC	GET /{file}
 PUBLIC	GET /v1/desk/update/latest.yml
 PUBLIC	GET /v1/desk/update/manifest
+STAFF	GET /v1/staff/vault/items
+STAFF	POST /v1/staff/vault/items/{id}/reveal
+STAFF	POST /v1/staff/vault/items/{id}/copy
+STAFF	GET /v1/staff/vault/items/{id}/totp
+TEAM	GET /v1/team/vault/items
+TEAM	POST /v1/team/vault/items/{id}/reveal
+ADMIN	POST /v1/admin/vault/items
+ADMIN	PUT /v1/admin/vault/items/{id}
+ADMIN	DELETE /v1/admin/vault/items/{id}
+ADMIN	PUT /v1/admin/vault/items/{id}/shares
+DEVELOPER	POST /v1/admin/vault/rotate

@@ -706,3 +706,66 @@ export const updateCrewNotice = (api: Api, noticeId: number, input: CrewNoticeIn
   call(api, 'PUT', `/v1/admin/crew-notices/${noticeId}`, { body: input });
 export const deleteCrewNotice = (api: Api, noticeId: number) =>
   call(api, 'DELETE', `/v1/admin/crew-notices/${noticeId}`);
+
+// ---- 회사 금고 (M10.4, feature.company_vault): shared logins, authenticator codes, notes and documents ----
+export type VaultKind = 'login' | 'totp' | 'note' | 'document';
+export type VaultShareScope = 'role' | 'crew' | 'staff';
+export interface VaultShare {
+  scope: VaultShareScope;
+  /** role: 'admin' | 'staff' | 'team'; crew: a team leader's id; staff: a staff id. */
+  ref: string;
+}
+export interface VaultItem {
+  id: string;
+  kind: VaultKind;
+  title: string;
+  url: string | null;
+  username: string | null;
+  file_name: string | null;
+  updated_at: string;
+  /** Admins and the developer only: may this viewer edit and share it, and to whom it is shared. */
+  editable?: boolean;
+  shares?: VaultShare[];
+}
+export interface VaultItemInput {
+  kind?: VaultKind;
+  title: string;
+  url?: string | null;
+  username?: string | null;
+  /** Omit on edit to keep the stored one. A totp item takes the base32 seed. */
+  secret?: string;
+  file_b64?: string;
+  file_name?: string;
+}
+/** A login or note's secret, or a document's file. Shown, never kept: no query cache holds it. */
+export interface VaultSecret {
+  secret?: string;
+  file_b64?: string;
+  file_name?: string;
+}
+const vaultItem = (itemId: string) => `/v1/staff/vault/items/${id(itemId)}`;
+/** The items shared to the viewer (an admin also sees what admins manage, with its shares). */
+export const vaultItems = (api: Api) => call<{ items: VaultItem[] }>(api, 'GET', '/v1/staff/vault/items');
+/** Step-up. Audited and limited per hour. */
+export const revealVaultItem = (api: Api, itemId: string) =>
+  call<VaultSecret>(api, 'POST', `${vaultItem(itemId)}/reveal`);
+/** Step-up. Audited as a copy. */
+export const copyVaultItem = (api: Api, itemId: string) => call<VaultSecret>(api, 'POST', `${vaultItem(itemId)}/copy`);
+/** Step-up. The current 6-digit code and the seconds it stays valid; the seed never leaves the server. */
+export const vaultTotp = (api: Api, itemId: string) =>
+  call<{ code: string; expires_in: number }>(api, 'GET', `${vaultItem(itemId)}/totp`);
+export const createVaultItem = (api: Api, input: VaultItemInput) =>
+  call<{ id: string }>(api, 'POST', '/v1/admin/vault/items', { body: input });
+export const updateVaultItem = (api: Api, itemId: string, input: VaultItemInput) =>
+  call(api, 'PUT', `/v1/admin/vault/items/${id(itemId)}`, { body: input });
+export const deleteVaultItem = (api: Api, itemId: string) => call(api, 'DELETE', `/v1/admin/vault/items/${id(itemId)}`);
+/** Replaces the shares; only ranks below the viewer (403 otherwise). */
+export const setVaultShares = (api: Api, itemId: string, shares: VaultShare[]) =>
+  call(api, 'PUT', `/v1/admin/vault/items/${id(itemId)}/shares`, { body: { shares } });
+/** Developer gate: every item key moves to a new vault key version. */
+export const rotateVaultKeys = (api: Api) =>
+  call<{ version: number; items: number }>(api, 'POST', '/v1/admin/vault/rotate');
+/** Team app: logins shared to the team or to this leader's crew. */
+export const teamVaultItems = (api: Api) => call<{ items: VaultItem[] }>(api, 'GET', '/v1/team/vault/items');
+export const teamRevealVaultItem = (api: Api, itemId: string) =>
+  call<VaultSecret>(api, 'POST', `/v1/team/vault/items/${id(itemId)}/reveal`);

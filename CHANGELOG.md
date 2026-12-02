@@ -14,6 +14,9 @@ from the release branches; no tags existed for them.
 - 계정 관리 (switch `account_control`, off until the developer turns it on): an admin opens 계정 관리 on a consultant's card to see whether the account is locked, waiting for a new password, when it last signed in and on how many devices, and to issue a temporary password, sign it out on every device, lift a sign-in lock or reset its two-step sign-in. Admin accounts stay the developer's, and only the developer changes a role.
 - 임시 비밀번호: shown once after the admin enters their password again, never kept anywhere readable, never texted. The staff member signs in with it within 24 hours and must choose their own password right away (추천 비밀번호 suggests one); every earlier sign-in ends. The account holder gets a text that a temporary password was issued; on an admin account the owner gets one too. Every step is in the audit log, without the password.
 - The developer turns the switch on only after trying it once: issue a temporary password to a test consultant, sign in with it and set its new password.
+- 회사 금고 (switch `company_vault`, off until the developer turns it on): shared logins, one-time codes, notes and documents in one place in the console. Admins add items and share each one only with ranks below them (consultants, team leaders and workers, or single people); consultants see what is shared with them, team leaders and workers see shared logins in the team app under 공용 계정.
+- Every item is locked with its own key, and documents are encrypted before they are stored. Showing or copying a password asks a consultant or admin for their password again, is recorded in the audit log (never the password itself), hides again after 30 seconds and is limited to 30 per hour per person. A one-time code item shows only the current 6-digit code, never the key behind it.
+- The developer can rotate the vault keys from the vault screen; the stored content stays as it is. The switch turns on only after the developer has created a test item, shown it once and rotated the keys.
 
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
@@ -22,6 +25,7 @@ from the release branches; no tags existed for them.
 
 ### Upgrade notes
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.
+- The vault is locked with the server's data key: keep the backup copy of `DATA_KEY` safe, losing it loses the vault. Going back to 3.5.x leaves the vault tables unused and unreadable from the console.
 
 ## [3.5.2] - 2026-12-02
 
