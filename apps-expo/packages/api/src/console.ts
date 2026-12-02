@@ -160,6 +160,8 @@ export interface StaffAccess {
   must_change: boolean;
   temp_expires_at: string | null;
   password_changed_at: string | null;
+  /** M10.3: a sign-in found the password in a known breach (cleared by the next password set). */
+  password_breached_at?: string | null;
 }
 export const staffAccess = (api: Api, staffId: string) =>
   call<StaffAccess>(api, 'GET', `/v1/admin/staff/${id(staffId)}/access`);

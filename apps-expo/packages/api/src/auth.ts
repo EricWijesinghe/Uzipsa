@@ -47,12 +47,25 @@ export async function verifyOtp(
   return tokens.is_new ?? false;
 }
 
-/** A temporary password signed in: the account sets its own first. Keep the token in memory only. */
+/**
+ * A temporary password signed in, or (M10.3) the password was found in a breach: the account sets its own first. Keep
+ * the token in memory only.
+ */
 export interface PasswordChange {
   changeToken: string;
+  breached: boolean;
 }
 
-const passwordChangeSchema = z.object({ password_change_required: z.literal(true), change_token: z.string().min(1) });
+const passwordChangeSchema = z.object({
+  password_change_required: z.literal(true),
+  change_token: z.string().min(1),
+  reason: z.string().optional(),
+});
+
+const passwordChange = (body: unknown): PasswordChange | null => {
+  const c = passwordChangeSchema.safeParse(body);
+  return c.success ? { changeToken: c.data.change_token, breached: c.data.reason === 'breached' } : null;
+};
 
 /**
  * Staff sign-in with the password. Null when signed in; otherwise the second step the server asks for (a factor, the
@@ -64,8 +77,8 @@ export async function staffLogin(
   password: string,
 ): Promise<MfaChallenge | PasswordChange | null> {
   const body = await postJson(api, '/v1/auth/staff/login', { email, password }, api.tokenHeaders());
-  const change = passwordChangeSchema.safeParse(body);
-  if (change.success) return { changeToken: change.data.change_token };
+  const change = passwordChange(body);
+  if (change) return change;
   const challenge = parseChallenge(body);
   if (challenge) return challenge;
   await api.session.save(api.parseTokens(body, 200));
@@ -79,24 +92,28 @@ const stepUpAnswer = z.object({
 
 /**
  * Finishes a sign-in with an authenticator code, a recovery code or a passkey assertion. A recovery code also brings a
- * step-up for the account's own sign-in factors, so a lost authenticator can be replaced right away.
+ * step-up for the account's own sign-in factors, so a lost authenticator can be replaced right away. A password found in
+ * a breach answers a new-password step instead of the session.
  */
-export async function staffLoginVerify(api: Api, mfaToken: string, proof: MfaProof): Promise<void> {
+export async function staffLoginVerify(api: Api, mfaToken: string, proof: MfaProof): Promise<PasswordChange | null> {
   const body = await postJson(
     api,
     '/v1/auth/staff/login/verify',
     { mfa_token: mfaToken, ...proof },
     api.tokenHeaders(),
   );
+  const change = passwordChange(body);
+  if (change) return change;
   await api.session.save(api.parseTokens(body, 200));
   const stepUp = stepUpAnswer.safeParse(body);
   if (stepUp.success) api.setStepUp(stepUp.data.stepup_token, stepUp.data.valid_minutes ?? 5);
+  return null;
 }
 
 /** Finishes a sign-in with a passkey on this browser. */
-export async function staffLoginPasskey(api: Api, mfaToken: string): Promise<void> {
+export async function staffLoginPasskey(api: Api, mfaToken: string): Promise<PasswordChange | null> {
   const options = await loginPasskeyOptions(api, mfaToken);
-  await staffLoginVerify(api, mfaToken, { passkey: await passkeyAssertion(options) });
+  return staffLoginVerify(api, mfaToken, { passkey: await passkeyAssertion(options) });
 }
 
 /**

@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { adminFeatures, isApiError, useApi } from '@uzipsa/api';
 import {
+  breachTest,
   consoleAppKeys,
   deleteTeamReview,
   putConsoleAppKeys,
@@ -41,6 +42,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['call_desk', 'cdDevSwitch', 'cdDevHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
+  ['breach_check', 'brSwitch', 'brHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
@@ -63,14 +65,37 @@ export function DeveloperGuardSection() {
               void run(() => setFeature(api, name, v), {
                 done: 'cSaved',
                 // The former console closes only through the developer host (its self-test).
-                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
+                failure: (e) =>
+                  isApiError(e, 'dev_host_required')
+                    ? t('legacyOffDevHost')
+                    : isApiError(e, 'selftest_required')
+                      ? t('brSelftestFirst')
+                      : null,
               })
             }
           />
         ))}
+        <BreachTest />
       </Card>
       <ConsoleKeys />
     </>
+  );
+}
+
+/** M10.3 self-test: a known-breached word must come back as a hit before breach_check may go on. */
+function BreachTest() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const toast = useToast();
+  const test = async () => {
+    const r = await run(() => breachTest(api));
+    if (r) toast(t(r.hit ? 'brTestHit' : r.reachable ? 'brTestMiss' : 'brTestDown'));
+  };
+  return (
+    <View style={s.buttons}>
+      <TextButton label={t('brTest')} onPress={() => void test()} disabled={busy} />
+    </View>
   );
 }
 

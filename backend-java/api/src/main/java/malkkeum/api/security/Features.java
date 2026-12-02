@@ -57,8 +57,14 @@ public final class Features {
      * only after the developer's own cycle (StaffAccessRoutes.selfTested).
      */
     public static final String ACCOUNT_CONTROL = "account_control";
+    /**
+     * M10.3: new staff passwords are checked against the Pwned Passwords range API (only 5 hex characters of the SHA-1
+     * leave) and the account's last five; a breached password found at sign-in is marked and must be changed. Turned on
+     * only after the developer's breach self-test answered a hit (BreachCheckRoutes.selfTested).
+     */
+    public static final String BREACH_CHECK = "breach_check";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, BREACH_CHECK);
 
     private Features() {}
 

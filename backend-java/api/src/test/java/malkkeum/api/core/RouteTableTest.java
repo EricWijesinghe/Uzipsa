@@ -59,6 +59,8 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/admin/staff/{id}/access"), RustRoutes.key("POST", "/v1/admin/staff/{id}/temp-password"),
             RustRoutes.key("POST", "/v1/admin/staff/{id}/sessions/revoke"), RustRoutes.key("POST", "/v1/admin/staff/{id}/unlock"),
             RustRoutes.key("PUT", "/v1/admin/staff/{id}/role"), RustRoutes.key("POST", "/v1/auth/staff/password/change"),
+            // M10.3 breach check self-test
+            RustRoutes.key("POST", "/v1/admin/access/breach-test"),
             // M1.5 over-the-air app updates
             RustRoutes.key("GET", "/v1/app-updates/manifest"), RustRoutes.key("GET", "/v1/app-updates/assets/{hash}"),
             RustRoutes.key("GET", "/v1/admin/app-updates"), RustRoutes.key("POST", "/v1/admin/app-updates"),

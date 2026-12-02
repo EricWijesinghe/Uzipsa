@@ -19,6 +19,7 @@ import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
 import malkkeum.api.security.Rank;
 import malkkeum.api.security.StepUp;
@@ -57,9 +58,11 @@ public class StaffAccessRoutes {
     private final Owner owner;
     private final Lockout lockout;
     private final Sms sms;
+    private final PasswordHygiene hygiene;
 
-    public StaffAccessRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Lockout lockout, Sms sms) {
+    public StaffAccessRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Lockout lockout, Sms sms, PasswordHygiene hygiene) {
         this.db = db;
+        this.hygiene = hygiene;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -111,7 +114,7 @@ public class StaffAccessRoutes {
         UUID id = AuthRoutes.pathUuid(idText);
         guard.outranksStaff(a, id);
         Map<String, Object> row = Sql.on(db, """
-                SELECT s.email, s.last_login_at, s.failed_logins, s.must_change_password, s.temp_password_expires_at, s.password_changed_at,
+                SELECT s.password_breached_at, s.last_login_at, s.failed_logins, s.must_change_password, s.temp_password_expires_at, s.password_changed_at,
                        s.locked_until > now()
                          OR EXISTS (SELECT 1 FROM auth_lockouts l WHERE l.locked_until > now()
                                        AND (l.key = 'staff:' || lower(s.email)
@@ -120,7 +123,8 @@ public class StaffAccessRoutes {
                   FROM staff s WHERE s.id = $1""", id)
                 .query((rs, n) -> Json.obj("last_login_at", iso(rs.getObject(2, OffsetDateTime.class)), "failed_logins", rs.getInt(3),
                         "must_change", rs.getBoolean(4), "temp_expires_at", iso(rs.getObject(5, OffsetDateTime.class)),
-                        "password_changed_at", iso(rs.getObject(6, OffsetDateTime.class)), "locked", rs.getBoolean(7), "sessions", rs.getLong(8)))
+                        "password_changed_at", iso(rs.getObject(6, OffsetDateTime.class)), "locked", rs.getBoolean(7), "sessions", rs.getLong(8),
+                        "password_breached_at", iso(rs.getObject(1, OffsetDateTime.class))))
                 .optional().orElseThrow(ApiError::notFound);
         StaffMfa.Factors f = StaffMfa.factors(db, id);
         row.put("factors", Json.obj("totp", f.totp(), "passkeys", f.passkeys(), "recovery_left", f.recoveryLeft()));
@@ -145,6 +149,7 @@ public class StaffAccessRoutes {
             Object[] row = Sql.on(db, "SELECT email, phone, active FROM staff WHERE id = $1 FOR UPDATE", id)
                     .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getBoolean(3)}).optional().orElseThrow(ApiError::notFound);
             if (!(Boolean) row[2]) throw ApiError.conflict("staff_inactive");
+            PasswordHygiene.replacingTx(db, id);
             OffsetDateTime expires = Sql.on(db, """
                     UPDATE staff SET password_hash = $2, must_change_password = TRUE, temp_password_expires_at = now() + make_interval(hours => $3),
                                      temp_password_issued_by = $4, failed_logins = 0, locked_until = NULL
@@ -240,12 +245,14 @@ public class StaffAccessRoutes {
         if (p.expired()) throw ApiError.unauthorized("temp_password_expired");
         Passwords.checkPasswordPolicy(in.newPassword()).ifPresent(code -> { throw ApiError.badRequest(code); });
         if (Passwords.verifyPasswordBlocking(in.newPassword(), p.hash())) throw ApiError.badRequest("password_reused");
+        List<String> warnings = hygiene.checkNew(Optional.of(p.id()), in.newPassword());
         String hash = Passwords.hashPasswordBlocking(in.newPassword());
         tx.executeWithoutResult(s -> {
             // Under the row lock: a second change with the same token lost the race (the epoch moved on).
-            Integer epoch = Sql.on(db, "SELECT session_epoch FROM staff WHERE id = $1 AND active AND must_change_password FOR UPDATE", p.id())
+            Integer epoch = Sql.on(db, "SELECT session_epoch FROM staff WHERE id = $1 AND active AND " + PENDING + " FOR UPDATE", p.id(), hygiene.on())
                     .query(Integer.class).optional().orElseThrow(ApiError::unauthorized);
             if (epoch != t.epoch()) throw ApiError.unauthorized();
+            PasswordHygiene.replacingTx(db, p.id());
             Sql.on(db, """
                     UPDATE staff SET password_hash = $2, must_change_password = FALSE, temp_password_expires_at = NULL,
                                      temp_password_issued_by = NULL, password_changed_at = now(), failed_logins = 0, locked_until = NULL
@@ -253,18 +260,27 @@ public class StaffAccessRoutes {
             Owner.endSessionsTx(db, p.id());
         });
         lockout.success(keys);
-        Ops.audit(db, "staff", p.id(), CHANGED, p.id().toString(), Json.obj("issued_by", p.issuedBy() == null ? null : p.issuedBy().toString()));
-        return Http.json(200, Json.obj("ok", true));
+        if (p.temporary()) {
+            Ops.audit(db, "staff", p.id(), CHANGED, p.id().toString(), Json.obj("issued_by", p.issuedBy() == null ? null : p.issuedBy().toString()));
+        } else {
+            Ops.audit(db, "staff", p.id(), "staff.breached_password_changed", p.id().toString(), Map.of());
+        }
+        return Http.json(200, warnings.isEmpty() ? Json.obj("ok", true) : Json.obj("ok", true, "warnings", warnings));
     }
 
-    private record Pending(UUID id, String email, String hash, boolean expired, UUID issuedBy, int epoch) {}
+    private record Pending(UUID id, String email, String hash, boolean expired, UUID issuedBy, int epoch, boolean temporary) {}
+
+    /** Waiting for a change: a temporary password, or (M10.3) a breach mark while the switch is on. */
+    private static final String PENDING = "(must_change_password OR (password_breached_at IS NOT NULL AND $2))";
 
     /** The account the change token stands for: active, still waiting for a change, same session epoch. Else 401. */
     private Pending pending(Auth.StepUp t) {
         Pending p = Sql.on(db, """
-                SELECT email, password_hash, COALESCE(temp_password_expires_at <= now(), TRUE), temp_password_issued_by, session_epoch
-                  FROM staff WHERE id = $1 AND active AND must_change_password""", t.staff())
-                .query((rs, n) -> new Pending(t.staff(), rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getObject(4, UUID.class), rs.getInt(5)))
+                SELECT email, password_hash, must_change_password AND COALESCE(temp_password_expires_at <= now(), TRUE), temp_password_issued_by,
+                       session_epoch, must_change_password
+                  FROM staff WHERE id = $1 AND active""" + " AND " + PENDING, t.staff(), hygiene.on())
+                .query((rs, n) -> new Pending(t.staff(), rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getObject(4, UUID.class), rs.getInt(5),
+                        rs.getBoolean(6)))
                 .optional().orElseThrow(ApiError::unauthorized);
         if (p.epoch() != t.epoch()) throw ApiError.unauthorized();
         return p;

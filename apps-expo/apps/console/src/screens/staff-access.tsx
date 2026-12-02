@@ -27,6 +27,7 @@ import { atLabel } from './intake-card';
 /** The status lines of the sheet, in reading order. */
 export function accessLines(t: T, a: StaffAccess, lang: DateLang): string[] {
   return [
+    a.password_breached_at ? t('brBadge') : '',
     a.locked ? t('accLocked') : '',
     a.must_change ? t('accMustChange') : '',
     a.last_login_at ? t('accLastLogin', { when: atLabel(a.last_login_at, lang) }) : t('accNeverSignedIn'),

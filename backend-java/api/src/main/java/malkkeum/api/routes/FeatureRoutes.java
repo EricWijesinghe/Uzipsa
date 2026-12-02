@@ -61,6 +61,8 @@ public class FeatureRoutes {
         if (name.equals(Features.LEGACY_ADMIN_OFF) && t.on() && !Edge.throughDevHost(req.getHeader(Edge.HEADER))) throw ApiError.conflict("dev_host_required");
         // Account control's self-test: the developer issued a temporary password and that account set its own with it.
         if (name.equals(Features.ACCOUNT_CONTROL) && t.on() && !StaffAccessRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
+        // Breach check's self-test: the developer's lookup of a known-breached word answered a hit (BreachCheckRoutes).
+        if (name.equals(Features.BREACH_CHECK) && t.on() && !BreachCheckRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));
