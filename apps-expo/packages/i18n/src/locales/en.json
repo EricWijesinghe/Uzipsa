@@ -573,6 +573,7 @@
  "cRbCheck_work_host_dns": "Work host (work.<new>): add an A record to this server's IP, then set it under Work host below",
  "cRbChecklistHint": "Copy each value into its outside service, then tick it.",
  "cRbChecklistTitle": "After the move",
+ "cRbDaily": "Every day",
  "cRbDays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
  "cRbDeriveFailed": "Could not make images from this logo. Try another PNG or JPG file.",
  "cRbDomainAliases": "Old addresses (still answer)",
