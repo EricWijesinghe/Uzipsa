@@ -18,6 +18,7 @@ from the release branches; no tags existed for them.
 ### Changed
 - 2단계 인증 초기화 of a consultant can be done by an admin (with their password again) while 계정 관리 is on; admins' factors stay the developer's.
 - A password set by SMS code, owner reset or 내 계정 clears a pending temporary password. Staff sign-ins record 마지막 로그인.
+- The release checks no longer stop on the list of letters used for temporary passwords; it is a character set, not a secret.
 
 ### Upgrade notes
 - Going back to 3.5.1 or earlier leaves a temporary password working as a plain password with no forced change; ask that person to change it.

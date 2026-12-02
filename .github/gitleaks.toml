@@ -57,5 +57,5 @@ regexes = [
 description = "The Expo temporary-password alphabet (a character set, not a key)"
 regexTarget = "line"
 regexes = [
-  '''^export const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';$''',
+  '''export const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';''',
 ]
