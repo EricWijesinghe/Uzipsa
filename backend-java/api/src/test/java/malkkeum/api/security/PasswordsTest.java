@@ -56,4 +56,21 @@ class PasswordsTest {
             assertEquals(want.equals("ok") ? Optional.empty() : Optional.of(want), Passwords.checkPasswordPolicy(Vectors.str(v, "input")), Vectors.str(v, "input"));
         }
     }
+
+    @Test
+    void generatedPasswordsAreUniqueAndPassThePolicy() {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 10_000; i++) {
+            String p = Passwords.generate();
+            assertTrue(p.matches("([" + Passwords.ALPHABET + "]{4}-){3}[" + Passwords.ALPHABET + "]{4}"), p);
+            assertTrue(seen.add(p), "repeated: " + p);
+        }
+        assertEquals(56, Passwords.ALPHABET.length());
+        assertEquals(56, Passwords.ALPHABET.chars().distinct().count());
+        for (char c : "0O1lI".toCharArray()) assertTrue(Passwords.ALPHABET.indexOf(c) < 0, "no look-alike " + c);
+        String one = seen.iterator().next();
+        assertEquals(Optional.empty(), Passwords.checkPasswordPolicy(one));
+        // Every symbol shows up: no position is stuck on part of the alphabet.
+        assertEquals(56, String.join("", seen).replace("-", "").chars().distinct().count());
+    }
 }

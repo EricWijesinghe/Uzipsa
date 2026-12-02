@@ -195,7 +195,9 @@ public class OwnerRoutes {
         lockout.success(keys);
         String newHash = Passwords.hashPasswordBlocking(in.newPassword());
         tx.executeWithoutResult(s -> {
-            Sql.on(db, "UPDATE staff SET password_hash = $2 WHERE id = $1", a.id(), newHash).update();
+            Sql.on(db, """
+                    UPDATE staff SET password_hash = $2, must_change_password = FALSE, temp_password_expires_at = NULL,
+                                     temp_password_issued_by = NULL, password_changed_at = now() WHERE id = $1""", a.id(), newHash).update();
             Owner.endSessionsTx(db, a.id());
         });
         Ops.audit(db, "staff", a.id(), "owner.password_changed", a.id().toString(), Map.of());
@@ -257,7 +259,8 @@ public class OwnerRoutes {
                 s.setRollbackOnly();
                 return false;
             }
-            Sql.on(db, "UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1", staff, newHash).update();
+            Sql.on(db, "UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL, "
+                    + "must_change_password = FALSE, temp_password_expires_at = NULL, temp_password_issued_by = NULL, password_changed_at = now() WHERE id = $1", staff, newHash).update();
             // The sign-in lockout too (Lockout.keys("staff", ip, email)), or the owner still gets 429 with the new password.
             Sql.on(db, """
                     DELETE FROM auth_lockouts USING staff WHERE staff.id = $1

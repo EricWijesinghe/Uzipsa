@@ -150,6 +150,34 @@ export const resetStaffPassword = (api: Api, staffId: string, body: { channel: '
 export const setStaffActive = (api: Api, staffId: string, active: boolean) =>
   call(api, 'POST', `/v1/admin/staff/${id(staffId)}/active`, { body: { active } });
 
+// ---- 계정 관리 (feature.account_control): accounts below the viewer; admin rows are the developer's ----
+export interface StaffAccess {
+  factors: { totp: boolean; passkeys: number; recovery_left: number };
+  sessions: number;
+  last_login_at: string | null;
+  failed_logins: number;
+  locked: boolean;
+  must_change: boolean;
+  temp_expires_at: string | null;
+  password_changed_at: string | null;
+}
+export const staffAccess = (api: Api, staffId: string) =>
+  call<StaffAccess>(api, 'GET', `/v1/admin/staff/${id(staffId)}/access`);
+/** Step-up. The password is in this answer only: show it once, never keep it. */
+export const issueTempPassword = (api: Api, staffId: string) =>
+  call<{ password: string; expires_at: string }>(api, 'POST', `/v1/admin/staff/${id(staffId)}/temp-password`);
+export const revokeStaffSessions = (api: Api, staffId: string) =>
+  call(api, 'POST', `/v1/admin/staff/${id(staffId)}/sessions/revoke`);
+export const unlockStaff = (api: Api, staffId: string) => call(api, 'POST', `/v1/admin/staff/${id(staffId)}/unlock`);
+/** Developer gate. */
+export const setStaffRole = (api: Api, staffId: string, role: 'consultant' | 'admin') =>
+  call(api, 'PUT', `/v1/admin/staff/${id(staffId)}/role`, { body: { role } });
+/** After a temporary-password sign-in: sets the account's own password with the token the sign-in answered. */
+export const changeTempPassword = (api: Api, changeToken: string, newPassword: string) =>
+  call(api, 'POST', '/v1/auth/staff/password/change', {
+    body: { change_token: changeToken, new_password: newPassword },
+  });
+
 export const myAccount = (api: Api) => call<Json>(api, 'GET', '/v1/admin/me/account');
 /** Needs only the current password (it is itself a password re-entry). */
 export const changePassword = (api: Api, currentPassword: string, newPassword: string) =>

@@ -22,6 +22,7 @@ import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } 
 import { BrandMark } from '../src/brand';
 import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING, isAdmin } from '../src/nav';
+import { holdChangeToken } from '../src/pending-change';
 import { ADMIN_BUILD } from '../src/sections/admin/build';
 
 /**
@@ -70,10 +71,18 @@ export default function Login() {
     setFailure(null);
     try {
       const next = await staffLogin(api, email.trim(), password);
-      setChallenge(next);
       setBusy(false);
+      if (next && 'changeToken' in next) {
+        // A temporary password: the account sets its own first (app/password.tsx), the token kept in memory only.
+        holdChangeToken(next.changeToken);
+        setPassword('');
+        router.push('/password?mode=change');
+        return;
+      }
+      setChallenge(next);
     } catch (e) {
-      setFailure(isApiError(e) && e.status === 401 ? t('cLoginFailed') : error(e));
+      const plain401 = isApiError(e) && e.status === 401 && e.code !== 'temp_password_expired';
+      setFailure(plain401 ? t('cLoginFailed') : error(e));
       setBusy(false);
     }
   };

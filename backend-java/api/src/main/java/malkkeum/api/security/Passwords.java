@@ -51,8 +51,22 @@ public final class Passwords {
     static final int MAX_PENDING = 16;
     private static final Semaphore PENDING = new Semaphore(MAX_PENDING);
     private static volatile Set<String> breached;
+    /** Temporary passwords: no 0/O or 1/l/I, so they read aloud and type cleanly (56 symbols). */
+    static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    private static final int GROUPS = 4;
+    private static final int GROUP_CHARS = 4;
 
     private Passwords() {}
+
+    /** A temporary password: 16 random symbols (about 93 bits) in groups of four, {@code xxxx-xxxx-xxxx-xxxx}, dashes included. */
+    public static String generate() {
+        StringBuilder b = new StringBuilder(GROUPS * (GROUP_CHARS + 1) - 1);
+        for (int i = 0; i < GROUPS * GROUP_CHARS; i++) {
+            if (i > 0 && i % GROUP_CHARS == 0) b.append('-');
+            b.append(ALPHABET.charAt(Codec.below(ALPHABET.length())));
+        }
+        return b.toString();
+    }
 
     public static String hashPassword(String password) { return hashWithSalt(password, Codec.random(SALT_BYTES)); }
 

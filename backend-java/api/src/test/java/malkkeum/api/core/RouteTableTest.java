@@ -55,6 +55,10 @@ class RouteTableTest {
             RustRoutes.key("DELETE", "/v1/admin/me/mfa/totp"), RustRoutes.key("POST", "/v1/admin/me/mfa/recovery-codes"),
             RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys/options"), RustRoutes.key("POST", "/v1/admin/me/mfa/passkeys"),
             RustRoutes.key("DELETE", "/v1/admin/me/mfa/passkeys/{id}"), RustRoutes.key("POST", "/v1/admin/staff/{id}/mfa/reset"),
+            // M10.1 account control (temporary password, sign out everywhere, unlock, role) and the forced change
+            RustRoutes.key("GET", "/v1/admin/staff/{id}/access"), RustRoutes.key("POST", "/v1/admin/staff/{id}/temp-password"),
+            RustRoutes.key("POST", "/v1/admin/staff/{id}/sessions/revoke"), RustRoutes.key("POST", "/v1/admin/staff/{id}/unlock"),
+            RustRoutes.key("PUT", "/v1/admin/staff/{id}/role"), RustRoutes.key("POST", "/v1/auth/staff/password/change"),
             // M1.5 over-the-air app updates
             RustRoutes.key("GET", "/v1/app-updates/manifest"), RustRoutes.key("GET", "/v1/app-updates/assets/{hash}"),
             RustRoutes.key("GET", "/v1/admin/app-updates"), RustRoutes.key("POST", "/v1/admin/app-updates"),

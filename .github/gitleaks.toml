@@ -52,3 +52,10 @@ regexes = [
   '''WRAPPED_KEY = "AESVGhpcyBpcyB0aGUga2V5IGZvciBhIHNlY3VyZSBzdG9yYWdlIEFFUyBLZXkK"''',
   '''"test_sk_window0001", "billing_client_key"''',
 ]
+
+[[allowlists]]
+description = "The Expo temporary-password alphabet (a character set, not a key)"
+regexTarget = "line"
+regexes = [
+  '''export const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';''',
+]
