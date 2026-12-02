@@ -84,10 +84,18 @@ void main() {
           bookingJson(id: 'bk-1', number: _row, status: 2),
         ])
         ..onGet('/admin/bookings/bk-1', (_) => bookingDetail(status: 2))
+        ..reply('GET', '/config', {
+          'booking': {'consult_first': true},
+        })
         ..onPost('/admin/bookings/bk-1/status', (_) => gate.future);
       stockConsoleApi(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
-      await pumpConsoleScreen(tester, env, const BookingsScreen());
+      final state = await pumpConsoleScreen(
+        tester,
+        env,
+        const BookingsScreen(),
+      );
+      await state.loadConfig();
       await pumpUntilFound(tester, find.text(_rowAt('studio')));
       await tester.tap(find.text(_rowAt('studio')));
       await settle(tester);

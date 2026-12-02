@@ -2680,7 +2680,7 @@ abstract class T {
   /// No description provided for @svcNotes_disinfection.
   ///
   /// In ko, this message translates to:
-  /// **'가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요'**
+  /// **'가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.'**
   String get svcNotes_disinfection;
 
   /// No description provided for @ok.
@@ -2890,7 +2890,7 @@ abstract class T {
   /// No description provided for @tabChat.
   ///
   /// In ko, this message translates to:
-  /// **'상담'**
+  /// **'문의'**
   String get tabChat;
 
   /// No description provided for @tabMore.
@@ -3406,7 +3406,7 @@ abstract class T {
   /// No description provided for @consultCta.
   ///
   /// In ko, this message translates to:
-  /// **'상담으로 문의하기'**
+  /// **'문의하기'**
   String get consultCta;
 
   /// No description provided for @addressTitle.
@@ -3715,12 +3715,6 @@ abstract class T {
   /// **'{amount} 결제하기'**
   String payAmount(String amount);
 
-  /// No description provided for @payNoExtraCharge.
-  ///
-  /// In ko, this message translates to:
-  /// **'결제 후 추가 금액이 발생하지 않습니다.'**
-  String get payNoExtraCharge;
-
   /// No description provided for @needMethod.
   ///
   /// In ko, this message translates to:
@@ -3898,7 +3892,7 @@ abstract class T {
   /// No description provided for @askTeam.
   ///
   /// In ko, this message translates to:
-  /// **'상담팀에 문의하기'**
+  /// **'문의하기'**
   String get askTeam;
 
   /// No description provided for @cancelBooking.
@@ -4014,6 +4008,12 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'결제하기'**
   String get payDeposit;
+
+  /// No description provided for @payNoExtraCharge.
+  ///
+  /// In ko, this message translates to:
+  /// **'결제 후 추가 금액이 발생하지 않습니다.'**
+  String get payNoExtraCharge;
 
   /// No description provided for @waitingQuote.
   ///
@@ -5212,7 +5212,7 @@ abstract class T {
   /// No description provided for @dfStudioNote.
   ///
   /// In ko, this message translates to:
-  /// **'※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.'**
+  /// **'※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.'**
   String dfStudioNote(String max);
 
   /// No description provided for @dfBookNow.
@@ -5296,7 +5296,7 @@ abstract class T {
   /// No description provided for @dfConsultNote.
   ///
   /// In ko, this message translates to:
-  /// **'상담으로 안내해 드릴게요.'**
+  /// **'문의해 주시면 맞는 서비스를 안내해 드려요.'**
   String get dfConsultNote;
 
   /// No description provided for @dfSelect.
@@ -5362,7 +5362,7 @@ abstract class T {
   /// No description provided for @dfNoToolsBody.
   ///
   /// In ko, this message translates to:
-  /// **'상담팀에 준비물을 물어보세요'**
+  /// **'준비물이 궁금하면 문의하기로 물어보세요'**
   String get dfNoToolsBody;
 
   /// No description provided for @dfPayTitle.
@@ -6016,7 +6016,7 @@ abstract class T {
   /// No description provided for @moreContact.
   ///
   /// In ko, this message translates to:
-  /// **'상담하기'**
+  /// **'문의하기'**
   String get moreContact;
 
   /// No description provided for @moreVersionInfo.
@@ -7318,25 +7318,25 @@ abstract class T {
   /// No description provided for @guestFlowQuote.
   ///
   /// In ko, this message translates to:
-  /// **'상담 신청'**
+  /// **'서비스 선택'**
   String get guestFlowQuote;
 
   /// No description provided for @guestFlowQuoteBody.
   ///
   /// In ko, this message translates to:
-  /// **'원하는 서비스와 희망 날짜를 알려 주세요'**
+  /// **'원하는 서비스와 방문 날짜를 골라 주세요'**
   String get guestFlowQuoteBody;
 
   /// No description provided for @guestFlowConfirm.
   ///
   /// In ko, this message translates to:
-  /// **'금액·날짜 안내'**
+  /// **'결제'**
   String get guestFlowConfirm;
 
   /// No description provided for @guestFlowConfirmBody.
   ///
   /// In ko, this message translates to:
-  /// **'상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요'**
+  /// **'최종 금액을 확인하고 바로 결제하면 예약이 확정돼요'**
   String get guestFlowConfirmBody;
 
   /// No description provided for @guestFlowVisit.
@@ -7366,7 +7366,7 @@ abstract class T {
   /// No description provided for @guestFirstQuoteCta.
   ///
   /// In ko, this message translates to:
-  /// **'첫 청소 견적 보기'**
+  /// **'첫 청소 예약하기'**
   String get guestFirstQuoteCta;
 
   /// No description provided for @guestFaqTitle.
@@ -8194,7 +8194,7 @@ abstract class T {
   /// No description provided for @svcNote_studio_limit.
   ///
   /// In ko, this message translates to:
-  /// **'※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.'**
+  /// **'※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.'**
   String get svcNote_studio_limit;
 
   /// No description provided for @cOps.

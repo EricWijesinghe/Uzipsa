@@ -240,6 +240,9 @@ void main() {
       setViewport(tester, wideSize);
       final fake = FakeApi()
         ..reply('GET', '/admin/bookings', [bookingJson(id: 'bk-1', status: 1)])
+        ..reply('GET', '/config', {
+          'booking': {'consult_first': true},
+        })
         ..onGet(
           '/admin/bookings/bk-1',
           (_) => bookingDetail(status: 1, finalPrice: 45000),
@@ -250,7 +253,12 @@ void main() {
         );
       stockConsoleApi(fake);
       final env = await TestEnv.create(fake: fake, role: 'staff_admin');
-      await pumpConsoleScreen(tester, env, const BookingsScreen());
+      final state = await pumpConsoleScreen(
+        tester,
+        env,
+        const BookingsScreen(),
+      );
+      await state.loadConfig();
       final row = find.text(
         '${hourLabel(9, 'ko')} · ${koT.serviceShort('studio')}',
       );

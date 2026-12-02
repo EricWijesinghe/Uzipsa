@@ -413,9 +413,10 @@ public class AdminRoutes {
         Auth.Role role = Auth.liveStaffRole(db, st.id());
         if (q.overrideRatio() && role != Auth.Role.STAFF_ADMIN) throw ApiError.forbidden();
         if (q.note() != null && Text.charCount(q.note()) > BookingRoutes.MAX_NOTE) throw ApiError.badRequest("note_too_long");
-        boolean consultFirst = consult.enabled();
         BookingRow b = BookingRow.load(db, id);
-        if (b.statusEnum() != BookingStatus.CONSULTATION || (!consultFirst && b.answers() == null)) throw ApiError.conflict("not_open_quote");
+        if (b.statusEnum() != BookingStatus.CONSULTATION) throw ApiError.conflict("not_open_quote");
+        // A request without answers was opened while consult-first was on: it keeps that flow after the switch goes off.
+        boolean consultFirst = consult.enabled() || b.answers() == null;
         // Bounded before rounding so the arithmetic below cannot overflow.
         if (q.finalPrice() < 1 || q.finalPrice() > MAX_QUOTE_PRICE) throw ApiError.badRequest("invalid_amount");
         Won price = new Won(q.finalPrice()).round100();
@@ -465,7 +466,7 @@ public class AdminRoutes {
         Auth.Caller st = guard.staff(req);
         UUID id = BookingRoutes.path(idText);
         BookingRow b = BookingRow.load(db, id);
-        if (b.statusEnum() != BookingStatus.CONSULTATION || (b.answers() == null && !consult.enabled())) throw ApiError.conflict("not_open_quote");
+        if (b.statusEnum() != BookingStatus.CONSULTATION) throw ApiError.conflict("not_open_quote");
         // The same card keeps its deadline: once past, a new price must be sent.
         if (b.payDueAt() != null && !b.payDueAt().isAfter(Instant.now())) throw ApiError.conflict("payment_request_expired");
         Object[] out = tx.execute(s -> {

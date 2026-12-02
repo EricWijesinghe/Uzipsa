@@ -88,9 +88,12 @@ class FeedSection extends StatelessWidget {
   List<Widget> _rows(BuildContext context) {
     final app = context.app;
     final t = context.t;
+    // Pay-now: a quote service's price comes later, so it is not recommended.
+    final quotes = RemoteConfigScope.of(context).consultFirst;
     return [
       for (final p in picks)
-        if (app.service(pickServiceCode(p) ?? '') case final service?)
+        if (app.service(pickServiceCode(p) ?? '') case final service?
+            when quotes || !service.isQuote)
           _RecRow(
             art: 'svc_${service.code}',
             title: p.title(context.lang),

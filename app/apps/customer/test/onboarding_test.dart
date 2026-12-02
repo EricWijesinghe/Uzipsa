@@ -15,7 +15,7 @@ import 'support/signup_consent.dart';
 Future<void> openSignInFromBooking(WidgetTester tester) async {
   await openServiceFromHome(tester, 'kitchen');
   await settle(tester);
-  await tester.tap(find.text(koT.dfConsultNow));
+  await tester.tap(find.text(koT.dfBookNow));
   await settle(tester);
 }
 

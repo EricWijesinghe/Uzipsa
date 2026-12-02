@@ -103,7 +103,8 @@ async fn one_bad_entry_rejects_the_whole_group(pool: PgPool) {
     let body = json!({ "values": { "upload_daily_quota": 200, "max_open_quote_requests": 0 } });
     let (st, _) = call(&app, "PUT", "/v1/admin/settings/business", Some(&token), Some(body)).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM settings WHERE key LIKE 'reg.%'")
+    // Only the two keys in the request: migrations may seed other reg.* rows (9500 stores consult_first).
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM settings WHERE key IN ('reg.upload_daily_quota', 'reg.max_open_quote_requests')")
         .fetch_one(&pool)
         .await
         .expect("count");

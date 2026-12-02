@@ -28,6 +28,23 @@ from the release branches; no tags existed for them.
 - Confirming the store build in the previous console now asks for the developer's password again.
 - The previous console is only needed for 파트너 (partners) now.
 
+## [3.4.1] - 2026-12-02
+
+결제 흐름에서 상담 단계를 없애고 바로 결제: as Toss Payments asked in its merchant review, a customer now sees the final price of the service and pays it right away on the website and in the apps. No consultant sets or changes the price, and nothing is added after payment.
+
+### Changed
+- Booking pays at once (상담 우선 off): after the last booking step the customer lands on checkout with the final amount, 결제 후 추가 금액이 발생하지 않습니다 and the 결제하기 button that opens Toss. The 상담을 신청할까요? dialog is gone from the booking flow.
+- The consult-first switch (상담 우선, Rules) is now off on every server, including ones that had it on; the owner can still turn it back on in the console. Fresh installs start with it off.
+- Service pages show the final price (금액, VAT 포함) instead of an estimate, and the guest 예약 steps read 서비스 선택, 결제, 방문, 후기.
+- Help that is not about price says 문의하기 (for example 준비물이 궁금하면 문의하기로 물어보세요), and the 방역·소독 note no longer offers to adjust the price in chat.
+- Home leaves out a service group with nothing bookable (such as 이사·입주 while its quote services are switched off).
+- The customer app (iPhone, Android and web) follows the same switch: with it off, the last step shows the final amount and goes to Toss.
+- A customer with no saved card whose only way to pay is the Toss card window sees {금액} 결제하기 straight away, and the button opens Toss.
+- Requests already waiting for a price when the switch goes off can still be priced and resent from the console; they are paid in full as before.
+- The switch is stored off even on a server that never saved it and still seeds it on from its .env.
+- With the switch off, home and the recommendations leave out quote services, whose price would come later.
+- The chat tab reads 문의, the menu item 문의하기, and the guest button 첫 청소 예약하기.
+
 ## [3.4.0] - 2026-12-03
 
 3.4.0 brings the team app (우집사 팀) for DODA's team leaders and workers, and the console screens that go with it. The team app parts stay off until the developer turns on the team app switch under 시스템 상태. It also fixes one order of power across every app (developer, admin, staff, team, customer) and makes the critical settings the developer's alone. The team app is ready for store review but not yet submitted.

@@ -14,7 +14,9 @@ import {
   startCheckout,
   tossPayUrl,
   useApi,
+  type Api,
   type Booking,
+  type CheckoutIntent,
 } from '@uzipsa/api';
 import { couponDiscount, couponsFor, type Coupon } from '@uzipsa/domain';
 import { i18next, useT, type MessageKey } from '@uzipsa/i18n';
@@ -36,6 +38,32 @@ export const WEB_BASE = '/app';
 
 /** Where the hosted page sends a web customer back (done.html only follows `/app/` paths). */
 export const WEB_PAY_RETURN = `${WEB_BASE}/pay-return`;
+
+/**
+ * Saves the checkout and leaves for its Toss page; a dev gateway (DEV_MODE server, no Toss key) has no page, so the
+ * confirm screen pays the checkout id. `booking` is empty for a new booking paid at booking time.
+ */
+export async function openPayPage(
+  api: Api,
+  router: ReturnType<typeof useRouter>,
+  intent: CheckoutIntent,
+  booking: string,
+) {
+  const pending = { checkout: intent.id, payment: intent.id, booking, subject: api.session.snapshot().subject ?? '' };
+  if (!intent.channel_key) {
+    await savePending(pending);
+    router.push({ pathname: '/pay/confirm', params: { checkout: intent.id, payment: intent.id, booking } });
+    return;
+  }
+  if (Platform.OS === 'web') {
+    // The tab leaves the app; pay-return and the next start only confirm the checkout saved here.
+    await savePending(pending);
+    window.location.assign(tossPayUrl(api, intent, { back: WEB_PAY_RETURN }));
+    return;
+  }
+  payPageUrls.set(intent.id, tossPayUrl(api, intent, { app: PAY_APP_SCHEME }));
+  router.push({ pathname: '/pay/[checkoutId]', params: { checkoutId: intent.id, booking } });
+}
 
 /** Answers after which the card on screen is out of date: the chat and booking are loaded again. */
 const STALE_CODES = ['price_changed', 'quote_not_payable', 'payment_request_expired'];
@@ -130,30 +158,7 @@ export function usePay(): {
         expected_quote_message_id: quoteId,
       });
       setStep(null);
-      if (!intent.channel_key) {
-        // Dev gateway (DEV_MODE server, no Toss key): no payment page; the server pays the checkout id on confirm.
-        await savePending({
-          checkout: intent.id,
-          payment: intent.id,
-          booking: b.id,
-          subject: api.session.snapshot().subject ?? '',
-        });
-        router.push({ pathname: '/pay/confirm', params: { checkout: intent.id, payment: intent.id, booking: b.id } });
-        return;
-      }
-      if (Platform.OS === 'web') {
-        // The tab leaves the app; pay-return and the next start only confirm the checkout saved here.
-        await savePending({
-          checkout: intent.id,
-          payment: intent.id,
-          booking: b.id,
-          subject: api.session.snapshot().subject ?? '',
-        });
-        window.location.assign(tossPayUrl(api, intent, { back: WEB_PAY_RETURN }));
-        return;
-      }
-      payPageUrls.set(intent.id, tossPayUrl(api, intent, { app: PAY_APP_SCHEME }));
-      router.push({ pathname: '/pay/[checkoutId]', params: { checkoutId: intent.id, booking: b.id } });
+      await openPayPage(api, router, intent, b.id);
     });
 
   const pay = (b: Priced, quoteId: string) =>

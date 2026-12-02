@@ -1336,8 +1336,7 @@ class TKo extends T {
   String get countSelect => '선택';
 
   @override
-  String get svcNotes_disinfection =>
-      '가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요';
+  String get svcNotes_disinfection => '가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.';
 
   @override
   String get ok => '확인';
@@ -1443,7 +1442,7 @@ class TKo extends T {
   String get tabBookings => '내 예약';
 
   @override
-  String get tabChat => '상담';
+  String get tabChat => '문의';
 
   @override
   String get tabMore => '더보기';
@@ -1727,7 +1726,7 @@ class TKo extends T {
   String get studioBlockedBody => '상담팀이 집에 맞는 서비스를 추천해 드릴게요.';
 
   @override
-  String get consultCta => '상담으로 문의하기';
+  String get consultCta => '문의하기';
 
   @override
   String get addressTitle => '어디로 방문할까요?';
@@ -1893,9 +1892,6 @@ class TKo extends T {
   }
 
   @override
-  String get payNoExtraCharge => '결제 후 추가 금액이 발생하지 않습니다.';
-
-  @override
   String get needMethod => '결제수단을 등록해 주세요';
 
   @override
@@ -1989,7 +1985,7 @@ class TKo extends T {
   String get paid => '결제';
 
   @override
-  String get askTeam => '상담팀에 문의하기';
+  String get askTeam => '문의하기';
 
   @override
   String get cancelBooking => '예약 취소';
@@ -2055,6 +2051,9 @@ class TKo extends T {
 
   @override
   String get payDeposit => '결제하기';
+
+  @override
+  String get payNoExtraCharge => '결제 후 추가 금액이 발생하지 않습니다.';
 
   @override
   String get waitingQuote => '상담팀이 견적을 준비하고 있어요';
@@ -2685,7 +2684,7 @@ class TKo extends T {
 
   @override
   String dfStudioNote(String max) {
-    return '※ $max평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
+    return '※ $max평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.';
   }
 
   @override
@@ -2732,7 +2731,7 @@ class TKo extends T {
   String get dfVisitTime => '방문 시간';
 
   @override
-  String get dfConsultNote => '상담으로 안내해 드릴게요.';
+  String get dfConsultNote => '문의해 주시면 맞는 서비스를 안내해 드려요.';
 
   @override
   String get dfSelect => '선택';
@@ -2769,7 +2768,7 @@ class TKo extends T {
   String get dfNoTools => '도구가 없으신가요?';
 
   @override
-  String get dfNoToolsBody => '상담팀에 준비물을 물어보세요';
+  String get dfNoToolsBody => '준비물이 궁금하면 문의하기로 물어보세요';
 
   @override
   String get dfPayTitle => '할인 및 결제 수단을 선택해 주세요.';
@@ -3130,7 +3129,7 @@ class TKo extends T {
   }
 
   @override
-  String get moreContact => '상담하기';
+  String get moreContact => '문의하기';
 
   @override
   String get moreVersionInfo => '버전 정보';
@@ -3831,16 +3830,16 @@ class TKo extends T {
   String get guestFlowTitle => '예약 후 이렇게 진행돼요';
 
   @override
-  String get guestFlowQuote => '상담 신청';
+  String get guestFlowQuote => '서비스 선택';
 
   @override
-  String get guestFlowQuoteBody => '원하는 서비스와 희망 날짜를 알려 주세요';
+  String get guestFlowQuoteBody => '원하는 서비스와 방문 날짜를 골라 주세요';
 
   @override
-  String get guestFlowConfirm => '금액·날짜 안내';
+  String get guestFlowConfirm => '결제';
 
   @override
-  String get guestFlowConfirmBody => '상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요';
+  String get guestFlowConfirmBody => '최종 금액을 확인하고 바로 결제하면 예약이 확정돼요';
 
   @override
   String get guestFlowVisit => '방문';
@@ -3855,7 +3854,7 @@ class TKo extends T {
   String get guestFlowDoneBody => '청소가 끝나면 후기를 남길 수 있어요';
 
   @override
-  String get guestFirstQuoteCta => '첫 청소 견적 보기';
+  String get guestFirstQuoteCta => '첫 청소 예약하기';
 
   @override
   String get guestFaqTitle => '자주 묻는 질문';
@@ -4310,7 +4309,7 @@ class TKo extends T {
 
   @override
   String get svcNote_studio_limit =>
-      '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
+      '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.';
 
   @override
   String get cOps => '시스템 상태';

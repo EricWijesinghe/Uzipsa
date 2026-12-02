@@ -94,9 +94,9 @@ void main() {
 
         await openServiceFromHome(tester, 'kitchen');
         await settle(tester);
-        expect(find.text(koT.dfConsultNow), findsOneWidget);
+        expect(find.text(koT.dfBookNow), findsOneWidget);
 
-        await tester.tap(find.text(koT.dfConsultNow));
+        await tester.tap(find.text(koT.dfBookNow));
         await settle(tester);
         expect(
           find.text(koT.guestReasonBook),
@@ -192,7 +192,7 @@ void main() {
         await settle(tester, duration: const Duration(milliseconds: 500));
         await openServiceFromHome(tester, 'kitchen');
         await settle(tester);
-        await tester.tap(find.text(koT.dfConsultNow));
+        await tester.tap(find.text(koT.dfBookNow));
         await settle(tester);
         await tester.enterText(find.byType(TextField).last, '01012345678');
         await settle(tester, duration: const Duration(milliseconds: 300));
@@ -230,7 +230,7 @@ void main() {
         await settle(tester, duration: const Duration(milliseconds: 500));
         await openServiceFromHome(tester, 'kitchen');
         await settle(tester);
-        await tester.tap(find.text(koT.dfConsultNow));
+        await tester.tap(find.text(koT.dfBookNow));
         await settle(tester);
         await tester.enterText(find.byType(TextField).last, '01012345678');
         await settle(tester, duration: const Duration(milliseconds: 300));
@@ -260,7 +260,7 @@ void main() {
       await settle(tester, duration: const Duration(milliseconds: 500));
       await openServiceFromHome(tester, 'kitchen');
       await settle(tester);
-      await tester.tap(find.text(koT.dfConsultNow));
+      await tester.tap(find.text(koT.dfBookNow));
       await settle(tester);
 
       const keyboard = 320.0;
@@ -293,7 +293,7 @@ void main() {
         await settle(tester, duration: const Duration(milliseconds: 500));
         await openServiceFromHome(tester, 'kitchen');
         await settle(tester);
-        await tester.tap(find.text(koT.dfConsultNow));
+        await tester.tap(find.text(koT.dfBookNow));
         await settle(tester);
         await _signInInSheet(tester);
 

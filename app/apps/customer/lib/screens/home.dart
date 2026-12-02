@@ -275,7 +275,20 @@ class _HomeTabState extends State<HomeTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _GroupGrid(groups: _groups, services: app.services),
+                _GroupGrid(
+                  // A group with nothing to book stays off home: no member offered, or (pay-now) only quote services,
+                  // whose price would come later.
+                  groups: [
+                    for (final g in _groups)
+                      if (groupMembers(g, app.services).any(
+                        (s) =>
+                            !s.isQuote ||
+                            RemoteConfigScope.of(context).consultFirst,
+                      ))
+                        g,
+                  ],
+                  services: app.services,
+                ),
                 if (!signedIn) const WelcomeOfferLine(),
                 const SizedBox(height: Space.md),
                 Divider(height: 1, thickness: 1, color: c.line),

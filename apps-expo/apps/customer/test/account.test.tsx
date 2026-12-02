@@ -177,8 +177,8 @@ describe('sign-in for a new account', () => {
 describe('guest tabs', () => {
   it('내 예약 shows the Version 1 steps and leads to the services', async () => {
     await setup('/bookings');
-    expect(await screen.findByText('상담 신청 후 이렇게 진행돼요')).toBeTruthy();
-    for (const step of ['상담 신청', '금액·날짜 안내', '결제하면 확정', '방문', '후기']) {
+    expect(await screen.findByText('예약 후 이렇게 진행돼요')).toBeTruthy();
+    for (const step of ['서비스 선택', '최종 금액 확인', '결제하면 확정', '방문', '후기']) {
       expect(screen.getByText(step)).toBeTruthy();
     }
     await fireEvent.press(screen.getByRole('button', { name: '서비스 둘러보기' }));

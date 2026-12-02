@@ -77,8 +77,8 @@ public final class SettingsRegistry {
             integer("upload_daily_quota", "business", 1, 10_000, 100),
             integer("max_open_quote_requests", "business", 1, 1_000, 3),
             // Consult-first booking (V1): every service starts as a consultation, staff send the price and visit slot in
-            // the chat (a payment request), the customer pays it in full. Off: fixed services are paid at booking.
-            flag("consult_first", "business", true),
+            // the chat (a payment request), the customer pays it in full. Off (default): fixed services are priced and paid at booking.
+            flag("consult_first", "business", false),
             integer("payment_request_hours", "business", 1, 720, 48),
             // The start hours staff may give a visit in a payment request (inclusive).
             integer("visit_hour_start", "business", 0, 23, 7),
