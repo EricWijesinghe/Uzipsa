@@ -1,7 +1,7 @@
 // Console calls for Version 1 (expo-port 02 §6): P0 front screens and the P1 operating screens.
 // Calls marked "step-up" may answer 403 `stepup_required`: wrap them in `withStepUp` (auth.ts). Owner calls need
 // admin + is_owner first (403 `forbidden`, no prompt), then the same step-up.
-// Not here on purpose (02 §1.2 P2, 00-plan §11): partners, settlements, finance, subscriptions, renewals, growth,
+// Not here on purpose (02 §1.2 P2, 00-plan §11): partners, finance, subscriptions, renewals, growth,
 // campaigns, analytics, host jobs, domains, app links.
 
 import { sendQuoteBody, type PaymentRequestInput, type Service, type ServiceGroup } from '@uzipsa/domain';
@@ -330,6 +330,53 @@ export const changePayoutAccount = (
 /** Admin + step-up: approves the change listed with `changedAt` (409 account_changed when another replaced it). */
 export const approvePayoutAccount = (api: Api, proId: string, changedAt: string) =>
   call<Json>(api, 'POST', `/v1/admin/payout-accounts/${id(proId)}/approve`, { body: { changed_at: changedAt } });
+
+// ---- 정산 and 지급 (M5.2a, admin; everything that moves money or shows an account asks for the password again) ----
+/** Settlement lines with `pro_name`, `team_name`, `number` (booking), at most 200; `state` filters. */
+export const adminSettlements = (api: Api, state?: string | null) =>
+  call<Json[]>(api, 'GET', '/v1/admin/settlements', { query: { state } });
+/** Holds a pending line out of the next payout run, or releases a held one (409 settlement_state otherwise). */
+export const holdSettlement = (api: Api, settlementId: string, hold: boolean) =>
+  call<Json>(api, 'POST', `/v1/admin/settlements/${id(settlementId)}/hold`, { body: { hold } });
+/** Payouts, newest first, with the withholding split (`income_tax`, `local_tax`, `net`); never an account number. */
+export const adminPayouts = (api: Api, cursor?: string | null) =>
+  page<Json>(api, '/v1/admin/settlements/payouts', { cursor });
+/** Step-up: one requested payout per payee for everything due by `date` (today or earlier, yyyy-MM-dd). */
+export const runPayouts = (api: Api, date: string) =>
+  call<Json[]>(api, 'POST', '/v1/admin/settlements/run-payouts', { body: { date } });
+export type PayoutAction = 'send' | 'confirm' | 'fail' | 'retry' | 'sync';
+/** Step-up, idempotent: `send` moves money through Toss; `fail` needs a reason. Answers the payout's new state. */
+export const payoutAction = (api: Api, payoutId: string, action: PayoutAction, reason?: string) =>
+  call<{ id: string; state: string }>(api, 'POST', `/v1/admin/settlements/payouts/${id(payoutId)}/${action}`, {
+    body: reason === undefined ? {} : { reason },
+    idempotent: true,
+  });
+/** Step-up, audited: the bank details for a manual transfer; `amount` is net of withholding. */
+export const payoutAccountReveal = (api: Api, payoutId: string) =>
+  call<{ bank: string; holder: string; account: string; amount: number; gross: number }>(
+    api,
+    'GET',
+    `/v1/admin/settlements/payouts/${id(payoutId)}/account`,
+  );
+/** Developer + step-up: the owner checked the Toss dashboard and states an unanswered send never left. */
+export const payoutNotSent = (api: Api, payoutId: string) =>
+  call<Json>(api, 'POST', `/v1/admin/settlements/payouts/${id(payoutId)}/not-sent`, { body: {} });
+/** Step-up: freelancer (tax withheld) or business; applies to payouts made after it. */
+export const setPayeeTaxType = (api: Api, proId: string, taxType: 'freelancer' | 'business') =>
+  call<Json>(api, 'POST', `/v1/admin/settlements/partners/${id(proId)}/tax-type`, { body: { tax_type: taxType } });
+export interface TossSellerInput {
+  business_type: 'individual' | 'company';
+  name: string;
+  representative?: string;
+  registration_no?: string;
+  email: string;
+  phone: string;
+}
+/** Step-up: registers the payee as a Toss seller (again after an account change); the account is the verified one. */
+export const registerTossSeller = (api: Api, proId: string, body: TossSellerInput) =>
+  call<{ seller_status: string; rev: number }>(api, 'POST', `/v1/admin/settlements/toss-sellers/${id(proId)}`, {
+    body,
+  });
 
 // ---- 팀 앱 기기 (M3.1, feature.team_app): one bound phone per team leader or worker ----
 /**
