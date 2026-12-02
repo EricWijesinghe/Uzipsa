@@ -320,7 +320,10 @@ class CallDeskAppTest {
         assertEquals("keyphone-pass-1", Crypto.decrypt(app.cfg.dataKey(), Crypto.Aad.DESK_PHONE_PASSWORD, stored).orElseThrow());
         Res list = app.call("GET", "/v1/admin/call-desk/phones", admin.token(), null);
         assertFalse(list.toString().contains("keyphone-pass-1") || list.toString().contains("callback_token"), list.toString());
-        assertEquals(403, app.call("GET", "/v1/admin/call-desk/phones", consultant.token(), null).status());
+        // M4.2: a staff member sees the keyphone of their own desk (this one), never its password
+        Res own = app.call("GET", "/v1/admin/call-desk/phones", consultant.token(), null);
+        assertEquals(1, ((List<?>) own.at("items")).size(), own.toString());
+        assertFalse(own.toString().contains("keyphone-pass-1"));
     }
 
     @Test
@@ -331,6 +334,9 @@ class CallDeskAppTest {
         String path = "/v1/admin/calls/" + call + "/memo";
         assertEquals(1, ((Number) app.call("PUT", path, consultant.token(), Json.obj("body", "견적만 문의", "revision", 0)).at("memo_revision")).intValue());
         assertEquals("memo_changed", app.call("PUT", path, admin.token(), Json.obj("body", "덮어쓰기", "revision", 0)).code());
+        for (long bad : List.of(-1L, (long) Integer.MAX_VALUE)) {
+            assertEquals("invalid_revision", app.call("PUT", path, admin.token(), Json.obj("body", "x", "revision", bad)).code());
+        }
         Res second = app.call("PUT", path, admin.token(), Json.obj("body", "예약 확정", "revision", 1));
         assertEquals(200, second.status(), second.toString());
         assertEquals("예약 확정", second.at("memo"));

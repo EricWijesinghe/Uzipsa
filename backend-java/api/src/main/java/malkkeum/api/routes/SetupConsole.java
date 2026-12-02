@@ -22,6 +22,7 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Integrations;
 import malkkeum.api.integrations.Providers;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.uploads.Uploads;
@@ -93,17 +94,15 @@ public class SetupConsole {
         return v == null ? null : Json.obj("phone", Json.at(v, "phone"), "expires_at", Json.at(v, "expires_at"));
     }
 
-    /** Everything the wizard and the status page need in one call. */
-    @GetMapping("/v1/admin/setup")
-    public ResponseEntity<byte[]> overview(HttpServletRequest req) {
-        Auth.Caller a = guard.admin(req);
+    /** The integration cards of {@code sections} as the viewer may see them. */
+    private List<Object> cardViews(Auth.Caller a, List<Integrations.Section> sections) {
         List<String[]> tests = db.sql("SELECT section, last_test::text, last_check::text FROM integration_settings")
                 .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
         boolean viewerIsOwner = owner.isOwner(a.id());
         // Only the developer may run a test at all.
         boolean mayRunTests = viewerIsOwner;
         List<Object> list = new ArrayList<>();
-        for (Integrations.Section sec : Integrations.ALL) {
+        for (Integrations.Section sec : sections) {
             String[] row = tests.stream().filter(t -> t[0].equals(sec.code())).findFirst().orElse(new String[3]);
             Object last = row[1] == null ? null : SerdeJson.parse(row[1]);
             Object check = row[2] == null ? null : SerdeJson.parse(row[2]);
@@ -116,6 +115,28 @@ public class SetupConsole {
             if (!viewerIsOwner) c.remove("unlock_expires_at");
             list.add(c);
         }
+        return list;
+    }
+
+    /**
+     * M4.2: the call desk cards (Delphicom, Centrex, CLEANUS bridge), kept out of the overview, and the addresses each
+     * vendor calls. Admins read them; saving stays the developer's (PUT /v1/admin/setup/{section}).
+     */
+    @GetMapping("/v1/admin/call-desk/cards")
+    public ResponseEntity<byte[]> callDeskCards(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        if (!Features.on(db, Features.CALL_DESK)) throw ApiError.notFound();
+        String base = Brand.stripTrailingSlashes(cfg.publicBaseUrl()) + "/v1/webhooks/";
+        return Http.json(200, Json.obj("cards", cardViews(a, Integrations.CALL_DESK_CARDS), "webhooks", Json.obj(
+                "delphicom_start", base + "delphicom/call-start", "delphicom_end", base + "delphicom/call-end",
+                "centrex_ring", base + "centrex/ring.html", "cleanus_orders", base + "cleanus/orders")));
+    }
+
+    /** Everything the wizard and the status page need in one call. */
+    @GetMapping("/v1/admin/setup")
+    public ResponseEntity<byte[]> overview(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        List<Object> list = cardViews(a, Integrations.ALL);
         long[] counts = db.sql("""
                 SELECT (SELECT count(*) FROM staff WHERE active),
                         (SELECT count(*) FROM pros WHERE status = 'verified' AND kind = 'partner'),

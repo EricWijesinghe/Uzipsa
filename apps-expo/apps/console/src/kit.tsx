@@ -210,6 +210,31 @@ export function Reveal({ show, children }: { show: boolean; children: ReactNode 
   return <View style={enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)}>{children}</View>;
 }
 
+/** The last non-null `value`, so a panel inside a closing {@link Reveal} keeps its content while it fades out. */
+export function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value);
+  if (value !== null && value !== last) setLast(value);
+  return value ?? last;
+}
+
+/**
+ * `render(value)` that crossfades when `value` changes: the old view fades out, then the new one fades in (design
+ * spec 9), never a cut; under reduce motion a 150 ms crossfade. `fill` for a page body that scrolls.
+ */
+export function Swap<K>({ value, render, fill = false }: { value: K; render: (v: K) => ReactNode; fill?: boolean }) {
+  const { reduceMotion } = useGlass();
+  const ms = reduceMotion ? duration.reduced : duration.short;
+  const [shown, setShown] = useState(value);
+  const { mounted, phase } = usePresence(value === shown, Math.round(ms * EXIT_FACTOR));
+  if (!mounted && value !== shown) setShown(value);
+  if (!mounted) return null;
+  return (
+    <View style={[fill ? s.fill : null, enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)]}>
+      {render(shown)}
+    </View>
+  );
+}
+
 /** The previous (Flutter) console, same origin and sign-in: 정산, 재무, 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until
  * this console has them. */
 export const LEGACY_CONSOLE = '/admin-legacy/';
@@ -287,6 +312,7 @@ export function localized(v: unknown, lang: string): string {
 export const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
 export const s = StyleSheet.create({
+  fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   more: { alignItems: 'center', padding: space.lg },
   legacy: { alignItems: 'flex-start', gap: space.sm, paddingVertical: space.sm },
