@@ -340,6 +340,9 @@ public class SetupCards {
                 case INVALID_KEY -> new Object[] {false, "invalid_key"};
                 case PROVIDER_ERROR -> new Object[] {false, "provider_error"};
             }).orElse(new Object[] {false, "not_configured"});
+            // The vendors call us: a saved card is proven by the first signal it lets in.
+            case DELPHICOM, CENTREX, CLEANUS_BRIDGE -> Integrations.loadSection(db, cfg.dataKey(), sec).isEmpty()
+                    ? new Object[] {false, "not_configured"} : new Object[] {true, "saved_check_on_first_call"};
             // Login keys can only be proven by a real sign-in from the app.
             default -> integ.has(sec) ? new Object[] {true, "saved_check_in_app"} : new Object[] {false, "not_configured"};
         };

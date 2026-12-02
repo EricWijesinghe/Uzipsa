@@ -39,6 +39,7 @@ public final class Crypto {
         public static final String PRO_EMERGENCY_CONTACT = "pro_profiles.emergency_contact_enc";
         public static final String PRO_PAYEE_IDENTIFIER = "pro_profiles.payee_identifier_enc";
         public static final String REFUND_ACCOUNT = "refund_requests.bank_enc";
+        public static final String DESK_PHONE_PASSWORD = "desk_phones.centrex_pass_enc";
 
         private Aad() {}
     }
