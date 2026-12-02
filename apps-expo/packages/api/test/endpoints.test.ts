@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import * as v1 from '../src';
 import type { Api } from '../src';
+import { breachTest } from '../src/developer';
 import { fakeApi } from '../src/testing';
 
 // The contract table: every V1 call, the method and path it must use, and the body it must send.
@@ -230,6 +231,7 @@ const consoleRows: Row[] = [
   ['unlockStaff', (a) => v1.unlockStaff(a, 's1'), 'POST', '/v1/admin/staff/s1/unlock'],
   ['setStaffRole', (a) => v1.setStaffRole(a, 's1', 'admin'), 'PUT', '/v1/admin/staff/s1/role', { role: 'admin' }],
   ['resetStaffMfa', (a) => v1.resetStaffMfa(a, 's1'), 'POST', '/v1/admin/staff/s1/mfa/reset'],
+  ['breachTest', (a) => breachTest(a), 'POST', '/v1/admin/access/breach-test'],
   [
     'changeTempPassword',
     (a) => v1.changeTempPassword(a, 'ct', 'new password 1234'),

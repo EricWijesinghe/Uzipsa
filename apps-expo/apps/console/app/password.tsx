@@ -15,12 +15,13 @@ import { PASSWORD_MIN } from '../src/screens/account';
 /**
  * Setting a password with a code, linked from the login page:
  * - `?mode=owner`: the owner's reset with the one-hour code the server prints (서버 코드로 비밀번호 재설정);
- * - `?mode=change`: after a temporary-password sign-in, the account's own password (ChangePassword);
+ * - `?mode=change`: after a temporary-password sign-in, the account's own password (ChangePassword); `&reason=breached`
+ *   when the sign-in found the password in a known breach (M10.3);
  * - otherwise: a new or reset staff member with the code from SMS (or handed over by an admin).
  */
 export default function PasswordWithCode() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
-  if (mode === 'change') return <ChangePassword />;
+  const { mode, reason } = useLocalSearchParams<{ mode?: string; reason?: string }>();
+  if (mode === 'change') return <ChangePassword breached={reason === 'breached'} />;
   return <WithCode owner={mode === 'owner'} />;
 }
 
@@ -117,7 +118,7 @@ function WithCode({ owner }: { owner: boolean }) {
  * The new password after a temporary one. The change token is in memory (src/pending-change); without it (a reload)
  * the person signs in with the temporary password again. Saved, every session ends and they sign in with the new one.
  */
-function ChangePassword() {
+function ChangePassword({ breached }: { breached: boolean }) {
   const { t, error } = useT();
   const api = useApi();
   const [password, setPassword] = useState('');
@@ -159,7 +160,7 @@ function ChangePassword() {
         <Txt variant="headline" accessibilityRole="header">
           {t('accChangeTitle')}
         </Txt>
-        <Txt color={light.inkSoft}>{t(token ? 'accChangeBody' : 'accChangeAgain')}</Txt>
+        <Txt color={light.inkSoft}>{t(!token ? 'accChangeAgain' : breached ? 'brChangeBody' : 'accChangeBody')}</Txt>
         <LabeledField
           label={t('oaNewPassword')}
           hint={t('cPasswordRule')}

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import StaffScreen from '../src/screens/staff';
+import { accessLines } from '../src/screens/staff-access';
 import { mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
 jest.setTimeout(30_000);
@@ -38,6 +39,13 @@ const routes = (developer: boolean, on = true) => ({
   'POST /v1/admin/staff/s1/sessions/revoke': { ok: true },
   'POST /v1/admin/staff/s1/mfa/reset': needsStepUp({ ok: true }),
   'PUT /v1/admin/staff/s2/role': needsStepUp({ ok: true, changed: true }),
+});
+
+describe('유출된 비밀번호 (M10.3)', () => {
+  it('leads the status lines while the account carries a breach mark', () => {
+    expect(accessLines(t, { ...access, password_breached_at: '2030-01-01T00:00:00Z' }, 'ko')[0]).toBe(t('brBadge'));
+    expect(accessLines(t, access, 'ko')).not.toContain(t('brBadge'));
+  });
 });
 
 describe('계정 관리', () => {

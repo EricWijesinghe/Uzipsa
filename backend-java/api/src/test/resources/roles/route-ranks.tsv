@@ -514,6 +514,7 @@ PUBLIC	GET /v1/ws
 PUBLIC	GET /{file}
 PUBLIC	GET /v1/desk/update/latest.yml
 PUBLIC	GET /v1/desk/update/manifest
+DEVELOPER	POST /v1/admin/access/breach-test
 STAFF	GET /v1/admin/me/sign-in
 STAFF	PUT /v1/admin/me/sign-in
 STAFF	POST /v1/staff/devices

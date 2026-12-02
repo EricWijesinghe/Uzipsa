@@ -12,6 +12,10 @@ const id = encodeURIComponent;
 export const setFeature = (api: Api, name: string, on: boolean) =>
   call<AdminFeatures>(api, 'PUT', `/v1/admin/features/${id(name)}`, { body: { on } });
 
+/** M10.3 self-test: looks up the literal "password" at the breach service; `hit` lets `breach_check` go on. */
+export const breachTest = (api: Api) =>
+  call<{ hit: boolean; reachable: boolean }>(api, 'POST', '/v1/admin/access/breach-test');
+
 /** The team app's fixed-code login for store reviewers (`{phone, code, days?}`); 409 phone_in_use. */
 export const putTeamReview = (api: Api, body: { phone: string; code: string; days?: number }) =>
   call<Json>(api, 'PUT', '/v1/admin/setup/team-review', { body });

@@ -86,7 +86,7 @@ flowchart LR
 
 Notes:
 - Only Caddy listens on the public ports (80, 443). `/ready` and `/metrics` return 404 at the edge ([`deploy/Caddyfile`](../deploy/Caddyfile)).
-- Outbound provider calls and their hosts are listed in the code, not in configuration: [`providers/toss_payments.rs`](../backend/crates/api/src/providers/toss_payments.rs), [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (`TOSS_API`), [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs), [`providers/social.rs`](../backend/crates/api/src/providers/social.rs), [`address.rs`](../backend/crates/api/src/address.rs).
+- Outbound provider calls and their hosts are listed in the code, not in configuration: [`providers/toss_payments.rs`](../backend/crates/api/src/providers/toss_payments.rs), [`providers/payout.rs`](../backend/crates/api/src/providers/payout.rs) (`TOSS_API`), [`providers/sms.rs`](../backend/crates/api/src/providers/sms.rs), [`providers/fcm.rs`](../backend/crates/api/src/providers/fcm.rs), [`providers/social.rs`](../backend/crates/api/src/providers/social.rs), [`address.rs`](../backend/crates/api/src/address.rs). The Java server adds the Pwned Passwords range API (`api.pwnedpasswords.com`, `PwnedRange.API`, switch `breach_check`): only the first 5 hex characters of a SHA-1 leave, 2 s timeout, fail-open. Allow outbound HTTPS to it where egress is filtered.
 - Dev mode (`DEV_MODE=1`) replaces these with in-process fakes; the production compose file sets `DEV_MODE: "0"` ([`deploy/docker-compose.yml`](../deploy/docker-compose.yml)).
 
 ---

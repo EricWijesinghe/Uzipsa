@@ -20,6 +20,7 @@ import malkkeum.api.security.Guard;
 import malkkeum.api.security.Ip;
 import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
 import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
@@ -53,9 +54,11 @@ public class OwnerRoutes {
     private final Owner owner;
     private final Lockout lockout;
     private final Sms sms;
+    private final PasswordHygiene hygiene;
 
-    public OwnerRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Lockout lockout, Sms sms) {
+    public OwnerRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Lockout lockout, Sms sms, PasswordHygiene hygiene) {
         this.db = db;
+        this.hygiene = hygiene;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -193,8 +196,10 @@ public class OwnerRoutes {
             throw ApiError.badRequest("wrong_password");
         }
         lockout.success(keys);
+        List<String> warnings = hygiene.checkNew(Optional.of(a.id()), in.newPassword());
         String newHash = Passwords.hashPasswordBlocking(in.newPassword());
         tx.executeWithoutResult(s -> {
+            PasswordHygiene.replacingTx(db, a.id());
             Sql.on(db, """
                     UPDATE staff SET password_hash = $2, must_change_password = FALSE, temp_password_expires_at = NULL,
                                      temp_password_issued_by = NULL, password_changed_at = now() WHERE id = $1""", a.id(), newHash).update();
@@ -202,7 +207,7 @@ public class OwnerRoutes {
         });
         Ops.audit(db, "staff", a.id(), "owner.password_changed", a.id().toString(), Map.of());
         owner.notify(a.id(), "owner.notice", "사장님 비밀번호가 바뀌었어요");
-        return Http.json(200, Json.obj("ok", true));
+        return Http.json(200, warnings.isEmpty() ? Json.obj("ok", true) : Json.obj("ok", true, "warnings", warnings));
     }
 
     /** Ends every session of the owner, this one included. */
@@ -259,6 +264,7 @@ public class OwnerRoutes {
                 s.setRollbackOnly();
                 return false;
             }
+            PasswordHygiene.replacingTx(db, staff);
             Sql.on(db, "UPDATE staff SET password_hash = $2, failed_logins = 0, locked_until = NULL, "
                     + "must_change_password = FALSE, temp_password_expires_at = NULL, temp_password_issued_by = NULL, password_changed_at = now() WHERE id = $1", staff, newHash).update();
             // The sign-in lockout too (Lockout.keys("staff", ip, email)), or the owner still gets 429 with the new password.

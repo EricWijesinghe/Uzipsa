@@ -128,7 +128,7 @@ class AccessReviewAppTest {
     void theSwitchWaitsForTheDevelopersPreview() throws Exception {
         Staff dev = developer();
         String put = "/v1/admin/features/" + Features.ACCESS_REVIEW;
-        assertEquals("selftest_required", app.call("PUT", put, dev.token(), Json.obj("on", true), STEP, dev.stepup()).code());
+        assertEquals("review_selftest_required", app.call("PUT", put, dev.token(), Json.obj("on", true), STEP, dev.stepup()).code());
         Res preview = app.call("GET", "/v1/admin/access/stale-preview?days=30", dev.token(), null);
         assertEquals(200, preview.status(), preview.toString());
         assertEquals(30L, ((Number) preview.at("days")).longValue());
