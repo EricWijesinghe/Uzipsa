@@ -589,7 +589,7 @@
  "err_invalid_address": "주소 정보를 모두 입력해 주세요",
  "tabHome": "홈",
  "tabBookings": "내 예약",
- "tabChat": "상담",
+ "tabChat": "문의",
  "tabMore": "더보기",
  "introTitle": "전문가의 청소를\n가장 쉽게 예약하세요",
  "introBody": "정찰 가격 · 검증된 청소팀 · 실시간 진행 상황",
@@ -1552,7 +1552,7 @@
    }
   }
  },
- "moreContact": "상담하기",
+ "moreContact": "문의하기",
  "moreVersionInfo": "버전 정보",
  "payAvailableTitle": "사용할 수 있는 결제수단",
  "accountLoginKakao": "카카오",
@@ -1939,7 +1939,7 @@
  "guestFlowVisitBody": "약속한 시간에 담당 전문가가 방문해요",
  "guestFlowDone": "후기",
  "guestFlowDoneBody": "청소가 끝나면 후기를 남길 수 있어요",
- "guestFirstQuoteCta": "첫 청소 견적 보기",
+ "guestFirstQuoteCta": "첫 청소 예약하기",
  "guestFaqTitle": "자주 묻는 질문",
  "guestChatCta": "상담원과 대화하기 (로그인 필요)",
  "welcomeOfferLine": "첫 예약 {value} 할인 · 가입 후 첫 예약 1회 · 발급일로부터 {days}일",

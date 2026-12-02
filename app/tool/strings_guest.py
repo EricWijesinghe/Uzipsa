@@ -28,7 +28,7 @@ S = {
   "guestFlowVisitBody": ["약속한 시간에 담당 전문가가 방문해요", "Your pro arrives at the agreed time"],
   "guestFlowDone": ["후기", "Review"],
   "guestFlowDoneBody": ["청소가 끝나면 후기를 남길 수 있어요", "Leave a review once the cleaning is done"],
-  "guestFirstQuoteCta": ["첫 청소 견적 보기", "Get your first quote"],
+  "guestFirstQuoteCta": ["첫 청소 예약하기", "Book your first clean"],
   # guest chat tab
   "guestFaqTitle": ["자주 묻는 질문", "Frequently asked questions"],
   "guestChatCta": ["상담원과 대화하기 (로그인 필요)", "Chat with our team (sign-in required)"],

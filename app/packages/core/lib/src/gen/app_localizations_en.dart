@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3962,7 +3961,7 @@ class TEn extends T {
   String get guestFlowDoneBody => 'Leave a review once the cleaning is done';
 
   @override
-  String get guestFirstQuoteCta => 'Get your first quote';
+  String get guestFirstQuoteCta => 'Book your first clean';
 
   @override
   String get guestFaqTitle => 'Frequently asked questions';

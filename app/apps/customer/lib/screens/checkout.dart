@@ -79,6 +79,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  /// No saved method and one window channel offered (a web customer's card): the pay button opens Toss at once.
+  Future<void> _pickOnlyChannel() async {
+    try {
+      final (channels, _) = await offeredPayChannels(context.appRead.api);
+      if (channels case [
+        final c,
+      ] when !c.isBilling && mounted && _choice == null) {
+        _choose(ChannelChoice(c));
+      }
+    } on Exception {
+      // The method picker stays one tap away on the pay button.
+    }
+  }
+
   int get _balance => (_wallet?['balance'] as num? ?? 0).toInt();
   bool get _pointsOn => _wallet?['enabled'] == true;
 
@@ -234,6 +248,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       d.methodId ??= app.methods.firstOrNull?.id;
       _choice = d.methodId == null ? null : SavedChoice(d.methodId!);
       _autoPicked = true;
+      if (_choice == null) _pickOnlyChannel();
       _loadWallet();
       _loadPrice();
     }

@@ -1104,5 +1104,7 @@
   "dfConsultNote": "문의해 주시면 맞는 서비스를 안내해 드려요.",
   "dfStudioNote": "※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.",
   "svcNotes_disinfection": "가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.",
-  "dfBookNow": "예약하기"
+  "dfBookNow": "예약하기",
+  "tabChat": "문의",
+  "moreContact": "문의하기"
 }

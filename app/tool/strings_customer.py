@@ -41,7 +41,7 @@ S = {
   # brand-neutral app chrome
   "tabHome": ["홈", "Home"],
   "tabBookings": ["내 예약", "My bookings"],
-  "tabChat": ["상담", "Chat"],
+  "tabChat": ["문의", "Chat"],
   "tabMore": ["더보기", "More"],
   # auth
   "introTitle": ["전문가의 청소를\n가장 쉽게 예약하세요", "Professional cleaning,\nbooked in a minute"],

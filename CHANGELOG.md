@@ -39,6 +39,11 @@ from the release branches; no tags existed for them.
 - Help that is not about price says 문의하기 (for example 준비물이 궁금하면 문의하기로 물어보세요), and the 방역·소독 note no longer offers to adjust the price in chat.
 - Home leaves out a service group with nothing bookable (such as 이사·입주 while its quote services are switched off).
 - The customer app (iPhone, Android and web) follows the same switch: with it off, the last step shows the final amount and goes to Toss.
+- A customer with no saved card whose only way to pay is the Toss card window sees {금액} 결제하기 straight away, and the button opens Toss.
+- Requests already waiting for a price when the switch goes off can still be priced and resent from the console; they are paid in full as before.
+- The switch is stored off even on a server that never saved it and still seeds it on from its .env, and the change is in the audit log.
+- With the switch off, home and the recommendations leave out quote services, whose price would come later.
+- The chat tab reads 문의, the menu item 문의하기, and the guest button 첫 청소 예약하기.
 
 ## [3.4.0] - 2026-12-03
 
