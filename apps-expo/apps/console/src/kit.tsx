@@ -12,6 +12,7 @@ import {
   View,
   useWindowDimensions,
   type TextInputProps,
+  type ViewStyle,
 } from 'react-native';
 
 import { adminFeatures, isApiError, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
@@ -221,12 +222,12 @@ export function Card({ title, children, right }: { title?: string; children: Rea
  * Mounts `children` with a fade and a short rise and lets them fade out before unmounting, instead of a cut (design
  * spec 9); under reduce motion a 150 ms crossfade. Children rendered while `show` is false are what fades out.
  */
-export function Reveal({ show, children }: { show: boolean; children: ReactNode }) {
+export function Reveal({ show, children, style }: { show: boolean; children: ReactNode; style?: ViewStyle }) {
   const { reduceMotion } = useGlass();
   const ms = reduceMotion ? duration.reduced : duration.short;
   const { mounted, phase } = usePresence(show, Math.round(ms * EXIT_FACTOR));
   if (!mounted) return null;
-  return <View style={enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)}>{children}</View>;
+  return <View style={[style, enterStyle(phase, { translateY: distance.nudge }, reduceMotion, ms)]}>{children}</View>;
 }
 
 /** The last non-null `value`, so a panel inside a closing {@link Reveal} keeps its content while it fades out. */
@@ -254,7 +255,7 @@ export function Swap<K>({ value, render, fill = false }: { value: K; render: (v:
   );
 }
 
-/** The previous (Flutter) console, same origin and sign-in: 재무, 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until
+/** The previous (Flutter) console, same origin and sign-in: 구독, 갱신, 서버 업데이트·되돌리기, 설정 마법사 until
  * this console has them. */
 export const LEGACY_CONSOLE = '/admin-legacy/';
 export const openLegacyConsole = () => void Linking.openURL(LEGACY_CONSOLE);

@@ -7,8 +7,8 @@ import AccountScreen from '../../screens/account';
 import AuditScreen from '../../screens/audit';
 import BannersScreen from '../../screens/banners';
 import CallDeskScreen from '../../screens/call-desk';
+import FinanceScreen from '../../screens/finance';
 import NotifyScreen from '../../screens/notify';
-import PayoutAccountsScreen from '../../screens/payout-accounts';
 import RulesScreen from '../../screens/rules';
 import SettingsScreen from '../../screens/settings';
 import SettlementsScreen from '../../screens/settlements';
@@ -23,8 +23,8 @@ export const ADMIN_SCREENS: Record<string, ComponentType> = {
   banners: BannersScreen,
   staff: StaffScreen,
   settlements: SettlementsScreen,
-  // 재무: payee account approvals (M2.4); settlements and payouts are their own row (settlements).
-  finance: PayoutAccountsScreen,
+  // 재무: reports, tax tools and payee account approvals (M5.2b); settlements and payouts are their own row.
+  finance: FinanceScreen,
   account: AccountScreen,
   settings: SettingsScreen,
   rules: RulesScreen,

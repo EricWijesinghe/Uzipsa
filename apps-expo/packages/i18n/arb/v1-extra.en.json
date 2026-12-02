@@ -143,7 +143,7 @@
   "crashTitle": "Something went wrong on this screen",
   "uzipsaTagline": "Your home butler",
   "legacyConsole": "Open the previous console",
-  "legacyConsoleHint": "Finance, subscriptions, renewals, server update and rollback, and the setup wizard are in the previous console (same sign-in).",
+  "legacyConsoleHint": "Subscriptions, renewals, server update and rollback, and the setup wizard are in the previous console (same sign-in).",
   "err_owner_phone_required": "Add the owner's phone first. Owner changes are texted to it.",
   "poAccountBody": "Send {amount} to {holder} · {bank} · {account}, then tap confirm.",
   "legacyServerTitle": "Server update · rollback",
@@ -1069,5 +1069,9 @@
   "err_app_link_too_many_certs": "Too many fingerprints.",
   "npkKeysSave": "Save signing keys",
   "pS_offset": "Kept by leader",
-  "stlEmpty": "No settlement lines"
+  "stlEmpty": "No settlement lines",
+  "fRangeHint": "Enter both dates as YYYY-MM-DD, start first.",
+  "tApprovalHint": "Letters, digits and - only, up to 40.",
+  "tIssuedOnHint": "YYYY-MM-DD, not after today.",
+  "err_not_requested": "This request was already handled. The list is refreshed."
 }
