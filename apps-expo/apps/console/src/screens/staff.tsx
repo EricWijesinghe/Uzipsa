@@ -21,6 +21,7 @@ import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, 
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
+import { StaffAccessSheet } from './staff-access';
 
 type Channel = 'sms' | 'copy';
 
@@ -113,8 +114,14 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const { run, busy } = useRun();
   const [confirmOff, setConfirmOff] = useState(false);
   const [confirmMfa, setConfirmMfa] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const managingHeld = useHeld(managing || null, 'bottom');
   // Only the developer clears someone's sign-in factors (no admin self-escalation; the server checks it too).
-  const developer = useAdmin(['features'], adminFeatures).data?.viewer_is_developer === true;
+  const features = useAdmin(['features'], adminFeatures).data;
+  const developer = features?.viewer_is_developer === true;
+  // 계정 관리: with account control on, or for the developer's preview (the switch's self-test) while it is off.
+  const accountControl = features?.features?.account_control === true;
+  const manage = (accountControl || developer) && m.is_owner !== true && m.invited !== true;
   const active = m.active === true;
   const wide = useWide();
   const resetMfa = async () => {
@@ -138,6 +145,7 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
     ) : null;
   const actions = !open ? null : (
     <View style={s.actions}>
+      {active && manage ? <TextButton label={t('accManage')} onPress={() => setManaging(true)} /> : null}
       {active ? <TextButton label={t('cStaffReset')} onPress={onReset} /> : null}
       {active && developer && m.invited !== true ? (
         <TextButton label={t('mfReset')} onPress={() => setConfirmMfa(true)} disabled={busy} />
@@ -189,6 +197,15 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
         onCancel={() => setConfirmMfa(false)}
         onConfirm={() => void resetMfa()}
       />
+      {managingHeld ? (
+        <StaffAccessSheet
+          m={m}
+          visible={managing}
+          onClose={() => setManaging(false)}
+          developer={developer}
+          mfaReset={!developer && accountControl && m.role !== 'admin'}
+        />
+      ) : null}
     </Card>
   );
 }
