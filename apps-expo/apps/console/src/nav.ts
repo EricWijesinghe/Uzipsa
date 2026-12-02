@@ -135,6 +135,15 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         feature: 'call_desk',
         routeOpen: true,
       },
+      // M10.4: the shared company vault; the developer opens the route while it is off (the self-test round trip).
+      {
+        slug: 'vault',
+        icon: 'c_privacy',
+        label: 'navVault',
+        hint: 'navHintVault',
+        feature: 'company_vault',
+        routeOpen: true,
+      },
     ],
   },
   {

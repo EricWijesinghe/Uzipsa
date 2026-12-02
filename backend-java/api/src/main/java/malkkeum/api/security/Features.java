@@ -57,8 +57,15 @@ public final class Features {
      * only after the developer's own cycle (StaffAccessRoutes.selfTested).
      */
     public static final String ACCOUNT_CONTROL = "account_control";
+    /**
+     * M10.4: the shared company vault (logins, authenticator codes, notes, documents), each item under its own key.
+     * Off, the vault routes answer 404 to all but the developer. Turned on only after the developer's round trip
+     * (VaultRoutes.selfTested: create, reveal, rotate).
+     */
+    public static final String COMPANY_VAULT = "company_vault";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL,
+            COMPANY_VAULT);
 
     private Features() {}
 

@@ -19,6 +19,7 @@ import PricingScreen from './pricing';
 import PrivacyScreen from './privacy';
 import QuotesScreen from './quotes';
 import ScheduleScreen from './schedule';
+import VaultScreen from './vault';
 import WorkersScreen from './workers';
 import { ADMIN_SCREENS } from '../sections/admin';
 import { DEV_SCREENS } from '../sections/dev';
@@ -46,6 +47,8 @@ const SCREENS: Record<string, ComponentType> = {
   calls: CallsScreen,
   // M5.2c: ported from the previous console.
   quotes: QuotesScreen,
+  // M10.4: every staff rank reads; admins edit (the screen asks the role).
+  vault: VaultScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */
