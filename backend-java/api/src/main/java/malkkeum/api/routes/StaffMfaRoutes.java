@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
@@ -16,6 +17,7 @@ import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.Rank;
 import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.springframework.http.ResponseEntity;
@@ -263,13 +265,17 @@ public class StaffMfaRoutes {
     // ------------------------------------------------------------------ developer reset
 
     /**
-     * A staff member lost every factor: only the developer clears them (an admin cannot strip another admin's factor or
-     * their own). Every session of that account ends; the account sets a factor up again at its next sign-in.
+     * A staff member lost every factor: the developer clears them; with {@code feature.account_control} on, an admin
+     * clears a consultant's too, after a recent step-up (M10.1). An admin never strips another admin's factor or their
+     * own. Every session of that account ends; the account sets a factor up again at its next sign-in.
      */
     @PostMapping("/v1/admin/staff/{id}/mfa/reset")
     public ResponseEntity<byte[]> reset(HttpServletRequest req, @PathVariable("id") String idText) {
-        Auth.Caller a = guard.developer(req);
+        Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
+        boolean consultant = Rank.ofStaff(db, id).equals(Optional.of(Rank.STAFF));
+        if (consultant && !a.id().equals(id) && Features.on(db, Features.ACCOUNT_CONTROL)) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        else guard.developer(req, a);
         guard.outranksStaff(a, id);
         boolean found = Boolean.TRUE.equals(tx.execute(s -> {
             if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", id).query(Integer.class).optional().isEmpty()) return false;

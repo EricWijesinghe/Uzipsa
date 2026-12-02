@@ -26,6 +26,7 @@ public final class ApiError extends RuntimeException {
     private static ApiError of(int status, String code) { return new ApiError(status, code, Map.of(), code, null); }
 
     public static ApiError unauthorized() { return of(401, "unauthorized"); }
+    public static ApiError unauthorized(String code) { return of(401, code); }
     public static ApiError forbidden() { return of(403, "forbidden"); }
     public static ApiError notFound() { return of(404, "not_found"); }
     public static ApiError conflict(String code) { return of(409, code); }

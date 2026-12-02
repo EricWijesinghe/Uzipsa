@@ -27,6 +27,9 @@ public final class Auth {
     public static final String MFA_AUD = "malkkeum-mfa";
     /** Audience of the step-up a recovery-code sign-in answers: own sign-in factor changes only (StepUp.requireOwnStepup). */
     public static final String STEPUP_RECOVERY_AUD = "malkkeum-stepup-mfa";
+    /** Audience of the token a temporary-password sign-in answers: setting the account's own password only. */
+    public static final String PWCHANGE_AUD = "malkkeum-pwchange";
+    public static final long PWCHANGE_TTL_MIN = 10;
     /** Tolerated clock drift between the signer and the verifier. */
     static final long CLOCK_SKEW_SECS = 30;
     private static final int KID_CHARS = 16;
@@ -118,11 +121,22 @@ public final class Auth {
 
     public static StepUp verifyRecoveryStepup(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), STEPUP_RECOVERY_AUD); }
 
+    /** Change token after a temporary-password sign-in (10 minutes; dies when the epoch moves, as the change does). */
+    public static String issuePwChange(byte[] secret, UUID staff, int epoch) {
+        return issueShort(secret, staff, epoch, Instant.now().getEpochSecond(), malkkeum.api.core.RequestId.uuidV7(), PWCHANGE_AUD, PWCHANGE_TTL_MIN);
+    }
+
+    public static StepUp verifyPwChange(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), PWCHANGE_AUD); }
+
     /** A sign-in token's staff id, epoch and id; any failure is 401. */
     public static StepUp verifyMfa(List<byte[]> keys, String token) { return verifyShortAt(keys, token, Instant.now().getEpochSecond(), MFA_AUD); }
 
     private static String issueShort(byte[] secret, UUID staff, int epoch, long now, UUID jti, String aud) {
-        String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + STEPUP_TTL_MIN * SECS_PER_MIN) + ",\"iat\":" + now
+        return issueShort(secret, staff, epoch, now, jti, aud, STEPUP_TTL_MIN);
+    }
+
+    private static String issueShort(byte[] secret, UUID staff, int epoch, long now, UUID jti, String aud, long ttlMin) {
+        String claims = "{\"sub\":\"" + staff + "\",\"exp\":" + (now + ttlMin * SECS_PER_MIN) + ",\"iat\":" + now
                 + ",\"iss\":\"" + JWT_ISS + "\",\"aud\":\"" + aud + "\",\"ep\":" + epoch
                 + ",\"jti\":\"" + jti + "\"}";
         return Jwt.sign(secret, keyId(secret), claims);

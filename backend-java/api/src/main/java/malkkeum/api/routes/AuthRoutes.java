@@ -303,6 +303,8 @@ public class AuthRoutes {
                 refresh.hash(), id, role.asStr(), OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(REFRESH_TTL_SECS),
                 family == null ? RequestId.uuidV7() : family, device).update();
         int epoch = role.isStaff() ? Auth.staffEpoch(db, id).orElse(0) : 0;
+        // A fresh staff sign-in (not a rotation) is the console's "마지막 로그인".
+        if (role.isStaff() && family == null) Sql.on(db, "UPDATE staff SET last_login_at = now() WHERE id = $1", id).update();
         return Json.obj("access_token", Auth.issueAccessEpoch(cfg.jwtSecret(), id, role, epoch, Edge.currentSite()), "refresh_token", refresh.token(),
                 "role", role.asStr(), "subject", id.toString(), "is_new", isNew);
     }
@@ -468,8 +470,10 @@ public class AuthRoutes {
         lockout.check(keys);
         // No hard lock on the staff row: anyone could keep the developer out with five wrong tries. The per-IP pair lock
         // refuses and the account key only delays (Lockout.keys).
-        Optional<Object[]> row = Sql.on(db, "SELECT id, password_hash, role FROM staff WHERE lower(email) = lower($1) AND active",
-                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)})
+        Optional<Object[]> row = Sql.on(db, """
+                SELECT id, password_hash, role, must_change_password, COALESCE(temp_password_expires_at <= now(), TRUE)
+                  FROM staff WHERE lower(email) = lower($1) AND active""",
+                RustStr.trim(r.email())).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getBoolean(5)})
                 .list().stream().findFirst();
         // Verify against a dummy hash when the account is missing to keep timing uniform.
         String hash = row.map(x -> (String) x[1]).orElse(Passwords.DUMMY_HASH);
@@ -481,6 +485,11 @@ public class AuthRoutes {
         clearStaffFailures(db, id);
         lockout.success(keys);
         Auth.Role role = "admin".equals(row.get()[2]) ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT;
+        // M10.1: a temporary password signs in to one thing only, setting the account's own (StaffAccessRoutes.change).
+        if ((Boolean) row.get()[3]) {
+            if ((Boolean) row.get()[4]) throw ApiError.unauthorized("temp_password_expired");
+            return Http.json(200, Json.obj("password_change_required", true, "change_token", Auth.issuePwChange(cfg.jwtSecret(), id, Auth.staffEpoch(db, id).orElse(0))));
+        }
         StaffMfa.Factors f = StaffMfa.factors(db, req, cfg, id);
         boolean enrol = !f.any() && StaffMfa.required(db, (String) row.get()[2]);
         if (f.any() || enrol) {
