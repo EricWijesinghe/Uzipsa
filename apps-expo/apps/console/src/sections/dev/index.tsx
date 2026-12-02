@@ -41,6 +41,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['call_desk', 'cdDevSwitch', 'cdDevHint'],
   ['native_passkeys', 'npkSwitch', 'npkHint'],
   ['legacy_admin_off', 'legacyOffSwitch', 'legacyOffHint'],
+  ['sign_in_choices', 'sicSwitch', 'sicHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */

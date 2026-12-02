@@ -34,6 +34,7 @@ import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
 import { SecurityCard } from './security';
+import { SignInCard } from './sign-in';
 
 /** Staff passwords: at least 12 characters (server rule). */
 export const PASSWORD_MIN = 12;
@@ -68,6 +69,7 @@ function Account({ a }: { a: Json }) {
       </Card>
       <PasswordCard />
       <SecurityCard />
+      <SignInCard />
       {owner ? (
         <>
           <AlertPhoneCard masked={str(a.alert_phone_masked)} />

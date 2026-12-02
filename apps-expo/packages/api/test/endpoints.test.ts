@@ -412,6 +412,20 @@ const consoleRows: Row[] = [
     { audience: 'all', title: 't', body: 'b', pinned: false, active: false },
   ],
   ['deleteCrewNotice', (a) => v1.deleteCrewNotice(a, 7), 'DELETE', '/v1/admin/crew-notices/7'],
+  // M10.2 sign-in choices
+  ['mySignIn', (a) => v1.mySignIn(a), 'GET', '/v1/admin/me/sign-in'],
+  ['setSignInPreferred', (a) => v1.setSignInPreferred(a, null), 'PUT', '/v1/admin/me/sign-in', { preferred: null }],
+  [
+    'registerStaffDevice',
+    (a) => v1.registerStaffDevice(a, { platform: 'ios', unlock_kind: 'pin', refresh_token: 'rt' }),
+    'POST',
+    '/v1/staff/devices',
+    { platform: 'ios', unlock_kind: 'pin', refresh_token: 'rt' },
+  ],
+  ['forgetStaffDevice', (a) => v1.forgetStaffDevice(a, 'd/1'), 'DELETE', '/v1/staff/devices/d%2F1'],
+  ['accessPolicy', (a) => v1.accessPolicy(a), 'GET', '/v1/admin/access/policy'],
+  ['staffDevices', (a) => v1.staffDevices(a, 's1'), 'GET', '/v1/admin/staff/s1/devices'],
+  ['revokeStaffDevice', (a) => v1.revokeStaffDevice(a, 's1', 'd1'), 'POST', '/v1/admin/staff/s1/devices/d1/revoke'],
 ];
 
 const fieldRows: Row[] = [
