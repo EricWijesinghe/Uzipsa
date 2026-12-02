@@ -12,11 +12,13 @@ import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.Sql;
+import malkkeum.api.integrations.Sms;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Rank;
 import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
@@ -44,9 +46,13 @@ public class StaffMfaRoutes {
     private final TransactionTemplate tx;
     private final Guard guard;
     private final Lockout lockout;
+    private final PasswordHygiene hygiene;
+    private final Sms sms;
 
-    public StaffMfaRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout) {
+    public StaffMfaRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Lockout lockout, PasswordHygiene hygiene, Sms sms) {
         this.db = db;
+        this.hygiene = hygiene;
+        this.sms = sms;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -82,11 +88,25 @@ public class StaffMfaRoutes {
         return new Pending(s.staff(), (String) row[0], s.jti());
     }
 
-    /** Spends the sign-in token and answers the session (the console web gets the refresh token as a cookie). */
-    private ResponseEntity<byte[]> finish(HttpServletRequest req, Pending p, Map<String, Object> extra) {
+    /**
+     * M10.3: the account's password was found in a breach. The factor is proven, so instead of a session the sign-in
+     * answers a change token (StaffAccessRoutes.change); the sign-in token is spent all the same.
+     */
+    private ResponseEntity<byte[]> breachedChange(Pending p) {
+        burn(p);
+        Ops.audit(db, "staff", p.id(), "staff.login_mfa", "staff", Json.obj("password_change_required", true));
+        return Http.json(200, AuthRoutes.changeRequired(db, cfg, p.id(), "breached"));
+    }
+
+    private void burn(Pending p) {
         int burned = Sql.on(db, "INSERT INTO stepup_burned (jti, expires_at) VALUES ($1, now() + make_interval(mins => $2)) ON CONFLICT (jti) DO NOTHING",
                 p.jti(), (int) Auth.STEPUP_TTL_MIN + 1).update();
         if (burned != 1) throw ApiError.unauthorized();
+    }
+
+    /** Spends the sign-in token and answers the session (the console web gets the refresh token as a cookie). */
+    private ResponseEntity<byte[]> finish(HttpServletRequest req, Pending p, Map<String, Object> extra) {
+        burn(p);
         Ops.audit(db, "staff", p.id(), "staff.login_mfa", "staff", Map.of());
         Map<String, Object> out = new HashMap<>(AuthRoutes.issueTokens(db, cfg, p.id(), "admin".equals(p.role()) ? Auth.Role.STAFF_ADMIN : Auth.Role.STAFF_CONSULTANT, false, null));
         out.putAll(extra);
@@ -129,8 +149,9 @@ public class StaffMfaRoutes {
             throw ApiError.unauthorized();
         }
         lockout.success(keys);
+        if (in.recoveryCode() != null) Ops.audit(db, "staff", p.id(), "staff.recovery_code_used", "staff", Map.of());
+        if (hygiene.mustChange(p.id())) return breachedChange(p);
         if (in.recoveryCode() == null) return finish(req, p, Map.of());
-        Ops.audit(db, "staff", p.id(), "staff.recovery_code_used", "staff", Map.of());
         // A recovery code means a lost factor: the session comes with a step-up for its own factor changes only.
         return finish(req, p, Json.obj("stepup_token", Auth.issueRecoveryStepup(cfg.jwtSecret(), p.id(), Auth.staffEpoch(db, p.id()).orElse(0)),
                 "valid_minutes", Auth.STEPUP_TTL_MIN, "recovered", true));
@@ -277,17 +298,21 @@ public class StaffMfaRoutes {
         Auth.Caller a = guard.admin(req);
         UUID id = AuthRoutes.pathUuid(idText);
         boolean consultant = Rank.ofStaff(db, id).equals(Optional.of(Rank.STAFF));
-        if (consultant && !a.id().equals(id) && Features.on(db, Features.ACCOUNT_CONTROL)) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        boolean byAdmin = consultant && !a.id().equals(id) && Features.on(db, Features.ACCOUNT_CONTROL);
+        if (byAdmin) StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
         else guard.developer(req, a);
         guard.outranksStaff(a, id);
-        boolean found = Boolean.TRUE.equals(tx.execute(s -> {
-            if (Sql.on(db, "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", id).query(Integer.class).optional().isEmpty()) return false;
+        String[] phone = tx.execute(s -> {
+            List<String[]> row = Sql.on(db, "SELECT phone FROM staff WHERE id = $1 FOR UPDATE", id).query((rs, n) -> new String[] {rs.getString(1)}).list();
+            if (row.isEmpty()) return null;
             StaffMfa.clearTx(db, id);
             Owner.endSessionsTx(db, id);
-            return true;
-        }));
-        if (!found) throw ApiError.notFound();
-        Ops.audit(db, "staff", a.id(), "staff.mfa_reset", id.toString(), Map.of());
+            Ops.audit(db, "staff", a.id(), "staff.mfa_reset", id.toString(), Map.of());
+            return row.get(0);
+        });
+        if (phone == null) throw ApiError.notFound();
+        // An admin's reset is new power over a consultant: the holder is told, as with a temporary password.
+        if (byAdmin) StaffAccessRoutes.notice(db, sms, id, phone[0], "staff.mfa_reset_notice", "관리자가 2단계 인증을 초기화했어요");
         return Http.json(200, Json.obj("ok", true));
     }
 }

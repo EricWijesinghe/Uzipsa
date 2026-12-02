@@ -1,6 +1,7 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
@@ -16,6 +17,7 @@ import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
 import malkkeum.domain.Req;
 import org.springframework.dao.DuplicateKeyException;
@@ -45,9 +47,11 @@ public class StaffRoutes {
     private final TransactionTemplate tx;
     private final Guard guard;
     private final Owner owner;
+    private final PasswordHygiene hygiene;
 
-    public StaffRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Owner owner) {
+    public StaffRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Owner owner, PasswordHygiene hygiene) {
         this.db = db;
+        this.hygiene = hygiene;
         this.tx = tx;
         this.guard = guard;
         this.owner = owner;
@@ -98,6 +102,7 @@ public class StaffRoutes {
             guard.developer(req, a);
             Owner.requireOwnerSms(db, a.id());
         }
+        List<String> warnings = hygiene.checkInitial(n.password());
         UUID id;
         try {
             id = Sql.on(db, "INSERT INTO staff (email, name, role, password_hash) VALUES ($1,$2,$3,$4) RETURNING id",
@@ -108,7 +113,7 @@ public class StaffRoutes {
         }
         Ops.audit(db, "staff", a.id(), "staff.create", id.toString(), Json.obj("role", n.role()));
         if (n.role().equals("admin")) owner.notify(a.id(), "owner.notice", "새 관리자 계정을 만들었어요");
-        return Http.json(200, Json.obj("id", id.toString()));
+        return Http.json(200, warnings.isEmpty() ? Json.obj("id", id.toString()) : Json.obj("id", id.toString(), "warnings", warnings));
     }
 
     private record Row(boolean owner, String role) {}

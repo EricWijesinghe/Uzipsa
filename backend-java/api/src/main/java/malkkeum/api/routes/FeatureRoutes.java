@@ -64,10 +64,12 @@ public class FeatureRoutes {
         if (name.equals(Features.LEGACY_ADMIN_OFF) && t.on() && !Edge.throughDevHost(req.getHeader(Edge.HEADER))) throw ApiError.conflict("dev_host_required");
         // Account control's self-test: the developer issued a temporary password and that account set its own with it.
         if (name.equals(Features.ACCOUNT_CONTROL) && t.on() && !StaffAccessRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
+        // Breach check's self-test: the developer's lookup of a known-breached word answered a hit (BreachCheckRoutes).
+        if (name.equals(Features.BREACH_CHECK) && t.on() && !BreachCheckRoutes.selfTested(db, a.id())) throw ApiError.conflict("breach_selftest_required");
         // Sign-in choices' self-test: the developer set up a phone unlock and already meets the admin minimum on this host.
         if (name.equals(Features.SIGN_IN_CHOICES) && t.on() && !SignInPolicy.selfTested(db, req, cfg, a.id())) throw ApiError.conflict("unlock_selftest_required");
         // Access review's self-test: the developer looked at who the stale-accounts job would switch off, within a day.
-        if (name.equals(Features.ACCESS_REVIEW) && t.on() && !AccessReviewRoutes.selfTested(db, a.id())) throw ApiError.conflict("selftest_required");
+        if (name.equals(Features.ACCESS_REVIEW) && t.on() && !AccessReviewRoutes.selfTested(db, a.id())) throw ApiError.conflict("review_selftest_required");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));

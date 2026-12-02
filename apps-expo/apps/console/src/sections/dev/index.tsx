@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { adminFeatures, isApiError, useApi } from '@uzipsa/api';
 import {
+  breachTest,
   consoleAppKeys,
   deleteTeamReview,
   putConsoleAppKeys,
@@ -44,6 +45,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['sign_in_choices', 'sicSwitch', 'sicHint'],
   ['autofill_links', 'afSwitch', 'afHint'],
   ['access_review', 'arSwitch', 'arSwitchHint'],
+  ['breach_check', 'brSwitch', 'brHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
@@ -66,20 +68,33 @@ export function DeveloperGuardSection() {
               void run(() => setFeature(api, name, v), {
                 done: 'cSaved',
                 // The former console closes only through the developer host (its self-test).
-                // Access review's self-test: the developer's stale-accounts preview within 24 hours.
-                failure: (e) =>
-                  isApiError(e, 'dev_host_required')
-                    ? t('legacyOffDevHost')
-                    : name === 'access_review' && isApiError(e, 'selftest_required')
-                      ? t('arSelftest')
-                      : null,
+                // Each self-test refusal has its own err_<code> text; null falls back to it.
+                failure: (e) => (isApiError(e, 'dev_host_required') ? t('legacyOffDevHost') : null),
               })
             }
           />
         ))}
+        <BreachTest />
       </Card>
       <ConsoleKeys />
     </>
+  );
+}
+
+/** M10.3 self-test: a known-breached word must come back as a hit before breach_check may go on. */
+function BreachTest() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const toast = useToast();
+  const test = async () => {
+    const r = await run(() => breachTest(api));
+    if (r) toast(t(r.hit ? 'brTestHit' : r.reachable ? 'brTestMiss' : 'brTestDown'));
+  };
+  return (
+    <View style={s.buttons}>
+      <TextButton label={t('brTest')} onPress={() => void test()} disabled={busy} />
+    </View>
   );
 }
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -21,6 +22,7 @@ import malkkeum.api.security.Auth;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
 import malkkeum.domain.Req;
 import org.springframework.dao.DuplicateKeyException;
@@ -54,9 +56,11 @@ public class StaffSmsRoutes {
     private final Guard guard;
     private final Owner owner;
     private final Sms sms;
+    private final PasswordHygiene hygiene;
 
-    public StaffSmsRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Sms sms) {
+    public StaffSmsRoutes(JdbcClient db, Config cfg, TransactionTemplate tx, Guard guard, Owner owner, Sms sms, PasswordHygiene hygiene) {
         this.db = db;
+        this.hygiene = hygiene;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -241,10 +245,14 @@ public class StaffSmsRoutes {
         RedeemInput r = Body.bind(p.node(), RedeemInput.class);
         p.end();
         Passwords.checkPasswordPolicy(r.password()).ifPresent(code -> { throw ApiError.badRequest(code); });
+        List<String> warnings = hygiene.checkNew(Optional.empty(), r.password());
         Attempt a = consumeAttempt(r.phone(), r.code());
-        String hash = Passwords.hashPassword(r.password());
         boolean invite = a.purpose().equals("invite");
+        // Only now is the account known (the code proved it); a repeat costs this guess, as a wrong code would.
+        if (!invite) hygiene.refuseReused(a.staff(), r.password());
+        String hash = Passwords.hashPassword(r.password());
         tx.executeWithoutResult(s -> {
+            PasswordHygiene.replacingTx(db, a.staff());
             int burned = Sql.on(db, "DELETE FROM staff_sms_codes WHERE id = $1", a.id()).update();
             // A reset cannot revive a deactivated account; an invite activates it.
             Optional<UUID> updated = Sql.on(db, """
@@ -256,7 +264,7 @@ public class StaffSmsRoutes {
             Owner.endSessionsTx(db, a.staff());
         });
         Ops.audit(db, "staff", a.staff(), "staff.code_redeemed", a.staff().toString(), Json.obj("purpose", a.purpose()));
-        return Http.json(200, Json.obj("ok", true));
+        return Http.json(200, warnings.isEmpty() ? Json.obj("ok", true) : Json.obj("ok", true, "warnings", warnings));
     }
 
     /** Counts one guess against the newest live code for the phone (atomically, before comparing), then checks it. */

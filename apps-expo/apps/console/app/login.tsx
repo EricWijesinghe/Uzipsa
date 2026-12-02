@@ -14,6 +14,7 @@ import {
   useApi,
   useSession,
   type MfaChallenge,
+  type PasswordChange,
   type TotpSetup,
 } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
@@ -24,6 +25,15 @@ import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING, isAdmin } from '../src/nav';
 import { holdChangeToken } from '../src/pending-change';
 import { ADMIN_BUILD } from '../src/sections/admin/build';
+
+/**
+ * The account sets its own password first (app/password.tsx): after a temporary password, or (M10.3) a password found in
+ * a breach. The token is kept in memory only.
+ */
+const toPasswordChange = (next: PasswordChange) => {
+  holdChangeToken(next.changeToken);
+  router.push(next.breached ? '/password?mode=change&reason=breached' : '/password?mode=change');
+};
 
 /**
  * Staff sign-in (k01): email and password, then a second factor when the account has one (authenticator code,
@@ -73,10 +83,8 @@ export default function Login() {
       const next = await staffLogin(api, email.trim(), password);
       setBusy(false);
       if (next && 'changeToken' in next) {
-        // A temporary password: the account sets its own first (app/password.tsx), the token kept in memory only.
-        holdChangeToken(next.changeToken);
         setPassword('');
-        router.push('/password?mode=change');
+        toPasswordChange(next);
         return;
       }
       setChallenge(next);
@@ -183,11 +191,16 @@ function SecondStep({
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(ADMIN_BUILD || !onlyRecovery ? null : t('err_web_only'));
-  const attempt = async (action: () => Promise<void>) => {
+  const attempt = async (action: () => Promise<PasswordChange | null>) => {
     setBusy(true);
     setFailure(null);
     try {
-      await action();
+      const change = await action();
+      if (change) {
+        // The factor is proven but the password was found in a breach: a new one before the session.
+        onRestart();
+        toPasswordChange(change);
+      }
     } catch (e) {
       // 401 here is a wrong factor or an expired sign-in step (5 minutes): both start the same way again.
       setFailure(isApiError(e, 'cancelled') ? null : isApiError(e) && e.status === 401 ? t('mfWrong') : error(e));
