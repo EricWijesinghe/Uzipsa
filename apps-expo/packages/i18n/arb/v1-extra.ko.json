@@ -1034,5 +1034,14 @@
   "clFixAnswered": "받은 사람",
   "clMe": "나",
   "clAllDates": "전체 기간",
-  "clNobody": "없음"
+  "clNobody": "없음",
+  "npkSwitch": "앱 패스키 (상담·관리 앱)",
+  "npkHint": "켜면 상담 앱과 관리 앱이 이 주소의 패스키로 로그인해요. 먼저 아래에 두 앱의 앱 서명 키 지문을, 앱 링크 설정에 Apple 팀 ID를 넣어 주세요.",
+  "err_passkey_add_on_web": "이 기기에서는 패스키를 웹 콘솔에서 추가해 주세요. 추가한 패스키로 앱에서도 로그인할 수 있어요.",
+  "err_web_only": "이 기능은 웹 콘솔에서 써 주세요.",
+  "npkKeysTitle": "콘솔 앱 서명 키",
+  "npkKeysHint": "상담 앱과 관리 앱의 Play 앱 서명 키 SHA-256 지문이에요 (Play Console → 앱 무결성). 한 줄에 하나, 최대 4개. 이 키만 콘솔 패스키에 서명할 수 있어요. 업로드 키나 다른 앱의 키는 넣지 마세요.",
+  "err_app_link_fingerprint": "SHA-256 지문이 아닌 줄이 있어요 (AB:CD:… 처럼 32쌍).",
+  "err_app_link_too_many_certs": "지문이 너무 많아요.",
+  "npkKeysSave": "서명 키 저장"
 }

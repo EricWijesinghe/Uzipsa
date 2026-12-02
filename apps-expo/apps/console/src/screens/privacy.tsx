@@ -21,9 +21,8 @@ import { PrimaryButton, SecondaryButton, TextButton, Txt, light, space, useToast
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { saveBlob } from '../files';
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Screen, auditStamp, str, useAdmin, useRun } from '../kit';
 import { isAdmin } from '../nav';
-import { auditStamp } from './audit';
 
 /** True when the typed phone is the customer's (digits compared). */
 export const phoneMatches = (typed: string, phone: string) =>

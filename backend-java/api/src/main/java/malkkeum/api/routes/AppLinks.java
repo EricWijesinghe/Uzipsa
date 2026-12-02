@@ -12,8 +12,10 @@ import malkkeum.api.core.RustStr;
 import malkkeum.api.core.Body;
 import malkkeum.api.core.Sql;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
+import malkkeum.api.security.WebAuthn;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,9 +35,21 @@ import tools.jackson.databind.annotation.JsonNaming;
 public class AppLinks {
     /** Built-in store app ids (customer, partner): Android applicationId and iOS bundle identifier. */
     static final List<String> APP_IDS = List.of("kr.co.dahae.customer", "kr.co.dahae.partner");
+    /**
+     * The staff and admin console apps (M5.1, apps-expo/apps/console/app.config.ts): passkey sign-in only, named in both
+     * files while feature.native_passkeys is on. The admin app is Android only (Managed Google Play). Their Android
+     * statements and app-signed passkeys trust only the console app keys ({@link #CONSOLE_KEYS_KEY}), never the
+     * customer and partner certificates: a leaked key of those apps must not sign developer assertions.
+     */
+    static final List<String> CONSOLE_ANDROID_IDS = List.of("kr.co.uzipsa.console", "kr.co.uzipsa.admin");
+    static final List<String> CONSOLE_IOS_IDS = List.of("kr.co.uzipsa.console");
     /** Naver login returns here; must match the apps' intent filter and applinks entry. */
     static final String NAVER_CALLBACK_PATH = "/auth/naver/callback";
     private static final String SETTINGS_KEY = "app_links";
+    /** Uzipsa only (M5.1): the console apps' Play app-signing fingerprints, `{android_cert_sha256: [...]}`. */
+    private static final String CONSOLE_KEYS_KEY = "console_app_keys";
+    /** Desk app and admin app, each with a rotation spare. */
+    private static final int MAX_CONSOLE_CERTS = 4;
 
     /** Link values: certificate fingerprints, Apple team id, app ids (empty = built-in). */
     record Links(List<String> androidCertSha256, Optional<String> appleTeamId, List<String> androidPackages, List<String> iosBundleIds) {}
@@ -58,8 +72,10 @@ public class AppLinks {
         this.owner = owner;
     }
 
+    Links current() { return current(db, cfg); }
+
     /** Saved values when the owner has saved any, otherwise the env values. A row that does not decode is a 500. */
-    Links current() {
+    static Links current(JdbcClient db, Config cfg) {
         Object stored = Json.setting(db, SETTINGS_KEY);
         if (stored == null) return new Links(cfg.androidCertSha256(), cfg.appleTeamId(), List.of(), List.of());
         if (!(stored instanceof Map<?, ?> m)) throw ApiError.internal("app_links row does not decode", null);
@@ -90,26 +106,61 @@ public class AppLinks {
                 "target", Json.obj("namespace", "android_app", "package_name", id, "sha256_cert_fingerprints", certs))).toList();
     }
 
+    /**
+     * With console app keys: one more statement per console app that lets it use this host's passkeys (Credential
+     * Manager), signed by those keys only. No app-links certificates: no app-links statements.
+     */
+    static List<Object> assetlinksDocument(List<String> certs, List<String> appIds, List<String> consoleCerts) {
+        List<Object> doc = new ArrayList<>(certs.isEmpty() ? List.of() : assetlinksDocument(certs, appIds));
+        if (!consoleCerts.isEmpty()) for (String id : CONSOLE_ANDROID_IDS) doc.add(Json.obj("relation", List.of("delegate_permission/common.get_login_creds"),
+                "target", Json.obj("namespace", "android_app", "package_name", id, "sha256_cert_fingerprints", consoleCerts)));
+        return doc;
+    }
+
     /** Apple App Site Association: applinks for the Naver callback and webcredentials for the same apps. */
-    static Map<String, Object> aasaDocument(String team, List<String> bundleIds) {
+    static Map<String, Object> aasaDocument(String team, List<String> bundleIds) { return aasaDocument(team, bundleIds, false); }
+
+    /** With the console apps: webcredentials (passkeys) only, never the Naver callback. */
+    static Map<String, Object> aasaDocument(String team, List<String> bundleIds, boolean consoleApps) {
         List<String> appIds = bundleIds.stream().map(id -> team + "." + id).toList();
+        List<String> credApps = new ArrayList<>(appIds);
+        if (consoleApps) CONSOLE_IOS_IDS.stream().map(id -> team + "." + id).filter(id -> !credApps.contains(id)).forEach(credApps::add);
         return Json.obj("applinks", Json.obj("details", List.of(Json.obj("appIDs", appIds,
                         "components", List.of(Json.obj("/", NAVER_CALLBACK_PATH, "comment", "Naver login"))))),
-                "webcredentials", Json.obj("apps", appIds));
+                "webcredentials", Json.obj("apps", credApps));
+    }
+
+    /** The console app keys while feature.native_passkeys is on; else none. A row that does not decode is a 500. */
+    static List<String> consoleCerts(JdbcClient db) {
+        if (!Features.on(db, Features.NATIVE_PASSKEYS)) return List.of();
+        return savedConsoleCerts(db);
+    }
+
+    private static List<String> savedConsoleCerts(JdbcClient db) {
+        Object stored = Json.setting(db, CONSOLE_KEYS_KEY);
+        if (stored == null) return List.of();
+        if (!(stored instanceof Map<?, ?> m)) throw ApiError.internal("console_app_keys row does not decode", null);
+        return strings(m, "android_cert_sha256");
+    }
+
+    /** The console apps' Android signing keys as passkey origins, while feature.native_passkeys is on; else none. */
+    public static List<String> consoleApkKeyHashes(JdbcClient db, Config cfg) {
+        return consoleCerts(db).stream().map(WebAuthn::apkKeyHash).toList();
     }
 
     @GetMapping("/.well-known/assetlinks.json")
     public ResponseEntity<byte[]> assetlinks() {
         Links links = current();
-        if (links.androidCertSha256().isEmpty()) return ResponseEntity.status(404).build();
-        return Http.json(200, assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages())));
+        List<String> console = consoleCerts(db);
+        if (links.androidCertSha256().isEmpty() && console.isEmpty()) return ResponseEntity.status(404).build();
+        return Http.json(200, assetlinksDocument(links.androidCertSha256(), idsOrDefault(links.androidPackages()), console));
     }
 
     @GetMapping("/.well-known/apple-app-site-association")
     public ResponseEntity<byte[]> appleAppSiteAssociation() {
         Links links = current();
         if (links.appleTeamId().isEmpty()) return ResponseEntity.status(404).build();
-        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds())));
+        return Http.json(200, aasaDocument(links.appleTeamId().get(), idsOrDefault(links.iosBundleIds()), Features.on(db, Features.NATIVE_PASSKEYS)));
     }
 
     // ------------------------------------------------------------------ owner console
@@ -129,17 +180,7 @@ public class AppLinks {
 
     /** Checks and normalises owner input with the env rules: SHA-256 fingerprints and 10-character Team IDs. rust: app_links.rs::clean. */
     static Links clean(LinksInput in) throws Refused {
-        List<String> certsIn = orEmpty(in.androidCertSha256());
-        if (certsIn.size() > MAX_CERTS) throw new Refused("app_link_too_many_certs");
-        List<String> certs;
-        try {
-            certs = new ArrayList<>(Config.certFingerprints("ANDROID_CERT_SHA256", certsIn.stream().map(RustStr::trim).toList()));
-        } catch (Config.ConfigError e) {
-            throw new Refused("app_link_fingerprint");
-        }
-        java.util.Collections.sort(certs);
-        List<String> deduped = new ArrayList<>();
-        for (String c : certs) if (deduped.isEmpty() || !deduped.get(deduped.size() - 1).equals(c)) deduped.add(c);
+        List<String> deduped = cleanCerts(orEmpty(in.androidCertSha256()), MAX_CERTS);
         Optional<String> team = Optional.ofNullable(in.appleTeamId()).map(RustStr::trim).filter(t -> !t.isEmpty());
         Optional<String> teamId;
         try {
@@ -147,7 +188,17 @@ public class AppLinks {
         } catch (Config.ConfigError e) {
             throw new Refused("app_link_team_id");
         }
-        return new Links(List.copyOf(deduped), teamId, cleanIds(orEmpty(in.androidPackages()), false), cleanIds(orEmpty(in.iosBundleIds()), true));
+        return new Links(deduped, teamId, cleanIds(orEmpty(in.androidPackages()), false), cleanIds(orEmpty(in.iosBundleIds()), true));
+    }
+
+    /** Upper-case SHA-256 fingerprints, sorted and deduplicated, at most {@code max}. */
+    static List<String> cleanCerts(List<String> in, int max) throws Refused {
+        if (in.size() > max) throw new Refused("app_link_too_many_certs");
+        try {
+            return Config.certFingerprints("ANDROID_CERT_SHA256", in.stream().map(RustStr::trim).toList()).stream().sorted().distinct().toList();
+        } catch (Config.ConfigError e) {
+            throw new Refused("app_link_fingerprint");
+        }
     }
 
     /** Trimmed, deduplicated in order, at most four. */
@@ -231,5 +282,39 @@ public class AppLinks {
     public ResponseEntity<byte[]> verifyLinks(HttpServletRequest req) {
         guard.admin(req);
         return Http.json(200, preview(input(req), "unsaved"));
+    }
+
+    // ------------------------------------------------------------------ console app keys (Uzipsa only, M5.1)
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record ConsoleKeysInput(List<String> androidCertSha256) {}
+
+    /** The console apps' Play app-signing fingerprints, saved whether or not the switch is on. */
+    @GetMapping("/v1/admin/console-app-keys")
+    public ResponseEntity<byte[]> getConsoleKeys(HttpServletRequest req) {
+        guard.developerRank(req);
+        return Http.json(200, Json.obj("android_cert_sha256", savedConsoleCerts(db)));
+    }
+
+    /** Developer step-up: these keys may sign admin and developer passkey assertions. Validated before the gate. */
+    @PutMapping("/v1/admin/console-app-keys")
+    public ResponseEntity<byte[]> putConsoleKeys(HttpServletRequest req) {
+        Auth.Caller a = guard.developerRank(req);
+        Body.Parsed p = Body.struct(req, ConsoleKeysInput.class);
+        ConsoleKeysInput in = Body.bind(p.node(), ConsoleKeysInput.class);
+        p.end();
+        List<String> certs;
+        try {
+            certs = cleanCerts(orEmpty(in.androidCertSha256()), MAX_CONSOLE_CERTS);
+        } catch (Refused e) {
+            throw ApiError.badRequest(e.getMessage());
+        }
+        guard.developer(req, a);
+        Map<String, Object> row = Json.obj("android_cert_sha256", certs);
+        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()",
+                CONSOLE_KEYS_KEY, Sql.jsonb(row)).update();
+        Ops.audit(db, "staff", a.id(), "console_app_keys.update", "console_app_keys", row);
+        owner.notify(a.id(), "owner.notice", "콘솔 앱 서명 키를 바꿨어요");
+        return Http.json(200, row);
     }
 }

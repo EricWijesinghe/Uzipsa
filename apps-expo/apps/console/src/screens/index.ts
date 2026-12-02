@@ -3,12 +3,8 @@
 
 import { createElement, type ComponentType, type ReactElement } from 'react';
 
-import AccountScreen from './account';
 import AssignScreen from './assign';
-import AuditScreen from './audit';
-import CallDeskScreen from './call-desk';
 import CallsScreen from './calls';
-import BannersScreen from './content';
 import CrewScreen from './crew';
 import CustomersScreen from './customers';
 import FieldSettleScreen from './field-settle';
@@ -16,50 +12,34 @@ import InboxScreen from './inbox';
 import IntakeScreen from './intake';
 import LeadsScreen from './leads';
 import MarketingScreen from './marketing';
-import NotifyScreen from './notify';
 import OpsScreen from './ops';
-import PayoutAccountsScreen from './payout-accounts';
 import PhoneOrdersScreen from './phone-orders';
 import PriceMatrixScreen from './price-matrix';
 import PricingScreen from './pricing';
 import PrivacyScreen from './privacy';
-import RulesScreen from './rules';
 import ScheduleScreen from './schedule';
-import SettingsScreen from './settings';
-import SmsScreen from './sms';
-import StaffScreen from './staff';
-import TeamDevicesScreen from './team-devices';
 import WorkersScreen from './workers';
+import { ADMIN_SCREENS } from '../sections/admin';
 
+// Admin-only screens come from sections/admin, which the staff native build leaves out.
 const SCREENS: Record<string, ComponentType> = {
+  ...ADMIN_SCREENS,
   inbox: InboxScreen,
   schedule: ScheduleScreen,
   assign: AssignScreen,
   'field-settle': FieldSettleScreen,
   'phone-orders': PhoneOrdersScreen,
   pricing: PricingScreen,
-  banners: BannersScreen,
   marketing: MarketingScreen,
   customers: CustomersScreen,
   intake: IntakeScreen,
-  staff: StaffScreen,
-  // 재무: payee account approvals (M2.4); payouts themselves are still in the previous console.
-  finance: PayoutAccountsScreen,
-  account: AccountScreen,
-  settings: SettingsScreen,
-  rules: RulesScreen,
-  notify: NotifyScreen,
-  sms: SmsScreen,
   ops: OpsScreen,
-  audit: AuditScreen,
   privacy: PrivacyScreen,
   leads: LeadsScreen,
   'price-matrix': PriceMatrixScreen,
-  'team-devices': TeamDevicesScreen,
   workers: WorkersScreen,
   crew: CrewScreen,
   calls: CallsScreen,
-  'call-desk': CallDeskScreen,
 };
 
 /** The section's screen, or null for a folded row that has none. */

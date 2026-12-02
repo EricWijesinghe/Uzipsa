@@ -157,6 +157,28 @@ class PublicPagesTest {
     }
 
     @Test
+    void consoleAppsJoinTheFilesOnlyForPasskeysAndOnlyWhenSwitchedOn() {
+        assertEquals(AppLinks.assetlinksDocument(List.of("AA:BB"), AppLinks.APP_IDS), AppLinks.assetlinksDocument(List.of("AA:BB"), AppLinks.APP_IDS, List.of()));
+        List<Object> doc = AppLinks.assetlinksDocument(List.of("AA:BB"), AppLinks.APP_IDS, List.of("CC:DD"));
+        assertEquals(4, doc.size());
+        assertEquals(List.of("delegate_permission/common.handle_all_urls"), Json.at(doc.get(0), "relation"));
+        assertEquals(List.of("AA:BB"), Json.at(doc.get(0), "target", "sha256_cert_fingerprints"));
+        assertEquals("kr.co.uzipsa.console", Json.at(doc.get(2), "target", "package_name"));
+        assertEquals("kr.co.uzipsa.admin", Json.at(doc.get(3), "target", "package_name"));
+        assertEquals(List.of("delegate_permission/common.get_login_creds"), Json.at(doc.get(3), "relation"));
+        // Only the console app keys sign for the console apps, never the customer and partner certificates.
+        assertEquals(List.of("CC:DD"), Json.at(doc.get(3), "target", "sha256_cert_fingerprints"));
+        assertEquals(2, AppLinks.assetlinksDocument(List.of(), AppLinks.APP_IDS, List.of("CC:DD")).size(), "console keys without app links");
+        assertEquals(AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.x")), AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.x"), false));
+        Map<String, Object> aasa = AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.x"), true);
+        assertEquals("{\"applinks\":{\"details\":[{\"appIDs\":[\"ABCDE12345.kr.co.x\"],\"components\":[{\"/\":\"/auth/naver/callback\",\"comment\":\"Naver login\"}]}]},"
+                + "\"webcredentials\":{\"apps\":[\"ABCDE12345.kr.co.x\",\"ABCDE12345.kr.co.uzipsa.console\"]}}", SerdeJson.write(aasa));
+        // A console id the owner already listed is not named twice.
+        assertEquals(List.of("ABCDE12345.kr.co.uzipsa.console"),
+                Json.at(AppLinks.aasaDocument("ABCDE12345", List.of("kr.co.uzipsa.console"), true), "webcredentials", "apps"));
+    }
+
+    @Test
     void tlsAskAllowsAliasesTheirWwwFormAndAFreshPendingMove() {
         assertTrue(Domains.validDomain("shop.example.com"));
         assertTrue(Domains.validDomain("xn--3e0b707e.xn--3e0b707e"));

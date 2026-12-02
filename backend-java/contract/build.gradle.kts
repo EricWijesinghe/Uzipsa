@@ -35,6 +35,10 @@ tasks.test {
     }
     // The former-domain cases send their own Host header, which the JDK client refuses by default.
     systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
+    // A server may close an idle keep-alive connection just as the client reuses it from the pool; the JDK then gets EOF
+    // before any byte and retries GET on a fresh connection but fails a POST ("header parser received no bytes"). The
+    // request never reached the server (nothing came back on that connection), so retrying any method is safe here.
+    systemProperty("jdk.httpclient.enableAllMethodRetry", "true")
     // A server is external state: never serve a cached result.
     outputs.upToDateWhen { false }
 }

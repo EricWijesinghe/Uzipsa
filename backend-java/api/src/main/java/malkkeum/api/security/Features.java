@@ -40,7 +40,13 @@ public final class Features {
      * the call log and memos. Off, the webhooks and those routes answer 404 and nothing is stored.
      */
     public static final String CALL_DESK = "call_desk";
-    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK);
+    /**
+     * M5.1: the staff and admin console apps (kr.co.uzipsa.console, kr.co.uzipsa.admin) sign in with this host's passkeys:
+     * the well-known files name them and Android app-signed assertions are accepted. Off, both files and passkeys stay web-only.
+     */
+    public static final String NATIVE_PASSKEYS = "native_passkeys";
+    public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
+            NATIVE_PASSKEYS);
 
     private Features() {}
 
