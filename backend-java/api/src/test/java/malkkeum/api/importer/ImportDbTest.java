@@ -209,7 +209,7 @@ class ImportDbTest {
                     + " AND data->>'executor_company_id' = '2'"), "no other company's order or message is staged");
             assertEquals(2, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE batch_id = $1 AND src_table = 'order_status_histories'", noKey));
             assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE (data -> 'intake_token') IS NOT NULL"));
-            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE src_table = 'balance_requests' AND data ? 'account_number'"),
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE src_table = 'balance_requests' AND (data -> 'account_number') IS NOT NULL"),
                     "a balance request's account is never staged");
             Map<String, Object> v = importer.dryRun(noKey, SERVICE, Map.of(), DEV);
             assertEquals(3, n(v, "flagged", "phone_needs_key"));
@@ -262,7 +262,7 @@ class ImportDbTest {
                    AND contract_agreed_at = '2026-10-02 09:00:00+09' AND contract_snapshot -> 'contract' ->> 'title' = '시험 계약서'"""));
         assertEquals(1, count("SELECT count(*) FROM bookings WHERE number = 'IC-2' AND time_slot = 'between' AND start_hour = 9 AND stage = 'deposit_guided'"),
                 "BETWEEN maps instead of failing the dry run");
-        assertEquals(0, count("SELECT count(*) FROM message_archive WHERE body ~ '999-?111111' OR account_snapshot ? 'account_number'"));
+        assertEquals(0, count("SELECT count(*) FROM message_archive WHERE body ~ '999-?111111' OR (account_snapshot -> 'account_number') IS NOT NULL"));
         assertEquals(2, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'account_last4' = '3333' AND body LIKE '%3333%'"));
         assertEquals(1, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'kind' = 'bank_guide'"));
         assertEquals(1, count("SELECT count(*) FROM message_archive WHERE account_snapshot ->> 'kind' = 'deposit_guide'"));
