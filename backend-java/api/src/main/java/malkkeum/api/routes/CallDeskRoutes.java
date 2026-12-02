@@ -1,6 +1,7 @@
 package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
@@ -31,10 +32,10 @@ import tools.jackson.databind.annotation.JsonNaming;
  * The call desk's office side (M4.1, behind feature.call_desk; the console screens are M4.2). Admins register keyphones
  * (070), assign each to a desk and map the 050 numbers; the Centrex password is the developer's alone with a step-up and
  * is never returned. Staff read the call log and keep one memo per call, every earlier text kept and the edit audited.
+ * M4.2: staff see the keyphone of their own desk only (plan 2.2) and read the 050 mapping; the log is searchable.
  */
 @RestController
 public class CallDeskRoutes {
-    static final int LIST_LIMIT = 200;
     static final int MEMO_MAX = 2000;
     static final int LABEL_MAX = 40;
     static final int PASSWORD_MAX = 64;
@@ -73,12 +74,13 @@ public class CallDeskRoutes {
             jsonb_build_object('id', p.id, 'number', p.number, 'exten', p.exten, 'label', p.label, 'staff_id', p.staff_id, 'staff_name', s.name,
                                'active', p.active, 'password_set', p.centrex_pass_enc IS NOT NULL, 'created_at', p.created_at)""";
 
+    /** Admins: every keyphone; staff: the keyphones of their own desk (plan 2.2). */
     @GetMapping("/v1/admin/call-desk/phones")
     public ResponseEntity<byte[]> phones(HttpServletRequest req) {
-        guard.admin(req);
+        Auth.Caller a = guard.staff(req);
         requireOn();
         return Http.json(200, Json.obj("items", json("SELECT COALESCE(jsonb_agg(" + PHONE_JSON + " ORDER BY p.number), '[]')::text"
-                + " FROM desk_phones p LEFT JOIN staff s ON s.id = p.staff_id")));
+                + " FROM desk_phones p LEFT JOIN staff s ON s.id = p.staff_id WHERE $1 OR p.staff_id = $2", a.role() == Auth.Role.STAFF_ADMIN, a.id())));
     }
 
     /** {@code staff_id}: null keeps, "" clears, else a live staff id. */
@@ -181,12 +183,15 @@ public class CallDeskRoutes {
 
     // ------------------------------------------------------------------ 050 numbers
 
-    /** Staff read the mapping (business settings: staff read); admins change it. */
+    /** Staff read the mapping (plan 2.2 business settings); with the active brands, sources and regions to pick from. */
     @GetMapping("/v1/admin/call-desk/numbers")
     public ResponseEntity<byte[]> numbers(HttpServletRequest req) {
         guard.staff(req);
         requireOn();
-        return Http.json(200, Json.obj("items", json("""
+        return Http.json(200, Json.obj("brands", json("SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY name), '[]')::text FROM brands WHERE active"),
+                "sources", json("SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY name), '[]')::text FROM inflow_sources WHERE active"),
+                "regions", json("SELECT COALESCE(jsonb_agg(jsonb_build_object('code', code, 'name', name) ORDER BY sort, code), '[]')::text FROM regions WHERE active"),
+                "items", json("""
                 SELECT COALESCE(jsonb_agg(jsonb_build_object('number', v.number, 'brand_id', v.brand_id, 'region_code', v.region_code,
                        'district', v.district, 'inflow_source_id', v.inflow_source_id, 'memo', v.memo, 'active', v.active,
                        'mapped', v.brand_id IS NOT NULL AND v.region_code IS NOT NULL AND v.inflow_source_id IS NOT NULL) ORDER BY v.number), '[]')::text
@@ -229,23 +234,42 @@ public class CallDeskRoutes {
             jsonb_build_object('id', c.id, 'caller', c.caller, 'virtual_number', c.virtual_number, 'brand_name', c.brand_name,
                                'region_name', c.region_name, 'district', c.district, 'inflow_source_name', c.inflow_source_name, 'status', c.status,
                                'started_at', c.started_at, 'connected_at', c.connected_at, 'ended_at', c.ended_at, 'in_duration_sec', c.in_duration_sec,
-                               'answered_phone_id', c.answered_phone_id, 'answered_by', c.answered_by, 'memo', m.body, 'memo_revision', m.revision)""";
+                               'answered_phone_id', c.answered_phone_id, 'answered_by', c.answered_by, 'answered_by_name', ab.name, 'memo', m.body,
+                               'memo_revision', m.revision)""";
+    private static final String CALL_FROM = " FROM calls c LEFT JOIN call_memos m ON m.call_id = c.id LEFT JOIN staff ab ON ab.id = c.answered_by";
+    static final int PAGE = 100;
 
-    /** {@code ?caller=<digits> &status=}; newest first, at most 200. */
+    /**
+     * {@code ?caller=} (3+ digits anywhere in the number) {@code &q=} (memo words) {@code &status= &from= &to=} (KST dates)
+     * {@code &mine=true} (answered by me or rung on my desk) {@code &before=<id>}; newest first, 100 a page, {@code next} the
+     * {@code before} of the next page or null.
+     */
     @GetMapping("/v1/admin/calls")
     public ResponseEntity<byte[]> calls(HttpServletRequest req) {
-        guard.staff(req);
+        Auth.Caller a = guard.staff(req);
         requireOn();
         Query q = Query.parse(req.getQueryString());
-        String rawCaller = q.opt("caller").orElse(null);
-        String caller = rawCaller == null ? null : Telephony.normalizeCaller(rawCaller);
-        // An unreadable number is refused, never read as "no filter" (that would list everyone's numbers).
-        if (rawCaller != null && caller == null) throw ApiError.badRequest("invalid_caller");
+        String caller = q.opt("caller").map(Telephony::normalizeCaller).orElse(null);
+        if (q.opt("caller").isPresent() && (caller == null || caller.length() < 3)) throw ApiError.badRequest("invalid_caller");
+        String memo = q.opt("q").map(String::strip).filter(t -> !t.isEmpty()).orElse(null);
+        if (memo != null && memo.length() > 50) throw ApiError.badRequest("invalid_query");
         String status = q.opt("status").orElse(null);
         if (status != null && !java.util.List.of("ringing", "answered", "missed", "unknown").contains(status)) throw ApiError.badRequest("invalid_status");
-        return Http.json(200, Json.obj("items", json("SELECT COALESCE(jsonb_agg(x.j ORDER BY x.id DESC), '[]')::text FROM (SELECT c.id, " + CALL_JSON
-                + " AS j FROM calls c LEFT JOIN call_memos m ON m.call_id = c.id WHERE ($1::text IS NULL OR c.caller = $1)"
-                + " AND ($2::text IS NULL OR c.status = $2) ORDER BY c.id DESC LIMIT $3) x", caller, status, LIST_LIMIT)));
+        java.time.LocalDate from = q.opt("from").map(d -> malkkeum.api.core.RustTime.parseNaiveDate(d).orElseThrow(Query::bad)).orElse(null);
+        java.time.LocalDate to = q.opt("to").map(d -> malkkeum.api.core.RustTime.parseNaiveDate(d).orElseThrow(Query::bad)).orElse(null);
+        long before = q.opt("before").map(CallDeskRoutes::pathId).orElse(Long.MAX_VALUE);
+        boolean mine = q.opt("mine").map("true"::equals).orElse(false);
+        Object items = json("SELECT COALESCE(jsonb_agg(x.j ORDER BY x.id DESC), '[]')::text FROM (SELECT c.id, " + CALL_JSON + " AS j" + CALL_FROM + " " + """
+                 WHERE c.id < $1 AND ($2::text IS NULL OR c.caller LIKE '%' || $2 || '%') AND ($3::text IS NULL OR c.status = $3)
+                   AND ($4::text IS NULL OR m.body ILIKE '%' || replace(replace(replace($4, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%')
+                   AND ($5::date IS NULL OR c.started_at >= ($5::date)::timestamp AT TIME ZONE 'Asia/Seoul')
+                   AND ($6::date IS NULL OR c.started_at < ($6::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')
+                   AND (NOT $7 OR c.answered_by = $8 OR EXISTS (SELECT 1 FROM call_rings r JOIN desk_phones p ON p.id = r.phone_id
+                                                              WHERE r.call_id = c.id AND p.staff_id = $8))
+                 ORDER BY c.id DESC LIMIT $9) x""", before, caller, status, memo, from, to, mine, a.id(), PAGE);
+        List<?> rows = (List<?>) items;
+        Object next = rows.size() == PAGE ? Json.at(rows.get(PAGE - 1), "id") : null;
+        return Http.json(200, Json.obj("items", rows, "next", next));
     }
 
     @GetMapping("/v1/admin/calls/{id}")
@@ -258,11 +282,13 @@ public class CallDeskRoutes {
     private Object detail(long id) {
         String text = Sql.on(db, "SELECT (" + CALL_JSON + """
                  || jsonb_build_object(
-                    'rings', (SELECT COALESCE(jsonb_agg(jsonb_build_object('phone_id', r.phone_id, 'staff_id', r.staff_id, 'rang_at', r.rang_at)
-                              ORDER BY r.rang_at), '[]') FROM call_rings r WHERE r.call_id = c.id),
+                    'rings', (SELECT COALESCE(jsonb_agg(jsonb_build_object('phone_id', r.phone_id, 'staff_id', r.staff_id, 'rang_at', r.rang_at,
+                              'label', p.label, 'number', p.number, 'staff_name', rs.name) ORDER BY r.rang_at), '[]')
+                                FROM call_rings r JOIN desk_phones p ON p.id = r.phone_id LEFT JOIN staff rs ON rs.id = r.staff_id WHERE r.call_id = c.id),
                     'memo_history', (SELECT COALESCE(jsonb_agg(jsonb_build_object('revision', h.revision, 'body', h.body, 'written_by', h.written_by,
-                              'written_at', h.written_at) ORDER BY h.revision DESC), '[]') FROM call_memo_revisions h WHERE h.call_id = c.id)))::text
-                  FROM calls c LEFT JOIN call_memos m ON m.call_id = c.id WHERE c.id = $1""", id).query(String.class).optional()
+                              'written_by_name', w.name, 'written_at', h.written_at) ORDER BY h.revision DESC), '[]')
+                                FROM call_memo_revisions h LEFT JOIN staff w ON w.id = h.written_by WHERE h.call_id = c.id)))::text""" + CALL_FROM
+                + " WHERE c.id = $1", id).query(String.class).optional()
                 .orElseThrow(ApiError::notFound);
         return SerdeJson.parse(text);
     }
@@ -303,6 +329,7 @@ public class CallDeskRoutes {
         MemoInput in = StaffRoutes.strict(req, MemoInput.class);
         String body = in.body().strip();
         if (body.codePointCount(0, body.length()) > MEMO_MAX) throw ApiError.badRequest("memo_too_long");
+        if (in.revision() < 0 || in.revision() >= 1_000_000) throw ApiError.badRequest("invalid_revision");
         if (Sql.on(db, "SELECT count(*) FROM calls WHERE id = $1", id).query(Long.class).single() == 0) throw ApiError.notFound();
         int next = in.revision() + 1;
         // The revision check is in the statement: two editors starting from the same text cannot both win.

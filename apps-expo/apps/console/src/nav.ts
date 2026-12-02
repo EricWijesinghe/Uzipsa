@@ -110,6 +110,24 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         feature: 'team_app',
         routeOpen: true,
       },
+      // M4.2: the call desk (live board, call log, numbers, order attribution) and, for admins, keyphones and 050 numbers.
+      {
+        slug: 'calls',
+        icon: 'c_phone_orders',
+        label: 'clTitle',
+        hint: 'navHintCalls',
+        feature: 'call_desk',
+        routeOpen: true,
+      },
+      {
+        slug: 'call-desk',
+        icon: 'c_settings',
+        label: 'cdTitle',
+        hint: 'navHintCallDesk',
+        adminOnly: true,
+        feature: 'call_desk',
+        routeOpen: true,
+      },
     ],
   },
 ];

@@ -128,7 +128,11 @@ class RouteTableTest {
             RustRoutes.key("PUT", "/v1/admin/call-desk/phones/{id}/centrex-password"), RustRoutes.key("GET", "/v1/admin/call-desk/numbers"),
             RustRoutes.key("PUT", "/v1/admin/call-desk/numbers/{number}"), RustRoutes.key("GET", "/v1/admin/calls"),
             RustRoutes.key("GET", "/v1/admin/calls/{id}"), RustRoutes.key("PUT", "/v1/admin/calls/{id}/memo"),
-            RustRoutes.key("PUT", "/v1/admin/calls/{id}/attribution"));
+            RustRoutes.key("PUT", "/v1/admin/calls/{id}/attribution"),
+            // M4.2 console call desk (live board, numbers and CSV, order attribution, vendor cards)
+            RustRoutes.key("GET", "/v1/admin/calls/live"), RustRoutes.key("GET", "/v1/admin/calls/stats"),
+            RustRoutes.key("GET", "/v1/admin/calls/stats/export"), RustRoutes.key("GET", "/v1/admin/calls/attribution"),
+            RustRoutes.key("GET", "/v1/admin/call-desk/cards"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");
