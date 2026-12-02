@@ -68,6 +68,7 @@ S = {
   "cSetupFromEnv": ["서버 설정 사용 중", "Using server settings"],
   "cSetupCheckInApp": ["저장됨 · 앱에서 로그인해 확인하세요", "Saved · confirm by signing in from the app"],
   "cSetupInvalidKey": ["키가 올바르지 않아요. 복사한 값을 다시 확인해 주세요", "The key was rejected. Check the value you copied"],
+  "cSetupSmsMissingPermission": ["키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 {scope} 권한을 추가해 주세요.", "The key is correct. Add the {scope} permission in Solapi console › API Key › Permissions."],
   "cSetupUnreachable": ["서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요", "Could not reach the service. Try again shortly"],
   "cSetupKeepValue": ["저장된 값 유지 (바꿀 때만 입력)", "Saved (type only to replace)"],
   "cSetupClearSlot": ["이 칸 지우기", "Clear this slot"],

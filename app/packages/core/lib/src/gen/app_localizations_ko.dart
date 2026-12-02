@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7060,6 +7061,11 @@ class TKo extends T {
 
   @override
   String get cSetupInvalidKey => '키가 올바르지 않아요. 복사한 값을 다시 확인해 주세요';
+
+  @override
+  String cSetupSmsMissingPermission(String scope) {
+    return '키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 $scope 권한을 추가해 주세요.';
+  }
 
   @override
   String get cSetupUnreachable => '서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요';

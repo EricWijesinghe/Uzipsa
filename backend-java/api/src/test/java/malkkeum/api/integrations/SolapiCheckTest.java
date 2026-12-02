@@ -1,9 +1,12 @@
 package malkkeum.api.integrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import malkkeum.api.integrations.SetupProbe.Reply;
@@ -122,6 +125,64 @@ class SolapiCheckTest {
         assertEquals("sender_not_registered", verdict(BALANCE, other, null).get("code"));
         assertEquals("sender_check_failed", verdict(BALANCE, Optional.of(new Reply(403, "{}")), null).get("code"));
         assertEquals("sender_check_failed", verdict(BALANCE, Optional.empty(), null).get("code"));
+    }
+
+    private static Optional<Reply> forbidden(String message) {
+        return Optional.of(new Reply(403, "{\"errorCode\":\"Forbidden\",\"errorMessage\":\"" + message + "\"}"));
+    }
+
+    private static List<Map<String, Object>> missing(String... scopes) {
+        return Arrays.stream(scopes).map(s -> Map.<String, Object>of("code", "missing_permission", "scope", s)).toList();
+    }
+
+    @Test
+    void aWrongKeyOrSignatureIsInvalidButAPermissionIsNot() {
+        assertEquals("invalid_key", verdict(Optional.of(new Reply(400, "{\"errorCode\":\"InvalidApiKey\",\"errorMessage\":\"유효하지 않은 API Key\"}")), Optional.empty(), null).get("code"));
+        assertEquals("invalid_key", verdict(Optional.of(new Reply(401, "{\"errorCode\":\"Unauthorized\"}")), Optional.empty(), null).get("code"));
+        assertEquals("missing_permission", SolapiCheck.refusal(forbidden("이 API Key 에는 cash:read 권한이 없습니다").get(), "x:read").code());
+        assertEquals("cash:read", SolapiCheck.refusal(forbidden("이 API Key 에는 cash:read 권한이 없습니다").get(), "x:read").scope());
+        assertEquals("senderid:read", SolapiCheck.refusal(new Reply(403, "{\"errorCode\":\"Forbidden\"}"), "senderid:read").scope(), "no scope named: the read's own");
+        assertEquals("missing_permission", SolapiCheck.refusal(new Reply(400, "{\"errorMessage\":\"No permission: message:write\"}"), "x:read").code());
+        assertEquals("ip_not_allowed", SolapiCheck.refusal(forbidden("허용되지 않은 IP 입니다").get(), "cash:read").code(), "the IP wins over Forbidden");
+    }
+
+    @Test
+    void aKeyWithoutTheBalancePermissionPassesWithAWarning() {
+        Map<String, Object> v = verdict(forbidden("이 API Key 에는 cash:read 권한이 없습니다"), SENDERS, null);
+        assertEquals(true, v.get("ok"));
+        assertEquals("connected", v.get("code"));
+        assertNull(v.get("balance"), "unknown, not zero: never low_balance");
+        assertNull(v.get("provider_message"), "no refusal shown for a passing check");
+        assertEquals(missing("cash:read"), v.get("warnings"));
+        assertEquals("sender_pending", verdict(forbidden("cash:read 권한이 없습니다"), senders("PENDING"), null).get("code"), "the sender still decides");
+    }
+
+    @Test
+    void aListingRefusedForItsPermissionIsAWarningNotASenderFailure() {
+        Map<String, Object> v = verdict(BALANCE, forbidden("이 API Key 에는 senderid:read 권한이 없습니다"), null);
+        assertEquals("connected", v.get("code"));
+        assertNull(v.get("sender_status"));
+        assertEquals(missing("senderid:read"), v.get("warnings"));
+        Map<String, Object> both = verdict(forbidden("cash:read 권한이 없습니다"), forbidden("senderid:read 권한이 없습니다"), null);
+        assertEquals("connected", both.get("code"));
+        assertEquals(missing("cash:read", "senderid:read"), both.get("warnings"));
+        assertEquals("low_balance", verdict(Optional.of(new Reply(200, "{\"balance\":0}")), forbidden("senderid:read 권한이 없습니다"), null).get("code"));
+    }
+
+    @Test
+    void anotherMissingPermissionOnTheBalanceReadFailsAndNamesIt() {
+        Map<String, Object> v = verdict(forbidden("이 API Key 에는 account:read 권한이 없습니다"), SENDERS, null);
+        assertFalse((Boolean) v.get("ok"));
+        assertEquals("missing_permission", v.get("code"));
+        assertEquals("account:read", v.get("scope"));
+    }
+
+    @Test
+    void aSendRefusedForItsPermissionWarnsOnAPassingCheck() {
+        Map<String, Object> v = verdict(BALANCE, SENDERS, Map.of("code", "Forbidden", "message", "이 API Key 에는 message:write 권한이 없습니다"));
+        assertEquals("connected", v.get("code"));
+        assertNull(v.get("hint"));
+        assertEquals(missing("message:write"), v.get("warnings"));
     }
 
     @Test

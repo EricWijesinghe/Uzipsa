@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-02
+
+### Fixed
+- 문자(Solapi) 연결 확인이 권한 부족을 "키가 올바르지 않아요"로 잘못 알리던 문제를 고쳤어요. 키·시크릿·허용 IP가 맞고 권한만 빠진 경우 "키는 맞습니다. 솔라피 콘솔 › API Key › 권한에서 {권한} 권한을 추가해 주세요."라고 빠진 권한 이름(예: cash:read)을 알려 줘요. The Solapi check no longer calls a key "rejected" when only a permission is missing; it names the permission to add.
+- 잔액 조회 권한(cash:read)이 없어도 문자는 보낼 수 있으므로 확인은 통과하고, "잔액 조회 권한이 없어 잔액은 표시되지 않습니다."라는 안내만 보여 줘요. 발신번호 목록 조회 권한이 없을 때도 통과하고 발신번호는 확인하지 못했다고 알려 줘요. 마지막 발송이 발송 권한(message:write) 때문에 거부됐다면 그 권한도 함께 알려 줘요. 확인 중에 실제 문자는 보내지 않아요.
+
 ## [3.5.1] - 2026-12-02
 
 3.5.1 closes the gaps found while checking the website for the Toss Payments review: a customer always sees the final amount before paying, pays it at once, and nothing is added later.
