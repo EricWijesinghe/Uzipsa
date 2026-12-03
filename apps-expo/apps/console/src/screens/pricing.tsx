@@ -1,32 +1,39 @@
-// 서비스 가격 (k08): four tabs (가격, 상품 묶음, 시간대별 수용량, 취소 정책) and 고급 설정 (견적 산정식, 피크 요금,
-// 품질 기준) opened in place with a back row. 샘플 데이터 is not part of V1.
+// 서비스 가격 (k08, design v1.9): underline tabs 가격 · 상품 묶음 · 시간대별 수용량 · 취소 정책, 새 상품 on the tab row
+// and 고급 설정, which opens the formula, peak and quality settings in place of the tabs (k08e). The 가격 tab is a
+// table: service, pricing type, estimated price, duration and the 판매 switch; a row opens the price dialog (k08a, or
+// k08g for services priced from the customer's answers), 새 상품 the new product dialog (k08f).
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
+  adminServiceGroups,
   adminServices,
   createService,
   isApiError,
-  getCancelPolicy,
-  getPricingRule,
-  getSlotCapacity,
-  putCancelPolicy,
-  putPricingRule,
-  putSlotCapacity,
   updateService,
+  updateServiceGroup,
   useApi,
   useSession,
   type Json,
-  type PricingRule,
 } from '@uzipsa/api';
-import { hourLabel, visitHours, type Pricing, type Service } from '@uzipsa/domain';
-import { useT, type MessageKey } from '@uzipsa/i18n';
-import { FilterChips, ListRow, PrimaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import type { Pricing, Service, ServiceGroup } from '@uzipsa/domain';
+import { useT, type MessageKey, type T } from '@uzipsa/i18n';
+import {
+  Field,
+  FilterChips,
+  Icon,
+  PrimaryButton,
+  SecondaryButton,
+  TextButton,
+  Txt,
+  light,
+  space,
+  useToast,
+} from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import {
-  Card,
   DialogScroll,
   LabeledField,
   Loaded,
@@ -38,11 +45,23 @@ import {
   ToggleRow,
   useAdmin,
   useRun,
-  useWide,
 } from '../kit';
-import { isAdmin } from '../nav';
 import { IconPicker } from '../icon-picker';
-import { GroupsTab } from './pricing-groups';
+import { isAdmin } from '../nav';
+import { groupBody, groupDraft, GroupsTab } from './pricing-groups';
+import { Advanced, CancelTab, CapacityTab } from './pricing-more';
+import { CellSwitch, RadioRow, Table, Tabs, Td, Tr } from './table';
+
+export {
+  bpsToPct,
+  capacityBody,
+  pctToBps,
+  policyBody,
+  policyTexts,
+  RULE_FIELDS,
+  ruleBody,
+  ruleTexts,
+} from './pricing-more';
 
 type Tab = 'prices' | 'groups' | 'capacity' | 'cancel';
 const TABS: { key: Tab; label: MessageKey }[] = [
@@ -56,23 +75,31 @@ export type AdminService = Service & { active?: boolean; sort_order?: number };
 
 export default function PricingScreen() {
   const { t } = useT();
+  const { role } = useSession();
   const [tab, setTab] = useState<Tab>('prices');
-  const [advanced, setAdvanced] = useState<PricingRule | 'menu' | null>(null);
-  const wide = useWide();
-  if (advanced) return <Advanced open={advanced} onOpen={setAdvanced} />;
+  const [advanced, setAdvanced] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const creatingHeld = useHeld(creating || null);
   return (
-    <View style={s.grow}>
-      {/* On a phone 고급 설정 gets its own line under the tabs, so it never covers a tab chip. */}
-      <View style={[s.tabs, wide ? null : s.tabsNarrow]}>
-        <View style={wide ? s.tabChips : null}>
-          <FilterChips options={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} value={tab} onChange={setTab} />
+    <Screen max={1100}>
+      <View style={s.top}>
+        <View style={s.grow}>
+          {advanced ? null : (
+            <Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} value={tab} onChange={setTab} />
+          )}
         </View>
-        <View style={wide ? null : s.advancedNarrow}>
-          <TextButton label={t('cCatalogAdvanced')} onPress={() => setAdvanced('menu')} />
-        </View>
+        <SecondaryButton
+          label={`${t('cCatalogAdvanced')} ${advanced ? '▴' : '▾'}`}
+          onPress={() => setAdvanced(!advanced)}
+        />
+        {!advanced && tab === 'prices' && isAdmin(role) ? (
+          <PrimaryButton compact label={t('cgNewService')} onPress={() => setCreating(true)} />
+        ) : null}
       </View>
-      {tab === 'prices' ? (
-        <PricesTab />
+      {advanced ? (
+        <Advanced />
+      ) : tab === 'prices' ? (
+        <PricesTab onFormula={() => setAdvanced(true)} />
       ) : tab === 'groups' ? (
         <GroupsTab />
       ) : tab === 'capacity' ? (
@@ -80,7 +107,8 @@ export default function PricingScreen() {
       ) : (
         <CancelTab />
       )}
-    </View>
+      {creatingHeld ? <NewServiceDialog visible={creating} onClose={() => setCreating(false)} /> : null}
+    </Screen>
   );
 }
 
@@ -165,61 +193,153 @@ export const serviceBody = (
 
 export const SERVICE_CODE = /^[a-z][a-z0-9_]{1,39}$/;
 
-/** POST body for a new service: fixed price or priced after a visit. Null when the code or price is not valid. */
-export function newServiceBody(f: {
-  code: string;
+/** 새 상품's pricing choice (k08f): 고정 가격, 개수 선택 (옵션별 가격) or 질문으로 계산. */
+export type NewPricing = 'fixed' | 'counts' | 'quote';
+
+export interface NewServiceForm {
+  /** Optional: the dialog makes one from the clock when the owner does not give one. */
+  code?: string;
   name: string;
-  quote: boolean;
+  /** Default 고정 가격. */
+  pricing?: NewPricing;
   price: string;
   minutes: string;
+  /** 개수 선택 rows: name, price, minutes. */
+  options?: { name: string; price: string; minutes: string }[];
+  needsPreparation?: boolean;
+  /** Kept for callers of the older two-way form. */
+  quote?: boolean;
+  /** A bundled picture key or an uploaded picture's link; '' or none keeps the default art. */
   icon?: string;
-}): Json | null {
-  const code = f.code.trim();
+}
+
+/** A service code nobody typed: `svc_` and the time in base 36, so two new products never share one. */
+export const newServiceCode = (now: number = Date.now()) => `svc_${now.toString(36)}`;
+
+/**
+ * POST body for a new product. Made switched off (k08f: shown to customers only once the owner turns 판매 on), at the
+ * end of the list. Null when the name, code or a number is not valid.
+ */
+export function newServiceBody(f: NewServiceForm): Json | null {
+  const code = (f.code ?? '').trim() || newServiceCode();
   const name = f.name.trim();
   if (!SERVICE_CODE.test(code) || name === '') return null;
-  const pricing = f.quote ? { type: 'quote' } : pricingFrom({ type: 'fixed' }, { price: f.price, minutes: f.minutes });
+  const kind: NewPricing = f.quote ? 'quote' : (f.pricing ?? 'fixed');
+  let pricing: Pricing | null;
+  if (kind === 'quote') pricing = { type: 'quote' };
+  else if (kind === 'fixed') pricing = pricingFrom({ type: 'fixed' }, { price: f.price, minutes: f.minutes });
+  else {
+    const rows = (f.options ?? []).filter((o) => o.name.trim() !== '');
+    const units = rows.map((o) => ({ label_key: o.name.trim(), price: toInt(o.price), minutes: toInt(o.minutes) }));
+    const bad =
+      units.length === 0 || units.some((u) => u.price === null || u.minutes === null || u.price < 0 || u.minutes < 0);
+    pricing = bad ? null : ({ type: 'counts', units, multi_discount_bps: 0 } as Pricing);
+  }
   if (!pricing) return null;
   return {
     code,
     pricing,
-    needs_preparation: false,
+    needs_preparation: f.needsPreparation ?? false,
     max_pyeong: null,
     content: f.icon ? { name, icon: f.icon } : { name },
-    active: true,
-    sort_order: 100,
+    active: false,
+    sort_order: 1000,
   };
 }
 
-function PricesTab() {
-  const { t, won, service, lang } = useT();
+const TYPE_LABEL: Record<string, MessageKey> = {
+  fixed: 'v9TypeFixed',
+  unit: 'v9TypeCounts',
+  counts: 'v9TypeCounts',
+  quote: 'v9TypeQuote',
+};
+
+/** 가격 방식 of a row. */
+export const pricingType = (t: T, p: Pricing) => t(TYPE_LABEL[p.type] ?? 'v9TypeFixed');
+
+/** 소요 시간: "2시간", "1~3시간", or "—" when the service has no time (question-priced, or 0 minutes). */
+export function durationText(t: T, p: Pricing): string {
+  const mins = p.type === 'fixed' ? [p.minutes ?? 0] : (p.units ?? []).map((u) => u.minutes);
+  const hours = mins.filter((m) => m > 0).map((m) => Math.round((m / 60) * 10) / 10);
+  if (p.type === 'quote' || hours.length === 0) return '—';
+  const lo = Math.min(...hours);
+  const hi = Math.max(...hours);
+  return lo === hi ? t('v9Hours', { h: lo }) : t('v9HoursRange', { a: lo, b: hi });
+}
+
+/**
+ * 예상 가격 as the design writes it: one price; "개당 59,000원" for one option; every option for counts services
+ * ("벽걸이 79,000 · 스탠드 119,000원"); first ~ last for a pick-one list ("1개 39,000원 ~ 4개 84,000원").
+ */
+export function estimateText(t: T, won: (n: number) => string, unit: (k: string) => string, p: Pricing): string {
+  const units = p.units ?? [];
+  if (p.type === 'quote') return t('v9QuoteSummary');
+  if (p.type === 'fixed') return won(p.price ?? 0);
+  if (units.length === 1) return t('v9PerUnit', { price: won(units[0]!.price) });
+  if (p.type === 'counts') return units.map((u) => `${unit(u.label_key)} ${won(u.price)}`).join(' · ');
+  const first = units[0];
+  const last = units[units.length - 1];
+  return first && last
+    ? `${unit(first.label_key)} ${won(first.price)} ~ ${unit(last.label_key)} ${won(last.price)}`
+    : '';
+}
+
+const iconOf = (sv: AdminService) =>
+  typeof sv.content?.icon === 'string' && sv.content.icon !== '' ? sv.content.icon : `svc_${sv.code}`;
+
+function PricesTab({ onFormula }: { onFormula: () => void }) {
+  const { t, won, service, unit, lang } = useT();
   const { role } = useSession();
-  const services = useAdmin(['services'], (api) => adminServices(api) as Promise<AdminService[]>);
+  const api = useApi();
+  const { run } = useRun();
+  const services = useAdmin(['services'], (a) => adminServices(a) as Promise<AdminService[]>);
   const [editing, setEditing] = useState<AdminService | null>(null);
-  const [creating, setCreating] = useState(false);
   const editingHeld = useHeld(editing);
-  const creatingHeld = useHeld(creating || null);
-  const summary = (p: Pricing) =>
-    p.type === 'fixed'
-      ? won(p.price ?? 0)
-      : p.type === 'quote'
-        ? t('cgPriceQuote')
-        : (p.units ?? []).map((u) => won(u.price)).join(' / ');
+  const admin = isAdmin(role);
+  const nameOf = (sv: AdminService) => localized(sv.content?.name, lang) || service(sv.code);
+  const setActive = (sv: AdminService, on: boolean) =>
+    void run(() => updateService(api, sv.code, serviceBody(sv, sv.pricing, on)), { done: 'cSaved' });
   return (
-    <Screen>
-      {isAdmin(role) ? <PrimaryButton compact label={t('cgNewService')} onPress={() => setCreating(true)} /> : null}
+    <>
       <Loaded query={services}>
         {(rows) => (
-          <Card>
+          <Table>
+            <Tr head>
+              <Td head flex={2}>
+                {t('v9ColService')}
+              </Td>
+              <Td head>{t('v9ColPriceType')}</Td>
+              <Td head flex={3}>
+                {t('v9ColEstimate')}
+              </Td>
+              <Td head>{t('v9ColDuration')}</Td>
+              <Td head width={48} end>
+                {t('v9ColSale')}
+              </Td>
+            </Tr>
             {rows.map((sv) => (
-              <ListRow
-                inset={0}
-                key={sv.code}
-                title={localized(sv.content?.name, lang) || service(sv.code)}
-                subtitle={`${summary(sv.pricing)}${sv.active === false ? ` · ${t('cgArchived')}` : ''}`}
-                onPress={() => setEditing(sv)}
-              />
+              <Tr key={sv.code} label={nameOf(sv)} onPress={() => setEditing(sv)}>
+                <Td flex={2}>
+                  <View style={s.svc}>
+                    <Icon id={iconOf(sv)} size={28} />
+                    <Txt style={s.cell}>{nameOf(sv)}</Txt>
+                  </View>
+                </Td>
+                <Td muted>{pricingType(t, sv.pricing)}</Td>
+                <Td flex={3} strong={sv.pricing.type === 'fixed'} muted={sv.pricing.type === 'quote'}>
+                  {estimateText(t, won, unit, sv.pricing)}
+                </Td>
+                <Td>{durationText(t, sv.pricing)}</Td>
+                <Td width={48} end>
+                  <CellSwitch
+                    label={`${nameOf(sv)} ${t('v9ColSale')}`}
+                    value={sv.active !== false}
+                    onChange={(on) => (admin ? setActive(sv, on) : undefined)}
+                  />
+                </Td>
+              </Tr>
             ))}
-          </Card>
+          </Table>
         )}
       </Loaded>
       {editingHeld ? (
@@ -227,16 +347,35 @@ function PricesTab() {
           key={editingHeld.code}
           visible={editing !== null}
           sv={editingHeld}
+          name={nameOf(editingHeld)}
           onClose={() => setEditing(null)}
+          onFormula={() => {
+            setEditing(null);
+            onFormula();
+          }}
         />
       ) : null}
-      {creatingHeld ? <NewServiceDialog visible={creating} onClose={() => setCreating(false)} /> : null}
-    </Screen>
+    </>
   );
 }
 
-function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminService; onClose: () => void }) {
-  const { t, service, unit } = useT();
+/** The seven questions customers answer for 입주 · 이사 · 집 전체 (k08g, same as the customer app). */
+const QUOTE_QUESTIONS: MessageKey[] = ['v9Q1', 'v9Q2', 'v9Q3', 'v9Q4', 'v9Q5', 'v9Q6', 'v9Q7'];
+
+function ServiceDialog({
+  visible,
+  sv,
+  name,
+  onClose,
+  onFormula,
+}: {
+  visible: boolean;
+  sv: AdminService;
+  name: string;
+  onClose: () => void;
+  onFormula: () => void;
+}) {
+  const { t, unit } = useT();
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
@@ -247,15 +386,6 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const cardField = (k: keyof CardTexts, label: string) => (
     <LabeledField key={k} label={label} value={card[k]} onChangeText={(v) => setCard({ ...card, [k]: v })} />
   );
-  const field = (k: string, label: string) => (
-    <LabeledField
-      key={k}
-      label={label}
-      value={texts[k] ?? ''}
-      onChangeText={(v) => setTexts({ ...texts, [k]: v })}
-      keyboardType="number-pad"
-    />
-  );
   const save = async () => {
     const pricing = pricingFrom(sv.pricing, texts);
     if (!pricing) return toast(t('cgServiceInvalid'));
@@ -265,10 +395,29 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
     if (ok !== undefined) onClose();
   };
   const p = sv.pricing;
+  const option = (label: string, pk: string, mk: string) => (
+    <View key={pk} style={s.optRow}>
+      <Txt style={s.grow}>{label}</Txt>
+      <Field
+        accessibilityLabel={`${label} ${t('v9PriceWon')}`}
+        value={texts[pk] ?? ''}
+        onChangeText={(v) => setTexts({ ...texts, [pk]: v })}
+        keyboardType="number-pad"
+        style={s.priceField}
+      />
+      <Field
+        accessibilityLabel={`${label} ${t('v9Minutes')}`}
+        value={texts[mk] ?? ''}
+        onChangeText={(v) => setTexts({ ...texts, [mk]: v })}
+        keyboardType="number-pad"
+        style={s.minField}
+      />
+    </View>
+  );
   return (
     <GlassDialog
       visible={visible}
-      title={service(sv.code)}
+      title={name}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}
       onConfirm={() => void save()}
@@ -276,35 +425,77 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
       busy={busy}
     >
       <DialogScroll>
-        <ToggleRow label={t('cActive')} hint={t('cgArchiveHint')} value={active} onChange={setActive} />
+        <Muted>{pricingType(t, p)}</Muted>
+        <View style={s.ruled}>
+          <ToggleRow label={t('cActive')} hint={t('cgArchiveHint')} value={active} onChange={setActive} />
+        </View>
+        {p.type === 'quote' ? (
+          <>
+            <Txt variant="label" color={light.inkSoft}>
+              {t('v9Questions7')}
+            </Txt>
+            {QUOTE_QUESTIONS.map((q, i) => (
+              <View key={q} style={s.qRow}>
+                <Txt style={s.qNum}>{String(i + 1)}</Txt>
+                <Txt style={s.grow}>{t(q)}</Txt>
+              </View>
+            ))}
+            <Muted>{t('v9QuoteNote')}</Muted>
+            <View style={s.start}>
+              <TextButton label={t('v9OpenFormula')} onPress={onFormula} />
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={s.optRow}>
+              <Txt variant="label" color={light.inkSoft} style={s.grow}>
+                {t('v9Option')}
+              </Txt>
+              <Txt variant="label" color={light.inkSoft} style={s.priceField}>
+                {t('v9PriceWon')}
+              </Txt>
+              <Txt variant="label" color={light.inkSoft} style={s.minField}>
+                {t('v9Minutes')}
+              </Txt>
+            </View>
+            {p.type === 'fixed'
+              ? option(t('v9OptBase'), 'price', 'minutes')
+              : (p.units ?? []).map((u, i) => option(unit(u.label_key), `p${i}`, `m${i}`))}
+            <Muted>{t('v9EstimateNote')}</Muted>
+          </>
+        )}
+        {/* Not drawn in k08: the website price card's texts and the service picture (kept from the console). */}
         <Muted>{t('cgSvcTextsHint')}</Muted>
         {cardField('name_ko', t('cgSvcNameKo'))}
         {cardField('name_en', t('cgSvcNameEn'))}
         {cardField('desc_ko', t('cgSvcDescKo'))}
         {cardField('desc_en', t('cgSvcDescEn'))}
-        {p.type === 'fixed' ? [field('price', t('listPrice')), field('minutes', t('cMinutes'))] : null}
-        {p.type === 'unit' || p.type === 'counts'
-          ? (p.units ?? []).map((u, i) => (
-              <View key={i} style={s.unitRow}>
-                <Txt style={s.unitLabel}>{unit(u.label_key)}</Txt>
-                <View style={s.grow}>{field(`p${i}`, t('listPrice'))}</View>
-                <View style={s.grow}>{field(`m${i}`, t('cMinutes'))}</View>
-              </View>
-            ))
-          : null}
-        {p.type === 'quote' ? <Muted>{t('cgPriceQuote')}</Muted> : null}
-        <IconPicker value={icon} fallback={`svc_${sv.code}`} name={service(sv.code)} onChange={setIcon} />
+        <IconPicker value={icon} fallback={`svc_${sv.code}`} name={name} onChange={setIcon} />
       </DialogScroll>
     </GlassDialog>
   );
 }
+
+const EMPTY_OPTION = { name: '', price: '', minutes: '' };
 
 function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
-  const [f, setF] = useState({ code: '', name: '', quote: false, price: '', minutes: '', icon: '' });
+  const groups = useAdmin(['service-groups'], adminServiceGroups);
+  const [f, setF] = useState<NewServiceForm & { group: string | null }>({
+    name: '',
+    pricing: 'fixed',
+    price: '',
+    minutes: '',
+    options: [EMPTY_OPTION],
+    needsPreparation: false,
+    icon: '',
+    group: null,
+  });
+  const setOption = (i: number, patch: Partial<typeof EMPTY_OPTION>) =>
+    setF({ ...f, options: (f.options ?? []).map((o, j) => (j === i ? { ...o, ...patch } : o)) });
   const save = async () => {
     const body = newServiceBody(f);
     if (!body) return toast(t('cgServiceInvalid'));
@@ -312,55 +503,113 @@ function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () 
       done: 'cgServiceCreated',
       failure: (e) => (isApiError(e, 'service_exists') ? t('cgCodeTaken') : null),
     });
-    if (ok !== undefined) onClose();
+    if (ok === undefined) return;
+    const group = (groups.data ?? []).find((g) => g.code === f.group);
+    // 홈 묶음: the new product joins the end of the chosen group.
+    if (group) await run(() => updateServiceGroup(api, group.code, joinGroup(group, String(body.code))));
+    onClose();
   };
   return (
     <GlassDialog
       visible={visible}
-      title={t('cgNewServiceTitle')}
-      confirmLabel={t('save')}
+      title={t('cgNewService')}
+      confirmLabel={t('v9Create')}
       cancelLabel={t('cancel')}
       onConfirm={() => void save()}
       onCancel={onClose}
       busy={busy}
     >
       <DialogScroll>
-        <LabeledField
-          label={t('cgServiceCode')}
-          hint={t('cgServiceCodeHint')}
-          value={f.code}
-          onChangeText={(code) => setF({ ...f, code })}
-          autoCapitalize="none"
-        />
-        <LabeledField label={t('cgServiceName')} value={f.name} onChangeText={(name) => setF({ ...f, name })} />
+        <LabeledField label={t('v9ServiceName')} value={f.name} onChangeText={(name) => setF({ ...f, name })} />
+        <Txt variant="label" color={light.inkSoft}>
+          {t('v9HomeGroup')}
+        </Txt>
         <FilterChips
           inset={0}
-          options={[
-            { key: 'fixed', label: t('cgPriceFixed') },
-            { key: 'quote', label: t('cgPriceQuote') },
-          ]}
-          value={f.quote ? 'quote' : 'fixed'}
-          onChange={(k) => setF({ ...f, quote: k === 'quote' })}
+          wrap
+          options={(groups.data ?? []).map((g) => ({ key: g.code, label: g.title?.ko ?? g.code }))}
+          value={f.group ?? ''}
+          onChange={(group) => setF({ ...f, group: group === f.group ? null : group })}
         />
-        {f.quote ? null : (
+        <Txt variant="label" color={light.inkSoft}>
+          {t('v9ColPriceType')}
+        </Txt>
+        <View>
+          {(['fixed', 'counts', 'quote'] as const).map((k) => (
+            <RadioRow
+              key={k}
+              label={t(k === 'fixed' ? 'v9RadioFixed' : k === 'counts' ? 'v9RadioCounts' : 'v9RadioQuote')}
+              on={f.pricing === k}
+              onPress={() => setF({ ...f, pricing: k })}
+            />
+          ))}
+        </View>
+        {f.pricing === 'fixed' ? (
+          <View style={s.pair}>
+            <View style={s.grow}>
+              <LabeledField
+                label={t('v9PriceWon')}
+                value={f.price}
+                onChangeText={(price) => setF({ ...f, price })}
+                keyboardType="number-pad"
+              />
+            </View>
+            <View style={s.grow}>
+              <LabeledField
+                label={t('v9Minutes')}
+                value={f.minutes}
+                onChangeText={(minutes) => setF({ ...f, minutes })}
+                keyboardType="number-pad"
+              />
+            </View>
+          </View>
+        ) : null}
+        {f.pricing === 'counts' ? (
           <>
-            <LabeledField
-              label={t('listPrice')}
-              value={f.price}
-              onChangeText={(price) => setF({ ...f, price })}
-              keyboardType="number-pad"
-            />
-            <LabeledField
-              label={t('cMinutes')}
-              value={f.minutes}
-              onChangeText={(minutes) => setF({ ...f, minutes })}
-              keyboardType="number-pad"
-            />
+            {(f.options ?? []).map((o, i) => (
+              <View key={i} style={s.optRow}>
+                <Field
+                  accessibilityLabel={`${t('v9Option')} ${i + 1}`}
+                  placeholder={t('v9Option')}
+                  value={o.name}
+                  onChangeText={(name) => setOption(i, { name })}
+                  style={s.grow}
+                />
+                <Field
+                  accessibilityLabel={`${t('v9Option')} ${i + 1} ${t('v9PriceWon')}`}
+                  placeholder={t('v9PriceWon')}
+                  value={o.price}
+                  onChangeText={(price) => setOption(i, { price })}
+                  keyboardType="number-pad"
+                  style={s.priceField}
+                />
+                <Field
+                  accessibilityLabel={`${t('v9Option')} ${i + 1} ${t('v9Minutes')}`}
+                  placeholder={t('v9Minutes')}
+                  value={o.minutes}
+                  onChangeText={(minutes) => setOption(i, { minutes })}
+                  keyboardType="number-pad"
+                  style={s.minField}
+                />
+              </View>
+            ))}
+            <View style={s.start}>
+              <TextButton
+                label={t('v9AddOption')}
+                onPress={() => setF({ ...f, options: [...(f.options ?? []), EMPTY_OPTION] })}
+              />
+            </View>
           </>
-        )}
+        ) : null}
+        <ToggleRow
+          label={t('v9NeedsPrep')}
+          hint={t('v9NeedsPrepHint')}
+          value={f.needsPreparation === true}
+          onChange={(needsPreparation) => setF({ ...f, needsPreparation })}
+        />
         <IconPicker
-          value={f.icon}
-          fallback={SERVICE_CODE.test(f.code.trim()) ? `svc_${f.code.trim()}` : 'svc_whole_home'}
+          value={f.icon ?? ''}
+          fallback="svc_whole_home"
           name={f.name || t('cgNewServiceTitle')}
           onChange={(icon) => setF({ ...f, icon })}
         />
@@ -369,300 +618,23 @@ function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () 
   );
 }
 
-// ---- 시간대별 수용량 ----
-
-/** `[[hour, cap|null]]` from the typed fields; an empty field means no limit. */
-export const capacityBody = (texts: Record<number, string>): [number, number | null][] =>
-  Object.entries(texts).map(([h, v]) => [Number(h), toInt(v)]);
-
-function CapacityTab() {
-  const caps = useAdmin(['slot-capacity'], getSlotCapacity);
-  return (
-    <Screen>
-      <Loaded query={caps}>{(rows) => <CapacityForm rows={rows} />}</Loaded>
-    </Screen>
-  );
-}
-
-function CapacityForm({ rows }: { rows: [number, number | null][] }) {
-  const { t, lang } = useT();
-  const api = useApi();
-  const { run, busy } = useRun();
-  // An empty answer means every hour is unlimited: offer the visit hours to set limits on.
-  const start = rows.length > 0 ? rows : visitHours().map((h) => [h, null] as [number, null]);
-  const [texts, setTexts] = useState<Record<number, string>>(() =>
-    Object.fromEntries(start.map(([h, c]) => [h, str(c)])),
-  );
-  return (
-    <Card>
-      <Muted>{t('cSlotCapacityHint')}</Muted>
-      {Object.keys(texts).map((h) => (
-        <LabeledField
-          key={h}
-          label={hourLabel(Number(h), lang)}
-          placeholder={t('cUnlimited')}
-          value={texts[Number(h)] ?? ''}
-          onChangeText={(v) => setTexts({ ...texts, [h]: v })}
-          keyboardType="number-pad"
-        />
-      ))}
-      <PrimaryButton
-        compact
-        label={t('save')}
-        busy={busy}
-        onPress={() => void run(() => putSlotCapacity(api, capacityBody(texts)), { done: 'cSaved' })}
-      />
-    </Card>
-  );
-}
-
-// ---- 취소 정책 ----
-
-export interface PolicyTexts {
-  tiers: { days: string; percent: string }[];
-  minFee: string;
-  reschedule: string;
-}
-
-export function policyTexts(data: Json): PolicyTexts {
-  const p = (data.policy ?? {}) as {
-    tiers?: { min_days: number; percent: number | null }[];
-    min_fee?: number;
-    reschedule_min_days?: number;
-  };
-  return {
-    tiers: (p.tiers ?? []).map((x) => ({ days: str(x.min_days), percent: str(x.percent) })),
-    minFee: str(p.min_fee ?? 0),
-    reschedule: str(p.reschedule_min_days ?? 2),
-  };
-}
-
-/** PUT body; an empty percent means the app cannot cancel in that tier. */
-export const policyBody = (p: PolicyTexts): Json => ({
-  tiers: p.tiers.map((x) => ({
-    min_days: toInt(x.days) ?? 0,
-    percent: x.percent.trim() === '' ? null : toInt(x.percent),
-  })),
-  min_fee: toInt(p.minFee) ?? 0,
-  reschedule_min_days: toInt(p.reschedule) ?? 2,
-});
-
-function CancelTab() {
-  const policy = useAdmin(['cancel-policy'], getCancelPolicy);
-  return (
-    <Screen>
-      <Loaded query={policy}>{(data) => <PolicyForm data={data} />}</Loaded>
-    </Screen>
-  );
-}
-
-function PolicyForm({ data }: { data: Json }) {
-  const { t } = useT();
-  const api = useApi();
-  const { run, busy } = useRun();
-  const [p, setP] = useState(() => policyTexts(data));
-  const setTier = (i: number, patch: Partial<PolicyTexts['tiers'][number]>) =>
-    setP({ ...p, tiers: p.tiers.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-  return (
-    <Card>
-      {data.is_default ? <Txt color={light.brand}>{t('cPolicyDefaultBanner')}</Txt> : null}
-      <Muted>{t('cPolicyHint')}</Muted>
-      {p.tiers.map((x, i) => (
-        <View key={i} style={s.unitRow}>
-          <View style={s.grow}>
-            <LabeledField
-              label={t('cPolicyDaysBefore')}
-              value={x.days}
-              onChangeText={(days) => setTier(i, { days })}
-              keyboardType="number-pad"
-            />
-          </View>
-          <View style={s.grow}>
-            <LabeledField
-              label={t('cPolicyPercent')}
-              value={x.percent}
-              onChangeText={(percent) => setTier(i, { percent })}
-              keyboardType="number-pad"
-            />
-          </View>
-        </View>
-      ))}
-      <LabeledField
-        label={t('cPolicyMinFee')}
-        value={p.minFee}
-        onChangeText={(minFee) => setP({ ...p, minFee })}
-        keyboardType="number-pad"
-      />
-      <LabeledField
-        label={t('cPolicyReschedule')}
-        value={p.reschedule}
-        onChangeText={(reschedule) => setP({ ...p, reschedule })}
-        keyboardType="number-pad"
-      />
-      <PrimaryButton
-        compact
-        label={t('save')}
-        busy={busy}
-        onPress={() => void run(() => putCancelPolicy(api, policyBody(p)), { done: 'cSaved' })}
-      />
-    </Card>
-  );
-}
-
-// ---- 고급 설정 ----
-
-export interface RuleField {
-  key: string;
-  label: MessageKey;
-  /** Stored in basis points, typed as a percent. */
-  percent?: boolean;
-  /** On/off switch. */
-  toggle?: boolean;
-}
-
-/** Fields of each advanced rule. The quote formula's deposit ratio is left out: V1 is paid in full. */
-export const RULE_FIELDS: Record<PricingRule, RuleField[]> = {
-  'quote-formula': [
-    { key: 'base_studio', label: 'f_base_studio' },
-    { key: 'base_one_and_half', label: 'f_base_one_and_half' },
-    { key: 'base_two_rooms', label: 'f_base_two_rooms' },
-    { key: 'base_three_rooms', label: 'f_base_three_rooms' },
-    { key: 'base_four_plus', label: 'f_base_four_plus' },
-    { key: 'per_extra_bathroom', label: 'f_per_extra_bathroom' },
-    { key: 'per_balcony', label: 'f_per_balcony' },
-    { key: 'duplex', label: 'f_duplex' },
-    { key: 'no_elevator_high_floor', label: 'f_no_elevator_high_floor' },
-    { key: 'ac_addon_discount_bps', label: 'f_ac_addon_discount_bps' },
-  ],
-  'peak-pricing': [
-    { key: 'weekend_bps', label: 'cgPeakWeekend', percent: true },
-    { key: 'public_holiday_bps', label: 'cgPeakHoliday', percent: true },
-    { key: 'lunar_period_bps', label: 'cgPeakLunar', percent: true },
-    { key: 'evening_bps', label: 'cgPeakEvening', percent: true },
-    { key: 'max_bps', label: 'cgPeakMax', percent: true },
-    { key: 'evening_start_hour', label: 'cgPeakEveningFrom' },
-    { key: 'evening_end_hour', label: 'cgPeakEveningTo' },
-    { key: 'apply_to_fixed', label: 'cgPeakFixedScope', toggle: true },
-  ],
-  'quality-thresholds': [
-    { key: 'warning_below', label: 'cgQualityWarning' },
-    { key: 'pause_below', label: 'cgQualityPause' },
-  ],
+/** The group's PUT body with `code` added at the end of its services. */
+export const joinGroup = (g: ServiceGroup, code: string): Json => {
+  const d = groupDraft(g);
+  return groupBody({ ...d, members: d.members.includes(code) ? d.members : [...d.members, code] });
 };
-
-const RULE_TITLES: Record<PricingRule, MessageKey> = {
-  'quote-formula': 'cFormula',
-  'peak-pricing': 'cgTabPeak',
-  'quality-thresholds': 'cgTabQuality',
-};
-
-/** 1250 bps -> "12.5". */
-export const bpsToPct = (bps: number) => String(bps / 100);
-/** "12.5" -> 1250; null when not a number. */
-export function pctToBps(text: string): number | null {
-  const v = text.trim();
-  return /^\d+(\.\d+)?$/.test(v) ? Math.round(Number(v) * 100) : null;
-}
-
-export function ruleTexts(fields: RuleField[], data: Json): Record<string, string | boolean> {
-  return Object.fromEntries(
-    fields.map((f) => {
-      const v = data[f.key];
-      if (f.toggle) return [f.key, v === true];
-      return [f.key, f.percent && typeof v === 'number' ? bpsToPct(v) : str(v)];
-    }),
-  );
-}
-
-/** The loaded rule with the typed values over it (unknown keys kept); null when a number does not parse. */
-export function ruleBody(fields: RuleField[], data: Json, texts: Record<string, string | boolean>): Json | null {
-  const out: Json = { ...data };
-  for (const f of fields) {
-    const v = texts[f.key];
-    if (f.toggle) {
-      out[f.key] = v === true;
-      continue;
-    }
-    const n = f.percent ? pctToBps(String(v ?? '')) : toInt(String(v ?? ''));
-    if (n === null) return null;
-    out[f.key] = n;
-  }
-  return out;
-}
-
-function Advanced({ open, onOpen }: { open: PricingRule | 'menu'; onOpen: (o: PricingRule | 'menu' | null) => void }) {
-  const { t } = useT();
-  return (
-    <Screen>
-      <View style={s.start}>
-        <TextButton label={`‹ ${t('back')}`} onPress={() => onOpen(open === 'menu' ? null : 'menu')} />
-      </View>
-      {open === 'menu' ? (
-        <Card title={t('cCatalogAdvanced')}>
-          {(Object.keys(RULE_TITLES) as PricingRule[]).map((r) => (
-            <ListRow inset={0} key={r} title={t(RULE_TITLES[r])} onPress={() => onOpen(r)} />
-          ))}
-        </Card>
-      ) : (
-        <RuleScreen rule={open} />
-      )}
-    </Screen>
-  );
-}
-
-function RuleScreen({ rule }: { rule: PricingRule }) {
-  const data = useAdmin(['rule', rule], (api) => getPricingRule(api, rule));
-  return <Loaded query={data}>{(d) => <RuleForm rule={rule} data={d} />}</Loaded>;
-}
-
-function RuleForm({ rule, data }: { rule: PricingRule; data: Json }) {
-  const { t } = useT();
-  const api = useApi();
-  const toast = useToast();
-  const { run, busy } = useRun();
-  const fields = RULE_FIELDS[rule];
-  const [texts, setTexts] = useState(() => ruleTexts(fields, data));
-  const save = () => {
-    const body = ruleBody(fields, data, texts);
-    if (!body) return toast(t('cgCodeInvalid'));
-    void run(() => putPricingRule(api, rule, body), { done: 'cSaved' });
-  };
-  return (
-    <Card title={t(RULE_TITLES[rule])}>
-      {rule === 'peak-pricing' ? <Muted>{t('cgPeakHint')}</Muted> : null}
-      {rule === 'quality-thresholds' ? <Muted>{t('cgQualityHint')}</Muted> : null}
-      {fields.map((f) =>
-        f.toggle ? (
-          <ToggleRow
-            key={f.key}
-            label={t(f.label)}
-            hint={t('cgPeakFixedScopeHint')}
-            value={texts[f.key] === true}
-            onChange={(v) => setTexts({ ...texts, [f.key]: v })}
-          />
-        ) : (
-          <LabeledField
-            key={f.key}
-            label={t(f.label)}
-            value={String(texts[f.key] ?? '')}
-            onChangeText={(v) => setTexts({ ...texts, [f.key]: v })}
-            keyboardType={f.percent ? 'decimal-pad' : 'number-pad'}
-          />
-        ),
-      )}
-      <PrimaryButton compact label={t('save')} busy={busy} onPress={save} />
-    </Card>
-  );
-}
 
 const s = StyleSheet.create({
-  grow: { flex: 1 },
-  // minWidth 0 lets the chip row shrink and scroll on a phone instead of running under 고급 설정.
-  tabChips: { flex: 1, minWidth: 0 },
-  tabs: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg, backgroundColor: light.surface },
-  tabsNarrow: { flexDirection: 'column', alignItems: 'stretch', paddingRight: 0 },
-  advancedNarrow: { alignSelf: 'flex-end', paddingRight: space.md, marginTop: -space.xs },
+  grow: { flex: 1, minWidth: 0 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   start: { alignSelf: 'flex-start' },
-  unitRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  unitLabel: { width: 110 },
+  svc: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cell: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  ruled: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: light.line, paddingVertical: space.sm },
+  optRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  priceField: { width: 150 },
+  minField: { width: 90 },
+  pair: { flexDirection: 'row', gap: space.lg },
+  qRow: { flexDirection: 'row', gap: space.sm },
+  qNum: { width: 28 },
 });

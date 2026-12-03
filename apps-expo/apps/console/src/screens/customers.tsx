@@ -1,14 +1,17 @@
-// 고객: search by name or phone, paged. Points are off in V1, so a row opens nothing.
+// 고객 (x01): search by name or phone, paged; a row opens the customer's detail (x01a, design v1.9): phone, join date
+// and their bookings, each opening 예약 상세. The detail only reads: customers change their own details in the app.
 
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { adminCustomers, type Json } from '@uzipsa/api';
-import { dateLabel, formatKoreanPhone } from '@uzipsa/domain';
+import { adminBookings, adminCustomers, type Booking, type Json } from '@uzipsa/api';
+import { dateLabel, formatKoreanPhone, phoneDigits, v1Stage, STAGE_KEYS } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { EmptyState, Field, ListRow, Txt, light } from '@uzipsa/ui';
+import { EmptyState, Field, Icon, ListRow, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { Card, Loaded, MoreButton, Screen, str, useAdminPages } from '../kit';
+import { Card, Loaded, MoreButton, Screen, str, useAdmin, useAdminPages } from '../kit';
+import { Table, Td, Tr } from './table';
 
 /** "010-1234-5678 · 가입 11월 2일 (월)". */
 export function customerSubtitle(t: T, c: Json, lang: 'ko' | 'en'): string {
@@ -22,6 +25,8 @@ export default function CustomersScreen() {
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const pages = useAdminPages(['customers', q], (api, cursor) => adminCustomers(api, q || undefined, cursor));
+  const [open, setOpen] = useState<Json | null>(null);
+  if (open) return <CustomerDetail c={open} onBack={() => setOpen(null)} />;
   return (
     <Screen>
       <Field
@@ -45,6 +50,7 @@ export default function CustomersScreen() {
                   title={str(c.name) || t('nameNone')}
                   subtitle={customerSubtitle(t, c, lang)}
                   leading={<Initial name={str(c.name)} />}
+                  onPress={() => setOpen(c)}
                   trailing={
                     <Txt variant="small" color={light.inkMuted}>
                       {t('cBookingsCount', { n: Number(c.bookings ?? 0) })}
@@ -61,11 +67,108 @@ export default function CustomersScreen() {
   );
 }
 
-/** First letter of the name in a tinted circle; a person icon's place when there is no name. */
+/** "희망 11월 25일" until the visit is fixed by a payment, then the day. */
+export function bookingDay(t: T, b: Pick<Booking, 'visit_date' | 'status'>, lang: 'ko' | 'en'): string {
+  const day = dateLabel(b.visit_date, lang).replace(/ \(.+\)$/, '');
+  return b.status === 0 ? t('v9Wished', { day }) : day;
+}
+
+/** x01a: the customer's facts and every booking they made, newest first. */
+function CustomerDetail({ c, onBack }: { c: Json; onBack: () => void }) {
+  const { t, lang, won, service } = useT();
+  const phone = phoneDigits(str(c.phone));
+  const bookings = useAdmin(['customer-bookings', phone], (api) => adminBookings(api, { q: phone, limit: 100 }));
+  const joined =
+    typeof c.created_at === 'string'
+      ? new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+          dateStyle: 'long',
+          timeZone: 'Asia/Seoul',
+        }).format(new Date(c.created_at))
+      : '-';
+  return (
+    <Screen max={980}>
+      <View style={s.head}>
+        <TextButton label={`‹ ${t('back')}`} onPress={onBack} />
+        <Txt variant="title" accessibilityRole="header">
+          {str(c.name) || t('nameNone')}
+        </Txt>
+        <Txt variant="small" color={light.inkMuted}>
+          {t('v9CustomerDetail')}
+        </Txt>
+      </View>
+      <View style={s.kv}>
+        <View style={s.kvRow}>
+          <Txt style={s.kvLabel} color={light.inkSoft}>
+            {t('v9Phone')}
+          </Txt>
+          <Txt>{formatKoreanPhone(str(c.phone)) || '-'}</Txt>
+        </View>
+        <View style={s.kvRow}>
+          <Txt style={s.kvLabel} color={light.inkSoft}>
+            {t('cJoined')}
+          </Txt>
+          <Txt>{joined}</Txt>
+        </View>
+      </View>
+      <Loaded query={bookings}>
+        {(page) => (
+          <>
+            <Txt variant="titleSmall" weight="700">
+              {t('v9BookingsN', { n: page.items.length })}
+            </Txt>
+            <Table>
+              <Tr head>
+                <Td head flex={2}>
+                  {t('v9ColBooking')}
+                </Td>
+                <Td head>{t('v9ColDate')}</Td>
+                <Td head>{t('v9ColAmount')}</Td>
+                <Td head width={96} end>
+                  {t('v9ColStatus')}
+                </Td>
+              </Tr>
+              {page.items.map((b) => {
+                const stage = v1Stage(b);
+                const price = b.final_price ?? b.estimate;
+                return (
+                  <Tr
+                    key={b.id}
+                    label={b.number}
+                    onPress={() => router.push(`/schedule?booking=${encodeURIComponent(b.id)}`)}
+                  >
+                    <Td flex={2}>
+                      <View style={s.svc}>
+                        <Icon id={`svc_${b.service_code}`} size={28} />
+                        <Txt style={s.cell}>{`${b.number} · ${service(b.service_code)}`}</Txt>
+                      </View>
+                    </Td>
+                    <Td muted={b.status === 0}>{bookingDay(t, b, lang)}</Td>
+                    <Td muted={b.final_price == null}>
+                      {price == null
+                        ? '-'
+                        : b.final_price == null
+                          ? t('v9Estimated', { amount: won(price) })
+                          : won(price)}
+                    </Td>
+                    <Td width={96} end>
+                      <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </Table>
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+/** First letter of the name in a grey circle (design v1.9: no decorative tint); a dot when there is no name. */
 function Initial({ name }: { name: string }) {
   return (
     <View style={s.initial} accessible={false}>
-      <Txt variant="label" color={light.brand}>
+      <Txt variant="label" color={light.inkSoft}>
         {name.trim().charAt(0) || '·'}
       </Txt>
     </View>
@@ -79,6 +182,12 @@ const s = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: light.primaryTint,
+    backgroundColor: light.surfaceHigh,
   },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' },
+  kv: { gap: space.md, paddingBottom: space.lg, borderBottomWidth: 1, borderBottomColor: light.line },
+  kvRow: { flexDirection: 'row', gap: space.sm },
+  kvLabel: { width: 120 },
+  svc: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cell: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
 });

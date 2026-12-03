@@ -13,9 +13,10 @@ import SubscriptionsScreen, { subLines, toggleAction } from '../src/screens/subs
 import { mount, sent, t } from './harness';
 
 jest.setTimeout(30_000);
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: (href: string) => mockPush(href), replace: jest.fn() },
 }));
 jest.mock('../src/files', () => ({ pickFile: async () => null, saveBlob: () => undefined }));
 
@@ -214,21 +215,47 @@ describe('견적 데스크', () => {
     created_at: new Date().toISOString(),
   };
 
-  it('lists open requests of every date, filters by service and opens one', async () => {
+  it('lists answer-priced requests with their answers, filters by stage and opens the chat', async () => {
+    const answers = {
+      cleaning_type: 'normal_move_in',
+      layout: 'three_rooms',
+      duplex: false,
+      bathrooms: 2,
+      elevator: true,
+    };
+    const requested = { ...quote, id: 'b2', number: 'U-200', final_price: 420000, thread_id: 't2' };
     const { calls } = await mount(
       <QuotesScreen />,
       {
-        'GET /v1/admin/bookings': [quote],
-        'GET /v1/admin/bookings/b1': { booking: quote, customer: { name: '김고객', phone: '01012345678' } },
+        'GET /v1/admin/bookings': [
+          { ...quote, answers },
+          requested,
+          { ...quote, id: 'b3', number: 'U-300', service_code: 'kitchen' },
+        ],
       },
       'staff_consultant',
     );
     expect(await screen.findByText(/^U-100/)).toBeTruthy();
     expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/bookings')[0]?.query).toBe('?status=0');
-    await fireEvent.press(screen.getByRole('button', { name: t('svc_move_in') }));
-    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&service=move_in'));
-    await fireEvent.press(await screen.findByText(/^U-100/));
-    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings/b1')).toHaveLength(1));
+    expect(screen.getByText(t('v9QuoteWaiting', { n: 1 }))).toBeTruthy();
+    expect(screen.queryByText(/^U-300/)).toBeNull();
+    expect(screen.queryByText(/^U-200/)).toBeNull();
+    expect(
+      screen.getByText(
+        [
+          t('type_normal_move_in'),
+          t('dfLayoutThree'),
+          t('v9DuplexNo'),
+          t('v9Bathrooms', { n: 2 }),
+          t('v9ElevatorYes'),
+        ].join(' · '),
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('v9QuoteRequested') }));
+    expect(await screen.findByText(/^U-200/)).toBeTruthy();
+    expect(screen.queryByText(/^U-100/)).toBeNull();
+    await fireEvent.press(screen.getByText(/^U-200/));
+    expect(mockPush).toHaveBeenCalledWith('/inbox?thread=t2');
   });
 });
