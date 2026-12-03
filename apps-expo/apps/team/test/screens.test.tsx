@@ -24,7 +24,7 @@ import Index from '../app/index';
 import JobDetail from '../app/job/[id]';
 import SignIn from '../app/sign-in';
 import { kstDate } from '../src/jobs';
-import { GLASS_KEY, GlassPrefProvider, setAppStore } from '../src/store';
+import { GLASS_KEY, GlassPrefProvider, LANG_KEY, setAppStore } from '../src/store';
 
 initI18n('ko');
 jest.setTimeout(30_000);
@@ -317,6 +317,15 @@ describe('worker and devices', () => {
 
     await fireEvent(screen.getByLabelText('투명 효과'), 'valueChange', true);
     await waitFor(() => expect(store.data.get(GLASS_KEY)).toBe('1'));
+
+    // 언어: one tap turns every screen English and the phone keeps it; the next tap brings Korean back.
+    await fireEvent.press(screen.getByRole('button', { name: '언어, 한국어' }));
+    expect(await screen.findByRole('button', { name: 'Language, English' })).toBeTruthy();
+    expect(screen.getByText('Glass effect')).toBeTruthy();
+    await waitFor(() => expect(store.data.get(LANG_KEY)).toBe('en'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Language, English' }));
+    expect(await screen.findByRole('button', { name: '언어, 한국어' })).toBeTruthy();
+    await waitFor(() => expect(store.data.get(LANG_KEY)).toBe('ko'));
 
     await fireEvent.press(screen.getByRole('button', { name: '새 휴대폰으로 옮기기' }));
     const buttons = await screen.findAllByRole('button', { name: '새 휴대폰으로 옮기기' });
