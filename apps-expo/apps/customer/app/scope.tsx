@@ -116,7 +116,7 @@ function Chip({
       onPress={onPress}
       style={[s.chip, selected ? s.chipOn : null]}
     >
-      <Txt variant="label" weight="700" color={selected ? light.surface : light.ink}>
+      <Txt variant="label" color={selected ? light.brand : light.inkSoft}>
         {label}
       </Txt>
     </Pressable>
@@ -135,6 +135,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: light.line,
   },
-  chipOn: { backgroundColor: light.ink, borderColor: light.ink },
+  // m09: the picked chip takes the light tint of every filter row, not black.
+  chipOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });
