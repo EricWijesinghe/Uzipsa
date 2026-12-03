@@ -334,40 +334,43 @@ describe('예약 일정', () => {
   });
 
   it('opens the detail: 완료 처리 and 취소 · 환불 with a refund amount, idempotent', async () => {
-    const { calls } = await mount(<ScheduleScreen />, scheduleRoutes());
+    const { calls } = await mount(<ScheduleScreen />, {
+      ...scheduleRoutes(),
+      'GET /v1/policy/cancellation': { policy: { tiers: [{ min_days: 2, percent: 0 }, { min_days: 0, percent: 50 }] } },
+    });
     await fireEvent.press(await screen.findByText(/^U-200/));
-    expect(await screen.findByText(t('detailTitle'))).toBeTruthy();
+    expect(await screen.findByText(t('cChangeStatus'))).toBeTruthy();
     expectAccessiblePressables();
     expect(await screen.findByText(`${t('deposit')} · 60,000원 · ${t('quotePaid')}`)).toBeTruthy();
+    expect(screen.getByText(t('v9AutoDoneNote'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cMarkDone') }));
-    expect(screen.getByText(t('cMarkDoneAsk'))).toBeTruthy();
+    expect(screen.getByText(t('v9DoneAsk'))).toBeTruthy();
+    expect(screen.getByText(t('v9DoneNote'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cMarkDone') }).at(-1)!);
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b2/status')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/bookings/b2/status')[0]?.body).toEqual({ status: 3 });
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCancelRefund') }));
-    expect(screen.getByText(t('cRefundEmptyFull', { amount: '60,000원' }))).toBeTruthy();
-    expect(screen.getByText(t('cCancelRefundAsk', { amount: '60,000원' }))).toBeTruthy();
-    const confirm = () => screen.getAllByRole('button', { name: t('cCancelRefund') }).at(-1)!;
+    expect(screen.getByText(t('v9RefundPrefill'))).toBeTruthy();
+    const confirm = () => screen.getByRole('button', { name: t('v9CancelAndRefund') });
     // Text that does not parse, or more than was paid, blocks the confirm instead of becoming a full refund.
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '3만');
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '3만');
     expect(screen.getByText(t('cRefundInvalid'))).toBeTruthy();
     expect(confirm().props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(confirm());
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '60001');
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '60001');
     expect(screen.getByText(t('cRefundOver', { amount: '60,000원' }))).toBeTruthy();
     await fireEvent.press(confirm());
     expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(0);
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '10000');
-    expect(screen.getByText(t('cCancelRefundAsk', { amount: '10,000원' }))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '10000');
     await fireEvent.press(confirm());
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(1));
     const cancel = sent(calls, 'POST /v1/admin/bookings/b2/cancel')[0];
     expect(cancel?.body).toEqual({ refund_amount: 10000 });
     expect(cancel?.headers.get('Idempotency-Key')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cInbox') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('v9OpenChat') }));
     expect(mockPush).toHaveBeenCalledWith('/inbox?thread=t1');
     await fireEvent.press(screen.getByRole('button', { name: t('cCalBack') }));
     expect(await screen.findByText(/^U-300/)).toBeTruthy();
@@ -380,7 +383,7 @@ describe('예약 일정', () => {
     await fireEvent.press(await screen.findByRole('button', { name: t('cCancelRefundRequest') }));
     // The consultant is told the refund is asked for, not made.
     expect(screen.getByText(t('cCancelRefundAskQueued', { amount: '60,000원' }))).toBeTruthy();
-    expect(screen.queryByText(t('cCancelRefundAsk', { amount: '60,000원' }))).toBeNull();
+    expect(screen.queryByRole('button', { name: t('v9CancelAndRefund') })).toBeNull();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cCancelRefundRequest') }).at(-1)!);
     expect(await screen.findByText(t('cRefundQueued'))).toBeTruthy();
     expectAccessiblePressables();
