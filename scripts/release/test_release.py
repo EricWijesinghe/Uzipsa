@@ -39,6 +39,14 @@ class ListingLengthTests(unittest.TestCase):
         self.assertEqual(wasted, ["청소", "소파청소", "입주청소"])
         self.assertEqual(LISTINGS.wasted_keywords("Uzipsa - Home Cleaning", "Aircon & Sofa", "cleaning,cleaner"), ["cleaning"])
 
+    def test_release_notes_over_play_limit_are_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ko.md"
+            path.write_text("가" * 501, encoding="utf-8")
+            self.assertEqual(len(LISTINGS.check_release_notes(path)), 1)
+            path.write_text("가" * 500, encoding="utf-8")
+            self.assertEqual(LISTINGS.check_release_notes(path), [])
+
     def test_uzipsa_customer_listings_are_checked(self):
         names = {p.name for p in (ROOT / "docs" / "store").glob("listing-*.md")}
         self.assertTrue({"listing-uzipsa-ko.md", "listing-uzipsa-en.md"} <= names, names)
