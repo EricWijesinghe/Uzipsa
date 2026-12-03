@@ -57,6 +57,8 @@ final class Planner {
 
     record Staged(String key, Map<String, Object> data, String checksum) {}
 
+    private static final int STAGE_PAGE = 5000;
+
     record Cur(String dstId, String checksum, boolean tombstoned) {}
 
     /** What an order's child rows add to its booking: fields read onto the row, tag keys, and checksum parts for the re-diff. */
@@ -478,14 +480,27 @@ final class Planner {
         return Map.of("wanted", (long) want.size(), "duplicates_in_dump", dupes, "conflicts", conflicts);
     }
 
+    /**
+     * The batch's staged rows, read a page at a time along the primary key: the driver holds one page of raw rows
+     * instead of the whole stage next to the parsed copy.
+     */
     private static Map<String, List<Staged>> staged(JdbcClient db, UUID batch, Source source) {
         Map<String, List<Staged>> out = new HashMap<>();
-        Sql.on(db, "SELECT src_table, src_key, data::text, checksum FROM " + source.stageTable() + " WHERE batch_id = $1 ORDER BY src_table, src_key", batch)
-                .query((rs, i) -> {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> data = (Map<String, Object>) SerdeJson.parse(rs.getString(3));
-                    return out.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new Staged(rs.getString(2), data, versioned(rs.getString(4))));
-                }).list();
+        String[] last = {"", ""}; // sorts before every (src_table, src_key)
+        int[] got = {STAGE_PAGE};
+        while (got[0] == STAGE_PAGE) {
+            got[0] = 0;
+            Sql.on(db, "SELECT src_table, src_key, data::text, checksum FROM " + source.stageTable()
+                    + " WHERE batch_id = $1 AND (src_table, src_key) > ($2, $3) ORDER BY src_table, src_key LIMIT $4", batch, last[0], last[1], STAGE_PAGE)
+                    .query(rs -> {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) SerdeJson.parse(rs.getString(3));
+                        last[0] = rs.getString(1);
+                        last[1] = rs.getString(2);
+                        out.computeIfAbsent(last[0], k -> new ArrayList<>()).add(new Staged(last[1], data, versioned(rs.getString(4))));
+                        got[0]++;
+                    });
+        }
         return out;
     }
 

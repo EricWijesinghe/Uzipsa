@@ -400,6 +400,9 @@ services:
     init: true
     mem_limit: 512m
     pids_limit: 256
+    # SIGTERM drains in-flight requests and the running job pass (30 s per shutdown phase), then exits 0; Docker's
+    # default 10 s would kill a longer drain (exit 137).
+    stop_grace_period: 45s
     # Every signed-in app keeps a /ws socket open (one file each): Docker's default 1024 would stall near 1,000 apps.
     ulimits: { nofile: { soft: 65536, hard: 65536 } }
     depends_on: { db: { condition: service_healthy } }

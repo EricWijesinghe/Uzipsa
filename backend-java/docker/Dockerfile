@@ -47,13 +47,16 @@ USER app
 # 100-580 ms (ParallelGC: one every 5-7 minutes, on 2 CPUs and on 1). G1: no full GC in 2 h on 2 CPUs or 1 h on 1 vCPU,
 # max pause 47 ms. MaxGCPauseMillis=50 keeps young pauses short; G1ReservePercent=20 (default 10) leaves room for the
 # burst when 1,000 sockets expire together (at 10, one evacuation failure and a 145 ms full GC in 45 minutes).
-# -Xms = -Xmx: the heap is fully used within minutes anyway, and growing it caused promotion-failure full GCs at startup.
+# Heap = 40.625% of the container's memory limit, initial = maximum: 208 MiB under the 512 MB mem_limit (the soaked
+# size), and it follows the limit when an owner raises it (1 GB: 416 MiB) without editing these flags. Initial = maximum
+# because the heap is fully used within minutes anyway, and growing it caused promotion-failure full GCs at startup.
+# Without a memory limit the JVM takes the percentage of the host's RAM, so always run it with one (compose sets 512m).
 # SweeperThreshold 50 (JDK default 15, % of the code cache): with the default, every 7 MiB of new JIT code forced a
 # collection to unload compiled code. docs/soak-and-performance.md.
 # ExitOnOutOfMemoryError: an out-of-memory error can hit any thread (a payment, the ledger, a job), so the process exits
 # and the container restarts instead of running on half-broken.
 ENV BIND_ADDR=0.0.0.0:8080 UPLOAD_DIR=/data/uploads MALLOC_ARENA_MAX=2 \
-    JVM_OPTS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1ReservePercent=20 -Xms208m -Xmx208m -XX:SweeperThreshold=50 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -Duser.timezone=UTC"
+    JVM_OPTS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1ReservePercent=20 -XX:InitialRAMPercentage=40.625 -XX:MaxRAMPercentage=40.625 -XX:SweeperThreshold=50 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -Duser.timezone=UTC"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --retries=10 --start-period=20s CMD ["api", "--ready"]
 CMD ["api"]
