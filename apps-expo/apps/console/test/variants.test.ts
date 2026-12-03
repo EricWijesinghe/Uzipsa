@@ -71,6 +71,13 @@ describe('console build variants', () => {
       { faceIDPermission: expect.stringContaining('Face ID') },
     ]);
     expect(cfg.extra?.appVariant).toBe('staff');
+    const m = cfg.ios?.privacyManifests;
+    expect(m?.NSPrivacyTracking).toBe(false);
+    // the desk app's store answers (docs/store/console-desk-privacy.md): no photos, location or device id
+    const types = (m?.NSPrivacyCollectedDataTypes ?? []).map((t) => t.NSPrivacyCollectedDataType);
+    expect(types).toContain('NSPrivacyCollectedDataTypeEmailAddress');
+    expect(types).not.toContain('NSPrivacyCollectedDataTypePhotosorVideos');
+    expect(types).not.toContain('NSPrivacyCollectedDataTypePreciseLocation');
   });
 
   it('builds the admin app for Android only (Managed Google Play)', () => {
