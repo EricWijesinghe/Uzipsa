@@ -102,9 +102,15 @@ public final class Features {
      * reconciliation report.
      */
     public static final String IMPORT_CLEANUS = "import.cleanus";
+    /**
+     * M6.1: /app/ serves the Expo customer web build instead of the Flutter one: Caddy asks /internal/customer-web before
+     * each file (FeatureRoutes). Turned on only after the developer's check of the Expo build inside the web server
+     * passed (CustomerWebRoutes.selfTested); off again at once.
+     */
+    public static final String CUSTOMER_WEB_EXPO = "customer_web_expo";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS);
+            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO);
 
     private Features() {}
 

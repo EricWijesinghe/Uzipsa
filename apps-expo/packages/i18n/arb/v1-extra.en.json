@@ -1313,5 +1313,11 @@
   "ruleStaleIncludesAdmins": "Also switch off unused admin accounts",
   "cRbDaily": "Every day",
   "imclDevSwitch": "CLEANUS data import",
-  "imclDevHint": "Switch on only after the owner signed the CLEANUS reconciliation report. On, an approved import (bookings, team leaders, contracts, sign list) can be committed. Dry runs and reverts work while it is off."
+  "imclDevHint": "Switch on only after the owner signed the CLEANUS reconciliation report. On, an approved import (bookings, team leaders, contracts, sign list) can be committed. Dry runs and reverts work while it is off.",
+  "cwSwitch": "New customer web app (/app/)",
+  "cwHint": "On: /app/ shows the new customer web app instead of today's one. The screens and the payment (Toss payment page) are the same. Run the check below before turning it on. Turning it off brings the old web app back at once.",
+  "cwTest": "Check the new customer web app",
+  "cwTestOk": "The new customer web app is on the web server and opens. You can turn it on now.",
+  "cwTestFail": "The web server does not have the new customer web app. Leave it off, update the server to the latest version and check again.",
+  "err_web_selftest_required": "Run 'Check the new customer web app' first. Only a check passed today counts."
 }
