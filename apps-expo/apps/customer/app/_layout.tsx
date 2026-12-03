@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { loadAsync } from 'expo-font';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -7,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
-import { light, ToastProvider } from '@uzipsa/ui';
+import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '@uzipsa/ui';
 
 import { createAppApi, createQueryClient } from '../src/api';
 import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
@@ -15,6 +16,11 @@ import { migrateLegacySession, type MigrationResult } from '../src/legacy';
 import { NativeServices } from '../src/native';
 
 initI18n('ko');
+// The design's face (Uzipsa Sans, a Pretendard subset) before the first render; if it cannot load, the platform font stands in.
+const fontsReady = loadAsync(TEXT_FONT_FILES).then(
+  () => setTextFont(TEXT_FACES),
+  () => undefined,
+);
 const api = createAppApi();
 const queryClient = createQueryClient();
 const realtime = new Realtime(api);
@@ -39,9 +45,7 @@ export default function RootLayout() {
       await api.session.restore();
       settled = migrated !== 'retry';
     };
-    void boot()
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+    void Promise.all([boot().catch(() => undefined), fontsReady]).finally(() => setReady(true));
     // A different account must never see the last one's data; live updates follow the signed-in member.
     let subject = api.session.snapshot().subject;
     const follow = () => {

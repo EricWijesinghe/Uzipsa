@@ -94,7 +94,7 @@ export function buildConfig(env: Env): ExpoConfig {
     android: {
       package: id,
       icon: '../team/assets/icon.png',
-      adaptiveIcon: { foregroundImage: '../team/assets/android-icon-foreground.png', backgroundColor: '#27A2BD' },
+      adaptiveIcon: { foregroundImage: '../team/assets/android-icon-foreground.png', backgroundColor: '#3575E8' },
       permissions: [],
       // Sessions live in the Keystore, which never comes back from a cloud backup.
       allowBackup: false,
