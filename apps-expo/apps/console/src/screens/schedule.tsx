@@ -1,29 +1,32 @@
-// 예약 일정 (k05, k06): bookings from today under day headers, filters, and the calendar of paid bookings.
+// 예약 일정 (k05, k05a, k06): bookings from today under day headers, filters, and the calendar of paid bookings.
+// 전체 서비스 opens the service list under its button (k05a); a picked service shows as a chip with ✕.
 // Picking a calendar day lists only that day's paid bookings. A row opens the detail (k07) in place of the calendar.
 
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { adminBookings, adminServices, type AdminBookingQuery, type Api, type Booking } from '@uzipsa/api';
 import { dateLabel, hourLabel, seoulDate, shiftMonth, v1Stage, STAGE_KEYS, STAGES, type Stage } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import {
   EmptyState,
-  Field,
-  FilterChips,
+  Icon,
   MonthCalendar,
-  SecondaryButton,
   StatusPill,
   TextButton,
   Txt,
   light,
+  radii,
   space,
+  textFont,
   MIN_TOUCH,
 } from '@uzipsa/ui';
 
-import { Loaded, MoreButton, str, ToggleRow, useAdmin, useAdminPages, useDetailOpen, useWide } from '../kit';
+import { Loaded, MoreButton, str, useAdmin, useAdminPages, useDetailOpen, useWide } from '../kit';
 import { BookingDetail } from './booking-detail';
+import { DropMenu } from './drop-menu';
 
 export type StageFilter = 'all' | Stage;
 
@@ -97,12 +100,33 @@ export async function paidMonth(api: Api, year: number, month: number) {
 export const dayHeader = (t: T, date: string, today: string, lang: 'ko' | 'en') =>
   date === today ? `${t('cToday')} · ${dateLabel(date, lang)}` : dateLabel(date, lang);
 
-/** First two words of the road address: the area a row shows. */
-export const areaOf = (b: Booking) =>
-  str((b.address as Record<string, unknown> | undefined)?.road_address)
+/** A row's short service name: "에어컨 청소" reads "에어컨" (design v1.9 k05). */
+export const shortService = (name: string) => name.replace(/ (청소|cleaning)$/i, '');
+
+/** "오전 9시 · 에어컨", "희망 오전 8시 · 입주" before a payment request sets the visit. */
+export function rowTitle(l: { t: T; service: (code: string) => string; lang: 'ko' | 'en' }, b: Booking) {
+  const hour = hourLabel(b.start_hour, l.lang);
+  return `${b.final_price == null ? l.t('cHopeTime', { time: hour }) : hour} · ${shortService(l.service(b.service_code))}`;
+}
+
+/** "BK2611-00151 · 용산구 · 119,000원", the estimate as "예상 484,000원" before a payment request. */
+export function rowFacts(l: { t: T; won: (n: number) => string }, b: Booking) {
+  const amount =
+    b.final_price != null
+      ? l.won(b.final_price)
+      : b.estimate != null
+        ? l.t('cEstimateAmount', { amount: l.won(b.estimate) })
+        : '';
+  return [b.number, areaOf(b), amount].filter(Boolean).join(' · ');
+}
+
+/** The district of the road address ("용산구", design v1.9 k05): its 구 or 군, else the second word. */
+export function areaOf(b: Booking) {
+  const words = str((b.address as Record<string, unknown> | undefined)?.road_address)
     .split(' ')
-    .slice(0, 2)
-    .join(' ');
+    .filter(Boolean);
+  return words.find((w) => /[구군]$/.test(w)) ?? words[1] ?? words[0] ?? '';
+}
 
 export default function ScheduleScreen() {
   const wide = useWide();
@@ -128,8 +152,8 @@ export default function ScheduleScreen() {
   }
   return (
     <View style={s.split}>
-      <View style={s.grow}>{list}</View>
-      <View style={s.side}>
+      <View style={s.listPane}>{list}</View>
+      <View style={s.grow}>
         {selected ? (
           <BookingDetail id={selected} onBack={() => setSelected(null)} key={selected} />
         ) : (
@@ -138,6 +162,9 @@ export default function ScheduleScreen() {
               {t('cCalTitle')}
             </Txt>
             {calendar}
+            <Txt variant="small" color={light.inkMuted}>
+              {t('cCalNote')}
+            </Txt>
           </ScrollView>
         )}
       </View>
@@ -166,46 +193,103 @@ function Collapsible({ title, children }: { title: string; children: ReactNode }
 
 function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<ScheduleFilters>) => void }) {
   const { t, service, lang } = useT();
-  const wide = useWide();
   const [q, setQ] = useState(filters.q);
+  const [menu, setMenu] = useState(false);
+  const button = useRef<ComponentRef<typeof Pressable>>(null);
   const services = useAdmin(['services'], adminServices);
   const codes = (services.data ?? []).map((sv) => sv.code);
+  const serviceName = filters.service ? service(filters.service) : null;
   return (
     <View style={s.filters}>
-      <Field
-        value={q}
-        onChangeText={setQ}
-        placeholder={t('cSearch')}
-        accessibilityLabel={t('cSearch')}
-        returnKeyType="search"
-        onSubmitEditing={() => set({ q, day: null })}
-      />
-      <FilterChips
-        inset={0}
-        wrap={wide}
-        options={[{ key: '', label: t('cAllServices') }, ...codes.map((c) => ({ key: c, label: service(c) }))]}
-        value={filters.service ?? ''}
-        onChange={(c) => set({ service: c || null })}
-      />
-      <ToggleRow label={t('cSchedPast')} value={filters.past} onChange={(past) => set({ past })} />
-      <FilterChips
-        inset={0}
-        options={[
-          { key: 'all' as StageFilter, label: t('cAllStatus') },
-          ...STAGES.map((st) => ({ key: st as StageFilter, label: t(STAGE_KEYS[st]) })),
-        ]}
-        value={filters.stage}
-        onChange={(stage) => set({ stage, day: stage === 'paid' ? filters.day : null })}
-      />
-      {filters.day ? (
-        <View style={s.dayChip}>
-          <SecondaryButton
-            label={`${dateLabel(filters.day, lang)} ✕`}
-            onPress={() => set({ day: null, stage: 'all' })}
+      <View style={s.searchRow}>
+        <View style={s.search}>
+          <MaterialIcons name="search" size={20} color={light.inkMuted} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder={t('cSchedSearch')}
+            placeholderTextColor={light.inkMuted}
+            accessibilityLabel={t('cSearch')}
+            returnKeyType="search"
+            onSubmitEditing={() => set({ q, day: null })}
+            style={[s.searchInput, textFont()]}
           />
         </View>
-      ) : null}
+        <Pressable
+          ref={button}
+          accessibilityRole="button"
+          accessibilityLabel={serviceName ?? t('cAllServices')}
+          accessibilityState={{ expanded: menu }}
+          onPress={() => setMenu(!menu)}
+          style={[s.outlined, menu ? s.outlinedOn : null]}
+        >
+          <MaterialIcons name="tune" size={18} color={light.ink} />
+          <Txt variant="label">{serviceName ?? t('cAllServices')}</Txt>
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipRow} contentContainerStyle={s.chips}>
+        {serviceName ? <Chip label={serviceName} on onClear={() => set({ service: null })} /> : null}
+        {filters.day ? (
+          <Chip label={dateLabel(filters.day, lang)} on onClear={() => set({ day: null, stage: 'all' })} />
+        ) : null}
+        <Chip label={t('cSchedPast')} on={filters.past} onPress={() => set({ past: !filters.past })} />
+        {(['all', ...STAGES] as StageFilter[]).map((st) => (
+          <Chip
+            key={st}
+            label={st === 'all' ? t('cAllStatus') : t(STAGE_KEYS[st])}
+            on={filters.stage === st}
+            onPress={() => set({ stage: st, day: st === 'paid' ? filters.day : null })}
+          />
+        ))}
+      </ScrollView>
+      <DropMenu
+        visible={menu}
+        anchor={button}
+        width={220}
+        align="right"
+        options={[{ key: '', label: t('cAllServices') }, ...codes.map((c) => ({ key: c, label: service(c) }))]}
+        value={filters.service ?? ''}
+        onPick={(c) => {
+          setMenu(false);
+          set({ service: c || null });
+        }}
+        onClose={() => setMenu(false)}
+        closeLabel={t('close')}
+      />
     </View>
+  );
+}
+
+const CHIP = 36;
+const CHIP_SLOP = { top: (MIN_TOUCH - CHIP) / 2, bottom: (MIN_TOUCH - CHIP) / 2 };
+
+/** A filter chip: a toggle, or (with `onClear`) a picked filter whose ✕ lifts it. */
+function Chip({
+  label,
+  on,
+  onPress,
+  onClear,
+}: {
+  label: string;
+  on: boolean;
+  onPress?: () => void;
+  onClear?: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={onClear ? t('cClearFilter', { name: label }) : label}
+      accessibilityState={onClear ? undefined : { selected: on }}
+      onPress={onClear ?? onPress}
+      hitSlop={CHIP_SLOP}
+      style={[s.chip, on ? s.chipOn : null]}
+    >
+      <Txt variant="label" color={on ? light.brand : light.inkSoft}>
+        {label}
+      </Txt>
+      {onClear ? <MaterialIcons name="close" size={16} color={light.brand} /> : null}
+    </Pressable>
   );
 }
 
@@ -228,34 +312,44 @@ function BookingList({
   // A page with no matching rows still lets the next page load: the split by stage happens after fetching.
   const rows = pages.rows.filter((b) => matchesStage(filters.stage, b));
   return (
-    <ScrollView contentContainerStyle={s.listBody}>
+    <View style={s.grow}>
       <Filters filters={filters} set={set} />
-      <Loaded query={pages}>
-        {() => (
-          <>
-            {rows.length === 0 ? <EmptyState message={t('cNoResults')} /> : null}
-            {byDay(rows).map((day) => (
-              <View key={day.date}>
-                <Txt variant="label" color={light.inkSoft} style={s.dayHead} accessibilityRole="header">
-                  {dayHeader(t, day.date, today, lang)}
-                </Txt>
-                {day.rows.map((b) => (
-                  <BookingRow key={b.id} b={b} selected={b.id === selected} onPress={() => onSelect(b.id)} />
-                ))}
-              </View>
-            ))}
-            <MoreButton pages={pages} />
-          </>
-        )}
-      </Loaded>
-    </ScrollView>
+      <ScrollView>
+        <Loaded query={pages}>
+          {() => (
+            <>
+              {rows.length === 0 ? (
+                <EmptyState message={t(filters.service && !filters.q.trim() ? 'cNoServiceBookings' : 'cNoResults')} />
+              ) : null}
+              {byDay(rows).map((day) => (
+                <View key={day.date}>
+                  <Txt
+                    variant="label"
+                    weight="700"
+                    color={day.date === today ? light.brand : light.ink}
+                    style={s.dayHead}
+                    accessibilityRole="header"
+                  >
+                    {dayHeader(t, day.date, today, lang)}
+                  </Txt>
+                  {day.rows.map((b) => (
+                    <BookingRow key={b.id} b={b} selected={b.id === selected} onPress={() => onSelect(b.id)} />
+                  ))}
+                </View>
+              ))}
+              <MoreButton pages={pages} />
+            </>
+          )}
+        </Loaded>
+      </ScrollView>
+    </View>
   );
 }
 
 export function BookingRow({ b, selected, onPress }: { b: Booking; selected: boolean; onPress: () => void }) {
-  const { t, service, won, lang } = useT();
+  const labels = useT();
+  const { t } = labels;
   const stage = v1Stage(b);
-  const amount = b.final_price ?? b.estimate;
   return (
     <Pressable
       accessibilityRole="button"
@@ -263,13 +357,16 @@ export function BookingRow({ b, selected, onPress }: { b: Booking; selected: boo
       onPress={onPress}
       style={({ hovered }) => [s.row, selected ? s.on : hovered ? s.hover : null]}
     >
-      <View style={s.rowTop}>
-        <Txt weight="700" style={s.grow}>{`${hourLabel(b.start_hour, lang)} · ${service(b.service_code)}`}</Txt>
-        <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />
+      <Icon id={`svc_${b.service_code}`} size={36} />
+      <View style={s.grow}>
+        <Txt weight="700" numberOfLines={1}>
+          {rowTitle(labels, b)}
+        </Txt>
+        <Txt variant="small" color={light.inkMuted} numberOfLines={1} style={s.facts}>
+          {rowFacts(labels, b)}
+        </Txt>
       </View>
-      <Txt variant="small" color={light.inkMuted}>
-        {[b.number, areaOf(b), amount == null ? '' : won(amount)].filter(Boolean).join(' · ')}
-      </Txt>
+      <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />
     </Pressable>
   );
 }
@@ -313,21 +410,74 @@ function PaidCalendar({
 const s = StyleSheet.create({
   grow: { flex: 1 },
   split: { flex: 1, flexDirection: 'row' },
-  side: { width: 420, borderLeftWidth: 1, borderLeftColor: light.line, backgroundColor: light.surface },
-  pad: { padding: space.lg, gap: space.md },
-  listBody: { padding: space.lg, gap: space.sm },
-  filters: { gap: space.sm },
-  dayChip: { alignSelf: 'flex-start' },
-  dayHead: { paddingTop: space.md, paddingBottom: space.xs },
-  row: {
-    gap: space.xs,
-    padding: space.md,
-    minHeight: MIN_TOUCH,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  // Design v1.9 k05: the list a fixed 460 on the left, the calendar (or the detail) takes the rest.
+  listPane: { width: 460, borderRightWidth: 1, borderRightColor: light.line, backgroundColor: light.surface },
+  pad: { paddingVertical: space.xl, paddingHorizontal: 28, gap: space.md },
+  filters: {
+    gap: 10,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderBottomWidth: 1,
     borderBottomColor: light.line,
     backgroundColor: light.surface,
   },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  search: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: space.lg,
+    borderRadius: radii.input,
+    backgroundColor: light.surfaceHigh,
+  },
+  searchInput: { flex: 1, minHeight: MIN_TOUCH, fontSize: 14, color: light.ink },
+  outlined: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: space.xl,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: light.line,
+    backgroundColor: light.surface,
+  },
+  outlinedOn: { borderColor: light.brand },
+  // flexGrow 0: the chip row keeps its own height in the column.
+  chipRow: { flexGrow: 0 },
+  chips: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: CHIP,
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: light.line,
+    backgroundColor: light.surface,
+  },
+  chipOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
+  dayHead: {
+    minHeight: 32,
+    lineHeight: 32,
+    paddingHorizontal: space.lg,
+    backgroundColor: light.surfaceHigh,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    minHeight: MIN_TOUCH,
+    borderBottomWidth: 1,
+    borderBottomColor: light.line,
+    backgroundColor: light.surface,
+  },
+  facts: { fontSize: 12 },
   on: { backgroundColor: light.primaryTint },
   hover: { backgroundColor: light.surfaceHigh },
   calendar: { gap: space.sm },

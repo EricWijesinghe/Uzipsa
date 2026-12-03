@@ -26,8 +26,9 @@ export interface ConsoleGroup {
 }
 
 /**
- * Version 1 sidebar (04_화면_명세_관리자): four main screens; everything else stays, folded under 더보기, in the spec's
- * order. Rows for screens V1 does not use (파트너, 정산, 재무, 정기 청소 구독, 갱신 일정) are kept folded, not removed.
+ * Version 1 sidebar (design v1.9 k00): 상담함 · 예약 일정 · 서비스 가격 · 배너; everything else stays, folded under
+ * 더보기. Rows V1 does not use are kept folded, not removed; switched rows and the developer's rows stay hidden until
+ * their switch or flag says otherwise.
  */
 export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
   {
@@ -35,6 +36,47 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     sections: [
       { slug: 'inbox', icon: 'c_chat', label: 'cInbox', hint: 'navHintChat' },
       { slug: 'schedule', icon: 'c_bookings', label: 'navSchedule', hint: 'navHintBookings' },
+      { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
+      { slug: 'banners', icon: 'c_banner', label: 'navBanners', hint: 'navHintBanner', adminOnly: true },
+    ],
+  },
+  {
+    label: 'navGroupMore',
+    collapsible: true,
+    sections: [
+      // Design v1.9 (k00) order first; rows it does not draw follow.
+      { slug: 'quotes', icon: 'c_quotes', label: 'cQuoteDesk', hint: 'navHintQuotes' },
+      { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
+      { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
+      { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
+      { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
+      // M5.2a: every settlement and payout route is admin rank on the server.
+      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments', adminOnly: true },
+      { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
+      // Admin-only like its server routes (GET /v1/admin/subscriptions is ADMIN).
+      { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle', adminOnly: true },
+      { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },
+      { slug: 'settings', icon: 'c_settings', label: 'cSetup', hint: 'navHintSettings', adminOnly: true },
+      { slug: 'rules', icon: 'c_rules', label: 'rulesTab', hint: 'navHintRules', adminOnly: true },
+      { slug: 'notify', icon: 'c_notify', label: 'ntNavLabel', hint: 'navHintNotify', adminOnly: true },
+      { slug: 'ops', icon: 'c_monitor', label: 'cOps', hint: 'navHintOps' },
+      { slug: 'audit', icon: 'c_audit', label: 'cAudit', hint: 'navHintAudit', adminOnly: true },
+      { slug: 'privacy', icon: 'c_privacy', label: 'prqTitle', hint: 'navHintPrivacy' },
+      { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
+      { slug: 'leads', icon: 'c_customers', label: 'ldTitle', hint: 'navHintLeads' },
+      { slug: 'price-matrix', icon: 'c_pricing', label: 'pmTitle', hint: 'navHintPriceMatrix' },
+      { slug: 'sms', icon: 'c_notify', label: 'smsNavLabel', hint: 'navHintSms', adminOnly: true },
+      // Switch-gated rows go last: appearing once the switches load, they push no row down.
+      // M2.2: the row shows once feature.intake_link is on; the route shows an off notice until then.
+      {
+        slug: 'intake',
+        icon: 'c_bookings',
+        label: 'navIntake',
+        hint: 'navHintIntake',
+        feature: 'intake_link',
+        routeOpen: true,
+      },
+      // Not used in V1 (assignment happens outside the system): listed only while feature.team_app is on.
       {
         slug: 'assign',
         icon: 'c_partners',
@@ -51,45 +93,6 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         feature: 'team_app',
         routeOpen: true,
       },
-      { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
-      { slug: 'banners', icon: 'c_banner', label: 'navBanners', hint: 'navHintBanner', adminOnly: true },
-    ],
-  },
-  {
-    label: 'navGroupMore',
-    collapsible: true,
-    sections: [
-      { slug: 'quotes', icon: 'c_quotes', label: 'cQuoteDesk', hint: 'navHintQuotes' },
-      { slug: 'leads', icon: 'c_customers', label: 'ldTitle', hint: 'navHintLeads' },
-      { slug: 'price-matrix', icon: 'c_pricing', label: 'pmTitle', hint: 'navHintPriceMatrix' },
-      { slug: 'marketing', icon: 'c_marketing', label: 'cMarketing', hint: 'navHintMarketing' },
-      { slug: 'partners', icon: 'c_partners', label: 'cPartners', hint: 'navHintPartners' },
-      { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
-      // M2.2: the row shows once feature.intake_link is on; the route shows an off notice until then.
-      {
-        slug: 'intake',
-        icon: 'c_bookings',
-        label: 'navIntake',
-        hint: 'navHintIntake',
-        feature: 'intake_link',
-        routeOpen: true,
-      },
-      { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
-      // M5.2a: every settlement and payout route is admin rank on the server.
-      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments', adminOnly: true },
-      { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
-      // Admin-only like its server routes (GET /v1/admin/subscriptions is ADMIN).
-      { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle', adminOnly: true },
-      { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },
-      { slug: 'settings', icon: 'c_settings', label: 'cSetup', hint: 'navHintSettings', adminOnly: true },
-      { slug: 'rules', icon: 'c_rules', label: 'rulesTab', hint: 'navHintRules', adminOnly: true },
-      { slug: 'notify', icon: 'c_notify', label: 'ntNavLabel', hint: 'navHintNotify', adminOnly: true },
-      { slug: 'sms', icon: 'c_notify', label: 'smsNavLabel', hint: 'navHintSms', adminOnly: true },
-      { slug: 'ops', icon: 'c_monitor', label: 'cOps', hint: 'navHintOps' },
-      { slug: 'audit', icon: 'c_audit', label: 'cAudit', hint: 'navHintAudit', adminOnly: true },
-      { slug: 'privacy', icon: 'c_privacy', label: 'prqTitle', hint: 'navHintPrivacy' },
-      { slug: 'renewals', icon: 'c_renewals', label: 'rnwTitle', hint: 'navHintRenewals', adminOnly: true },
-      // Switch-gated rows go last: appearing once the switches load, they push no row down.
       { slug: 'phone-orders', icon: 'c_phone_orders', label: 'phnTitle', hint: 'phnHint', feature: 'phone_orders' },
       // M3.1: team leaders' and workers' phones; the office approves a new one or cuts off a lost one.
       {
@@ -153,12 +156,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         adminOnly: true,
         feature: 'cutover_tools',
       },
-    ],
-  },
-  {
-    // M5.2d: the server updates and the setup wizard of the previous console, for the developer only.
-    label: 'navGroupDev',
-    sections: [
+      // M5.2d: the server updates and the setup wizard of the previous console, for the developer only.
       { slug: 'server', icon: 'c_monitor', label: 'navServer', hint: 'navHintServer', devOnly: true },
       { slug: 'setup', icon: 'c_settings', label: 'navSetupWizard', hint: 'navHintSetupWizard', devOnly: true },
       { slug: 'cutover', icon: 'c_monitor', label: 'cutTitle', hint: 'navHintCutover', devOnly: true },
