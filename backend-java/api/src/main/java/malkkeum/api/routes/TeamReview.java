@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class TeamReview {
-    static final String DEMO_CUSTOMER_PHONE = "01000099001";
+    public static final String DEMO_CUSTOMER_PHONE = "01000099001";
     static final String DEMO_CUSTOMER_NAME = "데모 고객";
     static final String DEMO_TEAM = "데모 팀";
 
@@ -53,7 +53,7 @@ public class TeamReview {
     }
 
     /** Held by anyone but the demo crew: a customer, a real pro, a team member or a staff member. */
-    private boolean phoneInUse(String phone) {
+    public static boolean phoneInUse(JdbcClient db, String phone) {
         return Sql.on(db, """
                 SELECT EXISTS (SELECT 1 FROM users WHERE phone = $1)
                     OR EXISTS (SELECT 1 FROM pros WHERE phone = $1 AND NOT demo)
@@ -65,7 +65,7 @@ public class TeamReview {
      * The demo jobs' customer: created once, reused while it is still ours (the demo name and demo bookings only). A
      * real customer who holds the number is never renamed or shown demo jobs: 409 phone_in_use, nothing is written.
      */
-    private UUID demoCustomer() {
+    private static UUID demoCustomer(JdbcClient db) {
         Optional<UUID> made = Sql.on(db, "INSERT INTO users (phone, name) VALUES ($1, $2) ON CONFLICT (phone) DO NOTHING RETURNING id",
                 DEMO_CUSTOMER_PHONE, DEMO_CUSTOMER_NAME).query(UUID.class).optional();
         if (made.isPresent()) return made.get();
@@ -76,7 +76,7 @@ public class TeamReview {
     }
 
     /** The demo crew row for {@code phone} and, while it has none, two demo jobs (today and tomorrow). Returns jobs written. */
-    private long seed(String phone) {
+    private static long seed(JdbcClient db, TransactionTemplate tx, String phone) {
         Long n = tx.execute(s -> {
             UUID crew = Sql.on(db, """
                     INSERT INTO pros (phone, name, team_name, kind, status, demo) VALUES ($1, $2, $2, 'crew', 'verified', true)
@@ -85,7 +85,7 @@ public class TeamReview {
             boolean has = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM bookings WHERE pro_id = $1 AND demo)", crew).query(Boolean.class).single();
             Optional<String> service = db.sql("SELECT code FROM services WHERE active ORDER BY sort_order LIMIT 1").query(String.class).optional();
             if (has || service.isEmpty()) return 0L;
-            UUID user = demoCustomer();
+            UUID user = demoCustomer(db);
             LocalDate today = RustTime.todayKst();
             Map<String, Object> address = Json.obj("road_address", "서울특별시 강남구 테헤란로 1", "detail", "101동 101호", "size_pyeong", 24L);
             for (int day = 0; day < 2; day++) {
@@ -103,6 +103,17 @@ public class TeamReview {
         return n == null ? 0 : n;
     }
 
+    /**
+     * Makes {@code phone} the demo crew (seeding its demo jobs) and stores its fixed code until {@code expiresAt}. Returns
+     * jobs written. Also called by the demo-install review seed (demo.DemoReview); the caller checks the phone is free.
+     */
+    public static long enable(JdbcClient db, TransactionTemplate tx, Config cfg, String phone, String code, Instant expiresAt) {
+        long jobs = seed(db, tx, phone);
+        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", Review.TEAM_KEY,
+                Sql.jsonb(Json.obj("phone", phone, "code_hash", Auth.otpHash(cfg.otpKey(), phone, code), "expires_at", SetupCards.rfc3339(expiresAt)))).update();
+        return jobs;
+    }
+
     /** Developer only (step-up): the team app's fixed-code login for app reviewers. */
     @PutMapping("/v1/admin/setup/team-review")
     public ResponseEntity<byte[]> put(HttpServletRequest req) {
@@ -112,12 +123,10 @@ public class TeamReview {
         String phone = Auth.normalizePhone(r.phone()).orElseThrow(() -> ApiError.badRequest("invalid_phone"));
         String code = RustStr.trim(r.code());
         if (code.length() != SetupConsole.REVIEW_CODE_LEN || !code.chars().allMatch(c -> c >= '0' && c <= '9')) throw ApiError.badRequest("invalid_code");
-        if (phoneInUse(phone)) throw ApiError.conflict("phone_in_use");
+        if (phoneInUse(db, phone)) throw ApiError.conflict("phone_in_use");
         long days = Math.max(1, Math.min(SetupConsole.REVIEW_MAX_DAYS, r.days().orElse(SetupConsole.REVIEW_DEFAULT_DAYS)));
         Instant expiresAt = Instant.now().plus(days, ChronoUnit.DAYS);
-        long jobs = seed(phone);
-        Sql.on(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", Review.TEAM_KEY,
-                Sql.jsonb(Json.obj("phone", phone, "code_hash", Auth.otpHash(cfg.otpKey(), phone, code), "expires_at", SetupCards.rfc3339(expiresAt)))).update();
+        long jobs = enable(db, tx, cfg, phone, code, expiresAt);
         Ops.audit(db, a.role().asStr(), a.id(), "setup.team_review_account", phone, Json.obj("days", days, "jobs", jobs));
         owner.notify(a.id(), "owner.notice", "팀 앱 심사용 고정 코드 로그인을 켰어요");
         return Http.json(200, Json.obj("phone", phone, "expires_at", expiresAt.toString(), "jobs", jobs));

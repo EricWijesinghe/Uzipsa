@@ -1,5 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { privacyManifest, TEAM_COLLECTED } from './privacy-manifest';
+
 type Env = Record<string, string | undefined>;
 
 /** Default store id. The owner may reuse the retired partner listing instead (plan §10 Q8): TEAM_APP_ID sets it. */
@@ -56,6 +58,7 @@ export function buildConfig(env: Env): ExpoConfig {
       deploymentTarget: '16.4',
       icon: './assets/icon.png', // 1024 px, no alpha (App Store rule); the Uzipsa mark, as the customer app
       supportsTablet: false,
+      privacyManifests: privacyManifest(TEAM_COLLECTED),
       infoPlist: {
         CFBundleDisplayName: '우집사 팀',
         ITSAppUsesNonExemptEncryption: false,
