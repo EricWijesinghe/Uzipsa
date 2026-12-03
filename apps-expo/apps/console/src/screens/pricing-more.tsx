@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
+  clearSampleData,
+  getAutoRefund,
   getCancelPolicy,
   getPricingRule,
   getSettings,
@@ -12,13 +14,16 @@ import {
   putCancelPolicy,
   putPricingRule,
   putSettings,
+  putAutoRefund,
   putSlotCapacity,
+  sampleDataCount,
   useApi,
   type Json,
   type PricingRule,
 } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { Field, PrimaryButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { Field, PrimaryButton, SecondaryButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { Loaded, Muted, str, toInt, useAdmin, useRun } from '../kit';
 import { CellSwitch, SettingRow, Table, Td, Tr } from './table';
@@ -155,28 +160,41 @@ const DEADLINE_KEY = 'payment_request_hours';
 export function CancelTab() {
   const policy = useAdmin(['cancel-policy'], getCancelPolicy);
   const business = useAdmin(['settings', 'business'], (api) => getSettings(api, 'business'));
+  // 정책대로 자동 환불 joins the form once read; the rest of the tab does not wait on it.
+  const auto = useAdmin(['auto-refund'], getAutoRefund).data?.on ?? null;
   return (
     <Loaded query={policy}>
       {(data) => {
         const items = (business.data?.items ?? []) as { key: string; value: unknown }[];
         const hours = items.find((i) => i.key === DEADLINE_KEY)?.value;
-        return <PolicyForm key={str(hours)} data={data} hours={str(hours ?? 48)} />;
+        return <PolicyForm key={`${str(hours)}-${auto}`} data={data} hours={str(hours ?? 48)} autoRefund={auto} />;
       }}
     </Loaded>
   );
 }
 
-function PolicyForm({ data, hours: savedHours }: { data: Json; hours: string }) {
+function PolicyForm({
+  data,
+  hours: savedHours,
+  autoRefund,
+}: {
+  data: Json;
+  hours: string;
+  autoRefund: boolean | null;
+}) {
   const { t } = useT();
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
   const [p, setP] = useState(() => policyTexts(data));
   const [hours, setHours] = useState(savedHours);
+  const [auto, setAuto] = useState(autoRefund);
   const free = tierPercent(p, 2) || '0';
   const save = async () => {
     const ok = await run(() => putCancelPolicy(api, policyBody(p)), { done: 'cSaved' });
-    if (ok === undefined || hours === savedHours) return;
+    if (ok === undefined) return;
+    if (auto !== null && auto !== autoRefund && (await run(() => putAutoRefund(api, auto))) === undefined) return;
+    if (hours === savedHours) return;
     const n = toInt(hours);
     if (n === null) return toast(t('cInvalidValue'));
     await run(() => putSettings(api, 'business', { values: { [DEADLINE_KEY]: n } }));
@@ -228,6 +246,11 @@ function PolicyForm({ data, hours: savedHours }: { data: Json; hours: string }) 
           </Td>
         </Tr>
       </Table>
+      {auto === null ? null : (
+        <SettingRow title={t('v9AutoRefund')} hint={t('v9AutoRefundHint')}>
+          <CellSwitch label={t('v9AutoRefund')} value={auto} onChange={setAuto} />
+        </SettingRow>
+      )}
       <SettingRow title={t('v9PayDeadline')} hint={t('v9PayDeadlineHint')}>
         <View style={s.pct}>
           <Field
@@ -484,10 +507,44 @@ function AdvancedForm({ formula, peak, quality }: { formula: Json; peak: Json; q
           style={s.small}
         />
       </SettingRow>
+      <SampleDataRow />
       <View style={s.start}>
         <PrimaryButton compact label={t('save')} busy={busy} onPress={() => void save()} />
       </View>
     </View>
+  );
+}
+
+/** 샘플 데이터 (k08e): how many sample bookings and customers there are, and 샘플 데이터 지우기 behind the k09b confirm. */
+function SampleDataRow() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const count = useAdmin(['sample-data'], sampleDataCount);
+  const [confirm, setConfirm] = useState(false);
+  const n = count.data?.count ?? 0;
+  if (n === 0) return null;
+  const clear = async () => {
+    const ok = await run(() => clearSampleData(api), { done: 'v9SampleDataCleared' });
+    if (ok !== undefined) setConfirm(false);
+  };
+  return (
+    <>
+      <SettingRow title={t('v9SampleData')} hint={t('v9SampleDataHint', { n })}>
+        <SecondaryButton label={t('v9SampleDataClear')} onPress={() => setConfirm(true)} disabled={busy} />
+      </SettingRow>
+      <GlassDialog
+        visible={confirm}
+        title={t('v9SampleDataConfirm')}
+        body={t('v9SampleDataConfirmBody')}
+        confirmLabel={t('delete')}
+        danger
+        cancelLabel={t('cancel')}
+        busy={busy}
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => void clear()}
+      />
+    </>
   );
 }
 

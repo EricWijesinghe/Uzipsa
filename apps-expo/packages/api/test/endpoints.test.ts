@@ -12,6 +12,18 @@ type Row = [string, (api: Api) => Promise<unknown>, string, string, unknown?];
 
 const addr = { kind: 'apt', label: '집', road_address: 'r', detail: 'd', district_code: '11', size_pyeong: 20 };
 
+const KIND = {
+  name: 'n',
+  amount: 5000,
+  service_code: null,
+  moment: 'manual' as const,
+  expires_on: null,
+  valid_days: 60,
+  active: true,
+  phones: ['01012345678'],
+  all_customers: false,
+};
+
 const DRAFT = { service_code: 's', address_id: 'a1', visit_date: '2026-12-10', start_hour: 9 };
 const PAY_NOW_BODY = { ...DRAFT, unit_index: null, coupon_id: null, consult: false };
 
@@ -534,6 +546,35 @@ const consoleRows: Row[] = [
     { caption_ko: '', caption_en: '', shown: false },
   ],
   ['deleteShowcase', (a) => v1.deleteShowcase(a, 'p1'), 'DELETE', '/v1/admin/showcase/p1'],
+  [
+    'requestPasswordLink',
+    (a) => v1.requestPasswordLink(a, 'a@b.c'),
+    'POST',
+    '/v1/auth/staff/password-link',
+    { email: 'a@b.c' },
+  ],
+  [
+    'redeemPasswordLink',
+    (a) => v1.redeemPasswordLink(a, 't1', 'pw'),
+    'POST',
+    '/v1/auth/staff/password-link/redeem',
+    { token: 't1', password: 'pw' },
+  ],
+  ['getAutoRefund', (a) => v1.getAutoRefund(a), 'GET', '/v1/admin/cancel-policy/auto-refund'],
+  ['putAutoRefund', (a) => v1.putAutoRefund(a, true), 'PUT', '/v1/admin/cancel-policy/auto-refund', { on: true }],
+  ['couponKinds', (a) => v1.couponKinds(a), 'GET', '/v1/admin/coupon-kinds'],
+  ['createCouponKind', (a) => v1.createCouponKind(a, KIND), 'POST', '/v1/admin/coupon-kinds', KIND],
+  ['updateCouponKind', (a) => v1.updateCouponKind(a, 'k/1', KIND), 'PUT', '/v1/admin/coupon-kinds/k%2F1', KIND],
+  ['sampleDataCount', (a) => v1.sampleDataCount(a), 'GET', '/v1/admin/sample-data'],
+  ['clearSampleData', (a) => v1.clearSampleData(a), 'POST', '/v1/admin/sample-data/clear', { confirm: true }],
+  ['deleteStaff', (a) => v1.deleteStaff(a, 's1'), 'DELETE', '/v1/admin/staff/s1'],
+  [
+    'financeExpiredRequests',
+    (a) => v1.financeExpiredRequests(a, { period: 'month' }),
+    'GET',
+    '/v1/admin/finance/expired-requests?period=month',
+  ],
+  ['financeTaxMonths', (a) => v1.financeTaxMonths(a), 'GET', '/v1/admin/finance/tax-months'],
 ];
 
 const fieldRows: Row[] = [
