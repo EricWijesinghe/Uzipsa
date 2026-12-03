@@ -11,6 +11,9 @@ export const setAppStore = (next: KeyStore) => {
   store = next;
 };
 
+/** 'en' when the user picked English; the app opens in Korean otherwise. */
+export const LANG_KEY = 'team.lang';
+
 /** '1' when the user switched glass on; solid otherwise (the team default for sunlight, plan §11). */
 export const GLASS_KEY = 'team.glass';
 

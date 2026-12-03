@@ -63,11 +63,10 @@ const art = (code) => `/assets/icons3d/${HUES[code] ? `svc_${code}` : 'svc_whole
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
-function pickLang() {
-  const saved = store.get('site.lang');
+// Korean until the visitor picks English in the header (whatever the browser language is); the choice is remembered.
+function pickLang(saved = store.get('site.lang')) {
   if (saved) return LANGS[saved] ? saved : 'en';
-  const nav = (navigator.language || 'ko').toLowerCase().split('-')[0];
-  return LANGS[nav] ? nav : 'ko';
+  return 'ko';
 }
 
 let lang = pickLang();

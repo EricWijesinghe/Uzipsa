@@ -5,8 +5,8 @@ import { Image } from 'expo-image';
 import { useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { getBrand, useApi } from '@uzipsa/api';
-import { BrandNameProvider, i18next, pickLang, useT, type Lang } from '@uzipsa/i18n';
+import { getBrand, secureKeyStore, useApi } from '@uzipsa/api';
+import { BrandNameProvider, i18next, pickLang, restoreLang, switchLang, useT, type Lang } from '@uzipsa/i18n';
 import { FillProvider, Icon } from '@uzipsa/ui';
 
 import { adminKey } from './kit';
@@ -62,17 +62,25 @@ function stored(): string | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage.getItem(LANG_KEY);
   } catch {
-    return null; // blocked storage: follow the browser language
+    return null; // blocked storage: Korean
   }
 }
 
-/** Stored choice, else the browser language (English for en*, Korean otherwise), as the Flutter console did. */
+/** The browser's stored choice, else Korean (whatever the browser language). Phones start Korean, then restoreConsoleLang. */
 export function startLang(): Lang {
-  const device = typeof navigator === 'undefined' ? null : navigator.language;
-  return pickLang(stored(), device);
+  return pickLang(stored());
+}
+
+/** Phones have no localStorage: the choice lives in SecureStore and is applied once at start. */
+export function restoreConsoleLang(): Promise<unknown> {
+  return Platform.OS === 'web' ? Promise.resolve() : restoreLang(secureKeyStore, LANG_KEY);
 }
 
 export function setConsoleLang(lang: Lang) {
+  if (Platform.OS !== 'web') {
+    void switchLang(secureKeyStore, LANG_KEY, lang);
+    return;
+  }
   try {
     localStorage.setItem(LANG_KEY, lang);
   } catch {

@@ -194,11 +194,11 @@ class _Sun extends StatelessWidget {
   }
 }
 
-/// After a session exists: save the chosen language to the account and load the profile.
+/// After a session exists: keep the account language Korean (server texts) and load the profile.
 /// Resolves true when the account still has no name, so the caller can open the name step.
 Future<bool> completeSignIn(Deps deps) async {
-  // The language picked before sign-in (or the device one) becomes the account language.
-  deps.app.api.patch('/me', {'locale': deps.locale.effectiveCode}).ignore();
+  // Server texts (push, SMS) stay Korean whatever the app language; this also resets an account set to English.
+  deps.app.api.patch('/me', {'locale': 'ko'}).ignore();
   await deps.app.loadProfile();
   return deps.app.name.isEmpty;
 }
@@ -273,7 +273,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
     try {
       final dev = await session.requestOtp(
         _digits,
-        locale: Deps.read(context).locale.effectiveCode,
+        locale: 'ko', // server texts (SMS, push) stay Korean whatever the app language
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -452,7 +452,7 @@ class _CodeScreenState extends State<CodeScreen> {
     try {
       final dev = await Deps.read(context).session.requestOtp(
         widget.phone,
-        locale: Deps.read(context).locale.effectiveCode,
+        locale: 'ko', // server texts (SMS, push) stay Korean whatever the app language
       );
       if (dev != null) _ctrl.text = dev;
       _tick();
@@ -575,7 +575,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await app.api.patch('/me', {
         'name': _ctrl.text.trim(),
-        'locale': context.lang,
+        'locale': 'ko',
       });
       await Future.wait([app.loadProfile(), app.loadCoupons()]);
       if (!mounted) return;

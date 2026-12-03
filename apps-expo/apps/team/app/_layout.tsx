@@ -5,15 +5,15 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { ApiProvider } from '@uzipsa/api';
-import { initI18n, pickLang } from '@uzipsa/i18n';
+import { initI18n, restoreLang } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
 
 import { createQueryClient, createTeamApi } from '../src/api';
 import { createTeamLock, TeamLockGate } from '../src/lock';
 import { OfflineProvider } from '../src/offline';
-import { GlassPrefProvider } from '../src/store';
+import { appStore, GlassPrefProvider, LANG_KEY } from '../src/store';
 
-initI18n(pickLang(null, Intl.DateTimeFormat().resolvedOptions().locale));
+initI18n('ko');
 const api = createTeamApi();
 const queryClient = createQueryClient();
 const lock = createTeamLock(api);
@@ -22,11 +22,8 @@ const lock = createTeamLock(api);
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    // Unreadable storage starts signed out; the stored session itself is never wiped for it.
-    api.session
-      .restore()
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+    // Unreadable storage starts signed out in Korean; the stored session itself is never wiped for it.
+    void Promise.allSettled([api.session.restore(), restoreLang(appStore(), LANG_KEY)]).finally(() => setReady(true));
     let subject = api.session.snapshot().subject;
     return api.session.subscribe(() => {
       const next = api.session.snapshot().subject;
