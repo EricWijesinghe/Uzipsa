@@ -182,7 +182,7 @@ void main() {
     }
     // No tile carries a price or a short name; N and HOT badges show on their groups.
     expect(find.byType(Tag), findsNothing);
-    expect(find.textContaining(RegExp(r'\d원')), findsNothing);
+    expect(find.textContaining(koT.fromPrice('')), findsNothing);
     expect(find.text(koT.serviceShort('studio')), findsNothing);
     expect(find.text(koT.dhBadgeNew), findsOneWidget);
     expect(find.text(koT.dhBadgeHot), findsOneWidget);

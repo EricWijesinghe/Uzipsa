@@ -2680,7 +2680,7 @@ abstract class T {
   /// No description provided for @svcNotes_disinfection.
   ///
   /// In ko, this message translates to:
-  /// **'가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.'**
+  /// **'가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요'**
   String get svcNotes_disinfection;
 
   /// No description provided for @ok.
@@ -2890,7 +2890,7 @@ abstract class T {
   /// No description provided for @tabChat.
   ///
   /// In ko, this message translates to:
-  /// **'문의'**
+  /// **'상담'**
   String get tabChat;
 
   /// No description provided for @tabMore.
@@ -3259,6 +3259,12 @@ abstract class T {
   /// **'약 {value}'**
   String about(String value);
 
+  /// No description provided for @fromPrice.
+  ///
+  /// In ko, this message translates to:
+  /// **'{price}~'**
+  String fromPrice(String price);
+
   /// No description provided for @quoteBadge.
   ///
   /// In ko, this message translates to:
@@ -3406,7 +3412,7 @@ abstract class T {
   /// No description provided for @consultCta.
   ///
   /// In ko, this message translates to:
-  /// **'문의하기'**
+  /// **'상담으로 문의하기'**
   String get consultCta;
 
   /// No description provided for @addressTitle.
@@ -3892,7 +3898,7 @@ abstract class T {
   /// No description provided for @askTeam.
   ///
   /// In ko, this message translates to:
-  /// **'문의하기'**
+  /// **'상담팀에 문의하기'**
   String get askTeam;
 
   /// No description provided for @cancelBooking.
@@ -4008,12 +4014,6 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'결제하기'**
   String get payDeposit;
-
-  /// No description provided for @payNoExtraCharge.
-  ///
-  /// In ko, this message translates to:
-  /// **'결제 후 추가 금액이 발생하지 않습니다.'**
-  String get payNoExtraCharge;
 
   /// No description provided for @waitingQuote.
   ///
@@ -4780,7 +4780,7 @@ abstract class T {
   /// No description provided for @cpClosed.
   ///
   /// In ko, this message translates to:
-  /// **'앱에서 취소 불가 (고객센터 확인)'**
+  /// **'앱에서 취소 불가 (상담팀 확인)'**
   String get cpClosed;
 
   /// No description provided for @hhTitle.
@@ -5212,7 +5212,7 @@ abstract class T {
   /// No description provided for @dfStudioNote.
   ///
   /// In ko, this message translates to:
-  /// **'※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.'**
+  /// **'※ {max}평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.'**
   String dfStudioNote(String max);
 
   /// No description provided for @dfBookNow.
@@ -5296,7 +5296,7 @@ abstract class T {
   /// No description provided for @dfConsultNote.
   ///
   /// In ko, this message translates to:
-  /// **'문의해 주시면 맞는 서비스를 안내해 드려요.'**
+  /// **'상담으로 안내해 드릴게요.'**
   String get dfConsultNote;
 
   /// No description provided for @dfSelect.
@@ -5362,7 +5362,7 @@ abstract class T {
   /// No description provided for @dfNoToolsBody.
   ///
   /// In ko, this message translates to:
-  /// **'준비물이 궁금하면 문의하기로 물어보세요'**
+  /// **'상담팀에 준비물을 물어보세요'**
   String get dfNoToolsBody;
 
   /// No description provided for @dfPayTitle.
@@ -6016,7 +6016,7 @@ abstract class T {
   /// No description provided for @moreContact.
   ///
   /// In ko, this message translates to:
-  /// **'문의하기'**
+  /// **'상담하기'**
   String get moreContact;
 
   /// No description provided for @moreVersionInfo.
@@ -7324,25 +7324,25 @@ abstract class T {
   /// No description provided for @guestFlowQuote.
   ///
   /// In ko, this message translates to:
-  /// **'서비스 선택'**
+  /// **'상담 신청'**
   String get guestFlowQuote;
 
   /// No description provided for @guestFlowQuoteBody.
   ///
   /// In ko, this message translates to:
-  /// **'원하는 서비스와 방문 날짜를 골라 주세요'**
+  /// **'원하는 서비스와 희망 날짜를 알려 주세요'**
   String get guestFlowQuoteBody;
 
   /// No description provided for @guestFlowConfirm.
   ///
   /// In ko, this message translates to:
-  /// **'결제'**
+  /// **'금액·날짜 안내'**
   String get guestFlowConfirm;
 
   /// No description provided for @guestFlowConfirmBody.
   ///
   /// In ko, this message translates to:
-  /// **'최종 금액을 확인하고 바로 결제하면 예약이 확정돼요'**
+  /// **'상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요'**
   String get guestFlowConfirmBody;
 
   /// No description provided for @guestFlowVisit.
@@ -7372,7 +7372,7 @@ abstract class T {
   /// No description provided for @guestFirstQuoteCta.
   ///
   /// In ko, this message translates to:
-  /// **'첫 청소 예약하기'**
+  /// **'첫 청소 견적 보기'**
   String get guestFirstQuoteCta;
 
   /// No description provided for @guestFaqTitle.
@@ -8200,7 +8200,7 @@ abstract class T {
   /// No description provided for @svcNote_studio_limit.
   ///
   /// In ko, this message translates to:
-  /// **'※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.'**
+  /// **'※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.'**
   String get svcNote_studio_limit;
 
   /// No description provided for @cOps.
@@ -11892,101 +11892,11 @@ abstract class T {
   /// **'예전 A/AAAA 레코드는 닫을 때까지 두고, www.새도메인 추가'**
   String get cRbCheck_dns_keep_old;
 
-  /// No description provided for @cRbCheck_work_host_dns.
-  ///
-  /// In ko, this message translates to:
-  /// **'직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기'**
-  String get cRbCheck_work_host_dns;
-
   /// No description provided for @cRbCheck_version_floor.
   ///
   /// In ko, this message translates to:
   /// **'새 스토어 앱이 나온 뒤: 사업자 정보에서 최소 앱 버전 올리기'**
   String get cRbCheck_version_floor;
-
-  /// No description provided for @cRbWorkTitle.
-  ///
-  /// In ko, this message translates to:
-  /// **'직원용 주소'**
-  String get cRbWorkTitle;
-
-  /// No description provided for @cRbWorkNone.
-  ///
-  /// In ko, this message translates to:
-  /// **'아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.{domain}). DNS에 A 레코드를 먼저 추가하세요.'**
-  String cRbWorkNone(String domain);
-
-  /// No description provided for @cRbWorkCurrent.
-  ///
-  /// In ko, this message translates to:
-  /// **'직원용 주소: {host}'**
-  String cRbWorkCurrent(String host);
-
-  /// No description provided for @cRbWorkSplitOn.
-  ///
-  /// In ko, this message translates to:
-  /// **'분리 켜짐: 콘솔은 직원용 주소에서만 열려요'**
-  String get cRbWorkSplitOn;
-
-  /// No description provided for @cRbWorkSplitOff.
-  ///
-  /// In ko, this message translates to:
-  /// **'분리 꺼짐: 콘솔이 서비스 주소에서도 열려요'**
-  String get cRbWorkSplitOff;
-
-  /// No description provided for @cRbWorkInvalid.
-  ///
-  /// In ko, this message translates to:
-  /// **'도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.{domain}'**
-  String cRbWorkInvalid(String domain);
-
-  /// No description provided for @cRbWorkSplit.
-  ///
-  /// In ko, this message translates to:
-  /// **'콘솔을 직원용 주소에서만 열기'**
-  String get cRbWorkSplit;
-
-  /// No description provided for @cRbWorkSplitWarn.
-  ///
-  /// In ko, this message translates to:
-  /// **'켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.'**
-  String get cRbWorkSplitWarn;
-
-  /// No description provided for @cRbWorkSplitQueued.
-  ///
-  /// In ko, this message translates to:
-  /// **'분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.'**
-  String get cRbWorkSplitQueued;
-
-  /// No description provided for @cRbWorkUnsplit.
-  ///
-  /// In ko, this message translates to:
-  /// **'분리 끄기'**
-  String get cRbWorkUnsplit;
-
-  /// No description provided for @cRbWorkClear.
-  ///
-  /// In ko, this message translates to:
-  /// **'직원용 주소 지우기'**
-  String get cRbWorkClear;
-
-  /// No description provided for @cRbWorkRunning.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버에서 바꾸는 중이에요'**
-  String get cRbWorkRunning;
-
-  /// No description provided for @cRbWorkDone.
-  ///
-  /// In ko, this message translates to:
-  /// **'바꿨어요'**
-  String get cRbWorkDone;
-
-  /// No description provided for @cRbWorkOpen.
-  ///
-  /// In ko, this message translates to:
-  /// **'직원용 주소로 열기'**
-  String get cRbWorkOpen;
 
   /// No description provided for @cRbServerMoved.
   ///
@@ -12161,6 +12071,96 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'도메인 바꾸기'**
   String get cRbKindDomainSet;
+
+  /// No description provided for @cRbCheck_work_host_dns.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기'**
+  String get cRbCheck_work_host_dns;
+
+  /// No description provided for @cRbWorkTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소'**
+  String get cRbWorkTitle;
+
+  /// No description provided for @cRbWorkNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.{domain}). DNS에 A 레코드를 먼저 추가하세요.'**
+  String cRbWorkNone(String domain);
+
+  /// No description provided for @cRbWorkCurrent.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소: {host}'**
+  String cRbWorkCurrent(String host);
+
+  /// No description provided for @cRbWorkSplitOn.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 켜짐: 콘솔은 직원용 주소에서만 열려요'**
+  String get cRbWorkSplitOn;
+
+  /// No description provided for @cRbWorkSplitOff.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 꺼짐: 콘솔이 서비스 주소에서도 열려요'**
+  String get cRbWorkSplitOff;
+
+  /// No description provided for @cRbWorkInvalid.
+  ///
+  /// In ko, this message translates to:
+  /// **'도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.{domain}'**
+  String cRbWorkInvalid(String domain);
+
+  /// No description provided for @cRbWorkSplit.
+  ///
+  /// In ko, this message translates to:
+  /// **'콘솔을 직원용 주소에서만 열기'**
+  String get cRbWorkSplit;
+
+  /// No description provided for @cRbWorkSplitWarn.
+  ///
+  /// In ko, this message translates to:
+  /// **'켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.'**
+  String get cRbWorkSplitWarn;
+
+  /// No description provided for @cRbWorkSplitQueued.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.'**
+  String get cRbWorkSplitQueued;
+
+  /// No description provided for @cRbWorkUnsplit.
+  ///
+  /// In ko, this message translates to:
+  /// **'분리 끄기'**
+  String get cRbWorkUnsplit;
+
+  /// No description provided for @cRbWorkClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소 지우기'**
+  String get cRbWorkClear;
+
+  /// No description provided for @cRbWorkRunning.
+  ///
+  /// In ko, this message translates to:
+  /// **'서버에서 바꾸는 중이에요'**
+  String get cRbWorkRunning;
+
+  /// No description provided for @cRbWorkDone.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꿨어요'**
+  String get cRbWorkDone;
+
+  /// No description provided for @cRbWorkOpen.
+  ///
+  /// In ko, this message translates to:
+  /// **'직원용 주소로 열기'**
+  String get cRbWorkOpen;
 
   /// No description provided for @cRbKindWorkhostSet.
   ///

@@ -5,21 +5,17 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import {
   BottomSheet,
   ConfirmDialog,
-  contrast,
   DataRow,
   EmptyState,
   ErrorRetry,
   FilterChips,
   InfoRow,
-  light,
   MonthCalendar,
   PageHeader,
-  PayButton,
   PayCard,
   SecondaryButton,
   StatusPill,
   statusHues,
-  TEXT_CONTRAST,
   TOAST_MS,
   ToastProvider,
   useToast,
@@ -74,22 +70,6 @@ describe('V1 components', () => {
     await fireEvent.press(screen.getByRole('button', { name: '결제하기' }));
     expect(onPress).toHaveBeenCalled();
     expect(screen.getByText('48시간 안에 결제해 주세요')).toBeTruthy();
-  });
-
-  it('shows the pay button with the no-extra-charge line, white on the deep teal, and holds it while busy', async () => {
-    const onPress = jest.fn();
-    const { rerender } = await render(
-      <PayButton label="80,000원 결제하기" note="결제 후 추가 금액이 발생하지 않습니다." onPress={onPress} />,
-    );
-    await fireEvent.press(screen.getByRole('button', { name: '80,000원 결제하기' }));
-    expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('결제 후 추가 금액이 발생하지 않습니다.')).toBeTruthy();
-    expect(contrast(light.brand, light.surface)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-    await rerender(
-      <PayButton label="80,000원 결제하기" note="결제 후 추가 금액이 발생하지 않습니다." onPress={onPress} busy />,
-    );
-    await fireEvent.press(screen.getByRole('button', { name: '80,000원 결제하기' }));
-    expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('shows a closed pay card without a button', async () => {

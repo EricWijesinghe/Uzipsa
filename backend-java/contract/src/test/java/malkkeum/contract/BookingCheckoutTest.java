@@ -297,9 +297,16 @@ class BookingCheckoutTest {
     }
 
     @Test
-    void aNewInstallPaysAFixedServiceInFullAtBookingWithNoConsultation() {
-        // No stored switch: the default (consult_first off) holds, as on a fresh install or after migration 9500.
+    void aNewInstallStartsEveryBookingWithAConsultation() {
+        // No stored switch: the default (consult_first on) holds, as on a fresh install or after migration 9926.
         Common.exec("DELETE FROM settings WHERE key = 'reg.consult_first'");
+        Bk.Customer c = Bk.customer(app, "010-7190-0003");
+        Common.Res b = call(app, "POST", "/v1/checkouts", c.token(), Map.of("kind", "booking", "method", "card", "booking", studio(c, 11)));
+        assertEquals(List.of(400, "consultation_required"), List.of(b.status(), String.valueOf(b.code())), b.toString());
+    }
+
+    @Test
+    void withPayNowOnAFixedServiceIsPaidInFullAtBookingWithNoConsultation() {
         Bk.Customer c = Bk.customer(app, "010-7190-0001");
         Common.Res intent = call(app, "POST", "/v1/checkouts", c.token(), Map.of("kind", "booking", "method", "card", "booking", studio(c, 11)));
         assertEquals(200, intent.status(), "payable at booking: " + intent);
@@ -315,7 +322,6 @@ class BookingCheckoutTest {
     @Test
     void aStoreAppBuiltForConsultFirstStillBooksAConsultationWithPayNowOn() {
         // Store builds before pay-now send POST /v1/bookings with no payment method; they must not start failing.
-        Common.exec("DELETE FROM settings WHERE key = 'reg.consult_first'");
         Bk.Customer c = Bk.customer(app, "010-7190-0002");
         Common.Res b = call(app, "POST", "/v1/bookings", c.token(), studio(c, 13));
         assertEquals(200, b.status(), "an old app keeps working: " + b);

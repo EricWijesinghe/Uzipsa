@@ -130,10 +130,11 @@ function server(
 
 const lastButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
 
-describe('pay now (consult_first off, the Uzipsa default)', () => {
+describe('pay now (consult_first turned off by the owner)', () => {
   it('goes service → address → day and hour → the final price → Toss, with no consultation step', async () => {
     const { calls, pending } = await setup(ROUTES, server({ consultFirst: false }), '/service/kitchen');
-    expect(await screen.findByText('결제 후 추가 금액이 발생하지 않습니다.')).toBeTruthy();
+    expect(await screen.findByText('금액 (VAT 포함)')).toBeTruthy();
+    expect(screen.queryByText(/추가 금액/)).toBeNull();
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
     await fireEvent.press(await screen.findByText('우리집 · 8평'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
@@ -142,7 +143,7 @@ describe('pay now (consult_first off, the Uzipsa default)', () => {
     await fireEvent.press(lastButton('다음'));
 
     expect(await screen.findByText('45,000원 결제하기')).toBeTruthy();
-    expect(screen.getAllByText('결제 후 추가 금액이 발생하지 않습니다.').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/추가 금액/)).toBeNull();
     expect(screen.queryByText('상담을 신청할까요?')).toBeNull();
     expect(callsTo(calls, 'POST', '/v1/checkouts')[0]?.body).toMatchObject({
       kind: 'booking',
@@ -296,7 +297,7 @@ describe('consultation request', () => {
   it('keeps a home over the size limit out of a studio request', async () => {
     await setup(ROUTES, server(), '/service/studio');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
-    expect(await screen.findByText('문의해 주시면 맞는 서비스를 안내해 드려요.')).toBeTruthy();
+    expect(await screen.findByText('상담으로 안내해 드릴게요.')).toBeTruthy();
     await fireEvent.press(screen.getByText('사무실 · 30평'));
     expect(await screen.findByText('원룸 청소는 10평 이하만 가능해요.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();

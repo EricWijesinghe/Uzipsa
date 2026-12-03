@@ -86,8 +86,7 @@ pub fn app(db: PgPool) -> Router {
     routes::router(state)
 }
 
-/// The API router with the consult-first flow on (`CONSULT_FIRST=1`; a new install pays at booking).
-/// A migrated database stores the switch off, which wins over this seed: a test needing the flow stores it on too.
+/// The API router with the consult-first flow on, as a new install runs (`CONSULT_FIRST` unset).
 pub fn consult_app(db: PgPool) -> (Router, api::state::AppState) {
     let mut cfg = test_config();
     cfg.consult_first = true;
