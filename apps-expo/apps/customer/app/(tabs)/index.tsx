@@ -20,6 +20,7 @@ import {
   type ContentItem,
 } from '../../src/api';
 import { bookingPath, whenLabel } from '../../src/flow';
+import { HomeReviews } from '../../src/home-reviews';
 import { requireSignIn } from '../../src/sign-in';
 
 type View_ = 'all' | 'pick';
@@ -33,12 +34,14 @@ export default function Home() {
   const groups = useServiceGroups();
   const banners = useContent('banner');
   const notices = useContent('notice');
+  const tips = useContent('tip');
   const items = banners.data ?? [];
   const refreshing = groups.isRefetching || banners.isRefetching || notices.isRefetching;
   const refresh = () => {
     void groups.refetch();
     void banners.refetch();
     void notices.refetch();
+    void tips.refetch();
   };
 
   return (
@@ -87,7 +90,11 @@ export default function Home() {
             </View>
             <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
             <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
-            <News title={t('dhHomeNews', { brand })} items={notices.data ?? []} />
+            <HomeReviews />
+            <News
+              title={t('dhHomeNews', { brand })}
+              items={[...(notices.data ?? []).slice(0, 1), ...(tips.data ?? []).slice(0, 1)]}
+            />
           </>
         ) : (
           <PickList />
@@ -223,21 +230,33 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
   );
 }
 
+/** 소식 (c26): the latest notice and cleaning tip, each with its kind above the title; 전체 보기 opens the notices. */
 function News({ title, items }: { title: string; items: readonly ContentItem[] }) {
-  const { lang } = useT();
+  const { t, lang } = useT();
+  const router = useRouter();
   if (items.length === 0) return null;
   return (
-    <View style={s.section}>
-      <Txt variant="title" style={s.gutter}>
-        {title}
-      </Txt>
-      {items.slice(0, 5).map((n) => (
-        <ListRow
-          key={n.id}
-          leading={<Icon id="notice_pin" size={24} />}
-          title={pick(n.title, lang)}
-          subtitle={n.created_at ? n.created_at.slice(0, 10).replace(/-/g, '.') : undefined}
-        />
+    <View style={s.news}>
+      <View style={s.newsHead}>
+        <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+          {title}
+        </Txt>
+        <Pressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/content/notice')}>
+          <Txt variant="label" color={light.brand}>
+            {t('homeNewsAll')}
+          </Txt>
+        </Pressable>
+      </View>
+      {items.map((n) => (
+        <View key={n.id} style={s.newsRow}>
+          <Icon id={n.kind === 'tip' ? 'tip_bulb' : 'news_megaphone'} size={28} />
+          <View style={s.newsText}>
+            <Txt variant="small" color={light.inkMuted}>
+              {n.kind === 'tip' ? t('homeNewsTip') : t('homeNewsNotice')}
+            </Txt>
+            <Txt>{pick(n.title, lang)}</Txt>
+          </View>
+        </View>
       ))}
     </View>
   );
@@ -317,6 +336,16 @@ const s = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   section: { paddingVertical: space.lg, gap: space.sm },
+  news: {
+    paddingVertical: space.xl,
+    paddingHorizontal: space.gutter,
+    gap: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: light.line,
+  },
+  newsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  newsRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
+  newsText: { flex: 1 },
   rec: { paddingHorizontal: space.gutter, paddingTop: space.xl, gap: space.sm },
   recRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   recDisc: {
