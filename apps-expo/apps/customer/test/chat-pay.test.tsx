@@ -114,6 +114,8 @@ function server(
         };
       case 'GET /v1/chat/threads/t2/messages':
         return { body: [] };
+      case 'POST /v1/chat/threads/t2/messages':
+        return { body: msg('g1', 'text', json(call), NOW, 'customer') };
       case 'POST /v1/chat/threads/t1/messages': {
         const m = msg(`s${sent.length}`, json(call).kind as string, json(call), NOW, 'customer');
         sent.push(m);
@@ -168,16 +170,24 @@ afterEach(() => {
 });
 
 describe('상담 list', () => {
-  it('shows threads by topic with the last message and unread count, and starts a new chat', async () => {
+  it('shows threads by topic with the last message and unread count; 새 상담 opens the empty general chat', async () => {
     const { calls } = await setup(ROUTES, server(), '/chat');
     expect(await screen.findByText('주방 청소 문의')).toBeTruthy();
     expect(screen.getByText('최종 견적이 도착했어요')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
-    expect(screen.getByText('기타 문의')).toBeTruthy();
+    // c14b: a general chat without messages is not listed yet, and 새 상담 opens that one instead of a new one.
+    expect(screen.queryByText('일반 문의')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '새 상담' }));
-    await fireEvent.press(screen.getAllByText('기타 문의').at(-1)!);
-    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/chat/threads')[0]?.body).toEqual({ topic: 'other' }));
-    expect(await screen.findByText('궁금한 점이 있으면 언제든 물어보세요')).toBeTruthy();
+    expect(await screen.findByText(/상담팀이에요\. 무엇을 도와드릴까요\?/)).toBeTruthy();
+    expect(screen.getByText('평일 09:00~18:00 · 보통 10분 안에 답변')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/chat/threads')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: '예약 보기' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '결제·환불 문의' }));
+    await waitFor(() =>
+      expect(JSON.stringify(callsTo(calls, 'POST', '/v1/chat/threads/t2/messages')[0]?.body)).toContain(
+        '결제·환불 문의',
+      ),
+    );
   });
 });
 
@@ -185,16 +195,16 @@ describe('chat room and payment', () => {
   it('pays a payment request: coupon, amount check, method, Toss page, confirm', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const { calls } = await setup(ROUTES, server(), '/chat/t1');
-    expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
+    expect(await screen.findByText(/상담이 접수됐어요/)).toBeTruthy();
     expect(screen.getByText('50,000원')).toBeTruthy();
-    expect(screen.getByText(/방문 일정 1월 11일 \(금\) 오전 10시/)).toBeTruthy();
+    expect(screen.getByText(/방문 일정 · 1월 11일 \(금\) 오전 10시/)).toBeTruthy();
     expect(screen.getByText('주차는 지하 2층')).toBeTruthy();
-    expect(screen.getByText(/47시간 안에 결제해 주세요|48시간 안에 결제해 주세요/)).toBeTruthy();
+    expect(screen.getAllByText(/48시간 안에 결제하지 않으면 요청이 취소돼요/).length).toBeGreaterThan(0);
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/chat/threads/t1/read')).toHaveLength(1));
 
     await fireEvent.press(screen.getByRole('button', { name: '결제하기' }));
     expect(await screen.findByText('−5,000원')).toBeTruthy();
-    expect(screen.getByText('가입 축하 쿠폰')).toBeTruthy();
+    expect(screen.getByText(/^가입 축하 쿠폰 · .+까지$/)).toBeTruthy();
     expect(screen.queryByText('여름 쿠폰')).toBeNull(); // expired
     await fireEvent.press(screen.getByText('−5,000원'));
     expect(callsTo(calls, 'POST', '/v1/bookings/b1/coupon')[0]?.body).toEqual({ coupon_id: 'c1' });
@@ -244,7 +254,7 @@ describe('chat room and payment', () => {
     await act(async () => {
       mockWeb.props!.onShouldStartLoadWithRequest({ url: 'https://api.test/pay/done.html?code=USER_CANCEL' });
     });
-    expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
+    expect(await screen.findByText(/상담이 접수됐어요/)).toBeTruthy();
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
   });
 
@@ -329,7 +339,7 @@ describe('chat room and payment', () => {
     expect(open.mock.calls.filter(([u]) => String(u).startsWith('uzipsa'))).toEqual([]);
     await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
     await fireEvent.press(await screen.findByRole('button', { name: '닫기' }));
-    expect(await screen.findByText('상담이 접수됐어요')).toBeTruthy();
+    expect(await screen.findByText(/상담이 접수됐어요/)).toBeTruthy();
     expect(callsTo(calls, 'POST', '/v1/checkouts/ck1/confirm')).toHaveLength(0);
     expect(pending.data.size).toBe(0);
   });
@@ -374,15 +384,27 @@ describe('chat room and payment', () => {
     expect(loads.some((c) => c.query.includes(`before=${encodeURIComponent(page[0]!.created_at)}`))).toBe(true);
   });
 
-  it('counts down to the server deadline and stops at it, also on a resent card', async () => {
+  it('on a resent card only the newest can be paid; the older one closes', async () => {
     const due = new Date(Date.now() + 5 * 3_600_000 - 60_000).toISOString();
     await setup(
       ROUTES,
       server({ messages: [msg('m3', 'quote', { ...QUOTE_BODY, pay_due_at: due }, NOW)] }),
       '/chat/t1',
     );
-    expect(await screen.findByText('5시간 안에 결제해 주세요')).toBeTruthy();
+    expect(await screen.findByText('새 견적으로 바뀌었어요')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: '결제하기' })).toHaveLength(1);
+  });
+
+  it('after payment the card shows 결제 완료 (not pressable) and the team line with the amount (c19)', async () => {
+    await setup(
+      ROUTES,
+      server({ messages: [msg('m3', 'system', { code: 'deposit_paid', params: { amount: 45000 } }, NOW)] }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('45,000원이 결제됐어요. 예약이 확정됐어요.')).toBeTruthy();
+    expect(screen.getByText('결제 완료')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '결제하기' })).toBeNull();
+    expect(await screen.findByRole('button', { name: '예약 보기' })).toBeTruthy();
   });
 
   it('closes a resent card whose first deadline has passed', async () => {
