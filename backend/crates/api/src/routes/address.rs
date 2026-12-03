@@ -100,5 +100,10 @@ async fn features(State(s): State<AppState>) -> Json<Value> {
         // The Java server's pay_now_discounts switch (coupons, points and coupon-paid bookings in the phone app's
         // pay-now step). This server books nothing without a payment method, so it never offers them.
         "pay_now_discounts": false,
+        // The Java server's customer app 3.1 switches (in-app intake form, progress timeline, old order number lookup):
+        // this server has no intake links, event log or imported aliases, so the app never shows them.
+        "app_intake": false,
+        "booking_timeline": false,
+        "alias_lookup": false,
     }))
 }

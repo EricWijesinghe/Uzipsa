@@ -119,9 +119,19 @@ public final class Features {
      * routes answer 404 to all but the developer and no old domain is redirected. The flip gate holds with it off too.
      */
     public static final String CUTOVER_TOOLS = "cutover_tools";
+    /**
+     * M6.2: a customer the office sent an intake link (needs intake_link too) fills in the same form and contract consent
+     * inside the booking in the app, signed in. Off: only the link page works, as before.
+     */
+    public static final String APP_INTAKE = "app_intake";
+    /** M6.2: the app's booking screen shows the team's progress (assigned, on the way, arrived, started, inspection, done) and the shared photos. */
+    public static final String BOOKING_TIMELINE = "booking_timeline";
+    /** M6.2: a signed-in customer finds an imported booking by its old CLEANUS or brain order number and their own phone. */
+    public static final String ALIAS_LOOKUP = "alias_lookup";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS);
+            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS,
+            APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP);
 
     private Features() {}
 

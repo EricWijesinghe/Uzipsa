@@ -81,9 +81,12 @@ final class Intake {
         return !picked && (wasUnverified || typedNewRoad(storedRoad, c));
     }
 
-    /** What the page sends. Null keeps the stored value; an empty text clears it (the door code included). */
+    /**
+     * What the page sends. Null keeps the stored value; an empty text clears it (the door code included). The app's form
+     * (M6.2) sends the same body without the token; the link page's route answers 404 to a missing one.
+     */
     @JsonNaming(SnakeCaseStrategy.class)
-    record Submit(@Req String token, @Req String roadAddress, String detail, String zipCode, String districtCode, String legalDongCode,
+    record Submit(String token, @Req String roadAddress, String detail, String zipCode, String districtCode, String legalDongCode,
             Double areaPyeong, String houseState, String timeSlot, LocalDate preferredDate, String depositorName, String parking,
             String request, String entryCode, @Req String pipaVersion, Boolean pipaAgreed, Long contractId, Boolean contractAgreed) {}
 

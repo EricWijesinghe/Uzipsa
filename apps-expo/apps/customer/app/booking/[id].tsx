@@ -21,6 +21,7 @@ import {
 } from '@uzipsa/ui';
 
 import { useBooking, useServices } from '../../src/api';
+import { BookingIntake, BookingTimeline } from '../../src/booking-extras';
 import { useCancel } from '../../src/cancel';
 import { useOpenChat } from '../../src/chat';
 import { addressLine, requestStep, whenLabel } from '../../src/flow';
@@ -97,6 +98,8 @@ export default function BookingDetail() {
           </Txt>
         </Section>
       ) : null}
+      <BookingTimeline bookingId={b.id} />
+      <BookingIntake bookingId={b.id} />
       {isActive(b) ? <VisitNotes booking={b} /> : null}
       {stage === 'paid' ? (
         <Section title={t('safetyEmergency')}>

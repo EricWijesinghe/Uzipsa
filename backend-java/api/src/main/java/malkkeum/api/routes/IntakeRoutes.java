@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Supplier;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
@@ -70,7 +71,7 @@ public class IntakeRoutes {
     private static final String LINKED = """
             SELECT id, user_id, number, service_code, visit_date, start_hour, status, intake_expires_at, intake_submitted_at, address, district_code,
                    area_pyeong_customer, house_state, time_slot, depositor_name, visit_notes, access_code_enc IS NOT NULL, contract_id, intake_answers, stage
-              FROM bookings WHERE intake_token_hash = $1""";
+              FROM bookings""";
 
     private static Linked map(ResultSet rs, int n) throws SQLException {
         return new Linked(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getObject(5, LocalDate.class),
@@ -97,7 +98,8 @@ public class IntakeRoutes {
     /** The booking a token opens (404 for an unknown, malformed or replaced token); {@code lock} holds it to commit. */
     private static Linked byToken(JdbcClient c, String token, boolean lock) {
         if (!Intake.wellFormed(token)) throw ApiError.notFound();
-        return Sql.on(c, LINKED + (lock ? " FOR UPDATE" : ""), Intake.hash(token)).query(IntakeRoutes::map).optional().orElseThrow(ApiError::notFound);
+        return Sql.on(c, LINKED + " WHERE intake_token_hash = $1" + (lock ? " FOR UPDATE" : ""), Intake.hash(token)).query(IntakeRoutes::map)
+                .optional().orElseThrow(ApiError::notFound);
     }
 
     private static String closed(Linked b) {
@@ -166,20 +168,57 @@ public class IntakeRoutes {
         Intake.Submit s = StaffRoutes.strict(req, Intake.Submit.class);
         if (!Intake.wellFormed(s.token())) throw ApiError.notFound();
         Intake.Checked c = Intake.check(s, RustTime.todayKst());
-        Linked after = tx.execute(st -> {
-            Linked b = byToken(db, s.token(), true);
+        return Http.json(200, pageView(save(() -> byToken(db, s.token(), true), s, c, "intake_link"), true));
+    }
+
+    /** The gate under the row lock, the contract check, the write, and the booking as it now reads (still locked). */
+    private Linked save(Supplier<Linked> lockRow, Intake.Submit s, Intake.Checked c, String via) {
+        return tx.execute(st -> {
+            Linked b = lockRow.get();
             String why = closed(b);
             if (why != null) throw ApiError.conflict(why);
             Contract k = contract(db, b.contractId());
             if (k != null && !Objects.equals(s.contractId(), k.id())) throw ApiError.conflict("contract_changed");
             if (k != null && !Boolean.TRUE.equals(s.contractAgreed())) throw ApiError.badRequest("contract_consent_required");
-            write(b, c, k);
-            return byToken(db, s.token(), false);
+            write(b, c, k, via);
+            return lockRow.get();
         });
-        return Http.json(200, pageView(after, true));
     }
 
-    private void write(Linked b, Intake.Checked c, Contract k) {
+    // ------------------------------------------------------------------ customer app (M6.2, feature.app_intake)
+
+    /**
+     * The signed-in customer's own booking while an office link for it is out: the app shows the same form inside the
+     * booking. Switch off, no link, someone else's booking or an unknown id: the same 404.
+     */
+    private Linked owned(UUID id, UUID user, boolean lock) {
+        if (!Features.on(db, Features.INTAKE_LINK) || !Features.on(db, Features.APP_INTAKE)) throw ApiError.notFound();
+        return Sql.on(db, LINKED + " WHERE id = $1 AND user_id = $2 AND intake_token_hash IS NOT NULL" + (lock ? " FOR UPDATE" : ""), id, user)
+                .query(IntakeRoutes::map).optional().orElseThrow(ApiError::notFound);
+    }
+
+    /** The form for the booking screen; an expired or revoked link shows nothing (404), a closed one reads only. */
+    @GetMapping("/v1/bookings/{id}/intake")
+    public ResponseEntity<byte[]> appView(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.customer(req);
+        Linked b = owned(BookingRoutes.path(idText), a.id(), false);
+        String why = closed(b);
+        if ("intake_expired".equals(why)) throw ApiError.notFound();
+        return Http.json(200, pageView(b, why == null));
+    }
+
+    /** Saves the form from the app: the link page's body without its token, the same checks and consent snapshot. */
+    @PostMapping("/v1/bookings/{id}/intake")
+    public ResponseEntity<byte[]> appSubmit(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.customer(req);
+        UUID id = BookingRoutes.path(idText);
+        owned(id, a.id(), false);
+        Intake.Submit s = StaffRoutes.strict(req, Intake.Submit.class);
+        Intake.Checked c = Intake.check(s, RustTime.todayKst());
+        return Http.json(200, pageView(save(() -> owned(id, a.id(), true), s, c, "app"), true));
+    }
+
+    private void write(Linked b, Intake.Checked c, Contract k, String via) {
         Instant now = Instant.now();
         String enc = c.entryCode() == null || c.entryCode().isEmpty() ? c.entryCode() : Crypto.encrypt(cfg.dataKey(), Crypto.Aad.ACCESS_CODE, c.entryCode());
         // Road, detail and zip go into the booking's address; its district code stays (prices and matching use it), so a
@@ -198,7 +237,7 @@ public class IntakeRoutes {
         Map<String, Object> snapshot = Json.obj("pipa_version", Intake.PIPA_VERSION, "pipa_agreed_at", now.toString(),
                 "contract", k == null ? null : Json.obj("id", k.id(), "title", k.title(), "upload_id", k.uploadId() == null ? null : k.uploadId().toString(),
                         "file", k.file()),
-                "contract_agreed_at", k == null ? null : now.toString(), "via", "intake_link");
+                "contract_agreed_at", k == null ? null : now.toString(), "via", via);
         @SuppressWarnings("unchecked")
         Map<String, Object> current = b.notes() instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         String stage = Intake.nextStage(b.stage());
@@ -218,7 +257,7 @@ public class IntakeRoutes {
                 Sql.jsonb(Intake.notes(current, c.parking(), c.request())), enc, k == null ? null : k.id(), odt(now), Sql.jsonb(snapshot),
                 Sql.jsonb(answers), stage, dropCodes).update();
         if (!Objects.equals(stage, b.stage())) {
-            BookingEvents.append(db, b.id(), "stage", b.stage(), stage, "customer", b.userId(), null, Json.obj("via", "intake_link"));
+            BookingEvents.append(db, b.id(), "stage", b.stage(), stage, "customer", b.userId(), null, Json.obj("via", via));
         }
     }
 
