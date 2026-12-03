@@ -1,6 +1,6 @@
 // consult.html: the public lead form (POST /v1/leads, M2.6). ?type=blind|internet|callback picks the kind,
-// ?utm_source= is kept as the inflow source and ?region= (a region code, e.g. from a regional ad) is sent with it. The
-// page shows no estimate: the website lists fixed prices only. Blind and internet requests go to an outside partner, so
+// ?utm_source= is kept as the inflow source and ?region= (a region code, e.g. from a regional ad) prices the estimate
+// by that region; without it the estimate uses the base rate. Blind and internet requests go to an outside partner, so
 // they need the separate 제3자 제공 consent. Off on the server (feature.leads) the form says so instead of failing.
 'use strict';
 
@@ -15,7 +15,7 @@ const ERRORS = {
   address_too_long: '주소는 200자까지 쓸 수 있어요.',
   message_too_long: '요청 사항은 1000자까지 쓸 수 있어요.',
   rate_limited: '신청이 많아요. 잠시 뒤 다시 시도해 주세요.',
-  not_found: '지금은 온라인 문의를 받지 않아요. 고객센터로 연락해 주세요.',
+  not_found: '지금은 온라인 상담 신청을 받지 않아요. 고객센터로 연락해 주세요.',
 };
 const GENERIC = '신청을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 const KINDS = ['callback', 'blind', 'internet'];
@@ -35,6 +35,13 @@ function leadBody(values, query) {
   const region = query.get('region');
   if (region && region.trim()) body.region_code = region.trim().toLowerCase().slice(0, 40);
   return body;
+}
+
+/** "230,394원 ~ 261,922원" style range from the estimate, or '' without one. */
+function estimateLine(estimate) {
+  if (!estimate || typeof estimate.low !== 'number' || typeof estimate.high !== 'number') return '';
+  const won = (n) => n.toLocaleString('ko-KR');
+  return `예상 금액: ${won(estimate.low)}원 ~ ${won(estimate.high)}원 (기본 단가 기준, 현장 확인 후 확정돼요)`;
 }
 
 function errorText(status, code) {
@@ -90,6 +97,10 @@ function start() {
         say(errorText(r.status, j && j.error && j.error.code));
         return;
       }
+      const line = estimateLine(j.estimate);
+      const est = document.getElementById('estimate');
+      est.textContent = line;
+      est.hidden = line === '';
       form.hidden = true;
       const done = document.getElementById('done');
       done.hidden = false;
@@ -103,4 +114,4 @@ function start() {
 }
 
 if (typeof document !== 'undefined') start();
-if (typeof module !== 'undefined') module.exports = { leadBody, errorText };
+if (typeof module !== 'undefined') module.exports = { leadBody, estimateLine, errorText };

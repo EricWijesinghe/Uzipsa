@@ -85,28 +85,7 @@ void main() {
       expect(find.text(koT.service(code)), findsOneWidget);
     }
     expect(find.text(koT.service('aircon')), findsNothing);
-    expect(find.text('30,000원'), findsNWidgets(4));
-    await unmount(tester);
-  });
-
-  testWidgets('PICK shows fixed prices and leaves quote services out', (
-    tester,
-  ) async {
-    final services = [
-      Service.fromJson(serviceJson('move_in')),
-      Service.fromJson(serviceJson('aircon')),
-    ];
-    final env = await TestEnv.create(signedIn: false);
-    await pumpCustomerScreen(
-      tester,
-      env,
-      Scaffold(body: PopularServices(services: services)),
-    );
-    await settle(tester);
-
-    expect(find.text(koT.service('move_in')), findsNothing);
-    expect(find.text('${koT.unit('wall')} 79,000원'), findsOneWidget);
-    expect(find.textContaining('~'), findsNothing);
+    expect(find.textContaining(koT.fromPrice('')), findsNWidgets(4));
     await unmount(tester);
   });
 

@@ -445,7 +445,6 @@
  "payQuoteAmount": "확정 금액",
  "payCouponDiscount": "쿠폰 할인",
  "payDueAmount": "결제 금액",
- "payNoExtraCharge": "결제 후 추가 금액이 발생하지 않습니다.",
  "cPartnersListTitle": "파트너 목록",
  "cMemberApprovalsTitle": "팀원 가입 승인 요청",
  "navHintBookings": "예약 일정을 날짜별로 확인합니다. 결제가 끝난 예약은 달력에 표시됩니다.",
@@ -785,6 +784,14 @@
  "@about": {
   "placeholders": {
    "value": {
+    "type": "String"
+   }
+  }
+ },
+ "fromPrice": "{price}~",
+ "@fromPrice": {
+  "placeholders": {
+   "price": {
     "type": "String"
    }
   }
@@ -1235,7 +1242,7 @@
    }
   }
  },
- "cpClosed": "앱에서 취소 불가 (고객센터 확인)",
+ "cpClosed": "앱에서 취소 불가 (상담팀 확인)",
  "hhTitle": "가구 정보",
  "hhAddPet": "반려동물 추가",
  "hhPetCount": "마리 수",

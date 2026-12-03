@@ -71,13 +71,13 @@ describe('tabs and home', () => {
     expect(screen.getByText('2026.01.20')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: '우집사 PICK' }));
     await fireEvent.press(await screen.findByText('주방 청소'));
-    expect(await screen.findByText('예약하기')).toBeTruthy();
+    expect(await screen.findByText('상담 신청')).toBeTruthy();
   });
 
   it('opens 내 예약 from the tab bar', async () => {
     await setup();
     await fireEvent.press(await screen.findByRole('button', { name: /내 예약/ }));
-    expect(await screen.findByText('예약 후 이렇게 진행돼요')).toBeTruthy();
+    expect(await screen.findByText('상담 신청 후 이렇게 진행돼요')).toBeTruthy();
   });
 });
 

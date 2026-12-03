@@ -101,8 +101,6 @@ Future<int?> pickQuoteCoupon(
             InfoRow(t.payCouponDiscount, '−${ctx.won(discount)}'),
           const Divider(),
           InfoRow(t.payDueAmount, ctx.won(due)),
-          const SizedBox(height: Space.sm),
-          PayNote(t.payNoExtraCharge),
         ],
       ),
       actions: [
@@ -111,10 +109,6 @@ Future<int?> pickQuoteCoupon(
           child: KeepAllText(t.cancel),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: payFill(ctx),
-            foregroundColor: payFill(ctx) == null ? null : Colors.white,
-          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: KeepAllText(t.quotePayFull),
         ),
