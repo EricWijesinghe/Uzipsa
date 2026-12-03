@@ -80,6 +80,7 @@ class TransformTest {
         Transform.Booking b = Transform.brain(r).booking();
         assertEquals("01022223333", b.phone(), "+82 numbers become the domestic form the users table stores");
         assertEquals(0, b.status());
+        assertEquals("received", b.stage(), "never filled, no deposit");
         assertEquals(0, b.paidAmount());
         assertEquals(13, b.startHour());
         assertEquals(310_000L, b.finalPrice());
@@ -94,12 +95,98 @@ class TransformTest {
         assertEquals(310_000, done.paidAmount());
         assertTrue(done.balancePaid());
         r.put("deleted_at", "2026-10-01T09:00");
+        assertEquals("brain_flags:deleted_but_balance_paid", Transform.brain(r).unmapped(), "a deleted order with its balance paid is not guessed");
+        r.put("rest_fee_paid", false);
         assertEquals(-1, Transform.brain(r).booking().status());
         r.put("settlement_status", "weird");
         assertEquals("settlement_status:weird", Transform.brain(r).unmapped());
         r.put("settlement_status", "paid");
         r.put("phone_number", "02-123-4567");
         assertEquals("phone_invalid", Transform.brain(r).drop());
+    }
+
+    @Test
+    void everyBrainFlagCombinationIsInTheTable() {
+        int unmapped = 0;
+        for (int d = 0; d < 2; d++) for (char settle : "psoc".toCharArray()) for (int rest = 0; rest < 2; rest++) for (int leader = 0; leader < 2; leader++)
+            for (int filled = 0; filled < 2; filled++) for (int fee = 0; fee < 2; fee++) {
+                String key = "" + d + settle + rest + leader + filled + fee;
+                Transform.BrainRule rule = Transform.BRAIN_FLAGS.stream().filter(x -> x.matches(key)).findFirst().orElseThrow(() -> new AssertionError(key));
+                boolean paidThenDeleted = d == 1 && (settle == 's' || settle == 'o' || rest == 1);
+                assertEquals(paidThenDeleted, rule.unmapped() != null, key);
+                if (rule.unmapped() != null) {
+                    unmapped++;
+                    continue;
+                }
+                int want = d == 1 ? -1 : settle == 's' || settle == 'o' || rest == 1 ? 3 : leader == 1 ? 2 : filled == 1 || fee == 1 ? 1 : 0;
+                assertEquals(want, (int) rule.status(), key);
+            }
+        assertEquals(48, unmapped, "deleted and settled (32) or deleted with the balance paid (16)");
+        Map<String, Object> r = brainRow();
+        r.put("settlement_status", "office_paid");
+        assertEquals("settled_balance_not_marked", Transform.brainRule(r).orElseThrow().flag());
+        assertEquals(3, Transform.brain(r).booking().status());
+        assertFalse(Transform.brain(r).booking().balancePaid());
+        r.put("settlement_status", "CANCELLED");
+        r.put("is_completed", true);
+        assertEquals("intake_done", Transform.brain(r).booking().stage());
+        r.put("rest_fee_paid", true);
+        assertEquals("completed_without_leader", Transform.brainRule(r).orElseThrow().flag());
+        r.put("settlement_status", "paid");
+        r.put("deleted_at", "2026-10-01T09:00");
+        assertEquals("brain_flags:deleted_but_settled", Transform.brain(r).unmapped());
+        r.put("settlement_status", "nope");
+        assertTrue(Transform.brainRule(r).isEmpty());
+    }
+
+    private static BrainImport.Band band(long min, long max, long price) { return new BrainImport.Band(min, max, price); }
+
+    @Test
+    void brainPriceBandsBecomeTiersOrFailTheDryRun() {
+        BrainImport.Tiers t = BrainImport.tiers(List.of(band(30, 60, 13000), band(0, 20, 15000), band(20, 30, 14000)));
+        assertNull(t.fail());
+        assertEquals(15000, t.perPyeong(), "the row price is the lowest band's");
+        assertEquals(3, t.tiers().size());
+        assertEquals(19L, t.tiers().get(0)[0], "brain's upper bound is exclusive, ours inclusive");
+        assertEquals("1.000000", t.tiers().get(0)[1]);
+        assertEquals(29L, t.tiers().get(1)[0]);
+        assertEquals("0.933333", t.tiers().get(1)[1]);
+        assertNull(t.tiers().get(2)[0], "the top band is open");
+        assertEquals("0.866667", t.tiers().get(2)[1]);
+        for (Object[] tier : t.tiers()) {
+            long back = new java.math.BigDecimal(15000).multiply(new java.math.BigDecimal((String) tier[1])).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+            assertTrue(back == 15000 || back == 14000 || back == 13000, "each band gives back its price to the won");
+        }
+        BrainImport.Tiers one = BrainImport.tiers(List.of(band(10, 40, 20000)));
+        assertEquals(1, one.tiers().size());
+        assertNull(one.tiers().get(0)[0]);
+        assertEquals("price_bands_gap", BrainImport.tiers(List.of(band(0, 20, 15000), band(21, 30, 14000))).fail());
+        assertEquals("price_bands_overlap", BrainImport.tiers(List.of(band(0, 20, 15000), band(19, 30, 14000))).fail());
+        assertEquals("price_bands_overlap", BrainImport.tiers(List.of(band(0, 20, 15000), band(0, 20, 14000))).fail(), "the same band twice");
+        assertEquals("price_band_too_small", BrainImport.tiers(List.of(band(0, 1, 15000), band(1, 30, 14000))).fail(), "max_pyeong 0 is not a band");
+        assertEquals("price_band_invalid", BrainImport.tiers(List.of(band(0, 20, 15000), band(20, 30, 0))).fail());
+        assertEquals("price_band_invalid", BrainImport.tiers(List.of(band(0, 20, 0))).fail());
+        assertEquals("price_band_invalid", BrainImport.tiers(List.of(band(20, 20, 15000))).fail());
+        assertEquals("price_band_inexact", BrainImport.tiers(List.of(band(0, 20, 3_000_000), band(20, 30, 1_000_001))).fail(),
+                "six decimals are exact to the won only for row prices under 1,000,000");
+        assertNull(BrainImport.tiers(List.of(band(0, 20, 999_999), band(20, 30, 1))).fail());
+        assertEquals("price_bands_empty", BrainImport.tiers(List.of()).fail());
+    }
+
+    @Test
+    void brainServiceFolderAndLedgerRules() {
+        assertEquals("move_in", BrainImport.service("입주청소", 1, "아파트", 1));
+        assertEquals("move_in_villa", BrainImport.service("입주청소", 1, "빌라", 2));
+        assertEquals("c7_s9", BrainImport.service("특수", 7, "창고", 9));
+        assertTrue(BrainImport.codedById("특수", "아파트"));
+        assertFalse(BrainImport.codedById("거주청소", "오피스텔"));
+        assertEquals(Optional.of("20261005_시험시_시험로_1"), BrainImport.folder(java.time.LocalDate.of(2026, 10, 5), "  시험시  시험로 1 "));
+        assertEquals(Optional.of("20261005_가나다"), BrainImport.folder(java.time.LocalDate.of(2026, 10, 5), "가<나>:다?"));
+        assertEquals(BrainImport.FOLDER_MAX, BrainImport.folder(java.time.LocalDate.of(2026, 10, 5), "가".repeat(80)).orElseThrow().length());
+        assertEquals(Optional.empty(), BrainImport.folder(java.time.LocalDate.of(2026, 10, 5), " "));
+        assertEquals(-20_000, BrainImport.signed("WITHDRAWAL", "20000"));
+        assertEquals(120_000, BrainImport.signed("deposit", 120_000L));
+        assertEquals(-5_000, BrainImport.signed("adjustment", "-5000"));
     }
 
     @Test

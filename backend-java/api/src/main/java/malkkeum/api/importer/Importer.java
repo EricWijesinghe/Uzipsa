@@ -24,8 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * One import batch through its life: stage a source dump, dry run (report + hash), approve that hash, commit in one
  * transaction (re-planned, refused if the report changed), revert by batch id (latest committed batch first). An
- * import writes bookings, users, aliases, tags, archived messages and (counselor) the call desk and its prices only:
- * never a payment, outbox row, case, points row, settlement or payout. Bookings are {@code channel='import'}, so the
+ * import writes bookings, users, aliases, tags, archived messages, (counselor) the call desk and its prices and (brain)
+ * prices, add-ons, the wallets' closing statement and the photo index only: never a payment, outbox row, case, points row,
+ * settlement or payout. Bookings are {@code channel='import'}, so the
  * automation guard (migration 9030) skips them.
  */
 public final class Importer {
@@ -146,6 +147,7 @@ public final class Importer {
             if (!"approved".equals(b.state())) throw ApiError.conflict("import_not_approved");
             // The owner signs off the counselor report before its switch goes on; the switch only guards the writes.
             if (b.source() == Source.COUNSELOR && !Features.on(db, Features.IMPORT_COUNSELOR)) throw ApiError.conflict("import_switched_off");
+            if (b.source() == Source.BRAIN && !Features.on(db, Features.IMPORT_BRAIN)) throw ApiError.conflict("import_switched_off");
             Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), b.options(), keys);
             if (!p.hash().equals(b.reportHash())) throw ApiError.conflict("import_report_changed");
             Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
@@ -154,6 +156,8 @@ public final class Importer {
             Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1 AND src_table = ANY($2)", id,
                     (Object) b.source().tables().stream().filter(Source.Table::mapped).map(Source.Table::name).toArray(String[]::new)).update();
             Sql.on(db, "UPDATE import_batches SET state = 'committed', committed_at = clock_timestamp() WHERE id = $1", id).update();
+            // The wallets' closing statement: totals only, nothing paid out (PLAN-final §9).
+            if (b.source() == Source.BRAIN) audit(actor, "import.wallet_closeout", id, Json.obj("wallets", p.report().get("wallets")));
             audit(actor, "import.commit", id, Json.obj("tags", (long) p.tags().size(), "bookings", (long) p.bookings().size(), "messages",
                     (long) p.messages().size(), "desk_rows", (long) p.desk().size(), "tombstones", (long) p.tombs().size()));
         });

@@ -48,6 +48,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['access_review', 'arSwitch', 'arSwitchHint'],
   ['breach_check', 'brSwitch', 'brHint'],
   ['import.counselor', 'imcDevSwitch', 'imcDevHint'],
+  ['import.brain', 'imbDevSwitch', 'imbDevHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
