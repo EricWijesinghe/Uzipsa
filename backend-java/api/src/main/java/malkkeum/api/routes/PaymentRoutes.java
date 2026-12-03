@@ -167,6 +167,10 @@ public class PaymentRoutes {
     public ResponseEntity<byte[]> features() {
         Integrations integ = providers.integ();
         return Http.json(200, Json.obj("address_search", integ.jusoConfmKey().isPresent(), "card_billing", integ.billingGateway() != null,
-                "pay_now_discounts", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.PAY_NOW_DISCOUNTS)));
+                "pay_now_discounts", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.PAY_NOW_DISCOUNTS),
+                "app_intake", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.APP_INTAKE)
+                        && malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.INTAKE_LINK),
+                "booking_timeline", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.BOOKING_TIMELINE),
+                "alias_lookup", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.ALIAS_LOOKUP)));
     }
 }

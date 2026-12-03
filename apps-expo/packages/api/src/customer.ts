@@ -291,3 +291,32 @@ export const reportClientError = (
 ) => call(api, 'POST', '/v1/client-errors', { body: report });
 
 export const uploadPhoto = (api: Api, file: UploadFile, name?: string) => upload(api, file, name);
+
+// ---- customer app 3.1 (M6.2), each behind its own switch in GET /v1/features ----
+/** The office's intake form inside the booking (switch app_intake): the link page's view; 404 while no live link is out. */
+export const myBookingIntake = (api: Api, bookingId: string) =>
+  call<Json>(api, 'GET', `/v1/bookings/${id(bookingId)}/intake`);
+/** Saves it: the link page's body without the token (PIPA and contract consent included). */
+export const submitMyBookingIntake = (api: Api, bookingId: string, body: Json) =>
+  call<Json>(api, 'POST', `/v1/bookings/${id(bookingId)}/intake`, { body });
+export type TimelineStep = {
+  step: 'assigned' | 'on_the_way' | 'arrived' | 'started' | 'inspection' | 'done';
+  at: string;
+};
+export type BookingTimeline = { steps: TimelineStep[]; photos: { before?: string[]; after?: string[] } | null };
+/** The team's progress on an own booking and the photos shared at completion (switch booking_timeline). */
+export const bookingTimeline = (api: Api, bookingId: string) =>
+  call<BookingTimeline>(api, 'GET', `/v1/bookings/${id(bookingId)}/timeline`);
+export type OldBooking = {
+  number: string;
+  old_number: string;
+  source: string;
+  service_code: string;
+  visit_date: string;
+  start_hour: number;
+  status: number;
+  road_address: string | null;
+};
+/** An imported booking by its old order number and the account's phone (switch alias_lookup); any miss is 404. */
+export const lookupOldBooking = (api: Api, number: string, phone: string) =>
+  call<OldBooking>(api, 'POST', '/v1/bookings/alias-lookup', { body: { number, phone } });
