@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { DESK_COLLECTED, privacyManifest } from '../team/privacy-manifest';
 import { variantOf, type Variant } from './variants';
 
 type Env = Record<string, string | undefined>;
@@ -83,6 +84,7 @@ export function buildConfig(env: Env): ExpoConfig {
       supportsTablet: false,
       // Passkeys made on the work host (web console, Safari) sign in here; the server serves the matching file.
       associatedDomains: [`webcredentials:${host}`],
+      privacyManifests: privacyManifest(DESK_COLLECTED),
       infoPlist: {
         CFBundleDisplayName: name.ko,
         ITSAppUsesNonExemptEncryption: false,

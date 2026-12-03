@@ -118,7 +118,7 @@ public final class Demo {
     /** A timestamptz bind. */
     static OffsetDateTime ts(Instant t) { return t == null ? null : t.atOffset(ZoneOffset.UTC); }
 
-    private static void lock(JdbcClient tx) { Sql.on(tx, "SELECT pg_advisory_xact_lock($1)", DEMO_LOCK).query((rs, n) -> 0).single(); }
+    static void lock(JdbcClient tx) { Sql.on(tx, "SELECT pg_advisory_xact_lock($1)", DEMO_LOCK).query((rs, n) -> 0).single(); }
 
     /** Demo clear deletes demo audit rows and demo users: the append-only guards stand down only inside the clear transaction. */
     private static void setAppendOnlyGuards(JdbcClient tx, boolean on) {
@@ -185,6 +185,9 @@ public final class Demo {
                 db.sql("UPDATE content_items SET active = TRUE, body = body - 'demo_hidden' WHERE kind = 'banner' AND jsonb_exists(body, 'demo_hidden')").update();
                 // Saving the profile in the console drops the `demo` flag, so an edited profile stays.
                 db.sql("DELETE FROM settings WHERE key = 'business' AND value->>'demo' = 'true'").update();
+                // The store-review login `demo review-accounts` made (its reserved number only; a developer-set one stays).
+                db.sql("DELETE FROM settings WHERE key = 'team_review_account' AND value->>'phone' = '01000099002'").update();
+                db.sql("UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL AND subject IN (SELECT id FROM pros WHERE demo AND phone = '01000099002')").update();
                 setAppendOnlyGuards(db, true);
                 return new Report(out);
             });

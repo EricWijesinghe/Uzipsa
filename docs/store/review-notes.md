@@ -110,3 +110,12 @@ they are never sold and cannot be cashed out.
 - [ ] Sign in with Apple: 콘솔 Apple 카드에 키(.p8) 입력, Apple 개발자 계정에 서버 알림 URL `https://<API_DOMAIN>/v1/auth/apple/notifications` 등록
 - [ ] 앱 ID: GitHub `store` 변수 `CUSTOMER_APP_ID` 가 스토어 앱과 콘솔 **설정 → 앱 링크**의 값과 같은지 확인 (비워 두면 `kr.co.dahae.customer`; DODA 의 우집사는 `kr.co.uzipsa.customer`). 첫 업로드 뒤에는 바꿀 수 없어요
 - [ ] 이름 변경(다해) 확인 목록: 상표(KIPRIS), 카카오 채널·알림톡, 토스페이먼츠 가맹점 이름, 약관 변경 7일 전 공지 → `docs/REBRAND-CHECKLIST.md`
+
+---
+
+## 팀 앱 · 상담 앱 (Team app, desk app)
+
+- 팀 앱 심사 메모 원문: [listing-team-ko.md](listing-team-ko.md) 의 App Review Notes. 번호·코드는 [team-app.md](team-app.md) 2. 또는 데모 설치의 `api demo review-accounts` 출력에서 가져와요.
+- 상담 앱 심사 메모 원문과 심사 계정: [console-desk-privacy.md](console-desk-privacy.md) 3.
+- 제출 전 사장님 할 일 전체: [phase8-checklist.md](phase8-checklist.md).
+- Team app note: App Review Notes in `listing-team-ko.md`; desk app note and account: `console-desk-privacy.md` §3; owner steps: `phase8-checklist.md`.
