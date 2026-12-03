@@ -35,9 +35,9 @@ import { findSection, groupsFor, type ConsoleSection } from '../../src/nav';
 const RAIL = 248;
 // The top bar's own height: the menu button plus its hairline.
 const TOP_BAR = MIN_TOUCH + 1;
-// The 더보기 heading is drawn 32 tall; the slop takes its target to 44 without moving the rows.
+// Headings take 32 of the rail; the 더보기 button is 44 tall with negative margins, so it keeps that spacing. Not
+// hitSlop: the web console ignores it.
 const GROUP_HEAD = 32;
-const GROUP_SLOP = { top: (MIN_TOUCH - GROUP_HEAD) / 2, bottom: (MIN_TOUCH - GROUP_HEAD) / 2 };
 
 /**
  * The rail and the top bar swap at the WIDE breakpoint: each grows or shrinks its own size while it fades, so the
@@ -150,8 +150,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
                   onPress={() => setMoreChoice(!moreOpen)}
-                  hitSlop={GROUP_SLOP}
-                  style={s.groupHead}
+                  style={[s.groupHead, s.groupHit]}
                 >
                   <Txt variant="label" color={light.inkSoft}>
                     {t(g.label)}
@@ -295,6 +294,7 @@ const s = StyleSheet.create({
     paddingHorizontal: space.sm,
     minHeight: GROUP_HEAD,
   },
+  groupHit: { minHeight: MIN_TOUCH, marginVertical: (GROUP_HEAD - MIN_TOUCH) / 2 },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
