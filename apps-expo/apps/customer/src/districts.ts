@@ -34,3 +34,9 @@ export function parsePyeong(text: string): number | null {
   const n = Number(text.trim());
   return Number.isInteger(n) && n >= 1 && n <= 200 ? n : null;
 }
+
+/** The district named in a typed address ("서울 강남구 테헤란로 1" → 강남구), or null when it names none we cover. */
+export function districtOf(road: string): string | null {
+  const words = road.split(/\s+/);
+  return SEOUL_DISTRICTS.find((d) => words.includes(d.ko))?.code ?? null;
+}
