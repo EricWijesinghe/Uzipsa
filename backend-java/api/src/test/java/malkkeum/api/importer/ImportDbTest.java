@@ -259,6 +259,22 @@ class ImportDbTest {
     }
 
     @Test
+    void brainKeepsJoinedRegionSettingsAndPutsNoPhotoOnAGoneBooking() throws Exception {
+        try (Connection src = source(Source.BRAIN)) {
+            Sql.on(db, "INSERT INTO regions (code, name, sort, active) VALUES ('test-east', '시험동', 7, false)").update();
+            importAll(Source.BRAIN, src, Map.of());
+            assertEquals(1, count("SELECT count(*) FROM regions WHERE code = 'test-east' AND sort = 7 AND NOT active"), "a joined region keeps its order and off");
+            assertEquals(0, count("SELECT count(*) FROM regions WHERE code = 'brain-2'"));
+
+            Sql.on(db, "DELETE FROM bookings WHERE number = 'IB-3'").update();
+            exec(src, "INSERT INTO drive_files VALUES ('fileC1', '20261102_시험시_시험로_1', 'before', 'c1.jpg', 'image/jpeg', '2026-11-02 01:00:00')");
+            Run next = importAll(Source.BRAIN, src, Map.of());
+            assertEquals(2, n(next.view(), "entities", "drive_files", "dropped", "folder_unmatched"), "a booking deleted in Uzipsa gets no photos");
+            assertEquals(0, count("SELECT count(*) FROM import_photo_index WHERE drive_file_id = 'fileC1'"));
+        }
+    }
+
+    @Test
     void brainCommitWaitsForItsSwitchAndPaidDeletionsBlock() throws Exception {
         try (Connection src = source(Source.BRAIN)) {
             Features.set(db, Features.IMPORT_BRAIN, false);

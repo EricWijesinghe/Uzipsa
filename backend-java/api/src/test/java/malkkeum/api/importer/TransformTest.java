@@ -171,6 +171,8 @@ class TransformTest {
                 "six decimals are exact to the won only for row prices under 1,000,000");
         assertNull(BrainImport.tiers(List.of(band(0, 20, 999_999), band(20, 30, 1))).fail());
         assertEquals("price_bands_empty", BrainImport.tiers(List.of()).fail());
+        assertTrue(BrainImport.whole(20L) && BrainImport.whole("20.0") && BrainImport.whole(null));
+        assertFalse(BrainImport.whole("20.5"), "a half pyeong is not cut silently");
     }
 
     @Test

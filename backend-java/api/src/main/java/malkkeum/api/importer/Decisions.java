@@ -80,7 +80,7 @@ final class Decisions {
         static final int PHOTO_YEARS = 3;
         /** B-D6: wallets become a read-only closing statement; no balance is paid out or opened in Uzipsa. */
         static final boolean WALLET_PAYOUT = false;
-        /** B-D7: a brain region joins the Uzipsa region of the same name, else it is added as brain-<id>. */
+        /** B-D7: a brain region joins the Uzipsa region of the same name (keeping its order and on/off), else it is added as brain-<id>. */
         static final String REGIONS = "join_by_name";
         /** B-D8: a brain estimate option joins the Uzipsa add-on of the same name, else it is added as brain_opt_<id>. */
         static final String ADDONS = "join_by_name";
