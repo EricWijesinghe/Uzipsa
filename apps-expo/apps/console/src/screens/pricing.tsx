@@ -145,7 +145,13 @@ export function withCardTexts(content: Json, t: CardTexts): Json {
 }
 
 /** PUT body: the service as it was, with the new pricing, active flag, (when given) icon ('' clears it) and card texts. */
-export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean, icon?: string, texts?: CardTexts): Json => {
+export const serviceBody = (
+  sv: AdminService,
+  pricing: Pricing,
+  active: boolean,
+  icon?: string,
+  texts?: CardTexts,
+): Json => {
   const content = icon === undefined ? (sv.content ?? {}) : withIcon(sv.content ?? {}, icon);
   return {
     pricing,
@@ -253,7 +259,9 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const save = async () => {
     const pricing = pricingFrom(sv.pricing, texts);
     if (!pricing) return toast(t('cgServiceInvalid'));
-    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active, icon, card)), { done: 'cSaved' });
+    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active, icon, card)), {
+      done: 'cSaved',
+    });
     if (ok !== undefined) onClose();
   };
   const p = sv.pricing;
