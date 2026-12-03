@@ -76,7 +76,17 @@ final class CounselorImport {
         MEMOS("call_memos", "call_id = ?::bigint", "call_id::text", "updated_at", false, List.of(),
                 List.of(c("call_id", "::bigint"), c("body", "::text"), c("updated_by", "::uuid"), c("updated_at", KST))),
         RECORDINGS("call_recordings", "id = ?::bigint", "id::text", null, false, List.of(),
-                List.of(c("call_id", "::bigint"), c("phone_id", "::bigint"), c("file_name", "::text"), c("reported_at", KST)));
+                List.of(c("call_id", "::bigint"), c("phone_id", "::bigint"), c("file_name", "::text"), c("reported_at", KST))),
+        // brain (M7.4, BrainImport): estimate options, the wallets' closing statement (9770) and the Drive photo index (9770).
+        ADDONS("price_addons", "code = ?", "code", "updated_at", true, List.of(c("code", "::text")),
+                List.of(c("name", "::text"), c("price", "::bigint"), c("active", "::boolean"))),
+        STATEMENTS("import_wallet_statements", "brain_user_id = ?", "brain_user_id", null, false, List.of(c("brain_user_id", "::text")),
+                List.of(c("worker_name", "::text"), c("role", "::text"), c("balance", "::bigint"), c("prev_balance", "::bigint"),
+                        c("ledger_balance", "::bigint"), c("ledger_rows", "::int"), c("pending_requests", "::int"), c("pending_amount", "::bigint"),
+                        c("rejected_amount", "::bigint"), c("mismatch", "::boolean"), c("closed", "::boolean"))),
+        PHOTOS("import_photo_index", "id = ?::bigint", "id::text", null, false, List.of(),
+                List.of(c("booking_id", "::uuid"), c("kind", "::text"), c("drive_file_id", "::text"), c("file_name", "::text"), c("mime_type", "::text"),
+                        c("taken_at", "::timestamptz"), c("keep_until", "::date")));
 
         final String table;
         final String match;
@@ -182,11 +192,11 @@ final class CounselorImport {
     /** One row to write: values for {@code target.cols}, insert-only {@code extra}, size bands for a price row. */
     record Op(Target target, String entity, String srcKey, String checksum, Object[] values, Object[] extra, String dstId, List<Object[]> tiers) {}
 
-    /** What the dry run adds for the counselor source. */
-    record Result(List<Op> ops, Map<String, Object> entities, Map<String, Long> kept, List<Tomb> tombs, Map<String, Object> staff) {}
+    /** What the dry run adds: the rows to write and, in {@code extra}, report sections (counselor staff, brain wallets). */
+    record Result(List<Op> ops, Map<String, Object> entities, Map<String, Long> kept, List<Tomb> tombs, Map<String, Object> extra) {}
 
     /** A mapped source row, or why not. {@code natural}: the key of an Uzipsa row to join; {@code lookups}: links read from Uzipsa. */
-    private record Row(Object[] values, Object[] extra, String natural, String lookups, List<Object[]> tiers, String drop, String unmapped) {
+    record Row(Object[] values, Object[] extra, String natural, String lookups, List<Object[]> tiers, String drop, String unmapped) {
         static Row of(Object[] values, Object[] extra, String natural, String lookups) { return new Row(values, extra, natural, lookups, null, null, null); }
 
         static Row drop(String why) { return new Row(null, null, null, null, null, why, null); }
@@ -269,6 +279,7 @@ final class CounselorImport {
     // ---- the dry run ----
 
     private final JdbcClient db;
+    private final Source source;
     private final Map<String, List<Staged>> staged;
     private final Map<String, Map<String, Cur>> current;
     private final Map<String, Long> tables;
@@ -282,9 +293,11 @@ final class CounselorImport {
     private final Map<String, String> staffOf = new HashMap<>();
     private final List<Tomb> tombs = new ArrayList<>();
 
-    private CounselorImport(JdbcClient db, Map<String, List<Staged>> staged, Map<String, Map<String, Cur>> current, Map<String, Long> tables,
+    /** The entity engine for {@code source}; brain's price, statement and photo rows use it too (BrainImport). */
+    CounselorImport(JdbcClient db, Source source, Map<String, List<Staged>> staged, Map<String, Map<String, Cur>> current, Map<String, Long> tables,
             Map<String, Object> flagged, Map<String, Object> unmapped) {
         this.db = db;
+        this.source = source;
         this.staged = staged;
         this.current = current;
         this.tables = tables;
@@ -294,14 +307,12 @@ final class CounselorImport {
 
     static Result plan(JdbcClient db, Map<String, List<Staged>> staged, Map<String, Map<String, Cur>> current, Map<String, Long> tables,
             Map<String, Object> flagged, Map<String, Object> unmapped) {
-        CounselorImport p = new CounselorImport(db, staged, current, tables, flagged, unmapped);
+        CounselorImport p = new CounselorImport(db, Source.COUNSELOR, staged, current, tables, flagged, unmapped);
         Map<String, Object> staff = p.staff();
         p.masters();
         p.desk();
         p.calls();
-        Map<String, Long> keptCounts = new TreeMap<>();
-        p.kept.forEach((entity, keys) -> keptCounts.put(entity, (long) keys.size()));
-        return new Result(p.ops, p.entities, keptCounts, p.tombs, staff);
+        return p.result(staff);
     }
 
     /** D3: counselor user id to the one active staff member of the same name. */
@@ -320,7 +331,7 @@ final class CounselorImport {
 
     private String staffId(Object user) { return user == null ? null : staffOf.get(Transform.text(user)); }
 
-    private Map<String, String> pairs(String sql) {
+    Map<String, String> pairs(String sql) {
         Map<String, String> out = new HashMap<>();
         db.sql(sql).query((rs, i) -> out.putIfAbsent(rs.getString(1), rs.getString(2))).list();
         return out;
@@ -402,17 +413,17 @@ final class CounselorImport {
     }
 
     /** A natural key built from parents' ids, or null when a parent is still new (nothing in Uzipsa can match it). */
-    private static String natural(String key) { return key.contains("\0") ? null : key; }
+    static String natural(String key) { return key.contains("\0") ? null : key; }
 
     /** The plan-time Uzipsa id of a kept parent; a NUL when it is still new (so no natural key matches). */
-    private String dstOf(Object ref) {
+    String dstOf(Object ref) {
         Ref r = (Ref) ref;
         String id = dst.getOrDefault(r.entity(), Map.of()).get(r.key());
         return id == null ? "\0" : id;
     }
 
     /** A reference to a kept parent row, or null (no parent, or the parent is not imported). */
-    private Ref soft(String entity, Object srcId) {
+    Ref soft(String entity, Object srcId) {
         if (srcId == null) return null;
         String key = Transform.text(srcId);
         return kept.getOrDefault(entity, Set.of()).contains(key) ? new Ref(entity, key) : null;
@@ -482,10 +493,15 @@ final class CounselorImport {
     private static Object sum(Object a, Object b) { return (Long) a + (Long) b; }
 
     /** One source table as an entity: map, compare with the last import, plan the write; then its tombstones and counts. */
-    private void entity(String table, Target target, Map<String, String> existing, Function<Map<String, Object>, Row> map) {
+    void entity(String table, Target target, Map<String, String> existing, Function<Map<String, Object>, Row> map) {
+        entity(table, target, existing, map, tables.getOrDefault(table, 0L));
+    }
+
+    /** {@code sourceRows}: what the entity's rows must add up to (a grouped entity counts its groups). */
+    void entity(String table, Target target, Map<String, String> existing, Function<Map<String, Object>, Row> map, long sourceRows) {
         Map<String, Cur> cur = current.getOrDefault(table, Map.of());
         Map<String, String> held = new HashMap<>();
-        Sql.on(db, target.heldSql(), Source.COUNSELOR.wire(), table).query((rs, i) -> held.put(rs.getString(1), rs.getString(2))).list();
+        Sql.on(db, target.heldSql(), source.wire(), table).query((rs, i) -> held.put(rs.getString(1), rs.getString(2))).list();
         Set<String> keep = kept.computeIfAbsent(table, k -> new HashSet<>());
         Map<String, String> ids = dst.computeIfAbsent(table, k -> new HashMap<>());
         Stats st = new Stats();
@@ -536,7 +552,18 @@ final class CounselorImport {
             if (fresh > 0) flagged.put("desk_phones_need_password_and_callback", fresh);
         }
         long tombed = Planner.tombs(cur, keep, table, tombs);
-        entities.put(table, st.json(tombed, tables.getOrDefault(table, 0L)));
+        entities.put(table, st.json(tombed, sourceRows));
+    }
+
+    /** Source keys of another importer's entity (brain orders) that rows here may point at with {@link #soft}. */
+    void known(String entity, Set<String> keys) { kept.put(entity, new HashSet<>(keys)); }
+
+    /** What the engine planned, without the entities it was only told about. */
+    Result result(Map<String, Object> staff, String... except) {
+        Map<String, Long> keptCounts = new TreeMap<>();
+        kept.forEach((entity, keys) -> keptCounts.put(entity, (long) keys.size()));
+        for (String e : except) keptCounts.remove(e);
+        return new Result(ops, entities, keptCounts, tombs, staff);
     }
 
     // ---- the commit and its undo ----
