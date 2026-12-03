@@ -1406,5 +1406,18 @@
   "cxTimelineSwitch": "Booking progress",
   "cxTimelineSwitchHint": "On: customers see team assigned, on the way, arrived, started, inspection, done and the completion photos on the app's booking screen.",
   "cxAliasSwitch": "Old booking number lookup",
-  "cxAliasSwitchHint": "On: customers can find an imported booking with the old system's booking number and their own mobile number. Five tries a minute."
+  "cxAliasSwitchHint": "On: customers can find an imported booking with the old system's booking number and their own mobile number. Five tries a minute.",
+  "cgIconLabel": "Icon",
+  "cgIconHelp": "This picture shows on the customer app home and in service lists. Pick a built-in picture or upload your own.",
+  "cgIconUpload": "Upload my own",
+  "cgIconUploadHint": "PNG or WebP · square · at least 192×192 · up to 512 KB",
+  "cgIconDefault": "Default picture",
+  "cgIconPreview": "How it looks on the customer home",
+  "cgIconOwn": "Your own picture",
+  "cgIconBuiltIn": "Pick a built-in picture",
+  "err_icon_wrong_type": "Only PNG or WebP pictures can be used. SVG and photos (JPG) cannot.",
+  "err_icon_too_big": "Make the picture 512 KB or smaller and upload it again.",
+  "err_icon_not_square": "Use a square picture: the same width and height.",
+  "err_icon_too_small": "Use a picture of at least 192×192.",
+  "err_icon_unknown": "Upload the picture again."
 }

@@ -57,9 +57,10 @@ const COPY = {
 // Tile tints per service (recognition); the 3D art itself is palette-coloured.
 // Keys in catalogue order: the grid shows them this way while /v1/services has not answered.
 const HUES = { studio: '#1E9EBA', kitchen: '#FF7A59', bathroom: '#19C39A', mattress: '#8B5CF6', aircon: '#0EA5E9', sofa: '#E11D74', window: '#06B6D4', disinfection: '#65A30D' };
-// Service code -> rendered art in /assets/icons3d/ (ids follow the app's Icon3D ids). A service added later in the
-// console gets the generic house until its art ships.
-const art = (code) => `/assets/icons3d/${HUES[code] ? `svc_${code}` : 'svc_whole_home'}.webp`;
+// Service code -> rendered art in /assets/icons3d/ (ids follow the app's Icon3D ids). An icon the office uploaded in
+// the console (its public https link) comes first; a service added later without one gets the generic house.
+const art = (code, icon) =>
+  typeof icon === 'string' && icon.startsWith('https://') ? icon : `/assets/icons3d/${HUES[code] ? `svc_${code}` : 'svc_whole_home'}.webp`;
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
@@ -144,8 +145,9 @@ function renderServices() {
     card.className = 'card reveal in';
     card.style.setProperty('--hue', HUES[s.code] || 'var(--brand)');
     card.innerHTML = `<div class="shine"></div>
-      <div class="glyph" aria-hidden="true"><img class="icon3d" src="${art(s.code)}" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
+      <div class="glyph" aria-hidden="true"><img class="icon3d" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
       <h3></h3><p></p><div class="price"></div>`;
+    card.querySelector('img').src = art(s.code, s.content?.icon);
     card.querySelector('h3').textContent = n.name || text('svc_generic');
     card.querySelector('p').textContent = n.desc || '';
     const priceEl = card.querySelector('.price');

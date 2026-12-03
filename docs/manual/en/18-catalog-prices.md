@@ -62,7 +62,8 @@ You should now see: the card shows **Archived**. To sell it again, turn the swit
 5. Pick a price type.
    - **Fixed price**: customers book at a set amount. The **Service** and **Minutes** fields appear. Fill both.
    - **Quoted per visit**: customers request a consultation and your team sends the price as a payment request (chapter 19.3).
-6. Click **[Save]**.
+6. Under **Icon**, choose the picture customers see. See [Set a service icon](#set-a-service-icon) just below. Without a choice the **Default picture** shows.
+7. Click **[Save]**.
 
 ![New service window](../img/en/console-catalog-new-service.png)
 
@@ -70,6 +71,35 @@ You should now see: **Service created**, and a new card in the list.
 
 > **Tip**
 > To show the service in a big tile on the app's home screen, add it to a group in [18.4 Service groups](#184-home-screen-tiles-service-groups).
+
+### Set a service icon
+
+The New service window, the service price window (click a service on the **[Pricing]** tab) and the group window (18.4) all have an **Icon** field. The picture you choose shows on the customer app home tiles, in service lists, under **Recommended**, and on the website's service cards.
+
+1. The small tile on the left of **Icon** is the **How it looks on the customer home** preview. It changes as you choose.
+2. To use a built-in picture, click one under **Pick a built-in picture**. The chosen picture gets a blue border.
+   - In a service window the first box is **Default picture**. It brings back the service's own picture.
+3. To use your own picture, click **[Upload my own]** and pick a file. Only these files are accepted:
+   - **PNG** or **WebP** (no SVG, no JPG photos)
+   - **Square** (same width and height)
+   - **At least 192×192** (512×512 recommended)
+   - **Up to 512 KB**
+   - A transparent background looks cleanest on the app's grey tile.
+4. After the upload the preview shows your picture with **Your own picture** under it.
+5. Click the window's **[Save]**. Within a minute the customer app and the website show the new picture.
+
+> **Note**
+> Only admins and above can change icons. Who changed which icon, and when, is kept in the audit log.
+
+Messages when uploading or saving an icon, and the fix:
+
+| Message | Fix |
+|---|---|
+| Only PNG or WebP pictures can be used. SVG and photos (JPG) cannot. | Save the picture as PNG or WebP and upload it again |
+| Make the picture 512 KB or smaller and upload it again. | Resize it to 512×512 or compress it, then upload again |
+| Use a square picture: the same width and height. | Crop it square and upload again |
+| Use a picture of at least 192×192. | Make a larger picture and upload it |
+| Upload the picture again. | Upload it again with **[Upload my own]**, then save |
 
 ## 18.4 Home screen tiles (Service groups)
 
@@ -81,7 +111,7 @@ The customer app's home screen has four big tiles (groups). A new installation h
 4. Click the group to edit. The group window opens.
 5. Fill **Title (Korean)** and **Title (English)**, 1 to 40 characters each.
 6. In **Order (smaller comes first)**, type a number from 0 to 99.
-7. Under **Picture**, click one picture.
+7. Under **Icon**, click a built-in picture or upload your own with **[Upload my own]** (see [Set a service icon](#set-a-service-icon)).
 8. Use the **Shown in app** switch to show or hide the tile.
 9. Under **When tapped**, pick one.
    - **Move questions first**: asks whether the home is new or old, then the home size.
@@ -314,3 +344,4 @@ You should now see: **Sample data removed**. Only the sample data is removed; re
 | The app does not show the new price | Close the customer app completely and open it again |
 | A customer cannot pick a time | Check that time in **[Capacity per arrival slot]**. It may be full |
 | A service will not go into a group | Check whether another group has it, and remove it there first |
+| A new icon does not show in the customer app | Check that you clicked **[Save]** in the window, then after a minute pull the customer app home down to refresh |

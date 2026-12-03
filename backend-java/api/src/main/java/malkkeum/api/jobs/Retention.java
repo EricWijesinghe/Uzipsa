@@ -36,7 +36,7 @@ public class Retention {
      * shortcut: hand-kept list (as in Rust); a new column that stores a `/files/` URL must be added here and in retention.rs.
      */
     static final List<String> UPLOAD_REFERENCE_TABLES = List.of("bookings", "chat_messages", "pros", "users", "cases", "completion_reports",
-            "reviews", "pro_profiles", "content_items", "settings");
+            "reviews", "pro_profiles", "content_items", "settings", "services", "service_groups");
     /** rust: analytics.rs::RETENTION_DAYS (bound as int4). */
     static final int ANALYTICS_RETENTION_DAYS = 90;
     /** rust: client_errors.rs::RETENTION_DAYS. */

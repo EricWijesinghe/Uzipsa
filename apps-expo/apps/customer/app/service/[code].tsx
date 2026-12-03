@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listAddresses, queryKeys, useApi, useSession } from '@uzipsa/api';
-import { countCap, listMinutes, listPrice, scopeGroupFor, type Service } from '@uzipsa/domain';
+import { countCap, listMinutes, listPrice, scopeGroupFor, serviceIcon, type Service } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Icon, ListRow, MIN_TOUCH, PrimaryButton, Txt, light, radii, serviceTint, space, useToast } from '@uzipsa/ui';
 
@@ -252,7 +252,7 @@ function Hero({ s, label }: { s: Service; label: string }) {
       {typeof url === 'string' && url.startsWith('https://') ? (
         <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={label} />
       ) : (
-        <Icon id={`svc_${s.code}`} size={88} label={label} />
+        <Icon id={serviceIcon(s)} size={88} label={label} />
       )}
     </View>
   );

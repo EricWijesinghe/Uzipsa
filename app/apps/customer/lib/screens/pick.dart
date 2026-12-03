@@ -48,9 +48,7 @@ class PopularServices extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: Space.xs),
               child: Row(
                 children: [
-                  ExcludeSemantics(
-                    child: Icon3D('svc_${s.code}', size: _popularArt),
-                  ),
+                  ExcludeSemantics(child: Icon3D(s.icon, size: _popularArt)),
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: Column(

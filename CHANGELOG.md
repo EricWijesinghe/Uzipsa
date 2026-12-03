@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Added
+- Service icons in the console: the new service window, the service price window and the service group window have an Icon field. Pick one of the pictures the customer apps already carry, or upload your own (PNG or WebP, square, at least 192×192, up to 512 KB; SVG and JPG photos are refused, and the server checks the file again). A small tile shows how it will look on the customer home. Admins and above only; every change is in the audit log.
+- The chosen icon shows in the customer app (home tiles, service lists, Recommended, the service screen), its web version, the older web app at /app/ and the website's service cards. A service without one keeps its usual picture. An uploaded icon is served on a public link with a new name per upload, so a change shows at once.
+
+### Fixed
+- Pictures used by services and service groups are no longer removed by the nightly clean-up of unused uploads.
+
 ## [3.8.0] - Unreleased
 
 ### Added

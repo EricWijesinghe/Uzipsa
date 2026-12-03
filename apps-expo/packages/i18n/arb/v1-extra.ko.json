@@ -1387,5 +1387,18 @@
   "cxTimelineSwitch": "예약 진행 상황",
   "cxTimelineSwitchHint": "켜면 고객이 앱의 예약 화면에서 팀 배정, 방문 안내, 도착, 시작, 검수, 완료와 완료 사진을 볼 수 있어요.",
   "cxAliasSwitch": "예전 예약번호 찾기",
-  "cxAliasSwitchHint": "켜면 고객이 예전 시스템의 예약번호와 자기 휴대폰 번호로 가져온 예약을 찾아볼 수 있어요. 1분에 5번까지예요."
+  "cxAliasSwitchHint": "켜면 고객이 예전 시스템의 예약번호와 자기 휴대폰 번호로 가져온 예약을 찾아볼 수 있어요. 1분에 5번까지예요.",
+  "cgIconLabel": "아이콘",
+  "cgIconHelp": "고객 앱 첫 화면과 서비스 목록에 이 그림이 보여요. 기본 그림에서 고르거나 직접 만든 이미지를 올리세요.",
+  "cgIconUpload": "내 이미지 올리기",
+  "cgIconUploadHint": "PNG 또는 WebP · 정사각형 · 192×192 이상 · 512KB 이하",
+  "cgIconDefault": "기본 그림",
+  "cgIconPreview": "고객 앱 첫 화면에서 이렇게 보여요",
+  "cgIconOwn": "직접 올린 이미지",
+  "cgIconBuiltIn": "기본 그림에서 고르기",
+  "err_icon_wrong_type": "PNG나 WebP 이미지만 올릴 수 있어요. SVG나 사진(JPG)은 안 돼요.",
+  "err_icon_too_big": "512KB 이하로 줄여서 올려 주세요.",
+  "err_icon_not_square": "가로와 세로 크기가 같은 정사각형 이미지를 올려 주세요.",
+  "err_icon_too_small": "192×192 이상 크기로 올려 주세요.",
+  "err_icon_unknown": "이미지를 다시 올려 주세요."
 }
