@@ -13,8 +13,8 @@ from the release branches; no tags existed for them.
 ### Added
 - 운영 시작 안내 (`docs/GO-LIVE.md`, Korean and English): the safe order to turn every switch on, and for each one what it changes, what must be ready (self-tests, DODA data, store builds), how to turn it back off and the risks, with the import and cutover sequence counselor program → CLEANUS → brain. A check in the build fails when a switch is missing from it or from the developer console's switch card.
 - Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English, as a new part 10 of the book. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
-
 - Store texts for the live 우집사 customer app (`docs/store/listing-uzipsa-ko.md`, `listing-uzipsa-en.md`): app name, subtitle, keywords, promotional text, descriptions and release notes for App Store Connect and Google Play that match today's pay-now flow and services (the live store text still described the old consultation flow), an English (U.S.) version so English searches such as "cleaning" can find the app, and `docs/store/aso-checklist.md`: why a new app ranks low at first and what DODA does next (paste the texts, add English, ask early customers for ratings, Apple Search Ads for the brand name, Play listing experiments).
+
 ### Changed
 - Console and team app accessibility: the selected menu item in the console and the inactive tab names in the team app are now dark enough to read on every background (WCAG AA), the console's 더보기 heading is easier to tap (44 pt, same look) and so are the filter chips in the phone apps (the web console does not widen them), the console shows a focus ring when moved through with the keyboard, and the setup progress bar no longer slides when the device asks for reduced motion. Screen tests now fail when a button has no role, no label, a label left as an untranslated copy key, or a stated size under 44 pt.
 
@@ -25,9 +25,9 @@ from the release branches; no tags existed for them.
 - Manual: the team app's 공용 계정 is under 더보기 (it said 내 정보), and the unused-accounts setting is under 서버·알림 기준.
 - A balance paid partly with points in the app now earns completion points on the money paid only, not on the points used, the same as every other completed booking.
 - A consultant cancelling a booking a coupon paid in full (nothing to refund) now gives the coupon back to the customer, as an admin's cancel does. A cancel with a refund of 0 still keeps the coupon used.
-
 - The website's App Store and Google Play buttons stayed on 곧 출시 and the app's update screen had no store to open, because the store links were never set. The server now fills both links (id6838343157 and kr.co.uzipsa.customer) when they are empty; links the developer already set are kept.
-- The store listing check now also refuses an iOS keyword that repeats a word of the app name or subtitle, or another keyword (Apple already searches those, so it wastes room).
+- The store listing check now also refuses an iOS keyword that repeats a word of the app name or subtitle, or another keyword (Apple already searches those, so it wastes room), and release notes longer than Google Play's 500 characters.
+
 ### Tests
 - Whole-flow checks on a live server: a phone order from the desk through the booking details link, the deposit, the team leader's day (start, photos, inspection signature, done), the daily settle and the admin's confirmation into the payout list; a payment request paid now with a coupon and points, cancelled by the customer (card, points and coupon back) and by the desk (the refund waits for a second person); and an import that cannot be taken back once its old system is switched over.
 
