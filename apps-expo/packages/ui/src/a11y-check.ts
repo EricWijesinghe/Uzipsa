@@ -28,7 +28,8 @@ function slop(h: unknown): Required<Insets> {
 }
 
 /**
- * shortcut: jest has no layout, so only a size the style states (height/minHeight, width/minWidth) is checked;
+ * shortcut: jest has no layout, so only a size the style states (height/minHeight, width/minWidth) is checked, and
+ * hitSlop counts though the web ignores it;
  * a target sized by its padding passes. Upgrade with a web e2e run that measures boxes.
  */
 function tooSmall(i: TestInstance): string | null {
