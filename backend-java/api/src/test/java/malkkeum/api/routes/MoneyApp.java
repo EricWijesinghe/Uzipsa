@@ -79,6 +79,8 @@ final class MoneyApp implements AutoCloseable {
         ctx.getBean(malkkeum.api.security.PwnedRange.class).withBase("http://127.0.0.1:9");
         MoneyApp m = new MoneyApp(ctx, t.get().db(), cfg);
         Sql.on(m.db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT (code) DO NOTHING", SERVICE).update();
+        // A customer's cancel refunds at once, as the Rust reference does (AutoRefundAppTest turns it off for its own cases).
+        malkkeum.api.security.Features.set(m.db, malkkeum.api.security.Features.AUTO_REFUND, true);
         return Optional.of(m);
     }
 

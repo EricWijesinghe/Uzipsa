@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Body;
+import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
@@ -19,11 +20,13 @@ import malkkeum.api.security.Guard;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
+import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,8 +51,10 @@ public class StaffRoutes {
     private final Guard guard;
     private final Owner owner;
     private final PasswordHygiene hygiene;
+    private final Config cfg;
 
-    public StaffRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Owner owner, PasswordHygiene hygiene) {
+    public StaffRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Owner owner, PasswordHygiene hygiene, Config cfg) {
+        this.cfg = cfg;
         this.db = db;
         this.hygiene = hygiene;
         this.tx = tx;
@@ -79,7 +84,7 @@ public class StaffRoutes {
         guard.admin(req);
         String v = db.sql("""
                 SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'name', name, 'role', role, 'active', active,
-                                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner) ORDER BY created_at), '[]') FROM staff""")
+                                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner) ORDER BY created_at), '[]') FROM staff WHERE deleted_at IS NULL""")
                 .query(String.class).single();
         return Http.json(200, SerdeJson.parse(v));
     }
@@ -151,6 +156,39 @@ public class StaffRoutes {
     }
 
     /** {@code POST /v1/realtime/ticket}: a fresh ticket bound to the caller's id, role and session epoch. */
+    /**
+     * x02b 계정 삭제: the account is switched off for good, its email and phone are freed for a new account, and it leaves
+     * the staff list; the row stays for the audit trail. Never the owner or oneself; an admin is the developer's, as for
+     * switching one off; a consultant takes the admin's password step-up.
+     */
+    @DeleteMapping("/v1/admin/staff/{id}")
+    public ResponseEntity<byte[]> deleteStaff(HttpServletRequest req, @PathVariable("id") String idText) {
+        Auth.Caller a = guard.admin(req);
+        UUID id = AuthRoutes.pathUuid(idText);
+        if (id.equals(a.id())) throw ApiError.badRequest("cannot_delete_self");
+        guard.outranksStaff(a, id);
+        Row row = Sql.on(db, "SELECT is_owner, role FROM staff WHERE id = $1 AND deleted_at IS NULL", id)
+                .query((rs, n) -> new Row(rs.getBoolean(1), rs.getString(2))).optional().orElseThrow(ApiError::notFound);
+        if (row.owner()) throw ApiError.badRequest("owner_cannot_delete");
+        boolean admin = row.role().equals("admin");
+        if (admin) guard.developer(req, a);
+        else StepUp.requireRecentStepup(db, cfg, a, req.getHeader(StepUp.STEP_UP_HEADER));
+        String email = tx.execute(s -> {
+            String old = Sql.on(db, "SELECT email FROM staff WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", id).query(String.class)
+                    .optional().orElseThrow(ApiError::notFound);
+            Sql.on(db, """
+                    UPDATE staff SET active = FALSE, deleted_at = now(), disabled_reason = 'deleted', phone = NULL,
+                                     email = 'deleted-' || id || '@deleted.invalid' WHERE id = $1""", id).update();
+            Sql.on(db, "DELETE FROM staff_sms_codes WHERE staff_id = $1", id).update();
+            Sql.on(db, "UPDATE staff_password_links SET used_at = now() WHERE staff_id = $1 AND used_at IS NULL", id).update();
+            Owner.endSessionsTx(db, id);
+            return old;
+        });
+        Ops.audit(db, "staff", a.id(), "staff.delete", id.toString(), Json.obj("role", row.role(), "email", email));
+        if (admin) owner.notify(a.id(), "owner.notice", "관리자 계정을 삭제했어요");
+        return Http.json(200, Json.obj("ok", true));
+    }
+
     @PostMapping("/v1/realtime/ticket")
     public ResponseEntity<byte[]> issueTicket(HttpServletRequest req) {
         return Http.json(200, RealtimeTicket.issueTicket(db, guard.authEpoch(req)));

@@ -39,7 +39,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 |---|---|---|
 | 1. 개발자·관리자 보안 | `staff_mfa`, `account_control`, `breach_check`, `access_review`, `company_vault` | 개발자, 관리자, 상담원 |
 | 2. 앱 로그인 (새 앱 빌드 필요) | `native_passkeys`, `autofill_links`, `sign_in_choices` | 직원, 팀 |
-| 3. 사무실 업무 | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk` | 상담원, 고객 문자 |
+| 3. 사무실 업무 | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk`, `password_link`, `auto_refund` | 상담원, 고객 문자 |
 | 4. 팀 | `team_app`, `sms.worker` | 팀장, 팀원 |
 | 5. 고객 앱·웹 | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake` | 고객 |
 | 6. 옛 시스템 가져오기와 전환 | `cutover_tools`, `import.counselor` → `import.cleanus` → `import.brain`, 그다음 `alias_lookup` | 사장님, 고객 |
@@ -136,6 +136,18 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - 준비: 키폰과 050 번호 등록, 상담 데스크 앱 설치. 상담 프로그램 가져오기 전에 켜 두면 좋아요.
 - 끄기: 스위치를 끄면 아무것도 저장하지 않아요.
 - 위험: 꺼진 동안의 통화는 기록에 남지 않아요.
+
+**`password_link` · 비밀번호 재설정 링크**
+- 바뀌는 것: 로그인 화면의 **[비밀번호를 잊었어요]** 에서 이메일을 넣으면, 그 계정에 등록된 휴대폰으로 30분 동안 한 번 쓰는 재설정 링크가 문자로 가요. 서버에 메일 발송이 없어서 문자로 보내요. 소유자는 지금처럼 서버 코드로 재설정해요.
+- 준비: 솔라피와 발신번호 설정 (14장). 직원 계정마다 휴대폰 번호가 있어야 해요. 시험용 상담원으로 링크를 받아 새 비밀번호까지 정해 봐요.
+- 끄기: 스위치를 끄면 링크 요청과 이미 보낸 링크가 모두 거절돼요. 인증번호 재설정은 그대로예요.
+- 위험: 문자 요금이 나가요. 휴대폰을 가진 사람이 비밀번호를 바꿀 수 있으니 직원 번호를 최신으로 둬요. 한 계정에 1분에 한 번, 하루 5번까지만 보내요.
+
+**`auto_refund` · 정책대로 자동 환불**
+- 바뀌는 것: 켜면 고객이 앱에서 취소할 때 취소 정책대로 바로 환불돼요. 꺼져 있으면(처음 상태) 예약은 취소되고 환불은 **[환불 요청]** 에서 관리자가 승인할 때 나가요. 관리자는 **[서비스 가격] > [취소 정책]** 에서도 켜고 꺼요.
+- 준비: 취소 정책 수수료를 확인해요. 꺼 둘 때는 환불 요청을 매일 처리할 관리자를 정해요.
+- 끄기: 스위치를 끄면 다음 취소부터 환불 요청으로 가요. 이미 나간 환불은 그대로예요.
+- 위험: 돈이 움직이는 기능이에요. 켜 두면 직원 확인 없이 환불돼요.
 
 #### 4단계: 팀
 
@@ -263,7 +275,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 |---|---|---|
 | 1. Developer and admin security | `staff_mfa`, `account_control`, `breach_check`, `access_review`, `company_vault` | developer, admins, consultants |
 | 2. App sign-in (new app builds) | `native_passkeys`, `autofill_links`, `sign_in_choices` | staff, team |
-| 3. Office work | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk` | consultants, customer texts |
+| 3. Office work | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk`, `password_link`, `auto_refund` | consultants, customer texts |
 | 4. Team | `team_app`, `sms.worker` | team leaders, workers |
 | 5. Customer app and web | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake` | customers |
 | 6. Old system imports and cutover | `cutover_tools`, `import.counselor` → `import.cleanus` → `import.brain`, then `alias_lookup` | owner, customers |
@@ -360,6 +372,18 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - Ready: keyphones and 050 numbers registered, the desk app installed. Best on before the counselor import.
 - Off: nothing is stored.
 - Risk: calls while it is off are not in the log.
+
+**`password_link` · Password reset link**
+- Changes: **[I forgot my password]** on the sign-in page takes an email and texts a reset link (once, 30 minutes) to the phone on that account. The server has no mail sending, so it goes by SMS. The owner still resets with the server code.
+- Ready: Solapi and the sender number (ch. 14); a phone number on every staff account. Try it with a test consultant up to the new password.
+- Off: link requests and links already sent are refused. The code reset stays.
+- Risk: texts cost money. Whoever holds the phone can change the password, so keep staff numbers current. One text a minute and five a day per account at most.
+
+**`auto_refund` · Automatic refund by the policy**
+- Changes: on, a customer's cancel in the app refunds by the cancel policy at once. Off (the start), the booking is cancelled and the refund goes out when an admin approves it under **[Refund requests]**. Admins also set it on **[Service prices] > [Cancel policy]**.
+- Ready: check the cancel fees. While it is off, name an admin who handles refund requests every day.
+- Off: the next cancels wait as refund requests. Refunds already made stay.
+- Risk: it moves money. On, refunds go out without a staff check.
 
 #### Stage 4: team
 

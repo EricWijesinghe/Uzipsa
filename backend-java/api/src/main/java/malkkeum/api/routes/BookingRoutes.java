@@ -333,6 +333,8 @@ public class BookingRoutes {
                 INSERT INTO reviews (booking_id, user_id, pro_id, rating, body, photos) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (booking_id) DO NOTHING""",
                 id, a.id(), b.proId(), r.rating(), malkkeum.api.core.RustStr.trim(r.body()), Sql.jsonb(photos)).update();
         if (inserted == 0) throw ApiError.conflict("already_reviewed");
+        // x07a 후기를 남기면: the console's review coupon kinds (each once per customer).
+        CouponKindRoutes.give(db, a.id(), "review");
         return Http.json(200, Json.obj("ok", true));
     }
 

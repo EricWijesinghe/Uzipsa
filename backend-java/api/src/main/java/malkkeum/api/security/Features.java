@@ -128,10 +128,21 @@ public final class Features {
     public static final String BOOKING_TIMELINE = "booking_timeline";
     /** M6.2: a signed-in customer finds an imported booking by its old CLEANUS or brain order number and their own phone. */
     public static final String ALIAS_LOOKUP = "alias_lookup";
+    /**
+     * k01a: a staff member who forgot the password asks for a 30-minute reset link by email address; with no mail sending
+     * on the server, the link goes by SMS to the account's own phone (PasswordLinkRoutes). Off, those routes answer 404.
+     */
+    public static final String PASSWORD_LINK = "password_link";
+    /**
+     * k08d 정책대로 자동 환불: a customer's cancel in the app refunds by the cancel policy at once. Off, the booking is
+     * cancelled and what is paid waits as one refund request for an admin (RefundRequestRoutes). The admin sets it on the
+     * 취소 정책 tab (AdminContentRoutes) as well as the developer here.
+     */
+    public static final String AUTO_REFUND = "auto_refund";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
             IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS,
-            APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP);
+            APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP, PASSWORD_LINK, AUTO_REFUND);
 
     private Features() {}
 

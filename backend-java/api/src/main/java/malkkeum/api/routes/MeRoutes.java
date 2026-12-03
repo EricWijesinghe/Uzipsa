@@ -127,6 +127,8 @@ public class MeRoutes {
                 Sql.on(db, "INSERT INTO coupons (user_id, name, amount, service_code, campaign, issued_at, expires_at) VALUES ($1,$2,$3,$4,'welcome',$5,$6)",
                         user, name, c.amount().value(), c.serviceCode(), BookingCore.utc(c.issuedAt()), BookingCore.utc(c.expiresAt())).update();
             }
+            // x07a 가입하면: the console's sign-up coupon kinds, with the pack.
+            CouponKindRoutes.give(db, user, "signup");
         });
     }
 

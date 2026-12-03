@@ -18,6 +18,7 @@ import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
 import malkkeum.api.core.RustTime;
 import malkkeum.api.core.Sql;
+import malkkeum.api.security.Features;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.routes.BookingMoney.Actor;
@@ -145,10 +146,31 @@ public class Bookings {
         // A fee keeps the coupon used and refunds only what remains; no fee is a full refund.
         long spent = PointsRoutes.netSpent(db, b.id());
         Long cap = quote.fee() > 0 ? Points.cashShare(quote.refund(), b.paidAmount(), spent) : null;
-        applyCancel(b, cap, new Actor("customer", user));
         Map<String, Object> data = Json.obj("fee", quote.fee(), "refund", quote.refund(), "reason", reason);
+        if (Features.on(db, Features.AUTO_REFUND)) {
+            applyCancel(b, cap, new Actor("customer", user));
+        } else {
+            UUID queued = cancelQueuingRefund(b, cap, user);
+            data.put("refund_request", queued == null ? null : queued.toString());
+        }
         Ops.audit(db, "customer", user, "booking.cancel", id.toString(), data);
         Util.bestEffort("waitlist offer on cancel", () -> waitlist.offerForSlot(b.visitDate(), b.startHour()));
+    }
+
+    /**
+     * k08d with 정책대로 자동 환불 off: the booking is cancelled with nothing refunded, and the policy refund ({@code cap},
+     * null for all of it) waits as one refund request for an admin, as a consultant's cancel does (AdminRoutes). The
+     * request commits with the cancel. Null when nothing was paid.
+     */
+    private UUID cancelQueuingRefund(BookingRow b, Long cap, UUID user) {
+        UUID queued = applyCancelAs(b, 0L, new Actor("customer", user), null, () -> {
+            UUID q = RefundRequestRoutes.queue(db, b.id(), cap, user);
+            // Nothing left to refund (a coupon paid it all): no approval will return the coupon, so a free cancel does it now.
+            if (q == null && cap == null) Sql.on(db, "UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1", b.id()).update();
+            return q;
+        });
+        if (queued != null) notify.send(Recipient.STAFF, "refund_request.created", Json.obj("booking_id", b.id().toString(), "id", queued.toString()));
+        return queued;
     }
 
     /** Rows of {@code SELECT BOOKING_COLS ...} as serde writes Vec&lt;BookingRow&gt;. */
