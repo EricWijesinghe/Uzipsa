@@ -126,6 +126,8 @@ class AccountGapsAppTest {
         Res list = app.call("GET", "/v1/admin/staff", admin.token(), null);
         assertFalse(list.toString().contains(id.toString()), "gone from the staff list");
         assertEquals(404, app.call("DELETE", path, admin.token(), null, "x-step-up", admin.stepup()).status(), "deleted once");
+        assertEquals(409, app.call("POST", path + "/active", admin.token(), Map.of("active", true)).status(), "a deleted account never comes back");
+        assertFalse(Sql.on(app.db, "SELECT active FROM staff WHERE id = $1", id).query(Boolean.class).single());
         Staff other = app.staff("admin");
         assertEquals(403, app.call("DELETE", "/v1/admin/staff/" + other.id(), admin.token(), null, "x-step-up", admin.stepup()).status(),
                 "an admin is the developer's");
