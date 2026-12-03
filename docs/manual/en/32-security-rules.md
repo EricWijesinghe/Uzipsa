@@ -46,6 +46,22 @@ Secrets are passwords, payment and SMS keys, webhook secrets, setup codes, the o
 6. Actions with money, personal data, accounts or the server (payouts, showing an account, customer data copies, account deletion, payment cards, server jobs) ask for the password again. This is normal, even if it feels slow. It checks that the person really is who they say.
 7. Sensitive values such as a partner's bank account or resident number are **logged every time they are viewed**. Open them only when you must (chapters 20, 21).
 
+### Sign-in choices and app lock
+
+This works only after the developer turns on the **Sign-in choices and app lock** switch (it starts off).
+
+1. Under **[Operating rules] > [Sign-in]**, set the lowest sign-in each role must use.
+   - **Consultant minimum sign-in**: password or authenticator code. An admin can change it.
+   - **Admin minimum sign-in**: password, authenticator code or passkey. Only the developer changes it, and only to a step the developer's own account already has.
+   - **Team app lock**: **Registered phone only** keeps today's text code on the registered phone. **PIN or fingerprint lock required** makes the team app ask for a PIN to be set when it opens.
+2. Staff below the minimum set up the authenticator app at their next sign-in. Nobody already signed in is thrown out.
+3. Each person sees their minimum under **[My account] > [Sign-in]**, chooses what is asked first (authenticator code or passkey), and sees the phones signed in to the console app. A lost phone is cut off at once with **[Sign this phone out]**.
+4. The console phone app and the team app can be locked with **App lock**: a 6-digit PIN and, if wanted, fingerprint or face. It asks when the app opens and after more than a minute in another app.
+5. Five wrong PINs sign that phone out; sign in again as usual.
+6. The PIN and fingerprint stay on the phone. The server knows only which lock a phone uses.
+7. Admins sign out a single phone of an account below them under **[Account]**. Admin phones are the developer's.
+8. Before turning the switch on, the developer sets an app lock in the console app on their own phone.
+
 ---
 
 ## 32.4 If you use AWS
@@ -66,6 +82,27 @@ Do the checklist in chapter 31, 31.7, on the same day.
 2. If that person was the owner, do **[Hand over the owner role]** first. The owner account cannot be turned off.
 3. Change the passwords of company services that person knew.
 4. If that person handled keys, issue new keys and put them in **[Setup]**.
+
+If the phone was only lost, use **[Sign out on every device]** under **[Account]** instead (20.5).
+
+### Temporary passwords
+
+- A temporary password is shown once. Only a scrambled value is stored; nobody can read it back.
+- The staff member signs in within 24 hours and chooses their own password. After that, an admin issues a new one.
+- The temporary password itself, passwords under 12 characters and widely known passwords cannot be chosen.
+- Who issued one to whom and when is in the audit log. The password is never in the log or in a text.
+- Going back to a release before 3.5.2 leaves a temporary password working as a plain password with no forced change. If that happened, have that person change it at once.
+
+### Breached password check
+
+With **Breached password check** on under **Developer settings** (it starts off):
+
+- When a staff password is set (after a temporary password, a text-code reset, an owner change, a new staff account), it is checked against lists of passwords leaked elsewhere and refused if it is on one.
+- The last 5 passwords (the current one included) cannot be used again.
+- It is checked at sign-in too. A leaked password shows **Breached password** under that account's **[Account]**, and a new password must be chosen before the sign-in finishes; accounts with a second step do that step first.
+- The password never leaves the server; only the first 5 characters of its scrambled form go to the check service (api.pwnedpasswords.com).
+- If the check service does not answer within 2 seconds, the password is let through, so a down service never blocks sign-in.
+- Before switching it on, **[Breach test]** must answer that the check works. If it says the server cannot be reached, ask the developer to check the server's outside connection.
 
 ---
 
@@ -110,6 +147,40 @@ Follow the steps in chapter 29, 29.9 straight away. And **always contact your de
 ## 32.10 If you find a security problem in the program
 
 If you find a security weakness in the Dahae program itself, **do not post it on a public board or in chat.** Report it privately as described in `SECURITY.md` in the Dahae repository (GitHub **Security → Report a vulnerability**). Do not include customer data in the report.
+
+---
+
+## 32.11 Company vault
+
+The company vault keeps the logins staff share (website usernames and passwords), one-time codes, notes and documents in one place: **[More] > [Company vault]** in the console. It starts off; the developer turns it on after checking it.
+
+**Who does what**
+
+| Who | What they can do |
+|---|---|
+| Admin | Add, edit and delete items, choose who sees each |
+| Consultant | Show and copy items shared with them (password asked again) |
+| Team leader, worker | See shared logins only, in the team app under **[More] > [Shared logins]** (chapter 36) |
+| Developer | All of the above, and **[Rotate vault keys]** |
+
+1. **Sharing goes only to ranks below yours.** Admins share with consultants and teams.
+2. **Every show and copy is logged** (who, when, which item), never the password itself. More than 30 shows an hour by one person are paused for a while.
+3. A shown password **hides again after 30 seconds.**
+4. A one-time code item shows **only the current 6-digit code**, never the key behind it.
+5. Documents are **encrypted before they are stored.** Downloads work in the web console only.
+6. Deleting an item erases the stored password and file **for good.** It cannot be undone.
+7. When someone leaves, **change the passwords** of the items they could see and update them in the vault (32.5).
+
+> **Warning** The vault is locked with the server's secret key (`DATA_KEY`). That is why a forgotten shared password can be found again, but **losing the secret key loses the whole vault.** Make the secret key copy as in 27.4. If you suspect the key leaked, follow 32.9 and change every password in the vault.
+
+> **Warning** Keys only the developer should use (server keys, original payment secret keys) do not go in the vault. They stay in the console's **[Setup]** cards as now.
+
+**The developer's order to turn it on**
+
+1. Open the vault screen (it opens for the developer even while off).
+2. Create a test item and click **[Show]** once.
+3. Click **[Rotate vault keys]**. Every item's key is locked again under the new version; the content stays as it is.
+4. Turn on **Company vault** under **Developer settings**. Without the three steps above, it does not turn on.
 
 ---
 

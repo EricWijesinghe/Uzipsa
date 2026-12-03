@@ -234,7 +234,7 @@ With no errors it says **No recent errors**.
 
 ## 26.9 Server update (with one button)
 
-The server updates itself to the new version **every Monday at 4:00 in the morning** (the default). It takes a backup first and, if the new version does not answer within 3 minutes, goes back to the previous version by itself. So normally you do nothing. The day and time can be changed under **Server settings** below. When a new stable version comes out, the automatic update does not take it at once: it takes it on the next run more than 24 hours after first seeing it. So a new version can take 1 to 2 weeks to arrive.
+The server updates itself to the new version **every Monday at 4:00 in the morning** (the default). It takes a backup first and, if the new version does not answer within 3 minutes, goes back to the previous version by itself. So normally you do nothing. The day and time can be changed under **Server settings** below; with **Every day** the server updates daily at the chosen time, so a version released mid-week arrives the next morning. The same checks run before every daily update: a skip mark skips it, pending server jobs delay it, a version the server rolled back to is kept until a newer one is out, and the stable channel still waits 24 hours after first seeing a new version. When a new stable version comes out, the automatic update does not take it at once: it takes it on the next run more than 24 hours after first seeing it. So a new version can take 1 to 2 weeks to arrive.
 
 Update by hand, as below, only when your developer tells you a new version is out and you do not want to wait until Monday.
 
@@ -299,7 +299,7 @@ You should now see: `Update channel · Done` under **Recent server jobs**.
 
 **Automatic update**
 
-1. Click the day box and pick a day from **Mon** to **Sun**. To turn automatic updates off altogether, pick **Off**.
+1. Click the day box and pick a day from **Mon** to **Sun**. To update every day, pick **Every day**. To turn automatic updates off altogether, pick **Off**.
 2. Type the time into **Time (HH:MM)**, in Korea time and 24-hour format (for example `04:00`). With **Off** picked, this box disappears.
 3. Click **[Apply]** on the right and, if asked, enter your password.
 

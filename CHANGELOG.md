@@ -8,6 +8,18 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Added
+- 운영 시작 안내 (`docs/GO-LIVE.md`, Korean and English): the safe order to turn every switch on, and for each one what it changes, what must be ready (self-tests, DODA data, store builds), how to turn it back off and the risks, with the import and cutover sequence counselor program → CLEANUS → brain. A check in the build fails when a switch is missing from it or from the developer console's switch card.
+- Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
+
+### Fixed
+- The developer console's switch card now lists 예약금 · 입금 (`office_money`) and 계정 관리 (`account_control`); before, neither could be turned on from the console.
+- 운영 규칙 has a 시스템 전환 tab again, so the developer can switch a switched-over system off as the emergency stop from the console; turning one on still works only from the cutover checklist.
+- Turning on the company vault before its self-test now says to do the vault test (create, show, rotate keys) instead of the temporary-password one.
+- Manual: the team app's 공용 계정 is under 더보기 (it said 내 정보), and the unused-accounts setting is under 서버·알림 기준.
+
 ## [3.8.0] - Unreleased
 
 ### Added

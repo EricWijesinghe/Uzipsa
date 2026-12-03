@@ -486,7 +486,7 @@ export const priceQuote = (api: Api, query: Query) =>
   call<{ quote: Json | null }>(api, 'GET', '/v1/admin/price-matrix/quote', { query });
 
 // ---- P1: 운영 규칙, 알림 문구, 시스템 상태, 활동 기록, 개인정보, 후기 ----
-export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops' | 'access';
+export type SettingsGroup = 'business' | 'marketing' | 'points' | 'quality' | 'ops' | 'access' | 'cutover';
 /** `{group, items: [{key, type, value, default, min?, max?, max_length?, tighten, applies, read_only, source}]}`. */
 export const getSettings = (api: Api, group: SettingsGroup) => call<Json>(api, 'GET', `/v1/admin/settings/${group}`);
 /** Body `{values: {key: value | null}}`; null puts a key back to its default. */
