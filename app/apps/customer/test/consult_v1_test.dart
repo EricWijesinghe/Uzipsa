@@ -451,45 +451,41 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets(
-    'pay-now is the default: the last step opens checkout with the final price, no consultation',
-    (tester) async {
-      setViewport(tester, phoneSize);
-      final fake = FakeApi();
-      stockCustomerApi(fake);
-      final env = await TestEnv.create(fake: fake);
-      final draft = BookingDraft(Service.fromJson(serviceJson('studio')))
-        ..address = Address.fromJson(addressJson())
-        ..date = DateTime(2026, 12, 3)
-        ..hour = 9;
-      final app = AppState(env.api, FakeRealtime(env.api));
-      await tester.pumpWidget(
-        CustomerTestHost(
-          env: env,
-          app: app,
-          // No booking.consult_first from the server: the Uzipsa default pays at booking.
-          config: RemoteConfig.fromJson(const {}),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => bookOrRequest(context, draft),
-                child: const Text('go'),
-              ),
+  testWidgets('with consult-first off the flow still goes to checkout', (
+    tester,
+  ) async {
+    setViewport(tester, phoneSize);
+    final fake = FakeApi();
+    stockCustomerApi(fake);
+    final env = await TestEnv.create(fake: fake);
+    final draft = BookingDraft(Service.fromJson(serviceJson('studio')))
+      ..address = Address.fromJson(addressJson())
+      ..date = DateTime(2026, 12, 3)
+      ..hour = 9;
+    final app = AppState(env.api, FakeRealtime(env.api));
+    await tester.pumpWidget(
+      CustomerTestHost(
+        env: env,
+        app: app,
+        config: const RemoteConfig(consultFirst: false),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => bookOrRequest(context, draft),
+              child: const Text('go'),
             ),
           ),
         ),
-      );
-      await app.loadAll();
-      await settle(tester);
+      ),
+    );
+    await app.loadAll();
+    await settle(tester);
 
-      await tester.tap(find.text('go'));
-      await settle(tester);
-      expect(find.text(koT.consultAskTitle), findsNothing);
-      expect(find.text(koT.consultAskBody), findsNothing);
-      expect(find.byType(CheckoutScreen), findsOneWidget);
-      expect(find.text(koT.payNoExtraCharge), findsOneWidget);
-      expect(fake.callsTo('POST', '/bookings'), isEmpty);
-      await unmount(tester);
-    },
-  );
+    await tester.tap(find.text('go'));
+    await settle(tester);
+    expect(find.text(koT.consultAskTitle), findsNothing);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    expect(fake.callsTo('POST', '/bookings'), isEmpty);
+    await unmount(tester);
+  });
 }

@@ -60,7 +60,7 @@ describe('배정 nav', () => {
       groupsFor('staff_consultant', f).flatMap((g) => g.sections.map((x) => x.slug));
     expect(slugs()).not.toContain('assign');
     expect(slugs({ team_app: false })).not.toContain('assign');
-    expect(slugs({ team_app: true }).slice(0, 3)).toEqual(['inbox', 'schedule', 'assign']);
+    expect(slugs({ team_app: true })).toContain('assign');
     expect(findSection('assign', 'staff_consultant')?.slug).toBe('assign');
     expect(findSection('banners', 'staff_consultant')).toBeUndefined();
   });

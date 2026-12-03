@@ -24,7 +24,7 @@ var IntakePage = (function () {
     pipa_consent_required: '개인정보 수집·이용에 동의해 주세요.',
     invalid_address: '주소를 확인해 주세요.',
     invalid_area: '평수는 1에서 1000 사이 숫자로 적어 주세요.',
-    invalid_date: '희망 날짜는 오늘 이후 1년 안으로 골라 주세요.',
+    invalid_date: '희망 날짜는 오늘부터 1년 안으로 골라 주세요.',
     invalid_name: '입금자명은 50자까지 적을 수 있어요.',
     note_too_long: '주차 안내와 요청사항은 300자까지 적을 수 있어요.',
     invalid_entry_code: '공동현관 비밀번호는 50자까지 적을 수 있어요.',

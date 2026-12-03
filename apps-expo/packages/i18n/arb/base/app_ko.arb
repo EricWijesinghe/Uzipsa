@@ -707,6 +707,14 @@
    }
   }
  },
+ "fromPrice": "{price}~",
+ "@fromPrice": {
+  "placeholders": {
+   "price": {
+    "type": "String"
+   }
+  }
+ },
  "quoteBadge": "견적",
  "status0": "상담 중",
  "status1": "예약 확정",
@@ -1152,7 +1160,7 @@
    }
   }
  },
- "cpClosed": "앱에서 취소 불가 (고객센터 확인)",
+ "cpClosed": "앱에서 취소 불가 (상담팀 확인)",
  "hhTitle": "가구 정보",
  "hhAddPet": "반려동물 추가",
  "hhPetCount": "마리 수",

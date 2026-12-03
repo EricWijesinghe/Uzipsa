@@ -38,19 +38,6 @@ export const statusHues = {
   cancelled: { tint: '#FDE8E8', text: '#B42318' },
 } as const;
 
-/** Photo-slot tint behind a service's art (detail hero). Unknown services take the bathroom tint, as before. */
-const SERVICE_TINTS: Record<string, string> = {
-  studio: '#FFF3D6',
-  kitchen: '#FFE9E3',
-  bathroom: '#E2F0FF',
-  mattress: '#EEE9FF',
-  aircon: '#DDF6FA',
-  sofa: '#FFE6F0',
-  move_out: '#DBF5EC',
-  move_in: '#E7F6DA',
-};
-export const serviceTint = (code: string) => SERVICE_TINTS[code] ?? '#E2F0FF';
-
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48, gutter: 20 } as const;
 
 export const radii = { chip: 10, input: 14, tile: 16, card: 20, sheet: 28, pill: 999 } as const;

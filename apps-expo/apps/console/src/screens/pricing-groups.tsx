@@ -1,16 +1,27 @@
-// 상품 묶음: the four big menus of the customer home. Title (ko/en), order, shown or hidden, what a tap does
+// 상품 묶음 (k08b): the four big menus of the customer home. Title (ko/en), order, shown or hidden, what a tap does
 // (move questions, a list, or one service directly) and the member services in the order the apps show them.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { adminServiceGroups, adminServices, isApiError, updateServiceGroup, useApi, type Json } from '@uzipsa/api';
+import {
+  adminServiceGroups,
+  adminServices,
+  isApiError,
+  updateServiceGroup,
+  useApi,
+  useSession,
+  type Json,
+} from '@uzipsa/api';
 import type { ServiceGroup } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { FilterChips, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
+import { FilterChips, Icon, Txt, light, space, useToast } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
-import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import { IconPicker } from '../icon-picker';
+import { DialogScroll, LabeledField, Loaded, Muted, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import { isAdmin } from '../nav';
+import { Table, Td, Tr } from './table';
 
 export const CHOOSERS = ['move', 'list', 'direct'] as const;
 export const HOME_TYPES = ['one_two_room', 'apartment', 'villa_house'] as const;
@@ -112,33 +123,66 @@ const HOME_LABEL: Record<string, MessageKey> = {
 export const toggleIn = (list: readonly string[], code: string) =>
   list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
 
+/**
+ * 상품 묶음 (k08b): the home groups as a table, each with its services in the order the app shows them. A row opens
+ * the group's settings for an admin.
+ */
 export function GroupsTab() {
-  const { t } = useT();
+  const { t, service } = useT();
+  const { role } = useSession();
   const groups = useAdmin(['service-groups'], adminServiceGroups);
   const [editing, setEditing] = useState<ServiceGroup | null>(null);
   const held = useHeld(editing);
   return (
-    <Screen>
+    <>
       <Muted>{t('cgGroupsHelp')}</Muted>
       <Loaded query={groups}>
         {(rows) => (
-          <Card>
-            {rows.map((g) => (
-              <ListRow
-                inset={0}
-                key={g.code}
-                title={g.title?.ko ?? g.code}
-                subtitle={`${t('cgGroupRowInfo', { chooser: t(CHOOSER_LABEL[g.chooser] ?? 'cgChooserList'), count: g.services.length })}${g.active === false ? ` · ${t('cgGroupHidden')}` : ''}`}
-                onPress={() => setEditing(g)}
-              />
-            ))}
-          </Card>
+          <Table>
+            <Tr head>
+              <Td head flex={2}>
+                {t('v9ColGroup')}
+              </Td>
+              <Td head flex={3}>
+                {t('v9ColGroupServices')}
+              </Td>
+              <Td head width={48} end>
+                {t('v9ColOrder')}
+              </Td>
+            </Tr>
+            {[...rows]
+              .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+              .map((g, i) => (
+                <Tr
+                  key={g.code}
+                  faded={g.active === false}
+                  label={g.title?.ko ?? g.code}
+                  onPress={isAdmin(role) ? () => setEditing(g) : undefined}
+                >
+                  <Td flex={2}>
+                    <View style={s.name}>
+                      <Icon id={g.icon} size={28} />
+                      <Txt style={s.cell}>{g.title?.ko ?? g.code}</Txt>
+                      {g.badge === 'HOT' ? (
+                        <Txt variant="small" color={light.inkMuted}>
+                          {t('v9HotMark')}
+                        </Txt>
+                      ) : null}
+                    </View>
+                  </Td>
+                  <Td flex={3}>{g.services.map((c) => service(c)).join(' · ')}</Td>
+                  <Td width={48} end muted>
+                    {String(i + 1)}
+                  </Td>
+                </Tr>
+              ))}
+          </Table>
         )}
       </Loaded>
       {held ? (
         <GroupDialog key={held.code} visible={editing !== null} group={held} onClose={() => setEditing(null)} />
       ) : null}
-    </Screen>
+    </>
   );
 }
 
@@ -201,6 +245,7 @@ function GroupDialog({ visible, group, onClose }: { visible: boolean; group: Ser
           keyboardType="number-pad"
         />
         <ToggleRow label={t('cgGroupShown')} value={d.active} onChange={(active) => set({ active })} />
+        <IconPicker value={d.icon} name={d.titleKo || d.code} onChange={(icon) => set({ icon })} />
         <Txt variant="label" color={light.inkSoft}>
           {t('cgGroupChooser')}
         </Txt>
@@ -254,4 +299,6 @@ function GroupDialog({ visible, group, onClose }: { visible: boolean; group: Ser
 
 const s = StyleSheet.create({
   wrap: { gap: space.xs },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cell: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
 });

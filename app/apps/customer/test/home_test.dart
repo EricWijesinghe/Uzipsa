@@ -144,6 +144,11 @@ void _quotesOffered(FakeApi fake) => fake.reply('GET', '/config', {
   'booking': {'consult_first': true},
 });
 
+/// The owner's pay-now switch (consult-first off): quote services drop out of home.
+void _payNow(FakeApi fake) => fake.reply('GET', '/config', {
+  'booking': {'consult_first': false},
+});
+
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text).first).dy;
 
@@ -182,7 +187,7 @@ void main() {
     }
     // No tile carries a price or a short name; N and HOT badges show on their groups.
     expect(find.byType(Tag), findsNothing);
-    expect(find.textContaining(RegExp(r'\d원')), findsNothing);
+    expect(find.textContaining(koT.fromPrice('')), findsNothing);
     expect(find.text(koT.serviceShort('studio')), findsNothing);
     expect(find.text(koT.dhBadgeNew), findsOneWidget);
     expect(find.text(koT.dhBadgeHot), findsOneWidget);
@@ -222,6 +227,7 @@ void main() {
     (tester) async {
       setViewport(tester, phoneSize);
       final fake = FakeApi();
+      _payNow(fake);
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake);
 
@@ -252,6 +258,7 @@ void main() {
           },
         ],
       });
+      _payNow(fake);
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake);
 

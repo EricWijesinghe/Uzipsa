@@ -118,7 +118,7 @@ class SettingsRegistryTest {
 
     @Test
     void v1BookingKeysAreRegistered() {
-        assertEquals(false, byKey("consult_first").defaultValue(), "pay at booking unless the owner turns consultations on");
+        assertEquals(true, byKey("consult_first").defaultValue());
         assertEquals("business", byKey("consult_first").group());
         assertTrue(ok("payment_request_hours", 720L) && !ok("payment_request_hours", 721L) && !ok("payment_request_hours", 0L));
         assertTrue(ok("visit_hour_start", 0L) && ok("visit_hour_end", 23L) && !ok("visit_hour_end", 24L));

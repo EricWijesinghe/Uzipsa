@@ -62,10 +62,26 @@ class Service {
   final Json content;
 
   bool get isQuote => type == PricingType.quote;
+
+  /// Art id or public link of the icon set in the console, else the service's own `svc_<code>` art.
+  String get icon {
+    final v = content['icon'];
+    return v is String && v.isNotEmpty ? v : 'svc_$code';
+  }
+
   bool get isCounts => type == PricingType.counts;
 
   /// Counts where each option can be picked once: a tap-to-select card, not a stepper.
   bool get isMultiSelect => isCounts && maxEach == 1;
+
+  int? get fromPrice => switch (type) {
+    PricingType.fixed => price,
+    PricingType.unit || PricingType.counts =>
+      units.isEmpty
+          ? null
+          : units.map((u) => u.price).reduce((a, b) => a < b ? a : b),
+    PricingType.quote => null,
+  };
 
   /// Largest count one option accepts.
   int get countCap => maxEach ?? kMaxCount;

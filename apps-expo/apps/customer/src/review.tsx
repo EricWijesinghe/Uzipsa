@@ -1,3 +1,4 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -10,7 +11,7 @@ import {
   Field,
   MIN_TOUCH,
   PrimaryButton,
-  TextButton,
+  SecondaryButton,
   Txt,
   light,
   radii,
@@ -19,6 +20,7 @@ import {
 } from '@uzipsa/ui';
 
 import { pickPhoto } from './photo';
+import { STAR } from './review-parts';
 
 export const MAX_REVIEW_TEXT = 1000;
 export const MAX_REVIEW_PHOTOS = 5;
@@ -74,6 +76,9 @@ export function useReview(bookingId: string) {
       closeLabel={t('close')}
     >
       <View style={s.body}>
+        <Txt variant="small" color={light.inkMuted} style={s.centerText}>
+          {t('reviewRuleLine')}
+        </Txt>
         <View style={s.stars} accessibilityRole="radiogroup">
           {STARS.map((n) => (
             <Pressable
@@ -84,7 +89,7 @@ export function useReview(bookingId: string) {
               onPress={() => setRating(n)}
               style={s.star}
             >
-              <Txt variant="headline" color={n <= rating ? light.brand : light.line}>
+              <Txt color={n <= rating ? STAR : light.line} style={s.starText}>
                 ★
               </Txt>
             </Pressable>
@@ -99,20 +104,25 @@ export function useReview(bookingId: string) {
           multiline
           style={s.text}
         />
+        <Txt variant="small" color={light.inkMuted} style={s.count}>
+          {`${body.length} / ${MAX_REVIEW_TEXT}`}
+        </Txt>
         <View style={s.photos}>
           {photos.map((url) => (
             <Image key={url} source={{ uri: url }} style={s.photo} contentFit="cover" />
           ))}
           {photos.length < MAX_REVIEW_PHOTOS ? (
-            <TextButton label={`+ ${t('reviewPhotosAdd')}`} onPress={() => void addPhoto()} disabled={busy} />
+            <SecondaryButton
+              label={t('reviewPhotosAdd')}
+              icon={<MaterialIcons name="add-photo-alternate" size={18} color={light.ink} />}
+              onPress={() => void addPhoto()}
+              disabled={busy}
+            />
           ) : null}
+          <Txt variant="small" color={light.inkMuted}>
+            {t('reviewPhotosMax', { n: MAX_REVIEW_PHOTOS })}
+          </Txt>
         </View>
-        <Txt variant="small" color={light.inkMuted}>
-          {t('reviewPhotosHint')}
-        </Txt>
-        <Txt variant="small" color={light.inkMuted}>
-          {t('reviewRuleLine')}
-        </Txt>
         <PrimaryButton label={t('reviewSubmit')} disabled={rating === 0} busy={busy} onPress={() => void send()} />
       </View>
     </BottomSheet>
@@ -121,12 +131,17 @@ export function useReview(bookingId: string) {
 }
 
 const PHOTO = 64;
+const STAR_SIZE = 34;
 
 const s = StyleSheet.create({
   body: { gap: space.md, paddingBottom: space.lg },
-  stars: { flexDirection: 'row', justifyContent: 'center', gap: space.xs },
+  centerText: { textAlign: 'center', marginTop: -space.sm },
+  // Design spec stars are 34 apart by 8; the 44 touch targets side by side give about that.
+  stars: { flexDirection: 'row', justifyContent: 'center' },
   star: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  text: { minHeight: 96, textAlignVertical: 'top' },
+  starText: { fontSize: STAR_SIZE, lineHeight: MIN_TOUCH },
+  text: { minHeight: 120, textAlignVertical: 'top' },
+  count: { textAlign: 'right', marginTop: -space.sm },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   photo: { width: PHOTO, height: PHOTO, borderRadius: radii.chip },
 });

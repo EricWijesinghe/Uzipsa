@@ -69,8 +69,8 @@ export function BrandProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Owner switch `booking.consult_first`: on, the last booking step asks for a consultation; off or missing (the Uzipsa
- * default), the customer sees the final price and pays at once.
+ * Owner switch `booking.consult_first`: on or missing (the Uzipsa default), the last booking step asks for a
+ * consultation; off, the customer sees the final price and pays at once.
  */
 export function useConsultFirst(): boolean {
   const api = useApi();
@@ -79,7 +79,7 @@ export function useConsultFirst(): boolean {
     queryFn: () => getConfig(api) as Promise<Config>,
     staleTime: CONFIG_STALE_MS,
   });
-  return config.data?.booking?.consult_first === true;
+  return config.data?.booking?.consult_first !== false;
 }
 
 /**

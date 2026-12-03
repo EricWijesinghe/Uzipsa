@@ -19,13 +19,13 @@ void main() {
       'needs_preparation': true,
     });
     expect(unit.type, PricingType.unit);
-    expect(unit.units.first.price, 39000);
+    expect(unit.fromPrice, 39000);
     final quote = Service.fromJson({
       'code': 'move_in',
       'pricing': {'type': 'quote'},
     });
     expect(quote.isQuote, isTrue);
-    expect(quote.units, isEmpty);
+    expect(quote.fromPrice, isNull);
   });
 
   test('coupon applicability mirrors server rules', () {

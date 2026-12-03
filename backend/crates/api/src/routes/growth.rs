@@ -246,6 +246,7 @@ struct PublicReview {
     rating: i16,
     body: String,
     name: String,
+    service_code: String,
 }
 
 /// One visible review for the full list: newest first, keyset-paged, same redaction as the proof card.
@@ -256,14 +257,16 @@ struct PublicReviewRow {
     rating: i16,
     body: String,
     name: String,
+    service_code: String,
 }
 
 /// Every visible review (any rating), newest first. `limit` 1..=100, `cursor` from `X-Next-Cursor`.
 async fn public_reviews(State(s): State<AppState>, Query(q): Query<PageQuery>) -> ApiResult<Response> {
     let limit = page_limit(q.limit)?;
     let (before_ts, before_id) = ts_id_cursor(q.cursor.as_deref())?;
-    let rows: Vec<(Uuid, DateTime<Utc>, i16, String, String)> = sqlx::query_as(
-        "SELECT r.booking_id, r.created_at, r.rating, left(r.body, $2), u.name FROM reviews r JOIN users u ON u.id = r.user_id
+    let rows: Vec<(Uuid, DateTime<Utc>, i16, String, String, String)> = sqlx::query_as(
+        "SELECT r.booking_id, r.created_at, r.rating, left(r.body, $2), u.name, b.service_code FROM reviews r JOIN users u ON u.id = r.user_id
+         JOIN bookings b ON b.id = r.booking_id
          WHERE NOT r.hidden AND ($3::timestamptz IS NULL OR (r.created_at, r.booking_id) < ($3, $4))
          ORDER BY r.created_at DESC, r.booking_id DESC LIMIT $1",
     )
@@ -275,12 +278,13 @@ async fn public_reviews(State(s): State<AppState>, Query(q): Query<PageQuery>) -
     .await?;
     let reviews: Vec<PublicReviewRow> = rows
         .into_iter()
-        .map(|(booking_id, created_at, rating, body, name)| PublicReviewRow {
+        .map(|(booking_id, created_at, rating, body, name, service_code)| PublicReviewRow {
             booking_id,
             created_at,
             rating,
             body: domain::growth::redact_contacts(&body),
             name: mask_name(&name),
+            service_code,
         })
         .collect();
     Ok(paged(reviews, limit, |r| encode_cursor(&[&ts_key(r.created_at), &r.booking_id.to_string()])))
@@ -297,8 +301,9 @@ async fn proof(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     ))
     .fetch_one(&s.db)
     .await?;
-    let recent: Vec<(Uuid, i16, String, String)> = sqlx::query_as(
-        "SELECT r.booking_id, r.rating, left(r.body, $2), u.name FROM reviews r JOIN users u ON u.id = r.user_id
+    let recent: Vec<(Uuid, i16, String, String, String)> = sqlx::query_as(
+        "SELECT r.booking_id, r.rating, left(r.body, $2), u.name, b.service_code FROM reviews r JOIN users u ON u.id = r.user_id
+         JOIN bookings b ON b.id = r.booking_id
          WHERE NOT r.hidden AND r.rating >= 4 AND r.body <> '' ORDER BY r.created_at DESC LIMIT $1",
     )
     .bind(RECENT_REVIEWS)
@@ -307,11 +312,12 @@ async fn proof(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .await?;
     let reviews: Vec<PublicReview> = recent
         .into_iter()
-        .map(|(booking_id, rating, body, name)| PublicReview {
+        .map(|(booking_id, rating, body, name, service_code)| PublicReview {
             booking_id,
             rating,
             body: domain::growth::redact_contacts(&body),
             name: mask_name(&name),
+            service_code,
         })
         .collect();
     let rating = proof_count(rated).and(avg).map(round_rating);

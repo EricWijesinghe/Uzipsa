@@ -138,19 +138,20 @@ async function pickHour(chip = '9시', confirm = '오전 9시 선택') {
   await fireEvent.press(screen.getByRole('button', { name: confirm }));
 }
 
-describe('pay now (consult_first off, the Uzipsa default)', () => {
+describe('pay now (consult_first turned off by the owner)', () => {
   it('goes service → address → day and hour → the final price → Toss, with no consultation step', async () => {
     const { calls, pending } = await setup(ROUTES, server({ consultFirst: false }), '/service/kitchen');
-    expect(await screen.findByText('결제 후 추가 금액이 발생하지 않습니다.')).toBeTruthy();
+    expect(await screen.findByText('부가세 포함')).toBeTruthy();
+    expect(screen.queryByText(/추가 금액/)).toBeNull();
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
-    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(await screen.findByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
     await pickHour();
     expect(screen.queryByText(/상담/)).toBeNull();
     await fireEvent.press(lastButton('다음'));
 
     expect(await screen.findByText('45,000원 결제하기')).toBeTruthy();
-    expect(screen.getAllByText('결제 후 추가 금액이 발생하지 않습니다.').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/추가 금액/)).toBeNull();
     expect(screen.queryByText('상담을 신청할까요?')).toBeNull();
     expect(callsTo(calls, 'POST', '/v1/checkouts')[0]?.body).toMatchObject({
       kind: 'booking',
@@ -181,7 +182,7 @@ describe('pay now with coupons and points (switch pay_now_discounts on)', () => 
   };
   const toPayStep = async () => {
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
-    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(await screen.findByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
     await pickHour();
     await fireEvent.press(lastButton('다음'));
@@ -247,9 +248,9 @@ describe('consultation request', () => {
     const { calls } = await setup(ROUTES, server(), '/service/kitchen');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
 
-    expect(await screen.findByText('예약할 주소를 선택해 주세요.')).toBeTruthy();
+    expect(await screen.findByText('방문할 주소를 골라 주세요')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
-    await fireEvent.press(screen.getByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
     expect(await screen.findByText('희망하는 날짜와 시간을 골라 주세요')).toBeTruthy();
@@ -313,8 +314,8 @@ describe('consultation request', () => {
   it('keeps a home over the size limit out of a studio request', async () => {
     await setup(ROUTES, server(), '/service/studio');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
-    expect(await screen.findByText('문의해 주시면 맞는 서비스를 안내해 드려요.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('사무실 · 30평'));
+    expect(await screen.findByText('상담으로 안내해 드릴게요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: /^사무실, .* · 30평$/ }));
     expect(await screen.findByText('원룸 청소는 10평 이하만 가능해요.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
   });
@@ -331,30 +332,41 @@ describe('consultation request', () => {
 });
 
 describe('quote questions', () => {
-  it('asks the home, the questions with a live estimate, then requests with the answers', async () => {
-    const { calls } = await setup(ROUTES, server({ addresses: [ADDRESS] }), '/move?service=move_in');
-    expect(await screen.findByText('집 크기는 어떻게 되나요?')).toBeTruthy();
-    await fireEvent.press(screen.getByText('아파트'));
+  it('opens the questions from the detail, shows the estimate with the answers, then requests with them', async () => {
+    const { calls } = await setup(ROUTES, server({ addresses: [ADDRESS] }), '/service/move_in');
+    expect(await screen.findByText('질문에 답하면 바로 알려 드려요')).toBeTruthy(); // c07m
+    expect(screen.getByText('질문 3단계에 답하기')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '예상 금액 알아보기' }));
 
     expect(await screen.findByText('어떤 청소가 필요하세요?')).toBeTruthy();
+    expect(screen.getByText('1 / 3')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '짐 없음' }).props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(screen.getByText('일반 입주'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
     expect(await screen.findByText('집 구조를 알려주세요')).toBeTruthy();
-    expect(screen.queryByText('건물 유형')).toBeNull(); // the home answered it
-    expect(screen.queryByText('1.5룸 (분리형 원룸 / 거실+방 1개)')).toBeNull();
-    await fireEvent.press(screen.getByText('거실+방 2개'));
-    await fireEvent.press(screen.getByRole('button', { name: '없음' }));
+    expect(screen.queryByText('건물 유형')).toBeNull(); // not one of the seven questions (c07m3)
+    expect(screen.getByText('1.5룸')).toBeTruthy();
+    await fireEvent.press(screen.getByText('방 2개'));
+    await fireEvent.press(screen.getByRole('button', { name: '아니요' }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
     expect(await screen.findByText('공간을 알려주세요')).toBeTruthy();
+    expect(screen.getByText('3 / 3')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '없음' }));
     expect(await screen.findByText('몇 층인가요?')).toBeTruthy();
     await fireEvent.press(screen.getByText('3층 이상'));
     await fireEvent.press(screen.getAllByRole('button', { name: '2' })[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: '예상 금액 보기' }));
+
+    expect(await screen.findByText('예상 견적이에요')).toBeTruthy(); // c07m4
     expect(await screen.findByText('350,000원')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('일반 입주 · 짐 없음')).toBeTruthy();
+    expect(screen.getByText('방 2개 · 복층 아님')).toBeTruthy();
+    expect(screen.getByText('화장실 2 · 베란다 0 · 엘리베이터 없음')).toBeTruthy();
+    expect(screen.queryByText('1 / 3')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '상담 신청' }));
 
     await pickHour('오전 방문', '오전 방문 선택');
     expect(await screen.findByText('오전 방문')).toBeTruthy();
@@ -366,8 +378,9 @@ describe('quote questions', () => {
     expect(body).toMatchObject({ service_code: 'move_in', consult: true, address_id: 'a1', coupon_id: null });
     expect(body.answers).toMatchObject({
       cleaning_type: 'normal_move_in',
-      building: 'apartment',
-      home_type: 'apartment',
+      luggage: 'empty',
+      building: 'other',
+      home_type: null,
       layout: 'two_rooms',
       duplex: false,
       bathrooms: 2,
@@ -377,7 +390,7 @@ describe('quote questions', () => {
     });
   });
 
-  it('from the home group asks 신축 / 구축 first, and the back arrow steps back', async () => {
+  it('the older move chooser (kept, not linked from home in Version 1) still leads into the questions', async () => {
     const groups: Server = (call) =>
       call.path === '/v1/service-groups'
         ? {
@@ -403,8 +416,8 @@ describe('quote questions', () => {
     expect(screen.queryByText('빌라·주택')).toBeNull();
     await fireEvent.press(await screen.findByText('일반 입주'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
-    expect(await screen.findByText('2/3')).toBeTruthy();
+    expect(await screen.findByText('2 / 3')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
-    expect(await screen.findByText('1/3')).toBeTruthy();
+    expect(await screen.findByText('1 / 3')).toBeTruthy();
   });
 });

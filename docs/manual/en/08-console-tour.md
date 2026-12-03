@@ -38,7 +38,7 @@ The console has two layouts, depending on the width of the screen.
 
 > **Tip** Change light or dark mode with the theme button at the top (**[Change theme]**). Pick **[System]**, **[Light]** or **[Dark]**.
 
-> **Tip** The console has no language button. If your computer (browser) language is English it shows English; any other language shows Korean.
+> **Tip** The console always opens in Korean, whatever your computer (browser) language is. Tap **English** at the bottom of the menu to switch at once, and **한국어** to switch back. The choice is remembered in that browser (or, in the phone app, on that phone).
 
 ---
 
@@ -201,5 +201,5 @@ Pressing it asks for your password once more.
 | **The current password is wrong** in the password window | The password was mistyped | Type the password you sign in with again |
 | **Too many wrong passwords. Try again in about 15 minutes.** | Several wrong passwords locked the account | Wait about 15 minutes, then try again |
 | **Enter your password again to continue.** | The password window was closed | Click the action again and enter the password |
-| The console shows Korean | Your browser language is not English | Set the browser language to English and reload |
+| The console shows Korean | Korean is the default | Tap **English** at the bottom of the menu |
 | The **[My account]** page looks broken or its buttons look wrong | Possibly a layout problem (to be confirmed) | Widen the browser window; if it stays, tell your developer |

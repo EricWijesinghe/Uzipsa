@@ -20,7 +20,7 @@ import {
 import { useT } from '@uzipsa/i18n';
 import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { BrandMark } from '../src/brand';
+import { LabeledField } from '../src/kit';
 import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING, isAdmin } from '../src/nav';
 import { holdChangeToken } from '../src/pending-change';
@@ -96,14 +96,9 @@ export default function Login() {
   };
 
   const head = (
-    <>
-      <View style={s.art}>
-        <BrandMark size={56} />
-      </View>
-      <Txt variant="headline" accessibilityRole="header">
-        {t('consoleName', { brand })}
-      </Txt>
-    </>
+    <Txt variant="headline" accessibilityRole="header">
+      {t('consoleName', { brand })}
+    </Txt>
   );
 
   if (codes) {
@@ -137,21 +132,23 @@ export default function Login() {
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.card}>
         {head}
-        <Field
+        <Txt variant="small" color={light.inkMuted} style={s.sub}>
+          {t('cLoginSub')}
+        </Txt>
+        <LabeledField
+          label={t('cEmail')}
           value={email}
           onChangeText={setEmail}
-          placeholder={t('cEmail')}
-          accessibilityLabel={t('cEmail')}
           autoComplete="username"
           textContentType="username"
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <Field
+        <LabeledField
+          label={t('cPassword')}
           value={password}
           onChangeText={setPassword}
           placeholder={t('cPassword')}
-          accessibilityLabel={t('cPassword')}
           autoComplete="current-password"
           textContentType="password"
           secureTextEntry
@@ -163,9 +160,9 @@ export default function Login() {
           </Txt>
         ) : null}
         <PrimaryButton label={t('cLogin')} onPress={() => void submit()} disabled={!ready} busy={busy} />
-        <View style={s.links}>
-          <TextButton label={t('cStaffCodeLink')} onPress={() => router.push('/password')} />
-          <TextButton label={t('cOwnerResetLink')} onPress={() => router.push('/password?mode=owner')} />
+        {/* One way in (design k01): the code page offers the owner's server-code reset too. */}
+        <View style={s.center}>
+          <TextButton label={t('cForgotPassword')} onPress={() => router.push('/password')} />
         </View>
       </View>
     </ScrollView>
@@ -328,7 +325,8 @@ function Enrol({
 const s = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.gutter },
   card: { width: '100%', maxWidth: 400, gap: space.md },
-  art: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
+  sub: { marginTop: -space.sm },
+  center: { alignItems: 'center' },
   // Left, like the logo and title above; the links in the brand link colour (as in the previous console).
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, marginLeft: -space.sm },
 });

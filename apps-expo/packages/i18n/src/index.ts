@@ -37,10 +37,28 @@ export function initI18n(lng: Lang = 'ko'): I18n {
 type Params = Record<string, string | number>;
 export type T = (key: MessageKey, params?: Params) => string;
 
-/** Stored choice first, else the browser or device language: English for `en*`, Korean for everything else. */
-export function pickLang(stored: string | null | undefined, device: string | null | undefined): Lang {
-  if (stored === 'ko' || stored === 'en') return stored;
-  return device?.toLowerCase().startsWith('en') ? 'en' : 'ko';
+/** The user's stored choice, else Korean: every app opens in Korean whatever the phone or browser language is. */
+export function pickLang(stored: string | null | undefined): Lang {
+  return stored === 'en' ? 'en' : 'ko';
+}
+
+/** Each language named in itself, so either reader finds the way back. */
+export const LANG_NAMES: Record<Lang, string> = { ko: '한국어', en: 'English' };
+
+/** Where an app keeps the choice: the KeyStore shape of @uzipsa/api (SecureStore on phones, localStorage on web). */
+type LangStore = { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void> };
+
+/** Applies the stored choice; nothing stored or unreadable storage keeps Korean. */
+export async function restoreLang(store: LangStore, key: string): Promise<Lang> {
+  const lang = pickLang(await store.get(key).catch(() => null));
+  if (i18next.language !== lang) await i18next.changeLanguage(lang);
+  return lang;
+}
+
+/** Switches every screen now and remembers it; a failed write still switches until the app restarts. */
+export async function switchLang(store: LangStore, key: string, lang: Lang): Promise<void> {
+  await i18next.changeLanguage(lang);
+  await store.set(key, lang).catch(() => undefined);
 }
 
 const BrandNameContext = createContext<Record<Lang, string>>({ ko: '', en: '' });
@@ -111,6 +129,8 @@ export function labels(t: T, lang: Lang) {
       if (code === 'deposit_paid') return t('sys_deposit_paid', { amount: formatWon(num(params.amount), lang) });
       if (code === 'status_changed') {
         const s = num(params.status);
+        // A cancel reads as the plain 2-5 sentence (c14, c24), not "status changed to 취소".
+        if (s < 0) return t('sys_booking_cancelled');
         const key = s < 0 ? 'v1StCancelled' : s === 0 ? 'v1StConsult' : s >= 3 ? 'v1StDone' : 'v1StPaid';
         return t('sys_status_changed', { status: t(key) });
       }

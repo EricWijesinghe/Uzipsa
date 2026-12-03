@@ -7,6 +7,7 @@ import { addDays, dateLabel, seoulDate } from '@uzipsa/domain';
 import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import BannersScreen from '../src/screens/banners';
+import { CommandPalette } from '../src/screens/command';
 import InboxScreen from '../src/screens/inbox';
 import PricingScreen from '../src/screens/pricing';
 import ScheduleScreen from '../src/screens/schedule';
@@ -144,24 +145,31 @@ describe('상담함', () => {
 
     expect(await screen.findByText(t('inboxSummaryTitle'))).toBeTruthy();
     expect(screen.getByText('언제 가능할까요?')).toBeTruthy();
-    expect(screen.getByText(t('previewRequestCard'))).toBeTruthy();
+    // Design v1.9 k03: the request card reads as the customer's line, the summary says 금액 once a request went out
+    expect(screen.getByText(t('cRequestCardEstimate', { service: t('svc_kitchen'), amount: '50,000원' }))).toBeTruthy();
+    expect(screen.getByText(t('inboxSummaryVisit'))).toBeTruthy();
+    expect(screen.queryByText(t('inboxSummaryHope'))).toBeNull();
     expect(screen.getByText('주차 가능')).toBeTruthy();
     expect(screen.getByText('서울특별시 강남구 테헤란로 1 101호')).toBeTruthy();
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/threads/t1/read')).toHaveLength(1));
 
-    await fireEvent.changeText(screen.getByLabelText(t('chatHint')), '  내일 오전 가능해요 ');
+    await fireEvent.changeText(screen.getByLabelText(t('cReplyHint')), '  내일 오전 가능해요 ');
     await fireEvent.press(screen.getByRole('button', { name: t('chatSend') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/threads/t1/messages')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/threads/t1/messages')[0]?.body).toEqual({
       kind: 'text',
       text: '내일 오전 가능해요',
     });
+    expect(await screen.findByText(t('cReplySent'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('quoteResend') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b1/resend-quote')).toHaveLength(1));
     expect(await screen.findByText(t('quoteResent'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cOpenBooking') }));
+    expect(mockPush).toHaveBeenCalledWith('/schedule?booking=b1');
+    mockPush.mockReset();
+    await fireEvent.press(screen.getByRole('link', { name: t('cOpenBooking') }));
     expect(mockPush).toHaveBeenCalledWith('/schedule?booking=b1');
 
     await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
@@ -178,20 +186,25 @@ describe('상담함', () => {
 
     expect(await screen.findByText('rooms')).toBeTruthy();
     expect(screen.getAllByText(t('cPayRequestTitle')).length).toBeGreaterThan(0);
-    // Hour chips follow the owner's 8–18, not a fixed 7–20.
+    expect(screen.getByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
+    expect(screen.getByText(t('cAutoCalc'))).toBeTruthy();
+    // The hour list under its field follows the owner's 8–18, not a fixed 7–20.
+    expect(screen.getByText(t('cVisitHourRange', { start: 8, end: 18 }))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: `${t('quoteVisit')} 오전 10시` }));
     expect(screen.queryByRole('button', { name: '오전 7시' })).toBeNull();
     expect(screen.getByRole('button', { name: '오전 8시' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '오후 6시' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '오후 7시' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '오후 3시' }));
+    expect(screen.getByRole('button', { name: `${t('quoteVisit')} 오후 3시` })).toBeTruthy();
     expect(screen.queryByText(t('cProQuotes'))).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText(t('cFinalPrice')), '');
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '');
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
     expect(screen.getByText(t('cInvalidValue'))).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/bookings/b1/send-quote')).toHaveLength(0);
 
-    await fireEvent.changeText(screen.getByLabelText(t('cFinalPrice')), '120000');
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '120000');
     await fireEvent.changeText(screen.getByLabelText(t('cQuoteNote')), '사다리차 포함');
-    await fireEvent.press(screen.getByRole('button', { name: '오후 3시' }));
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
     expect(await screen.findByText(t('cQuoteOverride'))).toBeTruthy();
     expect(screen.getByText(/2\.4배/)).toBeTruthy();
@@ -214,7 +227,28 @@ describe('상담함', () => {
       start_hour: 15,
       override: true,
     });
-    expect(await screen.findByText(t('cPayRequestSent'))).toBeTruthy();
+    expect(await screen.findByText(t('cPayRequestSentCard'))).toBeTruthy();
+  });
+
+  it('shows a refused request inside the window (a full slot) and the wish before a request is sent', async () => {
+    wide();
+    const { calls } = await mount(<InboxScreen />, {
+      ...inboxRoutes(),
+      'GET /v1/admin/bookings/b1': detail({ final_price: null, answers: null }),
+      'POST /v1/admin/bookings/b1/send-quote': fail(409, 'slot_full'),
+    });
+    await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
+    expect(await screen.findByText(t('inboxSummaryHope'))).toBeTruthy();
+    expect(screen.getByText(t('estimate'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cSendQuote') }));
+    // A plain service: no answers block, only day, hour, price and note.
+    expect(await screen.findByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
+    expect(screen.queryByText(t('cAnswers'))).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '50000');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b1/send-quote')).toHaveLength(1));
+    expect(await screen.findByText(t('err_slot_full'))).toBeTruthy();
+    expect(screen.getByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
   });
 
   it('opens the date picker within today .. +180 days and tells a consultant an admin must approve', async () => {
@@ -225,7 +259,9 @@ describe('상담함', () => {
     );
     await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
     await fireEvent.press(await screen.findByRole('button', { name: t('cSendQuote') }));
-    await fireEvent.press(await screen.findByRole('button', { name: dateLabel(soon, 'ko') }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: `${t('cVisitDatePick')} ${dateLabel(soon, 'ko')}` }),
+    );
     await fireEvent.press(screen.getByLabelText(dateLabel(soon, 'ko')));
     expect(screen.queryByLabelText(dateLabel(soon, 'ko'))).toBeNull();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
@@ -289,6 +325,38 @@ const consult = booking({
   start_hour: 14,
 });
 
+describe('검색 · 명령 (k00a)', () => {
+  it('finds bookings and menus, picks with the arrows and opens the row with Enter or a press', async () => {
+    const onClose = jest.fn();
+    const { calls } = await mount(<CommandPalette visible onClose={onClose} />, {
+      'GET /v1/admin/bookings': [paid],
+      'GET /v1/admin/services': [{ code: 'kitchen', pricing: { type: 'quote' } }],
+      'GET /v1/admin/features': { features: {} },
+    });
+    const field = screen.getByLabelText(t('cmdSearch'));
+    expect(screen.getByText(t('cmdKeysHint'))).toBeTruthy();
+    await fireEvent.changeText(field, '주방');
+    expect(await screen.findByText(`U-200 · ${t('svc_kitchen')}`)).toBeTruthy();
+    await waitFor(() =>
+      expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?q=%EC%A3%BC%EB%B0%A9&limit=5'),
+    );
+    expect(screen.getByText(t('cmdPriceRow', { service: t('svc_kitchen') }))).toBeTruthy();
+    expect(screen.getByText(t('cmdBookings'))).toBeTruthy();
+    expect(screen.getByText(t('cmdMenus'))).toBeTruthy();
+    expectAccessiblePressables();
+
+    await fireEvent(field, 'keyPress', { nativeEvent: { key: 'ArrowDown' } });
+    await fireEvent(field, 'submitEditing');
+    expect(mockPush).toHaveBeenCalledWith('/pricing');
+    expect(onClose).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText(`U-200 · ${t('svc_kitchen')}`));
+    expect(mockPush).toHaveBeenLastCalledWith('/schedule?booking=b2');
+    await fireEvent(field, 'keyPress', { nativeEvent: { key: 'Escape' } });
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});
+
 const scheduleRoutes = () => ({
   'GET /v1/admin/bookings': [paid, consult],
   'GET /v1/admin/services': [{ code: 'kitchen', pricing: { type: 'quote' } }],
@@ -316,8 +384,17 @@ describe('예약 일정', () => {
     await fireEvent(screen.getByLabelText(t('cSearch')), 'submitEditing');
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&q=010'));
 
-    await fireEvent(screen.getByLabelText(t('cSchedPast')), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: t('cSchedPast') }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&q=010'));
+
+    // k05a: 전체 서비스 opens the list under it; a pick closes it, filters and shows a chip whose ✕ lifts it
     await fireEvent.press(screen.getByRole('button', { name: t('cAllServices') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('svc_kitchen') }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toContain('service=kitchen'));
+    const clear = t('cClearFilter', { name: t('svc_kitchen') });
+    await fireEvent.press(screen.getByRole('button', { name: clear }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).not.toContain('service='));
+    expect(screen.queryByRole('button', { name: clear })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCalTitle') }));
     // Today + 3 can fall in next month (the calendar opens on this month).
@@ -328,46 +405,57 @@ describe('예약 일정', () => {
     await waitFor(() =>
       expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe(`?from=${soon}&to=${soon}&q=010`),
     );
-    expect(await screen.findByText(/✕$/)).toBeTruthy();
-    await fireEvent.press(screen.getByText(/✕$/));
+    const dayChip = t('cClearFilter', { name: dateLabel(soon, 'ko') });
+    await fireEvent.press(await screen.findByRole('button', { name: dayChip }));
+    expect(screen.queryByRole('button', { name: dayChip })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('calNextMonth') }));
   });
 
   it('opens the detail: 완료 처리 and 취소 · 환불 with a refund amount, idempotent', async () => {
-    const { calls } = await mount(<ScheduleScreen />, scheduleRoutes());
+    const { calls } = await mount(<ScheduleScreen />, {
+      ...scheduleRoutes(),
+      'GET /v1/policy/cancellation': {
+        policy: {
+          tiers: [
+            { min_days: 2, percent: 0 },
+            { min_days: 0, percent: 50 },
+          ],
+        },
+      },
+    });
     await fireEvent.press(await screen.findByText(/^U-200/));
-    expect(await screen.findByText(t('detailTitle'))).toBeTruthy();
+    expect(await screen.findByText(t('cChangeStatus'))).toBeTruthy();
     expectAccessiblePressables();
     expect(await screen.findByText(`${t('deposit')} · 60,000원 · ${t('quotePaid')}`)).toBeTruthy();
+    expect(screen.getByText(t('v9AutoDoneNote'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cMarkDone') }));
-    expect(screen.getByText(t('cMarkDoneAsk'))).toBeTruthy();
+    expect(screen.getByText(t('v9DoneAsk'))).toBeTruthy();
+    expect(screen.getByText(t('v9DoneNote'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cMarkDone') }).at(-1)!);
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b2/status')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/bookings/b2/status')[0]?.body).toEqual({ status: 3 });
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCancelRefund') }));
-    expect(screen.getByText(t('cRefundEmptyFull', { amount: '60,000원' }))).toBeTruthy();
-    expect(screen.getByText(t('cCancelRefundAsk', { amount: '60,000원' }))).toBeTruthy();
-    const confirm = () => screen.getAllByRole('button', { name: t('cCancelRefund') }).at(-1)!;
+    expect(screen.getByText(t('v9RefundPrefill'))).toBeTruthy();
+    const confirm = () => screen.getByRole('button', { name: t('v9CancelAndRefund') });
     // Text that does not parse, or more than was paid, blocks the confirm instead of becoming a full refund.
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '3만');
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '3만');
     expect(screen.getByText(t('cRefundInvalid'))).toBeTruthy();
     expect(confirm().props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(confirm());
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '60001');
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '60001');
     expect(screen.getByText(t('cRefundOver', { amount: '60,000원' }))).toBeTruthy();
     await fireEvent.press(confirm());
     expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(0);
-    await fireEvent.changeText(screen.getByLabelText(t('cRefundAmount')), '10000');
-    expect(screen.getByText(t('cCancelRefundAsk', { amount: '10,000원' }))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('v9RefundAmount')), '10000');
     await fireEvent.press(confirm());
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b2/cancel')).toHaveLength(1));
     const cancel = sent(calls, 'POST /v1/admin/bookings/b2/cancel')[0];
     expect(cancel?.body).toEqual({ refund_amount: 10000 });
     expect(cancel?.headers.get('Idempotency-Key')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cInbox') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('v9OpenChat') }));
     expect(mockPush).toHaveBeenCalledWith('/inbox?thread=t1');
     await fireEvent.press(screen.getByRole('button', { name: t('cCalBack') }));
     expect(await screen.findByText(/^U-300/)).toBeTruthy();
@@ -380,7 +468,7 @@ describe('예약 일정', () => {
     await fireEvent.press(await screen.findByRole('button', { name: t('cCancelRefundRequest') }));
     // The consultant is told the refund is asked for, not made.
     expect(screen.getByText(t('cCancelRefundAskQueued', { amount: '60,000원' }))).toBeTruthy();
-    expect(screen.queryByText(t('cCancelRefundAsk', { amount: '60,000원' }))).toBeNull();
+    expect(screen.queryByRole('button', { name: t('v9CancelAndRefund') })).toBeNull();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cCancelRefundRequest') }).at(-1)!);
     expect(await screen.findByText(t('cRefundQueued'))).toBeTruthy();
     expectAccessiblePressables();
@@ -489,14 +577,33 @@ describe('서비스 가격', () => {
     },
     'PUT /v1/admin/peak-pricing': {},
     'GET /v1/admin/quality-thresholds': { warning_below: 70, pause_below: 50 },
+    'PUT /v1/admin/quality-thresholds': {},
+    'GET /v1/admin/quote-formula': {
+      base_studio: 150000,
+      base_one_and_half: 200000,
+      base_two_rooms: 300000,
+      base_three_rooms: 380000,
+      base_four_plus: 450000,
+      per_extra_bathroom: 30000,
+      per_balcony: 10000,
+      duplex: 50000,
+      no_elevator_high_floor: 30000,
+      type_bps: { after_interior: 1000, lived_in_deep_clean: 0, same_day_move: 0, some_luggage_left: 0 },
+      deposit_bps: 1000,
+    },
+    'PUT /v1/admin/quote-formula': {},
+    'GET /v1/admin/settings/business': { items: [{ key: 'payment_request_hours', value: 48 }] },
+    'PUT /v1/admin/settings/business': {},
   });
 
-  it('edits a fixed price and a unit price, and refuses a taken service code', async () => {
+  it('edits a fixed price and a unit price from the table, and makes a new product switched off', async () => {
     const { calls } = await mount(<PricingScreen />, routes());
     expect(await screen.findByText('입주 청소')).toBeTruthy();
+    expect(screen.getByText(t('v9QuoteSummary'))).toBeTruthy();
+    expect(screen.getByText('2시간')).toBeTruthy();
     expectAccessiblePressables();
     await fireEvent.press(screen.getByText(t('svc_kitchen')));
-    await fireEvent.changeText(screen.getByLabelText(t('listPrice')), '50000');
+    await fireEvent.changeText(screen.getByLabelText(`${t('v9OptBase')} ${t('v9PriceWon')}`), '50000');
     await fireEvent(screen.getByLabelText(t('cActive')), 'valueChange', false);
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     await waitFor(() => expect(sent(calls, 'PUT /v1/admin/services/kitchen')).toHaveLength(1));
@@ -510,46 +617,77 @@ describe('서비스 가격', () => {
     });
 
     await fireEvent.press(screen.getByText(t('svc_sofa')));
-    await fireEvent.changeText(screen.getAllByLabelText(t('listPrice'))[0]!, '');
+    await fireEvent.changeText(screen.getAllByLabelText(new RegExp(t('v9PriceWon').replace(/[()]/g, '\\$&')))[0]!, '');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('cgServiceInvalid'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('cancel') }));
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cgNewService') }));
-    await fireEvent.changeText(screen.getByLabelText(t('cgServiceCode')), 'kitchen');
-    await fireEvent.changeText(screen.getByLabelText(t('cgServiceName')), '주방');
-    await fireEvent.press(screen.getByRole('button', { name: t('cgPriceQuote') }));
-    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    // 판매 switch in the row saves the service as it is with the new flag.
+    await fireEvent(screen.getByLabelText(`${t('svc_sofa')} ${t('v9ColSale')}`), 'valueChange', true);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/services/sofa')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/services/sofa')[0]?.body).toMatchObject({ active: true });
+
+    // 입주 청소 is priced from answers: its dialog lists the 7 questions and opens the formula.
+    await fireEvent.press(screen.getByText('입주 청소'));
+    expect(await screen.findByText(t('v9Q7'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('v9OpenFormula') }));
+    expect(await screen.findByText(t('v9FormulaFor'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: `${t('cCatalogAdvanced')} ▴` }));
+
+    await fireEvent.press(await screen.findByRole('button', { name: t('cgNewService') }));
+    await fireEvent.changeText(screen.getByLabelText(t('v9ServiceName')), '주방');
+    await fireEvent.press(await screen.findByRole('button', { name: '청소' }));
+    await fireEvent.press(screen.getByRole('radio', { name: t('v9RadioQuote') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('v9Create') }));
     expect(await screen.findByText(t('cgCodeTaken'))).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/services')[0]?.body).toMatchObject({
-      code: 'kitchen',
       pricing: { type: 'quote' },
+      content: { name: '주방' },
+      active: false,
+    });
+    expect(String((sent(calls, 'POST /v1/admin/services')[0]?.body as { code?: string })?.code)).toMatch(/^svc_/);
+  });
+
+  it('edits the card name and description the website price cards show', async () => {
+    const { calls } = await mount(<PricingScreen />, { ...routes(), 'PUT /v1/admin/services/move_in': {} });
+    await fireEvent.press(await screen.findByText('입주 청소'));
+    expect(screen.getByLabelText(t('cgSvcNameKo')).props.value).toBe('입주 청소');
+    await fireEvent.changeText(screen.getByLabelText(t('cgSvcNameEn')), ' Move-in ');
+    await fireEvent.changeText(screen.getByLabelText(t('cgSvcDescKo')), '새집 입주 전 청소');
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/services/move_in')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/services/move_in')[0]?.body).toMatchObject({
+      pricing: { type: 'quote' },
+      content: { name: { ko: '입주 청소', en: 'Move-in' }, desc: { ko: '새집 입주 전 청소' } },
     });
   });
 
-  it('saves slot capacity, the cancel policy and a service group', async () => {
+  it('saves slot capacity by time band, the drawn cancel policy and payment deadline, and a service group', async () => {
     const { calls } = await mount(<PricingScreen />, routes());
-    await fireEvent.press(await screen.findByRole('button', { name: t('cSlotCapacity') }));
-    await fireEvent.changeText(await screen.findByLabelText('오전 9시'), '2');
+    await fireEvent.press(await screen.findByRole('tab', { name: t('cSlotCapacity') }));
+    await fireEvent.changeText(await screen.findByLabelText(t('v9Band1')), '2');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     await waitFor(() => expect(sent(calls, 'PUT /v1/admin/slot-capacity')).toHaveLength(1));
-    const caps = sent(calls, 'PUT /v1/admin/slot-capacity')[0]?.body as [number, number | null][];
-    expect(caps).toContainEqual([9, 2]);
-    expect(caps).toContainEqual([20, null]);
+    expect(sent(calls, 'PUT /v1/admin/slot-capacity')[0]?.body).toEqual([7, 8, 9, 10, 11].map((h) => [h, 2]));
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cTabCancelPolicy') }));
+    await fireEvent.press(screen.getByRole('tab', { name: t('cTabCancelPolicy') }));
     expect(await screen.findByText(t('cPolicyDefaultBanner'))).toBeTruthy();
     expectAccessiblePressables();
-    await fireEvent.changeText(screen.getByLabelText(t('cPolicyMinFee')), '5000');
+    await fireEvent.changeText(screen.getByLabelText(t('v9Tier1')), '30');
+    await fireEvent.changeText(screen.getByLabelText(t('v9PayDeadline')), '24');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
-    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/cancel-policy')).toHaveLength(1));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/settings/business')).toHaveLength(1));
     expect(sent(calls, 'PUT /v1/admin/cancel-policy')[0]?.body).toEqual({
-      tiers: [{ min_days: 2, percent: 0 }],
-      min_fee: 5000,
+      tiers: [
+        { min_days: 2, percent: 0 },
+        { min_days: 1, percent: 30 },
+      ],
+      min_fee: 0,
       reschedule_min_days: 2,
     });
+    expect(sent(calls, 'PUT /v1/admin/settings/business')[0]?.body).toEqual({ values: { payment_request_hours: 24 } });
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cgTabGroups') }));
+    await fireEvent.press(screen.getByRole('tab', { name: t('cgTabGroups') }));
     await fireEvent.press(await screen.findByText('청소'));
     await fireEvent.changeText(screen.getByLabelText(t('cgGroupTitleEn')), '');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
@@ -568,38 +706,40 @@ describe('서비스 가격', () => {
     });
   });
 
-  it('opens 고급 설정: peak pricing in percent, saved as basis points', async () => {
+  it('opens 고급 설정 in place of the tabs: formula, peak in percent saved as basis points, quality', async () => {
     const { calls } = await mount(<PricingScreen />, routes());
-    await fireEvent.press(await screen.findByRole('button', { name: t('cCatalogAdvanced') }));
-    await fireEvent.press(screen.getByText(t('cgTabPeak')));
-    await fireEvent.changeText(await screen.findByLabelText(t('cgPeakWeekend')), '12.5');
-    await fireEvent(screen.getByLabelText(t('cgPeakFixedScope')), 'valueChange', true);
+    await fireEvent.press(await screen.findByRole('button', { name: `${t('cCatalogAdvanced')} ▾` }));
+    expect(screen.queryByRole('tab', { name: t('cPricing') })).toBeNull();
+    await fireEvent.changeText(await screen.findByLabelText(t('cgTabPeak')), '12.5');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
-    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/peak-pricing')).toHaveLength(1));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/quality-thresholds')).toHaveLength(1));
     expect(sent(calls, 'PUT /v1/admin/peak-pricing')[0]?.body).toMatchObject({
       weekend_bps: 1250,
-      apply_to_fixed: true,
+      public_holiday_bps: 1250,
+      apply_to_fixed: false,
       max_bps: 3000,
     });
-    await fireEvent.changeText(screen.getByLabelText(t('cgPeakMax')), 'x');
+    expect(sent(calls, 'PUT /v1/admin/quote-formula')[0]?.body).toMatchObject({
+      base_studio: 150000,
+      deposit_bps: 1000,
+    });
+    expect(sent(calls, 'PUT /v1/admin/quality-thresholds')[0]?.body).toEqual({ warning_below: 70, pause_below: 50 });
+    await fireEvent.changeText(screen.getByLabelText(t('cgTabPeak')), 'x');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('cgCodeInvalid'))).toBeTruthy();
     expectAccessiblePressables();
 
-    await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
-    await fireEvent.press(screen.getByText(t('cgTabQuality')));
-    expect(await screen.findByLabelText(t('cgQualityWarning'))).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
-    await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
+    await fireEvent.press(screen.getByRole('button', { name: `${t('cCatalogAdvanced')} ▴` }));
     expect(await screen.findByText('입주 청소')).toBeTruthy();
   });
 });
 
 describe('배너', () => {
-  it('lists banners only, adds one with an uploaded image, and deletes after a confirm', async () => {
+  it('lists banners only as 홈 배너 n / total with switched-off ones as 꺼 둠, adds one and deletes after a confirm', async () => {
     const { calls } = await mount(<BannersScreen />, {
       'GET /v1/admin/content': [
         { id: 'c1', kind: 'banner', title: { ko: '봄맞이 할인' }, active: false },
+        { id: 'c4', kind: 'banner', title: { ko: '입주 청소' }, sort_order: 1 },
         { id: 'c2', kind: 'notice', title: { ko: '공지' } },
       ],
       'POST /v1/uploads': { url: 'https://img.test/banner.png' },
@@ -609,14 +749,15 @@ describe('배너', () => {
     expect(await screen.findByText('봄맞이 할인')).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.queryByText('공지')).toBeNull();
-    expect(screen.getByText(t('cgGroupHidden'))).toBeTruthy();
+    expect(screen.getByText(t('v9BannerOff'))).toBeTruthy();
+    expect(screen.getByText(t('v9BannerPlace', { n: 1, total: 1 }))).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cNewBanner') }));
+    await fireEvent.press(screen.getByRole('button', { name: `+ ${t('cNewBanner')}` }));
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText(t('cTitleField')), '여름 이벤트');
-    await fireEvent.changeText(screen.getByLabelText(t('cCardValue')), '5,000원');
-    await fireEvent.press(screen.getByRole('button', { name: t('cImagePick') }));
+    await fireEvent.changeText(screen.getByLabelText(t('v9BannerTitle')), '여름 이벤트');
+    await fireEvent.changeText(screen.getByLabelText(t('v9BannerDesc')), '상담으로 날짜와 금액을 정해요');
+    await fireEvent.press(screen.getByRole('button', { name: t('v9ImageChange') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/uploads')).toHaveLength(1));
     expect(await screen.findByLabelText(t('cImageRemove'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
@@ -624,12 +765,13 @@ describe('배너', () => {
     expect(sent(calls, 'POST /v1/admin/content')[0]?.body).toMatchObject({
       kind: 'banner',
       title: { ko: '여름 이벤트' },
+      body: { text: { ko: '상담으로 날짜와 금액을 정해요' } },
       image_url: 'https://img.test/banner.png',
-      body: { card: { value: { ko: '5,000원' } } },
       active: true,
     });
 
-    await fireEvent.press(screen.getByRole('button', { name: t('delete') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('delete') })[1]!);
+    expect(await screen.findByText(t('v9BannerDeleteTitle'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('delete') }).at(-1)!);
     await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/content/c1')).toHaveLength(1));
   });

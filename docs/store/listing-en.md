@@ -3,7 +3,7 @@
 Check lengths with `python -I docs/store/check_listings.py`. Keep the row order and the limits.
 The brand name Dahae (다해) stays as is; the English name is the transliteration.
 
-The text below uses the default brand **Dahae**. A licensee that ships under its own name pastes it with that name in place of Dahae and checks the lengths again. **DODA ships as 우집사**: the English store name is the brand's English name from the console (`name_en`; for example `Uzipsa`, to confirm with DODA), giving an app name such as `Uzipsa - Trusted Cleaning` and the app id `kr.co.uzipsa.customer` (GitHub `store` variable `CUSTOMER_APP_ID`; left empty it defaults to `kr.co.dahae.customer`). The partner app is retired in Uzipsa ([EDITION-BRIDGE §8](../EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)); the owner decides about the store's partner entries.
+The text below uses the default brand **Dahae**. A licensee that ships under its own name pastes it with that name in place of Dahae and checks the lengths again. **DODA ships as 우집사**: the English store name is the brand's English name from the console (`name_en`; for example `Uzipsa`, to confirm with DODA), with its own ready text in [listing-uzipsa-en.md](listing-uzipsa-en.md) and the app id `kr.co.uzipsa.customer` (GitHub `store` variable `CUSTOMER_APP_ID`; left empty it defaults to `kr.co.dahae.customer`). The partner app is retired in Uzipsa ([EDITION-BRIDGE §8](../EDITION-BRIDGE.md#8-partner-app-retired-in-uzipsa)); the owner decides about the store's partner entries.
 
 ## Customer app · Dahae
 | Field | Limit | Value |
@@ -11,7 +11,7 @@ The text below uses the default brand **Dahae**. A licensee that ships under its
 | App name | 30 | Dahae - Trusted Cleaning |
 | Subtitle (iOS) | 30 | Compare prices, book in 1 min |
 | Short description (Google) | 80 | Move-in, move-out, aircon cleaning. Price first. Vetted pros. 1-min booking. |
-| Keywords (iOS) | 100 | move out cleaning,move in,house cleaner,maid,aircon,bathroom,mattress,sofa,studio,Korea,cleaning |
+| Keywords (iOS) | 100 | move out cleaning,move in,house cleaner,maid,aircon,bathroom,mattress,sofa,studio,Korea |
 | Promotional text (iOS) | 170 | See the price and any cancellation fee before you book. Free cancellation up to 2 days before your visit. Every cleaner is identity-checked and reviewed. Welcome coupons. |
 | Category | | Lifestyle |
 

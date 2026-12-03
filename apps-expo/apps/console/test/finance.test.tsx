@@ -116,10 +116,14 @@ describe('재무 screen', () => {
     });
     expect(await screen.findByText('12.3%')).toBeTruthy();
     expectAccessiblePressables();
-    expect(await screen.findByText('김파트너 · 1팀')).toBeTruthy();
-    expect(screen.getByText(/750,000원 \(75%\)/)).toBeTruthy();
+    // Design x03: the twelve figures, the methods grouped as drawn (card; the transfer under 기타 결제).
+    expect(screen.getByLabelText(`${t('fCard')} 750,000원`)).toBeTruthy();
+    expect(screen.getByLabelText(`${t('fOtherPay')} 250,000원`)).toBeTruthy();
+    expect(screen.getByLabelText(`${t('fPayCount')} 4건`)).toBeTruthy();
     expect(sent(calls, 'GET /v1/admin/finance/summary')[0]?.query).toBe('?period=month');
-    expect(sent(calls, 'GET /v1/admin/finance/series')[0]?.query).toBe('?grain=day&days=30');
+    // No partners in Version 1: the payout trend and the partner table wait for the team app.
+    expect(screen.queryByText('김파트너 · 1팀')).toBeNull();
+    expect(sent(calls, 'GET /v1/admin/finance/series')).toHaveLength(0);
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('fPeriodWeek') })[0]!);
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/finance/summary').at(-1)?.query).toBe('?period=week'));
@@ -132,6 +136,15 @@ describe('재무 screen', () => {
     expect(ledger.at(-1)?.headers.get('X-Step-Up')).toBe('su1');
   });
 
+  it('shows the trend and the partner table while the team app is on', async () => {
+    const { calls } = await mount(<FinanceScreen />, {
+      ...REPORT,
+      'GET /v1/admin/features': { features: { team_app: true } },
+    });
+    expect(await screen.findByText('김파트너 · 1팀')).toBeTruthy();
+    expect(sent(calls, 'GET /v1/admin/finance/series')[0]?.query).toBe('?grain=day&days=30');
+  });
+
   it('exports the quarter VAT, re-exports only after confirming and marks an invoice issued', async () => {
     mockSaved.length = 0;
     const { calls } = await mount(<FinanceScreen />, {
@@ -142,7 +155,7 @@ describe('재무 screen', () => {
       'POST /v1/admin/finance/export/tax-invoices/re-export': needsStepUp('csv'),
       'POST /v1/admin/finance/tax-invoices/ti1/issued': { ...INVOICE, state: 'issued' },
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     expect(await screen.findByText('말끔상사 · 1234567890')).toBeTruthy();
     expectAccessiblePressables();
 
@@ -208,7 +221,7 @@ describe('재무 screen', () => {
       'GET /v1/admin/finance/export/withholding': needsStepUp('csv'),
       'GET /v1/admin/finance/export/tax-invoices': needsStepUp('csv'),
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     await fireEvent.press((await screen.findAllByRole('button', { name: t('fPeriodWeek') }))[0]!);
     await fireEvent.press(await screen.findByRole('button', { name: t('tExportWithholding') }));
     await stepUp();
@@ -233,7 +246,7 @@ describe('재무 screen', () => {
         return fail(409, 'not_requested')();
       },
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     await fireEvent.press((await screen.findAllByRole('button', { name: t('tMarkIssued') }))[0]!);
     expect(await screen.findByText(t('tApprovalHint'))).toBeTruthy();
     expectAccessiblePressables();
@@ -247,7 +260,7 @@ describe('재무 screen', () => {
 
   it('still shows the payee approval list on its tab', async () => {
     await mount(<FinanceScreen />, { ...REPORT, 'GET /v1/admin/payout-accounts': { items: [] } });
-    await fireEvent.press(await screen.findByRole('button', { name: t('cPayeeTitle') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('cPayeeTitle') }));
     expect(await screen.findByText(t('cPayeeEmpty'))).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.getByText(t('cPayeeHint'))).toBeTruthy();

@@ -36,7 +36,7 @@ public class Retention {
      * shortcut: hand-kept list (as in Rust); a new column that stores a `/files/` URL must be added here and in retention.rs.
      */
     static final List<String> UPLOAD_REFERENCE_TABLES = List.of("bookings", "chat_messages", "pros", "users", "cases", "completion_reports",
-            "reviews", "pro_profiles", "content_items", "settings");
+            "reviews", "pro_profiles", "content_items", "settings", "services", "service_groups");
     /** rust: analytics.rs::RETENTION_DAYS (bound as int4). */
     static final int ANALYTICS_RETENTION_DAYS = 90;
     /** rust: client_errors.rs::RETENTION_DAYS. */
@@ -267,7 +267,9 @@ public class Retention {
                 + " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.upload_id = u.id)"
                 // Uzipsa only: the field flow's job photos and 검수 signatures (9240) name theirs by /files/ path.
                 + " AND NOT EXISTS (SELECT 1 FROM job_photos r WHERE r.file = '/files/' || u.file)"
-                + " AND NOT EXISTS (SELECT 1 FROM inspection_signs r WHERE r.file = '/files/' || u.file)";
+                + " AND NOT EXISTS (SELECT 1 FROM inspection_signs r WHERE r.file = '/files/' || u.file)"
+                // Uzipsa only: the website's before/after photo pairs (9917).
+                + " AND NOT EXISTS (SELECT 1 FROM website_showcase r WHERE '/files/' || u.file IN (r.before_file, r.after_file))";
     }
 
     private record UploadRow(UUID id, String file) {}

@@ -180,7 +180,7 @@ class Session extends ChangeNotifier {
   }
 }
 
-/// App language, persisted; null = follow the device.
+/// App language, persisted; null = follow the device (an explicit choice; a fresh install reads Korean).
 class LocaleController extends ChangeNotifier {
   LocaleController({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
@@ -195,11 +195,13 @@ class LocaleController extends ChangeNotifier {
   /// Stored value meaning "follow the device".
   static const _system = 'system';
 
-  /// No choice yet follows the device (English stays English, every other device language reads Korean).
+  /// No choice yet reads Korean whatever the device language is; English is one tap away in 더보기 > 언어.
   /// A language archived after it was chosen reads English, and the stored choice is rewritten.
   Future<void> restore() async {
     final code = await _storage.read(key: 'app.locale').catchError((_) => null);
-    if (code == null || code == _system) {
+    if (code == null) {
+      locale = const Locale('ko');
+    } else if (code == _system) {
       locale = null;
     } else if (names.containsKey(code)) {
       locale = Locale(code);

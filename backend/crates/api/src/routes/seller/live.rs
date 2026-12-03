@@ -15,11 +15,11 @@ const DEFAULT_FAVICON: &str = "/assets/favicon.svg";
 const DEFAULT_APPLE: &str = "/assets/icon-192.png";
 const DEFAULT_OG: &str = "/assets/og-image.png";
 const DEFAULT_ICON: &str = "/assets/icon-512.png";
-const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 24] = [
+pub const FIELDS: [&str; 25] = [
     "name",
     "name_en",
     "short_name",
@@ -46,6 +46,8 @@ pub const FIELDS: [&str; 24] = [
     "privacy_email",
     // Search Console / Search Advisor meta tags for the home page <head> (empty until a token is saved).
     "verify_meta",
+    // The website's price cards (price_grid.rs), refreshed when a service is saved.
+    "price_grid",
 ];
 
 /// Caddy renders included text as a template again, so a `{{` typed into the console must never reach it.
@@ -137,7 +139,7 @@ pub fn cancel_rows(policy: &domain::cancel_policy::CancelPolicy) -> String {
             _ => "방문 후".to_owned(),
         };
         let what = match t.percent {
-            None => "앱에서 취소 불가, 고객센터 확인 후 처리".to_owned(),
+            None => "앱에서 취소 불가, 상담팀 확인 후 처리".to_owned(),
             Some(0) => "전액 환불".to_owned(),
             Some(p) => format!("결제 금액의 {p}% 취소 수수료 (최소 {})", crate::seo::krw(policy.min_fee)),
         };
@@ -196,7 +198,7 @@ fn remember_fragment(db: &str, field: &str, html: &str) {
     }
 }
 
-/// Forget every cached fragment; called when the owner saves legal texts, the cancel policy or a settings group.
+/// Forget every cached fragment; called when the owner saves legal texts, the cancel policy, a service or a settings group.
 pub(crate) fn invalidate_fragments() {
     if let Ok(mut c) = DB_FRAGMENTS.lock() {
         c.clear();
@@ -213,6 +215,7 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
         "legal_terms" => legal(s, "terms").await?,
         "legal_privacy" => legal(s, "privacy").await?,
         "legal_location" => legal(s, "location-terms").await?,
+        "price_grid" => super::price_grid::html(&s.db).await?,
         _ => settings_registry::get(&s.db, &s.config, field).await?.to_string(),
     };
     remember_fragment(&db, field, &html);
@@ -222,7 +225,7 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
 /// Fields that read live settings. `None` for a field this module does not know.
 pub async fn live_fragment(s: &AppState, field: &str) -> ApiResult<Option<String>> {
     Ok(Some(match field {
-        "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" => from_db(s, field).await?,
+        "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" | "price_grid" => from_db(s, field).await?,
         "uses_toss" => used(s, Section::TossPayments),
         "uses_solapi" => used(s, Section::Solapi),
         "uses_fcm" => used(s, Section::Push),
@@ -317,7 +320,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             cancel_rows(&p),
-            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 고객센터 확인 후 처리</li>"
+            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 상담팀 확인 후 처리</li>"
         );
     }
 

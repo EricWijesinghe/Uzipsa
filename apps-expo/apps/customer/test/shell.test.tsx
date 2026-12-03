@@ -13,6 +13,7 @@ import Bookings from '../app/(tabs)/bookings';
 import Chat from '../app/(tabs)/chat';
 import Home from '../app/(tabs)/index';
 import More from '../app/(tabs)/more';
+import Reviews from '../app/reviews';
 import ServiceScreen from '../app/service/[code]';
 import SignIn from '../app/sign-in';
 import { apiBase, pick, pickServiceCode } from '../src/api';
@@ -30,6 +31,58 @@ const server = (call: FakeCall) => {
       return call.query.includes('kind=notice')
         ? { body: [{ id: 'n1', kind: 'notice', title: { ko: '설 연휴 안내' }, created_at: '2026-01-20T00:00:00Z' }] }
         : { body: [] };
+    case 'GET /v1/public/proof':
+      return {
+        body: {
+          homes_this_month: 32,
+          rating: 3.9,
+          review_count: 67,
+          reviews: [
+            {
+              booking_id: 'r1',
+              rating: 5,
+              body: '후드까지 꼼꼼하게 닦아 주셨어요.',
+              name: '윤*윤',
+              service_code: 'kitchen',
+            },
+          ],
+        },
+      };
+    case 'GET /v1/public/reviews':
+      return call.query.includes('cursor=p2')
+        ? {
+            body: [
+              {
+                booking_id: 'r3',
+                rating: 3,
+                body: '마무리는 깔끔했어요.',
+                name: '정*우',
+                service_code: 'studio',
+                created_at: '2026-11-18T03:00:00Z',
+              },
+            ],
+          }
+        : {
+            headers: { 'X-Next-Cursor': 'p2' },
+            body: [
+              {
+                booking_id: 'r1',
+                rating: 5,
+                body: '후드까지 꼼꼼하게 닦아 주셨어요.',
+                name: '윤*윤',
+                service_code: 'kitchen',
+                created_at: '2026-11-28T03:00:00Z',
+              },
+              {
+                booking_id: 'r2',
+                rating: 4,
+                body: '줄눈이 밝아졌어요.',
+                name: '김*희',
+                service_code: 'bathroom',
+                created_at: '2026-11-26T03:00:00Z',
+              },
+            ],
+          };
     case 'POST /v1/auth/otp':
       otpCalls += 1;
       return { body: { dev_code: otpCalls === 1 ? '111111' : '222222' } };
@@ -57,6 +110,7 @@ async function setup(initialUrl = '/') {
       '(tabs)/chat': Chat,
       '(tabs)/more': More,
       'service/[code]': ServiceScreen,
+      reviews: Reviews,
       'sign-in': SignIn,
     },
     { initialUrl },
@@ -65,19 +119,21 @@ async function setup(initialUrl = '/') {
 }
 
 describe('tabs and home', () => {
-  it('switches tabs, shows notices, and lists every service in the PICK view', async () => {
+  it('shows the latest notice and swaps to 내 쿠폰함 in place, which asks a guest to sign in', async () => {
     await setup();
     expect(await screen.findByText('설 연휴 안내')).toBeTruthy();
-    expect(screen.getByText('2026.01.20')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: '우집사 PICK' }));
-    await fireEvent.press(await screen.findByText('주방 청소'));
-    expect(await screen.findByText('예약하기')).toBeTruthy();
+    expect(screen.getByText('공지')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: '내 쿠폰함' }));
+    expect(await screen.findByText('로그인하면 받은 쿠폰을 볼 수 있어요')).toBeTruthy();
+    expect(screen.queryByText('설 연휴 안내')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
   });
 
   it('opens 내 예약 from the tab bar', async () => {
     await setup();
     await fireEvent.press(await screen.findByRole('button', { name: /내 예약/ }));
-    expect(await screen.findByText('예약 후 이렇게 진행돼요')).toBeTruthy();
+    expect(await screen.findByText('예약은 이렇게 진행돼요')).toBeTruthy();
   });
 });
 
@@ -86,17 +142,20 @@ describe('sign-in code step', () => {
     jest.useFakeTimers();
     otpCalls = 0;
     await setup('/sign-in');
-    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려주세요'), '01012345678');
-    await fireEvent.press(screen.getByRole('checkbox', { name: '이용약관 동의, 필수' }));
-    await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용 동의, 필수' }));
+    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려 주세요'), '01012345678');
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^이용약관 동의, 필수/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^개인정보 수집·이용 동의, 필수/ }));
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     expect(await screen.findByDisplayValue('111111')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '다시 받기 (60)', disabled: true })).toBeTruthy();
+    // Design c04: the code's time left, 다시 받기 opening after the server's one-minute cooldown.
+    expect(screen.getByText('남은 시간 3:00')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다시 받기', disabled: true })).toBeTruthy();
     for (let i = 0; i < 60; i += 1) await act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByText('남은 시간 2:00')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '다시 받기' }));
     expect(await screen.findByDisplayValue('222222')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
-    expect(await screen.findByLabelText('휴대폰 번호를 알려주세요')).toBeTruthy();
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
     jest.useRealTimers();
   });
 });
@@ -112,6 +171,32 @@ describe('api helpers', () => {
     expect(apiBase()).toBe('https://uzipsa.co.kr');
     delete process.env.EXPO_PUBLIC_API_BASE;
     expect(() => apiBase()).toThrow('EXPO_PUBLIC_API_BASE is not set');
+  });
+
+  it('shows the recent reviews, the numbers and the three promises at the bottom of home (c26)', async () => {
+    await setup();
+    expect(await screen.findByText('후드까지 꼼꼼하게 닦아 주셨어요.')).toBeTruthy();
+    expect(screen.getByText('★ 5 · 윤*윤 · 주방 청소')).toBeTruthy();
+    expect(screen.getByText('평균 평점 3.9점 · 후기 67개')).toBeTruthy();
+    expect(screen.getByText('이번 달 32집을 청소했어요')).toBeTruthy();
+    expect(screen.getByText('방문 2일 전까지 무료로 취소할 수 있어요')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: '후기 전체 보기 ›' }));
+    expect(await screen.findByText('★ 4 · 김*희 · 화장실 청소 · 11월 26일')).toBeTruthy();
+  });
+
+  it('후기 전체 filters by service and loads the next page (c26a)', async () => {
+    const { calls } = await setup('/reviews');
+    expect(await screen.findByText('3.9')).toBeTruthy();
+    expect(screen.getByText('후기 67개')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '화장실' }));
+    expect(screen.queryByText('후드까지 꼼꼼하게 닦아 주셨어요.')).toBeNull();
+    expect(screen.getByText('줄눈이 밝아졌어요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '전체' }));
+    await act(async () => {
+      fireEvent(screen.getByTestId('reviews'), 'endReached');
+    });
+    expect(await screen.findByText('마무리는 깔끔했어요.')).toBeTruthy();
+    expect(calls.some((c) => c.path === '/v1/public/reviews' && c.query.includes('cursor=p2'))).toBe(true);
   });
 
   it('picks the language of stored content and finds console picks', () => {
