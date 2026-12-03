@@ -17,13 +17,20 @@ const ALIAS: Record<string, IconId> = {
   c_phone_orders: 'c_customers',
 };
 
-export function iconSource(id: string): number | null {
+/** An office's own icon: the public link the server sends in place of a bundled key. */
+export const isRemoteIcon = (id: string) => /^https?:\/\//.test(id);
+
+export function iconSource(id: string): number | { uri: string } | null {
+  if (isRemoteIcon(id)) return { uri: id };
   if (id in icons) return icons[id as IconId];
   const alias = ALIAS[id];
   return alias ? icons[alias] : null;
 }
 
-/** DODA's flat art. An unknown id renders an empty box of the same size, so layouts never jump. */
+/**
+ * DODA's flat art, or an office's own icon by its link. An unknown id renders an empty box of the same size, so
+ * layouts never jump.
+ */
 export function Icon({ id, size = 32, label }: { id: string; size?: number; label?: string }) {
   const source = iconSource(id);
   return (

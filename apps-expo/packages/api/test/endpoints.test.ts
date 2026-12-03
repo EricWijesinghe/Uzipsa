@@ -517,6 +517,23 @@ const consoleRows: Row[] = [
     '/v1/admin/cutover/cleanus/sign-off',
     { batch_id: 'b1', report_hash: 'h1' },
   ],
+  ['adminShowcase', (a) => v1.adminShowcase(a), 'GET', '/v1/admin/showcase'],
+  [
+    'createShowcase',
+    (a) =>
+      v1.createShowcase(a, { before_url: 'b', after_url: 'a', caption_ko: '거실', caption_en: 'Living', shown: true }),
+    'POST',
+    '/v1/admin/showcase',
+    { before_url: 'b', after_url: 'a', caption_ko: '거실', caption_en: 'Living', shown: true },
+  ],
+  [
+    'updateShowcase',
+    (a) => v1.updateShowcase(a, 'p1', { caption_ko: '', caption_en: '', shown: false }),
+    'PUT',
+    '/v1/admin/showcase/p1',
+    { caption_ko: '', caption_en: '', shown: false },
+  ],
+  ['deleteShowcase', (a) => v1.deleteShowcase(a, 'p1'), 'DELETE', '/v1/admin/showcase/p1'],
 ];
 
 const fieldRows: Row[] = [

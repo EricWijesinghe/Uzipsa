@@ -161,6 +161,7 @@ async fn update_group(State(s): State<AppState>, Admin(a): Admin, Path(code): Pa
         json!({ "services": u.services, "active": u.active }),
     )
     .await?;
+    super::seller::live::invalidate_fragments(); // the website price cards follow the new order
     Ok(Json(json!({ "ok": true })))
 }
 
