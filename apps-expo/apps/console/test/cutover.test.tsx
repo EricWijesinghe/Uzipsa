@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { redirectRows, redirectText, type CutoverDoc, type CutoverRow } from '@uzipsa/api/src/dev';
 import type { CutoverSignOffRow } from '@uzipsa/api';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import CutoverSignOffScreen, { signedCurrent } from '../src/screens/cutover-sign-off';
@@ -107,6 +108,7 @@ describe('cutover screens', () => {
       'POST /v1/admin/cutover/counselor/flip': needsStepUp(doc([{ ...done, on: true, flipped_at: RUN.committed_at }])),
     });
     expect(await screen.findByText(t('err_cutover_not_signed_off'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByRole('button', { name: t('cutFlip') }).props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByText(servedLine(t, current.redirects[0]!))).toBeTruthy();
 
@@ -131,6 +133,7 @@ describe('cutover screens', () => {
       'POST /v1/admin/cutover/cleanus/sign-off': needsStepUp({ source: 'cleanus', last_import: RUN, signed: null }),
     });
     expect(await screen.findByText(RUN.summary_ko)).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('cutSignBtn') }));
     await stepUp();
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/cutover/cleanus/sign-off')).toHaveLength(2));

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { i18next } from '@uzipsa/i18n';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import IntakeScreen from '../src/screens/intake';
 import { IntakeCard, intakeRows } from '../src/screens/intake-card';
@@ -68,6 +69,7 @@ describe('기재사항 card', () => {
       },
     });
     expect(await screen.findByText(t('itkNotYet'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(await screen.findByRole('button', { name: t('itkIssue') }));
     expect(await screen.findByDisplayValue('https://uzipsa.example/intake#tok')).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/bookings/b1/intake-link')).toHaveLength(1);
@@ -78,6 +80,7 @@ describe('기재사항 card', () => {
       'GET /v1/admin/bookings/b1/intake': { ...SUBMITTED, can_issue: false },
     });
     expect(await screen.findByText('김지은')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('itkClosed'))).toBeTruthy();
     expect(screen.getByText(t('itkDistrictDiff', { code: '11650' }))).toBeTruthy();
     expect(screen.queryByRole('button', { name: t('itkIssue') })).toBeNull();
@@ -89,6 +92,7 @@ describe('기재사항 card', () => {
       'GET /v1/admin/bookings/b1/intake': { ...SUBMITTED, answers: { address_unverified: true } },
     });
     expect(await screen.findByText(t('itkAddressUnverified'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 });
 
@@ -96,6 +100,7 @@ describe('기재사항 list', () => {
   it('shows the off notice while the switch is off', async () => {
     await mount(<IntakeScreen />, { 'GET /v1/admin/intake': { enabled: false, items: [] } });
     expect(await screen.findByText(t('itkOff'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('lists submitted bookings and asks for the waiting ones on the other tab', async () => {
@@ -116,6 +121,7 @@ describe('기재사항 list', () => {
       },
     });
     expect(await screen.findByText(/IN100/)).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByText(t('itkPendingTab')));
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/intake').map((c) => c.query)).toContain('?state=pending'));
     expect(sent(calls, 'GET /v1/admin/intake')[0]?.query).toBe('?state=submitted');

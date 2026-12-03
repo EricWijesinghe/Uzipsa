@@ -9,6 +9,7 @@ import { ApiProvider, unwrap, useApi } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
 import { GlassProvider } from '@uzipsa/ui/src/glass';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import ConsoleLayout from '../app/(console)/_layout';
 import SectionPage from '../app/(console)/[section]';
@@ -105,6 +106,7 @@ describe('login', () => {
     await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'wrong');
     await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
     expect(await screen.findByText('이메일 또는 비밀번호가 맞지 않아요')).toBeTruthy();
+    expectAccessiblePressables();
 
     await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'right');
     await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
@@ -153,8 +155,11 @@ describe('shell', () => {
     await fireEvent.press(screen.getByRole('switch', { name: '투명 효과 끄기', checked: false }));
     expect(screen.getByRole('switch', { name: '투명 효과 끄기', checked: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: /더보기/ }));
+    // The open drawer, 더보기 unfolded: every row, the language, glass and sign-out switches.
+    expectAccessiblePressables();
     await fireEvent.press(await screen.findByText('파트너'));
     expect(await screen.findByText('다음 버전에서 열려요.')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('준비 중이에요.')).toBeTruthy();
     // Folded rows point at the previous console, which still has 정산, 서버 업데이트·되돌리기 and the setup wizard.
     expect(screen.getByRole('button', { name: '이전 콘솔 열기' })).toBeTruthy();
@@ -189,6 +194,7 @@ describe('shell', () => {
       );
       const glassOff = { name: '투명 효과 끄기', includeHiddenElements: true };
       expect(await screen.findByRole('switch', { name: '투명 효과 끄기' })).toBeTruthy();
+      expectAccessiblePressables();
       expect(screen.queryByRole('button', { name: '주요 메뉴' })).toBeNull();
 
       await act(() => Dimensions.set({ window: narrow }));
@@ -217,6 +223,7 @@ describe('shell', () => {
       { initialUrl: '/banners' },
     );
     expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
+    expectAccessiblePressables();
   });
 });
 
@@ -258,6 +265,7 @@ describe('step-up', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'sign out everywhere' }));
     expect(await screen.findByText('비밀번호로 한 번 더 확인')).toBeTruthy();
+    expectAccessiblePressables();
 
     await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'wrong');
     await fireEvent.press(screen.getByRole('button', { name: '확인하고 계속' }));
@@ -291,6 +299,7 @@ describe('step-up', () => {
     await fireEvent.changeText(await screen.findByLabelText('비밀번호'), 'wrong');
     await fireEvent.press(screen.getByRole('button', { name: '확인하고 계속' }));
     expect(await screen.findByText('비밀번호가 맞지 않아요')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'typed');
 
     await fireEvent.press(screen.getByRole('button', { name: '취소' }));
@@ -385,6 +394,7 @@ describe('first run and passwords with a code', () => {
       return { body: [] };
     });
     expect(await screen.findByText('환영합니다! 사장님 계정을 만들어 주세요')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText('설치 코드'), 'wrong');
     await fireEvent.changeText(screen.getByLabelText('이름'), '사장');
     await fireEvent.changeText(screen.getByLabelText('이메일'), 'owner@uzipsa.kr');
@@ -419,6 +429,7 @@ describe('first run and passwords with a code', () => {
     await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'short');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('비밀번호는 12자 이상이어야 해요')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'a-long-password');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('코드가 맞지 않거나 기간이 지났어요')).toBeTruthy();

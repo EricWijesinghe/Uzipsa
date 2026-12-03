@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import StaffScreen from '../src/screens/staff';
 import { mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
@@ -63,6 +65,7 @@ describe('접근 점검', () => {
     const { calls } = await mount(<StaffScreen />, routes(true));
     await fireEvent.press(await screen.findByRole('button', { name: t('arTab') }));
     expect(await screen.findByText('박팀원')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(new RegExp(t('arAutoOff')))).toBeTruthy();
     expect(screen.getByText(new RegExp(t('arPasskeys', { n: 1 })))).toBeTruthy();
     expect(screen.getByText(new RegExp(`^${t('arTeamMember')} · `))).toBeTruthy();
@@ -83,6 +86,7 @@ describe('접근 점검', () => {
   it('stays hidden from admins while the switch is off, and open to the developer', async () => {
     const { calls } = await mount(<StaffScreen />, routes(false));
     expect(await screen.findByText('김상담')).toBeTruthy();
+    expectAccessiblePressables();
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/features').length).toBeGreaterThan(0));
     expect(screen.queryByRole('button', { name: t('arTab') })).toBeNull();
     expect(sent(calls, 'GET /v1/admin/access/review')).toHaveLength(0);
@@ -91,5 +95,6 @@ describe('접근 점검', () => {
   it('shows the developer the review while the switch is off (its self-test)', async () => {
     await mount(<StaffScreen />, routes(false, true));
     expect(await screen.findByRole('button', { name: t('arTab') })).toBeTruthy();
+    expectAccessiblePressables();
   });
 });

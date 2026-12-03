@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { CrewTally, CrewThread, OfficeTeamStats } from '@uzipsa/api';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import CrewScreen, { rangeFor, tallyLines } from '../src/screens/crew';
@@ -85,6 +86,7 @@ describe('팀 screen', () => {
   it('says the screen is off while the switch is off', async () => {
     await mount(<CrewScreen />, { 'GET /v1/admin/features': { features: {} } }, 'staff_consultant');
     expect(await screen.findByText(t('crwOff'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('shows the totals and each leader for the chosen range', async () => {
@@ -94,6 +96,7 @@ describe('팀 screen', () => {
       'staff_consultant',
     );
     expect(await screen.findByText('1팀')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('최반장')).toBeTruthy();
     expect(screen.getByText(t('crwTotals'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('crwRangeMonth') }));
@@ -113,6 +116,7 @@ describe('팀 screen', () => {
       'staff_consultant',
     );
     await screen.findByText('1팀');
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('crwTabChat') }));
     const row = await screen.findByText(`박반장 · ${t('crwLeader')} · 1팀`);
     expect(screen.getByText('내일 9시 도착')).toBeTruthy();
@@ -129,6 +133,7 @@ describe('팀 screen', () => {
     };
     const { calls } = await mount(<CrewScreen />, routes, 'staff_admin');
     await screen.findByText('1팀');
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('crwTabNotices') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('crwNoticeNew') }));
     await fireEvent.press(screen.getByRole('button', { name: t('crwAudLeaders') }));
@@ -168,6 +173,7 @@ describe('팀 screen', () => {
       'staff_consultant',
     );
     await screen.findByText('1팀');
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('crwTabNotices') }));
     expect(await screen.findByText('안전 수칙')).toBeTruthy();
     expect(screen.getByText(t('crwAdminWrites'))).toBeTruthy();
