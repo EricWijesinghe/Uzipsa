@@ -532,6 +532,11 @@ https:// {
 	# CutoverRoutes); Caddy copies the API's non-2xx answer to the visitor. Every other host gets 204 and goes on below.
 	forward_auth api:8080 {
 		uri /internal/old-domain
+		# Only the API's 301 goes to the visitor: any other answer (an API without this route, such as the Rust build
+		# after a rollback, or an API error) serves the host as before.
+		@old_domain_pass status 2xx 4xx 5xx
+		handle_response @old_domain_pass {
+		}
 	}
 	@old_pages not path /v1/* /health /.well-known/* /pay /pay/* /auth/* /app /app/* /admin /admin/* /admin-legacy /admin-legacy/* /robots.txt /webfonts/* /ops-progress/*
 	# 301 for Google's Change of Address and Naver's 사이트 이전; no-store so browsers do not keep it for good, and a
