@@ -4,14 +4,16 @@ import { memoryKeyStore } from '@uzipsa/api';
 import type { Service } from '@uzipsa/domain';
 import { initI18n, labels, i18next, type T } from '@uzipsa/i18n';
 
-import { isDistrict, parsePyeong } from '../src/districts';
+import { districtOf, isDistrict, parsePyeong } from '../src/districts';
 import { consultDraft, getDraft, setDraft, updateDraft } from '../src/draft';
+import { appendNote, notesPreview, notesText } from '../src/notes';
 import {
   addressLine,
   addressStep,
   bookingPath,
   firstWishDay,
   fitsService,
+  hourWindow,
   lastWishDay,
   methodLabel,
   paidDays,
@@ -332,5 +334,30 @@ describe('draft, districts and the pending payment', () => {
     await savePending({ checkout: 'c1', payment: 'c1', booking: 'b1', subject: 's1' });
     await clearPending();
     expect(isPendingBooking('b1')).toBe(false);
+  });
+});
+
+describe('design v1.9 booking helpers', () => {
+  it('names the wished hour as a one-hour window', () => {
+    expect(hourWindow(8, 'ko')).toBe('오전 8시~9시');
+    expect(hourWindow(11, 'ko')).toBe('오전 11시~오후 12시');
+    expect(hourWindow(13, 'ko')).toBe('오후 1시~2시');
+    expect(hourWindow(23, 'ko')).toBe('오후 11시~오전 12시');
+    expect(hourWindow(8, 'en')).toBe('8 AM–9 AM');
+  });
+
+  it('reads the district from whole words of a typed address only', () => {
+    expect(districtOf('서울 강남구 테헤란로 1')).toBe('11680');
+    expect(districtOf('서울 테헤란로 1')).toBeNull();
+    expect(districtOf('경기 성남시강남구로 1')).toBeNull();
+  });
+
+  it('joins old parking and request notes, previews the first line and appends chip sentences', () => {
+    const b = { visit_notes: { entry: 'x', parking: ' 지하 2층 ', other: '벨 누르지 마세요' } };
+    expect(notesText(b)).toBe('지하 2층\n벨 누르지 마세요');
+    expect(notesPreview(b)).toBe('지하 2층');
+    expect(notesPreview({ visit_notes: {} })).toBe('');
+    expect(appendNote('', '반려동물이 있어요')).toBe('반려동물이 있어요.');
+    expect(appendNote('비번 1234 ', '주차 공간이 없어요')).toBe('비번 1234 주차 공간이 없어요.');
   });
 });
