@@ -91,9 +91,15 @@ public final class Features {
      * on once the owner signed the counselor reconciliation report.
      */
     public static final String IMPORT_COUNSELOR = "import.counselor";
+    /**
+     * M7.3: the CLEANUS import may commit (stage and dry run work without it): bookings, crew pros for its team leaders,
+     * contracts and the sign file index. Off by default; the developer turns it on once the owner signed the CLEANUS
+     * reconciliation report.
+     */
+    public static final String IMPORT_CLEANUS = "import.cleanus";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR);
+            IMPORT_COUNSELOR, IMPORT_CLEANUS);
 
     private Features() {}
 

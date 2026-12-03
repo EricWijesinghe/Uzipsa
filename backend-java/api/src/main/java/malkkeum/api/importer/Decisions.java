@@ -24,6 +24,18 @@ final class Decisions {
     static final boolean REPLACE_SEEDED_SMS_TEXTS = true;
     /** D6: the canonical region list is CLEANUS's city/county table. */
     static final String CANONICAL_REGIONS = "cleanus";
+    /**
+     * D7: inspection sign and contract images stay on CLEANUS's R2 until DODA gives read access; the import writes an
+     * import_files row with the object key now and the copy fills the file in then.
+     */
+    static final String SIGN_FILES = "index_now_copy_after_r2_access";
+    /** D8: subcontracted orders still open at the freeze finish in CLEANUS and are not imported (done ones: Q3, dropped). */
+    static final String SUBCONTRACT_IN_FLIGHT = "keep_in_cleanus_until_done";
+    /**
+     * D9: active LEADER members become crew pros (M1.3 roles; CLEANUS has no workers since its V9, and no marketplace
+     * partners), signing in by phone code; office members are invited to the console by hand.
+     */
+    static final String LEADERS = "crew_pros_phone_sign_in";
 
     /** Counselor (M7.2, schema map counselor-schema-map.md "Decisions"), at the defaults the dry run reports. */
     static final class Counselor {
@@ -77,6 +89,9 @@ final class Decisions {
         m.put("d4_write_settlements_for_closed", WRITE_SETTLEMENTS_FOR_CLOSED);
         m.put("d5_replace_seeded_sms_texts", REPLACE_SEEDED_SMS_TEXTS);
         m.put("d6_canonical_regions", CANONICAL_REGIONS);
+        m.put("d7_sign_files", SIGN_FILES);
+        m.put("d8_subcontract_in_flight", SUBCONTRACT_IN_FLIGHT);
+        m.put("d9_leaders", LEADERS);
         return m;
     }
 }

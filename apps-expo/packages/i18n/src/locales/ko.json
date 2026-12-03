@@ -2006,6 +2006,8 @@
  "homeUpcoming": "다가오는 예약",
  "imcDevHint": "사장님이 상담 프로그램 확인 보고서를 승인한 뒤에 켜 주세요. 켜면 승인된 가져오기를 확정할 수 있어요. 미리보기와 되돌리기는 꺼져 있어도 돼요.",
  "imcDevSwitch": "상담 프로그램 자료 가져오기",
+ "imclDevHint": "사장님이 CLEANUS 확인 보고서를 승인한 뒤에 켜 주세요. 켜면 승인된 가져오기(예약, 팀장, 계약서, 사인 목록)를 확정할 수 있어요. 미리보기와 되돌리기는 꺼져 있어도 돼요.",
+ "imclDevSwitch": "CLEANUS 자료 가져오기",
  "inboxSummaryAddress": "주소",
  "inboxSummaryAmount": "금액",
  "inboxSummaryCustomer": "고객",
