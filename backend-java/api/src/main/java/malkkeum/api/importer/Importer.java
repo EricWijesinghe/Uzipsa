@@ -233,7 +233,11 @@ public final class Importer {
         private Apply() {}
 
         static void run(JdbcClient db, UUID batch, Source source, String service, Plan p) {
-            Map<String, UUID> users = new HashMap<>();
+            Journal.run(db, batch, source, () -> write(db, batch, source, service, p));
+        }
+
+        private static void write(JdbcClient db, UUID batch, Source source, String service, Plan p) {
+            Map<String, UUID> users = known(db, p.bookings());
             Map<String, String> pros = CleanusImport.applyPros(db, batch, source, p.people().pros(), p.people().suspend());
             Map<String, String> contracts = CleanusImport.applyContracts(db, batch, source, p.people().contracts());
             Map<String, Long> brands = new HashMap<>();
@@ -259,6 +263,7 @@ public final class Importer {
 
         /** Source key to destination id of an entity's imported rows. */
         static Map<String, String> mapped(JdbcClient db, Source source, String entity) {
+            Journal.flush(db);
             Map<String, String> out = new HashMap<>();
             Sql.on(db, "SELECT src_key, dst_id FROM import_rows WHERE source = $1 AND entity = $2", source.wire(), entity)
                     .query((rs, i) -> out.put(rs.getString(1), rs.getString(2))).list();
@@ -290,6 +295,7 @@ public final class Importer {
          */
         private static void bookingTags(JdbcClient db, UUID batch, String booking, Long[] tags, boolean fresh) {
             if (!fresh) {
+                Journal.flush(db);
                 Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', 'booking_tags', $2,"
                         + " COALESCE(jsonb_agg(to_jsonb(bt)), '[]'::jsonb) FROM booking_tags bt WHERE bt.booking_id::text = $2", batch, booking).update();
                 Sql.on(db, "DELETE FROM booking_tags bt USING tags t WHERE bt.booking_id = $1::uuid AND t.id = bt.tag_id AND t.tag_group IS NOT NULL"
@@ -314,11 +320,23 @@ public final class Importer {
             return id;
         }
 
+        /** The customers that already exist for the bookings' phones, in one query instead of one per booking. */
+        private static Map<String, UUID> known(JdbcClient db, List<BookingOp> ops) {
+            Map<String, UUID> out = new HashMap<>();
+            String[] phones = ops.stream().map(op -> op.b().phone()).distinct().toArray(String[]::new);
+            for (String phone : phones) out.put(phone, null); // looked up: a null means none yet, so user() creates without asking again
+            if (phones.length > 0) {
+                Sql.on(db, "SELECT phone, id FROM users WHERE phone = ANY($1)", (Object) phones).query((rs, i) -> out.put(rs.getString(1), rs.getObject(2, UUID.class)))
+                        .list();
+            }
+            return out;
+        }
+
         /** Finds the customer by phone (across every source and the app) or creates one. */
         private static UUID user(JdbcClient db, UUID batch, Map<String, UUID> cache, Transform.Booking b) {
             UUID known = cache.get(b.phone());
             if (known != null) return known;
-            UUID id = Sql.on(db, "SELECT id FROM users WHERE phone = $1", b.phone()).query(UUID.class).optional().orElse(null);
+            UUID id = cache.containsKey(b.phone()) ? null : Sql.on(db, "SELECT id FROM users WHERE phone = $1", b.phone()).query(UUID.class).optional().orElse(null);
             if (id == null) {
                 id = Sql.on(db, "INSERT INTO users (phone, name) VALUES ($1, $2) RETURNING id", b.phone(), b.name()).query(UUID.class).single();
                 log(db, batch, "dst_insert", null, null, "users", id.toString(), null);
@@ -345,9 +363,10 @@ public final class Importer {
                         + (n + 4) + ", 'offline', " + BOOKING_VALUES + ") RETURNING id::text",
                         concat(v, source.numberPrefix() + "-" + op.srcKey(), service, b.createdAt(), source.wire())).query(String.class).single();
                 log(db, batch, "dst_insert", null, null, "bookings", id, null);
-                for (String alias : b.aliases()) {
-                    Sql.on(db, "INSERT INTO booking_aliases (alias, source, booking_id) VALUES ($1, $2, $3::uuid)", alias, source.wire(), id).update();
-                    log(db, batch, "dst_insert", null, null, "booking_aliases", alias, null);
+                if (!b.aliases().isEmpty()) {
+                    Sql.on(db, "INSERT INTO booking_aliases (alias, source, booking_id) SELECT a, $2, $3::uuid FROM unnest($1::text[]) a",
+                            b.aliases().toArray(String[]::new), source.wire(), id).update();
+                    for (String alias : b.aliases()) log(db, batch, "dst_insert", null, null, "booking_aliases", alias, null);
                 }
             } else {
                 id = op.dstId();
@@ -378,6 +397,7 @@ public final class Importer {
         }
 
         static void map(JdbcClient db, UUID batch, Source source, String entity, String key, String table, String id, String checksum) {
+            if (Journal.map(db, batch, source, entity, key, table, id, checksum)) return;
             logMap(db, batch, source, entity, key);
             Sql.on(db, """
                     INSERT INTO import_rows (source, entity, src_key, dst_table, dst_id, checksum, batch_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -387,6 +407,7 @@ public final class Importer {
         }
 
         private static void logMap(JdbcClient db, UUID batch, Source source, String entity, String key) {
+            Journal.flush(db);
             Sql.on(db, """
                     INSERT INTO import_log (batch_id, kind, entity, src_key, before)
                     VALUES ($1, 'map', $2, $3, (SELECT to_jsonb(r) FROM import_rows r WHERE r.source = $4 AND r.entity = $2 AND r.src_key = $3))""",
@@ -395,11 +416,13 @@ public final class Importer {
 
         /** Keeps only the columns the import writes (never an access code). Names are this class's constants, never input. */
         static void logBefore(JdbcClient db, UUID batch, String table, String cols, String id) {
+            Journal.flush(db);
             Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', $2, $3, to_jsonb(t) FROM (SELECT " + cols
                     + " FROM " + table + " WHERE id::text = $3) t", batch, table, id).update();
         }
 
         static void log(JdbcClient db, UUID batch, String kind, String entity, String key, String table, String id, Object before) {
+            if (Journal.log(db, batch, kind, entity, key, table, id, before)) return;
             Sql.on(db, "INSERT INTO import_log (batch_id, kind, entity, src_key, dst_table, dst_id, before) VALUES ($1, $2, $3, $4, $5, $6, $7)",
                     batch, kind, entity, key, table, id, Sql.jsonb(before)).update();
         }

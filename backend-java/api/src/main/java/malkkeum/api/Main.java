@@ -204,6 +204,7 @@ public final class Main {
     // Startup steps in lib.rs::serve order: migrate, seed, legacy entry codes, billing keys, setup code (after seed: a seeded
     // admin means no code), uploads dir, domain move. The jobs start with Spring (jobs.Scheduler).
     private static void serve() throws Exception {
+        exitZeroOnSignal(); // first, so a stop during the migrations or Spring's start also exits 0
         Config env = Config.fromEnv();
         Config cfg;
         // Migrations get their own single connection without the statement timeout (index builds can be slow).
@@ -235,7 +236,6 @@ public final class Main {
         app.addListeners(new FirstProperties(props));
         app.addInitializers(ctx -> ctx.getBeanFactory().registerSingleton("config", cfg));
         app.run(); // never the CLI args: `--server.port=…` style arguments would override properties (Rust ignores them)
-        exitZeroOnSignal();
     }
 
     /**
