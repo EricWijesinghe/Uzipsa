@@ -4,7 +4,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { cancelBooking, cancelPreview, isApiError, queryKeys, useApi, type CancelPreview } from '@uzipsa/api';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
-import { BottomSheet, FilterChips, PrimaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import {
+  BottomSheet,
+  ConfirmDialog,
+  FilterChips,
+  Hairline,
+  InfoRow,
+  PrimaryButton,
+  TextButton,
+  Txt,
+  light,
+  space,
+  useToast,
+} from '@uzipsa/ui';
 
 const REASONS = ['schedule', 'price', 'provider', 'other'] as const;
 type Reason = (typeof REASONS)[number];
@@ -26,7 +38,7 @@ export function cancelCta(p: CancelPreview, t: T, won: (n: number) => string) {
  * 예약 취소 (Flutter cancel_booking_sheet): the server's preview (fee and refund per policy), an optional reason, and
  * the cancel with the accepted fee. A changed fee (`fee_changed`) shows the new preview.
  */
-export function useCancel(bookingId: string, onDone: () => void) {
+export function useCancel(bookingId: string, onDone: () => void, couponDiscount = 0) {
   const { t, won, error } = useT();
   const api = useApi();
   const toast = useToast();
@@ -64,7 +76,41 @@ export function useCancel(bookingId: string, onDone: () => void) {
     }
   };
 
-  const ui = (
+  // c20a: a paid booking gets the amount check dialog (결제 금액 / 취소 수수료 / 환불 금액), the refund automatic.
+  const paidUi =
+    preview && preview.paid > 0 ? (
+      <ConfirmDialog
+        visible
+        title={t('cancelTitle')}
+        body={
+          !preview.can_cancel
+            ? t('err_cancellation_window_closed')
+            : preview.fee > 0 && preview.percent != null
+              ? t('cancelTierLine', { days: preview.days_before, percent: preview.percent })
+              : t('cancelFreeLine')
+        }
+        confirmLabel={t('cancelBooking')}
+        cancelLabel={t('close')}
+        busy={busy}
+        confirmDisabled={!preview.can_cancel}
+        onConfirm={() => void confirm(preview)}
+        onCancel={() => setPreview(null)}
+      >
+        <View style={s.rows}>
+          <InfoRow label={t('dfSummaryPaid')} value={won(preview.paid)} />
+          <InfoRow label={t('cancelFeeLabel')} value={won(preview.fee)} />
+          <Hairline />
+          <InfoRow label={t('cancelRefundLabel')} value={won(preview.refund)} strong />
+        </View>
+        {preview.fee === 0 && couponDiscount > 0 ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {t('cancelCouponBack', { amount: won(couponDiscount) })}
+          </Txt>
+        ) : null}
+      </ConfirmDialog>
+    ) : null;
+
+  const ui = paidUi ?? (
     <BottomSheet
       visible={preview !== null}
       title={t('cancelTitle')}
@@ -111,4 +157,4 @@ export function useCancel(bookingId: string, onDone: () => void) {
   return { open, busy, ui };
 }
 
-const s = StyleSheet.create({ body: { gap: space.md, paddingBottom: space.lg } });
+const s = StyleSheet.create({ body: { gap: space.md, paddingBottom: space.lg }, rows: { gap: 6 } });
