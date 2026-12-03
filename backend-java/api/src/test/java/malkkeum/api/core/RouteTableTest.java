@@ -185,7 +185,17 @@ class RouteTableTest {
             // M14.4 website before/after photo pairs
             RustRoutes.key("GET", "/v1/admin/showcase"), RustRoutes.key("POST", "/v1/admin/showcase"),
             RustRoutes.key("PUT", "/v1/admin/showcase/{id}"), RustRoutes.key("DELETE", "/v1/admin/showcase/{id}"),
-            RustRoutes.key("GET", "/v1/public/showcase"));
+            RustRoutes.key("GET", "/v1/public/showcase"),
+            // M18.1 design v1.9 server gaps: k01a reset link, k08d automatic refund, x07 coupon kinds, x03a tax months,
+            // k08e sample data for admins, x02b account deletion
+            RustRoutes.key("POST", "/v1/auth/staff/password-link"), RustRoutes.key("POST", "/v1/auth/staff/password-link/redeem"),
+            RustRoutes.key("GET", "/v1/admin/cancel-policy/auto-refund"), RustRoutes.key("PUT", "/v1/admin/cancel-policy/auto-refund"),
+            RustRoutes.key("GET", "/v1/admin/coupon-kinds"), RustRoutes.key("POST", "/v1/admin/coupon-kinds"),
+            RustRoutes.key("PUT", "/v1/admin/coupon-kinds/{id}"), RustRoutes.key("POST", "/v1/me/coupon-kinds/{id}/claim"),
+            RustRoutes.key("GET", "/v1/admin/finance/tax-months"), RustRoutes.key("GET", "/v1/admin/finance/export/tax-months"),
+            RustRoutes.key("GET", "/v1/admin/finance/expired-requests"),
+            RustRoutes.key("GET", "/v1/admin/sample-data"), RustRoutes.key("POST", "/v1/admin/sample-data/clear"),
+            RustRoutes.key("DELETE", "/v1/admin/staff/{id}"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

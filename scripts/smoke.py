@@ -186,6 +186,9 @@ def main():
     assert refused["error"]["code"] == "quote_not_bookable", refused
     step("pay-up-front never books a quote service: move_in -> 400 quote_not_bookable")
 
+    # The Java server refunds a customer's cancel at once only with k08d's switch on (off, it waits for an admin:
+    # MoneyGapsAppTest); the Rust server ignores the setting.
+    sql("INSERT INTO settings (key, value) VALUES ('feature.auto_refund', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'")
     c = call("POST", "/v1/bookings", {"service_code": "kitchen", "address_id": big["id"], "visit_date": visit, "start_hour": 14, "payment_method_id": card["id"]}, cust)
     cancelled = call("POST", f"/v1/bookings/{c['id']}/cancel", {}, cust)
     assert cancelled["status"] == -1

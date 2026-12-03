@@ -37,34 +37,85 @@ async function stepUp() {
 }
 
 describe('쿠폰 · 콘텐츠', () => {
-  it('makes a coupon from the 새 쿠폰 dialog, and lists and edits posts on the 콘텐츠 tab', async () => {
+  it('lists coupon kinds, makes one given by hand, turns one off, and lists and edits posts on the 콘텐츠 tab', async () => {
     const { calls } = await mount(<MarketingScreen />, {
       'GET /v1/admin/services': [{ code: 'sofa', pricing: { type: 'quote' } }],
-      'POST /v1/admin/coupons': { issued: 2 },
+      'GET /v1/admin/coupon-kinds': [
+        {
+          id: 'k1',
+          name: '가입 축하 쿠폰',
+          amount: 5000,
+          service_code: null,
+          moment: 'signup',
+          expires_on: '2026-12-31',
+          valid_days: null,
+          active: true,
+          given: 380,
+          used: 214,
+        },
+        {
+          id: 'k2',
+          name: '후기 감사 쿠폰',
+          amount: 3000,
+          service_code: null,
+          moment: 'review',
+          expires_on: null,
+          valid_days: 60,
+          active: true,
+          given: 67,
+          used: 41,
+        },
+      ],
+      'POST /v1/admin/coupon-kinds': { id: 'k3', issued: 2 },
+      'PUT /v1/admin/coupon-kinds/k1': { id: 'k1', issued: 0 },
       'GET /v1/admin/content': [
         { id: 'c1', kind: 'faq', title: { ko: '가격은 언제 확정되나요?' }, created_at: '2026-11-02T03:00:00Z' },
         { id: 'c2', kind: 'banner', title: { ko: '배너 한 장' } },
       ],
       'PUT /v1/admin/content/c1': {},
     });
+    // x07: 할인 · 주는 때 · 기한 · 쓴 수 / 준 수.
+    expect(await screen.findByText('가입 축하 쿠폰')).toBeTruthy();
+    expect(screen.getByText(t('v9MomentSignup'))).toBeTruthy();
+    expect(screen.getByText('12월 31일')).toBeTruthy();
+    expect(screen.getByText('214 / 380')).toBeTruthy();
+    expect(screen.getByText(t('v9UntilDays', { n: 60 }))).toBeTruthy();
+
     await fireEvent.press(screen.getByRole('button', { name: `+ ${t('v9NewCoupon')}` }));
     await fireEvent.press(await screen.findByRole('button', { name: t('v9Create') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
     expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('v9CouponName')), '첫 예약 할인');
     await fireEvent.changeText(screen.getByLabelText(t('v9CouponAmount')), '5000');
-    await fireEvent.changeText(screen.getByLabelText(t('cCouponPhones')), '010-1234-5678\n01099998888');
+    await fireEvent.press(screen.getByRole('button', { name: t('v9MomentManual') }));
+    await fireEvent.changeText(await screen.findByLabelText(t('cCouponPhones')), '010-1234-5678\n01099998888');
     await fireEvent.press(await screen.findByRole('button', { name: t('svc_sofa') }));
     await fireEvent.press(screen.getByRole('button', { name: t('v9Create') }));
-    await waitFor(() => expect(sent(calls, 'POST /v1/admin/coupons')).toHaveLength(1));
-    expect(sent(calls, 'POST /v1/admin/coupons')[0]?.body).toEqual({
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/coupon-kinds')).toHaveLength(1));
+    expect(sent(calls, 'POST /v1/admin/coupon-kinds')[0]?.body).toEqual({
       name: '첫 예약 할인',
       amount: 5000,
       service_code: 'sofa',
+      moment: 'manual',
+      expires_on: null,
+      valid_days: null,
+      active: true,
       phones: ['01012345678', '01099998888'],
       all_customers: false,
     });
     expect(await screen.findByText(t('cIssued', { n: 2 }))).toBeTruthy();
+
+    // x07a from a row: the values are filled and the title is the coupon name; 꺼 두면 nobody gets it any more.
+    await fireEvent.press(screen.getByRole('button', { name: '가입 축하 쿠폰' }));
+    expect(await screen.findByDisplayValue('2026-12-31')).toBeTruthy();
+    await fireEvent(screen.getByLabelText(t('v9CouponGiving')), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/coupon-kinds/k1')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/coupon-kinds/k1')[0]?.body).toMatchObject({
+      moment: 'signup',
+      active: false,
+      phones: [],
+    });
 
     await fireEvent.press(screen.getByRole('tab', { name: t('cContent') }));
     expect(await screen.findByText('가격은 언제 확정되나요?')).toBeTruthy();

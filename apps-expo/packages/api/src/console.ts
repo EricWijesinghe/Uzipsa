@@ -897,3 +897,59 @@ export const updateShowcase = (
   body: Pick<ShowcaseInput, 'caption_ko' | 'caption_en' | 'shown'>,
 ) => call(api, 'PUT', `/v1/admin/showcase/${id(pairId)}`, { body });
 export const deleteShowcase = (api: Api, pairId: string) => call(api, 'DELETE', `/v1/admin/showcase/${id(pairId)}`);
+
+// ---- design v1.9 server gaps (M18.1) ----
+
+/** k01a (switch password_link; 404 while off): the same `{ok}` for any email; the link goes by SMS to the account's phone. */
+export const requestPasswordLink = (api: Api, email: string) =>
+  call(api, 'POST', '/v1/auth/staff/password-link', { body: { email } });
+/** 400 `link_invalid` (used, expired or unknown), `weak_password`, `password_reused`. */
+export const redeemPasswordLink = (api: Api, token: string, password: string) =>
+  call(api, 'POST', '/v1/auth/staff/password-link/redeem', { body: { token, password } });
+
+/** k08d 정책대로 자동 환불 (admin). */
+export const getAutoRefund = (api: Api) => call<{ on: boolean }>(api, 'GET', '/v1/admin/cancel-policy/auto-refund');
+export const putAutoRefund = (api: Api, on: boolean) =>
+  call<{ on: boolean }>(api, 'PUT', '/v1/admin/cancel-policy/auto-refund', { body: { on } });
+
+/** x07: when a kind is given. */
+export type CouponMoment = 'signup' | 'review' | 'banner' | 'manual';
+export interface CouponKind {
+  id: string;
+  name: string;
+  amount: number;
+  service_code: string | null;
+  moment: CouponMoment;
+  expires_on: string | null;
+  valid_days: number | null;
+  active: boolean;
+  given: number;
+  used: number;
+}
+export interface CouponKindInput {
+  name: string;
+  amount: number;
+  service_code: string | null;
+  moment: CouponMoment;
+  expires_on: string | null;
+  valid_days: number | null;
+  active: boolean;
+  /** 직접 주기: given with the save. */
+  phones: string[];
+  all_customers: boolean;
+}
+export const couponKinds = (api: Api) => call<CouponKind[]>(api, 'GET', '/v1/admin/coupon-kinds');
+/** 400 `invalid_coupon`. */
+export const createCouponKind = (api: Api, body: CouponKindInput) =>
+  call<{ id: string; issued: number }>(api, 'POST', '/v1/admin/coupon-kinds', { body });
+export const updateCouponKind = (api: Api, kindId: string, body: CouponKindInput) =>
+  call<{ id: string; issued: number }>(api, 'PUT', `/v1/admin/coupon-kinds/${id(kindId)}`, { body });
+
+/** k08e: sample bookings and customers the demo load made. */
+export const sampleDataCount = (api: Api) => call<{ count: number }>(api, 'GET', '/v1/admin/sample-data');
+/** Step-up. Removes only what the demo load wrote. */
+export const clearSampleData = (api: Api) =>
+  call(api, 'POST', '/v1/admin/sample-data/clear', { body: { confirm: true } });
+
+/** x02b 계정 삭제. Step-up; an admin account is the developer's. */
+export const deleteStaff = (api: Api, staffId: string) => call(api, 'DELETE', `/v1/admin/staff/${id(staffId)}`);

@@ -556,3 +556,17 @@ ADMIN	POST /v1/admin/showcase
 ADMIN	PUT /v1/admin/showcase/{id}
 ADMIN	DELETE /v1/admin/showcase/{id}
 PUBLIC	GET /v1/public/showcase
+ADMIN	GET /v1/admin/cancel-policy/auto-refund
+ADMIN	PUT /v1/admin/cancel-policy/auto-refund
+ADMIN	GET /v1/admin/coupon-kinds
+ADMIN	POST /v1/admin/coupon-kinds
+ADMIN	PUT /v1/admin/coupon-kinds/{id}
+CUSTOMER	POST /v1/me/coupon-kinds/{id}/claim
+ADMIN	GET /v1/admin/finance/tax-months
+ADMIN	GET /v1/admin/finance/expired-requests
+ADMIN	GET /v1/admin/finance/export/tax-months
+ADMIN	GET /v1/admin/sample-data
+ADMIN	POST /v1/admin/sample-data/clear
+ADMIN	DELETE /v1/admin/staff/{id}
+PUBLIC	POST /v1/auth/staff/password-link
+PUBLIC	POST /v1/auth/staff/password-link/redeem

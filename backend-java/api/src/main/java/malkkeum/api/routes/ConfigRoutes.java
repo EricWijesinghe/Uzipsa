@@ -187,7 +187,7 @@ public class ConfigRoutes {
         };
     }
 
-    private static String stripTrailing(String s, char c) {
+    static String stripTrailing(String s, char c) {
         int end = s.length();
         while (end > 0 && s.charAt(end - 1) == c) end--;
         return s.substring(0, end);
