@@ -93,7 +93,6 @@ function PayNowButton({ label }: { label?: string }) {
       <ConfirmDialog
         visible={intent !== null}
         title={intent ? t('payAmount', { amount: won(intent.amount) }) : ''}
-        body={t('payNoExtraCharge')}
         confirmLabel={t('payDeposit')}
         cancelLabel={t('cancel')}
         onConfirm={() => intent && void pay(intent)}

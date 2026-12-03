@@ -1337,7 +1337,8 @@ class TKo extends T {
   String get countSelect => '선택';
 
   @override
-  String get svcNotes_disinfection => '가격은 약 30평 기준이에요\n결제 후 추가 금액이 발생하지 않습니다.';
+  String get svcNotes_disinfection =>
+      '가격은 약 30평 기준이에요\n더 넓은 집은 채팅에서 금액을 조정해 드려요';
 
   @override
   String get ok => '확인';
@@ -1443,7 +1444,7 @@ class TKo extends T {
   String get tabBookings => '내 예약';
 
   @override
-  String get tabChat => '문의';
+  String get tabChat => '상담';
 
   @override
   String get tabMore => '더보기';
@@ -1645,6 +1646,11 @@ class TKo extends T {
   }
 
   @override
+  String fromPrice(String price) {
+    return '$price~';
+  }
+
+  @override
   String get quoteBadge => '견적';
 
   @override
@@ -1727,7 +1733,7 @@ class TKo extends T {
   String get studioBlockedBody => '상담팀이 집에 맞는 서비스를 추천해 드릴게요.';
 
   @override
-  String get consultCta => '문의하기';
+  String get consultCta => '상담으로 문의하기';
 
   @override
   String get addressTitle => '어디로 방문할까요?';
@@ -1986,7 +1992,7 @@ class TKo extends T {
   String get paid => '결제';
 
   @override
-  String get askTeam => '문의하기';
+  String get askTeam => '상담팀에 문의하기';
 
   @override
   String get cancelBooking => '예약 취소';
@@ -2052,9 +2058,6 @@ class TKo extends T {
 
   @override
   String get payDeposit => '결제하기';
-
-  @override
-  String get payNoExtraCharge => '결제 후 추가 금액이 발생하지 않습니다.';
 
   @override
   String get waitingQuote => '상담팀이 견적을 준비하고 있어요';
@@ -2456,7 +2459,7 @@ class TKo extends T {
   }
 
   @override
-  String get cpClosed => '앱에서 취소 불가 (고객센터 확인)';
+  String get cpClosed => '앱에서 취소 불가 (상담팀 확인)';
 
   @override
   String get hhTitle => '가구 정보';
@@ -2685,7 +2688,7 @@ class TKo extends T {
 
   @override
   String dfStudioNote(String max) {
-    return '※ $max평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.';
+    return '※ $max평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
   }
 
   @override
@@ -2732,7 +2735,7 @@ class TKo extends T {
   String get dfVisitTime => '방문 시간';
 
   @override
-  String get dfConsultNote => '문의해 주시면 맞는 서비스를 안내해 드려요.';
+  String get dfConsultNote => '상담으로 안내해 드릴게요.';
 
   @override
   String get dfSelect => '선택';
@@ -2769,7 +2772,7 @@ class TKo extends T {
   String get dfNoTools => '도구가 없으신가요?';
 
   @override
-  String get dfNoToolsBody => '준비물이 궁금하면 문의하기로 물어보세요';
+  String get dfNoToolsBody => '상담팀에 준비물을 물어보세요';
 
   @override
   String get dfPayTitle => '할인 및 결제 수단을 선택해 주세요.';
@@ -3130,7 +3133,7 @@ class TKo extends T {
   }
 
   @override
-  String get moreContact => '문의하기';
+  String get moreContact => '상담하기';
 
   @override
   String get moreVersionInfo => '버전 정보';
@@ -3834,16 +3837,16 @@ class TKo extends T {
   String get guestFlowTitle => '예약 후 이렇게 진행돼요';
 
   @override
-  String get guestFlowQuote => '서비스 선택';
+  String get guestFlowQuote => '상담 신청';
 
   @override
-  String get guestFlowQuoteBody => '원하는 서비스와 방문 날짜를 골라 주세요';
+  String get guestFlowQuoteBody => '원하는 서비스와 희망 날짜를 알려 주세요';
 
   @override
-  String get guestFlowConfirm => '결제';
+  String get guestFlowConfirm => '금액·날짜 안내';
 
   @override
-  String get guestFlowConfirmBody => '최종 금액을 확인하고 바로 결제하면 예약이 확정돼요';
+  String get guestFlowConfirmBody => '상담 채팅으로 금액과 방문 날짜를 알려 드려요. 결제하면 예약이 확정돼요';
 
   @override
   String get guestFlowVisit => '방문';
@@ -3858,7 +3861,7 @@ class TKo extends T {
   String get guestFlowDoneBody => '청소가 끝나면 후기를 남길 수 있어요';
 
   @override
-  String get guestFirstQuoteCta => '첫 청소 예약하기';
+  String get guestFirstQuoteCta => '첫 청소 견적 보기';
 
   @override
   String get guestFaqTitle => '자주 묻는 질문';
@@ -4313,7 +4316,7 @@ class TKo extends T {
 
   @override
   String get svcNote_studio_limit =>
-      '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 다른 청소 서비스를 선택해 주세요.';
+      '※ 10평을 넘는 집은 원룸 청소를 예약할 수 없어요. 상담으로 맞는 서비스를 안내해 드려요.';
 
   @override
   String get cOps => '시스템 상태';
@@ -6290,60 +6293,7 @@ class TKo extends T {
   String get cRbCheck_dns_keep_old => '예전 A/AAAA 레코드는 닫을 때까지 두고, www.새도메인 추가';
 
   @override
-  String get cRbCheck_work_host_dns =>
-      '직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기';
-
-  @override
   String get cRbCheck_version_floor => '새 스토어 앱이 나온 뒤: 사업자 정보에서 최소 앱 버전 올리기';
-
-  @override
-  String get cRbWorkTitle => '직원용 주소';
-
-  @override
-  String cRbWorkNone(String domain) {
-    return '아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.$domain). DNS에 A 레코드를 먼저 추가하세요.';
-  }
-
-  @override
-  String cRbWorkCurrent(String host) {
-    return '직원용 주소: $host';
-  }
-
-  @override
-  String get cRbWorkSplitOn => '분리 켜짐: 콘솔은 직원용 주소에서만 열려요';
-
-  @override
-  String get cRbWorkSplitOff => '분리 꺼짐: 콘솔이 서비스 주소에서도 열려요';
-
-  @override
-  String cRbWorkInvalid(String domain) {
-    return '도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.$domain';
-  }
-
-  @override
-  String get cRbWorkSplit => '콘솔을 직원용 주소에서만 열기';
-
-  @override
-  String get cRbWorkSplitWarn =>
-      '켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.';
-
-  @override
-  String get cRbWorkSplitQueued => '분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.';
-
-  @override
-  String get cRbWorkUnsplit => '분리 끄기';
-
-  @override
-  String get cRbWorkClear => '직원용 주소 지우기';
-
-  @override
-  String get cRbWorkRunning => '서버에서 바꾸는 중이에요';
-
-  @override
-  String get cRbWorkDone => '바꿨어요';
-
-  @override
-  String get cRbWorkOpen => '직원용 주소로 열기';
 
   @override
   String cRbServerMoved(String base) {
@@ -6433,6 +6383,57 @@ class TKo extends T {
 
   @override
   String get cRbKindDomainSet => '도메인 바꾸기';
+
+  @override
+  String get cRbCheck_work_host_dns => '직원용 주소(work.새도메인): A 레코드를 이 서버 IP로 추가하고, 아래 직원용 주소에서 정하기';
+
+  @override
+  String get cRbWorkTitle => '직원용 주소';
+
+  @override
+  String cRbWorkNone(String domain) {
+    return '아직 없어요. 콘솔과 직원 화면만 여는 주소예요 (예: work.$domain). DNS에 A 레코드를 먼저 추가하세요.';
+  }
+
+  @override
+  String cRbWorkCurrent(String host) {
+    return '직원용 주소: $host';
+  }
+
+  @override
+  String get cRbWorkSplitOn => '분리 켜짐: 콘솔은 직원용 주소에서만 열려요';
+
+  @override
+  String get cRbWorkSplitOff => '분리 꺼짐: 콘솔이 서비스 주소에서도 열려요';
+
+  @override
+  String cRbWorkInvalid(String domain) {
+    return '도메인 형식이 아니거나 서비스 주소와 겹쳐요. 예: work.$domain';
+  }
+
+  @override
+  String get cRbWorkSplit => '콘솔을 직원용 주소에서만 열기';
+
+  @override
+  String get cRbWorkSplitWarn => '켜면 서비스 주소의 콘솔은 직원용 주소로 넘어가고, 직원은 새 주소에서 다시 로그인해요. 네이티브 콘솔 앱은 새 주소를 쓰는 버전이어야 해요. 고객·파트너 앱은 그대로예요.';
+
+  @override
+  String get cRbWorkSplitQueued => '분리를 시작했어요. 잠시 뒤 직원용 주소에서 다시 로그인하세요.';
+
+  @override
+  String get cRbWorkUnsplit => '분리 끄기';
+
+  @override
+  String get cRbWorkClear => '직원용 주소 지우기';
+
+  @override
+  String get cRbWorkRunning => '서버에서 바꾸는 중이에요';
+
+  @override
+  String get cRbWorkDone => '바꿨어요';
+
+  @override
+  String get cRbWorkOpen => '직원용 주소로 열기';
 
   @override
   String get cRbKindWorkhostSet => '직원용 주소 정하기';

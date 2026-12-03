@@ -418,7 +418,8 @@ class CheckoutsDevAppTest {
         assertEquals("balance_not_due", balance.code());
         Res booking = app.call("POST", "/v1/checkouts", c.token(), Json.obj("kind", "booking", "method", "card", "booking", Json.obj("service_code", "x",
                 "address_id", UUID.randomUUID().toString(), "visit_date", "2030-01-01", "start_hour", 9)));
-        assertEquals(404, booking.status(), "pay-now (consult_first off): the booking is validated, and service x does not exist");
+        assertEquals(400, booking.status());
+        assertEquals("consultation_required", booking.code(), "consult-first: never paid up front");
         Res pointsOff = app.call("POST", "/v1/checkouts", c.token(), Json.obj("kind", "deposit", "booking_id", id.toString(), "method", "card", "points", 500L));
         assertEquals(409, pointsOff.status());
         assertEquals("points_disabled", pointsOff.code());

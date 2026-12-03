@@ -28,7 +28,7 @@ import {
   type QuoteState,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Field, MIN_TOUCH, PayButton, PayCard, TextButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { Field, MIN_TOUCH, PayCard, TextButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
 import { useBooking, useThreads } from '../../src/api';
 import { bookingPath, threadTitle } from '../../src/flow';
@@ -47,12 +47,12 @@ const LOAD_OLDER_AT = 80;
 
 /**
  * Chat room (c15-c19, c21, c24): history oldest first, live through realtime, text and photo, system lines, and the
- * payment request card, paid only from the pay bar fixed above the composer while the latest card is payable. Older pages load at the top; while the booking waits for
+ * payment request card, the only place a payment starts. Older pages load at the top; while the booking waits for
  * payment and its card is not loaded yet, pages above load until it is, so payment never depends on the window.
  */
 export default function ChatRoom() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
-  const { t, service, error, won } = useT();
+  const { t, service, error } = useT();
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -114,9 +114,6 @@ export default function ChatRoom() {
     });
 
   const state = quoteState(list);
-  const latest = list.find((m) => m.id === state.latestQuoteId);
-  const due = latest && quotePayable(state, latest.id) ? parseQuoteBody(latest.body) : null;
-  const payable = due && !isPendingBooking(due.booking_id) ? due : null;
   return (
     <SafeAreaView style={s.screen}>
       <BackHeader
@@ -154,20 +151,10 @@ export default function ChatRoom() {
               {i === 0 || seoulDate(new Date(list[i - 1]?.created_at ?? '')) !== seoulDate(new Date(m.created_at)) ? (
                 <DayDivider at={m.created_at} />
               ) : null}
-              <Message m={m} state={state} />
+              <Message m={m} state={state} onPay={(bookingId) => void pay.start(bookingId, m.id)} busy={pay.busy} />
             </View>
           ))}
         </ScrollView>
-        {payable && latest ? (
-          <View style={s.payBar}>
-            <PayButton
-              label={t('payAmount', { amount: won(payable.final_price) })}
-              note={t('payNoExtraCharge')}
-              busy={pay.busy}
-              onPress={() => void pay.start(payable.booking_id, latest.id)}
-            />
-          </View>
-        ) : null}
         <View style={s.composer}>
           <Pressable
             accessibilityRole="button"
@@ -208,7 +195,17 @@ function DayDivider({ at }: { at: string }) {
   );
 }
 
-function Message({ m, state }: { m: ChatMessage; state: QuoteState }) {
+function Message({
+  m,
+  state,
+  onPay,
+  busy,
+}: {
+  m: ChatMessage;
+  state: QuoteState;
+  onPay: (bookingId: string) => void;
+  busy: boolean;
+}) {
   const { t, system, service, won, lang } = useT();
   const body = (typeof m.body === 'object' && m.body !== null ? m.body : {}) as Record<string, unknown>;
   const mine = m.sender === 'customer';
@@ -245,6 +242,7 @@ function Message({ m, state }: { m: ChatMessage; state: QuoteState }) {
           ...(q.note ? [q.note] : []),
           ...(payable && state.deadline ? [t('payHoursLeft', { hours: payHoursLeft(state.deadline) })] : []),
         ]}
+        action={payable ? { label: t('quotePayFull'), onPress: () => onPay(q.booking_id), busy } : undefined}
         closedLabel={closed}
       />
     );
@@ -299,12 +297,6 @@ const s = StyleSheet.create({
     padding: space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: light.line,
-  },
-  payBar: {
-    padding: space.gutter,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: light.line,
-    backgroundColor: light.surface,
   },
   iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, maxHeight: 120 },

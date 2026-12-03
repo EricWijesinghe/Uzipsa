@@ -13,8 +13,6 @@ ARB = HERE.parent / "packages" / "core" / "lib" / "l10n"
 OUT = HERE.parent.parent / "website" / "assets" / "services.json"
 COPY_OUT = HERE.parent.parent / "website" / "assets" / "web_copy.json"
 PREFIXES = {"svcShort_": "name", "svcDesc_": "desc"}
-# Quote-priced services are not sold on the website (only fixed prices are shown there).
-SKIP = {"move_out", "move_in", "whole_home"}
 
 
 def main():
@@ -26,7 +24,7 @@ def main():
         per = {}
         for key, value in arb.items():
             for prefix, field in PREFIXES.items():
-                if key.startswith(prefix) and key[len(prefix):] not in SKIP:
+                if key.startswith(prefix):
                     per.setdefault(key[len(prefix):], {})[field] = value
         out[lang] = per
         # webBookNow -> bookNow: the website's data-web-t labels (strings_web.py).
