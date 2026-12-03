@@ -56,7 +56,10 @@ export default function PayoutAccountsScreen() {
         <Loaded query={pending}>
           {(d) =>
             d.items.length === 0 ? (
-              <Muted>{t('cPayeeEmpty')}</Muted>
+              <>
+                <Txt weight="700">{t('cPayeeEmpty')}</Txt>
+                <Muted>{t('v9PayeeEmptyHint')}</Muted>
+              </>
             ) : (
               <>
                 {d.items.map((row) => (

@@ -1,16 +1,17 @@
-// 쿠폰 · 콘텐츠: 쿠폰 발급 (V1 pays in full with a coupon, so this is P0) and every content kind.
-// 성장, 캠페인 and the funnel are not part of V1.
+// 쿠폰 · 콘텐츠 (x07, design v1.9): underline tabs 쿠폰 and 콘텐츠. 성장, 캠페인 and the funnel are not part of V1.
 
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { adminServices, issueCoupons, useApi } from '@uzipsa/api';
 import { phoneDigits } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { FilterChips, PrimaryButton, useToast } from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, Txt, light, useToast } from '@uzipsa/ui';
+import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
-import { Card, LabeledField, Screen, toInt, ToggleRow, useAdmin, useRun, useWide } from '../kit';
+import { DialogScroll, LabeledField, Muted, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
 import { ContentList } from './content';
+import { Tabs } from './table';
 
 /** Phones one per line (commas also split), digits only, each once. */
 export function parsePhones(text: string): string[] {
@@ -46,23 +47,41 @@ export default function MarketingScreen() {
   const { t } = useT();
   const [tab, setTab] = useState<'coupon' | 'content'>('coupon');
   return (
-    <View style={{ flex: 1 }}>
-      <FilterChips
-        options={[
-          { key: 'coupon', label: t('cIssueCoupon') },
+    <Screen max={1100}>
+      <Tabs
+        tabs={[
+          { key: 'coupon', label: t('v9TabCoupons') },
           { key: 'content', label: t('cContent') },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === 'coupon' ? <CouponIssue /> : <ContentList />}
-    </View>
+      {tab === 'coupon' ? <Coupons /> : <ContentList />}
+    </Screen>
   );
 }
 
-function CouponIssue() {
+/**
+ * 쿠폰 tab (x07): 새 쿠폰 opens the coupon dialog (x07a). The server keeps no coupon list yet, so the drawn table of
+ * coupons with their 주는 때 and counts is not here; the dialog gives the coupon straight to customers (직접 주기).
+ */
+function Coupons() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const held = useHeld(open || null);
+  return (
+    <>
+      <View style={s.end}>
+        <PrimaryButton compact label={`+ ${t('v9NewCoupon')}`} onPress={() => setOpen(true)} />
+      </View>
+      <Muted>{t('v9CouponNote')}</Muted>
+      {held ? <CouponDialog visible={open} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function CouponDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t, service } = useT();
-  const wide = useWide();
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
@@ -75,24 +94,35 @@ function CouponIssue() {
     const res = await run(() => issueCoupons(api, body));
     if (res) {
       toast(t('cIssued', { n: res.issued }));
-      setF(EMPTY);
+      onClose();
     }
   };
   return (
-    <Screen>
-      <Card title={t('cIssueCoupon')}>
-        <LabeledField label={t('cCouponName')} value={f.name} onChangeText={(name) => set({ name })} />
+    <GlassDialog
+      visible={visible}
+      title={t('v9NewCoupon')}
+      confirmLabel={t('v9Create')}
+      cancelLabel={t('cancel')}
+      busy={busy}
+      onConfirm={() => void issue()}
+      onCancel={onClose}
+    >
+      <DialogScroll>
+        <LabeledField label={t('v9CouponName')} value={f.name} onChangeText={(name) => set({ name })} />
         <LabeledField
-          label={t('cAmount')}
+          label={t('v9CouponAmount')}
           value={f.amount}
           onChangeText={(amount) => set({ amount })}
           keyboardType="number-pad"
         />
+        <Txt variant="label" color={light.inkSoft}>
+          {t('v9CouponServices')}
+        </Txt>
         <FilterChips
           inset={0}
-          wrap={wide}
+          wrap
           options={[
-            { key: '', label: t('couponAnyService') },
+            { key: '', label: t('v9AllServices') },
             ...(services.data ?? []).map((sv) => ({ key: sv.code, label: service(sv.code) })),
           ]}
           value={f.service}
@@ -108,8 +138,9 @@ function CouponIssue() {
             keyboardType="phone-pad"
           />
         )}
-        <PrimaryButton compact label={t('cIssueCoupon')} onPress={() => void issue()} busy={busy} />
-      </Card>
-    </Screen>
+      </DialogScroll>
+    </GlassDialog>
   );
 }
+
+const s = StyleSheet.create({ end: { alignSelf: 'flex-end' } });

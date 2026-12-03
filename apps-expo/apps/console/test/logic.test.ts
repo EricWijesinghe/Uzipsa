@@ -9,7 +9,15 @@ import { pickFile, saveBlob } from '../src/files';
 import { auditStamp, devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferConfirmed, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, periodQuery } from '../src/screens/audit';
-import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
+import {
+  awaitsTransfer,
+  bookingActions,
+  daysBefore,
+  paymentLine,
+  policyRefund,
+  refundable,
+  refundInput,
+} from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
 import { manualRefundBody, officeActions } from '../src/screens/office-money';
@@ -30,7 +38,11 @@ import { factLines, overrideRatio, payWithinHours } from '../src/screens/payment
 import {
   bpsToPct,
   capacityBody,
+  durationText,
+  estimateText,
   newServiceBody,
+  newServiceCode,
+  pricingType,
   pctToBps,
   policyBody,
   policyTexts,
@@ -42,6 +54,7 @@ import {
   serviceBody,
 } from '../src/screens/pricing';
 import { groupBody, groupDraft, groupProblem, toggleIn } from '../src/screens/pricing-groups';
+import { bandBody, bandText, formulaBody, peakBody, tierPercent, withTier } from '../src/screens/pricing-more';
 import { phoneMatches, requestLine } from '../src/screens/privacy';
 import { devOnlyKey, ruleChanges, ruleLabel, ruleLabelKey, viewerItems, type RuleItem } from '../src/screens/rules';
 import {
@@ -321,6 +334,21 @@ describe('pricing', () => {
     });
   });
 
+  it('prefills the refund the cancel policy gives (k07b)', () => {
+    expect(daysBefore('2026-11-27', '2026-11-24')).toBe(3);
+    expect(daysBefore('2026-11-24', '2026-11-24')).toBe(0);
+    const tiers = [
+      { min_days: 2, percent: 0 },
+      { min_days: 1, percent: 30 },
+      { min_days: 0, percent: 50 },
+    ];
+    expect(policyRefund(45000, 3, tiers)).toBeNull();
+    expect(policyRefund(45000, 1, tiers)).toBe(31500);
+    expect(policyRefund(45001, 0, tiers)).toBe(22501);
+    expect(policyRefund(45000, -1, tiers)).toBeNull();
+    expect(policyRefund(45000, 0, [{ min_days: 0, percent: null }])).toBeNull();
+  });
+
   it('checks new service codes', () => {
     expect(
       newServiceBody({ code: 'deep_clean', name: '입주 청소', quote: true, price: '', minutes: '' }),
@@ -337,6 +365,94 @@ describe('pricing', () => {
     expect(newServiceBody({ code: 'Bad', name: 'n', quote: true, price: '', minutes: '' })).toBeNull();
     expect(newServiceBody({ code: 'ok_code', name: ' ', quote: true, price: '', minutes: '' })).toBeNull();
     expect(newServiceBody({ code: 'ok_code', name: 'n', quote: false, price: '', minutes: '' })).toBeNull();
+    // k08f: no code typed -> one from the clock; made switched off at the end; 개수 선택 rows become counts units.
+    const made = newServiceBody({
+      name: '베란다 청소',
+      pricing: 'counts',
+      price: '',
+      minutes: '',
+      options: [
+        { name: '작은 창', price: '9000', minutes: '30' },
+        { name: '', price: '', minutes: '' },
+      ],
+      needsPreparation: true,
+    });
+    expect(String(made?.code)).toMatch(/^svc_[a-z0-9]+$/);
+    expect(made).toMatchObject({
+      active: false,
+      needs_preparation: true,
+      pricing: { type: 'counts', units: [{ label_key: '작은 창', price: 9000, minutes: 30 }], multi_discount_bps: 0 },
+    });
+    expect(newServiceBody({ name: 'n', pricing: 'counts', price: '', minutes: '', options: [] })).toBeNull();
+    expect(newServiceCode(36)).toBe('svc_10');
+  });
+
+  it('writes the k08 table cells and the drawn capacity, cancel and advanced rows', () => {
+    const fixed = { type: 'fixed' as const, price: 45000, minutes: 120 };
+    const unit = {
+      type: 'unit' as const,
+      units: [
+        { label_key: 'count_1', price: 39000, minutes: 60 },
+        { label_key: 'count_4', price: 84000, minutes: 180 },
+      ],
+    };
+    expect(durationText(t, fixed)).toBe('2시간');
+    expect(durationText(t, unit)).toBe('1~3시간');
+    expect(durationText(t, { type: 'quote' })).toBe('—');
+    const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+    const label = (k: string) => k.replace('count_', '') + '개';
+    expect(estimateText(t, won, label, unit)).toBe('1개 39,000원 ~ 4개 84,000원');
+    expect(estimateText(t, won, label, { ...unit, units: [unit.units[0]!] })).toBe('개당 39,000원');
+    expect(estimateText(t, won, label, { type: 'counts', units: unit.units })).toBe('1개 39,000원 · 4개 84,000원');
+    expect(pricingType(t, { type: 'quote' })).toBe('질문으로 계산');
+
+    expect(
+      bandText(
+        [
+          [7, 6],
+          [12, 4],
+        ],
+        [12, 13],
+      ),
+    ).toBe('4');
+    expect(bandText([], [7])).toBe('');
+    expect(bandBody({ 0: '6', 2: '' }, [2])).toEqual([16, 17, 18, 19, 20].map((h) => [h, null]));
+
+    const p = policyTexts({ policy: { tiers: [{ min_days: 2, percent: 0 }], min_fee: 0, reschedule_min_days: 2 } });
+    const set = withTier(withTier(p, 0, '50'), 1, '30');
+    expect(tierPercent(set, 1)).toBe('30');
+    expect(policyBody(set).tiers).toEqual([
+      { min_days: 2, percent: 0 },
+      { min_days: 1, percent: 30 },
+      { min_days: 0, percent: 50 },
+    ]);
+
+    const formula = { base_studio: 1, type_bps: { after_interior: 0, lived_in_deep_clean: 5 }, deposit_bps: 1000 };
+    const texts = Object.fromEntries(
+      [
+        'base_studio',
+        'base_one_and_half',
+        'base_two_rooms',
+        'base_three_rooms',
+        'base_four_plus',
+        'duplex',
+        'per_extra_bathroom',
+        'per_balcony',
+        'no_elevator_high_floor',
+      ].map((k) => [k, '150,000']),
+    );
+    expect(formulaBody(formula, { ...texts, after_interior: '10' })).toMatchObject({
+      base_studio: 150000,
+      deposit_bps: 1000,
+      type_bps: { after_interior: 1000, lived_in_deep_clean: 5 },
+    });
+    expect(formulaBody(formula, { ...texts, base_studio: 'x', after_interior: '0' })).toBeNull();
+    expect(peakBody({ weekend_bps: 1000, apply_to_fixed: true }, '12', true)).toMatchObject({
+      weekend_bps: 1200,
+      public_holiday_bps: 1200,
+      apply_to_fixed: true,
+    });
+    expect(peakBody({ weekend_bps: 1000 }, 'x', false)).toMatchObject({ weekend_bps: 0, public_holiday_bps: 0 });
   });
 
   it('turns capacity, cancel policy and advanced rules into bodies', () => {
