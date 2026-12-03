@@ -7,7 +7,7 @@
 use crate::entropy;
 use uuid::Uuid;
 
-const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAYS: [&str; 8] = ["daily", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 /// Kinds the server agent runs today. Anything else is refused before a job file is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,7 +128,7 @@ fn valid_passphrase_hex(arg: &str) -> bool {
     arg.len().is_multiple_of(2) && (24..=512).contains(&arg.len()) && arg.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// `off`, or a weekday and a 24-hour time such as `mon@04:00`.
+/// `off`, or `daily` or a weekday and a 24-hour time such as `mon@04:00` or `daily@04:00`.
 fn valid_schedule(arg: &str) -> bool {
     if arg == "off" {
         return true;
@@ -212,6 +212,7 @@ mod tests {
         assert!(validate("restart", "all").is_ok());
         assert!(validate("schedule", "sun@23:59").is_ok());
         assert!(validate("schedule", "off").is_ok());
+        assert!(validate("schedule", "daily@04:00").is_ok());
         assert_eq!(validate("restart-service", ""), Err("unknown_job_kind"));
         assert_eq!(validate("channel", "nightly"), Err("invalid_job_arg"));
         assert_eq!(validate("update-skip", "x"), Err("invalid_job_arg"));
@@ -219,7 +220,18 @@ mod tests {
 
     #[test]
     fn schedule_rejects_bad_days_and_times() {
-        for bad in ["mon@24:00", "mon@12:60", "mon@1:00", "mon@+1:00", "funday@04:00", "mon@04-00", "mon04:00"] {
+        for bad in [
+            "mon@24:00",
+            "mon@12:60",
+            "mon@1:00",
+            "mon@+1:00",
+            "funday@04:00",
+            "mon@04-00",
+            "mon04:00",
+            "daily@4:00",
+            "daily",
+            "everyday@04:00",
+        ] {
             assert_eq!(validate("schedule", bad), Err("invalid_job_arg"), "{bad}");
         }
     }

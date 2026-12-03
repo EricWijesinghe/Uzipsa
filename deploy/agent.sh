@@ -34,7 +34,7 @@ STATUS_KEEP_DAYS=30                 # 상태·단계 기록은 30일 보관해�
 LEDGER_KEEP_MIN=1440                # 작업 번호 기록은 하루 보관해요 (15분 창 밖이라 안전해요)
 RC_ROLLED_BACK=3                    # dahae update 가 이전 버전으로 되돌렸을 때의 종료 코드
 MIN_CLI_REV=2                       # host.json 에 적는, 이 실행기가 요구하는 관리 명령의 최소 판
-SCHEDULE_RE='^(off|(mon|tue|wed|thu|fri|sat|sun)@([01][0-9]|2[0-3]):[0-5][0-9])$'
+SCHEDULE_RE='^(off|(daily|mon|tue|wed|thu|fri|sat|sun)@([01][0-9]|2[0-3]):[0-5][0-9])$'
 HB_URL_RE='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/:@+=?-]*)?$'   # install.sh 와 같은 규칙
 DOMAIN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$'
 IP_CHARS_RE='^[0-9A-Fa-f:.]{3,45}$'
@@ -369,7 +369,12 @@ next_update() { # 다음 자동 업데이트 시각을 JSON 값으로 (예약이
   printf '%s' "$spec" | grep -Eq "$SCHEDULE_RE" || { echo null; return; }
   [ "$spec" != off ] || { echo null; return; }
   day=${spec%@*}; time=${spec#*@}
-  d=$(date -d "next $day" +%F 2>/dev/null) || { echo null; return; }
+  if [ "$day" = daily ]; then # 오늘 그 시각이 아직이면 오늘, 지났으면 내일
+    d=$(date +%F)
+    [ "$(date -d "$d $time" +%s)" -gt "$(date +%s)" ] || d=$(date -d "$d + 1 day" +%F)
+  else
+    d=$(date -d "next $day" +%F 2>/dev/null) || { echo null; return; }
+  fi
   printf '"%s"' "$(date -d "$d $time" -Iseconds)"
 }
 

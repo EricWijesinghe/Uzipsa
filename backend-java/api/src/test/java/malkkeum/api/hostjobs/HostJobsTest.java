@@ -31,6 +31,7 @@ class HostJobsTest {
         assertEquals("ok", err("restart", "all"));
         assertEquals("ok", err("schedule", "sun@23:59"));
         assertEquals("ok", err("schedule", "off"));
+        assertEquals("ok", err("schedule", "daily@04:00"));
         assertEquals("unknown_job_kind", err("restart-service", ""));
         assertEquals("invalid_job_arg", err("channel", "nightly"));
         assertEquals("invalid_job_arg", err("update-skip", "x"));
@@ -38,7 +39,7 @@ class HostJobsTest {
 
     @Test
     void scheduleRejectsBadDaysAndTimes() {
-        for (String bad : new String[] {"mon@24:00", "mon@12:60", "mon@1:00", "mon@+1:00", "funday@04:00", "mon@04-00", "mon04:00"}) {
+        for (String bad : new String[] {"mon@24:00", "mon@12:60", "mon@1:00", "mon@+1:00", "funday@04:00", "mon@04-00", "mon04:00", "daily@4:00", "daily@24:00", "daily", "everyday@04:00"}) {
             assertEquals("invalid_job_arg", err("schedule", bad), bad);
         }
     }
