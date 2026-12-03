@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -130,6 +131,17 @@ public class AdminContentRoutes {
 
     private static Object contentValue(JsonNode n) { return SerdeJson.parse(n.toString()); }
 
+    /** Content as sent, its {@code icon} (a bundled key or the office's own picture) checked and kept in stored form; "" clears it. */
+    private Map<String, Object> serviceContent(JsonNode content) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) contentValue(content));
+        Object icon = m.get("icon");
+        if (icon == null || "".equals(icon)) m.remove("icon");
+        else if (icon instanceof String v) m.put("icon", ServiceIcons.stored(db, cfg, v));
+        else throw ApiError.badRequest("icon_unknown");
+        return m;
+    }
+
     /** A new service row. An existing code is refused, never overwritten; archiving is a PUT with active false. */
     @PostMapping("/v1/admin/services")
     public ResponseEntity<byte[]> createService(HttpServletRequest req) {
@@ -142,12 +154,13 @@ public class AdminContentRoutes {
         p.end();
         String code = codeNode.asString();
         if (!validServiceCode(code) || !validService(u.pricing(), u.content())) throw ApiError.badRequest("invalid_service");
+        Map<String, Object> content = serviceContent(u.content());
         int n = Sql.on(db, """
                 INSERT INTO services (code, pricing, needs_preparation, max_pyeong, content, active, sort_order)
                  VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (code) DO NOTHING""",
-                code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(contentValue(u.content())), u.active(), u.sortOrder()).update();
+                code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(content), u.active(), u.sortOrder()).update();
         if (n == 0) throw ApiError.conflict("service_exists");
-        Ops.audit(db, "staff", a.id(), "service.create", code, Json.obj("pricing", json(u.pricing())));
+        Ops.audit(db, "staff", a.id(), "service.create", code, Json.obj("pricing", json(u.pricing()), "icon", content.get("icon")));
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -156,10 +169,11 @@ public class AdminContentRoutes {
         Auth.Caller a = guard.admin(req);
         ServiceUpdate u = body(req, ServiceUpdate.class);
         if (!validService(u.pricing(), u.content())) throw ApiError.badRequest("invalid_service");
+        Map<String, Object> content = serviceContent(u.content());
         int n = Sql.on(db, "UPDATE services SET pricing=$2, needs_preparation=$3, max_pyeong=$4, content=$5, active=$6, sort_order=$7, updated_at=now() WHERE code=$1",
-                code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(contentValue(u.content())), u.active(), u.sortOrder()).update();
+                code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(content), u.active(), u.sortOrder()).update();
         if (n == 0) throw ApiError.notFound();
-        Ops.audit(db, "staff", a.id(), "service.update", code, Json.obj("pricing", json(u.pricing())));
+        Ops.audit(db, "staff", a.id(), "service.update", code, Json.obj("pricing", json(u.pricing()), "icon", content.get("icon")));
         return Http.json(200, Json.obj("ok", true));
     }
 

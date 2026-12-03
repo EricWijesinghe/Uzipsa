@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import malkkeum.api.core.ApiError;
 import malkkeum.api.core.Body;
+import malkkeum.api.core.Config;
 import malkkeum.api.core.Http;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Ops;
@@ -37,16 +38,17 @@ import tools.jackson.databind.annotation.JsonNaming;
 public class ServiceGroupRoutes {
     private static final String PUBLIC_CACHE = "public, max-age=60";
     private static final int MAX_TITLE_CHARS = 40;
-    private static final int MAX_ICON_CHARS = 40;
 
     private final JdbcClient db;
     private final Guard guard;
     private final TransactionTemplate tx;
+    private final Config cfg;
 
-    public ServiceGroupRoutes(JdbcClient db, Guard guard, TransactionTemplate tx) {
+    public ServiceGroupRoutes(JdbcClient db, Guard guard, TransactionTemplate tx, Config cfg) {
         this.db = db;
         this.guard = guard;
         this.tx = tx;
+        this.cfg = cfg;
     }
 
     /** Groups with their member services; `public` keeps active groups and visible active services only. */
@@ -99,13 +101,9 @@ public class ServiceGroupRoutes {
         return len >= 1 && len <= MAX_TITLE_CHARS;
     }
 
-    static boolean validIcon(String icon) {
-        return icon.length() >= 1 && icon.length() <= MAX_ICON_CHARS && icon.chars().allMatch(c -> (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_');
-    }
-
     static boolean validUpdate(GroupUpdate u) {
         boolean unique = new HashSet<>(u.services()).size() == u.services().size();
-        return validTitlePart(u.title().ko()) && validTitlePart(u.title().en()) && u.sortOrder() >= 0 && validIcon(u.icon()) && !u.services().isEmpty()
+        return validTitlePart(u.title().ko()) && validTitlePart(u.title().en()) && u.sortOrder() >= 0 && !u.icon().isEmpty() && !u.services().isEmpty()
                 && unique && ServiceGroup.validConfig(u.config());
     }
 
@@ -118,12 +116,13 @@ public class ServiceGroupRoutes {
         p.end();
         if (!ServiceGroup.GROUP_CODES.contains(code)) throw ApiError.notFound();
         if (!validUpdate(u)) throw ApiError.badRequest("invalid_group");
-        tx.executeWithoutResult(st -> applyGroup(code, u));
-        Ops.audit(db, "staff", a.id(), "service_group.update", code, Json.obj("services", u.services(), "active", u.active()));
+        String icon = ServiceIcons.stored(db, cfg, u.icon());
+        tx.executeWithoutResult(st -> applyGroup(code, u, icon));
+        Ops.audit(db, "staff", a.id(), "service_group.update", code, Json.obj("services", u.services(), "active", u.active(), "icon", icon));
         return Http.json(200, Json.obj("ok", true));
     }
 
-    private void applyGroup(String code, GroupUpdate u) {
+    private void applyGroup(String code, GroupUpdate u, String icon) {
         SqlArrayValue services = new SqlArrayValue("text", u.services().toArray());
         long found = Sql.on(db, "SELECT count(*) FROM services WHERE code = ANY($1)", services).query(Long.class).single();
         if (found != u.services().size()) throw ApiError.badRequest("unknown_service");
@@ -134,7 +133,7 @@ public class ServiceGroupRoutes {
         }
         Map<String, Object> title = Json.obj("ko", RustStr.trim(u.title().ko()), "en", RustStr.trim(u.title().en()));
         int n = Sql.on(db, "UPDATE service_groups SET title = $2, sort_order = $3, active = $4, icon = $5, config = $6, updated_at = now() WHERE code = $1",
-                code, Sql.jsonb(title), u.sortOrder(), u.active(), u.icon(), Sql.jsonb(u.config())).update();
+                code, Sql.jsonb(title), u.sortOrder(), u.active(), icon, Sql.jsonb(u.config())).update();
         if (n == 0) throw ApiError.notFound();
     }
 }

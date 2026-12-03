@@ -33,9 +33,7 @@ class CountsGrid extends StatelessWidget {
     return tileRows([
       for (final (i, u) in service.units.indexed)
         _CountTile(
-          icon: service.code == 'aircon'
-              ? 'ac_${u.labelKey}'
-              : 'svc_${service.code}',
+          icon: service.code == 'aircon' ? 'ac_${u.labelKey}' : service.icon,
           label: t.unit(u.labelKey),
           subtitle: t.duration(u.minutes),
           trailing: context.won(u.price),

@@ -23,7 +23,8 @@ export interface Service {
   pricing: Pricing;
   needs_preparation?: boolean;
   max_pyeong?: number | null;
-  content?: { image_url?: string } & Record<string, unknown>;
+  /** `icon`: a bundled art key or the public link of the office's own picture, set in the console. */
+  content?: { image_url?: string; icon?: string } & Record<string, unknown>;
 }
 
 export interface ServiceGroup {
@@ -69,6 +70,12 @@ export function countsMinutes(s: Service, counts: readonly number[]): number {
 
 /** False for quote services: they have no fixed price to pay online, so the customer catalogue leaves them out. */
 export const isListed = (s: Service) => s.pricing.type !== 'quote';
+
+/** The icon id a service shows: the one set in the console, else its bundled `svc_<code>` art. */
+export const serviceIcon = (s: Pick<Service, 'code' | 'content'>) => {
+  const icon = s.content?.icon;
+  return typeof icon === 'string' && icon !== '' ? icon : `svc_${s.code}`;
+};
 
 /** Largest count one option accepts. */
 export const countCap = (s: Service) => s.pricing.max_each ?? MAX_COUNT;
