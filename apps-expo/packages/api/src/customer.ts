@@ -280,7 +280,9 @@ export const getConfig = (api: Api) => call<Json>(api, 'GET', '/v1/config');
 export const listContent = (api: Api, kind: 'banner' | 'notice' | 'news' | 'tip' | 'faq' | 'legal') =>
   call<ContentItem[]>(api, 'GET', '/v1/content', { query: { kind } });
 export const cancellationPolicy = (api: Api) => call<Json>(api, 'GET', '/v1/policy/cancellation');
-export const publicReviews = (api: Api) => call<Json[]>(api, 'GET', '/v1/public/reviews');
+/** Visible reviews, newest first (후기 전체 c26a): rating, body, masked name, service_code, created_at; 20 a page. */
+export const publicReviews = (api: Api, cursor?: string | null) =>
+  page<Json>(api, '/v1/public/reviews', { limit: 20, cursor });
 export const publicProof = (api: Api) => call<Json>(api, 'GET', '/v1/public/proof');
 
 /** Error report for the global handler and the error boundary; the caller ignores a failure of the report itself. */

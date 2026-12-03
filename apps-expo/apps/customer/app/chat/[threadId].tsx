@@ -1,12 +1,12 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  getBrand,
   listMessages,
   markThreadRead,
   parseQuoteBody,
@@ -18,21 +18,33 @@ import {
   type ChatMessage,
 } from '@uzipsa/api';
 import {
+  PAY_REQUEST_HOURS,
   dateLabel,
-  payHoursLeft,
   quotePayable,
   quoteState,
   seoulDate,
+  timeLabel,
   v1Stage,
   visitLabel,
   type QuoteState,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Field, MIN_TOUCH, PayCard, TextButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
 import { useBooking, useThreads } from '../../src/api';
+import {
+  Bubble,
+  ChatHeader,
+  ChatPayCard,
+  Composer,
+  DayPill,
+  QuickReplies,
+  RequestCard,
+  SmallButton,
+  TeamRow,
+  type PayCardState,
+} from '../../src/chat-parts';
 import { bookingPath, threadTitle } from '../../src/flow';
-import { BackHeader } from '../../src/header';
 import { usePay } from '../../src/pay';
 import { isPendingBooking } from '../../src/pending';
 import { pickPhoto } from '../../src/photo';
@@ -46,13 +58,14 @@ const PAGE = 50;
 const LOAD_OLDER_AT = 80;
 
 /**
- * Chat room (c15-c19, c21, c24): history oldest first, live through realtime, text and photo, system lines, and the
- * payment request card, the only place a payment starts. Older pages load at the top; while the booking waits for
+ * Chat room (c14a, c14b, c15-c19, c21, c24): history oldest first, live through realtime, text and photo, team lines
+ * with the avatar, quick replies, and the payment request card, the only place a payment starts. A general chat with
+ * no message yet shows the team's greeting (c14b). Older pages load at the top; while the booking waits for
  * payment and its card is not loaded yet, pages above load until it is, so payment never depends on the window.
  */
 export default function ChatRoom() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
-  const { t, service, error } = useT();
+  const { t, service, error, brand, lang, system } = useT();
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -67,6 +80,8 @@ export default function ChatRoom() {
     getNextPageParam: (older) => (older.length >= PAGE ? older[0]?.created_at : undefined),
   });
   const pay = usePay();
+  const brandInfo = useQuery({ queryKey: ['brand'], queryFn: () => getBrand(api) });
+  const hours = typeof brandInfo.data?.support_hours === 'string' ? brandInfo.data.support_hours : t('chatHours');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -102,10 +117,11 @@ export default function ChatRoom() {
       setSending(false);
     }
   };
-  const sendMessage = () =>
+  const sendMessage = (value: string) =>
     send(async () => {
-      await sendText(api, threadId, text.trim());
-      setText('');
+      if (value.trim() === '') return;
+      await sendText(api, threadId, value.trim());
+      if (value === text) setText('');
     });
   const sendPicture = () =>
     send(async () => {
@@ -114,12 +130,31 @@ export default function ChatRoom() {
     });
 
   const state = quoteState(list);
+  const general = !thread?.booking_id;
+  const title = !general
+    ? t('chatTeamName', { brand })
+    : thread?.topic === 'other' || !thread
+      ? count === 0
+        ? t('chatNew')
+        : t('chatGeneral')
+      : threadTitle(thread.topic, t, service);
+  const stage = booking ? v1Stage(booking) : null;
+  const quick = general
+    ? count === 0
+      ? QUICK_NEW
+      : thread?.topic === 'other'
+        ? QUICK_GENERAL
+        : []
+    : stage === 'consult' || stage === 'requested'
+      ? QUICK_BOOKING
+      : [];
   return (
     <SafeAreaView style={s.screen}>
-      <BackHeader
-        title={thread ? threadTitle(thread.topic, t, service) : t('chatTitle')}
+      <ChatHeader
+        title={title}
+        subtitle={t('chatReplyLine', { hours })}
         right={
-          booking ? <TextButton label={t('viewBooking')} onPress={() => router.push(bookingPath(booking))} /> : null
+          booking ? <SmallButton label={t('viewBooking')} onPress={() => router.push(bookingPath(booking))} /> : null
         }
       />
       <KeyboardAvoidingView style={s.screen} behavior="padding">
@@ -141,59 +176,57 @@ export default function ChatRoom() {
           {isFetchingNextPage ? <ActivityIndicator color={light.brand} /> : null}
           {messages.data === undefined ? (
             <Loading error={messages.error} onRetry={() => void messages.refetch()} />
-          ) : count === 0 ? (
-            <Txt color={light.inkMuted} style={s.center}>
-              {t('chatEmpty')}
-            </Txt>
+          ) : count === 0 && general ? (
+            <>
+              <DayPill text={dateLabel(seoulDate(), lang)} />
+              <TeamRow>
+                <Bubble>
+                  <Txt>{t('chatWelcome', { brand })}</Txt>
+                </Bubble>
+              </TeamRow>
+            </>
           ) : null}
-          {list.map((m, i) => (
-            <View key={m.id} style={s.item}>
-              {i === 0 || seoulDate(new Date(list[i - 1]?.created_at ?? '')) !== seoulDate(new Date(m.created_at)) ? (
-                <DayDivider at={m.created_at} />
-              ) : null}
-              <Message m={m} state={state} onPay={(bookingId) => void pay.start(bookingId, m.id)} busy={pay.busy} />
-            </View>
-          ))}
+          {list.map((m, i) => {
+            const day = seoulDate(new Date(m.created_at));
+            const newDay = i === 0 || seoulDate(new Date(list[i - 1]?.created_at ?? '')) !== day;
+            const received = systemCode(m) === RECEIVED;
+            return (
+              <View key={m.id} style={s.item}>
+                {newDay ? (
+                  <DayPill text={received ? `${dateLabel(day, lang)} · ${system(RECEIVED)}` : dateLabel(day, lang)} />
+                ) : null}
+                {newDay && received ? null : (
+                  <Message m={m} state={state} onPay={(bookingId) => void pay.start(bookingId, m.id)} busy={pay.busy} />
+                )}
+              </View>
+            );
+          })}
         </ScrollView>
-        <View style={s.composer}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('chatPhoto')}
-            disabled={sending}
-            onPress={() => void sendPicture()}
-            style={s.iconButton}
-          >
-            <MaterialIcons name="photo-camera" size={24} color={light.inkSoft} />
-          </Pressable>
-          <Field
-            value={text}
-            onChangeText={setText}
-            placeholder={t('chatHint')}
-            accessibilityLabel={t('chatHint')}
-            maxLength={MAX_TEXT}
-            multiline
-            style={s.input}
-          />
-          <TextButton
-            label={t('chatSend')}
-            onPress={() => void sendMessage()}
-            disabled={sending || text.trim() === ''}
-          />
-        </View>
+        <QuickReplies options={quick.map((k) => t(k))} onPick={(q) => void sendMessage(q)} />
+        <Composer
+          value={text}
+          onChange={setText}
+          onSend={() => void sendMessage(text)}
+          onPhoto={() => void sendPicture()}
+          busy={sending}
+          maxLength={MAX_TEXT}
+        />
       </KeyboardAvoidingView>
       {pay.ui}
     </SafeAreaView>
   );
 }
 
-function DayDivider({ at }: { at: string }) {
-  const { lang } = useT();
-  return (
-    <Txt variant="small" color={light.inkMuted} style={s.center}>
-      {dateLabel(seoulDate(new Date(at)), lang)}
-    </Txt>
-  );
-}
+const RECEIVED = 'consultation_received';
+/** Ready answers: a booking still in consultation (c15), a general chat (c14a), a new one (c14b). */
+const QUICK_BOOKING = ['chatQuickHello', 'chatQuickPrice', 'chatQuickTime'] as const;
+const QUICK_GENERAL = ['chatQuickThanks', 'chatQuickReceipt'] as const;
+const QUICK_NEW = ['chatQuickService', 'chatQuickPayment', 'chatQuickOther'] as const;
+
+const systemCode = (m: ChatMessage) =>
+  m.kind === 'system' && typeof m.body === 'object' && m.body !== null
+    ? String((m.body as { code?: unknown }).code ?? '')
+    : null;
 
 function Message({
   m,
@@ -208,13 +241,17 @@ function Message({
 }) {
   const { t, system, service, won, lang } = useT();
   const body = (typeof m.body === 'object' && m.body !== null ? m.body : {}) as Record<string, unknown>;
-  const mine = m.sender === 'customer';
+  const time = timeLabel(m.created_at, lang);
 
   if (m.kind === 'system') {
+    const line = system(String(body.code ?? ''), (body.params as Record<string, unknown> | undefined) ?? {});
+    if (body.code === RECEIVED) return <DayPill text={line} />;
     return (
-      <Txt variant="small" color={light.inkSoft} style={[s.center, s.system]}>
-        {system(String(body.code ?? ''), (body.params as Record<string, unknown> | undefined) ?? {})}
-      </Txt>
+      <TeamRow time={time}>
+        <Bubble>
+          <Txt>{line}</Txt>
+        </Bubble>
+      </TeamRow>
     );
   }
   if (m.kind === 'quote') {
@@ -222,29 +259,27 @@ function Message({
     if (!q) return <Txt style={s.center}>{t('sysUnknown')}</Txt>;
     const latest = state.latestQuoteId === m.id;
     const pending = isPendingBooking(q.booking_id);
-    const payable = quotePayable(state, m.id) && !pending;
-    const closed = !latest
-      ? t('quoteSuperseded')
-      : state.paid
-        ? t('quotePaid')
-        : state.closed
-          ? t('quoteClosed')
-          : pending
-            ? t('payStatusPending')
-            : undefined;
+    const card: PayCardState =
+      quotePayable(state, m.id) && !pending
+        ? { kind: 'open', label: t('quotePayFull'), onPress: () => onPay(q.booking_id), busy }
+        : !latest
+          ? { kind: 'closed', label: t('quoteSuperseded') }
+          : state.paid
+            ? { kind: 'paid', label: t('quotePaid') }
+            : state.closed
+              ? { kind: 'closed', label: t('quoteClosed') }
+              : { kind: 'off', label: t('payStatusPending') };
     return (
-      <PayCard
-        title={t('quoteConfirmedTitle')}
-        amount={won(q.final_price)}
-        visit={`${t('quoteVisit')} ${visitLabel(q.visit_date, q.start_hour, lang)}`}
-        notes={[
-          t('quotePayFullLine'),
-          ...(q.note ? [q.note] : []),
-          ...(payable && state.deadline ? [t('payHoursLeft', { hours: payHoursLeft(state.deadline) })] : []),
-        ]}
-        action={payable ? { label: t('quotePayFull'), onPress: () => onPay(q.booking_id), busy } : undefined}
-        closedLabel={closed}
-      />
+      <TeamRow>
+        <ChatPayCard
+          title={t('quoteConfirmedTitle')}
+          amount={won(q.final_price)}
+          visit={`${t('quoteVisit')} · ${visitLabel(q.visit_date, q.start_hour, lang)}`}
+          note={t('quotePayLine', { hours: PAY_REQUEST_HOURS })}
+          memo={q.note ?? undefined}
+          state={card}
+        />
+      </TeamRow>
     );
   }
   if (m.kind === 'card') {
@@ -252,52 +287,35 @@ function Message({
     const date = typeof body.visit_date === 'string' ? body.visit_date : null;
     const hour = typeof body.start_hour === 'number' ? body.start_hour : null;
     const estimate = typeof body.estimate === 'number' ? body.estimate : null;
+    const rows: [string, string, boolean?][] = [];
+    if (date && hour !== null) rows.push([t('quoteWishedVisit'), visitLabel(date, hour, lang)]);
+    if (code) rows.push([t('chatRequestType'), service(code)]);
+    if (estimate !== null) rows.push([t('estimate'), won(estimate), true]);
     return (
-      <View style={s.card}>
-        <Txt variant="label" color={light.brand}>
-          {code ? t('chatRequestTitle', { service: service(code) }) : t('requestCard')}
-        </Txt>
-        {date && hour !== null ? <Txt>{`${t('quoteWishedVisit')} ${visitLabel(date, hour, lang)}`}</Txt> : null}
-        {estimate !== null ? <Txt>{`${t('estimate')} ${won(estimate)}`}</Txt> : null}
-      </View>
+      <TeamRow time={time}>
+        <RequestCard title={code ? t('chatRequestTitle', { service: service(code) }) : t('requestCard')} rows={rows} />
+      </TeamRow>
     );
   }
   const url = typeof body.url === 'string' ? body.url : null;
+  const content =
+    m.kind === 'photo' && url ? (
+      <Image source={{ uri: url }} style={s.photo} contentFit="cover" accessibilityLabel={t('chatPhoto')} />
+    ) : (
+      <Txt selectable>{typeof body.text === 'string' ? body.text : ''}</Txt>
+    );
+  if (m.sender === 'customer') return <Bubble mine>{content}</Bubble>;
   return (
-    <View style={[s.bubble, mine ? s.mine : s.theirs]}>
-      {!mine ? (
-        <Txt variant="label" color={light.inkMuted}>
-          {t('chatTeam')}
-        </Txt>
-      ) : null}
-      {m.kind === 'photo' && url ? (
-        <Image source={{ uri: url }} style={s.photo} contentFit="cover" accessibilityLabel={t('chatPhoto')} />
-      ) : (
-        <Txt selectable>{typeof body.text === 'string' ? body.text : ''}</Txt>
-      )}
-    </View>
+    <TeamRow time={time}>
+      <Bubble>{content}</Bubble>
+    </TeamRow>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.surface },
-  list: { padding: space.gutter, gap: space.md },
-  item: { gap: space.sm },
+  list: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
+  item: { gap: space.md },
   center: { textAlign: 'center' },
-  system: { paddingHorizontal: space.xl },
-  bubble: { maxWidth: '80%', padding: space.md, borderRadius: radii.input, gap: 2 },
-  mine: { alignSelf: 'flex-end', backgroundColor: light.primaryTint },
-  theirs: { alignSelf: 'flex-start', backgroundColor: light.surfaceHigh },
   photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: radii.chip },
-  card: { borderWidth: 1, borderColor: light.line, borderRadius: radii.card, padding: space.lg, gap: space.xs },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    padding: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: light.line,
-  },
-  iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, maxHeight: 120 },
 });

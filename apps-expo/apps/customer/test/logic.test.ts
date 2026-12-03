@@ -202,7 +202,7 @@ describe('booking flow rules', () => {
 
 describe('chat list labels', () => {
   it('names threads by topic', () => {
-    expect(threadTitle('other', t, service)).toBe('기타 문의');
+    expect(threadTitle('other', t, service)).toBe('일반 문의');
     expect(threadTitle('move_in', t, service)).toBe('입주 청소 상담');
     expect(threadTitle('kitchen', t, service)).toBe('주방 청소 문의');
     expect(threadTitle('쿠폰 사용 문의', t, service)).toBe('쿠폰 사용 문의');

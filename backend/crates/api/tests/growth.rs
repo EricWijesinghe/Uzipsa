@@ -119,11 +119,13 @@ async fn public_proof_hides_small_counts_masks_names_and_respects_moderation(poo
     assert!(proof["review_count"].is_null(), "one review is too few to show: {proof}");
     assert!(proof["rating"].is_null());
     assert_eq!(proof["reviews"][0]["name"], "김*수", "masked name");
+    assert!(proof["reviews"][0]["service_code"].is_string(), "the review names its service: {proof}");
 
     let (st, all) = call(&app, "GET", "/v1/public/reviews?limit=1", None, None).await;
     assert_eq!(st, StatusCode::OK, "{all}");
     assert_eq!(all[0]["name"], "김*수", "full list masks names too");
     assert_eq!(all[0]["rating"], 5);
+    assert_eq!(all[0]["service_code"], proof["reviews"][0]["service_code"], "the full list names it too");
     let (st, bad) = call(&app, "GET", "/v1/public/reviews?limit=0", None, None).await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
 

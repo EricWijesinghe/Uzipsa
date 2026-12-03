@@ -31,6 +31,7 @@ import {
 } from '../../src/api';
 import { useOpenChat } from '../../src/chat';
 import { bookingPath, whenLabel } from '../../src/flow';
+import { HomeReviews } from '../../src/home-reviews';
 import { couponName } from '../../src/pay';
 import { Loading } from '../../src/screen';
 import { requireSignIn } from '../../src/sign-in';
@@ -105,6 +106,7 @@ export default function Home() {
             </View>
             <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
             <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
+            <HomeReviews />
             <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
           </>
         ) : (
