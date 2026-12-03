@@ -130,6 +130,9 @@ public class Retention {
         long leads = purgeLeads(db);
         if (leads > 0) LOG.info("unconverted leads purged n={}", leads);
         purgeCalls(db);
+        // Java only (the import has no Rust side): brain's Drive photo index rows past their retention period (plan Q9).
+        long photos = db.sql("DELETE FROM import_photo_index WHERE keep_until < current_date").update();
+        if (photos > 0) LOG.info("imported photo index rows purged n={}", photos);
         // Deleted customers' unpaid checkouts keep their booking snapshot only while a late payment could still land.
         long snapshots = db.sql("""
                 UPDATE checkouts c SET draft = NULL, virtual_account = NULL FROM users u

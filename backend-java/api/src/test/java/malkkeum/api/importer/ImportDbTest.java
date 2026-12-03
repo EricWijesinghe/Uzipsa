@@ -65,10 +65,12 @@ class ImportDbTest {
     @BeforeEach
     void clean() {
         TestDb.truncate(db, t.tx(), "import_log, import_rows, booking_aliases, import_stage_brain_rows, import_stage_cleanus_rows, import_stage_counselor_rows,"
-                + " import_batches, message_archive, user_consents, " + String.join(", ", SIDE_EFFECTS) + ", booking_tags, tags, bookings, users, " + DESK);
+                + " import_batches, message_archive, user_consents, import_photo_index, import_wallet_statements, price_addons, "
+                + String.join(", ", SIDE_EFFECTS) + ", booking_tags, tags, bookings, users, " + DESK);
         Sql.on(db, "UPDATE price_adjustments SET multiplier = 1.150 WHERE kind = 'condition' AND code = 'occupied'").update();
         Sql.on(db, "UPDATE price_adjustments SET multiplier = 1.050 WHERE kind = 'housing' AND code = 'villa'").update();
         Features.set(db, Features.IMPORT_COUNSELOR, false);
+        Features.set(db, Features.IMPORT_BRAIN, true);
         Sql.on(db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT DO NOTHING", SERVICE).update();
     }
 
@@ -148,12 +150,13 @@ class ImportDbTest {
             assertEquals(300_000, n(v, "money_by_month", "2026-10", "paid"), "the cancelled order's kept deposit is not in paid");
             assertEquals(1, n(v, "money_by_month", "2026-10", "cancelled"));
             assertEquals(1, n(v, "flagged", "visit_date_defaulted_to_order_date"));
-            assertEquals(4, n(v, "flagged", "brain_status_provisional"));
+            assertEquals(1, n(v, "flagged", "brain_never_filled"));
             List<?> tables = (List<?>) Json.at(v, "report", "tables");
-            assertTrue(tables.contains(Json.obj("table", "users", "rows", 2L, "status", "pending_target", "target", "staff / pros(kind=crew) / team_members",
-                    "staged", 2L)), tables.toString());
-            assertTrue(tables.stream().anyMatch(x -> Json.obj("table", "ip_consultation_limits_weekly", "rows", 1L, "status", "dropped", "target", null,
-                    "staged", 0L).equals(x)));
+            assertTrue(tables.contains(Json.obj("table", "users", "rows", 3L, "status", "pending_target", "target", "staff / pros(kind=crew) / team_members",
+                    "staged", 3L)), tables.toString());
+            assertTrue(tables.stream().anyMatch(x -> Json.obj("table", "ip_consultation_limits_weekly", "rows", 1L, "status", "dropped", "target",
+                    "b4: spam limits keyed by visitor address", "staged", 0L).equals(x)));
+            assertBrainPricesWalletsPhotos(v, first.id());
             assertNotNull(v.get("summary_ko"));
 
             assertEquals(4, count("SELECT count(*) FROM bookings WHERE channel = 'import' AND source_system = 'brain' AND payment_mode = 'offline' AND pre_v1"));
@@ -161,8 +164,9 @@ class ImportDbTest {
             assertEquals(4, count("SELECT count(*) FROM booking_aliases"));
             assertEquals(300_000, count("SELECT paid_amount FROM bookings b JOIN booking_aliases a ON a.booking_id = b.id WHERE a.alias = 'B-0001' AND b.status = 3"));
             assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows WHERE src_table = 'orders'"), "mapped rows leave staging at commit");
-            assertEquals(2, count("SELECT count(*) FROM import_stage_brain_rows WHERE src_table = 'users'"), "pending-target rows stay for Phase 1-3");
+            assertEquals(3, count("SELECT count(*) FROM import_stage_brain_rows WHERE src_table = 'users'"), "pending-target rows stay for Phase 1-3");
             assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows WHERE (data -> 'hashed_password') IS NOT NULL"));
+            assertEquals(0, count("SELECT count(*) FROM import_stage_brain_rows WHERE (data -> 'account_number') IS NOT NULL"), "no bank account is staged");
             assertNoSideEffects();
 
             UUID ib1 = Sql.on(db, "SELECT id FROM bookings WHERE number = 'IB-1'").query(UUID.class).single();
@@ -179,6 +183,7 @@ class ImportDbTest {
             exec(src, "UPDATE orders SET estimate_amount = 320000 WHERE id = 3");
             exec(src, "UPDATE orders SET counselor_notes = '바뀐 메모' WHERE id = 1");
             exec(src, "DELETE FROM orders WHERE id = 5");
+            exec(src, "UPDATE pricing_policies SET price_per_area = 13500 WHERE id = 3");
             Sql.on(db, "UPDATE bookings SET status = -1, cancelled_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1", ib1).update();
             Run delta = importAll(Source.BRAIN, src, Map.of());
             assertEquals(1, n(delta.view(), "entities", "orders", "changed"));
@@ -188,20 +193,107 @@ class ImportDbTest {
             assertEquals(320_000, count("SELECT estimate FROM bookings WHERE number = 'IB-3'"));
             assertEquals(1, count("SELECT count(*) FROM import_rows WHERE src_key = '5' AND tombstoned_at IS NOT NULL"));
             assertEquals(4, count("SELECT count(*) FROM bookings"), "a tombstone keeps the Uzipsa booking");
+            assertEquals(1, n(delta.view(), "entities", BrainImport.PRICES, "changed"));
+            assertEquals(1, count("SELECT count(*) FROM price_tiers WHERE multiplier = 0.900000"));
 
             ApiError order = assertThrows(ApiError.class, () -> importer.revert(first.id(), DEV));
             assertEquals("import_revert_newer_first", order.code());
             importer.revert(delta.id(), DEV);
             assertEquals(250_000, count("SELECT estimate FROM bookings WHERE number = 'IB-3'"));
+            assertEquals(1, count("SELECT count(*) FROM price_tiers WHERE multiplier = 0.866667"), "the revert puts the old bands back");
             assertEquals(0, count("SELECT count(*) FROM import_rows WHERE tombstoned_at IS NOT NULL"));
             importer.revert(again.id(), DEV);
             Sql.on(db, "INSERT INTO user_consents (user_id, kind, version, granted) VALUES ($1, 'terms', 'v1', TRUE)", customer).update();
             importer.revert(first.id(), DEV);
             assertEquals(0, count("SELECT count(*) FROM bookings") + count("SELECT count(*) FROM booking_aliases") + count("SELECT count(*) FROM import_rows"));
+            assertEquals(0, count("SELECT count(*) FROM price_matrix") + count("SELECT count(*) FROM price_tiers") + count("SELECT count(*) FROM price_addons")
+                    + count("SELECT count(*) FROM regions") + count("SELECT count(*) FROM import_wallet_statements") + count("SELECT count(*) FROM import_photo_index"));
             assertEquals(1, count("SELECT count(*) FROM users WHERE id = $1", customer), "a customer who signed up since keeps the account");
             assertEquals(1, count("SELECT count(*) FROM users"));
             assertEquals(1, count("SELECT count(*) FROM user_consents"));
             assertNoSideEffects();
+        }
+    }
+
+    /** brain's prices, estimate options, wallets' closing statement and Drive photo index after the first import. */
+    private static void assertBrainPricesWalletsPhotos(Map<String, Object> v, UUID batch) {
+        assertEquals(3, n(v, "entities", BrainImport.PRICES, "new"), "one row per region x service");
+        assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", BrainImport.PRICES, "balanced"));
+        assertEquals(2, n(v, "entities", "regions", "new"));
+        assertEquals(2, n(v, "entities", "additional_options", "new"));
+        assertEquals(1, n(v, "entities", "additional_options", "dropped", "name_blank"));
+        assertEquals(2, n(v, "entities", "wallets", "new"));
+        assertEquals(2, n(v, "entities", "drive_files", "new"));
+        assertEquals(1, n(v, "entities", "drive_files", "dropped", "not_before_after"));
+        assertEquals(1, n(v, "entities", "drive_files", "dropped", "folder_unmatched"));
+        assertEquals(1, n(v, "flagged", "price_lowest_band_starts_above_zero"));
+        assertEquals(2, n(v, "wallets", "wallets"));
+        assertEquals(1, n(v, "wallets", "open"));
+        assertEquals(100_000, n(v, "wallets", "balance_total"));
+        assertEquals(1, n(v, "wallets", "ledger_mismatches"));
+        assertEquals(20_000, n(v, "wallets", "pending_amount"));
+        assertEquals(1, n(v, "wallets", "rejected_not_refunded"));
+        assertEquals(0, n(v, "wallets", "paid_out"));
+        assertEquals(1, n(v, "flagged", "wallet_balance_open"));
+        assertEquals(1, n(v, "flagged", "wallet_ledger_mismatch"));
+        assertEquals(1, n(v, "settlements_by_leader", "L1", "paid"));
+        assertEquals(Boolean.FALSE, Json.at(v, "report", "decisions", "b_d6_wallet_payout"));
+
+        assertEquals(15_000, count("SELECT price_per_pyeong FROM price_matrix WHERE region_code = 'brain-1' AND service = 'move_in' AND brand_id IS NULL"));
+        assertEquals(3, count("SELECT count(*) FROM price_tiers t JOIN price_matrix m ON m.id = t.matrix_id WHERE m.region_code = 'brain-1' AND m.service = 'move_in'"));
+        assertEquals(1, count("SELECT count(*) FROM price_tiers t JOIN price_matrix m ON m.id = t.matrix_id WHERE m.service = 'move_in' AND m.region_code = 'brain-1'"
+                + " AND t.max_pyeong = 29 AND t.multiplier = 0.933333"));
+        assertEquals(1, count("SELECT count(*) FROM price_tiers t JOIN price_matrix m ON m.id = t.matrix_id WHERE m.service = 'move_in' AND m.region_code = 'brain-1'"
+                + " AND t.max_pyeong IS NULL AND t.multiplier = 0.866667"));
+        assertEquals(20_000, count("SELECT price_per_pyeong FROM price_matrix WHERE service = 'move_in_villa'"));
+        assertEquals(1, count("SELECT count(*) FROM price_matrix WHERE region_code = 'brain-2'"));
+        assertEquals(1, count("SELECT count(*) FROM regions WHERE code = 'brain-1' AND name = '시험구'"));
+        assertEquals(1, count("SELECT count(*) FROM price_addons WHERE code = 'brain_opt_3' AND NOT active AND price = 50000"));
+        assertEquals(1, count("SELECT count(*) FROM import_wallet_statements WHERE brain_user_id = 'W1' AND balance = 100000 AND NOT closed AND pending_requests = 1"
+                + " AND worker_name = '작업자시험' AND NOT mismatch"));
+        assertEquals(1, count("SELECT count(*) FROM import_wallet_statements WHERE brain_user_id = 'W2' AND mismatch AND ledger_balance = 10000 AND rejected_amount = 50000"));
+        assertEquals(2, count("SELECT count(*) FROM import_photo_index p JOIN bookings b ON b.id = p.booking_id WHERE b.number = 'IB-1'"
+                + " AND p.keep_until = DATE '2029-10-05'"));
+        assertEquals(1, count("SELECT count(*) FROM import_photo_index WHERE kind = 'after' AND drive_file_id = 'fileA2'"));
+        assertEquals(1, count("SELECT count(*) FROM audit_log WHERE action = 'import.wallet_closeout' AND target = $1", batch.toString()));
+    }
+
+    @Test
+    void brainKeepsJoinedRegionSettingsAndPutsNoPhotoOnAGoneBooking() throws Exception {
+        try (Connection src = source(Source.BRAIN)) {
+            Sql.on(db, "INSERT INTO regions (code, name, sort, active) VALUES ('test-east', '시험동', 7, false)").update();
+            importAll(Source.BRAIN, src, Map.of());
+            assertEquals(1, count("SELECT count(*) FROM regions WHERE code = 'test-east' AND sort = 7 AND NOT active"), "a joined region keeps its order and off");
+            assertEquals(0, count("SELECT count(*) FROM regions WHERE code = 'brain-2'"));
+
+            Sql.on(db, "DELETE FROM bookings WHERE number = 'IB-3'").update();
+            exec(src, "INSERT INTO drive_files VALUES ('fileC1', '20261102_시험시_시험로_1', 'before', 'c1.jpg', 'image/jpeg', '2026-11-02 01:00:00')");
+            Run next = importAll(Source.BRAIN, src, Map.of());
+            assertEquals(2, n(next.view(), "entities", "drive_files", "dropped", "folder_unmatched"), "a booking deleted in Uzipsa gets no photos");
+            assertEquals(0, count("SELECT count(*) FROM import_photo_index WHERE drive_file_id = 'fileC1'"));
+        }
+    }
+
+    @Test
+    void brainCommitWaitsForItsSwitchAndPaidDeletionsBlock() throws Exception {
+        try (Connection src = source(Source.BRAIN)) {
+            Features.set(db, Features.IMPORT_BRAIN, false);
+            UUID id = stage(Source.BRAIN, src);
+            Map<String, Object> v = importer.dryRun(id, SERVICE, Map.of(), DEV);
+            importer.approve(id, (String) v.get("report_hash"), DEV);
+            assertEquals("import_switched_off", assertThrows(ApiError.class, () -> importer.commit(id, Map.of(), DEV)).code());
+            assertEquals(0, count("SELECT count(*) FROM bookings") + count("SELECT count(*) FROM price_matrix"));
+
+            exec(src, "UPDATE orders SET deleted_at = '2026-10-20 09:00:00' WHERE id = 1");
+            exec(src, "INSERT INTO pricing_policies VALUES (7, 2, 1, 2, 0, 10, 20000)");
+            exec(src, "INSERT INTO pricing_policies VALUES (8, 2, 1, 2, 12, 30, 19000)");
+            exec(src, "DROP TABLE drive_files");
+            UUID next = stage(Source.BRAIN, src);
+            Map<String, Object> bad = importer.dryRun(next, SERVICE, Map.of(), DEV);
+            assertEquals(1, n(bad, "unmapped", "brain_flags:deleted_but_settled"));
+            assertEquals(1, n(bad, "unmapped", "price_bands_gap"));
+            assertEquals(1, n(bad, "flagged", "drive_listing_missing"), "the import goes on without the Drive listing");
+            assertEquals(List.of("unmapped_values"), Json.at(bad, "report", "blocking"));
         }
     }
 
@@ -446,7 +538,7 @@ class ImportDbTest {
         try (Connection wrong = source(Source.COUNSELOR)) {
             UUID id = stage(Source.BRAIN, wrong);
             Map<String, Object> v = importer.dryRun(id, SERVICE, Map.of(), DEV);
-            assertEquals(List.of("mapped_table_missing:orders"), Json.at(v, "report", "blocking"));
+            assertTrue(((List<?>) Json.at(v, "report", "blocking")).contains("mapped_table_missing:orders"), String.valueOf(Json.at(v, "report", "blocking")));
             assertEquals("import_report_blocked", assertThrows(ApiError.class, () -> importer.approve(id, (String) v.get("report_hash"), DEV)).code());
         }
     }

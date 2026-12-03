@@ -30,6 +30,8 @@ final class Planner {
     private static final String ORDER_TAGS = "order_tag_values";
     /** Mapped tables a company may have no rows in; missing from the dump they still block (the dump is incomplete). */
     private static final Set<String> MAY_BE_EMPTY = Set.of("order_intakes", "balance_requests", TAG_GROUPS, TAGS, ORDER_TAGS);
+    /** brain's Drive listing is not part of its dump: missing, the import goes on without photos and the report says so. */
+    private static final String DRIVE_LISTING = "drive_files";
 
     private Planner() {}
 
@@ -112,6 +114,7 @@ final class Planner {
         Map<String, Long> phones = new HashMap<>();
         Map<String, String> orderPhone = new HashMap<>();
         Set<String> keptOrders = new HashSet<>();
+        Map<String, Transform.Booking> keptBookings = new HashMap<>();
         List<BookingOp> bookings = new ArrayList<>();
         Stats os = new Stats();
         if (source == Source.CLEANUS && opt.cleanusCompanyId() == null) blocking.add("cleanus_company_id_missing");
@@ -121,9 +124,12 @@ final class Planner {
         for (Source.Table t : source.tables()) {
             if (!t.mapped()) continue;
             Long n = tables.get(t.name());
-            // A counselor office may have no recordings, prices or rings yet; a dump without calls is not the desk's.
-            boolean mayBeEmpty = source == Source.COUNSELOR ? !t.name().equals("calls") : MAY_BE_EMPTY.contains(t.name());
-            if (n == null) blocking.add("mapped_table_missing:" + t.name());
+            // A counselor office may have no recordings, prices or rings yet; a dump without calls is not the desk's. A brain
+            // dump without orders is not brain's; its prices, wallets and options may be empty.
+            boolean mayBeEmpty = source == Source.COUNSELOR ? !t.name().equals("calls") : source == Source.BRAIN ? !t.name().equals(ORDERS)
+                    : MAY_BE_EMPTY.contains(t.name());
+            if (n == null && source == Source.BRAIN && t.name().equals(DRIVE_LISTING)) flagged.put("drive_listing_missing", 1L);
+            else if (n == null) blocking.add("mapped_table_missing:" + t.name());
             else if (n == 0 && !mayBeEmpty) blocking.add("mapped_table_empty:" + t.name());
         }
         if (tables.isEmpty()) blocking.add("dump_empty");
@@ -152,10 +158,14 @@ final class Planner {
             if (!same && c != null && held.containsKey(s.key())) {
                 // The app changed the booking or erased its customer since the import: the old system does not win.
                 os.drop(held.get(s.key()));
-                if (!c.tombstoned()) keptOrders.add(s.key());
+                if (!c.tombstoned()) {
+                    keptOrders.add(s.key());
+                    keptBookings.put(s.key(), b);
+                }
                 continue;
             }
             keptOrders.add(s.key());
+            keptBookings.put(s.key(), b);
             orderPhone.put(s.key(), b.phone());
             phones.merge(b.phone(), 1L, Long::sum);
             if (b.dateDefaulted()) flagged.merge("visit_date_defaulted_to_order_date", 1L, (x, y) -> (Long) x + (Long) y);
@@ -173,15 +183,18 @@ final class Planner {
         Set<String> keptMessages = new HashSet<>();
         long orphans = messages(staged, current, source, orderPhone, keptOrders, held, ms, messages, keptMessages, unmapped);
         List<Tomb> tombs = new ArrayList<>();
+        // Photos only go on a booking that still exists and whose customer was not erased (unchanged orders included).
+        keptBookings.keySet().removeIf(k -> held.containsKey(k) && !"changed_in_app".equals(held.get(k)));
         long orderTombs = tombs(curOrders, keptOrders, ORDERS, tombs);
         long msgTombs = tombs(current.getOrDefault(MESSAGES, Map.of()), keptMessages, MESSAGES, tombs);
         long tagTombs = tombs(current.getOrDefault(TAGS, Map.of()), keptTags, TAGS, tombs);
-        CounselorImport.Result desk = source == Source.COUNSELOR ? CounselorImport.plan(db, staged, current, tables, flagged, unmapped)
-                : new CounselorImport.Result(List.of(), Map.of(), Map.of(), List.of(), null);
+        CounselorImport.Result desk = switch (source) {
+            case COUNSELOR -> CounselorImport.plan(db, staged, current, tables, flagged, unmapped);
+            case BRAIN -> BrainImport.plan(db, staged, current, tables, flagged, unmapped, keptBookings);
+            case CLEANUS -> new CounselorImport.Result(List.of(), Map.of(), Map.of(), List.of(), null);
+        };
         tombs.addAll(desk.tombs());
         if (!unmapped.isEmpty()) blocking.add("unmapped_values");
-        // shortcut: brain status reads the main flags only until M7.4's full table; Transform.VERSION re-maps every row then.
-        if (source == Source.BRAIN && !keptOrders.isEmpty()) flagged.put("brain_status_provisional", (long) keptOrders.size());
 
         Map<String, Object> entities = new TreeMap<>();
         if (source.table(ORDERS).filter(Source.Table::mapped).isPresent()) entities.put(ORDERS, os.json(orderTombs, tables.getOrDefault(ORDERS, 0L)));
@@ -198,7 +211,11 @@ final class Planner {
         if (source == Source.CLEANUS) report.put("decisions", Decisions.json());
         if (source == Source.COUNSELOR) {
             report.put("decisions", Decisions.Counselor.json());
-            report.put("staff", desk.staff());
+            report.put("staff", desk.extra());
+        }
+        if (source == Source.BRAIN) {
+            report.put("decisions", Decisions.Brain.json());
+            report.putAll(desk.extra());
         }
         report.put("tables", tableList(source, tables, staged));
         report.put("entities", entities);
@@ -216,7 +233,14 @@ final class Planner {
     }
 
     private static Transform.Result transform(Source source, Map<String, Object> d, Options opt, Map<Integer, byte[]> keys, Map<String, Object> flagged) {
-        if (source == Source.BRAIN) return Transform.brain(d);
+        if (source == Source.BRAIN) {
+            // The flag table's note on an imported row (never_filled, completed_without_leader, ...), counted for the owner.
+            Transform.Result r = Transform.brain(d);
+            if (r.booking() != null) {
+                Transform.brainRule(d).map(Transform.BrainRule::flag).ifPresent(f -> flagged.merge("brain_" + f, 1L, (a, b) -> (Long) a + (Long) b));
+            }
+            return r;
+        }
         Long doda = opt.cleanusCompanyId();
         long owner = Transform.num(d.get("owner_company_id"));
         long executor = Transform.num(d.get("executor_company_id"));

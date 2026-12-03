@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.7.0] - Unreleased
+
+### Added
+- 오더 관리 시스템(brain) 자료 가져오기 (switch `import.brain`, off until the developer turns it on): the old order system's orders come in as phone bookings with their old order numbers, following one fixed table for every combination of its ticks (deleted, settled, 잔금 paid, leader set, form filled, 예약금 paid). A deleted order that was already settled or paid is not guessed: the check report stops until DODA decides.
+- The old price table comes over: one price row per region and cleaning type, priced at the smallest size band, with each band as a size step and its exact multiplier, and the estimate options as add-ons. Bands with a gap or an overlap stop the check report.
+- Worker wallets become a read-only closing list (balance, what the history adds up to, open and refused withdrawals). Nothing is paid out from it; the office settles every balance in the old system before the switch goes on.
+- Job photos stay in Google Drive: each BEFORE/AFTER photo is listed on its booking for 3 years after the visit, then the list entry is removed automatically.
+
 ## [3.6.0] - Unreleased
 
 ### Added
