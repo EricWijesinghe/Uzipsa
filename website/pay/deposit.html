@@ -6,8 +6,18 @@
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <title>예약금 결제</title>
-  <link rel="stylesheet" href="/pay/pay.css">
   <style>
+    /* White theme only (owner decision 2026-11-30); colours from packages/ui/tokens.ts. */
+    :root {
+      color-scheme: light;
+      --canvas: #F7FAFB; --surface: #FFFFFF; --line: #E3E9EC; --ink: #17232C; --ink-soft: #3A4A55; --ink-muted: #5A6B76;
+      --brand: #00838F; --fill: #00BCD4; --tint: #E3F4F8; --danger: #C8321F;
+      --ease: cubic-bezier(.22, .61, .36, 1);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--canvas); color: var(--ink); word-break: keep-all;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    main { max-width: 440px; margin: 0 auto; padding: 32px 16px 48px; }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px;
       box-shadow: 0 8px 24px rgba(23, 35, 44, .06); opacity: 0; transform: translateY(8px);
       transition: opacity .42s var(--ease), transform .42s var(--ease); }
@@ -18,20 +28,19 @@
     .row span:first-child { color: var(--ink-muted); }
     .amount { font-size: 28px; font-weight: 800; margin: 8px 0 20px; }
     .methods { display: grid; gap: 10px; margin-top: 20px; }
-    .methods button { font: inherit; font-size: 16px; font-weight: 700; min-height: 52px; border-radius: 14px; cursor: pointer;
+    button { font: inherit; font-size: 16px; font-weight: 700; min-height: 52px; border-radius: 14px; cursor: pointer;
       border: 1px solid var(--line); background: var(--surface); color: var(--ink);
       transition: background-color .24s var(--ease), border-color .24s var(--ease), transform .24s var(--ease), opacity .24s var(--ease); }
-    /* Selected: inset ring, not a thicker border, so nothing shifts. */
-    .methods button[aria-pressed="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); background: var(--tint); }
-    .methods button:active { transform: scale(.985); }
-    .methods button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-    .methods button[disabled] { opacity: .55; cursor: default; }
+    button.primary { background: var(--fill); border-color: var(--fill); color: var(--ink); }
+    button:active { transform: scale(.985); }
+    button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+    button[disabled] { opacity: .55; cursor: default; }
     .msg { color: var(--ink-soft); line-height: 1.6; margin: 0; }
     .err { color: var(--danger); margin: 16px 0 0; min-height: 1.4em; line-height: 1.5; opacity: 0; transition: opacity .3s var(--ease); }
     .err.on { opacity: 1; }
     .note { color: var(--ink-muted); font-size: 13px; line-height: 1.6; margin: 18px 0 0; }
     .pill { display: inline-block; background: var(--tint); color: var(--brand); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
-    @media (prefers-reduced-motion: reduce) { .card, .methods button, .err { transition: none; } .card { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .card, button, .err { transition: none; } .card { transform: none; } }
   </style>
 </head>
 <body>
@@ -40,22 +49,12 @@
       <p class="msg" id="loading">결제 정보를 불러오는 중이에요…</p>
     </section>
   </main>
-  <!-- Fixed to the bottom so the pay button is always in view; shown with the method choice only. -->
-  <div class="paybar" id="paybar" hidden>
-    <div class="paybar-in">
-      <p class="no-extra">결제 후 추가 금액이 발생하지 않습니다.</p>
-      <button type="button" class="pay" id="pay">결제하기</button>
-    </div>
-  </div>
   <script>
     // The office texts /pay/deposit.html#<token>. The token never reaches the server in a URL (fragment), is kept in
     // this tab only, and pays exactly the amount the link was sent for: the server opens the checkout, toss.html opens
     // the Toss window with the client key, and toss-success.html has the server confirm it. done.html sends us back here.
     (function () {
       var card = document.getElementById('card');
-      var bar = document.getElementById('paybar');
-      var payBtn = document.getElementById('pay');
-      var picked = null; // [booking, method] the pay button pays
       var KEY = 'mk.payLink';
       var token = location.hash.replace(/^#/, '');
       try {
@@ -70,7 +69,6 @@
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
       function won(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
       function show(html) {
-        bar.hidden = true;
         card.classList.remove('in');
         card.innerHTML = html;
         requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add('in'); }); });
@@ -96,27 +94,14 @@
       function choose(d, notice) {
         var offered = METHODS.filter(function (m) { return !enabled || enabled.indexOf(m[0]) >= 0; });
         var buttons = (offered.length ? offered : METHODS).map(function (m, i) {
-          return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (i === 0) + '">' + m[1] + '</button>';
+          return '<button type="button" data-m="' + m[0] + '"' + (i === 0 ? ' class="primary"' : '') + '>' + m[1] + '로 결제</button>';
         }).join('');
-        show(head(d) + '<p class="amount">' + won(d.amount) + '</p><div class="methods" role="group" aria-label="결제 수단">' + buttons + '</div>'
+        show(head(d) + '<p class="amount">' + won(d.amount) + '</p><div class="methods">' + buttons + '</div>'
           + '<p class="err' + (notice ? ' on' : '') + '" id="err" role="alert">' + esc(notice || '') + '</p>'
           + '<p class="note">결제는 토스페이먼츠 결제창에서 안전하게 진행돼요.</p>');
-        var all = card.querySelectorAll('button[data-m]');
-        picked = [d, all[0].getAttribute('data-m')];
-        Array.prototype.forEach.call(all, function (b) {
-          b.addEventListener('click', function () {
-            Array.prototype.forEach.call(all, function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-            picked = [d, b.getAttribute('data-m')];
-          });
+        Array.prototype.forEach.call(card.querySelectorAll('button[data-m]'), function (b) {
+          b.addEventListener('click', function () { start(d, b.getAttribute('data-m')); });
         });
-        payBtn.textContent = won(d.amount) + ' 결제하기';
-        payBtn.disabled = false;
-        bar.hidden = false;
-      }
-      payBtn.addEventListener('click', function () { if (picked) start(picked[0], picked[1]); });
-      function busy(on) {
-        Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = on; });
-        payBtn.disabled = on;
       }
       function setError(text) {
         var e = document.getElementById('err');
@@ -125,11 +110,11 @@
         e.classList.add('on');
       }
       function start(d, method) {
-        busy(true);
+        Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = true; });
         api('POST', '/v1/pay-links/' + encodeURIComponent(token) + '/checkout', { method: method }).then(function (r) {
           if (r.status === 404) return gone();
           if (r.status !== 200) {
-            busy(false);
+            Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = false; });
             var code = r.body && r.body.error && r.body.error.code;
             return setError(code === 'price_changed' ? '금액이 바뀌었어요. 새 링크를 요청해 주세요.'
               : code === 'payment_method_disabled' ? '지금은 이 결제 수단을 쓸 수 없어요. 다른 수단을 골라 주세요.'
@@ -139,7 +124,7 @@
           var p = new URLSearchParams({ checkout: c.id, channel: c.channel_key, amount: String(c.amount), method: c.method, name: c.order_name });
           location.href = '/pay/toss.html?' + p.toString();
         }, function () {
-          busy(false);
+          Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = false; });
           setError('연결이 끊겼어요. 잠시 뒤 다시 시도해 주세요.');
         });
       }

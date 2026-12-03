@@ -130,10 +130,8 @@ class IntegrationsWriteTest {
         Integrations on = base.apply(Section.TOSS_PAYMENTS, obj("{'client_key':'test_ck_w','secret_key':'test_sk_w','active':true}"));
         assertEquals(List.of(Integrations.TOSS), on.paymentGateways(List.of("card"), List.of("card")));
         assertEquals(List.of(), on.paymentGateways(List.of("cheque"), List.of("card")), "an unknown method reaches no gateway");
-        assertFalse(cfg.consultFirst(), "CONSULT_FIRST unset: pay at booking");
+        assertTrue(cfg.consultFirst(), "CONSULT_FIRST is on unless 0 or false");
         assertFalse(Config.from(Map.of("DATABASE_URL", "postgres://u:p@127.0.0.1:5432/x", "JWT_SECRET", "x".repeat(32), "DATA_KEY", "07".repeat(32),
                 "CONSULT_FIRST", " false ")::get).consultFirst());
-        assertTrue(Config.from(Map.of("DATABASE_URL", "postgres://u:p@127.0.0.1:5432/x", "JWT_SECRET", "x".repeat(32), "DATA_KEY", "07".repeat(32),
-                "CONSULT_FIRST", "1")::get).consultFirst());
     }
 }

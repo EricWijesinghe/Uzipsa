@@ -14,14 +14,6 @@ extension L10nX on BuildContext {
   String get lang => Localizations.localeOf(this).languageCode;
   String won(int amount) => formatWon(amount, lang);
 
-  /// A service's price for a list row, always a fixed amount: the price, or the first option with its label
-  /// ("벽걸이 79,000원"). Empty for a quote service (those stay out of the customer catalogue).
-  String priceLine(Service s) {
-    if (s.type == PricingType.fixed) return won(s.price ?? 0);
-    final u = s.units.firstOrNull;
-    return u == null ? '' : '${t.unit(u.labelKey)} ${won(u.price)}';
-  }
-
   /// The business name in the UI language (English name when set and English is picked).
   String get brandName => BrandScope.of(this).nameFor(lang);
 }

@@ -27,7 +27,7 @@ const catalogue = (call: FakeCall) => {
               chooser: 'list',
               icon: 'svc_living',
               badge: 'HOT',
-              services: ['kitchen', 'bathroom', 'window'],
+              services: ['kitchen', 'bathroom'],
             },
           ],
         },
@@ -37,7 +37,6 @@ const catalogue = (call: FakeCall) => {
         body: [
           { code: 'kitchen', pricing: { type: 'fixed', price: 45000, minutes: 120 } },
           { code: 'bathroom', pricing: { type: 'fixed', price: 59000, minutes: 90 } },
-          { code: 'window', pricing: { type: 'quote' } },
         ],
       };
     case 'GET /v1/content':
@@ -97,27 +96,23 @@ describe('browse', () => {
     expect(screen.getByText('파트너 모집 중')).toBeTruthy();
     expect(screen.getByText('1/1')).toBeTruthy();
     await fireEvent.press(screen.getByText('싱크대와 가스레인지까지'));
-    expect(await screen.findByText('예약하기')).toBeTruthy();
+    expect(await screen.findByText('상담 신청')).toBeTruthy();
   });
 
-  it('goes from a home group to the service detail with its final price', async () => {
+  it('goes from a home group to the service detail with its estimate', async () => {
     await setup('/');
     expect(await screen.findByText('HOT')).toBeTruthy();
     await fireEvent.press(screen.getByText('거주 청소'));
-    expect(await screen.findByText('화장실 청소')).toBeTruthy();
-    expect(screen.queryByText('창문 청소')).toBeNull(); // quote services stay out of the catalogue
     await fireEvent.press(await screen.findByText('주방 청소'));
     expect((await screen.findAllByText('45,000원')).length).toBe(2); // fact card and bottom bar (c07)
     expect(screen.getByText('2시간')).toBeTruthy();
-    expect(screen.getByText('금액 (VAT 포함)')).toBeTruthy();
-    expect(screen.getByText('결제 후 추가 금액이 발생하지 않습니다.')).toBeTruthy();
-    expect(screen.queryByText('예상 금액')).toBeNull();
-    expect(screen.getByText('예약하기')).toBeTruthy();
+    expect(screen.getAllByText('예상 금액').length).toBeGreaterThan(0);
+    expect(screen.getByText('상담 신청')).toBeTruthy();
   });
 
   it('asks a guest to sign in before booking, then signs in with the phone code', async () => {
     const { api, calls } = await setup('/service/kitchen');
-    await fireEvent.press(await screen.findByText('예약하기'));
+    await fireEvent.press(await screen.findByText('상담 신청'));
     expect(await screen.findByText('예약을 확정하려면 로그인하세요')).toBeTruthy();
 
     await fireEvent.changeText(screen.getByLabelText('휴대폰 번호를 알려주세요'), '01012345678');

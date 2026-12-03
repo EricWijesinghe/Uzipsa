@@ -186,28 +186,17 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.busy = false,
     this.color,
-    this.large = false,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
   final Color? color;
 
-  /// Taller with a bold 18px label: the pay button.
-  final bool large;
-
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !busy;
     final c = context.colors;
     final fill = color ?? context.primary;
-    // The theme's label base (same inherit flag, so enabled/disabled changes animate), bigger and bolder.
-    final bigLabel = large
-        ? Theme.of(context).filledButtonTheme.style?.textStyle
-              ?.resolve({})
-              ?.copyWith(fontSize: 18, fontWeight: FontWeight.w800)
-        : null;
-    final minSize = large ? const Size.fromHeight(60) : null;
     // Brand gradient unless the caller passes a solid color (e.g. danger).
     final gradient = color == null && enabled
         ? LinearGradient(
@@ -241,21 +230,12 @@ class PrimaryButton extends StatelessWidget {
               ? FilledButton.styleFrom(
                   backgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
-                  minimumSize: minSize,
-                  textStyle: bigLabel,
                 )
               : color == null
-              ? (large
-                    ? FilledButton.styleFrom(
-                        minimumSize: minSize,
-                        textStyle: bigLabel,
-                      )
-                    : null)
+              ? null
               : FilledButton.styleFrom(
                   backgroundColor: color,
                   foregroundColor: _labelOn(color!),
-                  minimumSize: minSize,
-                  textStyle: bigLabel,
                 ),
           // Haptic on tap; busy/disabled never fire.
           onPressed: busy || onPressed == null ? null : _tap,
@@ -312,62 +292,6 @@ class BottomActionBar extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-/// Pay CTA fill: the text-safe dark teal under a white label in light mode (>= 4.5:1), never the owner's
-/// possibly light fill colour; null keeps the theme's dark-mode gradient.
-Color? payFill(BuildContext context) =>
-    context.colors.isDark ? null : context.primary;
-
-/// Reassurance line above a pay button, in body ink (not muted grey) so it reads at a glance.
-class PayNote extends StatelessWidget {
-  const PayNote(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Icon(Icons.check_circle_rounded, size: 18, color: context.primary),
-      const SizedBox(width: 6),
-      Flexible(
-        child: KeepAllText(
-          text,
-          style: context.text.bodyMedium?.copyWith(
-            color: context.colors.ink,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// Pay bar pinned to the bottom of the screen: [note] above a large, high-contrast, full-width pay button.
-class PayBar extends StatelessWidget {
-  const PayBar({
-    super.key,
-    required this.label,
-    required this.note,
-    required this.onPressed,
-    this.busy = false,
-  });
-  final String label;
-  final String note;
-  final VoidCallback? onPressed;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) => BottomActionBar(
-    summary: PayNote(note),
-    child: PrimaryButton(
-      label: label,
-      onPressed: onPressed,
-      busy: busy,
-      color: payFill(context),
-      large: true,
     ),
   );
 }

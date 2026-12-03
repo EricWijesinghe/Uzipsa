@@ -40,8 +40,7 @@ struct Env {
 async fn env(pool: PgPool) -> Env {
     seed_catalog(&pool).await;
     let (app, state) = consult_app(pool.clone());
-    // Migration 9500 stores the switch off on every database and the stored value wins over the seed, so the
-    // consult-first flow is turned on like a console save.
+    // A stored switch wins over the startup seed, so the consult-first flow is turned on like a console save.
     sqlx::query("INSERT INTO settings (key, value) VALUES ('reg.consult_first', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'")
         .execute(&pool)
         .await

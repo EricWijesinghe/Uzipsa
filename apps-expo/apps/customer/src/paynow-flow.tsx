@@ -17,7 +17,7 @@ import {
 } from '@uzipsa/api';
 import { couponDiscount, couponsFor, type ConsultDraft, type Coupon } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { BottomSheet, Field, InfoRow, ListRow, PayButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { BottomSheet, Field, InfoRow, ListRow, PrimaryButton, Txt, light, space, useToast } from '@uzipsa/ui';
 
 import { setDraft } from './draft';
 import { couponName, openPayPage } from './pay';
@@ -177,9 +177,8 @@ function ConfirmScreen({
       title={t('payConfirmTitle')}
       onBack={onBack}
       footer={
-        <PayButton
+        <PrimaryButton
           label={a.due > 0 ? t('payAmount', { amount: won(a.due) }) : t('quotePayFull')}
-          note={t('payNoExtraCharge')}
           busy={busy}
           onPress={onPay}
         />

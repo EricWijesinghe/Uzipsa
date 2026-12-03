@@ -67,6 +67,15 @@ class Service {
   /// Counts where each option can be picked once: a tap-to-select card, not a stepper.
   bool get isMultiSelect => isCounts && maxEach == 1;
 
+  int? get fromPrice => switch (type) {
+    PricingType.fixed => price,
+    PricingType.unit || PricingType.counts =>
+      units.isEmpty
+          ? null
+          : units.map((u) => u.price).reduce((a, b) => a < b ? a : b),
+    PricingType.quote => null,
+  };
+
   /// Largest count one option accepts.
   int get countCap => maxEach ?? kMaxCount;
 

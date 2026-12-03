@@ -174,8 +174,8 @@ public record Config(
         }
         Optional<S3Instance> backup = instanceBackup(e);
         long noshow = e.number("NOSHOW_GRACE_MINUTES", 30, 1, U32_MAX);
-        // Seed for the consult_first setting: off unless set (and not 0/false); the console value wins. Uzipsa pays at booking.
-        boolean consultFirst = e.raw("CONSULT_FIRST").map(v -> !(RustStr.trim(v).equals("0") || RustStr.trim(v).equals("false"))).orElse(false);
+        // Seed for the consult_first setting: on unless 0/false; the console value wins.
+        boolean consultFirst = e.raw("CONSULT_FIRST").map(v -> !(RustStr.trim(v).equals("0") || RustStr.trim(v).equals("false"))).orElse(true);
         return new Config(databaseUrl, bind, jwtSecret, jwtPrevious, otpPepper, dataKey,
                 Path.of(e.raw("UPLOAD_DIR").orElse("./data/uploads")), Path.of(e.raw("HOST_JOBS_DIR").orElse("/jobs")),
                 publicBaseUrl, devMode, origins, seedAdmin, setupCode, setupCodeAt,

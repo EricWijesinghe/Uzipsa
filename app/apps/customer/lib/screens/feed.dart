@@ -100,10 +100,7 @@ class FeedSection extends StatelessWidget {
             // The console's own line wins; without one the row names the service and its price.
             body: p.text(context.lang).isNotEmpty
                 ? p.text(context.lang)
-                : [
-                    t.service(service.code),
-                    context.priceLine(service),
-                  ].where((s) => s.isNotEmpty).join(' · '),
+                : '${t.service(service.code)} · ${service.isQuote ? t.quoteBadge : t.fromPrice(context.won(service.fromPrice ?? 0))}',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ServiceScreen(service: service),

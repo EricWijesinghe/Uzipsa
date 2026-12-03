@@ -15,6 +15,14 @@ from the release branches; no tags existed for them.
 - Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English, as a new part 10 of the book. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
 
 ### Changed
+- Toss review changes rolled back on DODA's request (the version before is kept as tag `toss-review-2026-12-03`):
+  - Prices read "부터" again (website cards, `{price}~` in the apps) and the on-site estimate services show 방문 견적; the search pages (`/c/`) show the price range again, have pages for 입주·이사·집 전체 청소 again, and the site text says "욕실부터 이사 청소까지" again.
+  - 입주청소, 이사청소 and 집 전체 청소 are listed in the apps, on the website and on the search pages again (whether they are on sale is still the 서비스 가격 switch in the console).
+  - The website FAQ has the move-in quote question again, terms 제4조 says quote services are confirmed with a deposit and the balance is paid after the work, a same-day cancel is checked by 상담팀 again, and the consult page is 상담 신청 again with its estimate line and is searchable again. The seeded move-in FAQ says 견적 again (migration 9927, only where the text was not edited).
+  - "결제 후 추가 금액이 발생하지 않습니다." is removed everywhere (website, pay pages, search pages, both customer apps).
+  - 결제하기 is the sky-blue full-width button at the bottom of the design again: the dark pinned pay bar and its note are gone from the website pay pages, the customer web app and the phone app.
+  - Every booking starts with a consultation again: the consult-first switch is on by default again, and migration 9926 removes the "off" that 3.4.1 stored, so options and the consultant's payment request come before payment. The owner can still turn it off in the console; pay at booking then works as before.
+  - Help and guest texts say 상담 again (상담으로 문의하기, 상담팀에 문의하기, chat tab 상담, 첫 청소 견적 보기, the guest steps).
 - Console and team app accessibility: the selected menu item in the console and the inactive tab names in the team app are now dark enough to read on every background (WCAG AA), the console's 더보기 heading is easier to tap (44 pt, same look) and so are the filter chips in the phone apps (the web console does not widen them), the console shows a focus ring when moved through with the keyboard, and the setup progress bar no longer slides when the device asks for reduced motion. Screen tests now fail when a button has no role, no label, a label left as an untranslated copy key, or a stated size under 44 pt.
 
 ### Fixed
