@@ -116,7 +116,7 @@ function PhoneStep({
   onGrant: (kind: ConsentKind, value: boolean) => void;
   onSent: (phone: string, devCode: string | null) => void;
 }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const tagline = useTagline();
   const [phone, setPhone] = useState('');
@@ -129,7 +129,8 @@ function PhoneStep({
     setFailure(null);
     try {
       const digits = phoneDigits(phone);
-      onSent(digits, await requestOtp(api, digits, lang));
+      // Server texts (the code SMS, pushes) stay Korean whatever the app language.
+      onSent(digits, await requestOtp(api, digits, 'ko'));
     } catch (e) {
       setFailure(error(e));
     } finally {
@@ -205,7 +206,7 @@ function CodeStep({
   onBack: () => void;
   onVerified: (isNew: boolean) => void;
 }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const [code, setCode] = useState(devCode ?? '');
   const [left, setLeft] = useState(RESEND_SECONDS);
@@ -233,7 +234,7 @@ function CodeStep({
   const verify = () => run(async () => onVerified(await verifyOtp(api, { phone, code, consents })));
   const resend = () =>
     run(async () => {
-      const dev = await requestOtp(api, phone, lang);
+      const dev = await requestOtp(api, phone, 'ko');
       if (dev) setCode(dev);
       setLeft(RESEND_SECONDS);
     });
@@ -282,7 +283,7 @@ function CodeStep({
 }
 
 function ProfileStep({ onSaved }: { onSaved: () => void }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -293,7 +294,7 @@ function ProfileStep({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setFailure(null);
     try {
-      await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: lang } }));
+      await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: 'ko' } }));
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['coupons'] }); // the server issues the welcome pack with the first name
       onSaved();

@@ -45,7 +45,7 @@ function fakeElement() {
   };
 }
 
-function loadSite(lang) {
+function loadSite(lang, browser = 'en-US') {
   const grid = fakeElement();
   const document = {
     documentElement: { dataset: {}, lang: 'ko' },
@@ -54,8 +54,8 @@ function loadSite(lang) {
     createElement: () => fakeElement(),
   };
   const ctx = vm.createContext({
-    document, location: { hostname: 'shop.example' }, navigator: { language: lang },
-    localStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: true }),
+    document, location: { hostname: 'shop.example' }, navigator: { language: browser },
+    localStorage: { getItem: (k) => (k === 'site.lang' ? lang : null), setItem() {} }, matchMedia: () => ({ matches: true }),
     fetch: () => Promise.reject(new Error('offline')), Intl, URL, URLSearchParams,
   });
   vm.runInContext(read(site, 'assets/site.js'), ctx);
@@ -72,6 +72,44 @@ test('fromPrice matches the app: fixed price, cheapest unit or counts option, no
   });
   assert.equal(run("fromPrice({ code: 'x', pricing: { type: 'counts', units: [] } })"), null);
   assert.equal(run("fromPrice({ code: 'x' })"), null);
+});
+
+test('opens in Korean on an English browser until the visitor picks a language, then keeps it', () => {
+  assert.equal(loadSite(null, 'en-US').run('lang'), 'ko');
+  assert.equal(loadSite(null, 'ja-JP').run('lang'), 'ko');
+  assert.equal(loadSite('en', 'ko-KR').run('lang'), 'en');
+  assert.equal(loadSite('ko', 'en-US').run('lang'), 'ko');
+  assert.equal(loadSite('fr').run('lang'), 'en', 'a language archived after it was picked reads English');
+});
+
+test('the header picker switches the page to English, sets <html lang> and remembers the choice', () => {
+  const { ctx, run } = loadSite(null);
+  const kept = {};
+  ctx.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  let onChange;
+  const sel = { value: '', append() {}, addEventListener: (ev, fn) => { if (ev === 'change') onChange = fn; } };
+  ctx.document.getElementById = (id) => (id === 'lang' ? sel : null);
+  run('langPicker()');
+  assert.equal(sel.value, 'ko');
+  sel.value = 'en';
+  onChange();
+  assert.equal(run('lang'), 'en');
+  assert.equal(kept['site.lang'], 'en');
+  assert.equal(ctx.document.documentElement.lang, 'en');
+  assert.equal(run('pickLang()'), 'en', 'the next visit opens in English');
+});
+
+test('every Korean line on the site has an English one, written in English', () => {
+  const { run } = loadSite('ko');
+  // Price card names and descriptions come from the console with their own Korean and English fields.
+  const copy = JSON.parse(run('JSON.stringify(COPY)'));
+  const flat = (o, pre = '') =>
+    Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, `${pre}${k}.`) : [[`${pre}${k}`, v]]));
+  for (const [name, table] of Object.entries({ copy, web_copy: JSON.parse(read(site, 'assets/web_copy.json')) })) {
+    const en = Object.fromEntries(flat(table.en));
+    const missing = flat(table.ko).filter(([k, v]) => String(v).trim() && (!String(en[k] ?? '').trim() || /[가-힣]/.test(en[k])));
+    assert.deepEqual(missing.map(([k]) => k), [], `${name}: Korean lines with no English`);
+  }
 });
 
 test('the default catalogue is exactly the list the test prices', () => {

@@ -222,7 +222,7 @@ void main() {
   );
 
   testWidgets(
-    'choosing English then Korean re-renders the chrome and saves the account language',
+    'choosing English then Korean re-renders the chrome and leaves server messages in Korean',
     (tester) async {
       setViewport(tester, phoneSize);
       final fake = FakeApi()
@@ -246,7 +246,7 @@ void main() {
         findsWidgets,
         reason: 'language screen re-renders in English',
       );
-      expect(fake.lastCall('PATCH', '/me')!.json['locale'], 'en');
+      expect(fake.lastCall('PATCH', '/me'), isNull);
 
       await tester.tap(find.text(LocaleController.names['ko']!));
       await settle(tester, duration: const Duration(milliseconds: 500));
@@ -256,7 +256,7 @@ void main() {
         findsWidgets,
         reason: 'language screen re-renders in Korean',
       );
-      expect(fake.lastCall('PATCH', '/me')!.json['locale'], 'ko');
+      expect(fake.lastCall('PATCH', '/me'), isNull);
       await unmount(tester);
     },
   );

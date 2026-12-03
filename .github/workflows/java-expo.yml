@@ -233,6 +233,9 @@ jobs:
       - run: node --test scripts/check-console-bundles.test.mjs
       # The public intake page (website/intake.html) loads no staff code and calls only the public intake routes.
       - run: node --test ../website/tests/intake.test.mjs
+      # Every Korean line needs English: the app copy (generated files match the ARB sources) and the website.
+      - run: npm run i18n -- --check
+      - run: node --test ../website/tests/site.test.mjs
       - run: npm run check:banned
       # check:web reads the exported web bundles, so every build runs first.
       - run: npm run build:customer && npm run build:console && npm run build:console:dev

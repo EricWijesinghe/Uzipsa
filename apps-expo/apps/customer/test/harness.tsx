@@ -12,6 +12,7 @@ import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
 
 import { setDraft } from '../src/draft';
+import { setLangStore } from '../src/lang';
 import { setPendingStore } from '../src/pending';
 
 initI18n('ko');
@@ -51,6 +52,7 @@ export async function setup(
   const { api, calls } = fakeApi(server);
   const pending = memoryKeyStore(pendingPay ? { 'customer.pay.pending': JSON.stringify(pendingPay) } : {});
   setPendingStore(pending);
+  setLangStore(memoryKeyStore());
   setDraft(null);
   if (signedIn) await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'customer', subject: 's' });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

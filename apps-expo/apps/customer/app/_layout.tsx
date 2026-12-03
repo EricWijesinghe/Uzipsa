@@ -12,6 +12,7 @@ import { light, ToastProvider } from '@uzipsa/ui';
 import { createAppApi, createQueryClient } from '../src/api';
 import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
 import { migrateLegacySession, type MigrationResult } from '../src/legacy';
+import { restoreCustomerLang } from '../src/lang';
 import { NativeServices } from '../src/native';
 
 initI18n('ko');
@@ -39,9 +40,8 @@ export default function RootLayout() {
       await api.session.restore();
       settled = migrated !== 'retry';
     };
-    void boot()
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+    // Korean unless the customer picked English in 더보기 (whatever the phone language is).
+    void Promise.allSettled([boot(), restoreCustomerLang()]).finally(() => setReady(true));
     // A different account must never see the last one's data; live updates follow the signed-in member.
     let subject = api.session.snapshot().subject;
     const follow = () => {

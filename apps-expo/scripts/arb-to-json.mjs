@@ -2,7 +2,7 @@
 // Sources, later ones winning: arb/base (current app copy), arb/v1 (DODA's Version 1 copy), arb/v1-extra.*.json (V1 copy not in either ARB).
 // Keys or values that describe automated chat replies or two-factor sign-in are not part of Uzipsa (password only;
 // sensitive actions re-ask the password): a V1 value that mentions them falls back to the base value, otherwise the key
-// is dropped. `--check` fails when the committed JSON differs.
+// is dropped. `--check` fails when the committed JSON differs. Every Korean key needs an English value.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,9 +57,9 @@ const en = merge('en');
 const problems = [];
 const missingEn = [];
 for (const k of Object.keys(ko)) {
-  if (en[k] === undefined) {
+  // The owner reviews every app in English: a Korean line with no English copy fails the build.
+  if (en[k] === undefined || (en[k].trim() === '' && ko[k].trim() !== '')) {
     missingEn.push(k);
-    en[k] = ko[k]; // English falls back to Korean until DODA supplies it.
   } else if (placeholders(ko[k]) !== placeholders(en[k])) {
     problems.push(`placeholders differ for ${k}: ko {${placeholders(ko[k])}} en {${placeholders(en[k])}}`);
   }
@@ -80,7 +80,12 @@ const files = {
   'ko.json': JSON.stringify(sorted(ko), null, 1) + '\n',
   'en.json': JSON.stringify(sorted(en), null, 1) + '\n',
 };
-if (missingEn.length) console.warn(`en: ${missingEn.length} keys fall back to Korean: ${missingEn.join(' ')}`);
+if (missingEn.length) problems.push(`en: ${missingEn.length} Korean keys have no English copy: ${missingEn.join(' ')}`);
+// A Korean line rewritten in v1-extra needs its English rewritten there too, or the English reads the old copy.
+const extraKo = readJson(join(root, 'arb', 'v1-extra.ko.json'));
+const extraEn = readJson(join(root, 'arb', 'v1-extra.en.json'));
+const unpaired = Object.keys(extraKo).filter((k) => !extraEn[k]?.trim());
+if (unpaired.length) problems.push(`v1-extra.en.json is missing ${unpaired.length} keys: ${unpaired.join(' ')}`);
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { memoryKeyStore } from '@uzipsa/api';
+
 import More from '../app/(tabs)/more';
 import Home from '../app/(tabs)/index';
 import AddressPick from '../app/book/address';
@@ -17,6 +19,7 @@ import Payments from '../app/more/payments';
 import Notifications from '../app/notifications';
 import SignIn from '../app/sign-in';
 import { getDraft, setDraft } from '../src/draft';
+import { LANG_KEY, setLangStore } from '../src/lang';
 import { savePushToken } from '../src/push-token';
 import { callsTo, json, setup, type Server } from './harness';
 
@@ -170,6 +173,21 @@ describe('더보기', () => {
     expect(screen.queryByText('포인트')).toBeNull();
     await fireEvent.press(screen.getByText('테마'));
     expect(await screen.findByText('지금은 라이트 테마만 쓸 수 있어요.')).toBeTruthy();
+  });
+
+  it('switches every screen to English from the 언어 row and keeps the choice on the phone', async () => {
+    const lang = memoryKeyStore();
+    await setup(ROUTES, server(), '/more');
+    setLangStore(lang);
+    await fireEvent.press(await screen.findByText('언어'));
+    await fireEvent.press(await screen.findByText('English'));
+    expect(await screen.findByText('Language')).toBeTruthy();
+    expect(screen.getByText('More')).toBeTruthy();
+    await waitFor(() => expect(lang.data.get(LANG_KEY)).toBe('en'));
+    await fireEvent.press(screen.getByText('Language'));
+    await fireEvent.press(await screen.findByText('한국어'));
+    expect(await screen.findByText('언어')).toBeTruthy();
+    await waitFor(() => expect(lang.data.get(LANG_KEY)).toBe('ko'));
   });
 
   it('offers a guest the phone sign-in', async () => {
