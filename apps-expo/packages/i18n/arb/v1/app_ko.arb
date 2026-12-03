@@ -689,8 +689,8 @@
  "loginPhoneTitle": "휴대폰 번호를 알려주세요",
  "loginPhoneHint": "010-0000-0000",
  "loginSendCode": "인증번호 받기",
- "loginCodeTitle": "인증번호 6자리를 입력해 주세요",
- "loginCodeSentTo": "{phone}(으)로 보냈어요",
+ "loginCodeTitle": "인증번호를 입력해 주세요",
+ "loginCodeSentTo": "{phone}로 보낸 6자리 숫자예요.",
  "@loginCodeSentTo": {
   "placeholders": {
    "phone": {
@@ -1375,7 +1375,7 @@
  },
  "dfBookNow": "상담 신청",
  "dfMustCheck": "꼭 확인해 주세요",
- "dfAddressTitle": "예약할 주소를 선택해 주세요.",
+ "dfAddressTitle": "방문할 주소를 골라 주세요",
  "dfEdit": "수정",
  "dfStudioToast": "{service}는 {max}평 이하만 가능해요.",
  "@dfStudioToast": {
@@ -1418,7 +1418,7 @@
    }
   }
  },
- "dfPrepHeader": "{name}님\n서비스 전 꼭 준비해 주세요!",
+ "dfPrepHeader": "{name}님,\n서비스 전에 꼭 준비해 주세요",
  "@dfPrepHeader": {
   "placeholders": {
    "name": {
@@ -1858,8 +1858,8 @@
  "fPendingOut": "지급 예정",
  "fHeldOut": "보류",
  "fVatEstimate": "부가세 추정",
- "fVatNote": "플랫폼 수수료의 10%로 계산한 추정치예요. 세무사와 확인하세요.",
- "fAov": "평균 주문액",
+ "fVatNote": "부가세는 추정치예요. 세무사와 확인하세요.",
+ "fAov": "평균 결제액",
  "fBookings": "예약",
  "fCancelRate": "취소율",
  "fDiscounts": "할인·쿠폰",
@@ -1948,7 +1948,7 @@
    }
   }
  },
- "reviewSheetTitle": "이번 청소는 어떠셨나요?",
+ "reviewSheetTitle": "청소는 어떠셨나요?",
  "reviewPhotosAdd": "사진 추가",
  "reviewPhotosHint": "사진은 최대 5장까지 올릴 수 있어요",
  "reviewSaved": "후기를 남겨 주셔서 고마워요",
@@ -3658,7 +3658,7 @@
  "cStaffCodeBody": "이 번호를 직원에게 전달하세요. 한 번만 쓸 수 있고 24시간 동안 유효해요. 이 화면을 닫으면 다시 볼 수 없어요.",
  "cStaffSentSms": "문자를 보냈어요. 직원은 24시간 안에 입력해야 해요.",
  "cStaffInvited": "초대했어요",
- "cStaffInvitePending": "초대 대기 중 (비밀번호 미설정)",
+ "cStaffInvitePending": "초대 대기 중",
  "cStaffAdminOnly": "관리자 권한은 관리자만 줄 수 있어요",
  "cStaffInviteResend": "인증번호 다시 보내기",
  "cStaffSendCode": "보내기",
@@ -3819,7 +3819,7 @@
  "err_invalid_client_key": "클라이언트 키는 test_ck_ 또는 live_ck_로 시작해야 해요.",
  "err_gateway_in_use": "이 결제사에 진행 중인 결제, 저장된 카드나 남은 환불이 있어 연결을 끊을 수 없어요. 새 결제만 멈추려면 토스페이먼츠는 사용을 끄고, PortOne은 채널 키 칸을 지우세요.",
  "err_key_mode_mismatch": "테스트 키와 라이브 키를 섞을 수 없어요. 같은 종류의 키를 넣어 주세요.",
- "reviewRuleLine": "욕설, 개인정보, 허위·광고 내용은 금지되며 신고된 후기는 숨겨집니다.",
+ "reviewRuleLine": "욕설, 개인정보, 허위·광고 내용은 금지되며 신고된 후기는 숨겨져요.",
  "reportAction": "신고",
  "reportSheetTitle": "이 후기를 신고할까요?",
  "reportReasonSpam": "광고·스팸",
