@@ -144,6 +144,11 @@ void _quotesOffered(FakeApi fake) => fake.reply('GET', '/config', {
   'booking': {'consult_first': true},
 });
 
+/// The owner's pay-now switch (consult-first off): quote services drop out of home.
+void _payNow(FakeApi fake) => fake.reply('GET', '/config', {
+  'booking': {'consult_first': false},
+});
+
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text).first).dy;
 
@@ -222,6 +227,7 @@ void main() {
     (tester) async {
       setViewport(tester, phoneSize);
       final fake = FakeApi();
+      _payNow(fake);
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake);
 
@@ -252,6 +258,7 @@ void main() {
           },
         ],
       });
+      _payNow(fake);
       stockCustomerApi(fake);
       final env = await TestEnv.create(fake: fake);
 
