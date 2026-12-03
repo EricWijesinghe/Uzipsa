@@ -136,7 +136,7 @@ describe('pay now (consult_first turned off by the owner)', () => {
     expect(await screen.findByText('부가세 포함')).toBeTruthy();
     expect(screen.queryByText(/추가 금액/)).toBeNull();
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
-    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(await screen.findByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
     await fireEvent.press(await screen.findByText('오전 9시'));
     expect(screen.queryByText(/상담/)).toBeNull();
@@ -174,7 +174,7 @@ describe('pay now with coupons and points (switch pay_now_discounts on)', () => 
   };
   const toPayStep = async () => {
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
-    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(await screen.findByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
     await fireEvent.press(await screen.findByText('오전 9시'));
     await fireEvent.press(lastButton('다음'));
@@ -240,9 +240,9 @@ describe('consultation request', () => {
     const { calls } = await setup(ROUTES, server(), '/service/kitchen');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
 
-    expect(await screen.findByText('예약할 주소를 선택해 주세요.')).toBeTruthy();
+    expect(await screen.findByText('방문할 주소를 골라 주세요')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
-    await fireEvent.press(screen.getByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByRole('radio', { name: /^우리집, .* · 8평$/ }));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
     expect(await screen.findByText('희망 날짜/시간을 선택해 주세요.')).toBeTruthy();
@@ -298,7 +298,7 @@ describe('consultation request', () => {
     await setup(ROUTES, server(), '/service/studio');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
     expect(await screen.findByText('상담으로 안내해 드릴게요.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('사무실 · 30평'));
+    await fireEvent.press(screen.getByRole('radio', { name: /^사무실, .* · 30평$/ }));
     expect(await screen.findByText('원룸 청소는 10평 이하만 가능해요.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
   });

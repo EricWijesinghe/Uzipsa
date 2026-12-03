@@ -87,7 +87,7 @@ describe('edges', () => {
   it('adds review photos (up to five) and sends them', async () => {
     const { calls } = await setup(ROUTES, server, '/booking/b3');
     await fireEvent.press(await screen.findByRole('button', { name: '청소는 어떠셨나요? 후기 쓰기' }));
-    await fireEvent.press(screen.getByRole('button', { name: '+ 사진 추가' }));
+    await fireEvent.press(screen.getByRole('button', { name: '사진 추가' }));
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/uploads')).toHaveLength(1));
     await fireEvent.press(screen.getByRole('radio', { name: '별 4개' }));
     await fireEvent.press(screen.getAllByRole('button', { name: '후기 남기기' }).at(-1)!);

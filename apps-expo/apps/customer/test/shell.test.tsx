@@ -147,8 +147,11 @@ describe('sign-in code step', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: /^개인정보 수집·이용 동의, 필수/ }));
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     expect(await screen.findByDisplayValue('111111')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '다시 받기 (60)', disabled: true })).toBeTruthy();
+    // Design c04: the code's time left, 다시 받기 opening after the server's one-minute cooldown.
+    expect(screen.getByText('남은 시간 3:00')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다시 받기', disabled: true })).toBeTruthy();
     for (let i = 0; i < 60; i += 1) await act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByText('남은 시간 2:00')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '다시 받기' }));
     expect(await screen.findByDisplayValue('222222')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));

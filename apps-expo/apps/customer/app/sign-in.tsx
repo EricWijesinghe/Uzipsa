@@ -24,6 +24,8 @@ import { BackHeader } from '../src/header';
 import { finishSignIn, type SignInReason } from '../src/sign-in';
 
 const RESEND_SECONDS = 60;
+/** How long a code works (server OTP_TTL_SECS): the 남은 시간 count. */
+const CODE_SECONDS = 180;
 const CODE_LENGTH = 6;
 
 const REASON_TITLE: Record<SignInReason, MessageKey> = {
@@ -229,9 +231,11 @@ function CodeStep({
   const { t, error } = useT();
   const api = useApi();
   const [code, setCode] = useState(devCode ?? '');
-  const [left, setLeft] = useState(RESEND_SECONDS);
+  const [left, setLeft] = useState(CODE_SECONDS);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // The server refuses a new code within its cooldown, so 다시 받기 waits that long after each send.
+  const resendOpen = CODE_SECONDS - left >= RESEND_SECONDS;
 
   useEffect(() => {
     if (left <= 0) return;
@@ -256,7 +260,7 @@ function CodeStep({
     run(async () => {
       const dev = await requestOtp(api, phone, 'ko');
       if (dev) setCode(dev);
-      setLeft(RESEND_SECONDS);
+      setLeft(CODE_SECONDS);
     });
 
   return (
@@ -281,13 +285,11 @@ function CodeStep({
             {failure}
           </Txt>
         ) : null}
-        <View style={s.center}>
-          <TextButton
-            label={left > 0 ? `${t('loginResend')} (${left})` : t('loginResend')}
-            onPress={() => void resend()}
-            disabled={left > 0 || busy}
-            color={light.inkSoft}
-          />
+        <View style={s.between}>
+          <Txt variant="small" color={light.inkMuted}>
+            {left > 0 ? t('loginTimeLeft', { time: clock(left) }) : ''}
+          </Txt>
+          <TextButton label={t('loginResend')} onPress={() => void resend()} disabled={!resendOpen || busy} />
         </View>
       </ScrollView>
       <View style={s.footer}>
@@ -369,5 +371,8 @@ const s = StyleSheet.create({
   consents: { gap: space.xs },
   footer: { padding: space.gutter },
   code: { fontSize: 26, letterSpacing: 8, textAlign: 'center', fontWeight: '700' },
-  center: { alignItems: 'center' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
+
+/** 2:41 */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

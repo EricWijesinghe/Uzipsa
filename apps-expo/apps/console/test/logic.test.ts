@@ -633,7 +633,11 @@ describe('developer lock', () => {
 describe('people', () => {
   it('describes staff, checks invites and lists transfer targets', () => {
     expect(staffLine(t, { role: 'admin', invited: true })).toBe(`${t('cRoleAdmin')} · ${t('cStaffInvitePending')}`);
-    expect(staffLine(t, { role: 'consultant' })).toBe(t('cRoleConsultant'));
+    expect(staffLine(t, { role: 'consultant', active: true })).toBe(t('cRoleConsultant'));
+    expect(staffLine(t, { role: 'admin', active: true, is_owner: true })).toBe(
+      `${t('oaOwnerBadge')} · ${t('cRoleAdmin')}`,
+    );
+    expect(staffLine(t, { role: 'admin', active: false })).toBe(`${t('cRoleAdmin')} · ${t('cStaffInactive')}`);
     const f = {
       name: '김상담',
       email: 'a@b.kr',

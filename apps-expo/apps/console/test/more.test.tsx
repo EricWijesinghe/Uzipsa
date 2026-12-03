@@ -156,8 +156,10 @@ describe('직원', () => {
     });
     expect(await screen.findByText('김상담')).toBeTruthy();
     expectAccessiblePressables();
-    expect(screen.getByText(`a@u.kr · ${t('cRoleConsultant')}`)).toBeTruthy();
-    expect(screen.getByText(`b@u.kr · ${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
+    // Design x02: the role is faint text beside the name, the email on its own line, no status colour.
+    expect(screen.getByText('a@u.kr')).toBeTruthy();
+    expect(screen.getByText(`${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
+    expect(screen.getByText(`${t('cRoleAdmin')} · ${t('cStaffInactive')}`)).toBeTruthy();
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffInvite') })[0]!);
     await fireEvent.press(screen.getByRole('button', { name: t('v9InviteSend') }));

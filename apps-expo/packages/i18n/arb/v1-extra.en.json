@@ -1788,5 +1788,18 @@
   "cHopeTime": "Preferred {time}",
   "cEstimateAmount": "est. {amount}",
   "cNoServiceBookings": "No bookings for this service from today.",
-  "cClearFilter": "Clear the {name} filter"
+  "cClearFilter": "Clear the {name} filter",
+  "loginTimeLeft": "Time left {time}",
+  "reviewPhotosMax": "Up to {n}",
+  "cLoginSub": "Sign in with your staff account.",
+  "cForgotPassword": "Forgot password",
+  "navHintFinance": "Payments, refunds and fees by period.",
+  "navHintLicenses": "The open-source software this site and the apps use, and its licenses.",
+  "licName": "Name",
+  "licLicense": "License",
+  "licNote": "The full list and license texts are in the THIRD_PARTY_NOTICES document.",
+  "fPayCount": "Payments",
+  "fCard": "Card",
+  "fEasyPay": "Easy pay",
+  "fOtherPay": "Other methods"
 }

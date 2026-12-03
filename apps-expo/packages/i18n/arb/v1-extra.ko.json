@@ -1752,5 +1752,18 @@
   "cHopeTime": "희망 {time}",
   "cEstimateAmount": "예상 {amount}",
   "cNoServiceBookings": "오늘부터 이 서비스의 예약이 없어요.",
-  "cClearFilter": "{name} 필터 풀기"
+  "cClearFilter": "{name} 필터 풀기",
+  "loginTimeLeft": "남은 시간 {time}",
+  "reviewPhotosMax": "최대 {n}장",
+  "cLoginSub": "직원 계정으로 로그인하세요.",
+  "cForgotPassword": "비밀번호를 잊었어요",
+  "navHintFinance": "결제·환불·수수료를 기간별로 봅니다.",
+  "navHintLicenses": "이 사이트와 앱이 쓰는 오픈소스와 라이선스입니다.",
+  "licName": "이름",
+  "licLicense": "라이선스",
+  "licNote": "전체 목록과 원문은 THIRD_PARTY_NOTICES 문서에 있어요.",
+  "fPayCount": "결제 건수",
+  "fCard": "카드",
+  "fEasyPay": "간편결제",
+  "fOtherPay": "기타 결제"
 }

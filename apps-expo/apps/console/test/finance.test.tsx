@@ -116,10 +116,14 @@ describe('재무 screen', () => {
     });
     expect(await screen.findByText('12.3%')).toBeTruthy();
     expectAccessiblePressables();
-    expect(await screen.findByText('김파트너 · 1팀')).toBeTruthy();
-    expect(screen.getByText(/750,000원 \(75%\)/)).toBeTruthy();
+    // Design x03: the twelve figures, the methods grouped as drawn (card; the transfer under 기타 결제).
+    expect(screen.getByLabelText(`${t('fCard')} 750,000원`)).toBeTruthy();
+    expect(screen.getByLabelText(`${t('fOtherPay')} 250,000원`)).toBeTruthy();
+    expect(screen.getByLabelText(`${t('fPayCount')} 4건`)).toBeTruthy();
     expect(sent(calls, 'GET /v1/admin/finance/summary')[0]?.query).toBe('?period=month');
-    expect(sent(calls, 'GET /v1/admin/finance/series')[0]?.query).toBe('?grain=day&days=30');
+    // No partners in Version 1: the payout trend and the partner table wait for the team app.
+    expect(screen.queryByText('김파트너 · 1팀')).toBeNull();
+    expect(sent(calls, 'GET /v1/admin/finance/series')).toHaveLength(0);
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('fPeriodWeek') })[0]!);
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/finance/summary').at(-1)?.query).toBe('?period=week'));
@@ -130,6 +134,15 @@ describe('재무 screen', () => {
     const ledger = sent(calls, 'GET /v1/admin/finance/export/ledger');
     expect(ledger.at(-1)?.query).toBe('?period=week');
     expect(ledger.at(-1)?.headers.get('X-Step-Up')).toBe('su1');
+  });
+
+  it('shows the trend and the partner table while the team app is on', async () => {
+    const { calls } = await mount(<FinanceScreen />, {
+      ...REPORT,
+      'GET /v1/admin/features': { features: { team_app: true } },
+    });
+    expect(await screen.findByText('김파트너 · 1팀')).toBeTruthy();
+    expect(sent(calls, 'GET /v1/admin/finance/series')[0]?.query).toBe('?grain=day&days=30');
   });
 
   it('exports the quarter VAT, re-exports only after confirming and marks an invoice issued', async () => {

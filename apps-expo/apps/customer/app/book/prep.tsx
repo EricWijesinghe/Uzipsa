@@ -21,12 +21,30 @@ const TOOLS: readonly MessageKey[] = [
 
 /** 준비물 안내 (c10): only for services that need the customer's tools. "다음" asks for the consultation. */
 export default function Prep() {
-  const { t } = useT();
+  const { t, won } = useT();
   const name = useMe().data?.name?.trim();
   const draft = useDraft();
   const openChat = useOpenChat();
   return (
-    <Screen footer={<ConsultButton />}>
+    <Screen
+      footer={
+        <View style={s.bar}>
+          {draft?.estimate ? (
+            <View style={s.barAmount}>
+              <Txt variant="label" weight="400" color={light.inkMuted}>
+                {t('estimate')}
+              </Txt>
+              <Txt variant="titleSmall" weight="700">
+                {won(draft.estimate)}
+              </Txt>
+            </View>
+          ) : null}
+          <View style={s.barButton}>
+            <ConsultButton />
+          </View>
+        </View>
+      }
+    >
       <Txt variant="headline">{name ? t('dfPrepHeader', { name }) : t('prepTitle')}</Txt>
       <Section title={t('dfPrepTools')}>
         <Txt variant="small" color={light.inkMuted}>
@@ -51,10 +69,16 @@ export default function Prep() {
 
 const s = StyleSheet.create({
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  // Text chips with a thin line, as on 예약 상세's 준비물 체크 (design c10).
   tool: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radii.chip,
-    backgroundColor: light.surfaceHigh,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: light.line,
   },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  barAmount: { flex: 1, gap: space.xs },
+  barButton: { flex: 1.3 },
 });
