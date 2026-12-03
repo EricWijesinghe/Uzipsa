@@ -50,7 +50,7 @@ describe('labels', () => {
     );
     expect(l.system('request_expired')).toBe(ko.sys_request_expired);
     expect(l.system('status_changed', { status: 3 })).toBe("예약 상태가 '서비스 완료'(으)로 바뀌었어요");
-    expect(l.system('status_changed', { status: -1 })).toContain('취소');
+    expect(l.system('status_changed', { status: -1 })).toBe('예약이 취소됐어요');
     expect(l.system('status_changed', { status: 0 })).toContain('상담 중');
     expect(l.system('status_changed', { status: 2 })).toContain('결제 완료');
     expect(l.system('rescheduled', { visit_date: '2026-12-01' })).toContain('2026-12-01');
