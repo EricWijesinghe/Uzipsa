@@ -11,7 +11,7 @@ describe('generated locales', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(ko).sort());
   });
   it('carry the Version 1 copy and none of the dropped keys', () => {
-    expect(ko.dfBookNow).toBe('상담 신청');
+    expect(ko.dfBookNow).toBe('예약하기'); // pay-now label; consult-first shows consultAskButton (상담 신청)
     expect(ko.consultAskTitle).toBeDefined();
     const all = JSON.stringify(ko) + JSON.stringify(en);
     expect(all).not.toMatch(/\bAI\b|Anthropic/);
