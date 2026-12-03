@@ -50,12 +50,23 @@ public final class Stager {
             String name = table.toLowerCase(Locale.ROOT);
             Source.Table spec = source.table(name).orElse(null);
             String where = spec == null || spec.where() == null ? "" : " WHERE (" + spec.where() + ")";
-            counts.put(name, count(src, q + table + q + where, company));
+            String from = quote(q, table) + where;
+            counts.put(name, count(src, from, company));
             if (spec == null || spec.dropped()) continue;
             List<String> cols = columns(src, table, spec);
-            copy(src, db, batch, source, name, q + table + q + where, company, cols, keyColumns(src, table, cols), q);
+            copy(src, db, batch, source, name, from, company, cols, keyColumns(src, table, cols), q);
         }
         return counts;
+    }
+
+    /**
+     * A source identifier quoted for SQL, the quote character doubled inside it. Table names come from the dump, so a
+     * name holding the quote could otherwise break out of it (every source table is counted, known or not).
+     */
+    static String quote(String q, String name) {
+        if (!q.isEmpty()) return q + name.replace(q, q + q) + q;
+        if (!name.matches("[A-Za-z0-9_$]+")) throw new IllegalArgumentException("source identifier needs quoting");
+        return name;
     }
 
     /** Binds {@code company} to every {@code ?} of a scope filter. */
@@ -114,7 +125,7 @@ public final class Stager {
             List<String> keys, String q) throws SQLException {
         if (cols.isEmpty()) return;
         StringBuilder sql = new StringBuilder("SELECT ");
-        for (int i = 0; i < cols.size(); i++) sql.append(i == 0 ? "" : ", ").append(q).append(cols.get(i)).append(q);
+        for (int i = 0; i < cols.size(); i++) sql.append(i == 0 ? "" : ", ").append(quote(q, cols.get(i)));
         sql.append(" FROM ").append(from);
         List<Map<String, Object>> chunk = new ArrayList<>();
         try (PreparedStatement st = prepare(src, sql.toString(), company)) {
