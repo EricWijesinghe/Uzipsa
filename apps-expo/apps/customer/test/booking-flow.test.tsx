@@ -41,6 +41,7 @@ const ROUTES = {
   move: MoveChooser,
   'quote/[code]': QuoteFlow,
   'sign-in': SignIn,
+  'booking/[id]': () => <Text>BOOKING</Text>,
 };
 
 function server(
@@ -49,6 +50,13 @@ function server(
     consult?: { status: number; body: unknown };
     name?: string | null;
     consultFirst?: boolean;
+    /** Pay-now discounts (switch pay_now_discounts): coupons, wallet, the server price per coupon, the checkout answer. */
+    discounts?: {
+      coupons?: unknown[];
+      wallet?: unknown;
+      price?: (couponId: unknown) => number;
+      intent?: (body: Record<string, unknown>) => Record<string, unknown>;
+    };
   } = {},
 ) {
   const created = booking({ id: 'b9', visit_date: firstWishDay(), start_hour: 9 });
@@ -60,7 +68,29 @@ function server(
         return { body: SERVICES };
       case 'GET /v1/payments/methods':
         return { body: [{ code: 'card', flow: 'checkout', gateway: 'tosspayments' }] };
+      case 'GET /v1/features':
+        return {
+          body: { address_search: false, card_billing: false, pay_now_discounts: opts.discounts !== undefined },
+        };
+      case 'GET /v1/me/coupons':
+        return { body: opts.discounts?.coupons ?? [] };
+      case 'GET /v1/me/points':
+        return opts.discounts?.wallet ? { body: opts.discounts.wallet } : { status: 500, body: {} };
+      case 'POST /v1/bookings/price': {
+        const total = opts.discounts?.price?.(json(call).coupon_id) ?? 45000;
+        return {
+          body: {
+            list_price: 45000,
+            peak_surcharge: 0,
+            multi_discount: 0,
+            discount: 45000 - total,
+            welcome: false,
+            total,
+          },
+        };
+      }
       case 'POST /v1/checkouts':
+        if (opts.discounts?.intent) return { body: opts.discounts.intent(json(call)) };
         return {
           body: {
             id: 'ck1',
@@ -88,7 +118,7 @@ function server(
       case 'POST /v1/quote/estimate':
         return { body: { total: 350000 } };
       case 'POST /v1/bookings':
-        return opts.consult ?? { body: created };
+        return opts.consult ?? { body: opts.discounts ? { ...created, status: 1 } : created };
       case 'GET /v1/bookings/b9':
         return { body: created };
       default:
@@ -122,6 +152,85 @@ describe('pay now (consult_first off, the Uzipsa default)', () => {
     await fireEvent.press(lastButton('결제하기'));
     await waitFor(async () => expect(await pending.get('customer.pay.pending')).toContain('ck1'));
     expect(callsTo(calls, 'POST', '/v1/bookings')).toHaveLength(0);
+  });
+});
+
+describe('pay now with coupons and points (switch pay_now_discounts on)', () => {
+  const COUPON = (amount: number) => ({ id: 'k1', name: '봄맞이 쿠폰', amount, expires_at: '2099-01-01T00:00:00Z' });
+  const echo = (body: Record<string, unknown>) => {
+    const total = body.expected_total as number;
+    const points = (body.points as number | undefined) ?? 0;
+    return {
+      id: 'ck1',
+      amount: total - points,
+      total,
+      points,
+      order_name: '청소 예약',
+      method: 'card',
+      gateway: 'tosspayments',
+      channel_key: '',
+    };
+  };
+  const toPayStep = async () => {
+    await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
+    await fireEvent.press(await screen.findByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByRole('button', { name: '다음' }));
+    await fireEvent.press(await screen.findByText('오전 9시'));
+    await fireEvent.press(lastButton('다음'));
+  };
+
+  it('puts the picked coupon on the server price and opens Toss for that final amount', async () => {
+    const discounts = { coupons: [COUPON(5000)], price: (k: unknown) => (k === 'k1' ? 40000 : 45000), intent: echo };
+    const { calls, pending } = await setup(ROUTES, server({ consultFirst: false, discounts }), '/service/kitchen');
+    await toPayStep();
+    await fireEvent.press(await screen.findByText('−5,000원'));
+    expect(callsTo(calls, 'POST', '/v1/bookings/price').map((c) => json(c).coupon_id)).toEqual([null, 'k1']);
+    await fireEvent.press(await screen.findByRole('button', { name: '40,000원 결제하기' }));
+    await waitFor(async () => expect(await pending.get('customer.pay.pending')).toContain('ck1'));
+    expect(json(callsTo(calls, 'POST', '/v1/checkouts')[0]!)).toMatchObject({
+      kind: 'booking',
+      expected_total: 40000,
+      booking: { coupon_id: 'k1', consult: false },
+    });
+    expect(json(callsTo(calls, 'POST', '/v1/checkouts')[0]!).points).toBeUndefined();
+  });
+
+  it('caps the points at the programme limit and charges the rest', async () => {
+    const discounts = { wallet: { enabled: true, balance: 100000, max_use_bps: 1000 }, intent: echo };
+    const { calls, pending } = await setup(ROUTES, server({ consultFirst: false, discounts }), '/service/kitchen');
+    await toPayStep();
+    await fireEvent.changeText(await screen.findByLabelText('포인트 사용'), '99999');
+    expect(await screen.findByRole('button', { name: '40,500원 결제하기' })).toBeTruthy();
+    await fireEvent.press(lastButton('40,500원 결제하기'));
+    await waitFor(async () => expect(await pending.get('customer.pay.pending')).toContain('ck1'));
+    expect(json(callsTo(calls, 'POST', '/v1/checkouts')[0]!)).toMatchObject({ expected_total: 45000, points: 4500 });
+  });
+
+  it('books a booking the coupon covers in full with no payment method and no Toss page', async () => {
+    const discounts = { coupons: [COUPON(50000)], price: (k: unknown) => (k === 'k1' ? 0 : 45000) };
+    const { calls, pending } = await setup(ROUTES, server({ consultFirst: false, discounts }), '/service/kitchen');
+    await toPayStep();
+    await fireEvent.press(await screen.findByText('−45,000원'));
+    await fireEvent.press(await screen.findByRole('button', { name: '결제하기' }));
+    expect(await screen.findByText('BOOKING')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/bookings')[0]?.body).toMatchObject({
+      coupon_id: 'k1',
+      expected_total: 0,
+      consult: false,
+    });
+    expect(json(callsTo(calls, 'POST', '/v1/bookings')[0]!).payment_method_id).toBeUndefined();
+    expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(0);
+    expect(await pending.get('customer.pay.pending')).toBeFalsy();
+  });
+
+  it('refuses a checkout whose server price is not the price shown, before any Toss page', async () => {
+    const discounts = { intent: (b: Record<string, unknown>) => ({ ...echo(b), total: 46000, amount: 46000 }) };
+    const { calls, pending } = await setup(ROUTES, server({ consultFirst: false, discounts }), '/service/kitchen');
+    await toPayStep();
+    await fireEvent.press(await screen.findByRole('button', { name: '45,000원 결제하기' }));
+    expect(await screen.findByText('가격이 바뀌었어요. 새 견적을 확인하고 다시 시도해 주세요.')).toBeTruthy();
+    expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(1);
+    expect(await pending.get('customer.pay.pending')).toBeFalsy();
   });
 });
 

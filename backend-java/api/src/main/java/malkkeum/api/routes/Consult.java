@@ -22,6 +22,7 @@ import malkkeum.api.routes.BookingCore.BookingBody;
 import malkkeum.api.routes.BookingCore.Prepared;
 import malkkeum.api.routes.BookingMoney.Actor;
 import malkkeum.api.security.Crypto;
+import malkkeum.api.security.Features;
 import malkkeum.api.settingsregistry.SettingsRegistry;
 import malkkeum.domain.Serde;
 import malkkeum.domain.Won;
@@ -113,13 +114,19 @@ public class Consult {
         // Pay-now: a quote service would need a price set later by staff, so it is not bookable at all.
         if (!consultFirst && prep.service().isQuote()) throw ApiError.badRequest("quote_not_bookable");
         boolean legacyApp = !consultFirst && paymentMethodId == null;
+        // M6.3 (pay_now_discounts, off by default): the app says a coupon covers the whole price with expected_total 0 and
+        // no method. Booked as paid only if the server's price is 0 too (else price_changed); nothing is charged.
+        if (legacyApp && expectedTotal != null && expectedTotal == 0 && Features.on(db, Features.PAY_NOW_DISCOUNTS)) {
+            return createPaid(user, body, null, expectedTotal, prep);
+        }
         if (consultFirst || legacyApp) return create(user, body, prep);
         return createPaid(user, body, paymentMethodId, expectedTotal, prep);
     }
 
     /** Fixed and unit services with consult-first off: priced on the server and paid in full now. */
     UUID createPaid(UUID user, BookingBody b, UUID method, Long expectedTotal, Prepared prep) {
-        if (method == null) throw ApiError.badRequest("payment_method_required");
+        // A null method only for a total of 0: checkExpectedTotal below refuses any other price before a charge.
+        if (method == null && !Long.valueOf(0).equals(expectedTotal)) throw ApiError.badRequest("payment_method_required");
         UUID id = RequestId.uuidV7();
         Object[] out = new Object[3];
         try {

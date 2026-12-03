@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import {
+  getFeatures,
   getMe,
   paymentMethods,
   queryKeys,
@@ -17,6 +18,7 @@ import { ConfirmDialog, PrimaryButton, useToast } from '@uzipsa/ui';
 import { consultDraft, setDraft, useDraft } from './draft';
 import { useConsultFirst } from './gates';
 import { openPayPage } from './pay';
+import { usePayNowDiscounts } from './paynow-flow';
 
 /**
  * The last step's button. With the owner's consult_first switch off (the Uzipsa default) it shows the final price and
@@ -28,7 +30,8 @@ export function ConsultButton({ label }: { label?: string }) {
 
 /**
  * Pay-now: the server prices the booking (a checkout), the dialog shows that final amount, and 결제하기 opens the Toss
- * page. Nothing is added after payment. A nameless account gives its name first.
+ * page. Nothing is added after payment. A nameless account gives its name first. With the owner's pay_now_discounts
+ * switch on, the coupon sheet and points come first (usePayNowDiscounts).
  */
 function PayNowButton({ label }: { label?: string }) {
   const { t, won, error } = useT();
@@ -39,6 +42,7 @@ function PayNowButton({ label }: { label?: string }) {
   const body = consultDraft(useDraft());
   const [intent, setIntent] = useState<CheckoutIntent | null>(null);
   const [busy, setBusy] = useState(false);
+  const discounts = usePayNowDiscounts(body);
 
   const run = async (step: () => Promise<void>) => {
     setBusy(true);
@@ -58,6 +62,11 @@ function PayNowButton({ label }: { label?: string }) {
         router.push({ pathname: '/sign-in', params: { step: 'profile' } });
         return;
       }
+      const features = await queryClient.fetchQuery({ queryKey: ['features'], queryFn: () => getFeatures(api) });
+      if (features.pay_now_discounts === true) {
+        await discounts.start();
+        return;
+      }
       const methods = (await paymentMethods(api))
         .filter((m) => m.flow === 'checkout' && m.gateway === 'tosspayments')
         .map((m) => m.code);
@@ -74,7 +83,13 @@ function PayNowButton({ label }: { label?: string }) {
 
   return (
     <>
-      <PrimaryButton label={label ?? t('next')} onPress={() => void price()} disabled={!body} busy={busy} />
+      <PrimaryButton
+        label={label ?? t('next')}
+        onPress={() => void price()}
+        disabled={!body}
+        busy={busy || discounts.busy}
+      />
+      {discounts.ui}
       <ConfirmDialog
         visible={intent !== null}
         title={intent ? t('payAmount', { amount: won(intent.amount) }) : ''}

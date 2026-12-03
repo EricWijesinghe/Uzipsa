@@ -1319,5 +1319,8 @@
   "cwTest": "Check the new customer web app",
   "cwTestOk": "The new customer web app is on the web server and opens. You can turn it on now.",
   "cwTestFail": "The web server does not have the new customer web app. Leave it off, update the server to the latest version and check again.",
-  "err_web_selftest_required": "Run 'Check the new customer web app' first. Only a check passed today counts."
+  "err_web_selftest_required": "Run 'Check the new customer web app' first. Only a check passed today counts.",
+  "pnWelcomeDiscount": "First booking discount",
+  "pnDevSwitch": "Coupons and points when paying now",
+  "pnDevHint": "On, the customer app's pay-now step lets customers pick a coupon and use points. A coupon covering the whole price confirms the booking with no payment method. The server always sets the amount."
 }

@@ -52,6 +52,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['import.brain', 'imbDevSwitch', 'imbDevHint'],
   ['import.cleanus', 'imclDevSwitch', 'imclDevHint'],
   ['customer_web_expo', 'cwSwitch', 'cwHint'],
+  ['pay_now_discounts', 'pnDevSwitch', 'pnDevHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
