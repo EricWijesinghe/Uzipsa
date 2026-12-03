@@ -329,6 +329,7 @@ describe('app config (update path)', () => {
     expect(c.ios?.entitlements).toEqual({ 'aps-environment': 'production' });
     expect(c.scheme).toEqual(['uzipsa', 'uzipsapay']);
     expect(c.runtimeVersion).toEqual({ policy: 'fingerprint' });
+    expect(c.android?.adaptiveIcon?.backgroundColor).toBe('#3575E8'); // middle of the 2026-12-03 icon gradient
   });
 
   it('serves the web build under /app, where the Toss page sends web customers back', () => {

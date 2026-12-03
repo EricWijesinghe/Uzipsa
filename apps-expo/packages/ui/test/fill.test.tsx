@@ -27,7 +27,7 @@ describe('FillProvider', () => {
   });
   it('keeps the design fill for a missing or malformed colour', async () => {
     for (const fill of [undefined, null, 'cyan', '#12345']) {
-      expect(await button(fill)).toEqual({ background: light.fill, color: light.ink });
+      expect(await button(fill)).toEqual({ background: light.fill, color: '#FFFFFF' }); // white on the design blue
     }
   });
 });

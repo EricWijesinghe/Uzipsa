@@ -44,7 +44,7 @@ export function PrimaryButton({
       {busy ? (
         <ActivityIndicator color={fillLabel} />
       ) : (
-        <Txt variant={compact ? 'label' : 'titleSmall'} weight="700" color={off ? light.inkMuted : fillLabel}>
+        <Txt variant={compact ? 'label' : 'titleSmall'} weight="700" color={off ? light.inkFaint : fillLabel}>
           {label}
         </Txt>
       )}
@@ -112,7 +112,7 @@ export function ListRow({
         s.row,
         { paddingHorizontal: inset },
         inset === 0 ? s.rowInCard : null,
-        selected || pressed ? s.rowOn : null,
+        selected ? s.rowOn : pressed ? s.rowPressed : null,
       ]}
     >
       {leading}
@@ -190,7 +190,7 @@ export function CheckRow({
     >
       <View style={[s.box, checked ? { backgroundColor: fill, borderColor: fill } : null]}>
         {checked ? (
-          <Txt variant="label" color={fillLabel}>
+          <Txt variant="label" weight="800" color={fillLabel} style={s.tick}>
             ✓
           </Txt>
         ) : null}
@@ -236,7 +236,8 @@ const s = StyleSheet.create({
     paddingVertical: space.md,
   },
   rowInCard: { paddingVertical: 0 },
-  rowOn: { backgroundColor: light.surfaceHigh },
+  rowOn: { backgroundColor: light.primaryTint },
+  rowPressed: { backgroundColor: light.surfaceHigh },
   rowText: { flex: 1, gap: 2 },
   field: {
     minHeight: 56,
@@ -261,5 +262,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tick: { fontSize: 14 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: light.line },
 });
