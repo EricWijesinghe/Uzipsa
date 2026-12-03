@@ -45,6 +45,7 @@ class ServiceIconAppTest {
     /** A file as /v1/uploads leaves it: random name in UPLOAD_DIR plus its uploads row. */
     private static String upload(String ext, byte[] bytes) throws Exception {
         String file = Codec.hex(Codec.random(16)) + "." + ext;
+        Files.createDirectories(app.cfg.uploadDir());
         Files.write(app.cfg.uploadDir().resolve(file), bytes);
         Sql.on(app.db, "INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ('staff', $1, $2, $3)", admin.id(), file, (long) bytes.length).update();
         return file;

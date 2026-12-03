@@ -114,12 +114,18 @@ export function pricingFrom(p: Pricing, texts: PriceTexts): Pricing | null {
   return { type: 'quote' };
 }
 
+/** `content` with `icon` set, or with no icon key at all for ''. */
+const withIcon = (content: Record<string, unknown>, icon: string) => {
+  const rest = Object.fromEntries(Object.entries(content).filter(([k]) => k !== 'icon'));
+  return icon ? { ...rest, icon } : rest;
+};
+
 /** PUT body: the service as it was, with the new pricing, active flag and (when given) icon; '' clears the icon. */
 export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean, icon?: string): Json => ({
   pricing,
   needs_preparation: sv.needs_preparation ?? false,
   max_pyeong: sv.max_pyeong ?? null,
-  content: icon === undefined ? (sv.content ?? {}) : { ...sv.content, icon },
+  content: icon === undefined ? (sv.content ?? {}) : withIcon(sv.content ?? {}, icon),
   active,
   sort_order: sv.sort_order ?? 100,
 });
