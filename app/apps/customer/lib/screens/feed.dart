@@ -95,15 +95,12 @@ class FeedSection extends StatelessWidget {
         if (app.service(pickServiceCode(p) ?? '') case final service?
             when quotes || !service.isQuote)
           _RecRow(
-            art: 'svc_${service.code}',
+            art: service.icon,
             title: p.title(context.lang),
             // The console's own line wins; without one the row names the service and its price.
             body: p.text(context.lang).isNotEmpty
                 ? p.text(context.lang)
-                : [
-                    t.service(service.code),
-                    context.priceLine(service),
-                  ].where((s) => s.isNotEmpty).join(' · '),
+                : '${t.service(service.code)} · ${service.isQuote ? t.quoteBadge : t.fromPrice(context.won(service.fromPrice ?? 0))}',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ServiceScreen(service: service),
@@ -113,9 +110,7 @@ class FeedSection extends StatelessWidget {
       for (final card in cards)
         if (_cardTitle(t, card['kind'] as String? ?? '') case final heading?)
           _RecRow(
-            art: card['service'] is String
-                ? 'svc_${card['service']}'
-                : 'rec_move_combo',
+            art: _cardArt(app, card['service']),
             title: heading,
             body: _cardWhy(context, card),
             onTap: () => openFeedCard(context, card),
@@ -294,3 +289,7 @@ Future<void> openFeedCard(BuildContext context, Json card) async {
     MaterialPageRoute<void>(builder: (_) => ServiceScreen(service: service)),
   );
 }
+
+/// A card's art: its service's icon (set in the console, else its own art), or the combo art.
+String _cardArt(AppState app, Object? code) =>
+    code is String ? app.service(code)?.icon ?? 'svc_$code' : 'rec_move_combo';

@@ -11,11 +11,11 @@ import 'support/customer_host.dart';
 
 void main() {
   for (final (device, expected) in [
-    (const Locale('en', 'US'), 'en'),
+    (const Locale('en', 'US'), 'ko'),
     (const Locale('vi', 'VN'), 'ko'),
   ]) {
     testWidgets(
-      'fresh install follows a ${device.languageCode} device as $expected, no picker',
+      'fresh install on a ${device.languageCode} device reads $expected, no picker',
       (tester) async {
         setViewport(tester, phoneSize);
         tester.platformDispatcher.localesTestValue = [device];
@@ -25,8 +25,8 @@ void main() {
 
         expect(
           env.locale.locale,
-          isNull,
-          reason: 'no choice yet: follow the device',
+          const Locale('ko'),
+          reason: 'no choice yet: Korean whatever the device',
         );
         expect(env.storage.data['app.locale'], isNull);
 

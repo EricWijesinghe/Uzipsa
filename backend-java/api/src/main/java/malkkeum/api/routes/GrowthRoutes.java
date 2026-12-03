@@ -102,17 +102,18 @@ public class GrowthRoutes {
         Query q = Query.parse(req.getQueryString());
         long limit = Paging.pageLimit(q);
         Paging.TsId before = Paging.tsIdCursor(q.opt("cursor").orElse(null));
-        record Row(String bookingId, Instant createdAt, long rating, String body, String name) {}
+        record Row(String bookingId, Instant createdAt, long rating, String body, String name, String serviceCode) {}
         List<Row> rows = Sql.on(db, """
-                SELECT r.booking_id, r.created_at, r.rating, left(r.body, $2), u.name FROM reviews r JOIN users u ON u.id = r.user_id
+                SELECT r.booking_id, r.created_at, r.rating, left(r.body, $2), u.name, b.service_code FROM reviews r JOIN users u ON u.id = r.user_id
+                         JOIN bookings b ON b.id = r.booking_id
                          WHERE NOT r.hidden AND ($3::timestamptz IS NULL OR (r.created_at, r.booking_id) < ($3, $4))
                          ORDER BY r.created_at DESC, r.booking_id DESC LIMIT $1""",
                 limit, REVIEW_BODY_CHARS, before.ts() == null ? null : OffsetDateTime.ofInstant(before.ts(), java.time.ZoneOffset.UTC), before.id())
                 .query((rs, n) -> new Row(rs.getString(1), rs.getObject(2, OffsetDateTime.class).toInstant(), rs.getShort(3),
-                        Growth.redactContacts(rs.getString(4)), Growth.maskName(rs.getString(5))))
+                        Growth.redactContacts(rs.getString(4)), Growth.maskName(rs.getString(5)), rs.getString(6)))
                 .list();
         return Paging.paged(rows, limit,
-                r -> Json.obj("booking_id", r.bookingId(), "created_at", r.createdAt().toString(), "rating", r.rating(), "body", r.body(), "name", r.name()),
+                r -> Json.obj("booking_id", r.bookingId(), "created_at", r.createdAt().toString(), "rating", r.rating(), "body", r.body(), "name", r.name(), "service_code", r.serviceCode()),
                 r -> Paging.encodeCursor(RustTime.tsKey(r.createdAt()), r.bookingId()));
     }
 
@@ -130,10 +131,11 @@ public class GrowthRoutes {
         long rated = (Long) agg[1];
         Double avg = (Double) agg[2];
         List<Object> reviews = Sql.on(db, """
-                SELECT r.booking_id, r.rating, left(r.body, $2), u.name FROM reviews r JOIN users u ON u.id = r.user_id
+                SELECT r.booking_id, r.rating, left(r.body, $2), u.name, b.service_code FROM reviews r JOIN users u ON u.id = r.user_id
+                         JOIN bookings b ON b.id = r.booking_id
                          WHERE NOT r.hidden AND r.rating >= 4 AND r.body <> '' ORDER BY r.created_at DESC LIMIT $1""", RECENT_REVIEWS, PROOF_BODY_CHARS)
                 .query((rs, n) -> (Object) Json.obj("booking_id", rs.getString(1), "rating", (long) rs.getShort(2),
-                        "body", Growth.redactContacts(rs.getString(3)), "name", Growth.maskName(rs.getString(4))))
+                        "body", Growth.redactContacts(rs.getString(3)), "name", Growth.maskName(rs.getString(4)), "service_code", rs.getString(5)))
                 .list();
         Object rating = Growth.proofCount(rated).isPresent() && avg != null ? roundRating(avg) : null;
         return Http.json(200, Json.obj("homes_this_month", Growth.proofCount(homes).orElse(null), "rating", rating,

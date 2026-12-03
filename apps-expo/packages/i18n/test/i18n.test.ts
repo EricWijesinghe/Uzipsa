@@ -1,7 +1,7 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 import en from '../src/locales/en.json';
 import ko from '../src/locales/ko.json';
-import { formatWon, initI18n, labels, pickLang, type T } from '../src';
+import { formatWon, initI18n, labels, pickLang, restoreLang, switchLang, type T } from '../src';
 
 const i18n = initI18n('ko');
 const t: T = (key, params) => (params ? i18n.t(key, params) : i18n.t(key));
@@ -10,8 +10,13 @@ describe('generated locales', () => {
   it('have the same keys in Korean and English', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(ko).sort());
   });
+  it('give every Korean line an English one, written in English', () => {
+    const enCopy: Record<string, string> = en;
+    const missing = Object.keys(ko).filter((k) => !enCopy[k]?.trim() || /[가-힣]/.test(enCopy[k]));
+    expect(missing).toEqual([]);
+  });
   it('carry the Version 1 copy and none of the dropped keys', () => {
-    expect(ko.dfBookNow).toBe('예약하기');
+    expect(ko.dfBookNow).toBe('예약하기'); // pay-now label; consult-first shows consultAskButton (상담 신청)
     expect(ko.consultAskTitle).toBeDefined();
     const all = JSON.stringify(ko) + JSON.stringify(en);
     expect(all).not.toMatch(/\bAI\b|Anthropic/);
@@ -22,7 +27,7 @@ describe('generated locales', () => {
 describe('labels', () => {
   const l = labels(t, 'ko');
   it('formats ICU placeholders', () => {
-    expect(t('loginCodeSentTo', { phone: '010-1234-5678' })).toBe('010-1234-5678(으)로 보냈어요');
+    expect(t('loginCodeSentTo', { phone: '010-1234-5678' })).toBe('010-1234-5678로 보낸 6자리 숫자예요.');
     expect(t('dhHomeNews', { brand: '우집사' })).toBe('우집사 소식');
   });
   it('names services and units from codes, falling back to the code', () => {
@@ -50,7 +55,7 @@ describe('labels', () => {
     );
     expect(l.system('request_expired')).toBe(ko.sys_request_expired);
     expect(l.system('status_changed', { status: 3 })).toBe("예약 상태가 '서비스 완료'(으)로 바뀌었어요");
-    expect(l.system('status_changed', { status: -1 })).toContain('취소');
+    expect(l.system('status_changed', { status: -1 })).toBe('예약이 취소됐어요');
     expect(l.system('status_changed', { status: 0 })).toContain('상담 중');
     expect(l.system('status_changed', { status: 2 })).toContain('결제 완료');
     expect(l.system('rescheduled', { visit_date: '2026-12-01' })).toContain('2026-12-01');
@@ -86,12 +91,46 @@ describe('labels', () => {
 });
 
 describe('pickLang', () => {
-  it('keeps a stored choice, else follows the device: English for en*, Korean otherwise', () => {
-    expect(pickLang('ko', 'en-US')).toBe('ko');
-    expect(pickLang('en', 'ko-KR')).toBe('en');
-    expect(pickLang(null, 'en-US')).toBe('en');
-    expect(pickLang(undefined, 'EN')).toBe('en');
-    expect(pickLang(null, 'ja-JP')).toBe('ko');
-    expect(pickLang('fr', undefined)).toBe('ko');
+  it('keeps a stored choice, else Korean whatever the device language', () => {
+    expect(pickLang('ko')).toBe('ko');
+    expect(pickLang('en')).toBe('en');
+    expect(pickLang(null)).toBe('ko');
+    expect(pickLang(undefined)).toBe('ko');
+    expect(pickLang('fr')).toBe('ko');
+  });
+});
+
+describe('restoreLang / switchLang', () => {
+  const memory = (seed: Record<string, string> = {}) => {
+    const data = { ...seed };
+    return {
+      data,
+      get: async (k: string) => data[k] ?? null,
+      set: async (k: string, v: string) => {
+        data[k] = v;
+      },
+    };
+  };
+  afterEach(() => void i18n.changeLanguage('ko'));
+
+  it('opens in Korean when nothing is stored or storage fails', async () => {
+    await i18n.changeLanguage('en');
+    expect(await restoreLang(memory(), 'k')).toBe('ko');
+    expect(i18n.language).toBe('ko');
+    const broken = { get: () => Promise.reject(new Error('locked')), set: () => Promise.resolve() };
+    expect(await restoreLang(broken, 'k')).toBe('ko');
+  });
+  it('switches now, remembers the choice and restores it', async () => {
+    const store = memory();
+    await switchLang(store, 'k', 'en');
+    expect(i18n.language).toBe('en');
+    expect(store.data.k).toBe('en');
+    await i18n.changeLanguage('ko');
+    expect(await restoreLang(store, 'k')).toBe('en');
+    expect(i18n.t('moreLanguage')).toBe('Language');
+  });
+  it('still switches when the write fails', async () => {
+    await switchLang({ get: async () => null, set: () => Promise.reject(new Error('full')) }, 'k', 'en');
+    expect(i18n.language).toBe('en');
   });
 });

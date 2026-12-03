@@ -194,11 +194,11 @@ class _Sun extends StatelessWidget {
   }
 }
 
-/// After a session exists: save the chosen language to the account and load the profile.
+/// After a session exists: keep the account language Korean (server texts) and load the profile.
 /// Resolves true when the account still has no name, so the caller can open the name step.
 Future<bool> completeSignIn(Deps deps) async {
-  // The language picked before sign-in (or the device one) becomes the account language.
-  deps.app.api.patch('/me', {'locale': deps.locale.effectiveCode}).ignore();
+  // Server texts (push, SMS) stay Korean whatever the app language; this also resets an account set to English.
+  deps.app.api.patch('/me', {'locale': 'ko'}).ignore();
   await deps.app.loadProfile();
   return deps.app.name.isEmpty;
 }
@@ -273,7 +273,8 @@ class _PhoneScreenState extends State<PhoneScreen> {
     try {
       final dev = await session.requestOtp(
         _digits,
-        locale: Deps.read(context).locale.effectiveCode,
+        // Server texts (SMS, push) stay Korean whatever the app language.
+        locale: 'ko',
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -345,7 +346,10 @@ class _PhoneScreenState extends State<PhoneScreen> {
                   granted: _granted,
                   onChanged: (kind, v) => setState(() => _granted[kind] = v),
                 ),
-                KeepAllText(context.t.sgConsentHint, style: context.text.bodySmall),
+                KeepAllText(
+                  context.t.sgConsentHint,
+                  style: context.text.bodySmall,
+                ),
                 const SizedBox(height: Space.xl),
                 SocialSignInRow(
                   providers: defaultSocialSignIns(
@@ -452,7 +456,8 @@ class _CodeScreenState extends State<CodeScreen> {
     try {
       final dev = await Deps.read(context).session.requestOtp(
         widget.phone,
-        locale: Deps.read(context).locale.effectiveCode,
+        // Server texts (SMS, push) stay Korean whatever the app language.
+        locale: 'ko',
       );
       if (dev != null) _ctrl.text = dev;
       _tick();
@@ -573,10 +578,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
     final app = context.appRead;
     try {
-      await app.api.patch('/me', {
-        'name': _ctrl.text.trim(),
-        'locale': context.lang,
-      });
+      await app.api.patch('/me', {'name': _ctrl.text.trim(), 'locale': 'ko'});
       await Future.wait([app.loadProfile(), app.loadCoupons()]);
       if (!mounted) return;
       showToast(context, context.t.welcomeToast);
@@ -609,7 +611,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.all(Space.gutter),
               children: [
-                KeepAllText(context.t.profileTitle, style: context.text.headlineSmall),
+                KeepAllText(
+                  context.t.profileTitle,
+                  style: context.text.headlineSmall,
+                ),
                 const SizedBox(height: Space.xl),
                 TextField(
                   controller: _ctrl,

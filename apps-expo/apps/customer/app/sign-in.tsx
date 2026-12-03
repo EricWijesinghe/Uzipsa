@@ -1,7 +1,8 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -17,13 +18,14 @@ import {
 } from '@uzipsa/api';
 import { formatKoreanPhone, isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { CheckRow, Field, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { CheckRow, Field, Hairline, MIN_TOUCH, PrimaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { useTagline } from '../src/gates';
 import { BackHeader } from '../src/header';
 import { finishSignIn, type SignInReason } from '../src/sign-in';
 
 const RESEND_SECONDS = 60;
+/** How long a code works (server OTP_TTL_SECS): the 남은 시간 count. */
+const CODE_SECONDS = 180;
 const CODE_LENGTH = 6;
 
 const REASON_TITLE: Record<SignInReason, MessageKey> = {
@@ -42,9 +44,14 @@ const CONSENT_TITLE: Record<ConsentKind, MessageKey> = {
 };
 
 const CONSENT_NOTE: Partial<Record<ConsentKind, MessageKey>> = {
-  overseas_transfer: 'sgOverseasNote',
-  marketing: 'pvMarketingHint',
+  marketing: 'signInMarketingNote',
 };
+
+/**
+ * Consents asked at sign-up (c03). Version 1 has no outside chat helper, so the overseas transfer consent is not asked
+ * here: it is sent as not granted and the member can still turn it on under 더보기 › 동의 관리 (app push alerts).
+ */
+const ASKED = SIGNUP_CONSENT_KINDS.filter((k) => k !== 'overseas_transfer');
 
 type Step = { kind: 'phone' } | { kind: 'code'; phone: string; devCode: string | null } | { kind: 'profile' };
 
@@ -73,7 +80,7 @@ export default function SignIn() {
   return (
     <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView style={s.screen} behavior="padding">
-        {step.kind !== 'profile' ? (
+        {step.kind === 'code' ? (
           <View style={s.sheetHead}>
             <Txt variant="title">{t(REASON_TITLE[reason ?? 'generic'] ?? 'guestSheetTitle')}</Txt>
             <Txt variant="small" color={light.inkSoft}>
@@ -85,6 +92,7 @@ export default function SignIn() {
           <PhoneStep
             granted={granted}
             onGrant={(k, v) => setGranted((g) => ({ ...g, [k]: v }))}
+            onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             onSent={(phone, devCode) => setStep({ kind: 'code', phone, devCode })}
           />
         ) : step.kind === 'code' ? (
@@ -111,14 +119,15 @@ function PhoneStep({
   granted,
   onGrant,
   onSent,
+  onClose,
 }: {
   granted: Partial<Record<ConsentKind, boolean>>;
   onGrant: (kind: ConsentKind, value: boolean) => void;
   onSent: (phone: string, devCode: string | null) => void;
+  onClose: () => void;
 }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
-  const tagline = useTagline();
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -129,7 +138,8 @@ function PhoneStep({
     setFailure(null);
     try {
       const digits = phoneDigits(phone);
-      onSent(digits, await requestOtp(api, digits, lang));
+      // Server texts (the code SMS, pushes) stay Korean whatever the app language.
+      onSent(digits, await requestOtp(api, digits, 'ko'));
     } catch (e) {
       setFailure(error(e));
     } finally {
@@ -139,11 +149,18 @@ function PhoneStep({
 
   return (
     <>
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        <Txt variant="label" color={light.brand}>
-          {tagline}
-        </Txt>
-        <Txt variant="headline">{t('loginPhoneTitle')}</Txt>
+      <View style={s.closeBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose} style={s.close}>
+          <MaterialIcons name="close" size={24} color={light.ink} />
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={s.phoneBody} keyboardShouldPersistTaps="handled">
+        <View style={s.phoneHead}>
+          <Txt variant="headline">{t('loginPhoneTitle')}</Txt>
+          <Txt variant="small" color={light.inkSoft}>
+            {t('loginPhoneBody')}
+          </Txt>
+        </View>
         <Field
           value={phone}
           onChangeText={(v) => setPhone(formatKoreanPhone(v))}
@@ -154,15 +171,21 @@ function PhoneStep({
           maxLength={13}
           accessibilityLabel={t('loginPhoneTitle')}
         />
-        <View>
-          {SIGNUP_CONSENT_KINDS.map((kind) => {
+        <Hairline />
+        <View style={s.consents}>
+          <CheckRow
+            label={t('consentAgreeAll')}
+            checked={ASKED.every((k) => granted[k] === true)}
+            onChange={(v) => ASKED.forEach((k) => onGrant(k, v))}
+          />
+          {ASKED.map((kind) => {
             const note = CONSENT_NOTE[kind];
             return (
               <CheckRow
                 key={kind}
                 label={t(CONSENT_TITLE[kind])}
                 note={note ? t(note) : undefined}
-                tag={SIGNUP_REQUIRED.includes(kind) ? t('required') : t('pvOptional')}
+                tag={SIGNUP_REQUIRED.includes(kind) ? `${t('required')} ›` : t('pvOptional')}
                 checked={granted[kind] === true}
                 onChange={(v) => onGrant(kind, v)}
               />
@@ -205,12 +228,14 @@ function CodeStep({
   onBack: () => void;
   onVerified: (isNew: boolean) => void;
 }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const [code, setCode] = useState(devCode ?? '');
-  const [left, setLeft] = useState(RESEND_SECONDS);
+  const [left, setLeft] = useState(CODE_SECONDS);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // The server refuses a new code within its cooldown, so 다시 받기 waits that long after each send.
+  const resendOpen = CODE_SECONDS - left >= RESEND_SECONDS;
 
   useEffect(() => {
     if (left <= 0) return;
@@ -233,9 +258,9 @@ function CodeStep({
   const verify = () => run(async () => onVerified(await verifyOtp(api, { phone, code, consents })));
   const resend = () =>
     run(async () => {
-      const dev = await requestOtp(api, phone, lang);
+      const dev = await requestOtp(api, phone, 'ko');
       if (dev) setCode(dev);
-      setLeft(RESEND_SECONDS);
+      setLeft(CODE_SECONDS);
     });
 
   return (
@@ -260,13 +285,11 @@ function CodeStep({
             {failure}
           </Txt>
         ) : null}
-        <View style={s.center}>
-          <TextButton
-            label={left > 0 ? `${t('loginResend')} (${left})` : t('loginResend')}
-            onPress={() => void resend()}
-            disabled={left > 0 || busy}
-            color={light.inkSoft}
-          />
+        <View style={s.between}>
+          <Txt variant="small" color={light.inkMuted}>
+            {left > 0 ? t('loginTimeLeft', { time: clock(left) }) : ''}
+          </Txt>
+          <TextButton label={t('loginResend')} onPress={() => void resend()} disabled={!resendOpen || busy} />
         </View>
       </ScrollView>
       <View style={s.footer}>
@@ -282,7 +305,7 @@ function CodeStep({
 }
 
 function ProfileStep({ onSaved }: { onSaved: () => void }) {
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -293,7 +316,7 @@ function ProfileStep({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setFailure(null);
     try {
-      await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: lang } }));
+      await unwrap(api.client.PATCH('/v1/me', { body: { name: name.trim(), locale: 'ko' } }));
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['coupons'] }); // the server issues the welcome pack with the first name
       onSaved();
@@ -341,7 +364,15 @@ const s = StyleSheet.create({
     borderBottomColor: light.line,
   },
   body: { padding: space.gutter, gap: space.lg },
+  closeBar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm },
+  close: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  phoneBody: { paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: space.gutter, gap: space.lg },
+  phoneHead: { gap: space.sm },
+  consents: { gap: space.xs },
   footer: { padding: space.gutter },
   code: { fontSize: 26, letterSpacing: 8, textAlign: 'center', fontWeight: '700' },
-  center: { alignItems: 'center' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
+
+/** 2:41 */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

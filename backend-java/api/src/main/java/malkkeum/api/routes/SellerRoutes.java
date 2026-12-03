@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class SellerRoutes {
     private static final String CACHE_CONTROL = "public, max-age=300";
+    /** The price cards follow a console save within a minute. */
+    private static final String PRICE_GRID_CACHE = "public, max-age=60";
     private static final int BIZ_NO_DIGITS = 10;
     private static final String FTC_LOOKUP = "https://www.ftc.go.kr/bizCommPop.do";
     /** Single fields the legal pages put inline. */
@@ -43,7 +45,7 @@ public class SellerRoutes {
     private static final String DEFAULT_APPLE = "/assets/icon-192.png";
     private static final String DEFAULT_OG = "/assets/og-image.png";
     private static final String DEFAULT_ICON = "/assets/icon-512.png";
-    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
 
     /** Database-read fragments by (database, field), kept as long as the business row (a page flood is no DB flood). */
     private record Fragment(long at, String html) {}
@@ -71,7 +73,8 @@ public class SellerRoutes {
             if (html == null) throw ApiError.notFound();
             body = defuse(html);
         }
-        return ResponseEntity.ok().header("content-type", "text/html; charset=utf-8").header("cache-control", CACHE_CONTROL).body(body);
+        return ResponseEntity.ok().header("content-type", "text/html; charset=utf-8")
+                .header("cache-control", "price_grid".equals(field) ? PRICE_GRID_CACHE : CACHE_CONTROL).body(body);
     }
 
     /** Seller, brand or live-setting fragment; null for an unknown field. */
@@ -156,7 +159,7 @@ public class SellerRoutes {
         StringBuilder rows = new StringBuilder();
         for (CancelPolicy.Tier t : policy.tiers()) {
             String when = t.minDays() == 0 ? "방문 당일 취소" : t.minDays() > 0 ? "방문일 " + t.minDays() + "일 전까지 취소" : "방문 후";
-            String what = t.percent() == null ? "앱에서 취소 불가, 고객센터 확인 후 처리"
+            String what = t.percent() == null ? "앱에서 취소 불가, 상담팀 확인 후 처리"
                     : t.percent() == 0 ? "전액 환불" : "결제 금액의 " + t.percent() + "% 취소 수수료 (최소 " + Seo.krw(policy.minFee()) + ")";
             rows.append("<li>").append(when).append(": ").append(what).append("</li>");
         }
@@ -198,6 +201,7 @@ public class SellerRoutes {
             case "legal_terms" -> legal("terms");
             case "legal_privacy" -> legal("privacy");
             case "legal_location" -> legal("location-terms");
+            case "price_grid" -> PriceGrid.html(db);
             default -> Long.toString(SettingsRegistry.getInt(db, cfg, field));
         };
         synchronized (DB_FRAGMENTS) {
@@ -206,7 +210,7 @@ public class SellerRoutes {
         return html;
     }
 
-    /** Forget every cached fragment; called when the owner saves legal texts, the cancel policy or a settings group. */
+    /** Forget every cached fragment; called when the owner saves legal texts, the cancel policy, a service or a settings group. */
     public static void invalidateFragments() {
         synchronized (DB_FRAGMENTS) {
             DB_FRAGMENTS.clear();
@@ -222,6 +226,7 @@ public class SellerRoutes {
             case "uses_fcm" -> used(Section.PUSH);
             case "uses_backup" -> used(Section.BACKUP);
             case "uses_juso" -> used(Section.JUSO);
+            case "price_grid" -> fromDb(field);
             default -> null;
         };
     }

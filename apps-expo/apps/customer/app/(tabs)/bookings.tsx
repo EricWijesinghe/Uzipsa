@@ -1,94 +1,133 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { seoulDate, shiftMonth } from '@uzipsa/domain';
+import type { Booking } from '@uzipsa/api';
+import { addDays, dateLabel, hourLabel, isActive, seoulDate, serviceIcon, shiftMonth, v1Stage } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  EmptyState,
-  ListRow,
-  MonthCalendar,
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-  Txt,
-  light,
-  space,
-} from '@uzipsa/ui';
+import { EmptyState, Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { useBookings } from '../../src/api';
+import { useBookings, useServices } from '../../src/api';
 import { useFeatures } from '../../src/booking-extras';
-import { bookingPath, paidDays, whenLabel } from '../../src/flow';
+import { useOpenChat } from '../../src/chat';
+import { SmallButton } from '../../src/chat-parts';
+import { bookingPath, hourRange, paidDays } from '../../src/flow';
 import { SignInGate } from '../../src/gate';
+import { NumberedSteps } from '../../src/design-rows';
 import { Loading, StageChip } from '../../src/screen';
-
 /** Version 1 order (c02): consultation first, payment confirms. */
 const STEPS: readonly [MessageKey, MessageKey][] = [
-  ['guestFlowQuote', 'guestFlowQuoteBody'],
-  ['guestFlowPrice', 'guestFlowPriceBody'],
-  ['guestFlowConfirm', 'guestFlowConfirmBody'],
-  ['guestFlowVisit', 'guestFlowVisitBody'],
-  ['guestFlowDone', 'guestFlowDoneBody'],
+  ['guestStep1', 'guestStep1Body'],
+  ['guestStep2', 'guestStep2Body'],
+  ['guestStep3', 'guestStep3Body'],
+  ['guestStep4', 'guestStep4Body'],
+  ['guestStep5', 'guestStep5Body'],
 ];
 
 export default function Bookings() {
   const { t } = useT();
   return (
-    <SignInGate title={t('tabBookings')} guest={<GuestSteps />}>
+    <SignInGate title={t('tabBookings')} guest={<GuestSteps />} memberHeader>
       <MemberBookings />
     </SignInGate>
   );
 }
 
+/** "희망 11월 25일 (수) 오전" until the visit is paid, then "11월 27일 (금) 오전 9시~10시" (c25). */
+function rowWhen(b: Booking, t: (k: MessageKey) => string, lang: 'ko' | 'en'): string {
+  const stage = v1Stage(b);
+  const day = dateLabel(b.visit_date, lang);
+  if (stage === 'consult' || stage === 'requested') {
+    const half = lang === 'ko' ? hourLabel(b.start_hour, lang).split(' ')[0] : hourLabel(b.start_hour, lang);
+    return `${t('bkWished')} ${day} ${half}`;
+  }
+  return `${day} ${hourRange(b.start_hour, typeof b.minutes === 'number' ? b.minutes : null, lang)}`;
+}
+
 /**
- * 내 예약 (c25): a month calendar with dots for paid visits only (an unpaid request has no real date yet), and the
- * list with the V1 status names. Picking a day narrows the list to it.
+ * 내 예약 (c25): the month with a dot under each paid visit only (an unpaid request has no real date yet), today in
+ * bold brand, the picked day ringed (today at first) with its visits under the calendar, then 다가오는 예약 with the
+ * four status names. A payment request opens its chat (the card is there); others open their detail.
  */
 function MemberBookings() {
   const { t, lang, service, monthTitle } = useT();
   const router = useRouter();
+  const openChat = useOpenChat();
   const bookings = useBookings();
+  const catalog = useServices().data ?? [];
   const findOld = useFeatures().alias_lookup === true;
   const today = seoulDate();
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState(today);
   const all = bookings.data ?? [];
-  const shown = day ? all.filter((b) => b.visit_date === day && b.status >= 1) : all;
+  const dots = paidDays(all);
+  const onDay = all.filter((b) => b.visit_date === day && b.status >= 1);
+  const upcoming = all
+    .filter(isActive)
+    .sort((a, b) => (a.visit_date < b.visit_date ? -1 : a.visit_date > b.visit_date ? 1 : a.start_hour - b.start_hour));
+  const pick = (d: string) => {
+    setDay(d);
+    setMonth({ year: Number(d.slice(0, 4)), month: Number(d.slice(5, 7)) });
+  };
+  const open = (b: Booking) =>
+    v1Stage(b) === 'requested' ? void openChat(b.service_code, b.id, b.thread_id) : router.push(bookingPath(b));
+  const row = (b: Booking) => (
+    <Pressable key={b.id} accessibilityRole="button" onPress={() => open(b)} style={s.row}>
+      <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
+      <View style={s.grow}>
+        <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
+        <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>
+      </View>
+      <StageChip booking={b} />
+    </Pressable>
+  );
   return (
     <ScrollView
-      contentContainerStyle={s.body}
+      contentContainerStyle={s.member}
       refreshControl={<RefreshControl refreshing={bookings.isRefetching} onRefresh={() => void bookings.refetch()} />}
     >
-      <MonthCalendar
-        year={month.year}
-        month={month.month}
-        today={today}
-        selected={day}
-        counts={paidDays(all)}
-        lang={lang}
-        labels={{
-          title: monthTitle(month.year, month.month),
-          prev: t('calPrevMonth'),
-          next: t('calNextMonth'),
-          count: (date, count) => t('calCount', { date, count }),
-        }}
-        onSelect={(d) => setDay(day === d ? null : d)}
-        onMonth={(by) => setMonth((m) => shiftMonth(m.year, m.month, by))}
-      />
+      <View style={s.monthBar}>
+        <Txt variant="headline" accessibilityRole="header" style={s.grow}>
+          {monthTitle(month.year, month.month)}
+        </Txt>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('calPrevMonth')}
+          onPress={() => setMonth((m) => shiftMonth(m.year, m.month, -1))}
+          style={s.chevron}
+        >
+          <MaterialIcons name="chevron-left" size={24} color={light.ink} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('calNextMonth')}
+          onPress={() => setMonth((m) => shiftMonth(m.year, m.month, 1))}
+          style={s.chevron}
+        >
+          <MaterialIcons name="chevron-right" size={24} color={light.ink} />
+        </Pressable>
+        <SmallButton label={t('today')} onPress={() => pick(today)} />
+      </View>
+      <DotCalendar year={month.year} month={month.month} today={today} selected={day} dots={dots} onSelect={pick} />
+      <Hairline />
       {bookings.data === undefined ? (
         <Loading error={bookings.error} onRetry={() => void bookings.refetch()} />
-      ) : shown.length === 0 ? (
-        <EmptyState message={day ? t('bookingsEmptyDay') : t('bookingsEmpty')} />
+      ) : onDay.length === 0 ? (
+        <Txt variant="small" color={light.inkMuted} style={s.dayEmpty}>
+          {day === today ? t('bookingsEmptyToday') : t('bookingsEmptyDay')}
+        </Txt>
+      ) : (
+        <View style={s.section}>{onDay.map(row)}</View>
+      )}
+      {bookings.data !== undefined ? (
+        <View style={s.section}>
+          <Txt variant="titleSmall" weight="700" accessibilityRole="header" style={s.sectionHead}>
+            {t('bookingsUpcoming')}
+          </Txt>
+          {upcoming.length === 0 ? <EmptyState message={t('bookingsEmpty')} /> : upcoming.map(row)}
+        </View>
       ) : null}
-      {shown.map((b) => (
-        <ListRow
-          key={b.id}
-          title={service(b.service_code)}
-          subtitle={whenLabel(b, t, lang)}
-          trailing={<StageChip booking={b} />}
-          onPress={() => router.push(bookingPath(b))}
-        />
-      ))}
       {bookings.hasNextPage ? (
         <SecondaryButton label={t('audLoadMore')} onPress={() => void bookings.fetchNextPage()} />
       ) : null}
@@ -97,43 +136,139 @@ function MemberBookings() {
   );
 }
 
+/** Month grid as drawn in c25: neighbouring months' days faint, a 5 pt dot under paid days, today bold brand. */
+function DotCalendar({
+  year,
+  month,
+  today,
+  selected,
+  dots,
+  onSelect,
+}: {
+  year: number;
+  month: number;
+  today: string;
+  selected: string;
+  dots: Readonly<Record<string, number>>;
+  onSelect: (day: string) => void;
+}) {
+  const { t, lang } = useT();
+  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+  const start = addDays(first, -weekdayOf(first));
+  const weeks = Math.ceil((weekdayOf(first) + daysIn(year, month)) / 7);
+  const names = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', { weekday: 'narrow', timeZone: 'UTC' }).format(
+      Date.parse(`${addDays(start, i)}T00:00:00Z`),
+    ),
+  );
+  return (
+    <View style={s.cal}>
+      <View style={s.week}>
+        {names.map((n, i) => (
+          <Txt key={i} color={light.inkMuted} style={s.weekday}>
+            {n}
+          </Txt>
+        ))}
+      </View>
+      {Array.from({ length: weeks }, (_, w) => (
+        <View key={w} style={s.week}>
+          {Array.from({ length: 7 }, (_, i) => {
+            const d = addDays(start, w * 7 + i);
+            const out = d.slice(0, 7) !== first.slice(0, 7);
+            const n = dots[d] ?? 0;
+            return (
+              <Pressable
+                key={d}
+                accessibilityRole="button"
+                accessibilityState={{ selected: d === selected }}
+                accessibilityLabel={t('calCount', { date: d, count: n })}
+                onPress={() => onSelect(d)}
+                style={s.cell}
+              >
+                <View style={[s.num, d === selected ? s.sel : null]}>
+                  <Txt
+                    weight={d === today ? '800' : out ? '400' : '600'}
+                    color={d === today ? light.brand : out ? light.inkFaint : light.ink}
+                    style={s.numText}
+                  >
+                    {String(Number(d.slice(8)))}
+                  </Txt>
+                </View>
+                <View style={[s.dot, !out && n > 0 ? s.dotOn : null]} />
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+const weekdayOf = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+
 /** 내 예약 for a guest (c02): how a booking goes, and the way to start one. Reads no account data. */
 function GuestSteps() {
   const { t } = useT();
   const router = useRouter();
   return (
-    <ScrollView contentContainerStyle={s.body}>
-      <Txt variant="title">{t('guestFlowTitle')}</Txt>
-      {STEPS.map(([title, body], i) => (
-        <View key={title} style={s.step}>
-          <View style={s.dot}>
-            <Txt variant="label">{String(i + 1)}</Txt>
-          </View>
-          <View style={s.text}>
-            <Txt variant="titleSmall">{t(title)}</Txt>
-            <Txt variant="small" color={light.inkSoft}>
-              {t(body)}
-            </Txt>
-          </View>
-        </View>
-      ))}
-      <PrimaryButton label={t('guestFirstQuoteCta')} onPress={() => router.navigate('/')} />
-    </ScrollView>
+    <>
+      <ScrollView contentContainerStyle={s.guest}>
+        <Txt variant="titleSmall" weight="700">
+          {t('guestStepsTitle')}
+        </Txt>
+        <NumberedSteps steps={STEPS.map(([title, body]) => ({ title: t(title), body: t(body) }))} />
+      </ScrollView>
+      <View style={s.footer}>
+        <PrimaryButton label={t('guestFirstQuoteCta')} onPress={() => router.navigate('/')} />
+      </View>
+    </>
   );
 }
 
-const DOT = 28;
+const DAY = 34;
+const MARK = 5;
 
 const s = StyleSheet.create({
   body: { paddingHorizontal: space.gutter, paddingBottom: space.gutter, gap: space.md },
-  step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  dot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    backgroundColor: light.primaryTint,
+  member: { paddingBottom: space.gutter },
+  guest: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.lg },
+  footer: { padding: space.gutter },
+  grow: { flex: 1 },
+  monthBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: space.xs,
+    paddingTop: space.md,
+    paddingHorizontal: space.gutter,
+    paddingBottom: space.sm,
   },
-  text: { flex: 1, gap: space.xs },
+  chevron: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cal: { paddingHorizontal: space.gutter, paddingBottom: space.sm },
+  week: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 12, lineHeight: 17, paddingVertical: 6 },
+  cell: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  num: { minWidth: DAY, height: DAY - 8, alignItems: 'center', justifyContent: 'center' },
+  sel: {
+    width: DAY,
+    height: DAY,
+    marginVertical: -4,
+    borderRadius: DAY / 2,
+    borderWidth: 1.5,
+    borderColor: light.brand,
+  },
+  numText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  dot: { width: MARK, height: MARK, borderRadius: MARK / 2 },
+  dotOn: { backgroundColor: light.brand },
+  dayEmpty: { textAlign: 'center', paddingTop: 14, paddingHorizontal: space.gutter },
+  section: { paddingHorizontal: space.gutter, paddingTop: space.md },
+  sectionHead: { paddingBottom: space.xs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: light.line,
+  },
 });

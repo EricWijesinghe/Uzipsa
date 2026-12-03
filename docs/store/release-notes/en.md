@@ -1,7 +1,9 @@
-Dahae 1.6.1 what's new
+Uzipsa what's new
 
-- Payments go through Toss Payments: choose any payment method the operator has turned on.
-- A new service name, logo or colour shows up right away, with no reinstall.
-- If the service moves to a new address, the app finds it and keeps working.
-- Text now lays out correctly on narrow screens.
+Pick a cleaning and ask for a consultation: the consultant tells you the price and visit date.
+
+- The app and website show each service's starting price ("from"); the final price is set in the consultation.
+- Move-in, move-out and whole-home cleaning can be requested in the app too.
+- Pay the agreed amount and your booking is confirmed.
+- New Uzipsa app icon and logo.
 - Stability and security improvements.

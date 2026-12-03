@@ -25,7 +25,7 @@ export default function SignIn() {
   const api = useApi();
   const router = useRouter();
   const showToast = useToast();
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const [step, setStep] = useState<Step>({ at: 'phone' });
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -46,7 +46,7 @@ export default function SignIn() {
 
   const send = () =>
     run(async () => {
-      const dev = await requestOtp(api, phone.trim(), lang);
+      const dev = await requestOtp(api, phone.trim(), 'ko'); // the code SMS stays Korean
       if (dev) setCode(dev);
       setStep({ at: 'code' });
     });

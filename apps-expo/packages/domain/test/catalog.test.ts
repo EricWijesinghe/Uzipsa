@@ -8,7 +8,6 @@ import {
   SCOPE_GROUPS,
   scopeGroupFor,
   isScopeGroup,
-  isListed,
   listMinutes,
   listPrice,
   parseServiceGroups,
@@ -74,10 +73,6 @@ describe('listPrice / listMinutes', () => {
     expect(listMinutes(unit, { unit: 1 })).toBe(90);
     expect(listPrice(sofa, { counts: [1, 1] })).toBe(160_200);
     expect(listPrice({ code: 'move_in', pricing: { type: 'quote' } }, {})).toBeNull();
-  });
-  it('lists every service with a fixed price and leaves quote services out', () => {
-    expect([fixed, unit, sofa].every(isListed)).toBe(true);
-    expect(isListed({ code: 'move_in', pricing: { type: 'quote' } })).toBe(false);
   });
 });
 

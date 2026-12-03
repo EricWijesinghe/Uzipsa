@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import {
   approveTeamDevice,
@@ -11,21 +11,21 @@ import {
   useApi,
   type TeamDevice,
 } from '@uzipsa/api';
-import { useT } from '@uzipsa/i18n';
-import { light, space, StatusPill, useToast } from '@uzipsa/ui';
+import { LANG_NAMES, switchLang, useT } from '@uzipsa/i18n';
+import { light, MIN_TOUCH, space, StatusPill, useToast } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { AppLockCard } from '../../src/lock';
 import { BigButton, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
-import { appStore, useGlassPref } from '../../src/store';
+import { appStore, LANG_KEY, useGlassPref } from '../../src/store';
 
-/** Who is signed in, the bound phone and any phone waiting to take over, the glass switch and sign-out. */
+/** Who is signed in, the bound phone and any phone waiting to take over, the language and glass switches and sign-out. */
 export default function Me() {
   const api = useApi();
   const queryClient = useQueryClient();
   const showToast = useToast();
-  const { t, error } = useT();
+  const { t, error, lang } = useT();
   const { glass, setGlass } = useGlassPref();
   const me = useQuery({ queryKey: teamKeys.me, queryFn: () => myCapabilities(api) });
   const worker = me.data?.actor === 'worker';
@@ -92,6 +92,20 @@ export default function Me() {
         </Card>
         <AppLockCard />
         <Card>
+          {/* One tap switches every screen; the value is named in its own language so either reader finds it. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('moreLanguage')}, ${LANG_NAMES[lang]}`}
+            onPress={() => void switchLang(appStore(), LANG_KEY, lang === 'ko' ? 'en' : 'ko')}
+            style={[s.row, s.tap]}
+          >
+            <T>{t('moreLanguage')}</T>
+            <T weight="700" color={light.brand}>
+              {LANG_NAMES[lang]}
+            </T>
+          </Pressable>
+        </Card>
+        <Card>
           <View style={s.row}>
             <View style={s.grow}>
               <T>{t('tmGlass')}</T>
@@ -124,4 +138,5 @@ const s = StyleSheet.create({
   stack: { gap: space.md },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
   grow: { flex: 1, gap: space.xs },
+  tap: { minHeight: MIN_TOUCH },
 });

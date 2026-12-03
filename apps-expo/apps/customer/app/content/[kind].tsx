@@ -1,30 +1,20 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { useT, type MessageKey } from '@uzipsa/i18n';
+import { useT } from '@uzipsa/i18n';
 import { EmptyState, ListRow } from '@uzipsa/ui';
 
 import { pick, useContent } from '../../src/api';
+import { LegalList, News } from '../../src/more-content';
 import { Loading, Screen } from '../../src/screen';
 
-const KINDS = {
-  notice: 'moreNotices',
-  tip: 'moreTips',
-  faq: 'moreFaq',
-  legal: 'morePrivacy',
-} as const satisfies Record<string, MessageKey>;
-type Kind = keyof typeof KINDS;
-const isKind = (k: unknown): k is Kind => typeof k === 'string' && k in KINDS;
-
-/** 공지사항, 청소 팁, 자주 묻는 질문, 약관·개인정보 처리방침: console content of one kind; a row opens its text. */
-export default function ContentList() {
-  const { kind: raw } = useLocalSearchParams<{ kind: string }>();
-  const kind: Kind = isKind(raw) ? raw : 'notice';
+/** 자주 묻는 질문 (m08): console FAQ; a row opens its answer. */
+function Faq() {
   const { t, lang } = useT();
-  const content = useContent(kind);
+  const content = useContent('faq');
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <Screen title={t(KINDS[kind])} onRefresh={() => void content.refetch()} refreshing={content.isRefetching}>
+    <Screen title={t('moreFaq')} onRefresh={() => void content.refetch()} refreshing={content.isRefetching}>
       {content.data === undefined ? <Loading error={content.error} onRetry={() => void content.refetch()} /> : null}
       {content.data?.length === 0 ? <EmptyState message={t('noContent')} /> : null}
       {(content.data ?? []).map((c) => (
@@ -36,6 +26,28 @@ export default function ContentList() {
           onPress={() => setOpen(open === c.id ? null : c.id)}
         />
       ))}
+    </Screen>
+  );
+}
+
+/**
+ * Content pages from 더보기 and home: faq (m08), news (m08a: notices and tips; `notice` and `tip` open it on that
+ * chip) and legal (m08b, the list of documents).
+ */
+export default function ContentList() {
+  const { kind } = useLocalSearchParams<{ kind: string }>();
+  const { t, brand } = useT();
+  if (kind === 'faq') return <Faq />;
+  if (kind === 'legal') {
+    return (
+      <Screen title={t('moreLegal')}>
+        <LegalList />
+      </Screen>
+    );
+  }
+  return (
+    <Screen title={t('dhHomeNews', { brand })}>
+      <News first={kind === 'notice' || kind === 'tip' ? kind : 'all'} />
     </Screen>
   );
 }

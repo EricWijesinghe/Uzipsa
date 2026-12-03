@@ -107,6 +107,9 @@ function WithCode({ owner }: { owner: boolean }) {
         ) : null}
         <PrimaryButton label={t('save')} onPress={() => void submit()} disabled={!ready} busy={busy} />
         <View style={s.center}>
+          {owner ? null : (
+            <TextButton label={t('cOwnerResetLink')} onPress={() => router.replace('/password?mode=owner')} />
+          )}
           <TextButton label={t('cBackToLogin')} onPress={() => router.replace('/login')} />
         </View>
       </View>

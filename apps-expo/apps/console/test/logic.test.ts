@@ -9,20 +9,40 @@ import { pickFile, saveBlob } from '../src/files';
 import { auditStamp, devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferConfirmed, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, periodQuery } from '../src/screens/audit';
-import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
+import {
+  awaitsTransfer,
+  bookingActions,
+  daysBefore,
+  paymentLine,
+  policyRefund,
+  refundable,
+  refundInput,
+} from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
 import { manualRefundBody, officeActions } from '../src/screens/office-money';
 import { canApprove, crewPros, payeeAccountBody, payeeBy } from '../src/screens/payout-accounts';
-import { customerLine, previewText, sendsOnEnter, topicIcon } from '../src/screens/inbox';
+import { menuRows, opensCommand } from '../src/screens/command';
+import {
+  customerLine,
+  previewText,
+  requestLine as payRequestLine,
+  sendsOnEnter,
+  topicIcon,
+  topicTitle,
+} from '../src/screens/inbox';
 import { couponBody, parsePhones } from '../src/screens/marketing';
 import { shownText } from '../src/screens/notify';
 import { alertsBody, checkValue } from '../src/screens/ops';
-import { factLines, overrideRatio } from '../src/screens/payment-request';
+import { factLines, overrideRatio, payWithinHours } from '../src/screens/payment-request';
 import {
   bpsToPct,
   capacityBody,
+  durationText,
+  estimateText,
   newServiceBody,
+  newServiceCode,
+  pricingType,
   pctToBps,
   policyBody,
   policyTexts,
@@ -34,9 +54,21 @@ import {
   serviceBody,
 } from '../src/screens/pricing';
 import { groupBody, groupDraft, groupProblem, toggleIn } from '../src/screens/pricing-groups';
+import { bandBody, bandText, formulaBody, peakBody, tierPercent, withTier } from '../src/screens/pricing-more';
 import { phoneMatches, requestLine } from '../src/screens/privacy';
 import { devOnlyKey, ruleChanges, ruleLabel, ruleLabelKey, viewerItems, type RuleItem } from '../src/screens/rules';
-import { areaOf, byDay, dayHeader, matchesStage, NO_FILTERS, paidCounts, scheduleQuery } from '../src/screens/schedule';
+import {
+  areaOf,
+  byDay,
+  dayHeader,
+  matchesStage,
+  NO_FILTERS,
+  paidCounts,
+  rowFacts,
+  rowTitle,
+  scheduleQuery,
+  shortService,
+} from '../src/screens/schedule';
 import {
   businessBody,
   businessForm,
@@ -50,6 +82,8 @@ import { inviteBody, staffActionsOpen, staffLine } from '../src/screens/staff';
 initI18n('ko');
 const t: T = (key, params) => i18next.t(key, params ?? {});
 const l = { t, ...labels(t, 'ko') };
+// Helpers that also format dates take the language with the labels.
+const kl = { ...l, lang: 'ko' as const };
 
 const booking = (patch: Partial<Booking>): Booking => ({
   id: 'b1',
@@ -85,15 +119,33 @@ describe('inbox', () => {
     expect(previewText(l, { kind: 'text', body: { text: '안녕하세요' } })).toBe('안녕하세요');
     expect(previewText(l, { kind: 'photo', body: {} })).toBe(t('chatPhoto'));
     expect(previewText(l, { kind: 'quote', body: { final_price: 45000 } })).toBe('결제 요청 · 45,000원');
-    expect(previewText(l, { kind: 'card', body: {} })).toBe('상담 신청');
+    // Design v1.9 k02: a sentence for the request card, not its kind
+    expect(previewText(l, { kind: 'card', body: {} })).toBe('상담이 접수됐어요');
     expect(previewText(l, { kind: 'system', body: { code: 'never_heard_of' } })).toBe(t('sysUnknown'));
     expect(previewText(l, { kind: 'future', body: null })).toBe('');
     expect(previewText(l, null)).toBe('');
     expect(topicIcon('kitchen')).toBe('svc_kitchen');
-    expect(topicIcon('receipt')).toBe('c_chat');
+    expect(topicIcon('receipt')).toBe('faq_bubble');
+    expect(topicTitle(l, 'other')).toBe('일반 문의');
+  });
+
+  it('sums up a sent payment request with the hours left to pay', () => {
+    const now = new Date('2026-11-25T00:00:00Z');
+    const b = {
+      ...booking({ status: 0, final_price: 50000 }),
+      visit_date: '2026-11-27',
+      start_hour: 9,
+      pay_due_at: '2026-11-26T23:00:00Z',
+    };
+    expect(payRequestLine(kl, b, now)).toBe('결제 요청 · 11월 27일 (금) 오전 9시 · 50,000원 · 47시간 남음');
+    expect(payRequestLine(kl, { ...b, final_price: null }, now)).toBeNull();
+    expect(payRequestLine(kl, { ...b, status: 1 }, now)).toBeNull();
   });
 
   it('shows the price against the estimate and flattens answers', () => {
+    expect(payWithinHours({ payment_request_hours: 24 })).toBe(24);
+    expect(payWithinHours({ payment_request_hours: 0 })).toBe(48);
+    expect(payWithinHours(undefined)).toBe(48);
     expect(overrideRatio(90000, 50000)).toBe('1.8');
     expect(overrideRatio(1, 0)).toBe('-');
     expect(factLines({ rooms: 2, extra: { a: 1 }, none: null })).toEqual([
@@ -144,8 +196,24 @@ describe('schedule', () => {
     expect(paidCounts([paid, done, cancelled])).toEqual({ '2026-12-02': 1, '2026-11-03': 1 });
     expect(dayHeader(t, today, today, 'ko')).toMatch(/^오늘 · 11월 26일/);
     expect(dayHeader(t, '2026-11-27', today, 'ko')).toMatch(/^11월 27일/);
-    expect(areaOf(booking({ address: { road_address: '서울특별시 강남구 테헤란로 1' } }))).toBe('서울특별시 강남구');
+    expect(areaOf(booking({ address: { road_address: '서울특별시 강남구 테헤란로 1' } }))).toBe('강남구');
+    expect(areaOf(booking({ address: { road_address: '세종특별자치시 한누리대로 2130' } }))).toBe('한누리대로');
     expect(areaOf(booking({}))).toBe('');
+  });
+
+  it('writes a row as design v1.9 k05: 희망 and 예상 before a payment request', () => {
+    expect(shortService('에어컨 청소')).toBe('에어컨');
+    expect(shortService('소독·방역')).toBe('소독·방역');
+    const wish = booking({
+      start_hour: 8,
+      estimate: 484000,
+      address: { road_address: '서울특별시 양천구 월드컵북로 115' },
+    });
+    expect(rowTitle(kl, wish)).toBe(`희망 오전 8시 · ${shortService(l.service('kitchen'))}`);
+    expect(rowFacts(l, wish)).toBe('U-1 · 양천구 · 예상 484,000원');
+    const paid = booking({ status: 1, final_price: 119000 });
+    expect(rowTitle(kl, paid)).toBe(`오전 9시 · ${shortService(l.service('kitchen'))}`);
+    expect(rowFacts(l, paid)).toBe('U-1 · 119,000원');
   });
 
   it('offers 완료 처리 only for paid visits without a partner, 취소 · 환불 until done', () => {
@@ -266,6 +334,21 @@ describe('pricing', () => {
     });
   });
 
+  it('prefills the refund the cancel policy gives (k07b)', () => {
+    expect(daysBefore('2026-11-27', '2026-11-24')).toBe(3);
+    expect(daysBefore('2026-11-24', '2026-11-24')).toBe(0);
+    const tiers = [
+      { min_days: 2, percent: 0 },
+      { min_days: 1, percent: 30 },
+      { min_days: 0, percent: 50 },
+    ];
+    expect(policyRefund(45000, 3, tiers)).toBeNull();
+    expect(policyRefund(45000, 1, tiers)).toBe(31500);
+    expect(policyRefund(45001, 0, tiers)).toBe(22501);
+    expect(policyRefund(45000, -1, tiers)).toBeNull();
+    expect(policyRefund(45000, 0, [{ min_days: 0, percent: null }])).toBeNull();
+  });
+
   it('checks new service codes', () => {
     expect(
       newServiceBody({ code: 'deep_clean', name: '입주 청소', quote: true, price: '', minutes: '' }),
@@ -282,6 +365,94 @@ describe('pricing', () => {
     expect(newServiceBody({ code: 'Bad', name: 'n', quote: true, price: '', minutes: '' })).toBeNull();
     expect(newServiceBody({ code: 'ok_code', name: ' ', quote: true, price: '', minutes: '' })).toBeNull();
     expect(newServiceBody({ code: 'ok_code', name: 'n', quote: false, price: '', minutes: '' })).toBeNull();
+    // k08f: no code typed -> one from the clock; made switched off at the end; 개수 선택 rows become counts units.
+    const made = newServiceBody({
+      name: '베란다 청소',
+      pricing: 'counts',
+      price: '',
+      minutes: '',
+      options: [
+        { name: '작은 창', price: '9000', minutes: '30' },
+        { name: '', price: '', minutes: '' },
+      ],
+      needsPreparation: true,
+    });
+    expect(String(made?.code)).toMatch(/^svc_[a-z0-9]+$/);
+    expect(made).toMatchObject({
+      active: false,
+      needs_preparation: true,
+      pricing: { type: 'counts', units: [{ label_key: '작은 창', price: 9000, minutes: 30 }], multi_discount_bps: 0 },
+    });
+    expect(newServiceBody({ name: 'n', pricing: 'counts', price: '', minutes: '', options: [] })).toBeNull();
+    expect(newServiceCode(36)).toBe('svc_10');
+  });
+
+  it('writes the k08 table cells and the drawn capacity, cancel and advanced rows', () => {
+    const fixed = { type: 'fixed' as const, price: 45000, minutes: 120 };
+    const unit = {
+      type: 'unit' as const,
+      units: [
+        { label_key: 'count_1', price: 39000, minutes: 60 },
+        { label_key: 'count_4', price: 84000, minutes: 180 },
+      ],
+    };
+    expect(durationText(t, fixed)).toBe('2시간');
+    expect(durationText(t, unit)).toBe('1~3시간');
+    expect(durationText(t, { type: 'quote' })).toBe('—');
+    const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+    const label = (k: string) => k.replace('count_', '') + '개';
+    expect(estimateText(t, won, label, unit)).toBe('1개 39,000원 ~ 4개 84,000원');
+    expect(estimateText(t, won, label, { ...unit, units: [unit.units[0]!] })).toBe('개당 39,000원');
+    expect(estimateText(t, won, label, { type: 'counts', units: unit.units })).toBe('1개 39,000원 · 4개 84,000원');
+    expect(pricingType(t, { type: 'quote' })).toBe('질문으로 계산');
+
+    expect(
+      bandText(
+        [
+          [7, 6],
+          [12, 4],
+        ],
+        [12, 13],
+      ),
+    ).toBe('4');
+    expect(bandText([], [7])).toBe('');
+    expect(bandBody({ 0: '6', 2: '' }, [2])).toEqual([16, 17, 18, 19, 20].map((h) => [h, null]));
+
+    const p = policyTexts({ policy: { tiers: [{ min_days: 2, percent: 0 }], min_fee: 0, reschedule_min_days: 2 } });
+    const set = withTier(withTier(p, 0, '50'), 1, '30');
+    expect(tierPercent(set, 1)).toBe('30');
+    expect(policyBody(set).tiers).toEqual([
+      { min_days: 2, percent: 0 },
+      { min_days: 1, percent: 30 },
+      { min_days: 0, percent: 50 },
+    ]);
+
+    const formula = { base_studio: 1, type_bps: { after_interior: 0, lived_in_deep_clean: 5 }, deposit_bps: 1000 };
+    const texts = Object.fromEntries(
+      [
+        'base_studio',
+        'base_one_and_half',
+        'base_two_rooms',
+        'base_three_rooms',
+        'base_four_plus',
+        'duplex',
+        'per_extra_bathroom',
+        'per_balcony',
+        'no_elevator_high_floor',
+      ].map((k) => [k, '150,000']),
+    );
+    expect(formulaBody(formula, { ...texts, after_interior: '10' })).toMatchObject({
+      base_studio: 150000,
+      deposit_bps: 1000,
+      type_bps: { after_interior: 1000, lived_in_deep_clean: 5 },
+    });
+    expect(formulaBody(formula, { ...texts, base_studio: 'x', after_interior: '0' })).toBeNull();
+    expect(peakBody({ weekend_bps: 1000, apply_to_fixed: true }, '12', true)).toMatchObject({
+      weekend_bps: 1200,
+      public_holiday_bps: 1200,
+      apply_to_fixed: true,
+    });
+    expect(peakBody({ weekend_bps: 1000 }, 'x', false)).toMatchObject({ weekend_bps: 0, public_holiday_bps: 0 });
   });
 
   it('turns capacity, cancel policy and advanced rules into bodies', () => {
@@ -462,7 +633,11 @@ describe('developer lock', () => {
 describe('people', () => {
   it('describes staff, checks invites and lists transfer targets', () => {
     expect(staffLine(t, { role: 'admin', invited: true })).toBe(`${t('cRoleAdmin')} · ${t('cStaffInvitePending')}`);
-    expect(staffLine(t, { role: 'consultant' })).toBe(t('cRoleConsultant'));
+    expect(staffLine(t, { role: 'consultant', active: true })).toBe(t('cRoleConsultant'));
+    expect(staffLine(t, { role: 'admin', active: true, is_owner: true })).toBe(
+      `${t('oaOwnerBadge')} · ${t('cRoleAdmin')}`,
+    );
+    expect(staffLine(t, { role: 'admin', active: false })).toBe(`${t('cRoleAdmin')} · ${t('cStaffInactive')}`);
     const f = {
       name: '김상담',
       email: 'a@b.kr',
@@ -685,12 +860,41 @@ describe('browser files', () => {
 });
 
 describe('sendsOnEnter', () => {
-  it('sends on Enter only: not with Shift, not while a Hangul syllable is being composed', () => {
-    expect(sendsOnEnter({ key: 'Enter' })).toBe(true);
-    expect(sendsOnEnter({ key: 'Enter', shiftKey: true })).toBe(false);
-    expect(sendsOnEnter({ key: 'Enter', isComposing: true })).toBe(false);
-    expect(sendsOnEnter({ key: 'Enter', keyCode: 229 })).toBe(false);
-    expect(sendsOnEnter({ key: 'a' })).toBe(false);
+  it('sends on Ctrl+Enter (design v1.9): a plain Enter breaks the line, a Hangul syllable in progress never sends', () => {
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true })).toBe(true);
+    expect(sendsOnEnter({ key: 'Enter', metaKey: true })).toBe(true);
+    expect(sendsOnEnter({ key: 'Enter' })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true, isComposing: true })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true, keyCode: 229 })).toBe(false);
+    expect(sendsOnEnter({ key: 'a', ctrlKey: true })).toBe(false);
+  });
+});
+
+describe('검색 · 명령 (k00a)', () => {
+  const sections = [
+    { slug: 'inbox', icon: 'c_chat', name: '상담함' },
+    { slug: 'pricing', icon: 'c_pricing', name: '서비스 가격' },
+  ];
+  const services = [
+    { code: 'aircon', name: '에어컨 청소' },
+    { code: 'kitchen', name: '주방 청소' },
+  ];
+  const price = (name: string) => `서비스 가격 › ${name}`;
+
+  it('opens with Ctrl K or ⌘K', () => {
+    expect(opensCommand({ key: 'k', ctrlKey: true })).toBe(true);
+    expect(opensCommand({ key: 'K', metaKey: true })).toBe(true);
+    expect(opensCommand({ key: 'k' })).toBe(false);
+  });
+
+  it('finds menus by name and services as their price row, only for a viewer with 서비스 가격', () => {
+    expect(menuRows('', sections, services, price, '가격 수정')).toEqual([]);
+    const rows = menuRows('에어컨', sections, services, price, '가격 수정');
+    expect(rows.map((r) => [r.title, r.note, r.href])).toEqual([
+      ['서비스 가격 › 에어컨 청소', '가격 수정', '/pricing'],
+    ]);
+    expect(menuRows('상담', sections, services, price, '').map((r) => r.href)).toEqual(['/inbox']);
+    expect(menuRows('에어컨', sections.slice(0, 1), services, price, '')).toEqual([]);
   });
 });
 

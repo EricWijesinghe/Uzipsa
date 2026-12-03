@@ -10,8 +10,7 @@ import 'service.dart';
 const _popularCount = 4;
 const _popularArt = 44.0;
 
-/// PICK's service list: the first bookable catalogue services in the owner's order, each with its fixed price
-/// (quote services stay out of the customer catalogue).
+/// PICK's service list: the first catalogue services in the owner's order, each with its price.
 // shortcut: the API has no booking counts yet, so "popular" is the owner's catalogue order;
 // upgrade by sorting on bookings per service once /services returns them.
 class PopularServices extends StatelessWidget {
@@ -21,10 +20,7 @@ class PopularServices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = services
-        .where((s) => !s.isQuote)
-        .take(_popularCount)
-        .toList();
+    final shown = services.take(_popularCount).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
     final t = context.t;
     final c = context.colors;
@@ -48,9 +44,7 @@ class PopularServices extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: Space.xs),
               child: Row(
                 children: [
-                  ExcludeSemantics(
-                    child: Icon3D('svc_${s.code}', size: _popularArt),
-                  ),
+                  ExcludeSemantics(child: Icon3D(s.icon, size: _popularArt)),
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: Column(
@@ -61,7 +55,9 @@ class PopularServices extends StatelessWidget {
                           style: context.text.titleSmall,
                         ),
                         KeepAllText(
-                          context.priceLine(s),
+                          s.isQuote
+                              ? t.quoteBadge
+                              : t.fromPrice(context.won(s.fromPrice ?? 0)),
                           style: context.text.bodySmall?.copyWith(
                             color: c.inkSoft,
                           ),

@@ -1,7 +1,8 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import {
   applyCoupon,
@@ -18,14 +19,13 @@ import {
   type Booking,
   type CheckoutIntent,
 } from '@uzipsa/api';
-import { couponDiscount, couponsFor, type Coupon } from '@uzipsa/domain';
+import { couponDiscount, couponsFor, seoulDate, type Coupon } from '@uzipsa/domain';
 import { i18next, useT, type MessageKey } from '@uzipsa/i18n';
-import { BottomSheet, InfoRow, ListRow, PayButton, useToast, space } from '@uzipsa/ui';
+import { BottomSheet, ConfirmDialog, Hairline, Icon, InfoRow, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
 
-import { methodLabel } from './flow';
+import { methodLabel, monthDay } from './flow';
 import { PAY_APP_SCHEME } from './paylinks';
 import { savePending } from './pending';
-import { Screen } from './screen';
 
 /**
  * Hosted page address per checkout, for the WebView screen. Kept here rather than in route params, which the router
@@ -91,8 +91,8 @@ function priced(b: Booking): Priced | null {
 }
 
 /**
- * The payment of a payment request card (c16-c18): coupon sheet (skipped without usable coupons), the checkout screen
- * (확정 금액 / 쿠폰 할인 / 결제 금액 over a fixed PayButton), the Toss method when there is more than one, then the hosted Toss page. The
+ * The payment of a payment request card (c16-c18): coupon sheet (skipped without usable coupons), the amount check
+ * (확정 금액 / 쿠폰 할인 / 결제 금액), the Toss method when there is more than one, then the hosted Toss page. The
  * coupon is put on the booking before the amount check, so the amount shown is the amount charged.
  */
 export function usePay(): {
@@ -100,7 +100,7 @@ export function usePay(): {
   busy: boolean;
   ui: ReactNode;
 } {
-  const { t, won, error } = useT();
+  const { t, won, error, lang } = useT();
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -187,25 +187,31 @@ export function usePay(): {
     });
 
   const close = () => setStep(null);
-  // Leaving the checkout waits for a running payment step, as the dialog's cancel did.
-  const leaveCheckout = () => {
-    if (!busy) close();
-  };
   const ui = (
     <>
       <BottomSheet visible={step?.kind === 'coupon'} title={t('coupon')} onClose={close} closeLabel={t('close')}>
         {step?.kind === 'coupon' ? (
-          <View style={s.list}>
-            {step.coupons.map((c) => (
-              <ListRow
-                key={c.id}
-                title={`−${won(couponDiscount(c.amount, step.booking.final_price ?? 0))}`}
-                subtitle={couponName(c.name)}
-                selected={step.booking.coupon_id === c.id}
-                onPress={() => void pickCoupon(step.booking, step.quoteId, c.id)}
-              />
-            ))}
+          <View style={[s.list, s.bleed]}>
+            <Txt variant="small" color={light.inkMuted} style={s.order}>
+              {t('couponOrder')}
+            </Txt>
+            {step.coupons.map((c) => {
+              const on = step.booking.coupon_id === c.id;
+              return (
+                <ListRow
+                  key={c.id}
+                  leading={<Icon id="ui_coupon" size={28} />}
+                  title={`−${won(couponDiscount(c.amount, step.booking.final_price ?? 0))}`}
+                  subtitle={`${couponName(c.name)} · ${t('couponUntil', { date: monthDay(seoulDate(new Date(c.expires_at)), lang) })}`}
+                  trailing={on ? <MaterialIcons name="check" size={22} color={light.brand} /> : undefined}
+                  selected={on}
+                  onPress={() => void pickCoupon(step.booking, step.quoteId, c.id)}
+                />
+              );
+            })}
+            <Hairline />
             <ListRow
+              leading={<MaterialIcons name="block" size={24} color={light.inkMuted} style={s.none} />}
               title={t('couponNone')}
               selected={!step.booking.coupon_id}
               onPress={() => void pickCoupon(step.booking, step.quoteId, null)}
@@ -213,30 +219,24 @@ export function usePay(): {
           </View>
         ) : null}
       </BottomSheet>
-      <Modal visible={step?.kind === 'confirm'} animationType="slide" onRequestClose={leaveCheckout}>
+      <ConfirmDialog
+        visible={step?.kind === 'confirm'}
+        title={t('payConfirmTitle')}
+        confirmLabel={t('quotePayFull')}
+        cancelLabel={t('cancel')}
+        busy={busy}
+        onCancel={close}
+        onConfirm={() => step?.kind === 'confirm' && void pay(step.booking, step.quoteId)}
+      >
         {step?.kind === 'confirm' ? (
-          <Screen
-            title={t('payConfirmTitle')}
-            onBack={leaveCheckout}
-            footer={
-              <PayButton
-                label={
-                  step.booking.deposit > 0 ? t('payAmount', { amount: won(step.booking.deposit) }) : t('quotePayFull')
-                }
-                note={t('payNoExtraCharge')}
-                busy={busy}
-                onPress={() => void pay(step.booking, step.quoteId)}
-              />
-            }
-          >
-            <View style={s.list}>
-              <InfoRow label={t('payQuoteAmount')} value={won(step.booking.final_price)} />
-              <InfoRow label={t('payCouponDiscount')} value={`−${won(step.booking.discount ?? 0)}`} />
-              <InfoRow label={t('payDueAmount')} value={won(step.booking.deposit)} strong />
-            </View>
-          </Screen>
+          <View style={s.list}>
+            <InfoRow label={t('payQuoteAmount')} value={won(step.booking.final_price)} />
+            <InfoRow label={t('payCouponDiscount')} value={`−${won(step.booking.discount ?? 0)}`} />
+            <Hairline />
+            <InfoRow label={t('payDueAmount')} value={won(step.booking.deposit)} strong />
+          </View>
         ) : null}
-      </Modal>
+      </ConfirmDialog>
       <BottomSheet
         visible={step?.kind === 'method'}
         title={t('apPgPickMethod')}
@@ -256,4 +256,10 @@ export function usePay(): {
   return { start, busy, ui };
 }
 
-const s = StyleSheet.create({ list: { gap: space.xs, paddingBottom: space.lg } });
+const s = StyleSheet.create({
+  list: { gap: space.xs, paddingBottom: space.lg },
+  // The rows run to the sheet's edges (c16); the sheet pads its content by the gutter.
+  bleed: { marginHorizontal: -space.gutter },
+  order: { paddingHorizontal: space.gutter },
+  none: { width: 28, textAlign: 'center' },
+});

@@ -1,7 +1,9 @@
 // 상담함 (k02, k03): customer threads only, the thread with its booking summary and 결제 요청 보내기 above it.
-// Wide: list and thread side by side; narrow: the thread replaces the list (back returns).
+// Wide: list and thread side by side; narrow: the thread replaces the list (back returns). Design v1.9: sentences, not
+// codes, in previews; the summary says 희망 일시 / 예상 금액 until a payment request is sent; replies go with Ctrl+Enter.
 // Admins see pending refund requests above the list (any server event refetches them), each opening its booking.
 
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,13 +25,17 @@ import {
   type ChatThread,
 } from '@uzipsa/api';
 import {
+  dateLabel,
   formatKoreanPhone,
+  payDeadline,
+  payHoursLeft,
   quotePayable,
   quoteState,
   timeLabel,
   v1Stage,
   visitLabel,
   STAGE_KEYS,
+  seoulDate,
 } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import {
@@ -37,16 +43,15 @@ import {
   Field,
   Icon,
   iconSource,
-  InfoRow,
   MIN_TOUCH,
   PayCard,
-  PrimaryButton,
   StatusPill,
   TextButton,
   Txt,
   light,
   radii,
   space,
+  useFill,
 } from '@uzipsa/ui';
 import { useHeld } from '@uzipsa/ui/src/glass';
 
@@ -91,7 +96,7 @@ export function previewText(
     case 'quote':
       return l.t('previewQuoteCard', { amount: l.won(Number(b.final_price ?? 0)) });
     case 'card':
-      return l.t('previewRequestCard');
+      return l.t('chatDayReceived');
     case 'system':
       return l.system(str(b.code), (b.params ?? {}) as Record<string, unknown>);
     default:
@@ -99,8 +104,12 @@ export function previewText(
   }
 }
 
-/** Service art for a thread topic; topics without art (receipts, other) get the chat bubble. */
-export const topicIcon = (topic: string) => (iconSource(`svc_${topic}`) ? `svc_${topic}` : 'c_chat');
+/** Service art for a thread topic; topics without art (receipts, other) get the speech bubble. */
+export const topicIcon = (topic: string) => (iconSource(`svc_${topic}`) ? `svc_${topic}` : 'faq_bubble');
+
+/** A thread's name: its service, or 일반 문의 for a question about no service. */
+export const topicTitle = (l: Pick<Labels, 't' | 'service'>, topic: string) =>
+  topic === 'other' ? l.t('cTopicGeneral') : l.service(topic);
 
 export default function InboxScreen() {
   const wide = useWide();
@@ -159,7 +168,16 @@ export function PendingRefunds() {
 
 function SelectHint() {
   const { t } = useT();
-  return <EmptyState art message={t('cSelectThread')} />;
+  return (
+    <View style={s.hintPane}>
+      <Txt variant="titleSmall" weight="700">
+        {t('cSelectThread')}
+      </Txt>
+      <Txt variant="small" color={light.inkMuted}>
+        {t('cSelectThreadHint')}
+      </Txt>
+    </View>
+  );
 }
 
 function ThreadList({
@@ -176,7 +194,7 @@ function ThreadList({
     <Loaded query={pages}>
       {() =>
         pages.rows.length === 0 ? (
-          <EmptyState art message={t('emptyList')} />
+          <EmptyState message={t('emptyList')} />
         ) : (
           <ScrollView>
             {pages.rows.map((th) => (
@@ -192,10 +210,9 @@ function ThreadList({
 
 function ThreadRow({ thread, selected, onPress }: { thread: ChatThread; selected: boolean; onPress: () => void }) {
   const labels = useT();
-  const { t, service, lang } = labels;
+  const { t, lang } = labels;
   // The open thread is being read: its badge goes now, not after the next list refetch.
   const unread = selected ? 0 : (thread.unread_staff ?? 0);
-  const title = thread.topic === 'other' ? t('topicOther') : service(thread.topic);
   return (
     <Pressable
       accessibilityRole="button"
@@ -205,27 +222,29 @@ function ThreadRow({ thread, selected, onPress }: { thread: ChatThread; selected
     >
       <Icon id={topicIcon(thread.topic)} size={36} />
       <View style={s.grow}>
-        <Txt weight={unread > 0 ? '700' : '400'} numberOfLines={1}>
-          {title}
-        </Txt>
-        <Txt variant="small" color={light.inkSoft} numberOfLines={1}>
+        <View style={s.between}>
+          <Txt weight="700" numberOfLines={1} style={s.shrink}>
+            {topicTitle(labels, thread.topic)}
+          </Txt>
+          <Txt variant="small" color={light.inkMuted}>
+            {timeLabel(thread.last_message_at, lang)}
+          </Txt>
+        </View>
+        <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
           {customerLine(t, thread.customer_name, thread.customer_phone)}
         </Txt>
-        <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
-          {previewText(labels, thread.last_message)}
-        </Txt>
-      </View>
-      <View style={s.rowEnd}>
-        <Txt variant="small" color={light.inkMuted}>
-          {timeLabel(thread.last_message_at, lang)}
-        </Txt>
-        {unread > 0 ? (
-          <View style={s.badge} accessibilityLabel={t('unreadCount', { n: unread })}>
-            <Txt variant="label" color={light.surface}>
-              {String(unread)}
-            </Txt>
-          </View>
-        ) : null}
+        <View style={s.between}>
+          <Txt variant="small" color={light.inkSoft} numberOfLines={1} style={s.shrink}>
+            {previewText(labels, thread.last_message)}
+          </Txt>
+          {unread > 0 ? (
+            <View style={s.badge} accessibilityLabel={t('unreadCount', { n: unread })}>
+              <Txt variant="label" weight="700" color={light.surface} style={s.badgeText}>
+                {String(unread)}
+              </Txt>
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -243,7 +262,8 @@ export function ThreadView({
   title?: string;
   subtitle?: string;
 }) {
-  const { t, service } = useT();
+  const labels = useT();
+  const { t } = labels;
   const api = useApi();
   const messages = useAdmin(['thread', thread.id], (a) => adminMessages(a, thread.id));
   const booking = useQuery({
@@ -258,13 +278,13 @@ export function ThreadView({
   }, [api, thread.id, loadedAt]);
 
   return (
-    <View style={s.grow}>
+    <View style={s.threadPane}>
       {onBack ? (
         <View style={s.backRow}>
           <TextButton label={`‹ ${t('back')}`} onPress={onBack} />
           <View style={s.grow}>
             <Txt weight="700" numberOfLines={1}>
-              {title ?? (thread.topic === 'other' ? t('topicOther') : service(thread.topic))}
+              {title ?? topicTitle(labels, thread.topic)}
             </Txt>
             <Txt variant="small" color={light.inkSoft} numberOfLines={1}>
               {subtitle ?? customerLine(t, thread.customer_name, thread.customer_phone)}
@@ -279,9 +299,20 @@ export function ThreadView({
   );
 }
 
+/** "결제 요청 · 11월 27일 (금) 오전 9시 · 50,000원 · 47시간 남음" for a sent request, else null. */
+export function requestLine(l: Pick<Labels, 't' | 'won' | 'lang'>, b: AdminBookingDetail['booking'], now = new Date()) {
+  const due = payDeadline(b.pay_due_at);
+  if (b.status !== 0 || b.final_price == null || !due) return null;
+  return l.t('cPayRequestLine', {
+    visit: visitLabel(b.visit_date, b.start_hour, l.lang),
+    amount: l.won(b.final_price),
+    hours: payHoursLeft(due, now),
+  });
+}
+
 function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBookingDetail>> }) {
-  const { t, service, won, lang } = useT();
-  const [open, setOpen] = useState(true);
+  const labels = useT();
+  const { t, service, won, lang } = labels;
   const [form, setForm] = useState(false);
   const formHeld = useHeld(form || null);
   if (query.isError)
@@ -294,42 +325,109 @@ function BookingSummary({ query }: { query: ReturnType<typeof useQuery<AdminBook
   if (!d) return null;
   const b = d.booking;
   const stage = v1Stage(b);
+  // Until a payment request is sent the day and the price are the customer's wish and the estimate.
+  const wish = b.final_price == null;
+  const visit = visitLabel(b.visit_date, b.start_hour, lang);
   const address = (b.address ?? {}) as Record<string, unknown>;
-  const amount = b.final_price ?? b.estimate;
+  const size = typeof address.size_pyeong === 'number' ? t('pyeong', { n: address.size_pyeong }) : '';
+  const place = [`${str(address.road_address)} ${str(address.detail)}`.trim(), size].filter(Boolean).join(' · ');
+  const amount = wish ? b.estimate : b.final_price;
+  const sent = requestLine(labels, b);
+  const open = () => router.push(`/schedule?booking=${encodeURIComponent(b.id)}`);
   return (
     <View style={s.summary}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={s.summaryHead}
-      >
-        <Txt variant="titleSmall" weight="700">
-          {t('inboxSummaryTitle')}
-        </Txt>
+      <View style={s.between}>
+        <View style={s.shrink}>
+          <Txt variant="small" color={light.inkMuted}>
+            {t('inboxSummaryTitle')}
+          </Txt>
+          <Txt weight="700">
+            {wish
+              ? t('cSummaryHeadHope', { service: service(b.service_code), visit })
+              : `${service(b.service_code)} · ${visit}`}
+          </Txt>
+        </View>
         <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />
-      </Pressable>
-      {open ? (
-        <>
-          <InfoRow label={t('inboxSummaryCustomer')} value={customerLine(t, d.customer.name, d.customer.phone)} />
-          <InfoRow label={t('inboxSummaryService')} value={service(b.service_code)} />
-          <InfoRow label={t('inboxSummaryVisit')} value={visitLabel(b.visit_date, b.start_hour, lang)} />
-          <InfoRow
-            label={t('inboxSummaryAddress')}
-            value={`${str(address.road_address)} ${str(address.detail)}`.trim()}
+      </View>
+      <View style={s.kv}>
+        <Fact label={t('inboxSummaryCustomer')} value={customerLine(t, d.customer.name, d.customer.phone)} />
+        <Fact label={t(wish ? 'inboxSummaryHope' : 'inboxSummaryVisit')} value={visit} />
+        <Fact label={t('inboxSummaryAddress')} value={place || '-'} />
+        <Fact label={t(wish ? 'estimate' : 'inboxSummaryAmount')} value={amount == null ? '-' : won(amount)} strong />
+      </View>
+      {sent ? <Txt weight="700">{sent}</Txt> : null}
+      <View style={s.actions}>
+        {b.status === 0 ? (
+          <ActionButton
+            filled={wish}
+            icon={wish ? 'request-quote' : undefined}
+            label={t(wish ? 'cSendQuote' : 'cPayRequestAgain')}
+            onPress={() => setForm(true)}
           />
-          <InfoRow label={t('inboxSummaryAmount')} value={amount == null ? '-' : won(amount)} />
-          {b.status === 0 ? (
-            <PrimaryButton
-              compact
-              label={t(b.final_price == null ? 'cSendQuote' : 'cPayRequestAgain')}
-              onPress={() => setForm(true)}
-            />
-          ) : null}
-        </>
-      ) : null}
+        ) : null}
+        <Pressable accessibilityRole="link" accessibilityLabel={t('cOpenBooking')} onPress={open} style={s.openLink}>
+          <MaterialIcons name="open-in-new" size={18} color={light.brand} />
+          <Txt variant="label" color={light.brand}>
+            {t('cOpenBooking')}
+          </Txt>
+        </Pressable>
+      </View>
       {formHeld ? <PaymentRequestDialog visible={form} detail={d} onClose={() => setForm(false)} /> : null}
     </View>
+  );
+}
+
+/** One summary line: 80 wide name, then the value (design v1.9 k03). */
+function Fact({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={s.fact}>
+      <Txt variant="small" color={light.inkMuted} style={s.factLabel}>
+        {label}
+      </Txt>
+      <Txt weight={strong ? '700' : '400'} style={[s.factValue, s.text14]}>
+        {value}
+      </Txt>
+    </View>
+  );
+}
+
+/** The summary's one main button (filled, with its icon) or, once a request went out, the outlined resend. */
+function ActionButton({
+  label,
+  onPress,
+  filled,
+  icon,
+  busy = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  filled: boolean;
+  icon?: 'request-quote';
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  const { fill, label: onFill } = useFill();
+  const off = busy || disabled;
+  const ink = filled ? onFill : light.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={onPress}
+      style={({ pressed }) => [
+        filled ? [s.filled, { backgroundColor: fill }] : s.outlined,
+        off ? s.off : null,
+        pressed ? s.pressed : null,
+      ]}
+    >
+      {icon ? <MaterialIcons name={icon} size={20} color={ink} /> : null}
+      <Txt variant={filled ? 'titleSmall' : 'label'} weight={filled ? '700' : '600'} color={off ? light.inkMuted : ink}>
+        {label}
+      </Txt>
+    </Pressable>
   );
 }
 
@@ -365,9 +463,10 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
   // The office's side: staff and system lines; customers and crew members write on the other side.
   const mine = m.sender !== 'customer' && m.sender !== 'crew';
   if (m.kind === 'system') {
+    // "11월 24일 (화) · 상담이 접수됐어요": the line also marks the day.
     return (
       <Txt variant="small" color={light.inkMuted} style={s.system}>
-        {previewText(labels, m)}
+        {`${dateLabel(seoulDate(new Date(m.created_at)), lang)} · ${previewText(labels, m)}`}
       </Txt>
     );
   }
@@ -399,23 +498,20 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
       </View>
     );
   }
-  if (m.kind === 'card') {
-    return (
-      <View style={[s.bubble, s.left, s.requestCard]}>
-        <Txt variant="label" color={light.brand}>
-          {t('previewRequestCard')}
-        </Txt>
-        <Txt weight="700">{service(str(b.service_code))}</Txt>
-        {typeof b.estimate === 'number' ? <Txt variant="small">{`${t('estimate')} ${won(b.estimate)}`}</Txt> : null}
-      </View>
-    );
-  }
+  const text =
+    m.kind === 'card'
+      ? typeof b.estimate === 'number'
+        ? t('cRequestCardEstimate', { service: service(str(b.service_code)), amount: won(b.estimate) })
+        : t('cRequestCardLine', { service: service(str(b.service_code)) })
+      : previewText(labels, m);
   return (
-    <View style={[s.bubble, mine ? [s.right, s.mine] : s.left]}>
+    <View style={[s.bubble, mine && m.kind !== 'card' ? [s.right, s.mine] : [s.left, s.theirs]]}>
       {m.kind === 'photo' && typeof b.url === 'string' ? (
         <Image source={{ uri: b.url }} style={s.photo} contentFit="cover" accessibilityLabel={t('chatPhoto')} />
       ) : (
-        <Txt selectable>{previewText(labels, m)}</Txt>
+        <Txt selectable style={s.text14}>
+          {text}
+        </Txt>
       )}
       <Txt variant="small" color={light.inkMuted}>
         {timeLabel(m.created_at, lang)}
@@ -424,9 +520,18 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
   );
 }
 
-/** Web composer: Enter sends, Shift+Enter breaks the line, and the Enter that ends a Hangul (IME) syllable does nothing. */
-export function sendsOnEnter(k: { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }): boolean {
-  return k.key === 'Enter' && !k.shiftKey && !k.isComposing && k.keyCode !== 229;
+/**
+ * Web composer (design v1.9: "Ctrl+Enter 전송"): Ctrl+Enter (⌘+Enter on a Mac) sends, a plain Enter breaks the line,
+ * and the Enter that ends a Hangul (IME) syllable does nothing.
+ */
+export function sendsOnEnter(k: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  isComposing?: boolean;
+  keyCode?: number;
+}): boolean {
+  return k.key === 'Enter' && (k.ctrlKey === true || k.metaKey === true) && !k.isComposing && k.keyCode !== 229;
 }
 
 function Composer({ threadId }: { threadId: string }) {
@@ -436,7 +541,7 @@ function Composer({ threadId }: { threadId: string }) {
   const [text, setText] = useState('');
   const ready = text.trim() !== '' && !busy;
   const send = async () => {
-    const sent = await run(() => adminSendText(api, threadId, text.trim()));
+    const sent = await run(() => adminSendText(api, threadId, text.trim()), { done: 'cReplySent' });
     if (sent !== undefined) setText('');
   };
   return (
@@ -444,8 +549,8 @@ function Composer({ threadId }: { threadId: string }) {
       <Field
         value={text}
         onChangeText={setText}
-        placeholder={t('chatHint')}
-        accessibilityLabel={t('chatHint')}
+        placeholder={t('cReplyHint')}
+        accessibilityLabel={t('cReplyHint')}
         maxLength={CHAT_MAX}
         multiline
         onKeyPress={(e) => {
@@ -458,38 +563,42 @@ function Composer({ threadId }: { threadId: string }) {
         numberOfLines={1}
         style={s.input}
       />
-      <View style={s.sendButton}>
-        <PrimaryButton label={t('chatSend')} onPress={() => void send()} disabled={!ready} busy={busy} />
-      </View>
+      {/* The thread's one filled button is 결제 요청 above: 보내기 is the outlined one. */}
+      <ActionButton filled={false} label={t('chatSend')} onPress={() => void send()} disabled={!ready} busy={busy} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },
-  listPane: { width: 360, borderRightWidth: 1, borderRightColor: light.line, backgroundColor: light.surface },
+  listPane: { width: 380, borderRightWidth: 1, borderRightColor: light.line, backgroundColor: light.surface },
   grow: { flex: 1 },
+  shrink: { flex: 1, minWidth: 0 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  hintPane: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs, backgroundColor: light.canvas },
+  threadPane: { flex: 1, backgroundColor: light.canvas },
   threadRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space.md,
-    padding: space.md,
-    minHeight: MIN_TOUCH + 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    minHeight: MIN_TOUCH,
+    borderBottomWidth: 1,
     borderBottomColor: light.line,
   },
   on: { backgroundColor: light.primaryTint },
   hover: { backgroundColor: light.surfaceHigh },
-  rowEnd: { alignItems: 'flex-end', gap: space.xs },
   badge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: light.badge,
   },
+  badgeText: { fontSize: 12, lineHeight: 16 },
   backRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -500,41 +609,81 @@ const s = StyleSheet.create({
     borderBottomColor: light.line,
     backgroundColor: light.surface,
   },
+  // Design v1.9 k03: a band under the page header, not a card.
   summary: {
-    margin: space.md,
-    padding: space.lg,
-    gap: space.xs,
-    borderRadius: radii.tile,
+    paddingVertical: space.lg,
+    paddingHorizontal: space.xxl,
+    gap: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: light.line,
+    backgroundColor: light.surface,
+  },
+  kv: { gap: 6 },
+  fact: { flexDirection: 'row', gap: space.md },
+  factLabel: { width: 80, lineHeight: 22 },
+  factValue: { flex: 1 },
+  text14: { fontSize: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.md },
+  filled: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    minHeight: 52,
+    paddingHorizontal: 28,
+    borderRadius: radii.input,
+  },
+  outlined: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: space.xxl,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: light.line,
     backgroundColor: light.surface,
   },
-  summaryHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH },
-  // flexGrow + flex-end: a short thread sits at the bottom by the composer, as in a messenger.
-  messages: { flexGrow: 1, justifyContent: 'flex-end', padding: space.md, gap: space.sm },
-  system: { alignSelf: 'center', textAlign: 'center', paddingVertical: space.xs },
-  bubble: {
-    maxWidth: '80%',
-    padding: space.md,
-    borderRadius: radii.input,
+  off: { opacity: 0.6 },
+  pressed: { opacity: 0.85 },
+  openLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.xs,
-    backgroundColor: light.surface,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: space.sm,
   },
+  // flexGrow + flex-end: a short thread sits at the bottom by the composer, as in a messenger.
+  messages: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingVertical: space.xl,
+    paddingHorizontal: space.xxl,
+    gap: space.md,
+  },
+  system: { alignSelf: 'center', textAlign: 'center', fontSize: 12 },
+  bubble: {
+    maxWidth: '70%',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radii.tile,
+    gap: 2,
+  },
+  theirs: { backgroundColor: light.surface, borderWidth: 1, borderColor: light.line },
   mine: { backgroundColor: light.primaryTint },
   left: { alignSelf: 'flex-start' },
   right: { alignSelf: 'flex-end' },
   cardWrap: { width: 320, maxWidth: '90%', gap: space.xs },
-  requestCard: { borderWidth: 1, borderColor: light.line },
   photo: { width: 220, height: 220, borderRadius: radii.input },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: space.sm,
-    padding: space.md,
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.xxl,
     borderTopWidth: 1,
     borderTopColor: light.line,
     backgroundColor: light.surface,
   },
   input: { flex: 1, minHeight: 48, maxHeight: 140, paddingVertical: 13 },
-  sendButton: { width: 110 },
 });

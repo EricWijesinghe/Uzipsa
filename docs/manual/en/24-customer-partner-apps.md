@@ -133,6 +133,8 @@ What happens next:
 
 The **More** tab has **What's included**, **Payment methods**, **Coupons**, **Points**, **Payment history**, **Regular cleaning**, **Account**, **Addresses**, **Notices**, **(service name) tips**, **FAQ**, **Chat with us**, **Partnerships**, **Language**, **Theme**, **Privacy policy**, **Terms of service**, **Open-source licenses** and **Version**.
 
+- **Language**: the app opens in Korean whatever the phone language is. Choose **언어** → **English** and every screen switches to English at once, and stays English next time. Text messages and notifications stay in Korean.
+
 - **Regular cleaning** → **Start a subscription**: choose **How often** (**Every week**, **Every 2 weeks**, **Every 4 weeks**), **Day of week** and **Arrival time**. Each visit is charged the day before, to the saved card.
 - **Account** lets the customer:
   - **Consent settings**: change marketing and other consents.

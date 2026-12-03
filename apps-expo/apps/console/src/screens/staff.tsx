@@ -17,20 +17,35 @@ import {
 } from '@uzipsa/api';
 import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
-import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
+import { FilterChips, PrimaryButton, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
+import {
+  Card,
+  DialogScroll,
+  LabeledField,
+  Loaded,
+  Muted,
+  Screen,
+  str,
+  useAdmin,
+  useDevLock,
+  useRun,
+  useWide,
+} from '../kit';
 import { AccessReviewView } from './access-review';
 import { StaffAccessSheet } from './staff-access';
+import { RadioRow } from './table';
 
 type Channel = 'sms' | 'copy';
 
-/** "관리자 · 초대 대기 중 (비밀번호 미설정)". */
+/** "소유자 · 관리자", "상담원 · 초대 대기 중": roles in faint text, never a status colour (design x02). */
 export function staffLine(t: T, s: Json): string {
   return [
+    s.is_owner === true ? t('oaOwnerBadge') : '',
     s.role === 'admin' ? t('cRoleAdmin') : t('cRoleConsultant'),
     s.invited === true ? t('cStaffInvitePending') : '',
+    s.active !== true && s.invited !== true && s.is_owner !== true ? t('cStaffInactive') : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -156,17 +171,6 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
     const ok = await run(() => setStaffActive(api, str(m.id), on), { done: 'cDone' });
     if (ok !== undefined) setConfirmOff(false);
   };
-  // In a View so the row centres it (StatusPill keeps alignSelf flex-start).
-  const pill =
-    m.is_owner === true ? (
-      <View>
-        <StatusPill tone="requested" label={t('oaOwnerBadge')} />
-      </View>
-    ) : !active && m.invited !== true ? (
-      <View>
-        <StatusPill tone="cancelled" label={t('cStaffInactive')} />
-      </View>
-    ) : null;
   const actions = !open ? null : (
     <View style={s.actions}>
       {active && manage ? <TextButton label={t('accManage')} onPress={() => setManaging(true)} /> : null}
@@ -187,15 +191,22 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   );
   return (
     <Card>
-      {/* Name over email like a list row, the pill and actions centred on the pair. */}
+      {/* Name with the role in faint text, the email under it; actions centred on the pair. */}
       <View style={s.head}>
         <View style={s.who}>
-          <Txt variant="titleSmall" weight="700" accessibilityRole="header">
-            {str(m.name) || str(m.email)}
-          </Txt>
-          <Muted>{[str(m.email), staffLine(t, m)].filter(Boolean).join(' · ')}</Muted>
+          <View style={s.nameRow}>
+            <Txt
+              variant="titleSmall"
+              weight="700"
+              accessibilityRole="header"
+              color={active || m.invited === true ? light.ink : light.inkMuted}
+            >
+              {str(m.name) || str(m.email)}
+            </Txt>
+            <Muted>{staffLine(t, m)}</Muted>
+          </View>
+          <Muted>{str(m.email)}</Muted>
         </View>
-        {pill}
         {wide ? actions : null}
       </View>
       {wide ? null : actions}
@@ -285,38 +296,48 @@ function InviteDialog({
   return (
     <GlassDialog
       visible={visible}
-      title={t('cStaffInviteTitle')}
-      body={t('cStaffInviteBody')}
-      confirmLabel={t('cStaffSendCode')}
+      title={t('cStaffInvite')}
+      confirmLabel={t('v9InviteSend')}
       cancelLabel={t('cancel')}
       busy={busy}
       onCancel={onClose}
       onConfirm={() => void send()}
     >
-      <LabeledField label={t('cName')} value={f.name} onChangeText={(name) => set({ name })} />
-      <LabeledField
-        label={t('cEmail')}
-        value={f.email}
-        onChangeText={(email) => set({ email })}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
-      <LabeledField
-        label={t('cStaffPhone')}
-        value={f.phone}
-        onChangeText={(phone) => set({ phone })}
-        keyboardType="phone-pad"
-      />
-      <FilterChips
-        inset={0}
-        options={[
-          { key: 'consultant' as const, label: t('cRoleConsultant') },
-          { key: 'admin' as const, label: t('cRoleAdmin') },
-        ]}
-        value={f.role}
-        onChange={(role) => set({ role })}
-      />
-      <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
+      <DialogScroll>
+        <LabeledField label={t('cName')} value={f.name} onChangeText={(name) => set({ name })} />
+        <LabeledField
+          label={t('cEmail')}
+          value={f.email}
+          onChangeText={(email) => set({ email })}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <LabeledField
+          label={t('cStaffPhone')}
+          value={f.phone}
+          onChangeText={(phone) => set({ phone })}
+          keyboardType="phone-pad"
+        />
+        <Txt variant="label" color={light.inkSoft}>
+          {t('v9Role')}
+        </Txt>
+        <View>
+          <RadioRow
+            label={t('cRoleConsultant')}
+            hint={t('v9RoleConsultantHint')}
+            on={f.role === 'consultant'}
+            onPress={() => set({ role: 'consultant' })}
+          />
+          <RadioRow
+            label={t('cRoleAdmin')}
+            hint={t('v9RoleAdminHint')}
+            on={f.role === 'admin'}
+            onPress={() => set({ role: 'admin' })}
+          />
+        </View>
+        <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
+        <Muted>{t('v9InviteNote')}</Muted>
+      </DialogScroll>
     </GlassDialog>
   );
 }
@@ -376,4 +397,5 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   // minWidth 0: a long email wraps instead of pushing the pill past the card edge.
   who: { flex: 1, minWidth: 0, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
 });

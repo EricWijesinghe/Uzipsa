@@ -1,7 +1,7 @@
 // Customer-side rules between two server answers: which screen comes next, what a booking's date line says.
 
 import type { Address, Booking, ChatThread } from '@uzipsa/api';
-import { addDays, hourLabel, seoulDate, v1Stage, visitLabel, type Service } from '@uzipsa/domain';
+import { addDays, hourLabel, seoulDate, v1Stage, visitLabel, type DateLang, type Service } from '@uzipsa/domain';
 import type { Lang, MessageKey, T } from '@uzipsa/i18n';
 
 /** Wished days start tomorrow and reach 60 days out (server `date_out_of_range` otherwise). */
@@ -13,11 +13,10 @@ export const lastWishDay = (now: Date = new Date()) => addDays(firstWishDay(now)
 export const fitsService = (a: Pick<Address, 'size_pyeong'>, s: Pick<Service, 'max_pyeong'>) =>
   s.max_pyeong == null || (a.size_pyeong != null && a.size_pyeong <= s.max_pyeong);
 
-/** Services that ask questions before the address (move chooser, then the quote flow). */
+/** Services that ask questions before the address: their detail's 예상 금액 알아보기 opens the questions (c07m1). */
 export function serviceRoute(s: Service): string | null {
-  if (s.code === 'move_in' || s.code === 'move_out' || s.code === 'whole_home') return `/move?service=${s.code}`;
-  if (s.pricing.type === 'quote') return `/quote/${s.code}`;
-  return null;
+  const asks = s.code === 'move_in' || s.code === 'move_out' || s.code === 'whole_home' || s.pricing.type === 'quote';
+  return asks ? `/quote/${s.code}` : null;
 }
 
 /** After sign-in: exactly one saved address that fits skips the address step. */
@@ -75,9 +74,9 @@ export function paidDays(bookings: readonly Pick<Booking, 'status' | 'visit_date
 
 const QUOTE_TOPICS = new Set(['move_in', 'move_out']);
 
-/** "{service} 상담" for quote services, "{service} 문의" for others, 기타 문의, or the topic staff typed. */
+/** "{service} 상담" for quote services, "{service} 문의" for others, 일반 문의, or the topic staff typed. */
 export function threadTitle(topic: string, t: T, service: (code: string) => string): string {
-  if (topic === 'other') return t('topicOther');
+  if (topic === 'other') return t('chatGeneral');
   const name = service(topic);
   if (name === topic) return topic;
   return QUOTE_TOPICS.has(topic) ? t('chatThreadConsult', { service: name }) : t('chatThreadAsk', { service: name });
@@ -138,3 +137,21 @@ export function addressLine(b: Pick<Booking, 'address'>): string {
   const a = (b.address ?? {}) as { road_address?: unknown; detail?: unknown };
   return [a.road_address, a.detail].filter((v): v is string => typeof v === 'string' && v !== '').join(' ');
 }
+
+/** "오전 9시~11시" / "9 AM–11 AM": the visit hours (start plus the booked minutes, at least an hour), the second half-day word dropped when it repeats. */
+export function hourRange(start: number, minutes: number | null | undefined, lang: DateLang): string {
+  const end = start + Math.max(1, Math.ceil((minutes ?? 60) / 60));
+  const from = hourLabel(start, lang);
+  const to = hourLabel(end, lang);
+  if (lang === 'en') return `${from}–${to}`;
+  const half = from.split(' ')[0] ?? '';
+  return `${from}~${to.startsWith(`${half} `) ? to.slice(half.length + 1) : to}`;
+}
+
+/** "11월 28일" / "Nov 28": a day without the weekday (steps, reviews, coupon ends). */
+export const monthDay = (ymd: string, lang: DateLang) =>
+  new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+    month: lang === 'ko' ? 'long' : 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${ymd}T00:00:00Z`));
