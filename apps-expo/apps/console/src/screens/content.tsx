@@ -1,6 +1,5 @@
-// 콘텐츠: one list of content items, filtered to banners on the admin 배너 screen (banners.tsx) and to marketing items
-// on 마케팅. "새 배너" adds one, a row opens the form, the bin deletes after a confirm. Switched-off items read 취소됨.
-// Banners take an uploaded image.
+// 콘텐츠 (design v1.9): the 배너 screen's banner rows (k09: "홈 배너 n / total", switched-off ones faded as 꺼 둠, the
+// edit dialog k09a, the delete confirm k09b) and the 콘텐츠 tab of 쿠폰 · 콘텐츠 (x07b table, x07c post dialog).
 
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -20,10 +19,8 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
   EmptyState,
   FilterChips,
-  ListRow,
   PrimaryButton,
   SecondaryButton,
-  StatusPill,
   TextButton,
   Txt,
   light,
@@ -34,20 +31,8 @@ import {
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { pickFile } from '../files';
-import {
-  Card,
-  DialogScroll,
-  LabeledField,
-  Loaded,
-  localized,
-  Screen,
-  str,
-  toInt,
-  ToggleRow,
-  useAdmin,
-  useRun,
-  useWide,
-} from '../kit';
+import { DialogScroll, LabeledField, Loaded, localized, Muted, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import { CellSwitch, Table, Td, Tr } from './table';
 
 export const CONTENT_KINDS = ['notice', 'news', 'tip', 'faq', 'banner', 'legal'] as const;
 const KIND_LABEL: Record<string, MessageKey> = {
@@ -121,81 +106,140 @@ export function contentBody(d: ContentDraft, item: ContentItem | null, lang = 'k
   };
 }
 
-/** `only` = one kind (the 배너 screen); otherwise every kind with a kind filter. */
+/** "12월 1일" / "Dec 1" in Seoul time; '' when there is no date. */
+export function monthDay(iso: string | undefined, lang: string): string {
+  if (!iso) return '';
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+    month: lang === 'ko' ? 'long' : 'short',
+    day: 'numeric',
+    timeZone: 'Asia/Seoul',
+  }).format(at);
+}
+
+/** Banner rows (k09): shown banners numbered "홈 배너 n / total" in their order, switched-off ones after. */
+export function bannerRows(items: readonly ContentItem[]): { item: ContentItem; place: number | null; total: number }[] {
+  const banners = items.filter((i) => i.kind === 'banner');
+  const on = banners.filter((i) => i.active !== false).sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100));
+  const off = banners.filter((i) => i.active === false);
+  return [
+    ...on.map((item, i) => ({ item, place: i + 1, total: on.length })),
+    ...off.map((item) => ({ item, place: null, total: on.length })),
+  ];
+}
+
+/** The console's names for the kinds 쿠폰 · 콘텐츠 shows (x07b): 공지 · 청소 팁 · 자주 묻는 질문. */
+const SHOWN_KIND: Record<string, MessageKey> = { ...KIND_LABEL, tip: 'v9KindTip', faq: 'v9KindFaq' };
+/** The kinds a new post can take (x07c). */
+const POST_KINDS = ['notice', 'tip', 'faq'] as const;
+
+/** `only="banner"`: the 배너 screen (k09); otherwise the 콘텐츠 tab of 쿠폰 · 콘텐츠 (x07b), every kind but banners. */
 export function ContentList({ only }: { only?: string }) {
-  const { t, lang } = useT();
-  const wide = useWide();
+  const { t } = useT();
   const items = useAdmin(['content'], adminContent);
-  const [kind, setKind] = useState<string>(only ?? 'all');
   const [editing, setEditing] = useState<ContentItem | 'new' | null>(null);
   const [removing, setRemoving] = useState<ContentItem | null>(null);
   const editingHeld = useHeld(editing);
   const removingHeld = useHeld(removing);
+  const banner = only === 'banner';
   return (
-    <Screen>
-      {only ? null : (
-        <FilterChips
-          inset={0}
-          wrap={wide}
-          options={[
-            { key: 'all', label: t('cContentKindAll') },
-            ...CONTENT_KINDS.map((k) => ({ key: k, label: t(KIND_LABEL[k] as MessageKey) })),
-          ]}
-          value={kind}
-          onChange={setKind}
-        />
-      )}
-      <View style={s.start}>
-        <PrimaryButton
-          compact
-          label={t(only === 'banner' ? 'cNewBanner' : 'cNewContent')}
-          onPress={() => setEditing('new')}
-        />
+    <>
+      <View style={s.end}>
+        <PrimaryButton compact label={`+ ${t(banner ? 'cNewBanner' : 'v9NewPost')}`} onPress={() => setEditing('new')} />
       </View>
       <Loaded query={items}>
-        {(rows) => {
-          const shown = rows.filter((i) => kind === 'all' || i.kind === kind);
-          if (shown.length === 0) return <EmptyState message={t('emptyList')} />;
-          return (
-            <Card>
-              {shown.map((i) => (
-                <ListRow
-                  inset={0}
-                  key={i.id}
-                  title={localized(i.title, lang)}
-                  subtitle={t(KIND_LABEL[i.kind] ?? 'cKind_notice')}
-                  onPress={() => setEditing(i)}
-                  trailing={
-                    <View style={s.trail}>
-                      {/* A wrapper View: the row centres it (the pill itself keeps alignSelf flex-start). */}
-                      {i.active === false ? (
-                        <View>
-                          <StatusPill tone="done" label={t('cgGroupHidden')} />
-                        </View>
-                      ) : null}
-                      <TextButton label={t('delete')} color={light.danger} onPress={() => setRemoving(i)} />
-                    </View>
-                  }
-                />
-              ))}
-            </Card>
-          );
-        }}
+        {(rows) =>
+          banner ? (
+            <BannerTable rows={rows} onEdit={setEditing} onRemove={setRemoving} />
+          ) : (
+            <PostTable rows={rows.filter((i) => i.kind !== 'banner')} onEdit={setEditing} />
+          )
+        }
       </Loaded>
       {editingHeld ? (
         <ContentForm
           key={editingHeld === 'new' ? 'new' : editingHeld.id}
           visible={editing !== null}
           item={editingHeld === 'new' ? null : editingHeld}
-          kind={only ?? (kind === 'all' ? 'notice' : kind)}
-          pickKind={!only}
+          kind={banner ? 'banner' : 'notice'}
           onClose={() => setEditing(null)}
         />
       ) : null}
       {removingHeld ? (
         <DeleteDialog visible={removing !== null} item={removingHeld} onClose={() => setRemoving(null)} />
       ) : null}
-    </Screen>
+    </>
+  );
+}
+
+function BannerTable({
+  rows,
+  onEdit,
+  onRemove,
+}: {
+  rows: ContentItem[];
+  onEdit: (i: ContentItem) => void;
+  onRemove: (i: ContentItem) => void;
+}) {
+  const { t, lang } = useT();
+  const shown = bannerRows(rows);
+  if (shown.length === 0) return <EmptyState message={t('emptyList')} />;
+  return (
+    <Table>
+      {shown.map(({ item, place, total }) => (
+        <Tr key={item.id} faded={place === null} label={localized(item.title, lang)} onPress={() => onEdit(item)}>
+          <Td flex={3}>
+            <Txt style={s.cell}>{localized(item.title, lang)}</Txt>
+            <Txt variant="small" color={light.inkMuted}>
+              {place === null ? t('v9BannerOff') : t('v9BannerPlace', { n: place, total })}
+            </Txt>
+          </Td>
+          <Td width={64} end>
+            <TextButton label={t('delete')} color={light.inkMuted} onPress={() => onRemove(item)} />
+          </Td>
+        </Tr>
+      ))}
+    </Table>
+  );
+}
+
+function PostTable({ rows, onEdit }: { rows: ContentItem[]; onEdit: (i: ContentItem) => void }) {
+  const { t, lang } = useT();
+  const api = useApi();
+  const { run } = useRun();
+  if (rows.length === 0) return <EmptyState message={t('emptyList')} />;
+  const setShown = (i: ContentItem, active: boolean) => {
+    const body = contentBody({ ...contentDraft(i, i.kind, lang), active }, i, lang);
+    if (body) void run(() => updateContent(api, i.id, body), { done: 'cSaved' });
+  };
+  return (
+    <Table>
+      <Tr head>
+        <Td head>{t('v9ColKind')}</Td>
+        <Td head flex={3}>
+          {t('cTitleField')}
+        </Td>
+        <Td head>{t('v9ColPosted')}</Td>
+        <Td head width={48} end>
+          {t('v9ColShown')}
+        </Td>
+      </Tr>
+      {rows.map((i) => (
+        <Tr key={i.id} label={localized(i.title, lang)} onPress={() => onEdit(i)}>
+          <Td muted>{t(SHOWN_KIND[i.kind] ?? 'cKind_notice')}</Td>
+          <Td flex={3}>{localized(i.title, lang)}</Td>
+          <Td muted>{monthDay(i.created_at, lang)}</Td>
+          <Td width={48} end>
+            <CellSwitch
+              label={`${localized(i.title, lang)} ${t('v9ColShown')}`}
+              value={i.active !== false}
+              onChange={(on) => setShown(i, on)}
+            />
+          </Td>
+        </Tr>
+      ))}
+    </Table>
   );
 }
 
@@ -203,20 +247,23 @@ function DeleteDialog({ visible, item, onClose }: { visible: boolean; item: Cont
   const { t, lang } = useT();
   const api = useApi();
   const { run, busy } = useRun();
+  const banner = item.kind === 'banner';
   return (
     <GlassDialog
       visible={visible}
-      title={t('delete')}
+      title={banner ? t('v9BannerDeleteTitle') : t('delete')}
       body={localized(item.title, lang)}
       confirmLabel={t('delete')}
       danger
-      cancelLabel={t('cancel')}
+      cancelLabel={t('close')}
       busy={busy}
       onCancel={onClose}
       onConfirm={() =>
         void run(() => deleteContent(api, item.id), { done: 'cDone' }).then((ok) => ok !== undefined && onClose())
       }
-    />
+    >
+      {banner ? <Muted>{t('v9BannerDeleteBody')}</Muted> : null}
+    </GlassDialog>
   );
 }
 
@@ -224,13 +271,11 @@ function ContentForm({
   visible,
   item,
   kind,
-  pickKind,
   onClose,
 }: {
   visible: boolean;
   item: ContentItem | null;
   kind: string;
-  pickKind: boolean;
   onClose: () => void;
 }) {
   const { t, lang } = useT();
@@ -255,10 +300,13 @@ function ContentForm({
     });
     if (ok !== undefined) onClose();
   };
+  const banner = d.kind === 'banner';
+  const kinds: string[] = POST_KINDS.includes(d.kind as (typeof POST_KINDS)[number]) ? [...POST_KINDS] : [...POST_KINDS, d.kind];
+  const title = banner ? t(item ? 'v9BannerEdit' : 'cNewBanner') : t(item ? 'v9PostEdit' : 'v9NewPost');
   return (
     <GlassDialog
       visible={visible}
-      title={t(d.kind === 'banner' ? 'cNewBanner' : 'cNewContent')}
+      title={title}
       confirmLabel={t('save')}
       cancelLabel={t('cancel')}
       busy={busy || uploading}
@@ -266,14 +314,20 @@ function ContentForm({
       onCancel={onClose}
     >
       <DialogScroll>
-        {pickKind ? (
-          <FilterChips
-            inset={0}
-            options={CONTENT_KINDS.map((k) => ({ key: k, label: t(KIND_LABEL[k] as MessageKey) }))}
-            value={d.kind}
-            onChange={(k) => set({ kind: k })}
-          />
-        ) : null}
+        {banner ? null : (
+          <>
+            <Txt variant="label" color={light.inkSoft}>
+              {t('v9ColKind')}
+            </Txt>
+            <FilterChips
+              inset={0}
+              wrap
+              options={kinds.map((k) => ({ key: k, label: t(SHOWN_KIND[k] ?? 'cKind_notice') }))}
+              value={d.kind}
+              onChange={(k) => set({ kind: k })}
+            />
+          </>
+        )}
         {d.kind === 'legal' ? (
           <LabeledField
             label={t('cSlug')}
@@ -282,57 +336,78 @@ function ContentForm({
             autoCapitalize="none"
           />
         ) : null}
-        <LabeledField label={t('cTitleField')} value={d.title} onChangeText={(title) => set({ title })} />
-        <LabeledField label={t('cBodyField')} value={d.body} onChangeText={(body) => set({ body })} multiline />
-        {d.kind === 'banner' ? (
-          <>
+        <View style={s.split}>
+          <View style={s.fields}>
             <LabeledField
-              label={t('cCardLabel')}
-              value={d.cardLabel}
-              onChangeText={(cardLabel) => set({ cardLabel })}
+              label={t(banner ? 'v9BannerTitle' : 'cTitleField')}
+              value={d.title}
+              onChangeText={(title) => set({ title })}
             />
             <LabeledField
-              label={t('cCardValue')}
-              value={d.cardValue}
-              onChangeText={(cardValue) => set({ cardValue })}
+              label={t(banner ? 'v9BannerDesc' : 'v9PostBody')}
+              value={d.body}
+              onChangeText={(body) => set({ body })}
+              multiline={!banner}
             />
-            <View style={s.imageRow}>
-              {d.imageUrl ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('cImageRemove')}
-                  onPress={() => set({ imageUrl: null })}
-                >
-                  <Image source={{ uri: d.imageUrl }} style={s.image} contentFit="cover" />
-                </Pressable>
-              ) : null}
+            {banner ? (
+              <LabeledField
+                label={t('v9BannerLink')}
+                value={d.link}
+                onChangeText={(link) => set({ link })}
+                autoCapitalize="none"
+              />
+            ) : null}
+            <ToggleRow
+              label={t('v9ShowToCustomers')}
+              hint={t(banner ? 'v9ShowHintBanner' : 'v9ShowHintPost')}
+              value={d.active}
+              onChange={(active) => set({ active })}
+            />
+          </View>
+          {banner ? (
+            <View style={s.picture}>
+              <Txt variant="label" color={light.inkSoft}>
+                {t('v9Image')}
+              </Txt>
+              <View style={s.preview}>
+                {d.imageUrl ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('cImageRemove')}
+                    onPress={() => set({ imageUrl: null })}
+                  >
+                    <Image source={{ uri: d.imageUrl }} style={s.image} contentFit="contain" />
+                  </Pressable>
+                ) : null}
+              </View>
               <SecondaryButton
-                label={t(uploading ? 'cImageUploading' : 'cImagePick')}
+                label={t(uploading ? 'cImageUploading' : 'v9ImageChange')}
                 onPress={() => void pickImage()}
                 disabled={uploading}
               />
+              <Muted>{t('v9ImageRule')}</Muted>
             </View>
-          </>
-        ) : null}
-        <LabeledField label={t('cLink')} value={d.link} onChangeText={(link) => set({ link })} autoCapitalize="none" />
-        <LabeledField
-          label={t('cgGroupOrder')}
-          value={d.order}
-          onChangeText={(order) => set({ order })}
-          keyboardType="number-pad"
-        />
-        <ToggleRow label={t('cActive')} value={d.active} onChange={(active) => set({ active })} />
-        <Txt variant="small" color={light.inkMuted}>
-          {t('cContentLangNote')}
-        </Txt>
+          ) : null}
+        </View>
       </DialogScroll>
     </GlassDialog>
   );
 }
 
+const PREVIEW = 104;
+
 const s = StyleSheet.create({
-  start: { alignSelf: 'flex-end' },
-  trail: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  imageRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  image: { width: 120, height: 68, borderRadius: radii.chip, backgroundColor: light.surfaceHigh },
+  end: { alignSelf: 'flex-end' },
+  cell: { fontSize: 14, lineHeight: 20 },
+  split: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xl },
+  fields: { flexGrow: 1, flexBasis: 240, gap: space.md },
+  picture: { width: 220, gap: space.sm },
+  preview: {
+    height: PREVIEW,
+    borderRadius: radii.tile,
+    backgroundColor: light.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  image: { width: 72, height: 72 },
 });

@@ -630,10 +630,11 @@ describe('서비스 가격', () => {
 });
 
 describe('배너', () => {
-  it('lists banners only, adds one with an uploaded image, and deletes after a confirm', async () => {
+  it('lists banners only as 홈 배너 n / total with switched-off ones as 꺼 둠, adds one and deletes after a confirm', async () => {
     const { calls } = await mount(<BannersScreen />, {
       'GET /v1/admin/content': [
         { id: 'c1', kind: 'banner', title: { ko: '봄맞이 할인' }, active: false },
+        { id: 'c4', kind: 'banner', title: { ko: '입주 청소' }, sort_order: 1 },
         { id: 'c2', kind: 'notice', title: { ko: '공지' } },
       ],
       'POST /v1/uploads': { url: 'https://img.test/banner.png' },
@@ -643,14 +644,15 @@ describe('배너', () => {
     expect(await screen.findByText('봄맞이 할인')).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.queryByText('공지')).toBeNull();
-    expect(screen.getByText(t('cgGroupHidden'))).toBeTruthy();
+    expect(screen.getByText(t('v9BannerOff'))).toBeTruthy();
+    expect(screen.getByText(t('v9BannerPlace', { n: 1, total: 1 }))).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cNewBanner') }));
+    await fireEvent.press(screen.getByRole('button', { name: `+ ${t('cNewBanner')}` }));
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText(t('cTitleField')), '여름 이벤트');
-    await fireEvent.changeText(screen.getByLabelText(t('cCardValue')), '5,000원');
-    await fireEvent.press(screen.getByRole('button', { name: t('cImagePick') }));
+    await fireEvent.changeText(screen.getByLabelText(t('v9BannerTitle')), '여름 이벤트');
+    await fireEvent.changeText(screen.getByLabelText(t('v9BannerDesc')), '상담으로 날짜와 금액을 정해요');
+    await fireEvent.press(screen.getByRole('button', { name: t('v9ImageChange') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/uploads')).toHaveLength(1));
     expect(await screen.findByLabelText(t('cImageRemove'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
@@ -658,12 +660,13 @@ describe('배너', () => {
     expect(sent(calls, 'POST /v1/admin/content')[0]?.body).toMatchObject({
       kind: 'banner',
       title: { ko: '여름 이벤트' },
+      body: { text: { ko: '상담으로 날짜와 금액을 정해요' } },
       image_url: 'https://img.test/banner.png',
-      body: { card: { value: { ko: '5,000원' } } },
       active: true,
     });
 
-    await fireEvent.press(screen.getByRole('button', { name: t('delete') }));
+    await fireEvent.press(screen.getAllByRole('button', { name: t('delete') })[1]!);
+    expect(await screen.findByText(t('v9BannerDeleteTitle'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('delete') }).at(-1)!);
     await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/content/c1')).toHaveLength(1));
   });
