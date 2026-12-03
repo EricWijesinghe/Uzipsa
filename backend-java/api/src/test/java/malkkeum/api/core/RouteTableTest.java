@@ -171,7 +171,9 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/team/sign-in"), RustRoutes.key("PUT", "/v1/team/devices/unlock"),
             // M10.5 access review and the stale-accounts preview
             RustRoutes.key("GET", "/v1/admin/access/review"), RustRoutes.key("GET", "/v1/admin/access/review.csv"),
-            RustRoutes.key("GET", "/v1/admin/access/stale-preview"));
+            RustRoutes.key("GET", "/v1/admin/access/stale-preview"),
+            // M6.1 which customer web build /app/ serves, and the developer's check of the Expo one
+            RustRoutes.key("GET", "/internal/customer-web"), RustRoutes.key("POST", "/v1/admin/customer-web/check"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

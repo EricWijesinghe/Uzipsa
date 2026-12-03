@@ -24,6 +24,18 @@ work hosts while no `DEV_HOST` is set (`dahae devhost`); with one, on the develo
 and on the main and work hosts too until the developer has closed the former console there (the self-test), after which
 the API also takes developer calls only through the developer host (`guard.developer()`).
 
+The customer web app at `/app/` is the Flutter build (`/srv/app`) by default. The same image also carries the Expo
+customer web export (`apps-expo/apps/customer`, `expo export -p web` with base `/app`, in `/srv/app-expo`); Caddy asks the
+API before every file under `/app/` (`/internal/customer-web`, always 204 with `X-Customer-Web: expo` or `flutter`,
+copied over any copy the client sent) and serves the Expo export only for `expo`, i.e. once the developer turned on
+`feature.customer_web_expo` (off by default, so an update never changes `/app/`). The switch goes on only after the
+developer's check (`POST /v1/admin/customer-web/check`) passed within the last 24 hours: the API reads the export's shell
+(scripts under `/app/_expo/`) and health page (`/app/health.json`) from the web container's check site, plain HTTP on
+port 2023 inside the compose network (never published). Payments work the same in both builds: the web app sends the
+customer to the hosted Toss page (`/pay/`), which loads Toss's browser SDK with the client key only; the payment is
+confirmed by the server with the secret key. Turning the switch off brings the Flutter build back with the next request
+(docs/OPERATIONS.md "새 고객 웹앱").
+
 ## 0. Release gate
 
 A `v<VER>` tag runs `release.yml`, which first calls `ci.yml` (lint, tests, analyzers, goldens,

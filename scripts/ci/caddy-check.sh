@@ -117,4 +117,53 @@ done
 grep -Eqx 'LEGACY=50[23]' <<< "$out" || { echo "::error::/admin-legacy/ is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 grep -Eqx 'DEVPUB=50[23]' <<< "$out" || { echo "::error::/dev/ off the developer host is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 [ "$fail" = 0 ] && echo "ok: host split closes the public host and rate-limits sign-in; the developer host and the former console's switch hold"
+
+# Customer web switch (feature.customer_web_expo): a stand-in API on api:8080 answers X-Customer-Web flutter, or expo once
+# /tmp/pick/expo exists. /app/ must serve the Flutter build until then, whatever header the client sends, the Expo export
+# after (a gone hashed file a 404, not the shell), and the internal check site (port 2023) the Expo export always.
+# shellcheck disable=SC2016 # expanded by the shell inside the container
+app_probe='mkdir -p /var/log/caddy /srv/app /srv/app-expo/_expo /tmp/pick
+echo FLUTTER-SHELL > /srv/app/index.html
+echo "<script src=\"/app/_expo/entry.js\"></script>EXPO-SHELL" > /srv/app-expo/index.html
+echo "{\"app\":\"customer\"}" > /srv/app-expo/health.json
+cat > /tmp/api.caddy <<EOF
+{
+	admin off
+}
+:8080 {
+	@expo file {
+		root /tmp/pick
+		try_files expo
+	}
+	handle @expo {
+		header X-Customer-Web expo
+		respond 204
+	}
+	handle {
+		header X-Customer-Web flutter
+		respond 204
+	}
+}
+EOF
+caddy run --config /tmp/api.caddy --adapter caddyfile >/tmp/api.log 2>&1 &
+caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/caddy.log 2>&1 &
+get() { wget -q -O - --no-check-certificate "$@" 2>/dev/null; }
+st() { wget -S -O /dev/null --no-check-certificate "$@" 2>&1 | sed -n "s/^ *HTTP\/[0-9.]* \([0-9]*\).*/\1/p" | head -1; }
+i=0; while ! get https://shop.example.com/app/ >/dev/null && [ "$i" -lt 30 ]; do sleep 1; i=$((i + 1)); done
+echo "OFF=$(get https://shop.example.com/app/booking/1 | grep -o "[A-Z]*-SHELL")"
+echo "SPOOF=$(get --header "X-Customer-Web: expo" https://shop.example.com/app/ | grep -o "[A-Z]*-SHELL")"
+echo "CHECK=$(get http://127.0.0.1:2023/app/health.json)"
+touch /tmp/pick/expo
+echo "ON=$(get https://shop.example.com/app/booking/1 | grep -o "[A-Z]*-SHELL")"
+echo "HEALTH=$(get https://shop.example.com/app/health.json)"
+echo "GONE=$(st https://shop.example.com/app/_expo/old.js)"'
+if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host api:127.0.0.1 \
+    -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
+    -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$app_probe"); then
+  echo "::error::customer web check could not run Caddy"; exit 1
+fi
+for want in OFF=FLUTTER-SHELL SPOOF=FLUTTER-SHELL 'CHECK={"app":"customer"}' ON=EXPO-SHELL 'HEALTH={"app":"customer"}' GONE=404; do
+  grep -qxF "$want" <<< "$out" || { echo "::error::customer web switch: expected $want, got: $(tr '\n' ' ' <<< "$out")"; fail=1; }
+done
+[ "$fail" = 0 ] && echo "ok: /app/ serves the Flutter build until the API says expo, then the Expo export; the check site serves the export"
 exit "$fail"

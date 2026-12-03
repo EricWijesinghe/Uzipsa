@@ -162,6 +162,21 @@
 	import dev-console
 }
 
+# The Expo customer web export (apps-expo/apps/customer, base /app), served under /app/ once feature.customer_web_expo
+# is on; like the Expo console: hashed files under _expo/ and assets/ are a 404 when gone, every other path is the shell.
+(app-expo) {
+	root * /srv/app-expo
+	@app_expo_route {
+		not path /_expo/* /assets/*
+		file {path} /index.html
+	}
+	rewrite @app_expo_route {file_match.relative}
+	header Cache-Control "no-cache"
+	@app_expo_shell path / /index.html
+	templates @app_expo_shell
+	file_server
+}
+
 # Edge rate limits for sign-in, on with the split (any EDGE_SPLIT value), by client address. Signed-in calls are
 # limited by the token's subject in the API (security/EdgeFilter.java), never by address here: an office NAT or a
 # carrier's CGNAT puts many people behind one IP, and a key per raw Authorization header would let junk headers
@@ -401,14 +416,27 @@
 		file_server
 	}
 
+	# The developer's switch feature.customer_web_expo picks the build: Caddy asks the API before each file (always 204
+	# with X-Customer-Web expo or flutter, copied over any copy the client sent; backend-java routes/CustomerWebRoutes.java).
+	# flutter (the default, switch off) = the Flutter build as before; expo = the Expo export (snippet app-expo).
 	redir /app /app/
 	handle_path /app/* {
-		root * /srv/app
-		try_files {path} /index.html
-		header Cache-Control "no-cache"
-		@app_shell path / /index.html
-		templates @app_shell
-		file_server
+		forward_auth api:8080 {
+			uri /internal/customer-web
+			copy_headers X-Customer-Web
+		}
+		@app_expo header X-Customer-Web expo
+		handle @app_expo {
+			import app-expo
+		}
+		handle {
+			root * /srv/app
+			try_files {path} /index.html
+			header Cache-Control "no-cache"
+			@app_shell path / /index.html
+			templates @app_shell
+			file_server
+		}
 	}
 
 	# The 404 page only ever answers an unknown address; asked for by name it is a 404 too.
@@ -507,6 +535,20 @@ http://{$DOMAIN} {
 	}
 	redir @dev_root /dev/
 	import site dev
+}
+
+# The developer's check of the Expo customer build before its switch may go on (CustomerWebRoutes): plain HTTP on a port
+# the container does not publish, so only the API on the compose network reaches it. The export's files as /app/ serves
+# them, without the shell's templates (their includes need the main site).
+http://:2023 {
+	handle_path /app/* {
+		root * /srv/app-expo
+		try_files {path} /index.html
+		file_server
+	}
+	handle {
+		respond 404
+	}
 }
 
 # www -> apex. HSTS above covers subdomains, so without this site a visitor typing www gets a TLS error.
