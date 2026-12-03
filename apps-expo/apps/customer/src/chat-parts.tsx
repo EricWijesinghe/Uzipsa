@@ -120,6 +120,8 @@ export function RequestCard({
 export type PayCardState =
   | { kind: 'open'; label: string; onPress: () => void; busy: boolean }
   | { kind: 'paid'; label: string }
+  /** Waiting for the payment to settle (결제·입금 대기): grey, no check. */
+  | { kind: 'off'; label: string }
   | { kind: 'closed'; label: string };
 
 /**

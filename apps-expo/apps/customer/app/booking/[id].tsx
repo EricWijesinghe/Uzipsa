@@ -434,8 +434,8 @@ const s = StyleSheet.create({
     gap: 10,
     minHeight: 56,
     paddingHorizontal: space.gutter,
+    // The line under it is the next section's top line.
     borderTopWidth: 1,
-    borderBottomWidth: 1,
     borderColor: light.line,
   },
   star: { fontSize: 20, lineHeight: 24 },

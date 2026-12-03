@@ -268,7 +268,7 @@ function Message({
             ? { kind: 'paid', label: t('quotePaid') }
             : state.closed
               ? { kind: 'closed', label: t('quoteClosed') }
-              : { kind: 'paid', label: t('payStatusPending') };
+              : { kind: 'off', label: t('payStatusPending') };
     return (
       <TeamRow>
         <ChatPayCard
