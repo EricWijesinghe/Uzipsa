@@ -160,7 +160,8 @@ final class Planner {
                 os.drop(held.get(s.key()));
                 if (!c.tombstoned()) {
                     keptOrders.add(s.key());
-                    keptBookings.put(s.key(), b);
+                    // Photos only go on a booking that still exists and whose customer was not erased.
+                    if ("changed_in_app".equals(held.get(s.key()))) keptBookings.put(s.key(), b);
                 }
                 continue;
             }

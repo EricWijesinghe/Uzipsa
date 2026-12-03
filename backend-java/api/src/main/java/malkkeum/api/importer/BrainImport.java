@@ -106,6 +106,9 @@ final class BrainImport {
         return Optional.of(s.length() > FOLDER_MAX ? s.substring(0, FOLDER_MAX) : s);
     }
 
+    /** Whether a staged number has no fraction (a missing value counts as whole: it reads as 0 and fails the band checks). */
+    static boolean whole(Object v) { return v == null || v instanceof Long || new BigDecimal(v.toString()).stripTrailingZeros().scale() <= 0; }
+
     /** A ledger row's effect on the balance: a withdrawal is stored as a positive amount (SettlementService) and takes away. */
     static long signed(Object type, Object amount) {
         long a = Transform.num(amount);
@@ -122,10 +125,15 @@ final class BrainImport {
         all.put(PRICES, new ArrayList<>(groups.values()));
         CounselorImport e = new CounselorImport(db, Source.BRAIN, all, current, tables, flagged, unmapped);
         e.known(Planner.ORDERS, orders.keySet());
+        // A region Uzipsa already has keeps its order and on/off (brain has neither); a new one comes in first and on.
+        Map<String, Object[]> live = new HashMap<>();
+        db.sql("SELECT name, sort, active FROM regions ORDER BY name, code")
+                .query((rs, i) -> live.putIfAbsent(rs.getString(1), new Object[] {rs.getLong(2), rs.getBoolean(3)})).list();
         e.entity("regions", Target.REGIONS, e.pairs("SELECT name, code FROM regions ORDER BY name, code"), d -> {
             String name = Transform.text(d.get("name")).strip();
             if (name.isEmpty()) return Row.drop("name_blank");
-            return Row.of(new Object[] {name, 0L, true}, new Object[] {"brain-" + Transform.num(d.get("id"))}, name, "");
+            Object[] l = live.getOrDefault(name, new Object[] {0L, true});
+            return Row.of(new Object[] {name, l[0], l[1]}, new Object[] {"brain-" + Transform.num(d.get("id"))}, name, "");
         });
         prices(e, staged, flagged, groups.size());
         e.entity("additional_options", Target.ADDONS, e.pairs("SELECT name, code FROM price_addons"), d -> {
@@ -178,6 +186,10 @@ final class BrainImport {
             if (!seen.add((rk == null ? "brain:" + region.key() : rk) + "/" + service)) return Row.unknown("price_service_duplicate:" + service);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> rows = (List<Map<String, Object>>) d.get("bands");
+            // The entity maps sizes as DECIMAL(5,1): a half pyeong would be cut silently, so it stops the dry run instead.
+            if (rows.stream().anyMatch(b -> !whole(b.get("min_area")) || !whole(b.get("max_area")) || !whole(b.get("price_per_area")))) {
+                return Row.unknown("price_band_fractional");
+            }
             List<Band> bands = rows.stream().map(b -> new Band(Transform.num(b.get("min_area")), Transform.num(b.get("max_area")),
                     Transform.num(b.get("price_per_area")))).toList();
             Tiers t = tiers(bands);
