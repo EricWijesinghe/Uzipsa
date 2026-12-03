@@ -17,6 +17,7 @@ const INTAKE = {
   pipa_version: '2026-12-01',
   address: { road_address: '서울 마포구 월드컵북로 400', detail: '101호', zip_code: null },
   area_pyeong: null,
+  preferred_date: '2099-01-15',
   house_state: null,
   time_slot: null,
   depositor_name: null,
@@ -135,6 +136,7 @@ describe('intake form (app_intake on)', () => {
       pipa_agreed: true,
       contract_id: 7,
       contract_agreed: true,
+      preferred_date: '2099-01-15',
     });
     expect(body).not.toHaveProperty('token');
     expect(body).not.toHaveProperty('entry_code');

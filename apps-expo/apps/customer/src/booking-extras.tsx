@@ -15,6 +15,7 @@ import {
   useApi,
   type Json,
 } from '@uzipsa/api';
+import { seoulDate } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { CheckRow, Field, FilterChips, InfoRow, SecondaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
@@ -84,7 +85,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 /**
  * 기재사항 inside the booking: shown only while the office's intake link is out. The same fields as the link page
  * (website/intake.html) and the same consent; read-only once the team is assigned.
- * shortcut: the road is typed (no 도로명주소 search) and no preferred date; add searchAddress and a date row if the office asks.
+ * shortcut: the road is typed (no 도로명주소 search) and the preferred date is kept, not edited; add searchAddress and a date row if the office asks.
  */
 export function BookingIntake({ bookingId }: { bookingId: string }) {
   const { t } = useT();
@@ -156,6 +157,8 @@ function IntakeForm({ bookingId, view }: { bookingId: string; view: Json }) {
         parking: f.parking.trim(),
         request: f.request.trim(),
         ...(f.entry ? { entry_code: f.entry } : {}), // blank keeps the stored code
+        // The server replaces the stored answers, so a still-valid preferred date (set on the link page) goes back unchanged.
+        ...(str(view.preferred_date) >= seoulDate() ? { preferred_date: view.preferred_date } : {}),
         pipa_version: view.pipa_version,
         pipa_agreed: pipa,
         ...(contract ? { contract_id: contract.id, contract_agreed: agreed } : {}),
