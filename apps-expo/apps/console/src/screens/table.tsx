@@ -111,7 +111,15 @@ export function Td({
 }
 
 /** The 판매/보임 switch in a table cell, drawn at 80 % like the design. */
-export function CellSwitch({ value, label, onChange }: { value: boolean; label: string; onChange: (v: boolean) => void }) {
+export function CellSwitch({
+  value,
+  label,
+  onChange,
+}: {
+  value: boolean;
+  label: string;
+  onChange: (v: boolean) => void;
+}) {
   const { fill } = useFill();
   return (
     <Switch
@@ -150,7 +158,9 @@ export function RadioRow({
       onPress={onPress}
       style={[s.radioRow, disabled ? s.faded : null]}
     >
-      <View style={[s.radio, on ? { borderColor: fill } : null]}>{on ? <View style={[s.dot, { backgroundColor: fill }]} /> : null}</View>
+      <View style={[s.radio, on ? { borderColor: fill } : null]}>
+        {on ? <View style={[s.dot, { backgroundColor: fill }]} /> : null}
+      </View>
       <View style={s.grow}>
         <Txt>{label}</Txt>
         {hint ? (

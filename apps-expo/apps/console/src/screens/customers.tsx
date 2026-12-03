@@ -80,9 +80,10 @@ function CustomerDetail({ c, onBack }: { c: Json; onBack: () => void }) {
   const bookings = useAdmin(['customer-bookings', phone], (api) => adminBookings(api, { q: phone, limit: 100 }));
   const joined =
     typeof c.created_at === 'string'
-      ? new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'long', timeZone: 'Asia/Seoul' }).format(
-          new Date(c.created_at),
-        )
+      ? new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+          dateStyle: 'long',
+          timeZone: 'Asia/Seoul',
+        }).format(new Date(c.created_at))
       : '-';
   return (
     <Screen max={980}>
@@ -130,7 +131,11 @@ function CustomerDetail({ c, onBack }: { c: Json; onBack: () => void }) {
                 const stage = v1Stage(b);
                 const price = b.final_price ?? b.estimate;
                 return (
-                  <Tr key={b.id} label={b.number} onPress={() => router.push(`/schedule?booking=${encodeURIComponent(b.id)}`)}>
+                  <Tr
+                    key={b.id}
+                    label={b.number}
+                    onPress={() => router.push(`/schedule?booking=${encodeURIComponent(b.id)}`)}
+                  >
                     <Td flex={2}>
                       <View style={s.svc}>
                         <Icon id={`svc_${b.service_code}`} size={28} />
@@ -139,7 +144,11 @@ function CustomerDetail({ c, onBack }: { c: Json; onBack: () => void }) {
                     </Td>
                     <Td muted={b.status === 0}>{bookingDay(t, b, lang)}</Td>
                     <Td muted={b.final_price == null}>
-                      {price == null ? '-' : b.final_price == null ? t('v9Estimated', { amount: won(price) }) : won(price)}
+                      {price == null
+                        ? '-'
+                        : b.final_price == null
+                          ? t('v9Estimated', { amount: won(price) })
+                          : won(price)}
                     </Td>
                     <Td width={96} end>
                       <StatusPill tone={stage} label={t(STAGE_KEYS[stage])} />

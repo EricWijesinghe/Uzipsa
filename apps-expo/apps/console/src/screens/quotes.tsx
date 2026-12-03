@@ -52,7 +52,8 @@ export function answersLine(t: T, raw: unknown): string {
   if (typeof a.bathrooms === 'number') parts.push(t('v9Bathrooms', { n: a.bathrooms }));
   if (typeof a.balconies === 'number') parts.push(t('v9Balconies', { n: a.balconies }));
   if (a.elevator === true) parts.push(t('v9ElevatorYes'));
-  if (a.elevator === false) parts.push(`${t('v9ElevatorNo')} · ${t(a.floor_3_or_higher === true ? 'v9Floor3' : 'v9Floor12')}`);
+  if (a.elevator === false)
+    parts.push(`${t('v9ElevatorNo')} · ${t(a.floor_3_or_higher === true ? 'v9Floor3' : 'v9Floor12')}`);
   return parts.join(' · ');
 }
 
@@ -75,7 +76,11 @@ export default function QuotesScreen() {
           const quotes = pages.rows.filter((b) => (QUOTE_SERVICES as readonly string[]).includes(b.service_code));
           const waiting = quotes.filter((b) => v1Stage(b) === 'consult');
           const shown =
-            filter === 'waiting' ? waiting : filter === 'requested' ? quotes.filter((b) => v1Stage(b) === 'requested') : quotes;
+            filter === 'waiting'
+              ? waiting
+              : filter === 'requested'
+                ? quotes.filter((b) => v1Stage(b) === 'requested')
+                : quotes;
           return (
             <>
               <FilterChips

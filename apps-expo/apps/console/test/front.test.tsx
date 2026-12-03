@@ -336,7 +336,14 @@ describe('예약 일정', () => {
   it('opens the detail: 완료 처리 and 취소 · 환불 with a refund amount, idempotent', async () => {
     const { calls } = await mount(<ScheduleScreen />, {
       ...scheduleRoutes(),
-      'GET /v1/policy/cancellation': { policy: { tiers: [{ min_days: 2, percent: 0 }, { min_days: 0, percent: 50 }] } },
+      'GET /v1/policy/cancellation': {
+        policy: {
+          tiers: [
+            { min_days: 2, percent: 0 },
+            { min_days: 0, percent: 50 },
+          ],
+        },
+      },
     });
     await fireEvent.press(await screen.findByText(/^U-200/));
     expect(await screen.findByText(t('cChangeStatus'))).toBeTruthy();
@@ -560,7 +567,7 @@ describe('서비스 가격', () => {
       content: { name: '주방' },
       active: false,
     });
-    expect(String(sent(calls, 'POST /v1/admin/services')[0]?.body.code)).toMatch(/^svc_/);
+    expect(String((sent(calls, 'POST /v1/admin/services')[0]?.body as { code?: string })?.code)).toMatch(/^svc_/);
   });
 
   it('saves slot capacity by time band, the drawn cancel policy and payment deadline, and a service group', async () => {
@@ -620,7 +627,10 @@ describe('서비스 가격', () => {
       apply_to_fixed: false,
       max_bps: 3000,
     });
-    expect(sent(calls, 'PUT /v1/admin/quote-formula')[0]?.body).toMatchObject({ base_studio: 150000, deposit_bps: 1000 });
+    expect(sent(calls, 'PUT /v1/admin/quote-formula')[0]?.body).toMatchObject({
+      base_studio: 150000,
+      deposit_bps: 1000,
+    });
     expect(sent(calls, 'PUT /v1/admin/quality-thresholds')[0]?.body).toEqual({ warning_below: 70, pause_below: 50 });
     await fireEvent.changeText(screen.getByLabelText(t('cgTabPeak')), 'x');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));

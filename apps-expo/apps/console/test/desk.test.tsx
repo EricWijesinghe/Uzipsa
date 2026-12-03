@@ -216,11 +216,23 @@ describe('견적 데스크', () => {
   };
 
   it('lists answer-priced requests with their answers, filters by stage and opens the chat', async () => {
-    const answers = { cleaning_type: 'normal_move_in', layout: 'three_rooms', duplex: false, bathrooms: 2, elevator: true };
+    const answers = {
+      cleaning_type: 'normal_move_in',
+      layout: 'three_rooms',
+      duplex: false,
+      bathrooms: 2,
+      elevator: true,
+    };
     const requested = { ...quote, id: 'b2', number: 'U-200', final_price: 420000, thread_id: 't2' };
     const { calls } = await mount(
       <QuotesScreen />,
-      { 'GET /v1/admin/bookings': [{ ...quote, answers }, requested, { ...quote, id: 'b3', number: 'U-300', service_code: 'kitchen' }] },
+      {
+        'GET /v1/admin/bookings': [
+          { ...quote, answers },
+          requested,
+          { ...quote, id: 'b3', number: 'U-300', service_code: 'kitchen' },
+        ],
+      },
       'staff_consultant',
     );
     expect(await screen.findByText(/^U-100/)).toBeTruthy();
@@ -230,7 +242,15 @@ describe('견적 데스크', () => {
     expect(screen.queryByText(/^U-300/)).toBeNull();
     expect(screen.queryByText(/^U-200/)).toBeNull();
     expect(
-      screen.getByText([t('type_normal_move_in'), t('dfLayoutThree'), t('v9DuplexNo'), t('v9Bathrooms', { n: 2 }), t('v9ElevatorYes')].join(' · ')),
+      screen.getByText(
+        [
+          t('type_normal_move_in'),
+          t('dfLayoutThree'),
+          t('v9DuplexNo'),
+          t('v9Bathrooms', { n: 2 }),
+          t('v9ElevatorYes'),
+        ].join(' · '),
+      ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('v9QuoteRequested') }));
     expect(await screen.findByText(/^U-200/)).toBeTruthy();
