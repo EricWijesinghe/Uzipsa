@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.7.0] - Unreleased
+
+### Added
+- 새 고객 웹앱 (switch `customer_web_expo`, off until the developer turns it on): the web server now also carries the new customer web app (Expo, served under `/app/`). With the switch off `/app/` stays today's Flutter web app, unchanged. The developer first presses `새 고객 웹앱 확인` in 개발자 설정 (the server opens the new app's first page and health page inside the web server); only a check passed within 24 hours lets the switch go on. Turning it off brings the old web app back with the next request. Payments go through the same Toss payment page in both (client key only in the browser, confirmed by the server).
+
 ## [3.6.0] - Unreleased
 
 ### Added

@@ -538,3 +538,5 @@ TEAM	PUT /v1/team/devices/unlock
 ADMIN	GET /v1/admin/access/review
 ADMIN	GET /v1/admin/access/review.csv
 ADMIN	GET /v1/admin/access/stale-preview
+PUBLIC	GET /internal/customer-web
+DEVELOPER	POST /v1/admin/customer-web/check
