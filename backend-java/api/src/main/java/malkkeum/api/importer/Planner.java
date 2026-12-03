@@ -160,8 +160,7 @@ final class Planner {
                 os.drop(held.get(s.key()));
                 if (!c.tombstoned()) {
                     keptOrders.add(s.key());
-                    // Photos only go on a booking that still exists and whose customer was not erased.
-                    if ("changed_in_app".equals(held.get(s.key()))) keptBookings.put(s.key(), b);
+                    keptBookings.put(s.key(), b);
                 }
                 continue;
             }
@@ -184,6 +183,8 @@ final class Planner {
         Set<String> keptMessages = new HashSet<>();
         long orphans = messages(staged, current, source, orderPhone, keptOrders, held, ms, messages, keptMessages, unmapped);
         List<Tomb> tombs = new ArrayList<>();
+        // Photos only go on a booking that still exists and whose customer was not erased (unchanged orders included).
+        keptBookings.keySet().removeIf(k -> held.containsKey(k) && !"changed_in_app".equals(held.get(k)));
         long orderTombs = tombs(curOrders, keptOrders, ORDERS, tombs);
         long msgTombs = tombs(current.getOrDefault(MESSAGES, Map.of()), keptMessages, MESSAGES, tombs);
         long tagTombs = tombs(current.getOrDefault(TAGS, Map.of()), keptTags, TAGS, tombs);
@@ -233,9 +234,12 @@ final class Planner {
 
     private static Transform.Result transform(Source source, Map<String, Object> d, Options opt, Map<Integer, byte[]> keys, Map<String, Object> flagged) {
         if (source == Source.BRAIN) {
-            // The flag table's note on the row (never_filled, completed_without_leader, ...), counted for the owner.
-            Transform.brainRule(d).map(Transform.BrainRule::flag).ifPresent(f -> flagged.merge("brain_" + f, 1L, (a, b) -> (Long) a + (Long) b));
-            return Transform.brain(d);
+            // The flag table's note on an imported row (never_filled, completed_without_leader, ...), counted for the owner.
+            Transform.Result r = Transform.brain(d);
+            if (r.booking() != null) {
+                Transform.brainRule(d).map(Transform.BrainRule::flag).ifPresent(f -> flagged.merge("brain_" + f, 1L, (a, b) -> (Long) a + (Long) b));
+            }
+            return r;
         }
         Long doda = opt.cleanusCompanyId();
         long owner = Transform.num(d.get("owner_company_id"));
