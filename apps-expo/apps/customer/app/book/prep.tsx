@@ -1,23 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 
-import { useT, type MessageKey } from '@uzipsa/i18n';
+import { useT } from '@uzipsa/i18n';
 import { ListRow, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { useMe } from '../../src/api';
 import { ConsultButton } from '../../src/consult';
 import { useDraft } from '../../src/draft';
+import { PREP_TOOLS } from '../../src/flow';
 import { Screen, Section } from '../../src/screen';
 import { useOpenChat } from '../../src/chat';
-
-const TOOLS: readonly MessageKey[] = [
-  'tool_vacuum',
-  'tool_trash',
-  'tool_mop',
-  'tool_cloth',
-  'tool_gloves',
-  'tool_sponge',
-  'tool_spray',
-];
 
 /** 준비물 안내 (c10): only for services that need the customer's tools. "다음" asks for the consultation. */
 export default function Prep() {
@@ -33,7 +24,7 @@ export default function Prep() {
           {t('prepBody')}
         </Txt>
         <View style={s.tools}>
-          {TOOLS.map((k) => (
+          {PREP_TOOLS.map((k) => (
             <View key={k} style={s.tool}>
               <Txt variant="label">{t(k)}</Txt>
             </View>

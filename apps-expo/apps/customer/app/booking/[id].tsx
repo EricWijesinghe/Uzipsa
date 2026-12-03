@@ -1,34 +1,18 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { queryKeys, saveNotes, useApi, type Booking } from '@uzipsa/api';
 import { isActive, v1Stage } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import {
-  Field,
-  InfoRow,
-  ListRow,
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-  Txt,
-  light,
-  radii,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { InfoRow, ListRow, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { useBooking, useServices } from '../../src/api';
 import { BookingIntake, BookingTimeline } from '../../src/booking-extras';
 import { useCancel } from '../../src/cancel';
 import { useOpenChat } from '../../src/chat';
 import { addressLine, requestStep, whenLabel } from '../../src/flow';
+import { notesPreview } from '../../src/notes';
 import { useReview } from '../../src/review';
 import { Loading, Screen, Section, StageChip, Steps } from '../../src/screen';
-
-const NOTE_MAX = 300;
 
 /**
  * 예약 상세 (c13, c20, c22): status, the visit (희망 until staff set it), steps without a team step, paid amount,
@@ -37,6 +21,7 @@ const NOTE_MAX = 300;
 export default function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, lang, won, service } = useT();
+  const router = useRouter();
   const booking = useBooking(id);
   const needsPrep = useServices().data?.find((s) => s.code === booking.data?.service_code)?.needs_preparation;
   const openChat = useOpenChat();
@@ -100,7 +85,14 @@ export default function BookingDetail() {
       ) : null}
       <BookingTimeline bookingId={b.id} />
       <BookingIntake bookingId={b.id} />
-      {isActive(b) ? <VisitNotes booking={b} /> : null}
+      {isActive(b) ? (
+        <ListRow
+          title={t('visitNotes')}
+          subtitle={notesPreview(b) || undefined}
+          onPress={() => router.push(`/visit-notes/${b.id}`)}
+          inset={0}
+        />
+      ) : null}
       {stage === 'paid' ? (
         <Section title={t('safetyEmergency')}>
           <ListRow title={t('emergencyPolice')} onPress={() => void Linking.openURL('tel:112')} />
@@ -110,46 +102,6 @@ export default function BookingDetail() {
       {cancel.ui}
       {review.ui}
     </Screen>
-  );
-}
-
-const noteText = (b: Booking, key: string) => {
-  const v = (b.visit_notes as Record<string, unknown> | undefined)?.[key];
-  return typeof v === 'string' ? v : '';
-};
-
-/** 방문 요청사항: how to get in, parking, anything else; saved together. */
-function VisitNotes({ booking }: { booking: Booking }) {
-  const { t, error } = useT();
-  const api = useApi();
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const [entry, setEntry] = useState(() => noteText(booking, 'entry'));
-  const [parking, setParking] = useState(() => noteText(booking, 'parking'));
-  const [other, setOther] = useState(() => noteText(booking, 'other'));
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      await saveNotes(api, booking.id, { entry: entry.trim(), parking: parking.trim(), other: other.trim() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.booking(booking.id) });
-      toast(t('notesSaved'));
-    } catch (e) {
-      toast(error(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (label: string, value: string, set: (v: string) => void) => (
-    <Field value={value} onChangeText={set} placeholder={label} accessibilityLabel={label} maxLength={NOTE_MAX} />
-  );
-  return (
-    <Section title={t('visitNotes')}>
-      {field(t('notesEntry'), entry, setEntry)}
-      {field(t('notesParking'), parking, setParking)}
-      {field(t('notesOther'), other, setOther)}
-      <SecondaryButton label={t('save')} onPress={() => void save()} disabled={busy} />
-    </Section>
   );
 }
 
