@@ -179,7 +179,7 @@ class BookingParityTest {
                 as(t, "POST", "/v1/bookings/" + id + "/cancel", "{\"reason\":\"x\"}"), as(t, "POST", "/v1/bookings/" + id + "/cancel", "{\"accepted_fee\":\"1\"}"),
                 as(t, "POST", "/v1/bookings/" + id + "/reschedule", "{\"visit_date\":\"" + Bk.weekdayIn(9) + "\",\"start_hour\":9}"),
                 as(t, "POST", "/v1/bookings/" + id + "/review", "{\"rating\":5,\"body\":\"x\"}"), as(t, "POST", "/v1/bookings/" + id + "/review", "{\"rating\":5}"),
-                as(t, "PUT", "/v1/bookings/" + id + "/notes", "{\"other\":\"" + "가".repeat(301) + "\"}"),
+                as(t, "PUT", "/v1/bookings/" + id + "/notes", "{\"other\":\"" + "가".repeat(501) + "\"}"),
                 as(t, "PUT", "/v1/bookings/" + id + "/household", "[1]"), as(t, "PUT", "/v1/bookings/" + id + "/household", "nope"),
                 as(t, "POST", "/v1/bookings/" + id + "/cases", "{\"kind\":\"damage\",\"summary\":\"x\"}"),
                 as(t, "POST", "/v1/bookings/" + id + "/cases", "{\"kind\":\"damage\",\"summary\":\"   \"}"),
