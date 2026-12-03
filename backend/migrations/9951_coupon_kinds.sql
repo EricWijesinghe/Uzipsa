@@ -16,4 +16,4 @@ CREATE TABLE coupon_kinds (
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE coupons ADD COLUMN kind_id UUID REFERENCES coupon_kinds (id);
-CREATE UNIQUE INDEX coupons_one_per_kind ON coupons (user_id, kind_id) WHERE kind_id IS NOT NULL;
+-- The one-per-kind index is 9953 (CONCURRENTLY: coupons is a big table).
