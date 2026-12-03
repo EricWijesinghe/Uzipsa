@@ -573,10 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
     final app = context.appRead;
     try {
-      await app.api.patch('/me', {
-        'name': _ctrl.text.trim(),
-        'locale': 'ko',
-      });
+      await app.api.patch('/me', {'name': _ctrl.text.trim(), 'locale': 'ko'});
       await Future.wait([app.loadProfile(), app.loadCoupons()]);
       if (!mounted) return;
       showToast(context, context.t.welcomeToast);
