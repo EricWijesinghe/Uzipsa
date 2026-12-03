@@ -11,8 +11,8 @@ import { findSection, isGated, LANDING } from '../../src/nav';
 import { renderScreen } from '../../src/screens';
 
 /**
- * Page header (title over a one-line hint) and the section. On a phone the title sits in the top bar and only a
- * short hint stays here, so the list starts near the top. Unknown or not-allowed sections go to 상담함.
+ * Page header (wide: title and hint on one line, design v1.9) and the section. On a phone the title sits in the top
+ * bar and only a short hint stays here, so the list starts near the top. Unknown or not-allowed sections go to 상담함.
  */
 export default function SectionPage() {
   const { section: slug } = useLocalSearchParams<{ section: string }>();
@@ -29,14 +29,14 @@ export default function SectionPage() {
   return (
     <View style={s.page}>
       {wide || (section.hint && !detailOpen) ? (
-        <View style={[s.header, wide ? null : s.headerNarrow]}>
+        <View style={[s.header, wide ? s.headerWide : s.headerNarrow]}>
           {wide ? (
             <Txt variant="title" accessibilityRole="header">
               {t(section.label)}
             </Txt>
           ) : null}
           {section.hint ? (
-            <Txt variant="small" color={light.inkMuted} numberOfLines={wide ? undefined : 1}>
+            <Txt variant="small" color={light.inkMuted} numberOfLines={wide ? undefined : 1} style={s.hint}>
               {t(section.hint)}
             </Txt>
           ) : null}
@@ -83,6 +83,16 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: light.line,
   },
+  // Design v1.9: 60 tall, the title and its hint on one line.
+  headerWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 60,
+    paddingVertical: 0,
+    paddingHorizontal: space.xxl,
+  },
   headerNarrow: { paddingVertical: space.sm },
+  hint: { flexShrink: 1 },
   screen: { flex: 1 },
 });
