@@ -5,13 +5,14 @@ import type { ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { myCapabilities, teamChat, useApi, useSession } from '@uzipsa/api';
-import { useT } from '@uzipsa/i18n';
+import { useT, type MessageKey } from '@uzipsa/i18n';
 import { light } from '@uzipsa/ui';
 import { GlassTabBar } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { FIELD_STEP } from '../../src/kit';
 import { RequireUnlock } from '../../src/lock';
+import { moreRows, TAB_ROUTES, teamTabs } from '../../src/tabs';
 
 /** Until team-app push lands with the first store build, the chat badge is how a crew sees an office reply. */
 const BADGE_POLL_MS = 60_000;
@@ -26,7 +27,25 @@ function icon(name: Glyph) {
 
 const TabBack = () => <GlassTabBar style={StyleSheet.absoluteFill} />;
 
-/** 작업 and 정산 (team leaders only, from /v1/me/capabilities) · 근무 (worker pool, M3.3) · 통계 · 채팅 · 공지 · 내 정보. The server still checks every call. */
+/** Hidden routes keep a title and glyph too: the title names the screen in history, the glyph is never drawn. */
+type TabRoute = (typeof TAB_ROUTES)[number];
+
+const TAB: Record<TabRoute, { label: MessageKey; glyph: Glyph }> = {
+  jobs: { label: 'tmTabJobs', glyph: 'event-note' },
+  crew: { label: 'crTab', glyph: 'groups' },
+  chat: { label: 'tmTabChat', glyph: 'chat-bubble-outline' },
+  more: { label: 'tabMore', glyph: 'more-horiz' },
+  me: { label: 'tmTabMe', glyph: 'person-outline' },
+  settle: { label: 'tmTabSettle', glyph: 'payments' },
+  stats: { label: 'tmTabStats', glyph: 'insights' },
+  notices: { label: 'tmTabNotices', glyph: 'campaign' },
+  vault: { label: 'vltTeamTitle', glyph: 'vpn-key' },
+};
+
+/**
+ * At most five tabs (src/tabs.ts): 작업 (team leaders only, from /v1/me/capabilities) · 근무 (worker pool, M3.3) · 채팅 ·
+ * 더보기 (정산, 통계, 공지, 공용 계정) · 내 정보. The server still checks every call.
+ */
 export default function TabsLayout() {
   const api = useApi();
   const { t } = useT();
@@ -39,10 +58,20 @@ export default function TabsLayout() {
     refetchInterval: BADGE_POLL_MS,
   });
   if (!signedIn) return <Redirect href="/sign-in" />;
-  const leader = me.data?.actor === 'team_leader';
+  const bar: string[] = teamTabs(me.data?.actor);
+  const reachable: string[] = [...bar, ...moreRows(me.data?.actor, true)];
+  // In the bar: a button named by its title alone (the default counts the hidden routes too). Under 더보기: a route
+  // without a button. Neither (a worker's 작업 or 정산): href null, which sends the route back to the first tab.
+  const placement = (name: TabRoute) =>
+    bar.includes(name)
+      ? { tabBarAccessibilityLabel: t(TAB[name].label) }
+      : reachable.includes(name)
+        ? { tabBarButton: () => null }
+        : { href: null };
   return (
     <RequireUnlock>
       <Tabs
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           animation: 'fade',
@@ -53,26 +82,18 @@ export default function TabsLayout() {
           tabBarBackground: TabBack,
         }}
       >
-        <Tabs.Screen
-          name="jobs"
-          options={{ title: t('tmTabJobs'), tabBarIcon: icon('event-note'), href: leader ? undefined : null }}
-        />
-        <Tabs.Screen
-          name="settle"
-          options={{ title: t('tmTabSettle'), tabBarIcon: icon('payments'), href: leader ? undefined : null }}
-        />
-        <Tabs.Screen name="crew" options={{ title: t('crTab'), tabBarIcon: icon('groups') }} />
-        <Tabs.Screen name="stats" options={{ title: t('tmTabStats'), tabBarIcon: icon('insights') }} />
-        <Tabs.Screen
-          name="chat"
-          options={{
-            title: t('tmTabChat'),
-            tabBarIcon: icon('chat-bubble-outline'),
-            tabBarBadge: chat.data?.unread_member || undefined,
-          }}
-        />
-        <Tabs.Screen name="notices" options={{ title: t('tmTabNotices'), tabBarIcon: icon('campaign') }} />
-        <Tabs.Screen name="me" options={{ title: t('tmTabMe'), tabBarIcon: icon('person-outline') }} />
+        {TAB_ROUTES.map((name) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title: t(TAB[name].label),
+              tabBarIcon: icon(TAB[name].glyph),
+              tabBarBadge: name === 'chat' ? chat.data?.unread_member || undefined : undefined,
+              ...placement(name),
+            }}
+          />
+        ))}
       </Tabs>
     </RequireUnlock>
   );
