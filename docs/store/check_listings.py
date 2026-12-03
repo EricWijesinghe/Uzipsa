@@ -5,8 +5,10 @@
 Each listing has, per app section (## ...), a table with rows in this fixed order:
   1. app name (30)  2. iOS subtitle (30)  3. Google short description (80)
   4. iOS keywords (100, comma separated, no spaces)  5. iOS promotional text (170)  6. category (no limit)
-followed by exactly two fenced blocks: the full description (4000) and "what's new" (4000).
+followed by exactly two fenced blocks: the full description (4000) and "what's new" (500: Google Play's release notes
+limit; the App Store allows 4000). The release-notes/*.md templates are held to the same 500.
 The limit column must state the same number the store enforces, and the text must fit it.
+An iOS keyword must not repeat another keyword or a word of the app name or subtitle: Apple already searches those.
 Lengths are counted in characters (Unicode code points), which is what the consoles count for Korean and Japanese.
 """
 
@@ -17,8 +19,21 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 LIMITS = [30, 30, 80, 100, 170]
 BLOCK_LIMIT = 4000
+WHATS_NEW_LIMIT = 500
 ROW_COUNT = 6
 TABLE_ROW = re.compile(r"^\|(.+)\|\s*$")
+WORD_SPLIT = re.compile(r"[\s·,\-:&/]+")
+
+
+def wasted_keywords(name, subtitle, keywords):
+    """Keywords that repeat an earlier keyword or a word of the name or subtitle (case-insensitive)."""
+    seen = {w.lower() for w in WORD_SPLIT.split(f"{name} {subtitle}") if w}
+    wasted = []
+    for k in keywords.split(","):
+        if k.lower() in seen:
+            wasted.append(k)
+        seen.add(k.lower())
+    return wasted
 
 
 def parse(path):
@@ -78,17 +93,27 @@ def check_file(path):
         keywords = rows[3][1]
         if ", " in keywords or " ," in keywords:
             problems.append(f"{where}: keywords must be comma separated with no spaces")
+        wasted = wasted_keywords(rows[0][1], rows[1][1], keywords)
+        if wasted:
+            problems.append(f"{where}: keywords repeat the name, subtitle or another keyword: {','.join(wasted)}")
         if rows[5][1] == "":
             problems.append(f"{where}: category is empty")
         if len(sec["blocks"]) != 2:
             problems.append(f"{where}: expected 2 fenced blocks (description, what's new), found {len(sec['blocks'])}")
         else:
-            for name, text in zip(("description", "what's new"), sec["blocks"]):
+            for name, text, limit in zip(("description", "what's new"), sec["blocks"], (BLOCK_LIMIT, WHATS_NEW_LIMIT)):
                 if not text:
                     problems.append(f"{where}: {name} is empty")
-                elif len(text) > BLOCK_LIMIT:
-                    problems.append(f"{where}: {name} is {len(text)} chars, limit {BLOCK_LIMIT}")
+                elif len(text) > limit:
+                    problems.append(f"{where}: {name} is {len(text)} chars, limit {limit}")
     return problems
+
+
+def check_release_notes(path):
+    text = path.read_text(encoding="utf-8").strip()
+    if len(text) > WHATS_NEW_LIMIT:
+        return [f"{path.name}: release notes are {len(text)} chars, Google Play's limit is {WHATS_NEW_LIMIT}"]
+    return []
 
 
 def main():
@@ -100,6 +125,8 @@ def main():
     problems = []
     for f in files:
         problems += check_file(f)
+    for f in sorted((HERE / "release-notes").glob("*.md")):
+        problems += check_release_notes(f)
     for p in problems:
         print(p)
     print(f"checked {len(files)} listing files: {'OK' if not problems else f'{len(problems)} problem(s)'}")

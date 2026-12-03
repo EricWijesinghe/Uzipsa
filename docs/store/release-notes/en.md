@@ -1,7 +1,9 @@
-Dahae 1.6.1 what's new
+Uzipsa what's new
 
-- Payments go through Toss Payments: choose any payment method the operator has turned on.
-- A new service name, logo or colour shows up right away, with no reinstall.
-- If the service moves to a new address, the app finds it and keeps working.
-- Text now lays out correctly on narrow screens.
+Book straight away, no consultation needed.
+
+- Choose a service and your home size: the final price shows at once, and paying that amount confirms the booking. Nothing is added after payment.
+- Aircon, mattress, sofa and window cleaning and pest control can now be booked in the app.
+- With no saved card, card payment is picked for you so you can pay in one tap.
+- Use your welcome coupon and points right at checkout.
 - Stability and security improvements.
