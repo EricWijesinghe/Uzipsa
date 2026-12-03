@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import AccountScreen from '../src/screens/account';
 import AuditScreen from '../src/screens/audit';
@@ -40,6 +41,7 @@ describe('쿠폰 · 콘텐츠', () => {
     });
     await fireEvent.press(screen.getAllByRole('button', { name: t('cIssueCoupon') }).at(-1)!);
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('cCouponName')), '첫 예약 할인');
     await fireEvent.changeText(screen.getByLabelText(t('cAmount')), '5000');
     await fireEvent.changeText(screen.getByLabelText(t('cCouponPhones')), '010-1234-5678\n01099998888');
@@ -80,6 +82,7 @@ describe('고객', () => {
             },
     });
     expect(await screen.findByText('김고객')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cBookingsCount', { n: 3 }))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('loadMore') }));
     await waitFor(() =>
@@ -108,6 +111,7 @@ describe('직원', () => {
       'POST /v1/admin/staff/s3/active': {},
     });
     expect(await screen.findByText('김상담')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(`a@u.kr · ${t('cRoleConsultant')}`)).toBeTruthy();
     expect(screen.getByText(`b@u.kr · ${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
 
@@ -165,6 +169,7 @@ describe('개발자만', () => {
       ],
     });
     expect(await screen.findByText('다른관리자')).toBeTruthy();
+    expectAccessiblePressables();
     await waitFor(() => expect(screen.getAllByRole('button', { name: t('cDeactivate') })).toHaveLength(1));
     expect(screen.getAllByRole('button', { name: t('cStaffReset') })).toHaveLength(1);
   });
@@ -199,6 +204,7 @@ describe('개발자만', () => {
       },
     });
     expect(await screen.findByLabelText(t('oQuietFrom'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getAllByText(t('cDevOnly')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: t('oSave') })).toBeNull();
     expect(sent(calls, 'PUT /v1/admin/ops/alerts')).toHaveLength(0);
@@ -258,6 +264,7 @@ describe('개발자만', () => {
       'GET /v1/admin/config': { flags: {}, maintenance: { on: false, message: '' } },
     });
     expect(await screen.findByText(t('cDevOnly'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('devGuardTitle'))).toBeNull();
   });
 });
@@ -283,6 +290,7 @@ describe('내 계정', () => {
       routes({ id: 'me', is_owner: true, owner_exists: true, active_sessions: 2, alert_phone_masked: '010-****-5678' }),
     );
     expect(await screen.findByText('010-****-5678')).toBeTruthy();
+    expectAccessiblePressables();
 
     await fireEvent.changeText(screen.getByLabelText(t('oaCurrentPassword')), 'old');
     await fireEvent.changeText(screen.getByLabelText(t('oaNewPassword')), 'short');
@@ -373,6 +381,7 @@ describe('설정', () => {
   it('saves the business with the fill colour and a logo, keeping fields the form does not show', async () => {
     const { calls } = await mount(<SettingsScreen />, routes());
     expect(await screen.findByText(t('cSetupDevMode'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('cIntPortone'))).toBeNull();
     await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), 'teal');
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[0]!);
@@ -395,6 +404,7 @@ describe('설정', () => {
   it('Toss card: checks key shapes, saves through the password step-up, tests and disconnects', async () => {
     const { calls } = await mount(<SettingsScreen />, routes());
     expect(await screen.findByText('https://api.test/v1/webhooks/toss')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByLabelText(/billing/)).toBeNull();
     await fireEvent.changeText(
       screen.getByLabelText(new RegExp(t('setupField_client_key').replace(/[()]/g, '.'))),
@@ -447,6 +457,7 @@ describe('설정', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
     expect(await screen.findByText(t('cSetupSmsEgressIp', { ip: '203.0.113.7' }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cSetupSmsLastFail', { reason: answer.last_send_error.message }))).toBeTruthy();
     expect(screen.getByText(t('cSetupSmsDeadLetters', { count: 2 }))).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/setup/solapi/test')[0]?.body).toBeUndefined();
@@ -483,6 +494,7 @@ describe('설정', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
     expect(await screen.findByText(t('cSetupSmsIpHint'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cSetupSmsEgressIpUnknown'))).toBeTruthy();
     expect(screen.getByText(t('cSetupSmsLastFail', { reason: t('cSetupUnreachable') }))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('cSetupSmsRetry') }));
@@ -500,6 +512,7 @@ describe('설정', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
     expect(await screen.findByText(t('cSetupSmsSenderUnusable', { status: 'BLOCKED' }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(
       screen.getByText(t('cSetupSmsLastFail', { reason: t('cSetupSmsProviderCode', { code: 'http_502' }) })),
     ).toBeTruthy();
@@ -517,6 +530,7 @@ describe('설정', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
     expect(await screen.findByText(t('cSetupSmsBalanceHidden'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cSetupSmsMissingPermission', { scope: 'cash:read' }))).toBeTruthy();
     expect(screen.getByText(t('cSetupSmsSenderUnchecked'))).toBeTruthy();
     expect(screen.getByText(t('cSetupSmsMissingPermission', { scope: 'senderid:read' }))).toBeTruthy();
@@ -527,6 +541,7 @@ describe('설정', () => {
     await mountSolapi({ ok: false, code: 'missing_permission', scope: 'account:read', egress_ip: null });
     await fireEvent.press(await screen.findByRole('button', { name: t('cSetupTest') }));
     expect(await screen.findByText(t('cSetupSmsMissingPermission', { scope: 'account:read' }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('cSetupInvalidKey'))).toBeNull();
   });
 
@@ -546,6 +561,7 @@ describe('설정', () => {
   it('switches payment methods (no saved cards in V1) and words a review phone already in use', async () => {
     const { calls } = await mount(<SettingsScreen />, routes());
     expect(await screen.findByLabelText(t('apMethodKakao'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByLabelText('card_billing')).toBeNull();
     expect(screen.getByText(t('cPayMethodNoKey'))).toBeTruthy();
     await fireEvent(screen.getByLabelText(t('apMethodKakao')), 'valueChange', true);
@@ -585,8 +601,13 @@ describe('운영 규칙', () => {
           { key: 'maintenance_message', type: 'text', value: '', max_length: 200 },
         ],
       },
+      'GET /v1/admin/settings/cutover': {
+        group: 'cutover',
+        items: [{ key: 'feature.cutover.cleanus', type: 'bool', value: true, default: false, source: 'db' }],
+      },
       'PUT /v1/admin/settings/business': {},
       'PUT /v1/admin/settings/ops': {},
+      'PUT /v1/admin/settings/cutover': {},
     });
     const field = await screen.findByLabelText(t('ruleMaxOpenQuoteRequests'));
     // V1's booking rules are owner settings shown with their live values, not fixed text; consult-first stays on.
@@ -597,6 +618,7 @@ describe('운영 규칙', () => {
     expect(screen.queryByText(/ai_chat/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
     expect(await screen.findByText(t('rulesNoChanges'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(field, '0');
     await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
     expect(await screen.findByText(`${t('ruleMaxOpenQuoteRequests')} · ${t('rulesRange')}`)).toBeTruthy();
@@ -617,6 +639,16 @@ describe('운영 규칙', () => {
     await waitFor(() =>
       expect(sent(calls, 'PUT /v1/admin/settings/ops')[0]?.body).toEqual({ values: { maintenance_on: true } }),
     );
+
+    // A switched-over system's emergency stop: turning its cutover off from the rules.
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesGroupCutover') }));
+    await fireEvent(await screen.findByLabelText(t('ruleFeature.cutover.cleanus')), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    await waitFor(() =>
+      expect(sent(calls, 'PUT /v1/admin/settings/cutover')[0]?.body).toEqual({
+        values: { 'feature.cutover.cleanus': false },
+      }),
+    );
   });
 });
 
@@ -636,6 +668,7 @@ describe('알림 문구', () => {
       'DELETE /v1/admin/notify-templates/booking_paid/en': {},
     });
     expect(await screen.findByText(t('ntVars', { names: '{service}' }))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('ntBodyField')), '{who} 결제');
     await fireEvent.press(screen.getByRole('button', { name: t('ntSave') }));
     expect(await screen.findByText(t('ntErrVar'))).toBeTruthy();
@@ -689,6 +722,7 @@ describe('시스템 상태', () => {
       },
     });
     expect(await screen.findByText(t('oActDisk'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('oJobStalled'))).toBeTruthy();
     expect(screen.getByText('mystery')).toBeTruthy();
     expect(await screen.findByText('TypeError: x')).toBeTruthy();
@@ -742,6 +776,7 @@ describe('활동 기록', () => {
     });
     await fireEvent.press(await screen.findByText(t('audActStaffCreate')));
     expect(await screen.findByText(`${t('audTarget')}: s9`)).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('{"name":"김"}')).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('audClose') }).at(-1)!);
     expect(sent(calls, 'GET /v1/admin/audit')[0]?.query).toMatch(/^\?from=\d{4}-\d{2}-\d{2}&to=/);
@@ -768,6 +803,7 @@ describe('탈퇴·개인정보 요청', () => {
       'POST /v1/admin/privacy/customers/u1/delete': needsStepUp({ ok: true }),
     });
     expect(await screen.findByText(new RegExp(`^${t('prqKindExport')}`))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('prqPhone')), '010-0000-0000');
     await fireEvent.press(screen.getByRole('button', { name: t('prqFind') }));
     expect(await screen.findByText(t('prqNotFound'))).toBeTruthy();
@@ -802,6 +838,7 @@ describe('탈퇴·개인정보 요청', () => {
       'staff_consultant',
     );
     expect(await screen.findByText(t('prqLogEmpty'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('prqPhone')), '01012345678');
     await fireEvent.press(screen.getByRole('button', { name: t('prqFind') }));
     expect(await screen.findByText(t('prqDeleteAdminOnly'))).toBeTruthy();

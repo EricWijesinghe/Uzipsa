@@ -8,6 +8,7 @@ import { ApiProvider, memoryKeyStore } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import TabsLayout from '../app/(tabs)/_layout';
 import Chat from '../app/(tabs)/chat';
@@ -98,6 +99,7 @@ describe('통계', () => {
       'pro',
     );
     expect(await screen.findByText('완료 3 / 배정 4')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('취소 1건')).toBeTruthy();
     expect(screen.getByText('4.5점 (2건)')).toBeTruthy();
     expect(screen.getByText('50% (1/2)')).toBeTruthy();
@@ -130,6 +132,7 @@ describe('통계', () => {
       'member',
     );
     expect(await screen.findByText('2일')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('일당이 아직 정해지지 않은 날이 1일 있어요')).toBeTruthy();
     expect(screen.getByText('1일')).toBeTruthy();
   });
@@ -192,6 +195,7 @@ describe('채팅', () => {
       'pro',
     );
     expect(await screen.findByText('내일 7시 집합이에요')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('사무실')).toBeTruthy();
     await waitFor(() => expect(calls.some((c) => route(c) === 'POST /v1/team/chat/read')).toBe(true));
     await fireEvent.changeText(screen.getByLabelText('메시지'), '  알겠습니다 ');
@@ -225,6 +229,7 @@ describe('채팅 배지', () => {
       'member',
     );
     expect(await screen.findByText('2')).toBeTruthy();
+    expectAccessiblePressables();
     expect(calls.some((c) => route(c) === 'POST /v1/team/chat/read')).toBe(false);
   });
 });
@@ -253,6 +258,7 @@ describe('공지', () => {
       'member',
     );
     expect(await screen.findByText('안전 수칙')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('고정')).toBeTruthy();
     expect(screen.getByText('장갑 착용')).toBeTruthy();
   });
@@ -268,5 +274,6 @@ describe('공지', () => {
       'pro',
     );
     expect(await screen.findByText('공지가 없어요')).toBeTruthy();
+    expectAccessiblePressables();
   });
 });

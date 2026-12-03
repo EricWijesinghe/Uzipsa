@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { BookingOffice } from '@uzipsa/api';
 import type { FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor, isGated } from '../src/nav';
 import { OfficePanel, officeChanged } from '../src/screens/booking-office';
@@ -108,6 +109,7 @@ describe('전화 주문', () => {
     });
     await fireEvent.press(screen.getByRole('button', { name: t('phnSubmit') }));
     expect(await screen.findByText(t('phnErrPhone'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/admin/phone-orders')).toHaveLength(0);
 
     await fireEvent.changeText(screen.getByLabelText(t('phnPhone')), '+82 10-1234-5678');
@@ -153,6 +155,7 @@ describe('전화 주문', () => {
       'staff_consultant',
     );
     expect(await screen.findByRole('button', { name: t('phnSubmit') })).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('phnListsTitle'))).toBeNull();
   });
 });
@@ -186,6 +189,7 @@ describe('사무실 정보', () => {
       'POST /v1/admin/bookings/b1/notes': { ...office, notes: [] },
     });
     expect(await screen.findByText('오후 통화 원함')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('phnChannelPhone'))).toBeTruthy();
     // The booking's switched-off brand and tag stay visible so they can be taken off.
     expect(screen.getByRole('button', { name: '옛 브랜드' })).toBeTruthy();
@@ -221,6 +225,7 @@ describe('사무실 정보', () => {
       },
     });
     expect(await screen.findByText('오후 통화 원함')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('phnNoteAdd')), '반쯤 쓴 메모');
     await fireEvent.press(screen.getByRole('button', { name: '네이버' }));
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));

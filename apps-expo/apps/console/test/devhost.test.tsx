@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { HostJob } from '@uzipsa/api/src/dev';
 import type { FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { LegacyConsoleLink } from '../src/kit';
 import { DeveloperGuardSection } from '../src/sections/dev';
@@ -40,6 +41,7 @@ describe('개발자 주소 (M5.3)', () => {
       'GET /v1/admin/host/jobs/new': job({ arg: 'dev.myshop.co.kr', state: 'ok' }),
     });
     await screen.findByPlaceholderText('dev.myshop.co.kr');
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     await stepUp();
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(1));
@@ -55,6 +57,7 @@ describe('개발자 주소 (M5.3)', () => {
     await fireEvent.changeText(await screen.findByLabelText(t('dvhTitle')), 'myshop.co.kr');
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('cRbWorkInvalid', { domain: 'myshop.co.kr' }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(0);
   });
 
@@ -71,6 +74,7 @@ describe('개발자 주소 (M5.3)', () => {
     await fireEvent(await screen.findByLabelText(t('legacyOffSwitch')), 'valueChange', true);
     await stepUp();
     expect(await screen.findByText(t('legacyOffDevHost'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'PUT /v1/admin/features/legacy_admin_off').at(-1)?.body).toEqual({ on: true });
   });
 
@@ -90,6 +94,7 @@ describe('개발자 주소 (M5.3)', () => {
   it('drops the links to the former console once it is closed', async () => {
     await mount(<LegacyConsoleLink />, { 'GET /v1/admin/features': { features: { legacy_admin_off: false } } });
     expect(await screen.findByRole('button', { name: t('legacyConsole') })).toBeTruthy();
+    expectAccessiblePressables();
     await mount(<LegacyConsoleLink />, { 'GET /v1/admin/features': { features: { legacy_admin_off: true } } });
     await waitFor(() => expect(screen.queryByRole('button', { name: t('legacyConsole') })).toBeNull());
   });

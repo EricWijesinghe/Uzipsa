@@ -9,6 +9,7 @@ import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { i18next, initI18n, type MessageKey } from '@uzipsa/i18n';
 import { seoulDate } from '@uzipsa/domain';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import TabsLayout from '../app/(tabs)/_layout';
 import Jobs from '../app/(tabs)/jobs';
@@ -124,6 +125,7 @@ describe('현장 진행', () => {
     }, '/job/field/j1');
     await fireEvent.press(await screen.findByRole('button', { name: tr('tmVisitGuideOpen') }));
     expect(await screen.findByText('박팀장 팀장입니다.')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByRole('button', { name: tr('tmSendOwnPhone') })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: tr('tmSendOffice') }));
     await waitFor(() => expect(at(calls, 'POST /v1/team/jobs/j1/visit-guide')[0]?.body).toEqual({ via: 'server' }));
@@ -166,6 +168,7 @@ describe('현장 진행', () => {
       }),
     );
     expect(await screen.findByText(tr('tmPhotoCount', { n: 1 }))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('asks for the balance into the leader account only', async () => {
@@ -181,6 +184,7 @@ describe('현장 진행', () => {
     await fireEvent.press(await screen.findByRole('button', { name: tr('tmBalanceOpen') }));
     expect(screen.queryByText(tr('fldCollectOffice'))).toBeNull();
     expect(await screen.findByText('잔금 250,000원')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: tr('tmSendOffice') }));
     await waitFor(() =>
       expect(at(calls, 'POST /v1/team/jobs/j1/balance-request')[0]?.body).toEqual({ collect: 'leader' }),
@@ -214,6 +218,7 @@ describe('현장 진행', () => {
     }, '/job/j1');
     await fireEvent.press(await screen.findByRole('button', { name: tr('tmFieldOpen') }));
     expect(await screen.findByRole('button', { name: tr('tmVisitGuideOpen') })).toBeTruthy();
+    expectAccessiblePressables();
   });
 });
 
@@ -254,6 +259,7 @@ describe('정산', () => {
     await fireEvent.changeText(await screen.findByLabelText(`BK-1 ${tr('tmSettleExpense')}`), '5000');
     await fireEvent.press(screen.getByRole('button', { name: tr('tmSettleSend') }));
     expect(await screen.findByText(`BK-1 · ${tr('tmSettleNoteBad')}`)).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(`BK-1 ${tr('tmSettleNote')}`), '주차비');
     await fireEvent.press(screen.getByRole('button', { name: tr('tmSettleSend') }));
     await waitFor(() =>

@@ -60,6 +60,8 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['app_intake', 'cxIntakeSwitch', 'cxIntakeSwitchHint'],
   ['booking_timeline', 'cxTimelineSwitch', 'cxTimelineSwitchHint'],
   ['alias_lookup', 'cxAliasSwitch', 'cxAliasSwitchHint'],
+  ['office_money', 'omDevSwitch', 'omDevHint'],
+  ['account_control', 'accDevSwitch', 'accDevHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
