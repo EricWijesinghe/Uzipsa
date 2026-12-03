@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
+  adminFeatures,
   financeExport,
   financePartners,
   financeSeries,
@@ -17,9 +18,9 @@ import {
 } from '@uzipsa/api';
 import { isYmd } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { DataRow, FilterChips, InfoRow, SecondaryButton, Txt, light, radii, space, statusHues } from '@uzipsa/ui';
+import { DataRow, FilterChips, SecondaryButton, Txt, light, radii, space, statusHues } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Reveal, Screen, s as kit, str } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Reveal, Screen, s as kit, str, useAdmin } from '../kit';
 import { TaxSection, useExport, usePeriodQuery } from './finance-tax';
 import { Tabs } from './table';
 import PayoutAccountsScreen from './payout-accounts';
@@ -54,6 +55,22 @@ export const n = (row: unknown, key: string): number => {
 };
 export const payout = (row: unknown, key: string) => n((row as Json | null | undefined)?.payouts, key);
 const rows = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
+
+/** Checkout methods the design groups as 간편결제 (x03). */
+const EASY_PAY = new Set(['kakaopay', 'naverpay', 'tosspay', 'payco', 'samsungpay', 'applepay']);
+
+/** Paid amount and count per drawn group: 카드, 간편결제, 가상계좌, and the rest (계좌이체, 휴대폰). */
+export function methodGroups(methods: Json[]) {
+  const out = { card: 0, easy: 0, virtual: 0, other: 0, count: 0 };
+  for (const m of methods) {
+    const code = str(m.method);
+    const key =
+      code === 'card' ? 'card' : EASY_PAY.has(code) ? 'easy' : code === 'virtual_account' ? 'virtual' : 'other';
+    out[key] += n(m, 'amount');
+    out.count += n(m, 'count');
+  }
+  return out;
+}
 
 /** Basis points as a percent with one decimal: 1234 -> "12.3%". */
 export const bpsPercent = (bps: number) => `${(bps / 100).toFixed(1)}%`;
@@ -135,11 +152,10 @@ export default function FinanceScreen() {
 
 function Report({ query }: { query: Query | null }) {
   const { t } = useT();
-  const [grain, setGrain] = useState<Grain>('day30');
   const summary = usePeriodQuery([REPORT_KEY, 'summary'], query, financeSummary);
-  const series = usePeriodQuery([REPORT_KEY, 'series'], GRAIN_QUERY[grain], financeSeries);
-  const partners = usePeriodQuery([REPORT_KEY, 'partners'], query, financePartners);
-  const services = usePeriodQuery([REPORT_KEY, 'services'], query, financeServices);
+  // Version 1 has no partners: the payout trend, the partner table and the service bars stay hidden while the team
+  // app is off (design v1.9 x03 draws the twelve figures only).
+  const teamApp = useAdmin(['features'], adminFeatures).data?.features?.team_app === true;
   return (
     <>
       <Loaded query={summary}>
@@ -147,10 +163,24 @@ function Report({ query }: { query: Query | null }) {
           <>
             <Kpis summary={d} />
             <Muted>{t('fVatNote')}</Muted>
-            <Methods methods={rows(d.payment_methods)} />
           </>
         )}
       </Loaded>
+      {teamApp ? <PartnerViews query={query} /> : null}
+      <Exports query={query} />
+    </>
+  );
+}
+
+/** The views for a business with partners (team app on): trend with payouts, partners, services. */
+function PartnerViews({ query }: { query: Query | null }) {
+  const { t } = useT();
+  const [grain, setGrain] = useState<Grain>('day30');
+  const series = usePeriodQuery([REPORT_KEY, 'series'], GRAIN_QUERY[grain], financeSeries);
+  const partners = usePeriodQuery([REPORT_KEY, 'partners'], query, financePartners);
+  const services = usePeriodQuery([REPORT_KEY, 'services'], query, financeServices);
+  return (
+    <>
       <Card title={t('fTrend')}>
         <FilterChips
           inset={0}
@@ -167,33 +197,38 @@ function Report({ query }: { query: Query | null }) {
       </Card>
       <Loaded query={partners}>{(d) => <Partners partners={rows(d)} />}</Loaded>
       <Loaded query={services}>{(d) => <Services services={rows(d)} />}</Loaded>
-      <Exports query={query} />
     </>
   );
 }
 
+/** The twelve figures of design x03, low one-line tiles four to a row. */
 function Kpis({ summary }: { summary: Json }) {
   const { t, won } = useT();
-  const rec = summary.recurring;
+  const m = methodGroups(rows(summary.payment_methods));
   const tiles: [MessageKey, string][] = [
     ['fGross', won(n(summary, 'gross'))],
     ['fNetRevenue', won(n(summary, 'net_revenue'))],
-    ['fPlatformFee', won(n(summary, 'platform_fee'))],
-    ['fVatEstimate', won(n(summary, 'vat_estimate'))],
-    ['fPaidOut', won(payout(summary, 'paid'))],
-    ['fPendingOut', won(payout(summary, 'pending'))],
+    ['fRefunds', won(n(summary, 'refunds'))],
+    ['discount', won(n(summary, 'discount'))],
+    ['fPayCount', t('pJobsCount', { n: m.count })],
     ['fAov', won(n(summary, 'avg_order_value'))],
     ['fCancelRate', bpsPercent(n(summary, 'cancellation_bps'))],
-    ['cMrr', won(n(rec, 'mrr'))],
-    ['cChurn', bpsPercent(n(rec, 'churn_bps'))],
-    ['cActiveSubs', String(n(rec, 'active'))],
-    ['cRecognized', won(n(rec, 'recognized'))],
+    ['fVatEstimate', won(n(summary, 'vat_estimate'))],
+    ['fCard', won(m.card)],
+    ['fEasyPay', won(m.easy)],
+    ['apMethodVirtual', won(m.virtual)],
+    ...(m.other > 0 ? [['fOtherPay', won(m.other)] as [MessageKey, string]] : []),
   ];
   return (
     <View style={st.kpis}>
       {tiles.map(([label, value]) => (
         <View key={label} style={st.kpi} accessible accessibilityLabel={`${t(label)} ${value}`}>
-          <InfoRow label={t(label)} value={value} strong />
+          <Txt variant="small" color={light.inkMuted} style={st.kpiLabel}>
+            {t(label)}
+          </Txt>
+          <Txt weight="700" style={st.kpiValue}>
+            {value}
+          </Txt>
         </View>
       ))}
     </View>
@@ -260,25 +295,6 @@ function Meter({ label, value, max, text }: { label: string; value: number; max:
         {text}
       </Txt>
     </View>
-  );
-}
-
-function Methods({ methods }: { methods: Json[] }) {
-  const { t, won } = useT();
-  const total = methods.reduce((a, m) => a + n(m, 'amount'), 0);
-  return (
-    <Card title={t('fMethods')}>
-      {methods.length === 0 ? <Muted>{t('fNoRecords')}</Muted> : null}
-      {methods.map((m) => (
-        <Meter
-          key={str(m.method)}
-          label={str(m.method)}
-          value={n(m, 'amount')}
-          max={total}
-          text={`${won(n(m, 'amount'))}${share(n(m, 'amount'), total)}`}
-        />
-      ))}
-    </Card>
   );
 }
 
@@ -365,16 +381,22 @@ const st = StyleSheet.create({
   tabBody: { flex: 1 },
   tabs: { paddingHorizontal: space.xl },
   date: { flex: 1, minWidth: 140 },
+  // Design admin.metric: 10/14 padding, radius 10, four columns, gap 8, label 12 text500, value 17/700.
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   kpi: {
     flexGrow: 1,
-    flexBasis: 180,
-    padding: space.md,
-    borderRadius: radii.tile,
+    flexBasis: '23%',
+    minWidth: 160,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radii.chip,
     borderWidth: 1,
     borderColor: light.line,
     backgroundColor: light.surface,
+    gap: 2,
   },
+  kpiLabel: { fontSize: 12 },
+  kpiValue: { fontSize: 17, lineHeight: 24 },
   bars: { alignItems: 'flex-end', gap: space.xs, height: BAR_HEIGHT, minWidth: '100%' },
   bucket: { flexDirection: 'row', alignItems: 'flex-end', gap: 1, minWidth: 12, flexGrow: 1 },
   bar: { flex: 1, minWidth: 3, borderTopLeftRadius: 2, borderTopRightRadius: 2 },

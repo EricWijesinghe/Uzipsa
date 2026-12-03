@@ -52,7 +52,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
       // M5.2a: every settlement and payout route is admin rank on the server.
       { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments', adminOnly: true },
-      { slug: 'finance', icon: 'c_payouts', label: 'fFinance', adminOnly: true },
+      { slug: 'finance', icon: 'c_payouts', label: 'fFinance', hint: 'navHintFinance', adminOnly: true },
       // Admin-only like its server routes (GET /v1/admin/subscriptions is ADMIN).
       { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle', adminOnly: true },
       { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },
@@ -164,6 +164,11 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
   },
 ];
 
+/** Opened from the foot of the side menu, not listed in it (design v1.9 x05). */
+export const FOOT_SECTIONS: readonly ConsoleSection[] = [
+  { slug: 'licenses', icon: 'c_settings', label: 'moreLicenses', hint: 'navHintLicenses' },
+];
+
 export const LANDING = 'inbox';
 
 /** An admin, in a build that has the admin screens (the staff native app has none: admins sign in as staff there). */
@@ -201,7 +206,7 @@ export function findSection(
   features?: Features,
   developer = false,
 ): ConsoleSection | undefined {
-  return CONSOLE_GROUPS.flatMap((g) => g.sections).find(
+  return [...CONSOLE_GROUPS.flatMap((g) => g.sections), ...FOOT_SECTIONS].find(
     (sct) =>
       sct.slug === slug &&
       allowed(sct, role, developer) &&
