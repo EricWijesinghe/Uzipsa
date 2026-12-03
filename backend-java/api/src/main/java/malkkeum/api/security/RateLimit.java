@@ -43,6 +43,17 @@ public final class RateLimit {
 
     private RateLimit() {}
 
+    /** Spring routes on the decoded segments, so {@code temp%2Dpassword} reaches the handler too and must count here. */
+    static boolean tempPasswordRoute(String path) {
+        String decoded;
+        try {
+            decoded = org.springframework.web.util.UriUtils.decode(path, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            decoded = path; // a malformed escape: Spring does not route it either
+        }
+        return TEMP_PASSWORD_ROUTE.matcher(path).matches() || TEMP_PASSWORD_ROUTE.matcher(decoded).matches();
+    }
+
     public enum Bucket {
         AUTH("auth"), UPLOAD("upload"), INGEST("ingest"), ADDRESS_SEARCH("address_search"), WEBHOOK("webhook"), GENERAL("general"),
         APP_UPDATE_ASSET("app_update_asset"), INTAKE("intake");
@@ -72,7 +83,7 @@ public final class RateLimit {
             case "/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
                  "/v1/webhooks/cleanus/orders" -> Bucket.WEBHOOK;
             case "/v1/public/intake", "/v1/public/intake/submit" -> Bucket.INTAKE;
-            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") || TEMP_PASSWORD_ROUTE.matcher(path).matches() ? Bucket.AUTH
+            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") || tempPasswordRoute(path) ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
         };
     }
