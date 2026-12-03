@@ -9,7 +9,15 @@ import { pickFile, saveBlob } from '../src/files';
 import { auditStamp, devLocked, localized, str, toInt } from '../src/kit';
 import { PASSWORD_MIN, transferConfirmed, transferTargets } from '../src/screens/account';
 import { actionLabel, actorName, periodQuery } from '../src/screens/audit';
-import { awaitsTransfer, bookingActions, paymentLine, refundable, refundInput } from '../src/screens/booking-detail';
+import {
+  awaitsTransfer,
+  bookingActions,
+  daysBefore,
+  paymentLine,
+  policyRefund,
+  refundable,
+  refundInput,
+} from '../src/screens/booking-detail';
 import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
 import { manualRefundBody, officeActions } from '../src/screens/office-money';
@@ -269,6 +277,21 @@ describe('pricing', () => {
       active: false,
       sort_order: 100,
     });
+  });
+
+  it('prefills the refund the cancel policy gives (k07b)', () => {
+    expect(daysBefore('2026-11-27', '2026-11-24')).toBe(3);
+    expect(daysBefore('2026-11-24', '2026-11-24')).toBe(0);
+    const tiers = [
+      { min_days: 2, percent: 0 },
+      { min_days: 1, percent: 30 },
+      { min_days: 0, percent: 50 },
+    ];
+    expect(policyRefund(45000, 3, tiers)).toBeNull();
+    expect(policyRefund(45000, 1, tiers)).toBe(31500);
+    expect(policyRefund(45001, 0, tiers)).toBe(22501);
+    expect(policyRefund(45000, -1, tiers)).toBeNull();
+    expect(policyRefund(45000, 0, [{ min_days: 0, percent: null }])).toBeNull();
   });
 
   it('checks new service codes', () => {
