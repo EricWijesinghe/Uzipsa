@@ -194,7 +194,7 @@ class VaultAppTest {
     void rotationRewrapsEveryItemKeyAndTheSwitchWaitsForTheSelfTest() throws Exception {
         Staff dev = developer();
         Staff admin = app.staff("admin");
-        assertEquals(409, call("PUT", "/v1/admin/features/company_vault", dev.token(), Json.obj("on", true), STEP, dev.stepup()).status());
+        assertEquals("vault_selftest_required", call("PUT", "/v1/admin/features/company_vault", dev.token(), Json.obj("on", true), STEP, dev.stepup()).code());
         String id = create(dev, Json.obj("kind", "login", "title", "Rotate me", "secret", "keep-me"));
         assertEquals(200, reveal(dev, id).status());
         int before = Sql.on(app.db, "SELECT key_version FROM vault_items WHERE id = $1::uuid", id).query(Integer.class).single();

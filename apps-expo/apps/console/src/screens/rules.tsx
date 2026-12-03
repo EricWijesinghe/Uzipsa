@@ -16,6 +16,8 @@ export const RULE_GROUPS: { key: SettingsGroup; label: MessageKey }[] = [
   { key: 'marketing', label: 'rulesGroupMarketing' },
   { key: 'ops', label: 'rulesGroupOps' },
   { key: 'access', label: 'rulesGroupAccess' },
+  // The developer's emergency stop of a switched-over old system (the server turns these on only from its checklist).
+  { key: 'cutover', label: 'rulesGroupCutover' },
 ];
 
 /** Keys that belong to features Uzipsa does not have; V1 is consultation-first only, so that switch stays on. */

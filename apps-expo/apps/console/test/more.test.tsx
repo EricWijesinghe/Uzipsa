@@ -585,8 +585,13 @@ describe('운영 규칙', () => {
           { key: 'maintenance_message', type: 'text', value: '', max_length: 200 },
         ],
       },
+      'GET /v1/admin/settings/cutover': {
+        group: 'cutover',
+        items: [{ key: 'feature.cutover.cleanus', type: 'bool', value: true, default: false, source: 'db' }],
+      },
       'PUT /v1/admin/settings/business': {},
       'PUT /v1/admin/settings/ops': {},
+      'PUT /v1/admin/settings/cutover': {},
     });
     const field = await screen.findByLabelText(t('ruleMaxOpenQuoteRequests'));
     // V1's booking rules are owner settings shown with their live values, not fixed text; consult-first stays on.
@@ -616,6 +621,14 @@ describe('운영 규칙', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
     await waitFor(() =>
       expect(sent(calls, 'PUT /v1/admin/settings/ops')[0]?.body).toEqual({ values: { maintenance_on: true } }),
+    );
+
+    // A switched-over system's emergency stop: turning its cutover off from the rules.
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesGroupCutover') }));
+    await fireEvent(await screen.findByLabelText(t('ruleFeature.cutover.cleanus')), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    await waitFor(() =>
+      expect(sent(calls, 'PUT /v1/admin/settings/cutover')[0]?.body).toEqual({ values: { 'feature.cutover.cleanus': false } }),
     );
   });
 });
