@@ -1,19 +1,24 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { dateLabel } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Icon, InfoRow, PrimaryButton, SecondaryButton, Txt, light, radii, space } from '@uzipsa/ui';
+import { Icon, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { useBooking } from '../../src/api';
-import { addressLine, whenLabel } from '../../src/flow';
+import { hourWindow } from '../../src/flow';
 import { Screen } from '../../src/screen';
 
-/** 상담 요청 접수 (c12): a still check mark, the request summary, home or the request. */
+const LABEL_WIDTH = 88;
+
+/** 상담 요청 접수 (c12): a still check mark, the request between two hairlines, home or the request (c13). */
 export default function Done() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, lang, service } = useT();
+  const { t, lang, service, duration } = useT();
   const router = useRouter();
   const booking = useBooking(id).data;
+  const minutes = booking?.minutes ?? 0;
+  const road = (booking?.address as { road_address?: unknown } | undefined)?.road_address;
   return (
     <Screen
       footer={
@@ -28,7 +33,7 @@ export default function Done() {
       }
     >
       <View style={s.head}>
-        <Icon id="confirm_check" size={112} />
+        <Icon id="confirm_check" size={96} />
         <Txt variant="headline" style={s.center}>
           {t('doneQuoteTitle')}
         </Txt>
@@ -37,20 +42,52 @@ export default function Done() {
         </Txt>
       </View>
       {booking ? (
-        <View style={s.card}>
-          <InfoRow label={t('dfSummaryService')} value={service(booking.service_code)} />
-          <InfoRow label={t('dfSummaryWhen')} value={whenLabel(booking, t, lang)} />
-          {addressLine(booking) ? <InfoRow label={t('dfSummaryAddress')} value={addressLine(booking)} /> : null}
+        <View style={s.summary}>
+          <Pair
+            label={t('dfSummaryService')}
+            value={
+              minutes > 0
+                ? `${service(booking.service_code)} (${t('about', { value: duration(minutes) })})`
+                : service(booking.service_code)
+            }
+          />
+          <Pair
+            label={t('doneWishWhen')}
+            value={`${dateLabel(booking.visit_date, lang)} ${hourWindow(booking.start_hour, lang)}`}
+          />
+          {typeof road === 'string' && road ? <Pair label={t('dfSummaryAddress')} value={road} /> : null}
         </View>
       ) : null}
     </Screen>
   );
 }
 
+function Pair({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={s.pair}>
+      <Txt variant="small" color={light.inkMuted} style={s.label}>
+        {label}
+      </Txt>
+      <Txt weight="700" style={s.grow}>
+        {value}
+      </Txt>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  head: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
+  head: { alignItems: 'center', gap: space.md, paddingTop: space.xl },
   center: { textAlign: 'center' },
-  card: { borderWidth: 1, borderColor: light.line, borderRadius: radii.card, padding: space.lg, gap: space.sm },
+  summary: {
+    marginTop: space.xs,
+    paddingVertical: space.lg,
+    gap: space.sm,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: light.line,
+  },
+  pair: { flexDirection: 'row', gap: space.md, alignItems: 'baseline' },
+  label: { width: LABEL_WIDTH },
   actions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   grow: { flex: 1 },
 });
