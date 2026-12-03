@@ -31,7 +31,7 @@ What the owner (DODA) does in App Store Connect and Play Console. The developer 
 - [ ] [앱 개인정보 보호] → 개인정보 처리방침 URL 입력 → [데이터 유형] 에 라벨 입력:
   - 팀 앱: [team-app.md](team-app.md) 1. 표 그대로
   - 상담 앱: [console-desk-privacy.md](console-desk-privacy.md) 1. 표 그대로
-  - 모든 항목 "사용자에게 연결됨: 예", "추적: 아니요". 추적 질문에 "아니요"면 ATT 팝업이 필요 없어요.
+  - "사용자에게 연결"은 표의 칸 그대로 (팀 앱의 충돌 데이터만 "아니요", 나머지는 "예"), "추적"은 모두 "아니요". 추적 질문에 "아니요"면 ATT 팝업이 필요 없어요.
 - [ ] [버전] 화면: 스크린샷(iPhone 6.9", 데모 계정으로 찍은 것만, [assets.md](assets.md)), 설명·키워드([listing-team-ko.md](listing-team-ko.md)), 지원 URL, 저작권 "© DODA".
 - [ ] [앱 심사 정보]: 로그인 필요 체크 → 사용자 이름/비밀번호 칸에 2단계에서 받은 값. 팀 앱은 사용자 이름 = 전화번호, 비밀번호 = 6자리 코드. 메모 칸에 심사 메모 원문 붙여 넣기 (팀: listing-team-ko.md, 상담: console-desk-privacy.md 3.). 연락처는 DODA 담당자.
 - [ ] [수출 규정 준수]: "표준 암호화만 사용(HTTPS)" → 면제. (`ITSAppUsesNonExemptEncryption` 이 빌드에 없으면 업로드 때마다 물어봐요.)

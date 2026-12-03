@@ -115,5 +115,14 @@ class DemoReviewDbTest {
 
         Demo.clear(db, tx, cfg);
         assertEquals(0, deskRows(), "demo clear removes the desk reviewer");
+        assertFalse(teamOn(), "demo clear turns off the team review login it made");
+    }
+
+    @Test
+    void demoClearKeepsADeveloperSetTeamReviewLogin() {
+        Demo.load(db, tx, cfg, false);
+        db.sql("INSERT INTO settings (key, value) VALUES ('team_review_account', '{\"phone\":\"01000099009\"}'::jsonb)").update();
+        Demo.clear(db, tx, cfg);
+        assertTrue(teamOn(), "a review login on another number is the developer's, not the demo kit's");
     }
 }
