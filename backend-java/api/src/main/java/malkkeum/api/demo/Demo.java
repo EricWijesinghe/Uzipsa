@@ -118,7 +118,7 @@ public final class Demo {
     /** A timestamptz bind. */
     static OffsetDateTime ts(Instant t) { return t == null ? null : t.atOffset(ZoneOffset.UTC); }
 
-    private static void lock(JdbcClient tx) { Sql.on(tx, "SELECT pg_advisory_xact_lock($1)", DEMO_LOCK).query((rs, n) -> 0).single(); }
+    static void lock(JdbcClient tx) { Sql.on(tx, "SELECT pg_advisory_xact_lock($1)", DEMO_LOCK).query((rs, n) -> 0).single(); }
 
     /** Demo clear deletes demo audit rows and demo users: the append-only guards stand down only inside the clear transaction. */
     private static void setAppendOnlyGuards(JdbcClient tx, boolean on) {

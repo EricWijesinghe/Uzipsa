@@ -106,7 +106,7 @@ public final class Main {
     }
 
     /**
-     * {@code api demo load [--force] | api demo clear}: config, migrations and the first-run seed (so a load works before
+     * {@code api demo load [--force] | api demo clear | api demo review-accounts}: config, migrations and the first-run seed (so a load works before
      * the server ever started on this database), then the demo command. rust: demo/mod.rs::cli.
      */
     static int demo(String[] args) {
@@ -140,7 +140,8 @@ public final class Main {
             return switch (cmd) {
                 case "load" -> malkkeum.api.demo.Demo.print(malkkeum.api.demo.Demo.load(db, tx, cfg, java.util.Arrays.asList(args).contains("--force")), UTF8_OUT);
                 case "clear" -> malkkeum.api.demo.Demo.print(malkkeum.api.demo.Demo.clear(db, tx, cfg), UTF8_OUT);
-                default -> cliFail("usage: api demo load [--force] | api demo clear");
+                case "review-accounts" -> malkkeum.api.demo.DemoReview.print(malkkeum.api.demo.DemoReview.seed(db, tx, cfg), UTF8_OUT);
+                default -> cliFail("usage: api demo load [--force] | api demo clear | api demo review-accounts");
             };
         } catch (malkkeum.api.demo.Demo.DemoError e) {
             return cliFail(e.getMessage());

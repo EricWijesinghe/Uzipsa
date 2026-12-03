@@ -65,6 +65,26 @@ describe('app config', () => {
     expect(cfg.platforms).toEqual(['ios', 'android']);
   });
 
+  it('declares the privacy manifest the store answers give (no tracking)', () => {
+    const m = buildConfig({}).ios?.privacyManifests;
+    expect(m?.NSPrivacyTracking).toBe(false);
+    const types = m?.NSPrivacyCollectedDataTypes ?? [];
+    expect(types.map((t) => t.NSPrivacyCollectedDataType)).toEqual(
+      expect.arrayContaining([
+        'NSPrivacyCollectedDataTypePhoneNumber',
+        'NSPrivacyCollectedDataTypePhotosorVideos',
+        'NSPrivacyCollectedDataTypeDeviceID',
+      ]),
+    );
+    expect(types.every((t) => !t.NSPrivacyCollectedDataTypeTracking)).toBe(true);
+    expect(
+      types.find((t) => t.NSPrivacyCollectedDataType.endsWith('CrashData'))?.NSPrivacyCollectedDataTypeLinked,
+    ).toBe(false);
+    expect(m?.NSPrivacyAccessedAPITypes?.map((a) => a.NSPrivacyAccessedAPIType)).toContain(
+      'NSPrivacyAccessedAPICategoryUserDefaults',
+    );
+  });
+
   it('ships its own icons and launch image, never the Expo default', () => {
     const cfg = buildConfig({});
     expect(cfg.ios?.icon).toBe('./assets/icon.png');
