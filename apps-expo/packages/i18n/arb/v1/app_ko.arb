@@ -1305,7 +1305,7 @@
  },
  "chatYesterday": "어제",
  "chatDayReceived": "상담이 접수됐어요",
- "chatRequestTitle": "{service} 예약 요청",
+ "chatRequestTitle": "{service} 상담 요청",
  "@chatRequestTitle": {
   "placeholders": {
    "service": {

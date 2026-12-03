@@ -111,6 +111,8 @@ export function labels(t: T, lang: Lang) {
       if (code === 'deposit_paid') return t('sys_deposit_paid', { amount: formatWon(num(params.amount), lang) });
       if (code === 'status_changed') {
         const s = num(params.status);
+        // A cancel reads as the plain 2-5 sentence (c14, c24), not "status changed to 취소".
+        if (s < 0) return t('sys_booking_cancelled');
         const key = s < 0 ? 'v1StCancelled' : s === 0 ? 'v1StConsult' : s >= 3 ? 'v1StDone' : 'v1StPaid';
         return t('sys_status_changed', { status: t(key) });
       }

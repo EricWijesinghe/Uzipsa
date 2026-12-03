@@ -895,7 +895,7 @@
  "chatThreadAsk": "{service} question",
  "chatYesterday": "Yesterday",
  "chatDayReceived": "Request received",
- "chatRequestTitle": "{service} booking request",
+ "chatRequestTitle": "{service} consultation request",
  "quoteConfirmedTitle": "Final quote",
  "quoteDepositLine": "Pay the {pct}% deposit ({amount}) to confirm your booking.",
  "quotePayDeposit": "Pay deposit",
