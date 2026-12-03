@@ -119,8 +119,8 @@ describe('edges', () => {
   it('shares the data export', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await setup(ROUTES, server, '/more/export');
-    await fireEvent.press(await screen.findByRole('button', { name: '공유하기' }));
-    expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('"name": "김고객"') });
+    await fireEvent.press(await screen.findByRole('button', { name: '내려받기 요청' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('"name": "김고객"') }));
   });
 
   it('moves the wished-day calendar by month', async () => {
