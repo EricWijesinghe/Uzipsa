@@ -109,6 +109,15 @@ legacy_closes_with_the_switch() { # feature.legacy_admin_off: Caddy asks the API
   dbq "UPDATE settings SET value = 'false'::jsonb WHERE key = 'feature.legacy_admin_off'" >/dev/null
   [ "$closed" = 404 ] && console_legacy_served
 }
+app_follows_the_switch() { # feature.customer_web_expo (M6.1): /app/ is the Flutter build while off, the Expo export while on
+  local off page entry health
+  off="$(get /app/)"
+  dbq "INSERT INTO settings (key, value) VALUES ('feature.customer_web_expo', 'true'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value" >/dev/null
+  page="$(get /app/)"; health="$(get /app/health.json)"
+  entry=$(code "$(echo "$page" | grep -o '/app/_expo/static/js/web/entry-[^"]*' | head -n1)")
+  dbq "UPDATE settings SET value = 'false'::jsonb WHERE key = 'feature.customer_web_expo'" >/dev/null
+  ! echo "$off" | grep -q '/app/_expo/' && [ "$(get /app/ | grep -c '/app/_expo/')" = 0 ]     && echo "$page" | grep -q 'src="/app/_expo/static/js/web/entry-' && ! echo "$page" | grep -q 'httpInclude'     && [ "$entry" = 200 ] && echo "$health" | grep -q '"app": *"customer"'
+}
 csp_of() { curl_d -D - -o /dev/null "https://$DOMAIN$1" | grep -i '^content-security-policy:'; }
 console_csp_strict() { # console: its scripts and calls on this origin only (the staff token is in its localStorage)
   local csp; csp="$(csp_of /admin/)"
@@ -271,6 +280,7 @@ expect "console served at /admin/" console_served
 expect "former console served at /admin-legacy/" console_legacy_served
 expect "developer console served at /dev/" dev_console_served
 expect "former console closes with feature.legacy_admin_off and comes back" legacy_closes_with_the_switch
+expect "/app/ serves the Expo customer export only while feature.customer_web_expo is on" app_follows_the_switch
 expect "console CSP keeps scripts and calls on the origin" console_csp_strict
 expect "app CSP limits connect-src to the payment gateways and forbids eval" csp_tight
 expect "website CSP allows inline scripts by hash only" site_csp_strict
