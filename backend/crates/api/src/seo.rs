@@ -159,7 +159,7 @@ const UNIT_NAMES: &[(&str, &str)] = &[
     ("sick_house", "새집증후군"),
 ];
 
-fn unit_name(key: &str) -> String {
+pub(crate) fn unit_name(key: &str) -> String {
     match key.strip_prefix("count_") {
         Some(n) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => format!("{n}곳"),
         _ => UNIT_NAMES.iter().find(|u| u.0 == key).map_or(String::new(), |u| u.1.to_string()),
@@ -186,7 +186,7 @@ pub fn price_text(p: &Pricing) -> Option<String> {
 }
 
 /// Text of a localized JSON value: a plain string, or `{ "ko": .., "en": .. }` (Korean first).
-fn localized(v: &Value) -> String {
+pub(crate) fn localized(v: &Value) -> String {
     if let Some(s) = v.as_str() {
         return s.trim().to_string();
     }

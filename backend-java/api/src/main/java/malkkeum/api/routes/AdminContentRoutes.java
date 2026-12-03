@@ -161,6 +161,7 @@ public class AdminContentRoutes {
                 code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(content), u.active(), u.sortOrder()).update();
         if (n == 0) throw ApiError.conflict("service_exists");
         Ops.audit(db, "staff", a.id(), "service.create", code, Json.obj("pricing", json(u.pricing()), "icon", content.get("icon")));
+        SellerRoutes.invalidateFragments();
         return Http.json(200, Json.obj("ok", true));
     }
 
@@ -174,6 +175,7 @@ public class AdminContentRoutes {
                 code, Sql.jsonb(json(u.pricing())), u.needsPreparation(), u.maxPyeong(), Sql.jsonb(content), u.active(), u.sortOrder()).update();
         if (n == 0) throw ApiError.notFound();
         Ops.audit(db, "staff", a.id(), "service.update", code, Json.obj("pricing", json(u.pricing()), "icon", content.get("icon")));
+        SellerRoutes.invalidateFragments();
         return Http.json(200, Json.obj("ok", true));
     }
 

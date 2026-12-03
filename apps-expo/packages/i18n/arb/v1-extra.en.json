@@ -1428,5 +1428,10 @@
   "err_icon_too_big": "Make the picture 512 KB or smaller and upload it again.",
   "err_icon_not_square": "Use a square picture: the same width and height.",
   "err_icon_too_small": "Use a picture of at least 192×192.",
-  "err_icon_unknown": "Upload the picture again."
+  "err_icon_unknown": "Upload the picture again.",
+  "cgSvcNameKo": "Card name (Korean)",
+  "cgSvcNameEn": "Card name (English)",
+  "cgSvcDescKo": "Card description (Korean)",
+  "cgSvcDescEn": "Card description (English)",
+  "cgSvcTextsHint": "Shown on the website price cards right away. Left empty, the default name shows."
 }
