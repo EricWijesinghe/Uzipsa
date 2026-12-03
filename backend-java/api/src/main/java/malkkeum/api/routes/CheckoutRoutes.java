@@ -596,12 +596,14 @@ public class CheckoutRoutes {
                 dbKind = full ? "full" : "deposit";
             } else {
                 Plan.Balance b = (Plan.Balance) plan;
-                BookingCore.takeBalance(db, b.booking(), b.amount());
                 bookingId = b.booking().id();
+                // Points first: paying the balance completes the booking, and its cashback must count them as spent.
+                if (ck.points() > 0) PointsRoutes.spend(db, ck.userId(), bookingId, new Won(ck.amount()), ck.points());
+                BookingCore.takeBalance(db, b.booking(), b.amount());
                 dbKind = "balance";
             }
             // Same transaction as the booking and the payment: a failure rolls everything back (the charge is then refunded).
-            if (ck.points() > 0) PointsRoutes.spend(db, ck.userId(), bookingId, new Won(ck.amount()), ck.points());
+            if (ck.points() > 0 && !(plan instanceof Plan.Balance)) PointsRoutes.spend(db, ck.userId(), bookingId, new Won(ck.amount()), ck.points());
             BookingCore.recordPayment(db, bookingId, ck.charge(), dbKind, ck.gateway(), paymentId, "checkout:" + ck.id());
             Sql.on(db, "UPDATE checkouts SET status = 'paid', provider_payment_id = $2, result_booking_id = $3 WHERE id = $1", ck.id(), paymentId, bookingId)
                     .update();

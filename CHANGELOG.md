@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Fixed
+- A balance paid partly with points in the app now earns completion points on the money paid only, not on the points used, the same as every other completed booking.
+- A consultant cancelling a booking a coupon paid in full (nothing to refund) now gives the coupon back to the customer, as an admin's cancel does. A cancel with a refund of 0 still keeps the coupon used.
+
 ## [3.8.0] - Unreleased
 
 ### Added
