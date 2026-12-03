@@ -2008,6 +2008,8 @@
  "imbDevSwitch": "Old order system (brain) import",
  "imcDevHint": "Switch on only after the owner signed the counselor reconciliation report. On, an approved import can be committed. Dry runs and reverts work while it is off.",
  "imcDevSwitch": "Counselor data import",
+ "imclDevHint": "Switch on only after the owner signed the CLEANUS reconciliation report. On, an approved import (bookings, team leaders, contracts, sign list) can be committed. Dry runs and reverts work while it is off.",
+ "imclDevSwitch": "CLEANUS data import",
  "inboxSummaryAddress": "Address",
  "inboxSummaryAmount": "Amount",
  "inboxSummaryCustomer": "Customer",

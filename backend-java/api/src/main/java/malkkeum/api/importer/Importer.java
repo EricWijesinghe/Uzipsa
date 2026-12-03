@@ -34,10 +34,12 @@ public final class Importer {
     /** Booking columns an import writes; a revert of an update restores exactly these. */
     private static final String BOOKING_COLS = "user_id, address, visit_date, start_hour, status, estimate, final_price, deposit, paid_amount,"
             + " balance_paid, team_memo, cancelled_at, completed_at, extra_amount, time_slot, stage, depositor_name, area_pyeong, legal_dong_code,"
-            + " intake_submitted_at, contract_agreed_at, contract_snapshot, balance_requested_at, balance_collect";
+            + " intake_submitted_at, contract_agreed_at, contract_snapshot, balance_requested_at, balance_collect, pro_id, brand_id, contract_id";
     private static final int BOOKING_N = BOOKING_COLS.split(", ").length;
     /** The source's local (KST) times among the booking columns. */
     private static final Set<String> KST_COLS = Set.of("cancelled_at", "completed_at", "intake_submitted_at", "contract_agreed_at", "balance_requested_at");
+    /** Booking link columns typed here, so a null binds as the column's type. */
+    private static final Map<String, String> CASTS = Map.of("pro_id", "::uuid", "brand_id", "::bigint", "contract_id", "::bigint");
     /** {@code $1..$n} for BOOKING_COLS, local times read as KST. */
     private static final String BOOKING_VALUES = bookingValues();
     private static final String TAG_COLS = "tag_group, name, color, multi, representative, visible_roles, visible_customer, active, sort";
@@ -52,6 +54,7 @@ public final class Importer {
         for (int i = 0; i < cols.length; i++) {
             sb.append(i == 0 ? "" : ", ").append('$').append(i + 1);
             if (KST_COLS.contains(cols[i])) sb.append("::timestamp AT TIME ZONE ").append(KST);
+            sb.append(CASTS.getOrDefault(cols[i], ""));
         }
         return sb.toString();
     }
@@ -148,6 +151,7 @@ public final class Importer {
             // The owner signs off the counselor report before its switch goes on; the switch only guards the writes.
             if (b.source() == Source.COUNSELOR && !Features.on(db, Features.IMPORT_COUNSELOR)) throw ApiError.conflict("import_switched_off");
             if (b.source() == Source.BRAIN && !Features.on(db, Features.IMPORT_BRAIN)) throw ApiError.conflict("import_switched_off");
+            if (b.source() == Source.CLEANUS && !Features.on(db, Features.IMPORT_CLEANUS)) throw ApiError.conflict("import_switched_off");
             Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), b.options(), keys);
             if (!p.hash().equals(b.reportHash())) throw ApiError.conflict("import_report_changed");
             Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
@@ -230,15 +234,21 @@ public final class Importer {
 
         static void run(JdbcClient db, UUID batch, Source source, String service, Plan p) {
             Map<String, UUID> users = new HashMap<>();
+            Map<String, String> pros = CleanusImport.applyPros(db, batch, source, p.people().pros(), p.people().suspend());
+            Map<String, String> contracts = CleanusImport.applyContracts(db, batch, source, p.people().contracts());
+            Map<String, Long> brands = new HashMap<>();
             Map<String, String> tagIds = mapped(db, source, Planner.TAGS);
             for (TagOp op : p.tags()) tagIds.put(op.srcKey(), tag(db, batch, source, op));
             Map<String, String> bookingByOrder = mapped(db, source, Planner.ORDERS);
             for (BookingOp op : p.bookings()) {
-                String id = booking(db, batch, source, service, op, user(db, batch, users, op.b()));
+                Object[] links = {op.leaderKey() == null ? null : UUID.fromString(pros.get(op.leaderKey())),
+                        op.brand() == null ? null : brand(db, batch, brands, op.brand()), op.contractKey() == null ? null : Long.valueOf(contracts.get(op.contractKey()))};
+                String id = booking(db, batch, source, service, op, user(db, batch, users, op.b()), links);
                 bookingTags(db, batch, id, op.tagKeys().stream().map(k -> Long.valueOf(tagIds.get(k))).toArray(Long[]::new), op.dstId() == null);
                 bookingByOrder.put(op.srcKey(), id);
             }
             for (MessageOp op : p.messages()) message(db, batch, source, op, bookingByOrder.get(op.orderKey()));
+            CleanusImport.applySigns(db, batch, source, p.signs().ops(), bookingByOrder, pros);
             CounselorImport.apply(db, batch, source, p.desk());
             for (Tomb t : p.tombs()) {
                 logMap(db, batch, source, t.entity(), t.srcKey());
@@ -248,7 +258,7 @@ public final class Importer {
         }
 
         /** Source key to destination id of an entity's imported rows. */
-        private static Map<String, String> mapped(JdbcClient db, Source source, String entity) {
+        static Map<String, String> mapped(JdbcClient db, Source source, String entity) {
             Map<String, String> out = new HashMap<>();
             Sql.on(db, "SELECT src_key, dst_id FROM import_rows WHERE source = $1 AND entity = $2", source.wire(), entity)
                     .query((rs, i) -> out.put(rs.getString(1), rs.getString(2))).list();
@@ -291,6 +301,19 @@ public final class Importer {
             }
         }
 
+        /** Finds the brand by name (the counselor import or the office may have made it) or creates one. */
+        private static Long brand(JdbcClient db, UUID batch, Map<String, Long> cache, String name) {
+            Long known = cache.get(name);
+            if (known != null) return known;
+            Long id = Sql.on(db, "SELECT id FROM brands WHERE name = $1", name).query(Long.class).optional().orElse(null);
+            if (id == null) {
+                id = Sql.on(db, "INSERT INTO brands (name) VALUES ($1) RETURNING id", name).query(Long.class).single();
+                log(db, batch, "dst_insert", null, null, "brands", id.toString(), null);
+            }
+            cache.put(name, id);
+            return id;
+        }
+
         /** Finds the customer by phone (across every source and the app) or creates one. */
         private static UUID user(JdbcClient db, UUID batch, Map<String, UUID> cache, Transform.Booking b) {
             UUID known = cache.get(b.phone());
@@ -304,14 +327,16 @@ public final class Importer {
             return id;
         }
 
-        private static String booking(JdbcClient db, UUID batch, Source source, String service, BookingOp op, UUID user) {
+        /** {@code links}: the booking's pros id, brand id and contract id (CLEANUS; null otherwise). */
+        private static String booking(JdbcClient db, UUID batch, Source source, String service, BookingOp op, UUID user, Object[] links) {
             Transform.Booking b = op.b();
             Object address = Sql.jsonb(Json.obj("kind", "home", "label", "", "road_address", b.road(), "detail", b.detail(), "size_pyeong", b.sizePyeong()));
             // area_pyeong must be above 0 (9073); an unknown size stays in the address only.
             Long area = b.sizePyeong() != null && b.sizePyeong() > 0 ? b.sizePyeong() : null;
             Object[] v = {user, address, b.visitDate(), b.startHour(), b.status(), b.estimate(), b.finalPrice(), b.deposit(), b.paidAmount(), b.balancePaid(),
                     b.memo(), b.cancelledAt(), b.completedAt(), b.extra() == null ? 0L : b.extra(), b.timeSlot(), b.stage(), b.depositorName(), area,
-                    b.legalDongCode(), b.intakeSubmittedAt(), b.contractAgreedAt(), Sql.jsonb(b.contractSnapshot()), b.balanceRequestedAt(), b.balanceCollect()};
+                    b.legalDongCode(), b.intakeSubmittedAt(), b.contractAgreedAt(), Sql.jsonb(b.contractSnapshot()), b.balanceRequestedAt(), b.balanceCollect(),
+                    links[0], links[1], links[2]};
             String id;
             int n = BOOKING_N;
             if (op.dstId() == null) {
@@ -369,7 +394,7 @@ public final class Importer {
         }
 
         /** Keeps only the columns the import writes (never an access code). Names are this class's constants, never input. */
-        private static void logBefore(JdbcClient db, UUID batch, String table, String cols, String id) {
+        static void logBefore(JdbcClient db, UUID batch, String table, String cols, String id) {
             Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', $2, $3, to_jsonb(t) FROM (SELECT " + cols
                     + " FROM " + table + " WHERE id::text = $3) t", batch, table, id).update();
         }
@@ -391,7 +416,8 @@ public final class Importer {
             String source = Sql.on(db, "SELECT source FROM import_batches WHERE id = $1", batch).query(String.class).single();
             for (Entry e : log) {
                 if (!"map".equals(e.kind()) && CounselorImport.undo(db, e.kind(), e.table(), e.id(), e.before())) continue;
-                if ("dst_insert".equals(e.kind()) && "users".equals(e.table()) && userInUse(db, e.id())) {
+                if (!"map".equals(e.kind()) && CleanusImport.undo(db, e.kind(), e.table(), e.id(), e.before())) continue;
+                if ("dst_insert".equals(e.kind()) && "users".equals(e.table()) && inUse(db, "users", e.id())) {
                     kept++;
                     continue;
                 }
@@ -430,13 +456,15 @@ public final class Importer {
             return kept;
         }
 
-        /** Whether any row refers to the user, over every single-column foreign key to {@code users}. */
-        static boolean userInUse(JdbcClient db, String id) {
-            List<String> refs = db.sql("""
-                    SELECT format('SELECT 1 FROM %s WHERE %I = $1::uuid', c.conrelid::regclass, a.attname)
-                    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-                    WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND cardinality(c.conkey) = 1
-                    ORDER BY 1""").query(String.class).list();
+        /**
+         * Whether any row refers to the {@code users} or {@code pros} row, over every single-column foreign key to that
+         * table. {@code table} is one of this package's constants, never input.
+         */
+        static boolean inUse(JdbcClient db, String table, String id) {
+            if (!List.of("users", "pros").contains(table)) throw new IllegalArgumentException(table);
+            List<String> refs = db.sql("SELECT format('SELECT 1 FROM %s WHERE %I = $1::uuid', c.conrelid::regclass, a.attname)"
+                    + " FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]"
+                    + " WHERE c.contype = 'f' AND c.confrelid = '" + table + "'::regclass AND cardinality(c.conkey) = 1 ORDER BY 1").query(String.class).list();
             return !refs.isEmpty() && Sql.on(db, "SELECT EXISTS (" + String.join(" UNION ALL ", refs) + ")", id).query(Boolean.class).single();
         }
 

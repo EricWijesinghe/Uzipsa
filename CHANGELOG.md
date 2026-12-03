@@ -15,6 +15,12 @@ from the release branches; no tags existed for them.
 - The old price table comes over: one price row per region and cleaning type, priced at the smallest size band, with each band as a size step and its exact multiplier, and the estimate options as add-ons. Bands with a gap or an overlap stop the check report.
 - Worker wallets become a read-only closing list (balance, what the history adds up to, open and refused withdrawals). Nothing is paid out from it; the office settles every balance in the old system before the switch goes on.
 - Job photos stay in Google Drive: each BEFORE/AFTER photo is listed on its booking for 3 years after the visit, then the list entry is removed automatically.
+- CLEANUS 자료 가져오기 (switch `import.cleanus`, off until the developer turns it on): an approved CLEANUS import can now be committed only with this switch on; dry runs and reverts work while it is off.
+- CLEANUS team leaders come across as team leaders in Uzipsa with their CLEANUS member id kept as an alias. No password is copied: they sign in to the team app with a code sent to their phone. Office members (owner, managers, staff) are listed in the report to be invited to the console by hand; a leader whose phone already belongs to a partner is left out and flagged.
+- Each imported booking now carries its brand (from the CLEANUS 브랜드 tag), its contract and its assigned team leader. CLEANUS contracts come across as contracts.
+- Inspection signs and contract files are listed with their place in CLEANUS's file storage; the files themselves are copied once DODA gives read access. The report says how many wait for that.
+- Subcontracted orders still open at the freeze stay in CLEANUS until they are done and are counted apart in the report.
+- A team leader brought over earlier who has since left CLEANUS (or is no longer a leader there) is suspended by the next CLEANUS import, and an import never lifts a suspension the office set in Uzipsa.
 
 ## [3.6.0] - Unreleased
 
