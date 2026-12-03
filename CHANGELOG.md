@@ -16,6 +16,7 @@ from the release branches; no tags existed for them.
 
 ### Fixed
 - Pictures used by services and service groups are no longer removed by the nightly clean-up of unused uploads.
+- The chosen icon also shows on the service screen's option tiles and Recommended rows of the older web app at /app/, and on the price option rows of the customer app; the website shows a picked built-in picture when it has that picture.
 
 ## [3.8.0] - Unreleased
 
