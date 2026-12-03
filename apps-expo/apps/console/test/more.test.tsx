@@ -33,20 +33,25 @@ async function stepUp() {
 }
 
 describe('쿠폰 · 콘텐츠', () => {
-  it('issues a coupon to listed phones and shows how many went out', async () => {
+  it('makes a coupon from the 새 쿠폰 dialog, and lists and edits posts on the 콘텐츠 tab', async () => {
     const { calls } = await mount(<MarketingScreen />, {
       'GET /v1/admin/services': [{ code: 'sofa', pricing: { type: 'quote' } }],
       'POST /v1/admin/coupons': { issued: 2 },
-      'GET /v1/admin/content': [{ id: 'c1', kind: 'faq', title: { ko: '자주 묻는 질문' } }],
+      'GET /v1/admin/content': [
+        { id: 'c1', kind: 'faq', title: { ko: '가격은 언제 확정되나요?' }, created_at: '2026-11-02T03:00:00Z' },
+        { id: 'c2', kind: 'banner', title: { ko: '배너 한 장' } },
+      ],
+      'PUT /v1/admin/content/c1': {},
     });
-    await fireEvent.press(screen.getAllByRole('button', { name: t('cIssueCoupon') }).at(-1)!);
+    await fireEvent.press(screen.getByRole('button', { name: `+ ${t('v9NewCoupon')}` }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('v9Create') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
     expectAccessiblePressables();
-    await fireEvent.changeText(screen.getByLabelText(t('cCouponName')), '첫 예약 할인');
-    await fireEvent.changeText(screen.getByLabelText(t('cAmount')), '5000');
+    await fireEvent.changeText(screen.getByLabelText(t('v9CouponName')), '첫 예약 할인');
+    await fireEvent.changeText(screen.getByLabelText(t('v9CouponAmount')), '5000');
     await fireEvent.changeText(screen.getByLabelText(t('cCouponPhones')), '010-1234-5678\n01099998888');
     await fireEvent.press(await screen.findByRole('button', { name: t('svc_sofa') }));
-    await fireEvent.press(screen.getAllByRole('button', { name: t('cIssueCoupon') }).at(-1)!);
+    await fireEvent.press(screen.getByRole('button', { name: t('v9Create') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/coupons')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/coupons')[0]?.body).toEqual({
       name: '첫 예약 할인',
@@ -57,13 +62,17 @@ describe('쿠폰 · 콘텐츠', () => {
     });
     expect(await screen.findByText(t('cIssued', { n: 2 }))).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t('cContent') }));
-    expect(await screen.findByText('자주 묻는 질문')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: t('cKind_notice') }));
-    expect(await screen.findByText(t('emptyList'))).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: t('cNewContent') }));
-    await fireEvent.press(screen.getAllByRole('button', { name: t('cKind_legal') }).at(-1)!);
-    expect(screen.getByLabelText(t('cSlug'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: t('cContent') }));
+    expect(await screen.findByText('가격은 언제 확정되나요?')).toBeTruthy();
+    expect(screen.getByText(t('v9KindFaq'))).toBeTruthy();
+    expect(screen.getByText('11월 2일')).toBeTruthy();
+    expect(screen.queryByText('배너 한 장')).toBeNull();
+    await fireEvent(screen.getByLabelText(`가격은 언제 확정되나요? ${t('v9ColShown')}`), 'valueChange', false);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/content/c1')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/content/c1')[0]?.body).toMatchObject({ kind: 'faq', active: false });
+    await fireEvent.press(screen.getByRole('button', { name: `+ ${t('v9NewPost')}` }));
+    expect(await screen.findByText(t('v9PostBody'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('v9KindTip') }));
     await fireEvent.press(screen.getByRole('button', { name: t('cancel') }));
   });
 });
