@@ -9,10 +9,17 @@ import Home from '../app/(tabs)/index';
 import BookingDetail from '../app/booking/[id]';
 import ChatRoom from '../app/chat/[threadId]';
 import RequestStatus from '../app/request/[id]';
+import VisitNotes from '../app/visit-notes/[id]';
 import { booking, callsTo, setup, type Server } from './harness';
 
 const TODAY = seoulDate();
-const CONSULT = booking({ id: 'b1', visit_date: '2030-01-10' });
+const CONSULT = booking({
+  id: 'b1',
+  visit_date: '2030-01-10',
+  minutes: 120,
+  address: { road_address: '서울 마포구 월드컵북로 400', detail: '101호', size_pyeong: 8 },
+  visit_notes: { parking: '지하 2층', other: '' },
+});
 const PAID = booking({
   id: 'b2',
   status: 1,
@@ -43,6 +50,7 @@ const ROUTES = {
   'booking/[id]': BookingDetail,
   'request/[id]': RequestStatus,
   'chat/[threadId]': ChatRoom,
+  'visit-notes/[id]': VisitNotes,
   other: () => <Text>OTHER</Text>,
   'service/[code]': () => <Text>SERVICE</Text>,
 };
@@ -68,6 +76,7 @@ function server(opts: { preview?: unknown; cancel?: () => { status?: number; bod
       case 'POST /v1/bookings/b1/cancel':
       case 'POST /v1/bookings/b2/cancel':
         return opts.cancel?.() ?? { body: {} };
+      case 'PUT /v1/bookings/b1/notes':
       case 'PUT /v1/bookings/b2/notes':
         return { body: {} };
       case 'POST /v1/bookings/b3/review':
@@ -165,30 +174,64 @@ describe('내 예약', () => {
 });
 
 describe('request status', () => {
-  it('shows the estimate while staff prepare the price, and cancels for free with a reason', async () => {
+  it('shows the wished visit and the estimate in two lines, ticks tools, and cancels at once (c13, c13a)', async () => {
     const { calls } = await setup(ROUTES, server(), '/request/b1');
     expect(await screen.findByText('상담팀이 견적을 준비하고 있어요')).toBeTruthy();
-    expect(screen.getByText('45,000원')).toBeTruthy();
-    expect(screen.getByText('상담요청')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '예약 취소' }));
-    expect(await screen.findByText('예약을 취소할까요?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '일정이 맞지 않아요' }));
-    await fireEvent.press(screen.getAllByRole('button', { name: '예약 취소' }).at(-1)!);
+    expect(screen.getByText('예상 금액 45,000원 · 금액과 방문 날짜는 상담 후 확정돼요.')).toBeTruthy();
+    expect(screen.getByText('상담 중')).toBeTruthy();
+    expect(screen.getByText('희망 1월 10일 (목)\n오전 9시~10시')).toBeTruthy();
+    expect(screen.getByText('주방 청소 · 약 2시간')).toBeTruthy();
+    expect(screen.getByText('예약 확정')).toBeTruthy();
+    expect(screen.getByText('결제하면 확정돼요')).toBeTruthy();
+    expect(screen.queryByText('상담요청')).toBeNull();
+    expect(screen.queryByText(/전후 사진/)).toBeNull();
+    expect(screen.getByText('서울 마포구 월드컵북로 400 · 101호 · 8평')).toBeTruthy();
+    expect(screen.getByText('지하 2층')).toBeTruthy();
+    expect(screen.getByText('0 / 7')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: '청소기' }));
+    expect(screen.getByText('1 / 7')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: '요청 취소' }));
+    expect(await screen.findByText('상담 요청을 취소할까요?')).toBeTruthy();
+    expect(screen.getByText('아직 결제 전이라 바로 취소돼요. 필요하시면 다시 신청할 수 있어요.')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: '요청 취소' }).at(-1)!);
+    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/bookings/b1/cancel')[0]?.body).toEqual({ accepted_fee: 0 }));
+    expect(callsTo(calls, 'POST', '/v1/bookings/b1/cancel')[0]?.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(await screen.findByText('상담 요청을 취소했어요')).toBeTruthy();
+    expect(callsTo(calls, 'GET', '/v1/bookings/b1/cancel-preview')).toHaveLength(0);
+  });
+
+  it('keeps the request when the cancel window is closed with 닫기', async () => {
+    const { calls } = await setup(ROUTES, server(), '/request/b1');
+    await fireEvent.press(await screen.findByRole('button', { name: '요청 취소' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '닫기' }));
+    expect(callsTo(calls, 'POST', '/v1/bookings/b1/cancel')).toHaveLength(0);
+  });
+
+  it('writes the visit request in one text, chips adding their sentence (c13b)', async () => {
+    const { calls } = await setup(ROUTES, server(), '/request/b1');
+    await fireEvent.press(await screen.findByText('방문 요청사항'));
+    expect(await screen.findByText('기사님이 방문 전에 알아야 할 내용을 적어 주세요.')).toBeTruthy();
+    expect(screen.getByDisplayValue('지하 2층')).toBeTruthy();
+    expect(screen.getByText('5 / 500')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '반려동물이 있어요' }));
+    expect(screen.getByDisplayValue('지하 2층 반려동물이 있어요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() =>
-      expect(callsTo(calls, 'POST', '/v1/bookings/b1/cancel')[0]?.body).toEqual({
-        accepted_fee: 0,
-        reason: 'schedule',
+      expect(callsTo(calls, 'PUT', '/v1/bookings/b1/notes')[0]?.body).toEqual({
+        entry: '',
+        parking: '',
+        other: '지하 2층 반려동물이 있어요.',
       }),
     );
-    expect(callsTo(calls, 'POST', '/v1/bookings/b1/cancel')[0]?.headers.get('Idempotency-Key')).toBeTruthy();
-    expect(await screen.findByText('예약이 취소됐어요')).toBeTruthy();
+    expect(await screen.findByText('요청사항을 저장했어요')).toBeTruthy();
   });
 
   it('after a payment request shows the price and opens its chat', async () => {
     await setup(ROUTES, server(), '/request/b4');
     expect(await screen.findByText('60,000원')).toBeTruthy();
     expect(screen.getByText(/결제 기한이 지나면 요청이 취소돼요/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '상담 채팅 보기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '상담 열기' }));
     expect(await screen.findByRole('button', { name: '예약 보기' })).toBeTruthy();
   });
 });
@@ -248,21 +291,18 @@ describe('booking detail', () => {
     expect(await screen.findByText('SERVICE')).toBeTruthy();
   });
 
-  it('saves the notes for the team', async () => {
+  it('opens the visit request from the paid booking and keeps the door code it had', async () => {
     const { calls } = await setup(ROUTES, server(), '/booking/b2');
-    expect(await screen.findByText('1234#')).toBeTruthy();
-    await fireEvent.press(screen.getByText('방문 요청사항'));
-    expect(await screen.findByDisplayValue('1234#')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('주차'), '지하 2층');
+    await fireEvent.press(await screen.findByText('방문 요청사항'));
+    await fireEvent.changeText(await screen.findByLabelText('방문 요청사항'), '주차는 지하 2층');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() =>
       expect(callsTo(calls, 'PUT', '/v1/bookings/b2/notes')[0]?.body).toEqual({
         entry: '1234#',
-        parking: '지하 2층',
-        other: '',
+        parking: '',
+        other: '주차는 지하 2층',
       }),
     );
-    expect(await screen.findByText('요청사항을 저장했어요')).toBeTruthy();
   });
 
   it('asks for a review once the service is done', async () => {

@@ -440,7 +440,10 @@ describe('addresses', () => {
 
     await fireEvent.press(screen.getByText('우리집'));
     expect(await screen.findByDisplayValue('101호')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('집 크기 (평)'), '9평');
+    expect(screen.getByText('주소 수정')).toBeTruthy();
+    expect(screen.getByText(/진행 중인 예약의 주소는 바뀌지 않아요/)).toBeTruthy();
+    expect(screen.queryByText('공급 면적 기준이에요. 모르면 대략 적어 주세요.')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('평수'), '9평');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() =>
       expect(callsTo(calls, 'PUT', '/v1/me/addresses/a1')[0]?.body).toMatchObject({ size_pyeong: 9 }),
@@ -457,6 +460,10 @@ describe('addresses', () => {
     setDraft(null);
     const { calls } = await setup(ROUTES, server(), '/more/address-form?pick=1');
     setDraft({ service: 'kitchen', quote: false, needsPrep: false, unitIndex: null, estimate: 45000 });
+    expect(await screen.findByText('주소 추가')).toBeTruthy();
+    expect(screen.getByText('공급 면적 기준이에요. 모르면 대략 적어 주세요.')).toBeTruthy();
+    expect(screen.queryByLabelText('도로명, 건물명, 지번으로 검색')).toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: '주소' }));
     await fireEvent.changeText(await screen.findByLabelText('도로명, 건물명, 지번으로 검색'), '월');
     await fireEvent.press(screen.getByRole('button', { name: '검색' }));
     expect(await screen.findByText('두 글자 이상 입력해 주세요')).toBeTruthy();
@@ -466,30 +473,36 @@ describe('addresses', () => {
     // The result list collapses; the picked address stays shown on its own.
     expect(screen.queryByRole('button', { name: /월드컵북로 400/ })).toBeNull();
     expect(screen.getByText('서울특별시 마포구 월드컵북로 400')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '마포구', selected: true })).toBeTruthy();
+    // The search gave the district, so no district chips.
+    expect(screen.queryByRole('button', { name: '마포구' })).toBeNull();
     expect(screen.getByRole('button', { name: '저장', disabled: true })).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('상세주소'), '202호');
-    await fireEvent.changeText(screen.getByLabelText('집 크기 (평)'), '24');
+    await fireEvent.changeText(screen.getByLabelText('상세 주소'), '202호');
+    await fireEvent.changeText(screen.getByLabelText('평수'), '24');
+    await fireEvent.press(screen.getByRole('button', { name: '회사' }));
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/me/addresses')).toHaveLength(1));
     expect(callsTo(calls, 'POST', '/v1/me/addresses')[0]?.body).toEqual({
-      kind: 'home',
-      label: '집',
+      kind: 'office',
+      label: '회사',
       road_address: '서울특별시 마포구 월드컵북로 400',
       detail: '202호',
       district_code: '11440',
       size_pyeong: 24,
     });
     await waitFor(() => expect(getDraft()?.addressId).toBe('a9'));
+    expect(await screen.findByText('주소를 추가했어요')).toBeTruthy();
   });
 
   it('takes a typed address when the server has no address search', async () => {
     await setup(ROUTES, server({ search: false }), '/more/address-form');
     expect(await screen.findByText(/주소를 직접 입력해 주세요/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('도로명 주소'), '서울 강남구 테헤란로 1');
-    await fireEvent.changeText(screen.getByLabelText('상세주소'), '3층');
-    await fireEvent.press(screen.getByRole('button', { name: '강남구' }));
-    await fireEvent.changeText(screen.getByLabelText('집 크기 (평)'), '30');
+    await fireEvent.changeText(screen.getByLabelText('주소'), '서울 테헤란로 1');
+    // No district in the words: the chips ask for it.
+    expect(screen.getByRole('button', { name: '강남구' })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('주소'), '서울 강남구 테헤란로 1');
+    expect(screen.queryByRole('button', { name: '강남구' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('상세 주소'), '3층');
+    await fireEvent.changeText(screen.getByLabelText('평수'), '30');
     expect(screen.getByRole('button', { name: '저장' }).props.accessibilityState).toMatchObject({ disabled: false });
   });
 });
