@@ -37,15 +37,12 @@ describe('nav', () => {
     expect(slugs({ intake_link: false })).not.toContain('intake');
     expect(slugs({ intake_link: true })).toContain('intake');
     expect(findSection('intake', 'staff_consultant')?.slug).toBe('intake');
-    // 더보기 keeps every folded row of the V1 spec, in its order
+    // 더보기 keeps every folded row, in the order of design v1.9 (k00), then the rows it does not draw
     expect(admin.slice(4)).toEqual([
       'quotes',
-      'leads',
-      'price-matrix',
       'marketing',
       'partners',
       'customers',
-      'intake',
       'staff',
       'settlements',
       'finance',
@@ -54,11 +51,21 @@ describe('nav', () => {
       'settings',
       'rules',
       'notify',
-      'sms',
       'ops',
       'audit',
       'privacy',
       'renewals',
+      'leads',
+      'price-matrix',
+      'sms',
+      'intake',
+    ]);
+    // Switched-off rows (assignment, field settlement) never reach the main menu
+    expect(groupsFor('staff_admin', { team_app: true })[0]?.sections.map((sct) => sct.slug)).toEqual([
+      'inbox',
+      'schedule',
+      'pricing',
+      'banners',
     ]);
     expect(consultant).not.toContain('finance');
     expect(consultant).not.toContain('sms');
