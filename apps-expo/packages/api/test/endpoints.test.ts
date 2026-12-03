@@ -146,7 +146,8 @@ const customer: Row[] = [
   ['getConfig', (a) => v1.getConfig(a), 'GET', '/v1/config'],
   ['listContent', (a) => v1.listContent(a, 'faq'), 'GET', '/v1/content?kind=faq'],
   ['cancellationPolicy', (a) => v1.cancellationPolicy(a), 'GET', '/v1/policy/cancellation'],
-  ['publicReviews', (a) => v1.publicReviews(a), 'GET', '/v1/public/reviews'],
+  ['publicReviews', (a) => v1.publicReviews(a), 'GET', '/v1/public/reviews?limit=20'],
+  ['publicReviews+cursor', (a) => v1.publicReviews(a, 'c1'), 'GET', '/v1/public/reviews?limit=20&cursor=c1'],
   ['publicProof', (a) => v1.publicProof(a), 'GET', '/v1/public/proof'],
   [
     'reportClientError',
@@ -608,7 +609,15 @@ const fieldRows: Row[] = [
   ],
 ];
 
-const PAGED = new Set(['listNotifications', 'listThreads', 'adminThreads', 'adminCustomers', 'auditLog']);
+const PAGED = new Set([
+  'publicReviews',
+  'publicReviews+cursor',
+  'listNotifications',
+  'listThreads',
+  'adminThreads',
+  'adminCustomers',
+  'auditLog',
+]);
 const BOOKING = {
   id: 'b1',
   number: 'U',

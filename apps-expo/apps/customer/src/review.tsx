@@ -19,6 +19,7 @@ import {
 } from '@uzipsa/ui';
 
 import { pickPhoto } from './photo';
+import { STAR } from './review-parts';
 
 export const MAX_REVIEW_TEXT = 1000;
 export const MAX_REVIEW_PHOTOS = 5;
@@ -84,7 +85,7 @@ export function useReview(bookingId: string) {
               onPress={() => setRating(n)}
               style={s.star}
             >
-              <Txt variant="headline" color={n <= rating ? light.brand : light.line}>
+              <Txt variant="headline" color={n <= rating ? STAR : light.line}>
                 ★
               </Txt>
             </Pressable>
