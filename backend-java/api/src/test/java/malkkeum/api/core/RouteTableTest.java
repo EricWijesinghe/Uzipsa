@@ -173,7 +173,12 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/admin/access/review"), RustRoutes.key("GET", "/v1/admin/access/review.csv"),
             RustRoutes.key("GET", "/v1/admin/access/stale-preview"),
             // M6.1 which customer web build /app/ serves, and the developer's check of the Expo one
-            RustRoutes.key("GET", "/internal/customer-web"), RustRoutes.key("POST", "/v1/admin/customer-web/check"));
+            RustRoutes.key("GET", "/internal/customer-web"), RustRoutes.key("POST", "/v1/admin/customer-web/check"),
+            // M7.5 cutover checklist, owner sign-off, old-domain 301s (Caddy forward_auth)
+            RustRoutes.key("GET", "/v1/admin/cutover"), RustRoutes.key("PUT", "/v1/admin/cutover/{source}/steps/{step}"),
+            RustRoutes.key("POST", "/v1/admin/cutover/{source}/flip"), RustRoutes.key("PUT", "/v1/admin/cutover/redirects"),
+            RustRoutes.key("GET", "/v1/admin/cutover/sign-off"), RustRoutes.key("POST", "/v1/admin/cutover/{source}/sign-off"),
+            RustRoutes.key("GET", "/internal/old-domain"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

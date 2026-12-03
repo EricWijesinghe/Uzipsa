@@ -850,3 +850,21 @@ export interface StalePreview {
 /** Who the stale-accounts job would switch off; `days` tries a number before it is saved. Reads only. */
 export const stalePreview = (api: Api, days?: number) =>
   call<StalePreview>(api, 'GET', '/v1/admin/access/stale-preview', { query: { days } });
+/** M7.5 (feature.cutover_tools): each old system's newest committed import run, for the owner to sign off. */
+export interface CutoverSignOffRow {
+  source: 'counselor' | 'cleanus' | 'brain';
+  last_import: {
+    id: string;
+    committed_at: string | null;
+    report_hash: string | null;
+    summary_ko: string | null;
+  } | null;
+  signed: { batch_id: string; at: string | null; by: string | null } | null;
+}
+export const cutoverSignOffs = (api: Api) =>
+  call<{ sources: CutoverSignOffRow[] }>(api, 'GET', '/v1/admin/cutover/sign-off');
+/** Step-up. Signs the reconciliation report of exactly this run (its hash); an audit row records it. */
+export const signOffCutover = (api: Api, source: CutoverSignOffRow['source'], batchId: string, reportHash: string) =>
+  call<CutoverSignOffRow>(api, 'POST', `/v1/admin/cutover/${encodeURIComponent(source)}/sign-off`, {
+    body: { batch_id: batchId, report_hash: reportHash },
+  });

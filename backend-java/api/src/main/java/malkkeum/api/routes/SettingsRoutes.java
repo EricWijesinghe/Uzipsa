@@ -67,6 +67,13 @@ public class SettingsRoutes {
         Map<String, Object> values = (Map<String, Object>) SerdeJson.parse(b.values().toString());
         // Maintenance, backup and disk alerts and the cutover switches are the developer's, like PUT /v1/admin/config.
         if (values.keySet().stream().anyMatch(SettingsRegistry::critical)) guard.developer(req, a);
+        // M7.5: a cutover switch goes on only through its checklist (POST /v1/admin/cutover/{source}/flip); off stays open here
+        // as the kill switch, and an unchanged "on" in a whole-group save passes.
+        for (Map.Entry<String, Object> e : values.entrySet()) {
+            if (e.getKey().startsWith("feature.cutover.") && Boolean.TRUE.equals(e.getValue()) && !CutoverRoutes.flagOn(db, e.getKey())) {
+                throw ApiError.conflict("cutover_use_checklist");
+            }
+        }
         // M10.2: the admin sign-in minimum rises only to a factor the developer holds on this host (no self lock-out).
         if (values.get(SignInPolicy.ADMIN_KEY) instanceof String min && !SignInPolicy.developerHolds(RustStr.trim(min), StaffMfa.factors(db, req, cfg, a.id()))) {
             throw ApiError.conflict("factor_not_held");
@@ -76,6 +83,8 @@ public class SettingsRoutes {
         // The ops group holds the maintenance switch that the public config document reads.
         ConfigRoutes.invalidate();
         SellerRoutes.invalidateFragments();
+        // The kill switch stops a system's old-domain 301s at once on this server, not after the 60 s cache.
+        if (values.keySet().stream().anyMatch(k -> k.startsWith("feature.cutover."))) CutoverRoutes.invalidate();
         return Http.json(200, saved);
     }
 

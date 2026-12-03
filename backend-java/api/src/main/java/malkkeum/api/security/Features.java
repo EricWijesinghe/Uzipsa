@@ -113,9 +113,15 @@ public final class Features {
      * without a payment method (POST /bookings with expected_total 0). Off: the step pays the full price as before.
      */
     public static final String PAY_NOW_DISCOUNTS = "pay_now_discounts";
+    /**
+     * M7.5: the cutover tools for the old company systems: the owner's sign-off screen of each final import run, and the
+     * old-domain 301s at the edge (CutoverRoutes, each only after its system's flip, for 12 months). Off, the sign-off
+     * routes answer 404 to all but the developer and no old domain is redirected. The flip gate holds with it off too.
+     */
+    public static final String CUTOVER_TOOLS = "cutover_tools";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS);
+            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS);
 
     private Features() {}
 

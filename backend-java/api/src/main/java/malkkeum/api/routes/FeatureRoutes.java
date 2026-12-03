@@ -75,6 +75,7 @@ public class FeatureRoutes {
         // The customer web switch's self-test: the developer's check of the Expo build inside the web server passed today.
         if (name.equals(Features.CUSTOMER_WEB_EXPO) && t.on() && !CustomerWebRoutes.selfTested(db, a.id())) throw ApiError.conflict("web_selftest_required");
         Features.set(db, name, t.on());
+        if (name.equals(Features.CUTOVER_TOOLS)) CutoverRoutes.invalidate(); // the old-domain 301s follow the switch at once
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));
     }

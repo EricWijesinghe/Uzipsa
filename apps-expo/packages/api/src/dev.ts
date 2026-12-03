@@ -163,3 +163,79 @@ export function base64Bytes(text: string): Uint8Array {
   const bin = atob(text.trim());
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
+
+// M7.5 cutover per old system (CutoverRoutes): the checklist, the flip and the staged old-domain 301 list.
+export type CutoverSource = 'counselor' | 'cleanus' | 'brain';
+export interface CutoverRun {
+  id: string;
+  committed_at: string | null;
+  report_hash: string | null;
+  summary_ko: string | null;
+}
+export interface CutoverRow {
+  source: CutoverSource;
+  /** feature.cutover.<source> is on. */
+  on: boolean;
+  announced_at: string | null;
+  frozen_at: string | null;
+  flipped_at: string | null;
+  last_import: CutoverRun | null;
+  signed: { batch_id: string; at: string | null; by: string | null } | null;
+  /** Error codes of the steps still open, in checklist order; empty: the flip may go. */
+  missing: string[];
+}
+export interface CutoverRedirect {
+  host: string;
+  source: CutoverSource;
+  target: string;
+}
+export interface CutoverServed extends CutoverRedirect {
+  /** 12 months after the system's flip; null until it is flipped. */
+  until: string | null;
+  location: string;
+  state: 'off' | 'waiting' | 'live' | 'expired';
+}
+export interface CutoverDoc {
+  sources: CutoverRow[];
+  redirects: CutoverServed[];
+  switch_on: boolean;
+  keep_months: number;
+}
+export const cutover = (api: Api) => call<CutoverDoc>(api, 'GET', '/v1/admin/cutover');
+export const tickCutoverStep = (api: Api, source: CutoverSource, step: 'announce' | 'freeze', done: boolean) =>
+  call<CutoverDoc>(api, 'PUT', `/v1/admin/cutover/${id(source)}/steps/${step}`, { body: { done } });
+export const flipCutover = (api: Api, source: CutoverSource) =>
+  call<CutoverDoc>(api, 'POST', `/v1/admin/cutover/${id(source)}/flip`);
+export const putCutoverRedirects = (api: Api, redirects: CutoverRedirect[]) =>
+  call<CutoverDoc>(api, 'PUT', '/v1/admin/cutover/redirects', { body: { redirects } });
+
+const SOURCES: readonly string[] = ['counselor', 'cleanus', 'brain'];
+
+/**
+ * The redirect list as typed, one per line: `old-host source /path` (blank lines skipped). Returns the rows, or the
+ * 1-based number of the first line that does not read; the server checks hosts and paths again.
+ */
+export function redirectRows(text: string): CutoverRedirect[] | number {
+  const rows: CutoverRedirect[] = [];
+  const all = text.split('\n');
+  for (let i = 0; i < all.length; i++) {
+    const parts = (all[i] ?? '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) continue;
+    const [host, source, target] = parts;
+    if (
+      parts.length !== 3 ||
+      !host ||
+      !source ||
+      !target ||
+      !DOMAIN_RE.test(host.toLowerCase()) ||
+      !SOURCES.includes(source) ||
+      !target.startsWith('/')
+    )
+      return i + 1;
+    rows.push({ host: host.toLowerCase(), source: source as CutoverSource, target });
+  }
+  return rows;
+}
+
+export const redirectText = (rows: readonly CutoverRedirect[]) =>
+  rows.map((r) => `${r.host} ${r.source} ${r.target}`).join('\n');
