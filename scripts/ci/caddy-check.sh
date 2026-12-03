@@ -119,8 +119,9 @@ grep -Eqx 'DEVPUB=50[23]' <<< "$out" || { echo "::error::/dev/ off the developer
 [ "$fail" = 0 ] && echo "ok: host split closes the public host and rate-limits sign-in; the developer host and the former console's switch hold"
 
 # Customer web switch (feature.customer_web_expo): a stand-in API on api:8080 answers X-Customer-Web flutter, or expo once
-# /tmp/pick/expo exists. /app/ must serve the Flutter build until then, whatever header the client sends, the Expo export
-# after (a gone hashed file a 404, not the shell), and the internal check site (port 2023) the Expo export always.
+# /tmp/pick/expo exists, a bare 404 (an API without the question) once /tmp/pick/none does. /app/ must serve the Flutter
+# build until then, whatever header the client sends, the Expo export after (a gone hashed file a 404, not the shell), the
+# Flutter build again when the API cannot answer, and the internal check site (port 2023) the Expo export always.
 # shellcheck disable=SC2016 # expanded by the shell inside the container
 app_probe='mkdir -p /var/log/caddy /srv/app /srv/app-expo/_expo /tmp/pick
 echo FLUTTER-SHELL > /srv/app/index.html
@@ -131,6 +132,13 @@ cat > /tmp/api.caddy <<EOF
 	admin off
 }
 :8080 {
+	@none file {
+		root /tmp/pick
+		try_files none
+	}
+	handle @none {
+		respond 404
+	}
 	@expo file {
 		root /tmp/pick
 		try_files expo
@@ -156,14 +164,16 @@ echo "CHECK=$(get http://127.0.0.1:2023/app/health.json)"
 touch /tmp/pick/expo
 echo "ON=$(get https://shop.example.com/app/booking/1 | grep -o "[A-Z]*-SHELL")"
 echo "HEALTH=$(get https://shop.example.com/app/health.json)"
-echo "GONE=$(st https://shop.example.com/app/_expo/old.js)"'
+echo "GONE=$(st https://shop.example.com/app/_expo/old.js)"
+touch /tmp/pick/none
+echo "NOAPI=$(get https://shop.example.com/app/booking/1 | grep -o "[A-Z]*-SHELL")"'
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host api:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$app_probe"); then
   echo "::error::customer web check could not run Caddy"; exit 1
 fi
-for want in OFF=FLUTTER-SHELL SPOOF=FLUTTER-SHELL 'CHECK={"app":"customer"}' ON=EXPO-SHELL 'HEALTH={"app":"customer"}' GONE=404; do
+for want in OFF=FLUTTER-SHELL SPOOF=FLUTTER-SHELL 'CHECK={"app":"customer"}' ON=EXPO-SHELL 'HEALTH={"app":"customer"}' GONE=404 NOAPI=FLUTTER-SHELL; do
   grep -qxF "$want" <<< "$out" || { echo "::error::customer web switch: expected $want, got: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 done
-[ "$fail" = 0 ] && echo "ok: /app/ serves the Flutter build until the API says expo, then the Expo export; the check site serves the export"
+[ "$fail" = 0 ] && echo "ok: /app/ serves the Flutter build until the API says expo, then the Expo export, and Flutter again without an answer; the check site serves the export"
 exit "$fail"

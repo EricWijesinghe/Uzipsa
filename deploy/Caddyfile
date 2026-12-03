@@ -162,6 +162,16 @@
 	import dev-console
 }
 
+# Today's Flutter customer web app under /app/ (picked below while feature.customer_web_expo is off).
+(app-flutter) {
+	root * /srv/app
+	try_files {path} /index.html
+	header Cache-Control "no-cache"
+	@app_shell path / /index.html
+	templates @app_shell
+	file_server
+}
+
 # The Expo customer web export (apps-expo/apps/customer, base /app), served under /app/ once feature.customer_web_expo
 # is on; like the Expo console: hashed files under _expo/ and assets/ are a 404 when gone, every other path is the shell.
 (app-expo) {
@@ -424,18 +434,18 @@
 		forward_auth api:8080 {
 			uri /internal/customer-web
 			copy_headers X-Customer-Web
+			# An API without the question (the Rust server, an older image) or one failing it: the Flutter build, as before.
+			@app_pick_failed status 4xx 5xx
+			handle_response @app_pick_failed {
+				import app-flutter
+			}
 		}
 		@app_expo header X-Customer-Web expo
 		handle @app_expo {
 			import app-expo
 		}
 		handle {
-			root * /srv/app
-			try_files {path} /index.html
-			header Cache-Control "no-cache"
-			@app_shell path / /index.html
-			templates @app_shell
-			file_server
+			import app-flutter
 		}
 	}
 
