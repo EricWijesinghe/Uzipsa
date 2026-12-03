@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.8.0] - Unreleased
+
+### Fixed
+- Undoing an import no longer throws away the office's work: it is refused when a booking from that import has been changed in Uzipsa since (`import_revert_edited`), or when the office has added something to a booking the import created, such as a note, a deposit link, a refund request or field photos (`import_revert_in_use`). The office's change stays; undo it first if the import really must go.
+- Undoing an import is refused once that old system has been switched over (`import_revert_after_cutover`): Uzipsa is then its only live copy. Turning the cutover switch off again allows it.
+- A CLEANUS dry run without the CLEANUS key, or with a key that opens no customer phone, can no longer be approved (`cleanus_key_missing_or_wrong`). Before, such a run imported no order at all yet looked balanced, and marked the orders an earlier run brought in as gone.
+- Table names read from an old system's dump are quoted safely before they are counted.
+
 ## [3.7.0] - Unreleased
 
 ### Added
