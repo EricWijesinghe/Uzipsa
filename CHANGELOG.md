@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.7.0] - Unreleased
+
+### Added
+- CLEANUS 자료 가져오기 (switch `import.cleanus`, off until the developer turns it on): an approved CLEANUS import can now be committed only with this switch on; dry runs and reverts work while it is off.
+- CLEANUS team leaders come across as team leaders in Uzipsa with their CLEANUS member id kept as an alias. No password is copied: they sign in to the team app with a code sent to their phone. Office members (owner, managers, staff) are listed in the report to be invited to the console by hand; a leader whose phone already belongs to a partner is left out and flagged.
+- Each imported booking now carries its brand (from the CLEANUS 브랜드 tag), its contract and its assigned team leader. CLEANUS contracts come across as contracts.
+- Inspection signs and contract files are listed with their place in CLEANUS's file storage; the files themselves are copied once DODA gives read access. The report says how many wait for that.
+- Subcontracted orders still open at the freeze stay in CLEANUS until they are done and are counted apart in the report.
+
 ## [3.6.0] - Unreleased
 
 ### Added

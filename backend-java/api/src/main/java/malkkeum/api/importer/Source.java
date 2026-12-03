@@ -42,7 +42,7 @@ public enum Source {
                     "customer_phone", "quote_amount", "deposit_amount", "extra_amount", "area_pyeong", "staff_note", "customer_name",
                     "road_address", "detail_address", "scheduled_date", "scheduled_time", "customer_request", "canceled_at",
                     "settled_at", "deleted_at", "created_at", "depositor_name", "legal_dong_code", "settle_kind", "contract_agreed_at",
-                    "contract_agreed_title").where(Scope.ORDER),
+                    "contract_agreed_title", "contract_id").where(Scope.ORDER),
             // Read onto the order's booking (intake and balance-request times); the request's account is never staged.
             Table.mapped("order_intakes", "bookings.intake_submitted_at", "id", "order_id", "submitted_at").where(Scope.ORDER_ROWS),
             Table.mapped("balance_requests", "bookings.balance_requested_at", "id", "order_id", "requested_at").where(Scope.ORDER_ROWS),
@@ -53,21 +53,26 @@ public enum Source {
             Table.mapped("order_tag_values", "booking_tags", "id", "order_id", "tag_value_id").where(Scope.ORDER_ROWS),
             Table.mapped("order_message_logs", "message_archive", "id", "order_id", "kind", "rendered_body", "created_at",
                     "bank_code", "account_number", "holder_name").where(Scope.ORDER_ROWS),
-            Table.pending("company_members", "staff", "id", "uuid", "company_id", "user_id", "default_daily_wage", "status", "joined_at",
-                    "left_at").where(Scope.COMPANY_ROWS),
-            Table.pending("order_leader_assignments", "bookings.pro_id (crew pros)", "id", "order_id", "member_id", "assigned_by",
-                    "created_at").where(Scope.ORDER_ROWS),
+            // M7.3 people: active LEADER members become crew pros with their member uuid as alias (phone sign-in, no
+            // password); office members are invited by hand. users is read for the name, phone (AES) and status only.
+            Table.mapped("company_members", "pros(kind=crew) + pro_aliases", "id", "uuid", "company_id", "user_id", "status", "joined_at", "left_at")
+                    .where(Scope.COMPANY_ROWS),
+            Table.mapped("company_member_roles", "pros(kind=crew) (LEADER) / staff invite list", "id", "member_id", "role").where(Scope.MEMBER_ROLES),
+            Table.mapped("users", "pros.name/phone/locale", "id", "uuid", "name", "phone", "preferred_language", "status", "deleted_at")
+                    .where(Scope.MEMBER_USERS),
+            Table.mapped("order_leader_assignments", "bookings.pro_id (crew pros)", "id", "order_id", "member_id", "created_at").where(Scope.ORDER_ROWS),
+            Table.mapped("contracts", "contracts + bookings.contract_id", "id", "uuid", "company_id", "title", "file_id", "is_active").where(Scope.COMPANY_ROWS),
+            // The sign and contract images stay on R2 until DODA gives read access (D7): indexed in import_files, copied then.
+            Table.mapped("order_inspection_signs", "import_files (inspection_signs after the R2 copy)", "id", "uuid", "order_id", "captured_by", "file_id",
+                    "notice", "signed_at").where(Scope.ORDER_ROWS),
+            Table.mapped("files", "import_files (R2 key only, no file contents)", "id", "uuid", "storage_key", "content_type", "byte_size", "purpose",
+                    "status", "deleted_at").where(Scope.FILES),
             // Account numbers and holders are not staged; Phase 3 asks for them again when payout accounts exist.
             Table.pending("user_bank_accounts", "payout_accounts", "id", "user_id", "bank_id", "is_active").where(Scope.MEMBER_ROWS),
             Table.pending("order_status_histories", "booking_events", "id", "order_id", "from_status", "to_status", "changed_by", "reason",
                     "created_at").where(Scope.ORDER_ROWS),
             Table.pending("settle_expenses", "settlements.expense_*", "id", "uuid", "company_id", "member_id", "settle_date", "amount",
                     "content", "recorded_at").where(Scope.COMPANY_ROWS),
-            // Needs the sign images (R2) and the leaders as pros first; Transform.signNotice fills a missing notice.
-            Table.pending("order_inspection_signs", "inspection_signs", "id", "uuid", "order_id", "captured_by", "file_id", "notice",
-                    "signed_at").where(Scope.ORDER_ROWS),
-            Table.pending("files", "uploads", "id", "uuid", "storage_key", "original_name", "content_type", "byte_size", "purpose", "status",
-                    "created_at", "deleted_at").where(Scope.SIGN_FILES),
             Table.pending("message_templates", "notify_templates", "id", "company_id", "kind", "body").where(Scope.COMPANY_ROWS))),
     // M7.2: mapped onto the call desk (9301, 9330) and price_matrix (9151) by Counselor; users are only read to link staff
     // by name (D3). The Centrex web password and the ring callback token are never listed, so never staged (D1).
@@ -113,7 +118,10 @@ public enum Source {
         static final String COMPANY_ROWS = "company_id = ?";
         static final String MEMBER_ROWS = "user_id IN (SELECT user_id FROM company_members WHERE company_id = ?)";
         static final String TAG_VALUES = "tag_id IN (SELECT id FROM company_tags WHERE company_id = ?)";
-        static final String SIGN_FILES = "id IN (SELECT file_id FROM order_inspection_signs WHERE " + ORDER_ROWS + ")";
+        static final String MEMBER_ROLES = "member_id IN (SELECT id FROM company_members WHERE company_id = ?)";
+        static final String MEMBER_USERS = "id IN (SELECT user_id FROM company_members WHERE company_id = ?)";
+        static final String FILES = "id IN (SELECT file_id FROM order_inspection_signs WHERE " + ORDER_ROWS + ")"
+                + " OR id IN (SELECT file_id FROM contracts WHERE company_id = ?)";
 
         private Scope() {}
     }

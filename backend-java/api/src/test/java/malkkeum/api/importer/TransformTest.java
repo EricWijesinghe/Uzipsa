@@ -221,6 +221,42 @@ class TransformTest {
         g.put("color", "MAUVE");
         assertEquals(Optional.empty(), Transform.cleanusTag(g, v), "an unknown colour key blocks instead of guessing");
     }
+
+    @Test
+    void onlyActiveLeadersBecomeCrewProsWithTheirAlias() {
+        Map<Integer, byte[]> keys = Transform.parseKeys("2=" + KEY_B64);
+        Map<String, Object> m = new HashMap<>(Map.of("uuid", "00000000-0000-4000-8000-0000000000e1", "status", "ACTIVE"));
+        Map<String, Object> u = new HashMap<>(Map.of("name", " 시험팀장 ", "phone", encryptCleanus("010-0000-2222", KEY_B64, 2), "status", "ACTIVE",
+                "preferred_language", "EN"));
+        assertEquals(new Transform.Pro("01000002222", "시험팀장", "verified", "en", "00000000-0000-4000-8000-0000000000e1"),
+                Transform.cleanusLeader(m, u, List.of("LEADER", "STAFF"), keys).pro(), "a leader who also works in the office is still a leader");
+        assertEquals("office_member_invite_by_hand", Transform.cleanusLeader(m, u, List.of("OWNER"), keys).drop());
+        assertEquals("phone_needs_key", Transform.cleanusLeader(m, u, List.of("LEADER"), Map.of()).drop());
+        assertEquals("member_role:WORKER", Transform.cleanusLeader(m, u, List.of("WORKER"), keys).unmapped(), "an unknown role blocks");
+        u.put("preferred_language", "vi");
+        u.put("status", "SUSPENDED");
+        Transform.Pro p = Transform.cleanusLeader(m, u, List.of("LEADER"), keys).pro();
+        assertEquals("suspended", p.status());
+        assertEquals("ko", p.locale());
+        u.put("status", "WITHDRAWN");
+        assertEquals("user_withdrawn", Transform.cleanusLeader(m, u, List.of("LEADER"), keys).drop());
+        u.put("status", "ACTIVE");
+        u.put("phone", encryptCleanus("02-123-4567", KEY_B64, 2));
+        assertEquals("phone_invalid", Transform.cleanusLeader(m, u, List.of("LEADER"), keys).drop(), "a landline cannot take a sign-in code");
+        assertEquals("user_missing", Transform.cleanusLeader(m, null, List.of("LEADER"), keys).drop());
+        m.put("status", "CLOSED");
+        assertEquals("member_closed", Transform.cleanusLeader(m, u, List.of("LEADER"), keys).drop());
+    }
+
+    @Test
+    void brandComesFromTheBrandGroupAndOpenOrdersAreKnown() {
+        assertEquals("가브랜드", Transform.brand(List.of(List.of("청소종류", "입주"), List.of("브랜드", "나브랜드"), List.of(" 브랜드", "가브랜드"))));
+        assertNull(Transform.brand(List.of(List.of("청소종류", "입주"))));
+        assertTrue(Transform.open("ASSIGNED"));
+        assertTrue(Transform.open("RECEIVED"));
+        assertFalse(Transform.open("CLOSED"));
+        assertFalse(Transform.open("CANCELED"));
+    }
     @Test
     void counselorCallsMapWithoutGuessing() {
         assertEquals(Optional.of("answered"), CounselorImport.callStatus("ANSWERED"));
