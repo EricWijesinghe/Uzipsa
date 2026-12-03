@@ -868,3 +868,32 @@ export const signOffCutover = (api: Api, source: CutoverSignOffRow['source'], ba
   call<CutoverSignOffRow>(api, 'POST', `/v1/admin/cutover/${encodeURIComponent(source)}/sign-off`, {
     body: { batch_id: batchId, report_hash: reportHash },
   });
+/** M14.4 a before/after photo pair for the website slider; `before`/`after` come back as signed preview URLs. */
+export interface ShowcasePair {
+  id: string;
+  before: string;
+  after: string;
+  width: number;
+  height: number;
+  caption_ko: string;
+  caption_en: string;
+  shown: boolean;
+  created_at: string;
+}
+export interface ShowcaseInput {
+  before_url: string;
+  after_url: string;
+  caption_ko: string;
+  caption_en: string;
+  shown: boolean;
+}
+export const adminShowcase = (api: Api) => call<ShowcasePair[]>(api, 'GET', '/v1/admin/showcase');
+/** Admin+. 400 `file_too_large` (over 3 MB), `unsupported_image`, `invalid_dimensions`, `aspect_mismatch`, `invalid_caption`. */
+export const createShowcase = (api: Api, body: ShowcaseInput) =>
+  call<{ id: string }>(api, 'POST', '/v1/admin/showcase', { body });
+export const updateShowcase = (
+  api: Api,
+  pairId: string,
+  body: Pick<ShowcaseInput, 'caption_ko' | 'caption_en' | 'shown'>,
+) => call(api, 'PUT', `/v1/admin/showcase/${id(pairId)}`, { body });
+export const deleteShowcase = (api: Api, pairId: string) => call(api, 'DELETE', `/v1/admin/showcase/${id(pairId)}`);

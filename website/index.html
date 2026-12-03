@@ -108,11 +108,12 @@
       <div class="wrap">
         <div class="section-head reveal"><h2 id="ba-title" data-t="ba_title">차이를 직접 밀어서 확인하세요</h2></div>
         <div class="ba reveal">
-          <div class="layer before" data-t="ba_before">청소 전</div>
-          <div class="layer after" data-t="ba_after">청소 후</div>
+          <div class="layer before"><span class="tag" data-t="ba_before">청소 전</span></div>
+          <div class="layer after"><span class="tag" data-t="ba_after">청소 후</span></div>
           <div class="handle" aria-hidden="true"></div>
-          <input type="range" min="0" max="100" value="50" aria-label="청소 전후 비교 (Before / after)">
+          <input type="range" min="0" max="100" value="50" step="1" aria-label="청소 전후 비교 (Before / after)">
         </div>
+        <p class="ba-caption" id="ba-caption" hidden></p>
       </div>
     </section>
 
