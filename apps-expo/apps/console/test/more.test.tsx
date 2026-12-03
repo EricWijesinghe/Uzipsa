@@ -628,7 +628,9 @@ describe('운영 규칙', () => {
     await fireEvent(await screen.findByLabelText(t('ruleFeature.cutover.cleanus')), 'valueChange', false);
     await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
     await waitFor(() =>
-      expect(sent(calls, 'PUT /v1/admin/settings/cutover')[0]?.body).toEqual({ values: { 'feature.cutover.cleanus': false } }),
+      expect(sent(calls, 'PUT /v1/admin/settings/cutover')[0]?.body).toEqual({
+        values: { 'feature.cutover.cleanus': false },
+      }),
     );
   });
 });
