@@ -176,6 +176,40 @@ class DeveloperGuardAppTest {
         assertEquals(2, app.count("SELECT count(*) FROM audit_log WHERE action = 'refund_request.approve' AND target IN ($1, $2)", fullReq, partReq));
     }
 
+    /** A booking a coupon paid in full has nothing to refund: a consultant's cancel gives the coupon back, as an admin's does. */
+    @Test
+    void aConsultantCancelOfACouponOnlyBookingGivesTheCouponBack() throws Exception {
+        Customer c = app.customer();
+        UUID id = couponOnly(c);
+        UUID coupon = couponOn(c, id);
+        Res r = post("/v1/admin/bookings/" + id + "/cancel", app.staffToken("consultant"), Map.of());
+        assertEquals(200, r.status(), r.toString());
+        assertEquals(null, r.at("refund_request_id"), "nothing was paid, so nothing waits for an admin");
+        assertTrue(Sql.on(app.db, "SELECT used_booking_id IS NULL FROM coupons WHERE id = $1", coupon).query(Boolean.class).single(), "the coupon back");
+
+        UUID kept = couponOnly(c);
+        UUID keptCoupon = couponOn(c, kept);
+        Res none = post("/v1/admin/bookings/" + kept + "/cancel", app.staffToken("consultant"), Json.obj("refund_amount", 0L));
+        assertEquals(200, none.status(), none.toString());
+        assertFalse(Sql.on(app.db, "SELECT used_booking_id IS NULL FROM coupons WHERE id = $1", keptCoupon).query(Boolean.class).single(),
+                "a cancel with no refund keeps the coupon used, as an admin's does");
+    }
+
+    /** A confirmed booking whose coupon covered the whole price: nothing paid. */
+    private static UUID couponOnly(Customer c) {
+        return Sql.on(app.db, """
+                INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, list_price, final_price, discount, paid_amount)
+                VALUES ($1, $2, $3, '{}'::jsonb, '11680', $4, 9, 1, $5, $5, $5, 0) RETURNING id""",
+                "DG" + ThreadLocalRandom.current().nextLong(1_000_000_000L, 9_999_999_999L), c.id(), MoneyApp.SERVICE,
+                LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(10), PRICE).query(UUID.class).single();
+    }
+
+    private static UUID couponOn(Customer c, UUID booking) {
+        return Sql.on(app.db, """
+                INSERT INTO coupons (user_id, name, amount, expires_at, used_booking_id) VALUES ($1, 'dg', $2, now() + interval '30 days', $3) RETURNING id""",
+                c.id(), PRICE, booking).query(UUID.class).single();
+    }
+
     private static final long SPENT = 2_000;
 
     /** {@link #SPENT} points spent on each booking and a coupon used on {@code full}; returns the coupon. */

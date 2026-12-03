@@ -19,6 +19,8 @@ from the release branches; no tags existed for them.
 - 운영 규칙 has a 시스템 전환 tab again, so the developer can switch a switched-over system off as the emergency stop from the console; turning one on still works only from the cutover checklist.
 - Turning on the company vault before its self-test now says to do the vault test (create, show, rotate keys) instead of the temporary-password one.
 - Manual: the team app's 공용 계정 is under 더보기 (it said 내 정보), and the unused-accounts setting is under 서버·알림 기준.
+- A balance paid partly with points in the app now earns completion points on the money paid only, not on the points used, the same as every other completed booking.
+- A consultant cancelling a booking a coupon paid in full (nothing to refund) now gives the coupon back to the customer, as an admin's cancel does. A cancel with a refund of 0 still keeps the coupon used.
 
 ### Tests
 - Whole-flow checks on a live server: a phone order from the desk through the booking details link, the deposit, the team leader's day (start, photos, inspection signature, done), the daily settle and the admin's confirmation into the payout list; a payment request paid now with a coupon and points, cancelled by the customer (card, points and coupon back) and by the desk (the refund waits for a second person); and an import that cannot be taken back once its old system is switched over.

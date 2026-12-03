@@ -525,4 +525,32 @@ class CheckoutsDevAppTest {
             app.db.sql("DELETE FROM settings WHERE key = 'payment_methods'").update();
         }
     }
+
+    /** A balance paid partly with points earns completion cashback on the cash only, as every other completion does. */
+    @Test
+    void aBalancePaidWithPointsEarnsCashbackOnTheCashOnly() throws Exception {
+        Sql.on(app.db, "INSERT INTO settings (key, value) VALUES ('points_policy', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                Sql.jsonb(Json.obj("enabled", true, "earn_bps", 1000L, "welcome_points", 0L, "referral_points", 0L, "expiry_days", 365L, "notify_days", 30L,
+                        "max_use_bps", 10000L))).update();
+        try {
+            Customer c = app.customer();
+            UUID id = app.request(c.id(), 100_000, 0, 48, 7);
+            // A quote paid in two parts: 30,000 deposit paid, visit done, 70,000 balance due.
+            Sql.on(app.db, "UPDATE bookings SET status = 3, deposit = 30000, paid_amount = 30000, balance_paid = FALSE, completed_at = now() WHERE id = $1", id)
+                    .update();
+            PointsRoutes.grant(app.db, c.id(), "grant", 10_000, "seed:" + id);
+            Res intent = app.call("POST", "/v1/checkouts", c.token(), Json.obj("kind", "balance", "booking_id", id.toString(), "method", "card", "points", 10_000L));
+            assertEquals(200, intent.status(), intent.toString());
+            assertEquals(60_000L, intent.at("amount"));
+            UUID ck = UUID.fromString((String) intent.at("id"));
+            Res done = confirm(c, ck, "dev:card");
+            assertEquals(200, done.status(), done.toString());
+            assertEquals(true, app.booking(id)[2], "the balance is paid");
+            assertEquals(10_000L, PointsRoutes.netSpent(app.db, id));
+            // 10% of the 90,000 cash (30,000 deposit + 60,000 card), never of the 10,000 points.
+            assertEquals(9_000L, app.count("SELECT COALESCE(SUM(amount), 0)::bigint FROM points_ledger WHERE booking_id = $1 AND kind = 'earn'", id));
+        } finally {
+            app.db.sql("DELETE FROM settings WHERE key = 'points_policy'").update();
+        }
+    }
 }

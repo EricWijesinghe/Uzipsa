@@ -342,8 +342,12 @@ public class AdminRoutes {
      * the booking plus {@code refund_request_id} (null when nothing was paid).
      */
     private ResponseEntity<byte[]> cancelQueuingRefund(Auth.Caller st, BookingRow b, Long refundAmount) {
-        UUID request = bookings.applyCancelAs(b, 0L, new BookingMoney.Actor("staff", st.id()), null,
-                () -> RefundRequestRoutes.queue(db, b.id(), refundAmount, st.id()));
+        UUID request = bookings.applyCancelAs(b, 0L, new BookingMoney.Actor("staff", st.id()), null, () -> {
+            UUID queued = RefundRequestRoutes.queue(db, b.id(), refundAmount, st.id());
+            // Nothing left to refund (a coupon paid it all): no approval will ever return the coupon, so a full-refund cancel does it now, as an admin's does.
+            if (queued == null && refundAmount == null) Sql.on(db, "UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1", b.id()).update();
+            return queued;
+        });
         Ops.audit(db, "staff", st.id(), "booking.cancel", b.id().toString(),
                 Json.obj("refund_amount", refundAmount, "refund_request", request == null ? null : request.toString()));
         if (request != null) notify.send(Recipient.STAFF, "refund_request.created", Json.obj("booking_id", b.id().toString(), "id", request.toString()));
