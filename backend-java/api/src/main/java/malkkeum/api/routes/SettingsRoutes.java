@@ -83,6 +83,8 @@ public class SettingsRoutes {
         // The ops group holds the maintenance switch that the public config document reads.
         ConfigRoutes.invalidate();
         SellerRoutes.invalidateFragments();
+        // The kill switch stops a system's old-domain 301s at once on this server, not after the 60 s cache.
+        if (values.keySet().stream().anyMatch(k -> k.startsWith("feature.cutover."))) CutoverRoutes.invalidate();
         return Http.json(200, saved);
     }
 

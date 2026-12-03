@@ -129,6 +129,8 @@ class CutoverAppTest {
         assertTrue(moved.headers().get("location").get(0).endsWith("/o/start"), moved.headers().toString());
         assertEquals(204, app.call("GET", "/internal/old-domain", null, null, "X-Forwarded-Host", "someone-else.example").status());
         assertEquals(200, app.call("GET", "/internal/tls-ask?domain=counselor-old.example", null, null).status(), "a live old domain gets its certificate");
+        assertEquals(200, dev(d, "PUT", "/v1/admin/settings/cutover", Json.obj("values", Json.obj(Automation.cutoverKey(SRC), false))).status());
+        assertEquals(204, app.call("GET", "/internal/old-domain", null, null, "X-Forwarded-Host", "counselor-old.example").status(), "the kill switch stops the 301 at once");
 
         assertEquals("cutover_redirect_host", dev(d, "PUT", "/v1/admin/cutover/redirects",
                 Json.obj("redirects", List.of(Json.obj("host", "BAD", "source", SRC, "target", "/")))).code());
