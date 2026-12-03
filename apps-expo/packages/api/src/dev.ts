@@ -138,11 +138,11 @@ export const lines = (text: string) =>
 /** A domain name the agent accepts (lowercase labels, an ASCII or punycode top level). */
 export const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 
-/** `off`, or a weekday and a 24-hour time (`mon@04:00`), as `HostJobs.validSchedule` checks. */
+/** `off`, or a weekday or `daily` and a 24-hour time (`mon@04:00`, `daily@04:00`), as `HostJobs.validSchedule` checks. */
 export function scheduleArg(day: string, time: string): string | null {
   if (day === 'off') return 'off';
   const hhmm = time.trim();
-  return /^(mon|tue|wed|thu|fri|sat|sun)$/.test(day) && /^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)
+  return /^(daily|mon|tue|wed|thu|fri|sat|sun)$/.test(day) && /^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)
     ? `${day}@${hhmm}`
     : null;
 }

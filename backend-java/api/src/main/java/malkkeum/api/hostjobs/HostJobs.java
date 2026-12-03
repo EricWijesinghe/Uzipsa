@@ -22,7 +22,7 @@ import malkkeum.api.security.Codec;
  * host_status.rs.
  */
 public final class HostJobs {
-    private static final List<String> DAYS = List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun");
+    private static final List<String> DAYS = List.of("daily", "mon", "tue", "wed", "thu", "fri", "sat", "sun");
     private static final int MAX_READ_BYTES = 64 * 1024;
     private static final int MAX_FIELD_CHARS = 4096;
     private static final List<String> STATES = List.of("queued", "awaiting_approval", "running", "ok", "failed", "rolled_back", "rejected", "cancelled");
@@ -121,7 +121,7 @@ public final class HostJobs {
                 && arg.chars().allMatch(c -> (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
     }
 
-    /** {@code off}, or a weekday and a 24-hour time such as {@code mon@04:00}. */
+    /** {@code off}, or {@code daily} or a weekday and a 24-hour time such as {@code mon@04:00} or {@code daily@04:00}. */
     static boolean validSchedule(String arg) {
         if (arg.equals("off")) return true;
         int at = arg.indexOf('@');
