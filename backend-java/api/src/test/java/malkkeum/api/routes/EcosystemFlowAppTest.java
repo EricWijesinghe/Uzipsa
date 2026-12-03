@@ -280,7 +280,9 @@ class EcosystemFlowAppTest {
         // Even made an admin, the person who asked for the refund cannot approve it.
         Sql.on(app.db, "UPDATE staff SET role = 'admin' WHERE id = $1", desk.id()).update();
         Staff promoted = new Staff(desk.id(), Auth.issueAccess(MoneyApp.JWT_SECRET.getBytes(StandardCharsets.UTF_8), desk.id(), Auth.Role.STAFF_ADMIN));
-        assertEquals(403, stepped(promoted, "POST", approve, null).status(), "two people for every refund");
+        Res self = stepped(promoted, "POST", approve, null);
+        assertEquals(403, self.status(), "two people for every refund");
+        assertEquals("forbidden", self.code(), "refused as the requester, not for the step-up");
         Staff admin = app.staff("admin");
         assertEquals("stepup_required", app.call("POST", approve, admin.token(), null).code());
         Res ok = stepped(admin, "POST", approve, null);
@@ -289,6 +291,7 @@ class EcosystemFlowAppTest {
         assertEquals(CHARGED, refunded(b));
         assertEquals(1, toss.callsOf("cancel").size());
         assertEquals(POINTS, points(c), "the points come back with the refund");
+        assertEquals(0L, couponsInUse(b), "and the coupon");
         assertEquals("refund_request_closed", stepped(admin, "POST", approve, null).code(), "a second approval refunds nothing");
         assertEquals(1, toss.callsOf("cancel").size());
     }
