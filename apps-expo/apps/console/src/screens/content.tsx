@@ -119,7 +119,9 @@ export function monthDay(iso: string | undefined, lang: string): string {
 }
 
 /** Banner rows (k09): shown banners numbered "홈 배너 n / total" in their order, switched-off ones after. */
-export function bannerRows(items: readonly ContentItem[]): { item: ContentItem; place: number | null; total: number }[] {
+export function bannerRows(
+  items: readonly ContentItem[],
+): { item: ContentItem; place: number | null; total: number }[] {
   const banners = items.filter((i) => i.kind === 'banner');
   const on = banners.filter((i) => i.active !== false).sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100));
   const off = banners.filter((i) => i.active === false);
@@ -146,7 +148,11 @@ export function ContentList({ only }: { only?: string }) {
   return (
     <>
       <View style={s.end}>
-        <PrimaryButton compact label={`+ ${t(banner ? 'cNewBanner' : 'v9NewPost')}`} onPress={() => setEditing('new')} />
+        <PrimaryButton
+          compact
+          label={`+ ${t(banner ? 'cNewBanner' : 'v9NewPost')}`}
+          onPress={() => setEditing('new')}
+        />
       </View>
       <Loaded query={items}>
         {(rows) =>
@@ -301,7 +307,9 @@ function ContentForm({
     if (ok !== undefined) onClose();
   };
   const banner = d.kind === 'banner';
-  const kinds: string[] = POST_KINDS.includes(d.kind as (typeof POST_KINDS)[number]) ? [...POST_KINDS] : [...POST_KINDS, d.kind];
+  const kinds: string[] = POST_KINDS.includes(d.kind as (typeof POST_KINDS)[number])
+    ? [...POST_KINDS]
+    : [...POST_KINDS, d.kind];
   const title = banner ? t(item ? 'v9BannerEdit' : 'cNewBanner') : t(item ? 'v9PostEdit' : 'v9NewPost');
   return (
     <GlassDialog

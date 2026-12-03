@@ -112,7 +112,15 @@ describe('고객', () => {
         { id: 'u1', name: '윤태윤', phone: '01000000007', bookings: 1, created_at: '2026-08-05T01:00:00Z' },
       ],
       'GET /v1/admin/bookings': [
-        { id: 'b1', number: 'BK2611-00012', service_code: 'move_in', status: 0, visit_date: '2026-11-25', start_hour: 9, estimate: 420000 },
+        {
+          id: 'b1',
+          number: 'BK2611-00012',
+          service_code: 'move_in',
+          status: 0,
+          visit_date: '2026-11-25',
+          start_hour: 9,
+          estimate: 420000,
+        },
       ],
     });
     await fireEvent.press(await screen.findByText('윤태윤'));

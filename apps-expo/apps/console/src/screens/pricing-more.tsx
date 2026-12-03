@@ -44,7 +44,9 @@ export function bandText(rows: [number, number | null][], hours: number[]): stri
 
 /** PUT body for the bands the owner changed: every start hour of each gets the band's number. */
 export function bandBody(texts: Record<number, string>, touched: readonly number[]): [number, number | null][] {
-  return touched.flatMap((i) => (BANDS[i]?.hours ?? []).map((h) => [h, toInt(texts[i] ?? '')] as [number, number | null]));
+  return touched.flatMap((i) =>
+    (BANDS[i]?.hours ?? []).map((h) => [h, toInt(texts[i] ?? '')] as [number, number | null]),
+  );
 }
 
 export function CapacityTab() {

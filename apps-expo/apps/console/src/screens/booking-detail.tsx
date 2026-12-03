@@ -112,7 +112,11 @@ export const daysBefore = (visit: string, today: string = seoulDate()) =>
  * Null when it is the whole amount (the box stays empty: an empty box is the server's full refund, coupon included)
  * or when no tier applies.
  */
-export function policyRefund(paid: number, days: number, tiers: readonly { min_days: number; percent: number | null }[]) {
+export function policyRefund(
+  paid: number,
+  days: number,
+  tiers: readonly { min_days: number; percent: number | null }[],
+) {
   const tier = [...tiers].sort((x, y) => y.min_days - x.min_days).find((x) => days >= x.min_days);
   if (!tier || tier.percent === null || tier.percent <= 0) return null;
   return paid - Math.floor((paid * Math.min(tier.percent, 100)) / 100);
@@ -155,7 +159,10 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
   const notes = (b.visit_notes ?? {}) as Record<string, unknown>;
   const noteText = str(notes.text ?? notes.note);
   const pyeong = Number(address.pyeong ?? address.area_pyeong);
-  const where = [`${str(address.road_address)} ${str(address.detail)}`.trim(), pyeong > 0 ? t('v9Pyeong', { n: pyeong }) : '']
+  const where = [
+    `${str(address.road_address)} ${str(address.detail)}`.trim(),
+    pyeong > 0 ? t('v9Pyeong', { n: pyeong }) : '',
+  ]
     .filter(Boolean)
     .join(' · ');
   const who = [customerLine(t, d.customer.name, d.customer.phone), str(d.customer.email)].filter(Boolean).join(' · ');
@@ -184,10 +191,10 @@ function Facts({ d }: { d: Awaited<ReturnType<typeof adminBooking>> }) {
         <Kv label={t('cCustomer')}>{who || '-'}</Kv>
         <Kv label={t('visitAddress')}>{where || '-'}</Kv>
         <Kv label={t('v9Payment')}>
-          <Txt>
-            {amount != null ? <Txt weight="700">{won(amount)}</Txt> : '-'}
-            {payNote ? ` · ${payNote}` : ''}
-          </Txt>
+          <View style={s.payRow}>
+            <Txt weight="700">{amount != null ? won(amount) : '-'}</Txt>
+            {payNote ? <Txt>{`· ${payNote}`}</Txt> : null}
+          </View>
           {(d.payments ?? []).map((p, i) => (
             <Txt key={i} variant="small" color={light.inkMuted}>
               {paymentLine(t, won, p)}
@@ -238,7 +245,10 @@ function Actions({ b, paid, name }: { b: Booking; paid: number; name: string }) 
   const [refund, setRefund] = useState('');
   const actions = bookingActions(b);
   if (actions.length === 0) return null;
-  const tiers = ((policy.data?.policy as Json | undefined)?.tiers ?? []) as { min_days: number; percent: number | null }[];
+  const tiers = ((policy.data?.policy as Json | undefined)?.tiers ?? []) as {
+    min_days: number;
+    percent: number | null;
+  }[];
   const days = daysBefore(b.visit_date);
   const tier = [...tiers].sort((x, y) => y.min_days - x.min_days).find((x) => days >= x.min_days);
   const refundCheck = refundInput(refund, paid);
@@ -328,7 +338,11 @@ function Actions({ b, paid, name }: { b: Booking; paid: number; name: string }) 
 /** 취소 · 환불: a secondary button with danger text (design btn-secondary danger). */
 function DangerOutline({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.danger, pressed ? s.pressed : null]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [s.danger, pressed ? s.pressed : null]}
+    >
       <Txt variant="label" color={light.danger}>
         {label}
       </Txt>
@@ -435,6 +449,7 @@ const s = StyleSheet.create({
   kvBlock: { gap: space.md, paddingVertical: space.lg },
   kv: { flexDirection: 'row', gap: space.sm },
   kvLabel: { width: 120 },
+  payRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   section: { gap: 10, paddingVertical: space.lg },
   actions: { flexDirection: 'row', gap: space.md, flexWrap: 'wrap', alignItems: 'center' },
   danger: {

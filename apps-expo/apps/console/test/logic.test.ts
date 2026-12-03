@@ -334,7 +334,13 @@ describe('pricing', () => {
 
   it('writes the k08 table cells and the drawn capacity, cancel and advanced rows', () => {
     const fixed = { type: 'fixed' as const, price: 45000, minutes: 120 };
-    const unit = { type: 'unit' as const, units: [{ label_key: 'count_1', price: 39000, minutes: 60 }, { label_key: 'count_4', price: 84000, minutes: 180 }] };
+    const unit = {
+      type: 'unit' as const,
+      units: [
+        { label_key: 'count_1', price: 39000, minutes: 60 },
+        { label_key: 'count_4', price: 84000, minutes: 180 },
+      ],
+    };
     expect(durationText(t, fixed)).toBe('2시간');
     expect(durationText(t, unit)).toBe('1~3시간');
     expect(durationText(t, { type: 'quote' })).toBe('—');
@@ -345,7 +351,15 @@ describe('pricing', () => {
     expect(estimateText(t, won, label, { type: 'counts', units: unit.units })).toBe('1개 39,000원 · 4개 84,000원');
     expect(pricingType(t, { type: 'quote' })).toBe('질문으로 계산');
 
-    expect(bandText([[7, 6], [12, 4]], [12, 13])).toBe('4');
+    expect(
+      bandText(
+        [
+          [7, 6],
+          [12, 4],
+        ],
+        [12, 13],
+      ),
+    ).toBe('4');
     expect(bandText([], [7])).toBe('');
     expect(bandBody({ 0: '6', 2: '' }, [2])).toEqual([16, 17, 18, 19, 20].map((h) => [h, null]));
 
@@ -360,7 +374,17 @@ describe('pricing', () => {
 
     const formula = { base_studio: 1, type_bps: { after_interior: 0, lived_in_deep_clean: 5 }, deposit_bps: 1000 };
     const texts = Object.fromEntries(
-      ['base_studio', 'base_one_and_half', 'base_two_rooms', 'base_three_rooms', 'base_four_plus', 'duplex', 'per_extra_bathroom', 'per_balcony', 'no_elevator_high_floor'].map((k) => [k, '150,000']),
+      [
+        'base_studio',
+        'base_one_and_half',
+        'base_two_rooms',
+        'base_three_rooms',
+        'base_four_plus',
+        'duplex',
+        'per_extra_bathroom',
+        'per_balcony',
+        'no_elevator_high_floor',
+      ].map((k) => [k, '150,000']),
     );
     expect(formulaBody(formula, { ...texts, after_interior: '10' })).toMatchObject({
       base_studio: 150000,

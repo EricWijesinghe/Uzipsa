@@ -33,7 +33,19 @@ import {
 } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
-import { DialogScroll, LabeledField, Loaded, localized, Muted, Screen, str, toInt, ToggleRow, useAdmin, useRun } from '../kit';
+import {
+  DialogScroll,
+  LabeledField,
+  Loaded,
+  localized,
+  Muted,
+  Screen,
+  str,
+  toInt,
+  ToggleRow,
+  useAdmin,
+  useRun,
+} from '../kit';
 import { isAdmin } from '../nav';
 import { groupBody, groupDraft, GroupsTab } from './pricing-groups';
 import { Advanced, CancelTab, CapacityTab } from './pricing-more';
@@ -177,7 +189,8 @@ export function newServiceBody(f: NewServiceForm): Json | null {
   else {
     const rows = (f.options ?? []).filter((o) => o.name.trim() !== '');
     const units = rows.map((o) => ({ label_key: o.name.trim(), price: toInt(o.price), minutes: toInt(o.minutes) }));
-    const bad = units.length === 0 || units.some((u) => u.price === null || u.minutes === null || u.price < 0 || u.minutes < 0);
+    const bad =
+      units.length === 0 || units.some((u) => u.price === null || u.minutes === null || u.price < 0 || u.minutes < 0);
     pricing = bad ? null : ({ type: 'counts', units, multi_discount_bps: 0 } as Pricing);
   }
   if (!pricing) return null;
@@ -224,7 +237,9 @@ export function estimateText(t: T, won: (n: number) => string, unit: (k: string)
   if (p.type === 'counts') return units.map((u) => `${unit(u.label_key)} ${won(u.price)}`).join(' · ');
   const first = units[0];
   const last = units[units.length - 1];
-  return first && last ? `${unit(first.label_key)} ${won(first.price)} ~ ${unit(last.label_key)} ${won(last.price)}` : '';
+  return first && last
+    ? `${unit(first.label_key)} ${won(first.price)} ~ ${unit(last.label_key)} ${won(last.price)}`
+    : '';
 }
 
 const iconOf = (sv: AdminService) =>
