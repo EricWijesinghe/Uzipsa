@@ -1,15 +1,18 @@
-// 계정 관리 (M10.1, feature.account_control): one staff member's sign-in state and the admin's actions on it. Only
-// accounts below the viewer reach here (staff.tsx opens it as staffActionsOpen does); the server checks every rank.
+// 계정 관리 (M10.1, feature.account_control; x02b 로그인 허용 and 계정 삭제): one staff member's sign-in state and the
+// admin's actions on it. Only accounts below the viewer reach here (staff.tsx opens it as staffActionsOpen does); the
+// server checks every rank.
 // A temporary password is shown once in its own dialog and never kept in a query or state after it closes.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
+  deleteStaff,
   issueTempPassword,
   resetStaffMfa,
   revokeStaffDevice,
   revokeStaffSessions,
+  setStaffActive,
   setStaffRole,
   staffAccess,
   staffDevices,
@@ -23,7 +26,7 @@ import { useT, type T } from '@uzipsa/i18n';
 import { TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
 import { GlassDialog, GlassSheet, useHeld } from '@uzipsa/ui/src/glass';
 
-import { Loaded, Muted, str, useAdmin, useRun } from '../kit';
+import { Loaded, Muted, str, ToggleRow, useAdmin, useRun } from '../kit';
 import { atLabel } from './intake-card';
 import { PhoneList } from './sign-in';
 
@@ -39,7 +42,7 @@ export function accessLines(t: T, a: StaffAccess, lang: DateLang): string[] {
   ].filter(Boolean);
 }
 
-type Confirm = 'temp' | 'signout' | 'role' | 'mfa';
+type Confirm = 'temp' | 'signout' | 'role' | 'mfa' | 'off' | 'delete';
 
 /**
  * `developer`: the viewer is the developer (role changes are theirs). `mfaReset`: the viewer may clear this account's
@@ -76,6 +79,14 @@ export function StaffAccessSheet({
       if (out) setConfirm(null);
       return;
     }
+    // x02b: 로그인 허용 off and 계정 삭제 both take the account out of reach, so the sheet closes after them.
+    if (which === 'off' || which === 'delete') {
+      const out = await run(() => (which === 'off' ? setStaffActive(api, staffId, false) : deleteStaff(api, staffId)), {
+        done: 'cDone',
+      });
+      if (out !== undefined) onClose();
+      return;
+    }
     const done =
       which === 'signout'
         ? await run(() => revokeStaffSessions(api, staffId), { done: 'cDone' })
@@ -93,6 +104,12 @@ export function StaffAccessSheet({
       danger: false,
     },
     mfa: { title: t('mfReset'), body: t('mfResetBody'), danger: true },
+    off: { title: t('accLoginAllowedOff'), body: t('accLoginAllowedHint'), danger: true },
+    delete: {
+      title: t('accDeleteConfirm'),
+      body: t('accDeleteBody', { name: str(m.name) || str(m.email) }),
+      danger: true,
+    },
   };
   return (
     <GlassSheet visible={visible} onClose={onClose} closeLabel={t('close')} title={t('accManage')}>
@@ -127,13 +144,30 @@ export function StaffAccessSheet({
           )}
         </Loaded>
         <StaffPhones staffId={staffId} />
+        <ToggleRow
+          label={t('accLoginAllowed')}
+          hint={t('accLoginAllowedHint')}
+          value={m.active === true}
+          onChange={(on) => {
+            if (!on) setConfirm('off');
+          }}
+        />
+        <View style={s.copy}>
+          <TextButton label={t('accDelete')} onPress={() => setConfirm('delete')} disabled={busy} />
+        </View>
       </View>
       {confirmHeld ? (
         <GlassDialog
           visible={confirm !== null}
           title={confirmText[confirmHeld].title}
           body={confirmText[confirmHeld].body}
-          confirmLabel={confirmText[confirmHeld].title}
+          confirmLabel={
+            confirmHeld === 'delete'
+              ? t('delete')
+              : confirmHeld === 'off'
+                ? t('cDeactivate')
+                : confirmText[confirmHeld].title
+          }
           danger={confirmText[confirmHeld].danger}
           cancelLabel={t('cancel')}
           busy={busy}

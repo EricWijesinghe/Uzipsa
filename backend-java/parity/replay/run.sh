@@ -72,6 +72,8 @@ kill "$tpl_pid"; wait "$tpl_pid" 2>/dev/null || true
   VALUES ('00000000-0000-7000-8000-00000000a001', 'owner@replay.local', 'Replay Owner', 'x', 'admin', true),
          ('00000000-0000-7000-8000-00000000a002', 'admin@replay.local', 'Replay Admin', 'x', 'admin', false),
          ('00000000-0000-7000-8000-00000000a003', 'consultant@replay.local', 'Replay Consultant', 'x', 'consultant', false)"
+# Rust refunds a customer's cancel at once; Java does so only with k08d's switch (feature.auto_refund) on.
+"$PSQL" "$PG/${PREFIX}_tpl" -v ON_ERROR_STOP=1 -qc "INSERT INTO settings (key, value) VALUES ('feature.auto_refund', 'true')"
 # 2. One clone per server, so the same request sequence meets the same state on each side.
 sql "CREATE DATABASE ${PREFIX}_rs TEMPLATE ${PREFIX}_tpl"
 sql "CREATE DATABASE ${PREFIX}_java TEMPLATE ${PREFIX}_tpl"

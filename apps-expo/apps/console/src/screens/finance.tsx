@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   adminFeatures,
+  financeExpiredRequests,
   financeExport,
   financePartners,
   financeSeries,
@@ -21,7 +22,7 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import { DataRow, FilterChips, SecondaryButton, Txt, light, radii, space, statusHues } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, Reveal, Screen, s as kit, str, useAdmin } from '../kit';
-import { TaxSection, useExport, usePeriodQuery } from './finance-tax';
+import { TaxMonths, TaxSection, useExport, usePeriodQuery } from './finance-tax';
 import { Tabs } from './table';
 import PayoutAccountsScreen from './payout-accounts';
 
@@ -141,6 +142,7 @@ export default function FinanceScreen() {
           <PayoutAccountsScreen />
         ) : (
           <Screen>
+            {tab === 'tax' ? <TaxMonths /> : null}
             {periodBar}
             {tab === 'report' ? <Report query={query} /> : <TaxSection query={query} />}
           </Screen>
@@ -153,6 +155,7 @@ export default function FinanceScreen() {
 function Report({ query }: { query: Query | null }) {
   const { t } = useT();
   const summary = usePeriodQuery([REPORT_KEY, 'summary'], query, financeSummary);
+  const expired = usePeriodQuery([REPORT_KEY, 'expired'], query, financeExpiredRequests);
   // Version 1 has no partners: the payout trend, the partner table and the service bars stay hidden while the team
   // app is off (design v1.9 x03 draws the twelve figures only).
   const teamApp = useAdmin(['features'], adminFeatures).data?.features?.team_app === true;
@@ -161,7 +164,7 @@ function Report({ query }: { query: Query | null }) {
       <Loaded query={summary}>
         {(d) => (
           <>
-            <Kpis summary={d} />
+            <Kpis summary={d} expired={expired.data?.count ?? null} />
             <Muted>{t('fVatNote')}</Muted>
           </>
         )}
@@ -201,8 +204,8 @@ function PartnerViews({ query }: { query: Query | null }) {
   );
 }
 
-/** The twelve figures of design x03, low one-line tiles four to a row. */
-function Kpis({ summary }: { summary: Json }) {
+/** The twelve figures of design x03 (결제 요청 만료 included), low one-line tiles four to a row. */
+function Kpis({ summary, expired }: { summary: Json; expired: number | null }) {
   const { t, won } = useT();
   const m = methodGroups(rows(summary.payment_methods));
   const tiles: [MessageKey, string][] = [
@@ -217,6 +220,8 @@ function Kpis({ summary }: { summary: Json }) {
     ['fCard', won(m.card)],
     ['fEasyPay', won(m.easy)],
     ['apMethodVirtual', won(m.virtual)],
+    // 결제 요청 만료 has its own read; a consultant's 403 or a slow answer leaves the tile out.
+    ...(expired === null ? [] : [['fExpiredRequests', t('pJobsCount', { n: expired })] as [MessageKey, string]]),
     ...(m.other > 0 ? [['fOtherPay', won(m.other)] as [MessageKey, string]] : []),
   ];
   return (

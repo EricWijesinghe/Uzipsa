@@ -162,7 +162,7 @@ export default function Login() {
         <PrimaryButton label={t('cLogin')} onPress={() => void submit()} disabled={!ready} busy={busy} />
         {/* One way in (design k01): the code page offers the owner's server-code reset too. */}
         <View style={s.center}>
-          <TextButton label={t('cForgotPassword')} onPress={() => router.push('/password')} />
+          <TextButton label={t('cForgotPassword')} onPress={() => router.push('/reset-password')} />
         </View>
       </View>
     </ScrollView>

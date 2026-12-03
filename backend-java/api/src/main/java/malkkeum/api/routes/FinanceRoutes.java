@@ -470,6 +470,114 @@ public class FinanceRoutes {
         }));
     }
 
+    // ---- x03 결제 요청 만료 and x03a the monthly tax table ----
+
+    /** Payment requests that lapsed unpaid in the range: cancelled past their deadline with nothing paid (Consult's expiry pass). */
+    long expiredRequests(LocalDate from, LocalDate to) {
+        return Sql.on(db, """
+                SELECT count(*) FROM bookings WHERE status = -1 AND final_price IS NOT NULL AND paid_amount = 0 AND pay_due_at IS NOT NULL
+                   AND cancelled_at >= pay_due_at AND cancelled_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
+                   AND cancelled_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')""", from, to).query(Long.class).single();
+    }
+
+    /** x03 결제 요청 만료 for the period (its own read: the summary answers byte for byte as the Rust reference). */
+    @GetMapping("/v1/admin/finance/expired-requests")
+    public ResponseEntity<byte[]> expiredRequestsReport(HttpServletRequest req) {
+        admin(req);
+        DateRange r = resolve(PeriodQuery.parse(Query.parse(req.getQueryString())));
+        return malkkeum.api.core.Http.json(200, Struct.of("from", r.from().toString(), "to", r.to().toString(), "count", expiredRequests(r.from(), r.to())));
+    }
+
+    /** Checkout methods paid on a card slip (card and the card-backed easy payments), and those paid as a bank transfer. */
+    static final String[] CARD_METHODS = {"card", "kakaopay", "naverpay", "tosspay", "payco", "samsungpay", "applepay"};
+    static final String[] TRANSFER_METHODS = {"transfer", "virtual_account"};
+
+    /**
+     * One month of x03a. {@code taxable} is what customers paid less refunds (VAT included, the summary's net revenue);
+     * the VAT estimate is a tenth of the supply value (taxable / 11). The method split is paid checkouts by checkout day.
+     */
+    record TaxMonth(LocalDate month, long taxable, long refunds, long card, long transfer, long other, long cashReceipts) {
+        long vat() { return taxable / 11; }
+
+        long supply() { return taxable - vat(); }
+
+        String label() { return String.format("%04d-%02d", month.getYear(), month.getMonthValue()); }
+
+        Struct json() {
+            return Struct.of("month", label(), "taxable", taxable, "supply", supply(), "vat", vat(), "card", card, "transfer", transfer,
+                    "other", other, "refunds", refunds, "cash_receipts", cashReceipts);
+        }
+
+        List<Cell> cells() {
+            return List.of(text(label()), Cell.number(taxable), Cell.number(supply()), Cell.number(vat()), Cell.number(card), Cell.number(transfer),
+                    Cell.number(other), Cell.number(refunds), Cell.number(cashReceipts));
+        }
+    }
+
+    static final List<String> TAX_MONTH_HEAD = List.of("월", "과세매출(부가세포함)", "공급가액", "부가세추정", "카드·간편결제", "계좌이체·가상계좌", "기타결제",
+            "환불", "현금영수증(건)");
+
+    /** The months of [from, to], newest first, zero-filled. */
+    List<TaxMonth> taxMonths(LocalDate from, LocalDate to) {
+        TreeMap<LocalDate, Totals> totals = foldBy(aggregate(from, to, "month"), Agg::key);
+        Map<LocalDate, long[]> methods = new TreeMap<>();
+        Sql.on(db, """
+                SELECT date_trunc('month', created_at AT TIME ZONE 'Asia/Seoul')::date,
+                       COALESCE(SUM(amount) FILTER (WHERE method = ANY($3)), 0)::bigint, COALESCE(SUM(amount) FILTER (WHERE method = ANY($4)), 0)::bigint,
+                       COALESCE(SUM(amount) FILTER (WHERE NOT (COALESCE(method, '') = ANY($3) OR COALESCE(method, '') = ANY($4))), 0)::bigint
+                  FROM checkouts WHERE status = 'paid' AND created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
+                   AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul') GROUP BY 1""", from, to, CARD_METHODS, TRANSFER_METHODS)
+                .query((rs, n) -> methods.put(rs.getObject(1, LocalDate.class), new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)})).list();
+        Map<LocalDate, Long> receipts = new TreeMap<>();
+        Sql.on(db, """
+                SELECT date_trunc('month', issued_at AT TIME ZONE 'Asia/Seoul')::date, count(*) FROM cash_receipts
+                 WHERE state = 'issued' AND issued_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
+                   AND issued_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul') GROUP BY 1""", from, to)
+                .query((rs, n) -> receipts.put(rs.getObject(1, LocalDate.class), rs.getLong(2))).list();
+        List<TaxMonth> out = new ArrayList<>();
+        for (LocalDate m : Finance.buckets(Grain.MONTH, from, to)) {
+            Totals t = totals.getOrDefault(m, new Totals());
+            long[] mm = methods.getOrDefault(m, new long[3]);
+            out.add(0, new TaxMonth(m, t.netRevenue(), t.refunds, mm[0], mm[1], mm[2], receipts.getOrDefault(m, 0L)));
+        }
+        return out;
+    }
+
+    /** The calendar month of {@code YYYY-MM}; anything else is 400. */
+    static DateRange monthRange(String ym) {
+        try {
+            java.time.YearMonth m = java.time.YearMonth.parse(ym);
+            return new DateRange(m.atDay(1), m.atEndOfMonth());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw Query.bad();
+        }
+    }
+
+    /** x03a: the last twelve KST months (this one included), newest first. */
+    @GetMapping("/v1/admin/finance/tax-months")
+    public ResponseEntity<byte[]> taxMonthsReport(HttpServletRequest req) {
+        admin(req);
+        DateRange r = Finance.seriesRange(Grain.MONTH, RustTime.todayKst(), SERIES_BUCKETS);
+        return malkkeum.api.core.Http.json(200, Struct.of("months", taxMonths(r.from(), r.to()).stream().map(TaxMonth::json).toList(),
+                "vat_basis", "taxable_div_11_estimate"));
+    }
+
+    /** x03a 엑셀 받기: one month ({@code month=YYYY-MM}) or the last twelve, as the table shows them. */
+    @GetMapping("/v1/admin/finance/export/tax-months")
+    public void exportTaxMonths(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        Auth.Caller a = exporter(req);
+        String month = Query.parse(req.getQueryString()).opt("month").orElse(null);
+        DateRange r = month == null ? Finance.seriesRange(Grain.MONTH, RustTime.todayKst(), SERIES_BUCKETS) : monthRange(month);
+        exportGate(req, a);
+        CsvOut.download(res, exportName("tax-months", r.from(), r.to()), out -> tx.executeWithoutResult(s -> {
+            List<List<Cell>> rows = new ArrayList<>();
+            rows.add(TAX_MONTH_HEAD.stream().map(FinanceRoutes::text).toList());
+            taxMonths(r.from(), r.to()).forEach(m -> rows.add(m.cells()));
+            Ops.audit(db, "staff", a.id(), "finance.export", "tax-months", range(r.from(), r.to()));
+            out.rows(rows);
+        }));
+    }
+
     /** {@code i32} / {@code u32} from the query string (required); anything else is 400. */
     static long requiredInt(Query q, String key, long min, long max) {
         String v = q.req(key);

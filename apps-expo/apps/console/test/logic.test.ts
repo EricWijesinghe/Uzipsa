@@ -573,24 +573,44 @@ describe('content and coupons', () => {
     });
   });
 
-  it('reads phone lists and refuses a coupon without recipients', () => {
+  it('reads phone lists, the 기한 as a day or a number of days, and recipients only for 직접 주기', () => {
     expect(parsePhones('010-1234-5678\n01012345678, 01099998888\n\n')).toEqual(['01012345678', '01099998888']);
-    const f = { name: '첫 예약', amount: '5000', service: '', phones: '01012345678', all: false };
+    const f = {
+      name: '첫 예약',
+      amount: '5000',
+      service: '',
+      moment: 'manual' as const,
+      until: '',
+      active: true,
+      phones: '01012345678',
+      all: false,
+    };
     expect(couponBody(f)).toEqual({
       name: '첫 예약',
       amount: 5000,
       service_code: null,
+      moment: 'manual',
+      expires_on: null,
+      valid_days: null,
+      active: true,
       phones: ['01012345678'],
       all_customers: false,
     });
-    expect(couponBody({ ...f, phones: '', all: true, service: 'sofa' })).toEqual({
-      name: '첫 예약',
-      amount: 5000,
+    expect(couponBody({ ...f, phones: '', all: true, service: 'sofa', until: '2027-01-31' })).toMatchObject({
       service_code: 'sofa',
+      expires_on: '2027-01-31',
+      valid_days: null,
       phones: [],
       all_customers: true,
     });
-    expect(couponBody({ ...f, phones: '' })).toBeNull();
+    expect(couponBody({ ...f, moment: 'signup', until: '60', all: true })).toMatchObject({
+      moment: 'signup',
+      valid_days: 60,
+      phones: [],
+      all_customers: false,
+    });
+    expect(couponBody({ ...f, until: '1월 31일' })).toBeNull();
+    expect(couponBody({ ...f, until: '0' })).toBeNull();
     expect(couponBody({ ...f, amount: '0' })).toBeNull();
     expect(couponBody({ ...f, name: '' })).toBeNull();
   });
