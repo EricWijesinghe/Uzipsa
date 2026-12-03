@@ -120,15 +120,18 @@ public class PasswordLinkRoutes {
             Ops.audit(db, "system", null, "staff.password_link_skipped", t.id().toString(), Json.obj("reason", "rate_limited"));
             return;
         }
-        String link = ConfigRoutes.stripTrailing(cfg.publicBaseUrl(), '/') + CONSOLE_PATH + token;
-        try {
-            sms.send(t.phone(), smsText(Brand.shortBrand(db), link));
-            Ops.audit(db, "system", null, "staff.password_link_sent", t.id().toString(), Json.obj("channel", "sms"));
-        } catch (Sms.SmsError e) {
-            // The same answer still: a 503 here would tell that the email has an account.
-            LOG.warn("password link sms failed staff_id={} error={}", t.id(), e.toString());
-            Ops.audit(db, "system", null, "staff.password_link_failed", t.id().toString(), Json.obj("channel", "sms"));
-        }
+        String text = smsText(Brand.shortBrand(db), ConfigRoutes.stripTrailing(cfg.publicBaseUrl(), '/') + CONSOLE_PATH + token);
+        Ops.audit(db, "system", null, "staff.password_link_sent", t.id().toString(), Json.obj("channel", "sms"));
+        // Off the request thread: an answer that waited on the SMS provider would time out which emails have accounts.
+        // Not the outbox: a stored row would keep the live token.
+        Thread.ofVirtual().start(() -> {
+            try {
+                sms.send(t.phone(), text);
+            } catch (RuntimeException e) {
+                LOG.warn("password link sms failed staff_id={} error={}", t.id(), e.toString());
+                Ops.audit(db, "system", null, "staff.password_link_failed", t.id().toString(), Json.obj("channel", "sms"));
+            }
+        });
     }
 
     static String smsText(String brand, String link) {

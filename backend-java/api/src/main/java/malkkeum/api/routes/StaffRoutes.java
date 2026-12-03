@@ -130,7 +130,7 @@ public class StaffRoutes {
         Active x = strict(req, Active.class);
         if (id.equals(a.id()) && !x.active()) throw ApiError.badRequest("cannot_deactivate_self");
         guard.outranksStaff(a, id);
-        Optional<Row> row = Sql.on(db, "SELECT is_owner, role FROM staff WHERE id = $1", id).query((rs, n) -> new Row(rs.getBoolean(1), rs.getString(2))).optional();
+        Optional<Row> row = Sql.on(db, "SELECT is_owner, role FROM staff WHERE id = $1 AND deleted_at IS NULL", id).query((rs, n) -> new Row(rs.getBoolean(1), rs.getString(2))).optional();
         // The owner leaves the console only by handing the role over (transfer), never by deactivation.
         if (row.isPresent() && row.get().owner() && !x.active()) throw ApiError.badRequest("owner_cannot_deactivate");
         // Switching an admin back on is making an admin: the owner, as for a new one.
@@ -144,7 +144,7 @@ public class StaffRoutes {
         }
         tx.executeWithoutResult(s -> {
             // An invite that has not been redeemed has no password yet, so it cannot be switched on by hand.
-            int changed = Sql.on(db, "UPDATE staff SET active = $2, disabled_reason = NULL WHERE id = $1 AND (NOT $2 OR password_hash <> '')", id, x.active()).update();
+            int changed = Sql.on(db, "UPDATE staff SET active = $2, disabled_reason = NULL WHERE id = $1 AND deleted_at IS NULL AND (NOT $2 OR password_hash <> '')", id, x.active()).update();
             if (changed == 0) throw ApiError.conflict("invite_pending");
             // Ends the live session too: the epoch bump kills access tokens and open sockets, not only refresh.
             if (!x.active()) Owner.endSessionsTx(db, id);
@@ -155,7 +155,6 @@ public class StaffRoutes {
         return Http.json(200, Json.obj("ok", true));
     }
 
-    /** {@code POST /v1/realtime/ticket}: a fresh ticket bound to the caller's id, role and session epoch. */
     /**
      * x02b 계정 삭제: the account is switched off for good, its email and phone are freed for a new account, and it leaves
      * the staff list; the row stays for the audit trail. Never the owner or oneself; an admin is the developer's, as for
@@ -189,6 +188,7 @@ public class StaffRoutes {
         return Http.json(200, Json.obj("ok", true));
     }
 
+    /** {@code POST /v1/realtime/ticket}: a fresh ticket bound to the caller's id, role and session epoch. */
     @PostMapping("/v1/realtime/ticket")
     public ResponseEntity<byte[]> issueTicket(HttpServletRequest req) {
         return Http.json(200, RealtimeTicket.issueTicket(db, guard.authEpoch(req)));
