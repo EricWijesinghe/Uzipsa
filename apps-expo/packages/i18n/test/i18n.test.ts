@@ -27,7 +27,7 @@ describe('generated locales', () => {
 describe('labels', () => {
   const l = labels(t, 'ko');
   it('formats ICU placeholders', () => {
-    expect(t('loginCodeSentTo', { phone: '010-1234-5678' })).toBe('010-1234-5678(으)로 보냈어요');
+    expect(t('loginCodeSentTo', { phone: '010-1234-5678' })).toBe('010-1234-5678로 보낸 6자리 숫자예요.');
     expect(t('dhHomeNews', { brand: '우집사' })).toBe('우집사 소식');
   });
   it('names services and units from codes, falling back to the code', () => {

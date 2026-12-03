@@ -14,19 +14,24 @@ export function SecondaryButton({
   label,
   onPress,
   disabled = false,
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** A small line icon before the label (18), as the design draws 주소 추가 and 사진 추가. */
+  icon?: ReactNode;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={icon ? label : undefined}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [s.secondary, pressed ? s.pressed : null]}
     >
+      {icon}
       <Txt variant="label" color={disabled ? light.inkMuted : light.ink}>
         {label}
       </Txt>
@@ -386,6 +391,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: light.line,
     backgroundColor: light.surface,
+    flexDirection: 'row',
+    gap: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xl,
