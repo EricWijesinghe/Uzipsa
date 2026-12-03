@@ -1309,5 +1309,8 @@
   "afHint": "On: the desk, admin and team apps can fill passwords and text codes saved for this address. Needs the Apple Team ID under app links and the app-signing key fingerprints below.",
   "ruleStaleAccountDays": "Switch off unused staff accounts after (days: 0 = never, else 30 or more)",
   "ruleStaleIncludesAdmins": "Also switch off unused admin accounts",
-  "cRbDaily": "Every day"
+  "cRbDaily": "Every day",
+  "pnWelcomeDiscount": "First booking discount",
+  "pnDevSwitch": "Coupons and points when paying now",
+  "pnDevHint": "On, the customer app's pay-now step lets customers pick a coupon and use points. A coupon covering the whole price confirms the booking with no payment method. The server always sets the amount."
 }

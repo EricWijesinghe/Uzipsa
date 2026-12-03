@@ -12,6 +12,9 @@ type Row = [string, (api: Api) => Promise<unknown>, string, string, unknown?];
 
 const addr = { kind: 'apt', label: '집', road_address: 'r', detail: 'd', district_code: '11', size_pyeong: 20 };
 
+const DRAFT = { service_code: 's', address_id: 'a1', visit_date: '2026-12-10', start_hour: 9 };
+const PAY_NOW_BODY = { ...DRAFT, unit_index: null, coupon_id: null, consult: false };
+
 const customer: Row[] = [
   ['getMe', (a) => v1.getMe(a), 'GET', '/v1/me'],
   ['updateMe', (a) => v1.updateMe(a, { name: '김' }), 'PATCH', '/v1/me', { name: '김' }],
@@ -41,6 +44,34 @@ const customer: Row[] = [
   ['getSlots', (a) => v1.getSlots(a, '2026-12-01', true), 'GET', '/v1/slots?date=2026-12-01&quote=true'],
   ['estimateQuote', (a) => v1.estimateQuote(a, { size: 20 }), 'POST', '/v1/quote/estimate', { size: 20 }],
   ['getBooking', (a) => v1.getBooking(a, 'b1'), 'GET', '/v1/bookings/b1'],
+  [
+    'bookingPrice',
+    (a) => v1.bookingPrice(a, DRAFT, 'k1'),
+    'POST',
+    '/v1/bookings/price',
+    { ...PAY_NOW_BODY, coupon_id: 'k1' },
+  ],
+  ['myPoints', (a) => v1.myPoints(a), 'GET', '/v1/me/points'],
+  [
+    'bookCovered',
+    (a) => v1.bookCovered(a, DRAFT, 'k1'),
+    'POST',
+    '/v1/bookings',
+    { ...PAY_NOW_BODY, coupon_id: 'k1', expected_total: 0 },
+  ],
+  [
+    'startBookingCheckout',
+    (a) => v1.startBookingCheckout(a, 'card', DRAFT, { couponId: 'k1', expectedTotal: 40000, points: 500 }),
+    'POST',
+    '/v1/checkouts',
+    {
+      kind: 'booking',
+      method: 'card',
+      booking: { ...PAY_NOW_BODY, coupon_id: 'k1' },
+      expected_total: 40000,
+      points: 500,
+    },
+  ],
   [
     'confirmCovered',
     (a) => v1.confirmCovered(a, 'b1', { expected_final_price: 5000, expected_quote_message_id: 'm1' }),
@@ -546,6 +577,21 @@ const BOOKING = {
   created_at: 'c',
 };
 
+const ANSWERS: Record<string, unknown> = {
+  bookingPrice: { list_price: 45000, multi_discount: 0, discount: 5000, total: 40000 },
+  myPoints: { enabled: true, balance: 1000, max_use_bps: 1000 },
+  startBookingCheckout: {
+    id: 'ck1',
+    amount: 39500,
+    total: 40000,
+    points: 500,
+    order_name: '청소 예약',
+    method: 'card',
+    gateway: 'tosspayments',
+    channel_key: '',
+  },
+};
+
 describe.each([
   ['customer', customer],
   ['console', consoleRows],
@@ -558,9 +604,9 @@ describe.each([
         ? []
         : name === 'getBooking'
           ? BOOKING
-          : name === 'confirmCovered'
+          : name === 'confirmCovered' || name === 'bookCovered'
             ? { ...BOOKING, status: 1 }
-            : {},
+            : (ANSWERS[name] ?? {}),
     }));
     await run(api);
     expect(calls).toHaveLength(1);

@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.7.0] - Unreleased
+
+### Added
+- 바로 결제 쿠폰·포인트 (switch `pay_now_discounts`, off until the developer turns it on): in the phone app's pay-now step the customer picks a coupon (or none) and can use points up to the programme's limit, always leaving at least 1 won for the card. Every amount shown comes from the server's price, the checkout must match the price shown (otherwise 가격이 바뀌었어요 and no payment page opens), and Toss charges the final amount. A coupon that covers the whole price confirms the booking without a payment method. Off, the step pays the full price as before.
+
+### Security
+- Issuing a staff temporary password counts in the same per-address limit as sign-in, for every staff account.
+
 ## [3.6.0] - Unreleased
 
 ### Added
