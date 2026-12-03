@@ -617,11 +617,8 @@ class LanguageScreen extends StatelessWidget {
                 title: _langName(code, t),
                 selected: current == code,
                 onTap: () async {
+                  // The app only: server messages (push, SMS) stay Korean.
                   await deps.locale.set(code == null ? null : Locale(code));
-                  // Server-side messages (push, SMS) follow the account language too.
-                  deps.app.api.patch('/me', {
-                    'locale': deps.locale.effectiveCode,
-                  }).ignore();
                 },
               ),
             ),

@@ -1415,5 +1415,20 @@
   "rulesGroupCutover": "System cutover",
   "ruleFeature.cutover.counselor": "Counselor program switched over (off = emergency stop)",
   "ruleFeature.cutover.cleanus": "CLEANUS switched over (off = emergency stop)",
-  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)"
+  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)",
+  "cgGroupIcon": "Picture",
+  "cgGroupErrIcon": "Pick the picture again",
+  "navHintStaff": "Manage the staff accounts that use this console.",
+  "oaTransferCode": "New owner's 6-digit code",
+  "apPgPickMethod": "Choose a payment method",
+  "apPgReceiptMethod": "Method",
+  "cSetupPayMethods": "Payment methods",
+  "cSetupPayMethodsHint": "Turn the methods customers see on or off. Applies instantly.",
+  "dfCancelNote": "Free cancellation up to 2 days before the visit. Paying means you agree to the terms and the cancellation policy.",
+  "dfRequested": "Consultation requested.",
+  "dfManagerIntro": "A trained manager visits you.",
+  "dfFloor3": "The home is on floor 3 or higher",
+  "cTodoClear": "Nothing needs you right now.",
+  "tabChat": "Chat",
+  "moreContact": "Chat with us"
 }

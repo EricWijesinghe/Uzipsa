@@ -45,7 +45,7 @@ The bottom bar holds at most five tabs; the rest live under **More**.
 - **Jobs**: assigned jobs and field work (team leaders only).
 - **Work days**: accept or decline offered work days.
 - **Chat**: talk with the office and the team.
-- **Me**: team leader or worker, approval state, **Signed-in phone**, **Glass effect**, **[Sign out]**.
+- **Me**: team leader or worker, approval state, **Signed-in phone**, **Language**, **Glass effect**, **[Sign out]**. The app opens in Korean; tap the **언어** row to switch to English (tap again for Korean). The phone remembers the choice.
 - A worker who opens a leader's page by its address lands back on the first tab. The server checks every request too.
 
 ## 36.4 App lock

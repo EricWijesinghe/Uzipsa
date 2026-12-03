@@ -5,9 +5,9 @@ import { Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Dimensions, Pressable, Text } from 'react-native';
 
-import { ApiProvider, unwrap, useApi } from '@uzipsa/api';
+import { ApiProvider, secureKeyStore, unwrap, useApi } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
-import { initI18n } from '@uzipsa/i18n';
+import { i18next, initI18n } from '@uzipsa/i18n';
 import { GlassProvider } from '@uzipsa/ui/src/glass';
 import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
@@ -173,6 +173,37 @@ describe('shell', () => {
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
     expect(calls.find((c) => c.path === '/v1/auth/logout')?.body).toEqual({ refresh_token: 'r' });
     expect(await screen.findByLabelText('이메일')).toBeTruthy();
+  });
+
+  it('switches the whole console to English from the language row and keeps the choice', async () => {
+    const kept = jest.spyOn(secureKeyStore, 'set').mockResolvedValue(undefined);
+    try {
+      const { api } = fakeApi(() => ({ body: {} }), 'console');
+      await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_admin', subject: 'u1' });
+      const Layout = () => (
+        <ApiProvider api={api}>
+          <QueryClientProvider client={new QueryClient()}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </QueryClientProvider>
+        </ApiProvider>
+      );
+      await renderRouter(
+        { _layout: Layout, '(console)/_layout': ConsoleLayout, '(console)/[section]': SectionPage },
+        { initialUrl: '/inbox' },
+      );
+      await fireEvent.press(await screen.findByRole('button', { name: '주요 메뉴' }));
+      await fireEvent.press(screen.getByRole('button', { name: '언어' }));
+      expect(await screen.findByRole('button', { name: 'Language' })).toBeTruthy();
+      expect(screen.getByText('한국어')).toBeTruthy();
+      // A phone keeps it in SecureStore (no localStorage there), read back at the next start.
+      expect(kept).toHaveBeenCalledWith('uzipsa.console.lang', 'en');
+      await fireEvent.press(screen.getByRole('button', { name: 'Language' }));
+      expect(await screen.findByRole('button', { name: '언어' })).toBeTruthy();
+      expect(kept).toHaveBeenLastCalledWith('uzipsa.console.lang', 'ko');
+    } finally {
+      kept.mockRestore();
+      await act(() => i18next.changeLanguage('ko'));
+    }
   });
 
   it('swaps the rail for the top bar across the breakpoint with a fade, not a cut', async () => {

@@ -9,7 +9,7 @@ import { light, setTextFont, ToastProvider } from '@uzipsa/ui';
 import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
-import { ConsoleBrand, startLang } from '../src/brand';
+import { ConsoleBrand, restoreConsoleLang, startLang } from '../src/brand';
 import { ConsoleLockGate, createConsoleLock } from '../src/lock';
 import { installPasskeys } from '../src/passkeys';
 import { StepUpProvider } from '../src/stepup';
@@ -35,10 +35,7 @@ export default function RootLayout() {
   useEffect(() => {
     // Unreadable storage leaves the console signed out for now, but the stored session is never wiped for it: a
     // passing storage or WebCrypto error must not sign staff out of the session kept across the bundle swap (B4).
-    api.session
-      .restore()
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+    void Promise.allSettled([api.session.restore(), restoreConsoleLang()]).finally(() => setReady(true));
     let subject = api.session.snapshot().subject;
     const follow = () => (api.session.snapshot().signedIn ? realtime.connect() : realtime.disconnect());
     follow();

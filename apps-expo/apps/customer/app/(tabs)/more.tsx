@@ -6,11 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { logout, useApi, useSession } from '@uzipsa/api';
 import { couponUsable } from '@uzipsa/domain';
-import { useT } from '@uzipsa/i18n';
+import { LANG_NAMES, useT, type Lang } from '@uzipsa/i18n';
 import { BottomSheet, Hairline, ListRow, PrimaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { useCoupons, useMe } from '../../src/api';
 import { useOpenChat } from '../../src/chat';
+import { setCustomerLang } from '../../src/lang';
 import { dropPushToken } from '../../src/push-token';
 import { requireSignIn } from '../../src/sign-in';
 
@@ -21,7 +22,7 @@ const APP_VERSION = Constants.expoConfig?.version ?? '';
  * Guests see the public rows and a sign-in button.
  */
 export default function More() {
-  const { t, brand } = useT();
+  const { t, brand, lang } = useT();
   const api = useApi();
   const router = useRouter();
   const { signedIn } = useSession();
@@ -29,6 +30,11 @@ export default function More() {
   const coupons = (useCoupons().data ?? []).filter((c) => couponUsable(c));
   const openChat = useOpenChat();
   const [theme, setTheme] = useState(false);
+  const [langSheet, setLangSheet] = useState(false);
+  const chooseLang = (next: Lang) => {
+    setLangSheet(false);
+    void setCustomerLang(next);
+  };
   const nameMissing = me.data !== undefined && !me.data.name?.trim();
   const go = (path: string) => () => router.push(path);
   const member = (path: string) => () =>
@@ -74,6 +80,11 @@ export default function More() {
         <ListRow title={t('moreFaq')} onPress={go('/content/faq')} />
         <ListRow title={t('moreContact')} onPress={() => void openChat('other')} />
         <Hairline />
+        <ListRow
+          title={t('moreLanguage')}
+          trailing={<Txt color={light.inkMuted}>{LANG_NAMES[lang]}</Txt>}
+          onPress={() => setLangSheet(true)}
+        />
         <ListRow title={t('themeTitle')} onPress={() => setTheme(true)} />
         <ListRow title={t('morePrivacy')} onPress={go('/content/legal')} />
         <ListRow title={t('bizInfoTitle')} onPress={go('/more/business')} />
@@ -95,6 +106,18 @@ export default function More() {
           <Txt variant="small" color={light.inkMuted}>
             {t('themeLightOnly')}
           </Txt>
+        </View>
+      </BottomSheet>
+      <BottomSheet
+        visible={langSheet}
+        title={t('moreLanguage')}
+        onClose={() => setLangSheet(false)}
+        closeLabel={t('close')}
+      >
+        <View style={s.sheet}>
+          {(['ko', 'en'] as const).map((code) => (
+            <ListRow key={code} title={LANG_NAMES[code]} selected={lang === code} onPress={() => chooseLang(code)} />
+          ))}
         </View>
       </BottomSheet>
     </SafeAreaView>
