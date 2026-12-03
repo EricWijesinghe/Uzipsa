@@ -112,12 +112,36 @@ export function pricingFrom(p: Pricing, texts: PriceTexts): Pricing | null {
   return { type: 'quote' };
 }
 
-/** PUT body: the service as it was, with the new pricing and active flag. */
-export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean): Json => ({
+/** The card texts the website shows (content.name / content.desc), one field per language; a plain string is Korean. */
+export type CardTexts = { name_ko: string; name_en: string; desc_ko: string; desc_en: string };
+const textIn = (v: unknown, lang: 'ko' | 'en') =>
+  typeof v === 'string' ? (lang === 'ko' ? v : '') : str((v as Record<string, unknown> | null)?.[lang]);
+export const cardTexts = (content: Json | undefined): CardTexts => ({
+  name_ko: textIn(content?.name, 'ko'),
+  name_en: textIn(content?.name, 'en'),
+  desc_ko: textIn(content?.desc, 'ko'),
+  desc_en: textIn(content?.desc, 'en'),
+});
+
+/** Content with the card texts written back; an empty language is left out and an empty text removes its key. */
+export function withCardTexts(content: Json, t: CardTexts): Json {
+  const out: Json = { ...content };
+  for (const key of ['name', 'desc'] as const) {
+    const langs = Object.fromEntries(
+      (['ko', 'en'] as const).map((l) => [l, t[`${key}_${l}`].trim()] as const).filter(([, v]) => v !== ''),
+    );
+    if (Object.keys(langs).length) out[key] = langs;
+    else delete out[key];
+  }
+  return out;
+}
+
+/** PUT body: the service as it was, with the new pricing, active flag and card texts. */
+export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean, texts?: CardTexts): Json => ({
   pricing,
   needs_preparation: sv.needs_preparation ?? false,
   max_pyeong: sv.max_pyeong ?? null,
-  content: sv.content ?? {},
+  content: texts ? withCardTexts(sv.content ?? {}, texts) : (sv.content ?? {}),
   active,
   sort_order: sv.sort_order ?? 100,
 });
@@ -200,6 +224,10 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const { run, busy } = useRun();
   const [texts, setTexts] = useState(() => priceTexts(sv.pricing));
   const [active, setActive] = useState(sv.active !== false);
+  const [card, setCard] = useState(() => cardTexts(sv.content));
+  const cardField = (k: keyof CardTexts, label: string) => (
+    <LabeledField key={k} label={label} value={card[k]} onChangeText={(v) => setCard({ ...card, [k]: v })} />
+  );
   const field = (k: string, label: string) => (
     <LabeledField
       key={k}
@@ -212,7 +240,7 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const save = async () => {
     const pricing = pricingFrom(sv.pricing, texts);
     if (!pricing) return toast(t('cgServiceInvalid'));
-    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active)), { done: 'cSaved' });
+    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active, card)), { done: 'cSaved' });
     if (ok !== undefined) onClose();
   };
   const p = sv.pricing;
@@ -227,6 +255,11 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
       busy={busy}
     >
       <ToggleRow label={t('cActive')} hint={t('cgArchiveHint')} value={active} onChange={setActive} />
+      <Muted>{t('cgSvcTextsHint')}</Muted>
+      {cardField('name_ko', t('cgSvcNameKo'))}
+      {cardField('name_en', t('cgSvcNameEn'))}
+      {cardField('desc_ko', t('cgSvcDescKo'))}
+      {cardField('desc_en', t('cgSvcDescEn'))}
       {p.type === 'fixed' ? [field('price', t('listPrice')), field('minutes', t('cMinutes'))] : null}
       {p.type === 'unit' || p.type === 'counts'
         ? (p.units ?? []).map((u, i) => (

@@ -527,6 +527,20 @@ describe('서비스 가격', () => {
     });
   });
 
+  it('edits the card name and description the website price cards show', async () => {
+    const { calls } = await mount(<PricingScreen />, { ...routes(), 'PUT /v1/admin/services/move_in': {} });
+    await fireEvent.press(await screen.findByText('입주 청소'));
+    expect(screen.getByLabelText(t('cgSvcNameKo')).props.value).toBe('입주 청소');
+    await fireEvent.changeText(screen.getByLabelText(t('cgSvcNameEn')), ' Move-in ');
+    await fireEvent.changeText(screen.getByLabelText(t('cgSvcDescKo')), '새집 입주 전 청소');
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/services/move_in')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/services/move_in')[0]?.body).toMatchObject({
+      pricing: { type: 'quote' },
+      content: { name: { ko: '입주 청소', en: 'Move-in' }, desc: { ko: '새집 입주 전 청소' } },
+    });
+  });
+
   it('saves slot capacity, the cancel policy and a service group', async () => {
     const { calls } = await mount(<PricingScreen />, routes());
     await fireEvent.press(await screen.findByRole('button', { name: t('cSlotCapacity') }));

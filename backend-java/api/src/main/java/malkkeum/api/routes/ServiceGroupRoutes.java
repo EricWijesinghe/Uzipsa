@@ -120,6 +120,7 @@ public class ServiceGroupRoutes {
         if (!validUpdate(u)) throw ApiError.badRequest("invalid_group");
         tx.executeWithoutResult(st -> applyGroup(code, u));
         Ops.audit(db, "staff", a.id(), "service_group.update", code, Json.obj("services", u.services(), "active", u.active()));
+        SellerRoutes.invalidateFragments(); // the website price cards follow the new order
         return Http.json(200, Json.obj("ok", true));
     }
 

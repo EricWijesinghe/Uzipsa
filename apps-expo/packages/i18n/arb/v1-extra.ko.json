@@ -1396,5 +1396,10 @@
   "rulesGroupCutover": "시스템 전환",
   "ruleFeature.cutover.counselor": "상담 프로그램 전환됨 (끄면 비상 정지)",
   "ruleFeature.cutover.cleanus": "클린어스 전환됨 (끄면 비상 정지)",
-  "ruleFeature.cutover.brain": "브레인 전환됨 (끄면 비상 정지)"
+  "ruleFeature.cutover.brain": "브레인 전환됨 (끄면 비상 정지)",
+  "cgSvcNameKo": "카드 이름 (한국어)",
+  "cgSvcNameEn": "카드 이름 (영어)",
+  "cgSvcDescKo": "카드 설명 (한국어)",
+  "cgSvcDescEn": "카드 설명 (영어)",
+  "cgSvcTextsHint": "웹사이트 가격 카드에 바로 보여요. 비워 두면 기본 이름이 나와요."
 }

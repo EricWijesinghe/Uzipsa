@@ -36,7 +36,7 @@
     // Theme before first paint: no flash of the wrong theme.
     try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script defer src="assets/site.js"></script>
+  <script defer src="assets/site.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -87,7 +87,8 @@
           <p data-t="svc_sub">아래 가격은 실시간으로 반영돼요.</p>
           <p class="no-extra" data-t="no_extra">결제 후 추가 금액이 발생하지 않습니다.</p>
         </div>
-        <div class="grid" id="services-grid" aria-live="polite"></div>
+        <!-- The cards and their final prices come from the console data, rendered here on the server (seller-info price_grid). -->
+        <div class="grid" id="services-grid" aria-live="polite">{{httpInclude "/v1/public/seller-info?field=price_grid"}}</div>
       </div>
     </section>
 
