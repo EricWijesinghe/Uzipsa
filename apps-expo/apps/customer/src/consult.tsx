@@ -21,8 +21,8 @@ import { openPayPage } from './pay';
 import { usePayNowDiscounts } from './paynow-flow';
 
 /**
- * The last step's button. With the owner's consult_first switch off (the Uzipsa default) it shows the final price and
- * pays it at once; on, it asks for a consultation.
+ * The last step's button. With the owner's consult_first switch on (the Uzipsa default) it asks for a consultation;
+ * off, it shows the final price and pays it at once.
  */
 export function ConsultButton({ label }: { label?: string }) {
   return useConsultFirst() ? <AskButton label={label} /> : <PayNowButton label={label} />;
