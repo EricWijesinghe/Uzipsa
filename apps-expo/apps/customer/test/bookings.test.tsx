@@ -94,6 +94,39 @@ describe('내 예약', () => {
     await setup(ROUTES, server(), '/');
     expect(await screen.findByText(/다가오는 예약 · D-0/)).toBeTruthy();
   });
+
+  it('the home card opens its chat with 상담 열기 (c05 → c15)', async () => {
+    const base = server();
+    const route: Server = (call) =>
+      call.method === 'GET' && call.path === '/v1/chat/threads'
+        ? { body: [{ id: 't4', topic: 'kitchen', booking_id: 'b2', last_message_at: TODAY }] }
+        : base(call);
+    const { calls } = await setup(ROUTES, route, '/');
+    await fireEvent.press(await screen.findByRole('button', { name: '상담 열기' }));
+    await waitFor(() => expect(callsTo(calls, 'GET', '/v1/chat/threads/t4/messages').length).toBeGreaterThan(0));
+  });
+
+  it('내 쿠폰함 swaps home to the member coupons in place (c05a)', async () => {
+    const base = server();
+    const route: Server = (call) =>
+      call.method === 'GET' && call.path === '/v1/me/coupons'
+        ? {
+            body: [
+              { id: 'k1', name: '봄맞이 쿠폰', amount: 5000, expires_at: '2099-12-31T00:00:00Z' },
+              { id: 'k2', name: '후기 쿠폰', amount: 3000, expires_at: '2099-01-31T00:00:00Z', used_booking_id: 'b3' },
+            ],
+          }
+        : base(call);
+    await setup(ROUTES, route, '/');
+    await fireEvent.press(await screen.findByRole('tab', { name: '내 쿠폰함' }));
+    expect(await screen.findByText('사용할 수 있는 쿠폰 1장')).toBeTruthy();
+    expect(screen.getByText('5,000원')).toBeTruthy();
+    expect(screen.getByText('봄맞이 쿠폰 · 모든 서비스 · 12월 31일까지')).toBeTruthy();
+    expect(screen.getByText('후기 쿠폰 · 사용 완료')).toBeTruthy();
+    expect(screen.queryByText(/다가오는 예약/)).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: '전체' }));
+    expect(await screen.findByText(/다가오는 예약 · D-0/)).toBeTruthy();
+  });
 });
 
 describe('request status', () => {

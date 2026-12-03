@@ -175,7 +175,7 @@ describe('더보기', () => {
   it('offers a guest the phone sign-in', async () => {
     await setup(ROUTES, server(), '/more', { signedIn: false });
     await fireEvent.press(await screen.findByRole('button', { name: '휴대폰 번호로 시작하기' }));
-    expect(await screen.findByLabelText('휴대폰 번호를 알려주세요')).toBeTruthy();
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
   });
 
   it('lists usable coupons first, then used ones', async () => {
@@ -257,8 +257,8 @@ describe('account', () => {
 
   it('keeps required consents on and saves the optional ones', async () => {
     const { calls } = await setup(ROUTES, server(), '/more/consents');
-    await fireEvent.press(await screen.findByRole('checkbox', { name: '이용약관 동의, 필수' }));
-    expect(screen.getByRole('checkbox', { name: '이용약관 동의, 필수' }).props.accessibilityState).toMatchObject({
+    await fireEvent.press(await screen.findByRole('checkbox', { name: /^이용약관 동의, 필수/ }));
+    expect(screen.getByRole('checkbox', { name: /^이용약관 동의, 필수/ }).props.accessibilityState).toMatchObject({
       checked: true,
     });
     expect(screen.getByRole('button', { name: '저장', disabled: true })).toBeTruthy();
