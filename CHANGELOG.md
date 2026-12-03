@@ -18,6 +18,7 @@ from the release branches; no tags existed for them.
 
 ### Changed
 - Console and team app accessibility: the selected menu item in the console and the inactive tab names in the team app are now dark enough to read on every background (WCAG AA), the console's 더보기 heading is easier to tap (44 pt, same look) and so are the filter chips in the phone apps (the web console does not widen them), the console shows a focus ring when moved through with the keyboard, and the setup progress bar no longer slides when the device asks for reduced motion. Screen tests now fail when a button has no role, no label, a label left as an untranslated copy key, or a stated size under 44 pt.
+- New 우집사 app icon and logo from DODA (blue, approved 2026-12-03) in the customer, team and consultation apps, the Android icon background (#3575E8), the white iPhone launch screen with the blue wordmark, the website tab icon, home-screen icons and header mark, the web apps' icons, the customer web app's loading screen, the link preview picture shown when the website is shared (KakaoTalk and others), and the Play Store icon file (docs/store). Phones show the new icon after the next store build; the old teal icon and the website's house mark are gone from the builds.
 
 ### Fixed
 - The developer console's switch card now lists 예약금 · 입금 (`office_money`) and 계정 관리 (`account_control`); before, neither could be turned on from the console.

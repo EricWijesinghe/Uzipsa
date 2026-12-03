@@ -183,8 +183,8 @@ export function buildConfig(env: Env): ExpoConfig {
       package: 'kr.co.uzipsa.customer',
       versionCode: build,
       icon: './assets/icon.png',
-      // The white wordmark inside the 66 dp safe zone on the middle colour of the iOS icon's gradient.
-      adaptiveIcon: { foregroundImage: './assets/android-icon-foreground.png', backgroundColor: '#27A2BD' },
+      // The white wordmark inside the 66 dp safe zone on the middle colour of the icon's blue gradient (#4A9BFF to #1F4FD1).
+      adaptiveIcon: { foregroundImage: './assets/android-icon-foreground.png', backgroundColor: '#3575E8' },
       googleServicesFile: firebaseFile(env, 'GOOGLE_SERVICES_JSON', './firebase/google-services.json'),
       permissions: ['android.permission.POST_NOTIFICATIONS'],
     },
