@@ -28,6 +28,26 @@ export function addressStep(
   return only && fitsService(only, s) ? { next: 'schedule', addressId: only.id } : { next: 'address' };
 }
 
+/** Tools a customer lays out before a service that needs them (c10 준비물 안내, c13 준비물 체크). */
+export const PREP_TOOLS: readonly MessageKey[] = [
+  'tool_vacuum',
+  'tool_trash',
+  'tool_mop',
+  'tool_cloth',
+  'tool_gloves',
+  'tool_sponge',
+  'tool_spray',
+];
+
+/** The wished hour as a one-hour window: "오전 8시~9시", "오전 11시~오후 12시" / "8 AM–9 AM". */
+export function hourWindow(hour: number, lang: Lang): string {
+  const start = hourLabel(hour, lang);
+  const end = hourLabel((hour + 1) % 24, lang);
+  if (lang !== 'ko') return `${start}–${end}`;
+  const samePeriod = hour + 1 !== 12 && hour + 1 !== 24;
+  return `${start}~${samePeriod ? end.replace(/^\S+ /, '') : end}`;
+}
+
 /** Request tracker (3 steps): requested, confirmed by payment, done. */
 export const requestStep = (status: number) => (status <= 0 ? 0 : status >= 3 ? 2 : 1);
 

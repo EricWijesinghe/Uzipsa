@@ -57,6 +57,8 @@ import tools.jackson.databind.annotation.JsonNaming;
 public class BookingRoutes {
     static final List<String> CANCEL_REASONS = List.of("schedule", "provider", "price", "other");
     static final int MAX_NOTE = 300;
+    /** The customer's 방문 요청사항 (one text in the app, design c13b). */
+    static final int MAX_VISIT_NOTE = 500;
     static final int MAX_REVIEW_CHARS = 1000;
     static final int MAX_REVIEW_PHOTOS = 5;
 
@@ -252,7 +254,7 @@ public class BookingRoutes {
         Notes n = strictBody(req, Notes.class);
         BookingRow b = BookingRow.owned(db, a.id(), id);
         for (String v : new String[] {n.entry(), n.parking(), n.other()}) {
-            if (v != null && Text.charCount(v) > MAX_NOTE) throw ApiError.badRequest("note_too_long");
+            if (v != null && Text.charCount(v) > MAX_VISIT_NOTE) throw ApiError.badRequest("note_too_long");
         }
         // The door code is stored encrypted and never in visit_notes; a blank entry clears it.
         Map<String, Object> notes = new TreeMap<>(Json.obj("entry", n.entry(), "parking", n.parking(), "other", n.other()));

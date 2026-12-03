@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.0] - Unreleased
+
+### Changed
+- Customer app, design v1.9 for the request steps: 주소 추가 / 주소 수정 are one column of fields (주소 opens the address search, 상세 주소, 평수 with its unit, and a name chip 집 · 회사 · 부모님 댁 · 기타; the district comes from the address, its chips show only when it cannot be told); 희망 날짜·시간 shows the service time, the wished day and hour with 변경, and picks them in a calendar sheet (from tomorrow) and an hour sheet (open hours under 오전 / 오후, the latest start for the service's length); 상담 요청 접수 lists 희망 일시 between two lines; 예약 상세 before payment (상담 중) shows 희망 day and hour, two plain lines in place of the box, two steps (예약 확정, 서비스 완료), a 준비물 체크 with the count, the address with its size and a 방문 요청사항 row, with 요청 취소 and 상담 열기 at the bottom. 요청 취소 asks once and cancels at once (nothing was paid), then opens 내 예약.
+- 방문 요청사항 is its own screen from 예약 상세: one text up to 500 characters (the server now takes 500) with chips that add a ready sentence. The old separate parking line is shown in that text.
+
 ## [3.9.0] - Unreleased
 
 ### Added

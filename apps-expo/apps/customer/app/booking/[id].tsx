@@ -1,48 +1,27 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getBrand, listMessages, queryKeys, saveNotes, useApi, type Booking } from '@uzipsa/api';
+import { getBrand, listMessages, useApi, type Booking } from '@uzipsa/api';
 import { dateLabel, isActive, seoulDate, serviceIcon, v1Stage } from '@uzipsa/domain';
-import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  Field,
-  Icon,
-  MIN_TOUCH,
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-  Txt,
-  light,
-  radii,
-  space,
-  useToast,
-} from '@uzipsa/ui';
+import { useT } from '@uzipsa/i18n';
+import { Icon, MIN_TOUCH, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { useBooking, useServices } from '../../src/api';
 import { BookingIntake, BookingTimeline } from '../../src/booking-extras';
 import { useCancel } from '../../src/cancel';
 import { useOpenChat } from '../../src/chat';
-import { addressLine, hourRange, monthDay } from '../../src/flow';
+import { addressLine, hourRange, monthDay, PREP_TOOLS as TOOLS } from '../../src/flow';
 import { BackHeader } from '../../src/header';
+import { notesPreview } from '../../src/notes';
 import { STAR } from '../../src/review-parts';
 import { useReview } from '../../src/review';
 import { Loading, StageChip } from '../../src/screen';
 
-const NOTE_MAX = 300;
 const HOUR_MINUTES = 60;
-const TOOLS: readonly MessageKey[] = [
-  'tool_vacuum',
-  'tool_trash',
-  'tool_mop',
-  'tool_cloth',
-  'tool_gloves',
-  'tool_sponge',
-  'tool_spray',
-];
 /** Chat lines that say why a booking closed (c24, c24a). */
 const CLOSING = new Set(['pay_request_expired', 'request_expired', 'booking_cancelled', 'status_changed']);
 // shortcut: ticked tools live for the app session only; store them on the booking if customers ask to keep them.
@@ -337,62 +316,24 @@ function Contact({ label, number }: { label: string; number: string }) {
   );
 }
 
-const noteText = (b: Booking, key: string) => {
-  const v = (b.visit_notes as Record<string, unknown> | undefined)?.[key];
-  return typeof v === 'string' ? v : '';
-};
-
-/** 방문 요청사항: a row with the first saved line; opens how to get in, parking, anything else, saved together. */
+/** 방문 요청사항: a row with the request's first line; opens its own screen (c13b). */
 function VisitNotes({ booking }: { booking: Booking }) {
-  const { t, error } = useT();
-  const api = useApi();
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [entry, setEntry] = useState(() => noteText(booking, 'entry'));
-  const [parking, setParking] = useState(() => noteText(booking, 'parking'));
-  const [other, setOther] = useState(() => noteText(booking, 'other'));
-  const [busy, setBusy] = useState(false);
-  const first = [entry, parking, other].map((v) => v.trim()).find((v) => v !== '');
-  const save = async () => {
-    setBusy(true);
-    try {
-      await saveNotes(api, booking.id, { entry: entry.trim(), parking: parking.trim(), other: other.trim() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.booking(booking.id) });
-      toast(t('notesSaved'));
-      setOpen(false);
-    } catch (e) {
-      toast(error(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (label: string, value: string, set: (v: string) => void) => (
-    <Field value={value} onChangeText={set} placeholder={label} accessibilityLabel={label} maxLength={NOTE_MAX} />
-  );
+  const { t } = useT();
+  const router = useRouter();
+  const first = notesPreview(booking);
   return (
-    <>
-      <Line
-        icon="edit-note"
-        onPress={() => setOpen(!open)}
-        trailing={<MaterialIcons name={open ? 'expand-less' : 'chevron-right'} size={22} color={light.inkMuted} />}
-      >
-        <Txt>{t('visitNotes')}</Txt>
-        {first && !open ? (
-          <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
-            {first}
-          </Txt>
-        ) : null}
-      </Line>
-      {open ? (
-        <View style={s.notes}>
-          {field(t('notesEntry'), entry, setEntry)}
-          {field(t('notesParking'), parking, setParking)}
-          {field(t('notesOther'), other, setOther)}
-          <SecondaryButton label={t('save')} onPress={() => void save()} disabled={busy} />
-        </View>
+    <Line
+      icon="edit-note"
+      onPress={() => router.push(`/visit-notes/${booking.id}`)}
+      trailing={<MaterialIcons name="chevron-right" size={22} color={light.inkMuted} />}
+    >
+      <Txt>{t('visitNotes')}</Txt>
+      {first ? (
+        <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
+          {first}
+        </Txt>
       ) : null}
-    </>
+    </Line>
   );
 }
 
@@ -453,7 +394,6 @@ const s = StyleSheet.create({
   toolOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   touch: { minHeight: MIN_TOUCH },
-  notes: { gap: space.sm },
   contact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: CONTACT },
   footer: {
     flexDirection: 'row',

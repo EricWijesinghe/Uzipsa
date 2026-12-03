@@ -151,8 +151,8 @@ class WaitlistCasesTest {
         assertEquals(200, notes.status(), notes.toString());
         assertTrue(notes.body().get("entry_code_set").asBoolean());
         assertEquals("{\"other\":null,\"parking\":\"B1\"}", notes.body().get("visit_notes").toString(), "the code never sits in the notes");
-        assertEquals(List.of(400, "note_too_long"), List.of(call(app, "PUT", "/v1/bookings/" + a + "/notes", c.token(), Map.of("other", "x".repeat(301))).status(),
-                call(app, "PUT", "/v1/bookings/" + a + "/notes", c.token(), Map.of("other", "x".repeat(301))).code()));
+        assertEquals(List.of(400, "note_too_long"), List.of(call(app, "PUT", "/v1/bookings/" + a + "/notes", c.token(), Map.of("other", "x".repeat(501))).status(),
+                call(app, "PUT", "/v1/bookings/" + a + "/notes", c.token(), Map.of("other", "x".repeat(501))).code()));
         Common.Res hh = call(app, "PUT", "/v1/bookings/" + a + "/household", c.token(), Map.of("allergies", " 고양이 ", "floor", 3));
         assertEquals(200, hh.status(), hh.toString());
         assertEquals("고양이", hh.body().path("household").path("allergies").asString());

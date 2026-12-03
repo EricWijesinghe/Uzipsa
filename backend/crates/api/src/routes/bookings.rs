@@ -697,12 +697,14 @@ struct Notes {
 }
 
 pub(crate) const MAX_NOTE: usize = 300;
+/// The customer's 방문 요청사항 (one text in the app, design c13b).
+const MAX_VISIT_NOTE: usize = 500;
 
 async fn update_notes(State(s): State<AppState>, Customer(a): Customer, Path(id): Path<Uuid>, Json(n): Json<Notes>) -> ApiResult<Json<BookingRow>> {
     let b = owned(&s, a.id, id).await?;
     if [&n.entry, &n.parking, &n.other]
         .iter()
-        .any(|v| v.as_ref().is_some_and(|t| t.chars().count() > MAX_NOTE))
+        .any(|v| v.as_ref().is_some_and(|t| t.chars().count() > MAX_VISIT_NOTE))
     {
         return Err(ApiError::BadRequest("note_too_long"));
     }
