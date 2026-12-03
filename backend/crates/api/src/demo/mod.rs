@@ -239,6 +239,15 @@ pub async fn clear(db: &PgPool, config: &Config) -> Result<Report, DemoError> {
     sqlx::query("DELETE FROM settings WHERE key = 'business' AND value->>'demo' = 'true'")
         .execute(&mut *tx)
         .await?;
+    // The store-review login the Java `demo review-accounts` made (its reserved number only; a developer-set one stays).
+    sqlx::query("DELETE FROM settings WHERE key = 'team_review_account' AND value->>'phone' = '01000099002'")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL AND subject IN (SELECT id FROM pros WHERE demo AND phone = '01000099002')",
+    )
+    .execute(&mut *tx)
+    .await?;
     set_append_only_guards(&mut tx, true).await?;
     tx.commit().await?;
     match tokio::fs::remove_file(placeholder_path(config)).await {
