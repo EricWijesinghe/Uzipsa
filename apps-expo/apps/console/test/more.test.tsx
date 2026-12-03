@@ -319,7 +319,7 @@ describe('내 계정', () => {
   it('offers no way to claim the developer role, even with no developer yet', async () => {
     await mount(<AccountScreen />, routes({ id: 'me', is_owner: false, owner_exists: false }));
     expect((await screen.findAllByText(t('oaPassword'))).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: t('oaClaim') })).toBeNull();
+    expect(screen.queryByRole('button', { name: /소유자 되기/ })).toBeNull();
     expect(screen.queryByText(t('oaTransfer'))).toBeNull();
   });
 });

@@ -24,6 +24,12 @@ from the release branches; no tags existed for them.
 - The import check reads the staged rows page by page, so a large import needs less server memory.
 - The server's memory is sized from the container's memory limit: the same 208 MiB under the standard 512 MB limit, and more when the limit is raised, without changing any setting.
 - Stopping the server (`docker stop`, an update or a restart) gives it 45 seconds to finish open requests and the running job pass instead of 10, and a stop that comes during start-up also ends cleanly with exit code 0. The install test now checks that exit code.
+- Team app: the bottom bar keeps at most five tabs. Team leaders see 작업, 근무, 채팅, 더보기 and 내 정보; workers see 근무, 채팅, 더보기 and 내 정보. 정산 (leaders only), 통계 and 공지 moved under 더보기. A worker who opens a leader's page by its address lands back on the first tab.
+- Team app: 공용 계정 moved from 내 정보 to a 더보기 row, shown only to team leaders and pool workers and only while the company vault switch is on (the server answers off or not allowed, and the row stays away). With nothing shared, the page says so.
+- Console: 팀 앱 기기 and 작업자 have their own menu icons (a phone and a person) instead of sharing them with 직원 and 파트너.
+
+### Removed
+- The unused 소유자 지정 strings (oaClaim, oaClaimTitle, oaClaimBody, oaClaimDone) from the app copy; nobody can claim the developer role from a screen.
 
 ## [3.7.0] - Unreleased
 

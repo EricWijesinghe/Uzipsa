@@ -14,8 +14,11 @@ import Crew from '../app/(tabs)/crew';
 import Chat from '../app/(tabs)/chat';
 import Jobs from '../app/(tabs)/jobs';
 import Me from '../app/(tabs)/me';
+import More from '../app/(tabs)/more';
 import Notices from '../app/(tabs)/notices';
+import Settle from '../app/(tabs)/settle';
 import Stats from '../app/(tabs)/stats';
+import Vault from '../app/(tabs)/vault';
 import Index from '../app/index';
 import JobDetail from '../app/job/[id]';
 import SignIn from '../app/sign-in';
@@ -82,6 +85,9 @@ async function setup(server: (c: FakeCall) => Answer, initialUrl: string, role: 
       '(tabs)/stats': Stats,
       '(tabs)/chat': Chat,
       '(tabs)/notices': Notices,
+      '(tabs)/more': More,
+      '(tabs)/settle': Settle,
+      '(tabs)/vault': Vault,
       'job/[id]': JobDetail,
     },
     { initialUrl },
