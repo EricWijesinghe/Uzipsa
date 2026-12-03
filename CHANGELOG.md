@@ -20,6 +20,9 @@ from the release branches; no tags existed for them.
 - Turning on the company vault before its self-test now says to do the vault test (create, show, rotate keys) instead of the temporary-password one.
 - Manual: the team app's 공용 계정 is under 더보기 (it said 내 정보), and the unused-accounts setting is under 서버·알림 기준.
 
+### Tests
+- Whole-flow checks on a live server: a phone order from the desk through the booking details link, the deposit, the team leader's day (start, photos, inspection signature, done), the daily settle and the admin's confirmation into the payout list; a payment request paid now with a coupon and points, cancelled by the customer (card, points and coupon back) and by the desk (the refund waits for a second person); and an import that cannot be taken back once its old system is switched over.
+
 ## [3.8.0] - Unreleased
 
 ### Added
