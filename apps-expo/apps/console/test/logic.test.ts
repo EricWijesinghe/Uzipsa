@@ -14,11 +14,19 @@ import { contentBody, contentDraft } from '../src/screens/content';
 import { customerSubtitle } from '../src/screens/customers';
 import { manualRefundBody, officeActions } from '../src/screens/office-money';
 import { canApprove, crewPros, payeeAccountBody, payeeBy } from '../src/screens/payout-accounts';
-import { customerLine, previewText, sendsOnEnter, topicIcon } from '../src/screens/inbox';
+import { menuRows, opensCommand } from '../src/screens/command';
+import {
+  customerLine,
+  previewText,
+  requestLine as payRequestLine,
+  sendsOnEnter,
+  topicIcon,
+  topicTitle,
+} from '../src/screens/inbox';
 import { couponBody, parsePhones } from '../src/screens/marketing';
 import { shownText } from '../src/screens/notify';
 import { alertsBody, checkValue } from '../src/screens/ops';
-import { factLines, overrideRatio } from '../src/screens/payment-request';
+import { factLines, overrideRatio, payWithinHours } from '../src/screens/payment-request';
 import {
   bpsToPct,
   capacityBody,
@@ -36,7 +44,18 @@ import {
 import { groupBody, groupDraft, groupProblem, toggleIn } from '../src/screens/pricing-groups';
 import { phoneMatches, requestLine } from '../src/screens/privacy';
 import { devOnlyKey, ruleChanges, ruleLabel, ruleLabelKey, viewerItems, type RuleItem } from '../src/screens/rules';
-import { areaOf, byDay, dayHeader, matchesStage, NO_FILTERS, paidCounts, scheduleQuery } from '../src/screens/schedule';
+import {
+  areaOf,
+  byDay,
+  dayHeader,
+  matchesStage,
+  NO_FILTERS,
+  paidCounts,
+  rowFacts,
+  rowTitle,
+  scheduleQuery,
+  shortService,
+} from '../src/screens/schedule';
 import {
   businessBody,
   businessForm,
@@ -50,6 +69,8 @@ import { inviteBody, staffActionsOpen, staffLine } from '../src/screens/staff';
 initI18n('ko');
 const t: T = (key, params) => i18next.t(key, params ?? {});
 const l = { t, ...labels(t, 'ko') };
+// Helpers that also format dates take the language with the labels.
+const kl = { ...l, lang: 'ko' as const };
 
 const booking = (patch: Partial<Booking>): Booking => ({
   id: 'b1',
@@ -85,15 +106,33 @@ describe('inbox', () => {
     expect(previewText(l, { kind: 'text', body: { text: '안녕하세요' } })).toBe('안녕하세요');
     expect(previewText(l, { kind: 'photo', body: {} })).toBe(t('chatPhoto'));
     expect(previewText(l, { kind: 'quote', body: { final_price: 45000 } })).toBe('결제 요청 · 45,000원');
-    expect(previewText(l, { kind: 'card', body: {} })).toBe('상담 신청');
+    // Design v1.9 k02: a sentence for the request card, not its kind
+    expect(previewText(l, { kind: 'card', body: {} })).toBe('상담이 접수됐어요');
     expect(previewText(l, { kind: 'system', body: { code: 'never_heard_of' } })).toBe(t('sysUnknown'));
     expect(previewText(l, { kind: 'future', body: null })).toBe('');
     expect(previewText(l, null)).toBe('');
     expect(topicIcon('kitchen')).toBe('svc_kitchen');
-    expect(topicIcon('receipt')).toBe('c_chat');
+    expect(topicIcon('receipt')).toBe('faq_bubble');
+    expect(topicTitle(l, 'other')).toBe('일반 문의');
+  });
+
+  it('sums up a sent payment request with the hours left to pay', () => {
+    const now = new Date('2026-11-25T00:00:00Z');
+    const b = {
+      ...booking({ status: 0, final_price: 50000 }),
+      visit_date: '2026-11-27',
+      start_hour: 9,
+      pay_due_at: '2026-11-26T23:00:00Z',
+    };
+    expect(payRequestLine(kl, b, now)).toBe('결제 요청 · 11월 27일 (금) 오전 9시 · 50,000원 · 47시간 남음');
+    expect(payRequestLine(kl, { ...b, final_price: null }, now)).toBeNull();
+    expect(payRequestLine(kl, { ...b, status: 1 }, now)).toBeNull();
   });
 
   it('shows the price against the estimate and flattens answers', () => {
+    expect(payWithinHours({ payment_request_hours: 24 })).toBe(24);
+    expect(payWithinHours({ payment_request_hours: 0 })).toBe(48);
+    expect(payWithinHours(undefined)).toBe(48);
     expect(overrideRatio(90000, 50000)).toBe('1.8');
     expect(overrideRatio(1, 0)).toBe('-');
     expect(factLines({ rooms: 2, extra: { a: 1 }, none: null })).toEqual([
@@ -144,8 +183,24 @@ describe('schedule', () => {
     expect(paidCounts([paid, done, cancelled])).toEqual({ '2026-12-02': 1, '2026-11-03': 1 });
     expect(dayHeader(t, today, today, 'ko')).toMatch(/^오늘 · 11월 26일/);
     expect(dayHeader(t, '2026-11-27', today, 'ko')).toMatch(/^11월 27일/);
-    expect(areaOf(booking({ address: { road_address: '서울특별시 강남구 테헤란로 1' } }))).toBe('서울특별시 강남구');
+    expect(areaOf(booking({ address: { road_address: '서울특별시 강남구 테헤란로 1' } }))).toBe('강남구');
+    expect(areaOf(booking({ address: { road_address: '세종특별자치시 한누리대로 2130' } }))).toBe('한누리대로');
     expect(areaOf(booking({}))).toBe('');
+  });
+
+  it('writes a row as design v1.9 k05: 희망 and 예상 before a payment request', () => {
+    expect(shortService('에어컨 청소')).toBe('에어컨');
+    expect(shortService('소독·방역')).toBe('소독·방역');
+    const wish = booking({
+      start_hour: 8,
+      estimate: 484000,
+      address: { road_address: '서울특별시 양천구 월드컵북로 115' },
+    });
+    expect(rowTitle(kl, wish)).toBe(`희망 오전 8시 · ${shortService(l.service('kitchen'))}`);
+    expect(rowFacts(l, wish)).toBe('U-1 · 양천구 · 예상 484,000원');
+    const paid = booking({ status: 1, final_price: 119000 });
+    expect(rowTitle(kl, paid)).toBe(`오전 9시 · ${shortService(l.service('kitchen'))}`);
+    expect(rowFacts(l, paid)).toBe('U-1 · 119,000원');
   });
 
   it('offers 완료 처리 only for paid visits without a partner, 취소 · 환불 until done', () => {
@@ -685,12 +740,41 @@ describe('browser files', () => {
 });
 
 describe('sendsOnEnter', () => {
-  it('sends on Enter only: not with Shift, not while a Hangul syllable is being composed', () => {
-    expect(sendsOnEnter({ key: 'Enter' })).toBe(true);
-    expect(sendsOnEnter({ key: 'Enter', shiftKey: true })).toBe(false);
-    expect(sendsOnEnter({ key: 'Enter', isComposing: true })).toBe(false);
-    expect(sendsOnEnter({ key: 'Enter', keyCode: 229 })).toBe(false);
-    expect(sendsOnEnter({ key: 'a' })).toBe(false);
+  it('sends on Ctrl+Enter (design v1.9): a plain Enter breaks the line, a Hangul syllable in progress never sends', () => {
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true })).toBe(true);
+    expect(sendsOnEnter({ key: 'Enter', metaKey: true })).toBe(true);
+    expect(sendsOnEnter({ key: 'Enter' })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true, isComposing: true })).toBe(false);
+    expect(sendsOnEnter({ key: 'Enter', ctrlKey: true, keyCode: 229 })).toBe(false);
+    expect(sendsOnEnter({ key: 'a', ctrlKey: true })).toBe(false);
+  });
+});
+
+describe('검색 · 명령 (k00a)', () => {
+  const sections = [
+    { slug: 'inbox', icon: 'c_chat', name: '상담함' },
+    { slug: 'pricing', icon: 'c_pricing', name: '서비스 가격' },
+  ];
+  const services = [
+    { code: 'aircon', name: '에어컨 청소' },
+    { code: 'kitchen', name: '주방 청소' },
+  ];
+  const price = (name: string) => `서비스 가격 › ${name}`;
+
+  it('opens with Ctrl K or ⌘K', () => {
+    expect(opensCommand({ key: 'k', ctrlKey: true })).toBe(true);
+    expect(opensCommand({ key: 'K', metaKey: true })).toBe(true);
+    expect(opensCommand({ key: 'k' })).toBe(false);
+  });
+
+  it('finds menus by name and services as their price row, only for a viewer with 서비스 가격', () => {
+    expect(menuRows('', sections, services, price, '가격 수정')).toEqual([]);
+    const rows = menuRows('에어컨', sections, services, price, '가격 수정');
+    expect(rows.map((r) => [r.title, r.note, r.href])).toEqual([
+      ['서비스 가격 › 에어컨 청소', '가격 수정', '/pricing'],
+    ]);
+    expect(menuRows('상담', sections, services, price, '').map((r) => r.href)).toEqual(['/inbox']);
+    expect(menuRows('에어컨', sections.slice(0, 1), services, price, '')).toEqual([]);
   });
 });
 

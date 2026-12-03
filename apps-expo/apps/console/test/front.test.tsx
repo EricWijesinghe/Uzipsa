@@ -7,6 +7,7 @@ import { addDays, dateLabel, seoulDate } from '@uzipsa/domain';
 import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import BannersScreen from '../src/screens/banners';
+import { CommandPalette } from '../src/screens/command';
 import InboxScreen from '../src/screens/inbox';
 import PricingScreen from '../src/screens/pricing';
 import ScheduleScreen from '../src/screens/schedule';
@@ -144,24 +145,31 @@ describe('상담함', () => {
 
     expect(await screen.findByText(t('inboxSummaryTitle'))).toBeTruthy();
     expect(screen.getByText('언제 가능할까요?')).toBeTruthy();
-    expect(screen.getByText(t('previewRequestCard'))).toBeTruthy();
+    // Design v1.9 k03: the request card reads as the customer's line, the summary says 금액 once a request went out
+    expect(screen.getByText(t('cRequestCardEstimate', { service: t('svc_kitchen'), amount: '50,000원' }))).toBeTruthy();
+    expect(screen.getByText(t('inboxSummaryVisit'))).toBeTruthy();
+    expect(screen.queryByText(t('inboxSummaryHope'))).toBeNull();
     expect(screen.getByText('주차 가능')).toBeTruthy();
     expect(screen.getByText('서울특별시 강남구 테헤란로 1 101호')).toBeTruthy();
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/threads/t1/read')).toHaveLength(1));
 
-    await fireEvent.changeText(screen.getByLabelText(t('chatHint')), '  내일 오전 가능해요 ');
+    await fireEvent.changeText(screen.getByLabelText(t('cReplyHint')), '  내일 오전 가능해요 ');
     await fireEvent.press(screen.getByRole('button', { name: t('chatSend') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/threads/t1/messages')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/threads/t1/messages')[0]?.body).toEqual({
       kind: 'text',
       text: '내일 오전 가능해요',
     });
+    expect(await screen.findByText(t('cReplySent'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('quoteResend') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b1/resend-quote')).toHaveLength(1));
     expect(await screen.findByText(t('quoteResent'))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cOpenBooking') }));
+    expect(mockPush).toHaveBeenCalledWith('/schedule?booking=b1');
+    mockPush.mockReset();
+    await fireEvent.press(screen.getByRole('link', { name: t('cOpenBooking') }));
     expect(mockPush).toHaveBeenCalledWith('/schedule?booking=b1');
 
     await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
@@ -178,20 +186,25 @@ describe('상담함', () => {
 
     expect(await screen.findByText('rooms')).toBeTruthy();
     expect(screen.getAllByText(t('cPayRequestTitle')).length).toBeGreaterThan(0);
-    // Hour chips follow the owner's 8–18, not a fixed 7–20.
+    expect(screen.getByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
+    expect(screen.getByText(t('cAutoCalc'))).toBeTruthy();
+    // The hour list under its field follows the owner's 8–18, not a fixed 7–20.
+    expect(screen.getByText(t('cVisitHourRange', { start: 8, end: 18 }))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: `${t('quoteVisit')} 오전 10시` }));
     expect(screen.queryByRole('button', { name: '오전 7시' })).toBeNull();
     expect(screen.getByRole('button', { name: '오전 8시' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '오후 6시' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '오후 7시' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '오후 3시' }));
+    expect(screen.getByRole('button', { name: `${t('quoteVisit')} 오후 3시` })).toBeTruthy();
     expect(screen.queryByText(t('cProQuotes'))).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText(t('cFinalPrice')), '');
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '');
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
     expect(screen.getByText(t('cInvalidValue'))).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/bookings/b1/send-quote')).toHaveLength(0);
 
-    await fireEvent.changeText(screen.getByLabelText(t('cFinalPrice')), '120000');
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '120000');
     await fireEvent.changeText(screen.getByLabelText(t('cQuoteNote')), '사다리차 포함');
-    await fireEvent.press(screen.getByRole('button', { name: '오후 3시' }));
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
     expect(await screen.findByText(t('cQuoteOverride'))).toBeTruthy();
     expect(screen.getByText(/2\.4배/)).toBeTruthy();
@@ -214,7 +227,28 @@ describe('상담함', () => {
       start_hour: 15,
       override: true,
     });
-    expect(await screen.findByText(t('cPayRequestSent'))).toBeTruthy();
+    expect(await screen.findByText(t('cPayRequestSentCard'))).toBeTruthy();
+  });
+
+  it('shows a refused request inside the window (a full slot) and the wish before a request is sent', async () => {
+    wide();
+    const { calls } = await mount(<InboxScreen />, {
+      ...inboxRoutes(),
+      'GET /v1/admin/bookings/b1': detail({ final_price: null, answers: null }),
+      'POST /v1/admin/bookings/b1/send-quote': fail(409, 'slot_full'),
+    });
+    await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
+    expect(await screen.findByText(t('inboxSummaryHope'))).toBeTruthy();
+    expect(screen.getByText(t('estimate'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('cSendQuote') }));
+    // A plain service: no answers block, only day, hour, price and note.
+    expect(await screen.findByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
+    expect(screen.queryByText(t('cAnswers'))).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText(t('cPayFinalPrice')), '50000');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
+    await waitFor(() => expect(sent(calls, 'POST /v1/admin/bookings/b1/send-quote')).toHaveLength(1));
+    expect(await screen.findByText(t('err_slot_full'))).toBeTruthy();
+    expect(screen.getByText(t('cPayRequestBody', { hours: 48 }))).toBeTruthy();
   });
 
   it('opens the date picker within today .. +180 days and tells a consultant an admin must approve', async () => {
@@ -225,7 +259,9 @@ describe('상담함', () => {
     );
     await fireEvent.press(await screen.findByText('김고객 · 010-1234-5678'));
     await fireEvent.press(await screen.findByRole('button', { name: t('cSendQuote') }));
-    await fireEvent.press(await screen.findByRole('button', { name: dateLabel(soon, 'ko') }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: `${t('cVisitDatePick')} ${dateLabel(soon, 'ko')}` }),
+    );
     await fireEvent.press(screen.getByLabelText(dateLabel(soon, 'ko')));
     expect(screen.queryByLabelText(dateLabel(soon, 'ko'))).toBeNull();
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSendQuote') }).at(-1)!);
@@ -289,6 +325,38 @@ const consult = booking({
   start_hour: 14,
 });
 
+describe('검색 · 명령 (k00a)', () => {
+  it('finds bookings and menus, picks with the arrows and opens the row with Enter or a press', async () => {
+    const onClose = jest.fn();
+    const { calls } = await mount(<CommandPalette visible onClose={onClose} />, {
+      'GET /v1/admin/bookings': [paid],
+      'GET /v1/admin/services': [{ code: 'kitchen', pricing: { type: 'quote' } }],
+      'GET /v1/admin/features': { features: {} },
+    });
+    const field = screen.getByLabelText(t('cmdSearch'));
+    expect(screen.getByText(t('cmdKeysHint'))).toBeTruthy();
+    await fireEvent.changeText(field, '주방');
+    expect(await screen.findByText(`U-200 · ${t('svc_kitchen')}`)).toBeTruthy();
+    await waitFor(() =>
+      expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?q=%EC%A3%BC%EB%B0%A9&limit=5'),
+    );
+    expect(screen.getByText(t('cmdPriceRow', { service: t('svc_kitchen') }))).toBeTruthy();
+    expect(screen.getByText(t('cmdBookings'))).toBeTruthy();
+    expect(screen.getByText(t('cmdMenus'))).toBeTruthy();
+    expectAccessiblePressables();
+
+    await fireEvent(field, 'keyPress', { nativeEvent: { key: 'ArrowDown' } });
+    await fireEvent(field, 'submitEditing');
+    expect(mockPush).toHaveBeenCalledWith('/pricing');
+    expect(onClose).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText(`U-200 · ${t('svc_kitchen')}`));
+    expect(mockPush).toHaveBeenLastCalledWith('/schedule?booking=b2');
+    await fireEvent(field, 'keyPress', { nativeEvent: { key: 'Escape' } });
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});
+
 const scheduleRoutes = () => ({
   'GET /v1/admin/bookings': [paid, consult],
   'GET /v1/admin/services': [{ code: 'kitchen', pricing: { type: 'quote' } }],
@@ -316,8 +384,17 @@ describe('예약 일정', () => {
     await fireEvent(screen.getByLabelText(t('cSearch')), 'submitEditing');
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&q=010'));
 
-    await fireEvent(screen.getByLabelText(t('cSchedPast')), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('button', { name: t('cSchedPast') }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&q=010'));
+
+    // k05a: 전체 서비스 opens the list under it; a pick closes it, filters and shows a chip whose ✕ lifts it
     await fireEvent.press(screen.getByRole('button', { name: t('cAllServices') }));
+    await fireEvent.press(await screen.findByRole('button', { name: t('svc_kitchen') }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toContain('service=kitchen'));
+    const clear = t('cClearFilter', { name: t('svc_kitchen') });
+    await fireEvent.press(screen.getByRole('button', { name: clear }));
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).not.toContain('service='));
+    expect(screen.queryByRole('button', { name: clear })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: t('cCalTitle') }));
     // Today + 3 can fall in next month (the calendar opens on this month).
@@ -328,8 +405,9 @@ describe('예약 일정', () => {
     await waitFor(() =>
       expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe(`?from=${soon}&to=${soon}&q=010`),
     );
-    expect(await screen.findByText(/✕$/)).toBeTruthy();
-    await fireEvent.press(screen.getByText(/✕$/));
+    const dayChip = t('cClearFilter', { name: dateLabel(soon, 'ko') });
+    await fireEvent.press(await screen.findByRole('button', { name: dayChip }));
+    expect(screen.queryByRole('button', { name: dayChip })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('calNextMonth') }));
   });
 
