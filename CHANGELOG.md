@@ -14,6 +14,9 @@ from the release branches; no tags existed for them.
 - 운영 시작 안내 (`docs/GO-LIVE.md`, Korean and English): the safe order to turn every switch on, and for each one what it changes, what must be ready (self-tests, DODA data, store builds), how to turn it back off and the risks, with the import and cutover sequence counselor program → CLEANUS → brain. A check in the build fails when a switch is missing from it or from the developer console's switch card.
 - Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English, as a new part 10 of the book. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
 
+### Changed
+- Console and team app accessibility: the selected menu item in the console and the inactive tab names in the team app are now dark enough to read on every background (WCAG AA), the console's 더보기 heading is easier to tap (44 pt, same look) and so are the filter chips in the phone apps (the web console does not widen them), the console shows a focus ring when moved through with the keyboard, and the setup progress bar no longer slides when the device asks for reduced motion. Screen tests now fail when a button has no role, no label, a label left as an untranslated copy key, or a stated size under 44 pt.
+
 ### Fixed
 - The developer console's switch card now lists 예약금 · 입금 (`office_money`) and 계정 관리 (`account_control`); before, neither could be turned on from the console.
 - 운영 규칙 has a 시스템 전환 tab again, so the developer can switch a switched-over system off as the emergency stop from the console; turning one on still works only from the cutover checklist.

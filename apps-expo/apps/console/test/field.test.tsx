@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { FieldState, LeaderDay, SettleRow } from '@uzipsa/api';
 import { seoulDate } from '@uzipsa/domain';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { groupsFor } from '../src/nav';
 import { balanceLine, extraBody, FieldCard } from '../src/screens/field-card';
@@ -103,6 +104,7 @@ describe('현장 진행 card', () => {
       'PUT /v1/admin/bookings/b1/extra': FIELD,
     });
     expect(await screen.findByText(t('fldTitle'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('fldPhotoCounts', { before: 1, after: 0 }))).toBeTruthy();
     expect(screen.getByText(t('fldNoSign'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('fldExtraFix') })[0]!);
@@ -117,6 +119,7 @@ describe('현장 진행 card', () => {
   it('offers no correction to a consultant', async () => {
     await mount(<FieldCard bookingId="b1" />, { 'GET /v1/admin/bookings/b1/field': FIELD }, 'staff_consultant');
     expect(await screen.findByText(t('fldTitle'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByRole('button', { name: t('fldExtraFix') })).toBeNull();
   });
 });
@@ -135,6 +138,7 @@ describe('팀장 정산 screen', () => {
   it('says the switch is off when the server hides it', async () => {
     await mount(<FieldSettleScreen />, { 'GET /v1/admin/field-settles': fail(404, 'not_found') });
     expect(await screen.findByText(t('fldOff'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('confirms a leader day after the password', async () => {
@@ -144,6 +148,7 @@ describe('팀장 정산 screen', () => {
       ...STEP_UP,
     });
     expect(await screen.findByText('박팀장')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('fldApprove') }));
     await fireEvent.changeText(await screen.findByLabelText(t('cPassword')), 'right');
     await fireEvent.press(screen.getByRole('button', { name: t('cStepUpConfirm') }));

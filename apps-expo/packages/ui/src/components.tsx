@@ -48,6 +48,10 @@ export function StatusPill({ tone, label }: { tone: StatusTone; label: string })
   );
 }
 
+const CHIP_HEIGHT = 36;
+/** Chips are drawn 36 tall and reach the 44 pt touch target through the slop, so the row keeps its look. */
+const CHIP_SLOP = { top: (MIN_TOUCH - CHIP_HEIGHT) / 2, bottom: (MIN_TOUCH - CHIP_HEIGHT) / 2 };
+
 /**
  * One horizontally scrolling row; the selected chip gets the light tint. `inset` pads the ends: the page gutter (the
  * default) for a full-width row, 0 inside a card or dialog so the chips line up with the fields around them.
@@ -74,6 +78,7 @@ export function FilterChips<K extends string>({
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         onPress={() => onChange(o.key)}
+        hitSlop={CHIP_SLOP}
         style={[s.chip, on ? s.chipOn : null]}
       >
         <Txt variant="label" color={on ? light.brand : light.inkSoft}>
@@ -167,7 +172,7 @@ export function BottomSheet({
 }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.scrim} accessibilityLabel={closeLabel} onPress={onClose} />
+      <Pressable style={s.scrim} accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} />
       <View style={s.sheet} accessibilityViewIsModal>
         <View style={s.sheetHead}>
           <Txt variant="title">{title}</Txt>
@@ -389,7 +394,7 @@ const s = StyleSheet.create({
   chips: { gap: space.sm, paddingVertical: space.sm, alignItems: 'center' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: {
-    minHeight: 36,
+    minHeight: CHIP_HEIGHT,
     justifyContent: 'center',
     borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth * 2,

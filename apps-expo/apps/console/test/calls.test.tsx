@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import { GlassProvider } from '@uzipsa/ui/src/glass';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import CallDeskScreen, { numberLine, ringUrl } from '../src/screens/call-desk';
@@ -113,6 +114,7 @@ describe('call desk screens', () => {
   it('say the desk is off instead of loading', async () => {
     const { calls } = await mount(<CallsScreen />, { 'GET /v1/admin/features': { features: {} } }, 'staff_consultant');
     expect(await screen.findByText(t('clOff'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/calls/live')).toHaveLength(0);
   });
 
@@ -131,6 +133,7 @@ describe('call desk screens', () => {
       'staff_consultant',
     );
     expect(await screen.findByText('010-2222-3333')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('clMyDesk', { phones: '1번 070-1234-5678' }))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('clOpen') }));
     expect(await screen.findByText('첫 메모')).toBeTruthy();
@@ -204,6 +207,7 @@ describe('call desk screens', () => {
     );
     await fireEvent.press(await screen.findByRole('button', { name: t('clOpen') }));
     expect(await screen.findByText('첫 메모')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('close') }));
     // Still there while it fades, then gone.
     expect(screen.getByText('첫 메모')).toBeTruthy();
@@ -227,6 +231,7 @@ describe('call desk screens', () => {
     );
     await fireEvent.press(await screen.findByRole('button', { name: t('clTabLog') }));
     expect(await screen.findByText('010-2222-3333')).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/calls')[0]?.query).toBe('');
     await fireEvent.press(screen.getByRole('button', { name: t('clMissed') }));
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/calls').at(-1)?.query).toBe('?status=missed'));
@@ -246,6 +251,7 @@ describe('call desk screens', () => {
     };
     await mount(<CallStatsView />, { 'GET /v1/admin/calls/stats': stats }, 'staff_consultant');
     expect(await screen.findByText('김상담')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('clNoBridge'))).toBeTruthy();
     expect(screen.getByText(t('clNoSource'))).toBeTruthy();
     expect(screen.queryByText(t('clBooked'))).toBeNull();
@@ -267,6 +273,7 @@ describe('call desk screens', () => {
       },
     });
     expect(await screen.findByText(t('cdNoPhones'))).toBeTruthy();
+    expectAccessiblePressables();
     // Adding waits for the ring address, so the one-time token is never shown without it.
     expect(await screen.findByText('centrex_ring · https://x.kr/v1/webhooks/centrex/ring.html')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('cdPhoneNumber')), '070-1234-5678');

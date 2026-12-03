@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import { BookingSms } from '../src/screens/booking-sms';
 import SmsScreen, { fillSample } from '../src/screens/sms';
 import { fail, mount, sent, t } from './harness';
@@ -28,6 +30,7 @@ describe('문자 문안', () => {
       'PUT /v1/admin/sms-templates/complete': fail(400, 'literal_account'),
     });
     expect(await screen.findByText(t('smsOff'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('김팀장 팀장입니다.')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('ntBodyField')), '{팀장명}님 계좌 110222345678');
     expect(screen.getByText('김팀장님 계좌 110222345678')).toBeTruthy();
@@ -55,6 +58,7 @@ describe('문자 보내기', () => {
       'staff_consultant',
     );
     expect(await screen.findByText('이전 문자')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(new RegExp(t('smsStatusFailed')))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('smsKindVisitGuide') }));
     expect(await screen.findByText('김팀장 팀장입니다')).toBeTruthy();
