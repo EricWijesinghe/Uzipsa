@@ -9,6 +9,7 @@ import { ApiProvider, memoryKeyStore } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n, i18next } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import TabsLayout from '../app/(tabs)/_layout';
 import More from '../app/(tabs)/more';
@@ -111,6 +112,7 @@ describe('tab bar', () => {
   it('shows a leader 작업, 근무, 채팅, 더보기 and 내 정보; 정산, 통계 and 공지 only as 더보기 rows', async () => {
     await setup(server('team_leader', OFF), 'pro');
     expect(await screen.findByRole('button', { name: t('tmTabJobs') })).toBeTruthy();
+    expectAccessiblePressables();
     for (const key of ['crTab', 'tmTabChat', 'tabMore', 'tmTabMe']) expect(buttons(key)).toBe(1);
     for (const key of ['tmTabSettle', 'tmTabStats', 'tmTabNotices']) expect(buttons(key)).toBe(1);
   });
@@ -128,6 +130,7 @@ describe('tab bar', () => {
   it('sends a worker who opens 정산 by address back to the first tab', async () => {
     await setup(server('worker', OFF), 'member', '/settle');
     expect(await screen.findByText('page:crew')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText('page:settle')).toBeNull();
   });
 });
@@ -137,6 +140,7 @@ describe('더보기', () => {
     await setup(server('team_leader', OFF), 'pro');
     await fireEvent.press(await screen.findByRole('button', { name: t('tmTabSettle') }));
     expect(await screen.findByText('page:settle')).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('hides 공용 계정 while the vault is off', async () => {
@@ -161,6 +165,7 @@ describe('더보기', () => {
     const calls = await setup(server('office', { body: { items: [gate] } }), 'member');
     await waitFor(() => expect(calls.some((c) => c.path === '/v1/me/capabilities')).toBe(true));
     expect(await screen.findByRole('button', { name: t('tmTabStats') })).toBeTruthy();
+    expectAccessiblePressables();
     await act(async () => {
       await Promise.resolve();
     });
@@ -172,11 +177,13 @@ describe('더보기', () => {
     await setup(server('worker', { body: { items: [gate] } }), 'member');
     await fireEvent.press(await screen.findByRole('button', { name: t('vltTeamTitle') }));
     expect(await screen.findByText('현장 출입문')).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('says so when the vault is on but nothing is shared', async () => {
     await setup(server('team_leader', { body: { items: [] } }), 'pro');
     await fireEvent.press(await screen.findByRole('button', { name: t('vltTeamTitle') }));
     expect(await screen.findByText(t('vltEmpty'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 });

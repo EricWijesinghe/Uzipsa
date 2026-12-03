@@ -30,7 +30,7 @@ import {
   useFill,
   useToast,
 } from '@uzipsa/ui';
-import { duration, transition } from '@uzipsa/ui/src/glass';
+import { duration, transition, useGlass } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Reveal, Screen, str, ToggleRow, useAdmin, useRun } from '../../kit';
 import { V1_CARDS } from '../../screens/integration-card';
@@ -77,6 +77,7 @@ export function setupProgress(d: Json): { done: number; total: number } {
 function Progress({ d }: { d: Json }) {
   const { t } = useT();
   const { fill } = useFill();
+  const { reduceMotion } = useGlass();
   const { done, total } = setupProgress(d);
   const part = total === 0 ? 0 : done / total;
   return (
@@ -85,7 +86,9 @@ function Progress({ d }: { d: Json }) {
       right={<Txt variant="label">{t('cSetupProgress', { done: String(done), total: String(total) })}</Txt>}
     >
       <View style={s.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: done }}>
-        <View style={[s.bar, BAR_MOVE, { transform: [{ scaleX: part }], backgroundColor: fill }]} />
+        <View
+          style={[s.bar, reduceMotion ? null : BAR_MOVE, { transform: [{ scaleX: part }], backgroundColor: fill }]}
+        />
       </View>
       <Reveal show={d.dev_mode === true}>
         <Txt color={light.danger}>{t('cSetupDevMode')}</Txt>

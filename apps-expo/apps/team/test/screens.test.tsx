@@ -8,6 +8,7 @@ import { ApiProvider, memoryKeyStore } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import TabsLayout from '../app/(tabs)/_layout';
 import Crew from '../app/(tabs)/crew';
@@ -131,6 +132,7 @@ describe('sign-in', () => {
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
     expect(await screen.findByText('이 휴대폰의 승인을 기다려요')).toBeTruthy();
+    expectAccessiblePressables();
     const verify = calls.find((c) => c.path === '/v1/team/auth/verify');
     expect(verify?.body).toMatchObject({ phone: '010-1234-5678', code: '123456' });
     expect((verify?.body as { device_id: string }).device_id).toBe(store.data.get('team.device'));
@@ -196,6 +198,7 @@ describe('sign-in', () => {
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
     expect(await screen.findByText('배정된 작업이 없어요')).toBeTruthy();
+    expectAccessiblePressables();
     expect(store.data.get('team.device_key')).toBe('dk1');
   });
 
@@ -214,6 +217,7 @@ describe('sign-in', () => {
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     await fireEvent.press(await screen.findByRole('button', { name: '로그인' }));
     expect(await screen.findByText('사무실에 팀장이나 팀원으로 등록된 번호가 아니에요.')).toBeTruthy();
+    expectAccessiblePressables();
   });
 });
 
@@ -248,6 +252,7 @@ describe('leader screens', () => {
   it('lists jobs with the customer only where the server opened it, and opens the door code on demand', async () => {
     const { calls } = await setup(server, '/', 'pro');
     expect(await screen.findByText('김지은')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('박*수')).toBeTruthy();
     expect(screen.getByText('서울 강남구 테헤란로 1 101동 101호')).toBeTruthy();
     expect(screen.getByText('고객 정보는 방문 전날 18시부터 보여요')).toBeTruthy();
@@ -306,6 +311,7 @@ describe('worker and devices', () => {
     );
     await store.set('team.device_key', 'dk-old');
     expect(await screen.findByText('박작업')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText('작업')).toBeNull();
     expect(screen.getByText('android 34')).toBeTruthy();
 
@@ -355,6 +361,7 @@ describe('worker pool (근무)', () => {
       'member',
     );
     expect(await screen.findByText('01.02 한빛 팀장')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('전날 23시까지 응답이 없으면 수락으로 처리돼요.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '수락' }));
     await waitFor(() => expect(calls.some((c) => route(c) === 'POST /v1/team/worker/days/5/accept')).toBe(true));

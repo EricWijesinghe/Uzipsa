@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import VaultScreen, { REVEAL_SECONDS, shareSummary, toggleShare } from '../src/screens/vault';
 import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
 
@@ -52,6 +54,7 @@ describe('회사 금고', () => {
     try {
       const { calls } = await mount(<VaultScreen />, routes([wifi]), 'staff_consultant');
       expect(await screen.findByText('사무실 와이파이')).toBeTruthy();
+      expectAccessiblePressables();
       expect(screen.queryByRole('button', { name: t('vltAdd') })).toBeNull();
       expect(screen.queryByRole('button', { name: t('vltShare') })).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: t('vltShow') }));
@@ -73,6 +76,7 @@ describe('회사 금고', () => {
   it('lets an admin share only below admins', async () => {
     const { calls } = await mount(<VaultScreen />, routes([managed]));
     expect(await screen.findByText('사무실 와이파이')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByRole('button', { name: t('vltAdd') })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('vltShare') }));
     expect(await screen.findByText(t('vltShareTitle'))).toBeTruthy();
@@ -91,12 +95,14 @@ describe('회사 금고', () => {
   it('says the vault is off to everyone but the developer', async () => {
     const { calls } = await mount(<VaultScreen />, routes([wifi], { on: false }));
     expect(await screen.findByText(t('vltOff'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/staff/vault/items')).toHaveLength(0);
   });
 
   it('opens for the developer while off, with the key rotation', async () => {
     await mount(<VaultScreen />, routes([managed], { on: false, developer: true }));
     expect(await screen.findByText('사무실 와이파이')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getAllByText(t('vltRotate')).length).toBeGreaterThan(0);
   });
 });

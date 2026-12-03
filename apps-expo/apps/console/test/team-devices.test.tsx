@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import TeamDevicesScreen from '../src/screens/team-devices';
@@ -49,6 +50,7 @@ describe('팀 앱 기기', () => {
       'POST /v1/admin/team/devices/d1/revoke': needsStepUp({ ok: true }),
     });
     expect(await screen.findByText(/김팀장 \(팀장\) · 01012345678 · android 35/)).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('tdReviewTitle'))).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: t('tdApprove') }));
@@ -70,6 +72,7 @@ describe('팀 앱 기기', () => {
       'PUT /v1/admin/setup/team-review': needsStepUp({ phone: '01099990000', expires_at: 'x', jobs: 2 }),
     });
     expect(await screen.findByText(t('tdEmptyPending'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(await screen.findByText(t('tdReviewTitle'))).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('cReviewPhone')), '010-9999-0000');
     await fireEvent.changeText(screen.getByLabelText(t('cReviewCode')), '135790');

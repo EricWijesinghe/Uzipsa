@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import { ApiProvider } from '@uzipsa/api';
 import { fakeApi } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import Login from '../app/login';
 import { t } from './harness';
@@ -21,6 +22,7 @@ describe('console on a plain-http address', () => {
       </ApiProvider>,
     );
     expect(await screen.findByText(t('webInsecureTitle'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByLabelText(t('cPassword'))).toBeNull();
   });
 });

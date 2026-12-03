@@ -9,6 +9,7 @@ import { ApiProvider } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import Login from '../app/login';
 import { SecurityCard } from '../src/screens/security';
@@ -56,6 +57,7 @@ describe('two-step sign-in screens', () => {
       return undefined;
     });
     expect(await screen.findByText(t('mfSignInTitle'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(api.session.snapshot().signedIn).toBe(false);
 
     await fireEvent.press(screen.getByRole('button', { name: t('mfUseRecovery') }));
@@ -83,6 +85,7 @@ describe('two-step sign-in screens', () => {
       return undefined;
     });
     expect(await screen.findByText('JBSW Y3DP EHPK 3PXP')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('mfCode')), '654321');
     await fireEvent.press(screen.getByRole('button', { name: t('mfConfirm') }));
     expect(await screen.findByText('AAAA-BBBB-CCCC-DDDD')).toBeTruthy();
@@ -112,6 +115,7 @@ describe('two-step sign-in screens', () => {
     // No browser passkeys in the test environment: the card says so instead of offering the button.
     expect(screen.getByText(t('mfPasskeyUnsupported'))).toBeTruthy();
     expect(await screen.findByText('JBSW Y3DP EHPK 3PXP')).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('mfCode')), '111222');
     await fireEvent.press(screen.getByRole('button', { name: t('mfConfirm') }));
     expect(await screen.findByText('EEEE-FFFF-GGGG-HHHH')).toBeTruthy();
