@@ -540,3 +540,10 @@ ADMIN	GET /v1/admin/access/review.csv
 ADMIN	GET /v1/admin/access/stale-preview
 PUBLIC	GET /internal/customer-web
 DEVELOPER	POST /v1/admin/customer-web/check
+DEVELOPER	GET /v1/admin/cutover
+DEVELOPER	PUT /v1/admin/cutover/{source}/steps/{step}
+DEVELOPER	POST /v1/admin/cutover/{source}/flip
+DEVELOPER	PUT /v1/admin/cutover/redirects
+ADMIN	GET /v1/admin/cutover/sign-off
+ADMIN	POST /v1/admin/cutover/{source}/sign-off
+PUBLIC	GET /internal/old-domain

@@ -30,6 +30,8 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     static final String LEGACY_ADMIN_PATH = "/internal/legacy-admin";
     /** Caddy's forward_auth for each file of the customer web app (CustomerWebRoutes), as above. */
     static final String CUSTOMER_WEB_PATH = "/internal/customer-web";
+    /** Caddy's forward_auth for every request on a former-domain host (CutoverRoutes, old-domain 301s). */
+    static final String OLD_DOMAIN_PATH = "/internal/old-domain";
     static final String SELLER_INFO_PATH = "/v1/public/seller-info";
     private static final String SWEEP_SQL = "DELETE FROM rate_limits WHERE window_start < now() - make_interval(secs => CASE WHEN key LIKE $3 THEN $2 ELSE $1 END)";
 
@@ -79,7 +81,8 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String path = req.getRequestURI();
-        if (path.equals(TLS_ASK_PATH) || path.equals(LEGACY_ADMIN_PATH) || path.equals(CUSTOMER_WEB_PATH)) {
+        if (path.equals(TLS_ASK_PATH) || path.equals(LEGACY_ADMIN_PATH) || path.equals(CUSTOMER_WEB_PATH)
+                || path.equals(OLD_DOMAIN_PATH)) {
             chain.doFilter(req, res);
             return;
         }
