@@ -29,7 +29,7 @@ const CONTENT_PX = Math.floor((210 - 2 * 17) * MM); // keep in step with @page m
 const IMAGE_MAX_PX = Math.floor(125 * MM);
 
 // Chapter number where each part starts (docs/manual/OUTLINE.md, chapter 00 table).
-const PART_START = [0, 3, 8, 18, 24, 26, 28, 29, 30];
+const PART_START = [0, 3, 8, 18, 24, 26, 28, 29, 30, 34];
 const TEXT = {
   ko: {
     title: '다해 사용 설명서',
@@ -38,7 +38,7 @@ const TEXT = {
     contents: '차례',
     missing: '그림 없음 · 위의 글 순서대로 따라 하세요',
     parts: ['1부 시작하기', '2부 서버 설치', '3부 관리자 콘솔', '4부 사업 운영', '5부 앱과 스토어',
-      '6부 업데이트 · 백업 · 점검', '7부 브랜드', '8부 문제 해결', '9부 부록'],
+      '6부 업데이트 · 백업 · 점검', '7부 브랜드', '8부 문제 해결', '9부 부록', '10부 3.6~3.9 새 기능'],
     callouts: { '주의': 'warn', '팁': 'tip', '참고': 'note', '준비물': 'prep', '자주 생기는 문제': 'note', '확인 필요': 'warn' },
     ok: '이렇게 보이면 성공:',
     confirm: /확인 필요/g,
@@ -51,7 +51,7 @@ const TEXT = {
     missing: 'No picture here · follow the written steps',
     parts: ['Part 1 Getting started', 'Part 2 Server install', 'Part 3 Admin console', 'Part 4 Running the business',
       'Part 5 Apps and stores', 'Part 6 Updates, backups, monitoring', 'Part 7 Brand', 'Part 8 Troubleshooting',
-      'Part 9 Appendices'],
+      'Part 9 Appendices', 'Part 10 New in 3.6–3.9'],
     callouts: { 'Warning': 'warn', 'Tip': 'tip', 'Note': 'note', 'Before you start': 'prep',
       'If something goes wrong': 'note', 'To be confirmed': 'warn' },
     ok: 'You should now see:',
