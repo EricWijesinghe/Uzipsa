@@ -121,9 +121,9 @@ async function setup(initialUrl: string, opts: Parameters<typeof server>[0] = {}
 }
 
 async function signInWithCode() {
-  await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려주세요'), '01012345678');
-  await fireEvent.press(screen.getByRole('checkbox', { name: '이용약관 동의, 필수' }));
-  await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용 동의, 필수' }));
+  await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려 주세요'), '01012345678');
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^이용약관 동의, 필수/ }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^개인정보 수집·이용 동의, 필수/ }));
   await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
   expect(await screen.findByDisplayValue('111222')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '확인' }));
@@ -150,7 +150,7 @@ describe('sign-in for a new account', () => {
   it('closing the sheet before the code keeps the guest a guest', async () => {
     await setup('/probe');
     await fireEvent.press(screen.getByText('probe waiting'));
-    await screen.findByLabelText('휴대폰 번호를 알려주세요');
+    await screen.findByLabelText('휴대폰 번호를 알려 주세요');
     await act(() => router.back());
     expect(await screen.findByText('probe false')).toBeTruthy();
   });
@@ -177,7 +177,7 @@ describe('sign-in for a new account', () => {
 describe('guest tabs', () => {
   it('내 예약 shows the Version 1 steps and leads to the services', async () => {
     await setup('/bookings');
-    expect(await screen.findByText('상담 신청 후 이렇게 진행돼요')).toBeTruthy();
+    expect(await screen.findByText('예약은 이렇게 진행돼요')).toBeTruthy();
     for (const step of ['상담 신청', '금액·날짜 안내', '결제하면 확정', '방문', '후기']) {
       expect(screen.getByText(step)).toBeTruthy();
     }
@@ -188,7 +188,7 @@ describe('guest tabs', () => {
   it('채팅 asks a guest to sign in', async () => {
     await setup('/chat');
     await fireEvent.press(await screen.findByRole('button', { name: '상담원과 대화하기 (로그인 필요)' }));
-    expect(await screen.findByLabelText('휴대폰 번호를 알려주세요')).toBeTruthy();
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
   });
 
   it('a member sees the support hours and the new chat button', async () => {
@@ -202,18 +202,24 @@ describe('service detail', () => {
   it('a unit service shows each option with its price and switches the estimate', async () => {
     await setup('/service/aircon');
     expect(await screen.findByText('스탠드 1대')).toBeTruthy();
-    expect(screen.getAllByText('90,000원').length).toBe(2); // the row and the bottom bar
+    expect(screen.getByText('어떤 에어컨인가요?')).toBeTruthy();
+    expect(screen.getByText('90,000원 · 약 1시간 30분')).toBeTruthy();
+    expect(screen.getByText('90,000원')).toBeTruthy(); // the bottom bar
+    expect(screen.getByRole('radio', { name: /^스탠드 1대/ }).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
     await fireEvent.press(screen.getByText('천장형 1대'));
-    expect(screen.getAllByText('130,000원').length).toBe(2);
-    expect(screen.getByRole('button', { name: '다음' })).toBeTruthy();
+    expect(screen.getByText('130,000원')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '상담 신청' })).toBeTruthy();
   });
 
   it('a counts service starts empty, adds items and applies the multi-item discount', async () => {
     await setup('/service/sofa');
-    expect(await screen.findByText('필요한 만큼 +, −로 골라 주세요')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '다음', disabled: true })).toBeTruthy();
+    expect(await screen.findByText('어떤 소파인가요?')).toBeTruthy();
+    expect(screen.getByText('0원')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '상담 신청', disabled: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '1~2인용 +' }));
-    expect(screen.getByText('79,000원')).toBeTruthy();
+    expect(screen.getAllByText('79,000원')).toHaveLength(2); // the option line and the bottom bar
     await fireEvent.press(screen.getByRole('button', { name: '3인용 +' }));
     expect(screen.getByText('10% 할인 적용 (2개 이상 선택)')).toBeTruthy();
     expect(screen.getByText('160,200원')).toBeTruthy();
@@ -221,14 +227,14 @@ describe('service detail', () => {
     expect(screen.queryByText('10% 할인 적용 (2개 이상 선택)')).toBeNull();
   });
 
-  it('서비스 범위 opens the scope of that kind of clean', async () => {
+  it('a fixed-price service shows its price and time between thin lines, with no scope link (c07)', async () => {
     await setup('/service/move_in');
-    await fireEvent.press(await screen.findByRole('link', { name: /서비스 범위/ }));
-    expect(await screen.findByRole('button', { name: '이사/입주 청소', selected: true })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: '화장실' }));
-    expect(screen.getByText('곰팡이·물때 제거')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '방역·소독' }));
-    expect(screen.getByRole('tab', { name: '방', selected: true })).toBeTruthy();
+    expect(await screen.findByText('300,000원')).toBeTruthy();
+    expect(screen.getByText('예상 금액')).toBeTruthy(); // consultation first, the default
+    expect(screen.getByText('약 4시간')).toBeTruthy();
+    expect(screen.getByText('상담 후 금액이 확정돼요. 부가세 포함.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /서비스 범위/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '상담 신청' })).toBeTruthy();
   });
 
   it('an unknown service code says there is nothing to show', async () => {

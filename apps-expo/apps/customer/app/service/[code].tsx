@@ -1,4 +1,3 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,19 +5,24 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { listAddresses, queryKeys, useApi, useSession } from '@uzipsa/api';
-import { countCap, listMinutes, listPrice, scopeGroupFor, serviceIcon, type Service } from '@uzipsa/domain';
-import { useT } from '@uzipsa/i18n';
-import { Icon, ListRow, MIN_TOUCH, PrimaryButton, Txt, light, radii, serviceTint, space, useToast } from '@uzipsa/ui';
+import { listAddresses, queryKeys, useApi } from '@uzipsa/api';
+import { countCap, listMinutes, listPrice, serviceIcon, type Service } from '@uzipsa/domain';
+import { useT, type MessageKey } from '@uzipsa/i18n';
+import { CheckRow, Icon, MIN_TOUCH, PrimaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
 import { useServices } from '../../src/api';
+import { CheckList, NoteLines, NumberedSteps, RadioRow } from '../../src/design-rows';
 import { setDraft, updateDraft } from '../../src/draft';
 import { addressStep, serviceRoute } from '../../src/flow';
 import { BackHeader } from '../../src/header';
 import { useConsultFirst } from '../../src/gates';
 import { requireSignIn } from '../../src/sign-in';
 
-/** Service detail (c07). Pay-now: the price is final; with consult_first on it reads 예상 금액, set in the consultation. */
+/**
+ * Service detail (c07, c07a–j, c07m): the art beside the title, then by price kind the 예상 금액 and time (fixed), the
+ * options with the estimate in a bottom bar (unit, counts), or the three question steps (quote). Pay-now (consult_first
+ * off): the price is final and the button books.
+ */
 export default function ServiceScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const services = useServices();
@@ -44,27 +48,11 @@ export default function ServiceScreen() {
   );
 }
 
-/** "ⓘ 서비스 범위" in the header (design p07): what this kind of clean includes. */
-function ScopeLink({ code }: { code: string }) {
-  const { t } = useT();
-  const router = useRouter();
-  return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/scope', params: { group: scopeGroupFor(code) } })}
-      style={st.scopeLink}
-      hitSlop={8}
-    >
-      <MaterialIcons name="info" size={20} color={light.brand} />
-      <Txt variant="label" color={light.ink} numberOfLines={1}>
-        {t('moreScope')}
-      </Txt>
-    </Pressable>
-  );
-}
+/** Services whose option line reads "개당 9,000원" (one price per piece) rather than the option's own price. */
+const PER_PIECE = new Set(['window', 'mattress']);
 
 function Detail({ s }: { s: Service }) {
-  const { t, service, serviceDesc, serviceNotes, unitTitle, unit, duration, won, error } = useT();
+  const { t, service, serviceDesc, serviceNotes, unit, duration, won, error } = useT();
   // Pay-now (consult_first off): the shown price is the final price, nothing is settled in a consultation.
   const consult = useConsultFirst();
   const router = useRouter();
@@ -72,7 +60,6 @@ function Detail({ s }: { s: Service }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const { signedIn } = useSession();
   const units = s.pricing.units ?? [];
   const [unitIndex, setUnitIndex] = useState(0);
   // A single-option counts service (mattress) starts at one, as its unit picker did.
@@ -82,9 +69,20 @@ function Detail({ s }: { s: Service }) {
   const price = listPrice(s, choice);
   const minutes = listMinutes(s, choice);
   const items = counts.reduce((a, b) => a + b, 0);
-  const notes = serviceNotes(s.code);
+  const cap = countCap(s);
+  const name = service(s.code);
+  const priceLabel = t(consult ? 'estimate' : 'dfPriceVat');
+  const priceNote = consult ? t('svcPriceNote') : t('vatIncluded');
+  const notes = [
+    ...(s.max_pyeong ? [t('svcStudioLimit', { max: s.max_pyeong })] : []),
+    ...(s.needs_preparation && type !== 'quote' ? [t('svcTools')] : []),
+    ...serviceNotes(s.code),
+  ];
+  const includes = lines(t, `svcIncludes_${s.code}`);
+  const question = lines(t, `svcQuestion_${s.code}`)[0];
+  const action = t(consult ? 'consultAskButton' : 'dfBookNow');
 
-  /** Question services go to their chooser; the others keep the choice, sign in, then address or wished day. */
+  /** Question services go to their questions; the others keep the choice, sign in, then address or wished day. */
   const next = async () => {
     const route = serviceRoute(s);
     if (route) return router.push(route);
@@ -113,165 +111,201 @@ function Detail({ s }: { s: Service }) {
     }
   };
 
+  const optionLine = (u: { price: number; minutes: number }) => {
+    const each = PER_PIECE.has(s.code) ? t('svcEach', { price: won(u.price) }) : won(u.price);
+    return units.length === 1 || type === 'unit' ? `${each} · ${t('svcAbout', { time: duration(u.minutes) })}` : each;
+  };
+
   return (
     <SafeAreaView style={st.screen}>
-      <BackHeader right={<ScopeLink code={s.code} />} />
+      <BackHeader />
       <ScrollView contentContainerStyle={st.scroll}>
         <View style={st.head}>
-          <Txt variant="headline">{type === 'fixed' || type === 'quote' ? service(s.code) : unitTitle(s.code)}</Txt>
-          {serviceDesc(s.code) ? <Txt color={light.inkSoft}>{serviceDesc(s.code)}</Txt> : null}
-          {s.max_pyeong ? (
-            <Txt variant="small" color={light.inkMuted}>
-              {t('dfStudioNote', { max: s.max_pyeong })}
-            </Txt>
-          ) : null}
-          {!signedIn ? (
-            <Txt variant="small" color={light.inkMuted}>
-              {t('guestSeePrices')}
-            </Txt>
-          ) : null}
+          <Art s={s} label={name} />
+          <View style={st.headText}>
+            <Txt variant="headline">{name}</Txt>
+            {serviceDesc(s.code) ? (
+              <Txt variant="small" color={light.inkSoft}>
+                {serviceDesc(s.code)}
+              </Txt>
+            ) : null}
+          </View>
         </View>
 
-        {type === 'fixed' || type === 'quote' ? (
-          <View style={st.gutter}>
-            <Hero s={s} label={service(s.code)} />
+        {type === 'fixed' ? (
+          <View>
             <View style={st.facts}>
-              {type === 'fixed' ? <Fact label={t('dfDuration')} value={duration(minutes)} /> : null}
-              {type === 'fixed' ? <View style={st.factRule} /> : null}
-              <Fact
-                label={t(consult ? 'estimate' : 'dfPriceVat')}
-                value={price === null ? t('v1PriceAfterConsult') : won(price)}
-                note={price === null || !consult ? undefined : t('v1PriceAfterConsult')}
-              />
+              <Fact label={priceLabel} value={price === null ? t('v1PriceAfterConsult') : won(price)} />
+              <View style={st.factRule} />
+              <Fact label={t('dfDuration')} value={t('svcAbout', { time: duration(minutes) })} />
             </View>
+            <Txt variant="small" color={light.inkSoft} style={st.factNote}>
+              {priceNote}
+            </Txt>
           </View>
         ) : null}
 
-        {type === 'unit'
-          ? units.map((u, i) => (
-              <ListRow
+        {type === 'quote' ? (
+          <View>
+            <View style={st.facts}>
+              <Fact label={priceLabel} value={t('svcQuoteValue')} />
+            </View>
+            <Txt variant="small" color={light.inkSoft} style={st.factNote}>
+              {t('svcQuoteNote')}
+            </Txt>
+          </View>
+        ) : null}
+
+        {includes.length > 0 ? (
+          <View style={st.block}>
+            <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+              {t('svcIncludesTitle')}
+            </Txt>
+            <CheckList items={includes} />
+          </View>
+        ) : null}
+
+        {type === 'quote' ? (
+          <View style={st.steps}>
+            <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+              {t('svcStepsTitle')}
+            </Txt>
+            <NumberedSteps
+              steps={[
+                { title: t('svcStep1'), body: t(s.code === 'whole_home' ? 'svcStep1BodyWhole' : 'svcStep1Body') },
+                { title: t('svcStep2'), body: t('svcStep2Body') },
+                { title: t('consultAskButton'), body: t('svcStep3Body') },
+              ]}
+            />
+          </View>
+        ) : null}
+        {type === 'quote' && s.needs_preparation ? (
+          <Txt variant="small" color={light.inkSoft}>{`· ${t('svcTools')}`}</Txt>
+        ) : null}
+
+        {type === 'unit' ? (
+          <View accessibilityRole="radiogroup">
+            {question ? <Question text={question} /> : null}
+            {units.map((u, i) => (
+              <RadioRow
                 key={u.label_key}
-                leading={<Icon id={s.code === 'aircon' ? `ac_${u.label_key}` : serviceIcon(s)} size={36} />}
                 title={unit(u.label_key)}
-                subtitle={duration(u.minutes)}
-                trailing={<Txt weight="700">{won(u.price)}</Txt>}
+                subtitle={optionLine(u)}
                 selected={i === unitIndex}
                 onPress={() => setUnitIndex(i)}
               />
-            ))
-          : null}
+            ))}
+          </View>
+        ) : null}
 
         {type === 'counts' ? (
           <View>
-            <Txt variant="small" color={light.inkMuted} style={st.gutter}>
-              {t('unitHint')}
-            </Txt>
-            {units.map((u, i) => (
-              <ListRow
-                key={u.label_key}
-                title={unit(u.label_key)}
-                subtitle={`${duration(u.minutes)} · ${won(u.price)}`}
-                trailing={
-                  <Stepper
-                    value={counts[i] ?? 0}
-                    max={countCap(s)}
+            {question ? <Question text={question} /> : null}
+            {units.map((u, i) => {
+              const n = counts[i] ?? 0;
+              const set = (v: number) => setCounts((c) => c.map((x, j) => (j === i ? v : x)));
+              return cap === 1 ? (
+                <View key={u.label_key} style={st.optionRow}>
+                  <CheckRow
                     label={unit(u.label_key)}
-                    onChange={(n) => setCounts((c) => c.map((v, j) => (j === i ? n : v)))}
+                    note={optionLine(u)}
+                    checked={n > 0}
+                    onChange={(on) => set(on ? 1 : 0)}
                   />
-                }
-              />
-            ))}
+                </View>
+              ) : (
+                <View key={u.label_key} style={[st.optionRow, st.option]}>
+                  <View style={st.grow}>
+                    <Txt>{unit(u.label_key)}</Txt>
+                    <Txt variant="small" color={light.inkMuted}>
+                      {optionLine(u)}
+                    </Txt>
+                  </View>
+                  <Stepper value={n} max={cap} label={unit(u.label_key)} onChange={set} />
+                </View>
+              );
+            })}
             {items >= 2 && (s.pricing.multi_discount_bps ?? 0) > 0 ? (
-              <Txt weight="700" color={light.brand} style={st.gutter}>
+              <Txt weight="700" color={light.brand} style={st.discount}>
                 {t('countsDiscount', { percent: Math.floor((s.pricing.multi_discount_bps ?? 0) / 100) })}
               </Txt>
             ) : null}
           </View>
         ) : null}
 
-        {s.needs_preparation ? (
-          <View style={st.band}>
-            <Txt variant="small" color={light.inkMuted}>
-              {t('dfBasicService')}
-            </Txt>
-            <Txt variant="small" color={light.inkMuted}>
-              {t('prepBody')}
-            </Txt>
-          </View>
+        {(type === 'unit' || type === 'counts') && notes.length === 0 ? (
+          <Txt variant="small" color={light.inkSoft}>
+            {priceNote}
+          </Txt>
         ) : null}
-
-        {notes.length > 0 ? (
-          <View style={st.notes}>
-            <Txt weight="700">{t('dfMustCheck')}</Txt>
-            {notes.map((n) => (
-              <Txt key={n} variant="small" color={light.inkSoft}>
-                {`· ${n}`}
-              </Txt>
-            ))}
-          </View>
-        ) : null}
+        <NoteLines title={t('svcNotesTitle')} lines={notes} />
       </ScrollView>
 
-      <View style={st.bar}>
-        <View style={st.barAmount}>
-          {price !== null && (type !== 'counts' || items > 0) ? (
-            <>
-              <Txt variant="title" weight="800">
-                {won(price)}
-              </Txt>
-              <Txt variant="small" color={light.inkMuted}>
-                {[consult ? t('estimate') : null, minutes > 0 ? duration(minutes) : null, t('vatIncluded')]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Txt>
-            </>
-          ) : (
-            <Txt variant="small" color={light.inkMuted}>
-              {consult ? t('v1PriceAfterConsult') : ''}
+      {type === 'unit' || type === 'counts' ? (
+        <View style={st.bar}>
+          <View style={st.barAmount}>
+            <Txt variant="label" weight="400" color={light.inkMuted}>
+              {priceLabel}
             </Txt>
-          )}
+            <Txt variant="titleSmall" weight="700">
+              {won(price ?? 0)}
+            </Txt>
+          </View>
+          <View style={st.barButton}>
+            <PrimaryButton
+              label={action}
+              onPress={() => void next()}
+              disabled={type === 'counts' && items === 0}
+              busy={busy}
+            />
+          </View>
         </View>
-        <View style={st.barButton}>
+      ) : (
+        <View style={st.footer}>
           <PrimaryButton
-            label={type === 'fixed' || type === 'quote' ? t(consult ? 'consultAskButton' : 'dfBookNow') : t('next')}
+            label={type === 'quote' ? t('svcQuoteStart') : action}
             onPress={() => void next()}
-            disabled={type === 'counts' && items === 0}
             busy={busy}
           />
         </View>
-      </View>
+      )}
     </SafeAreaView>
   );
 }
 
-/** The photo slot: the console's catalogue photo when set, else the service art on its tint. */
-function Hero({ s, label }: { s: Service; label: string }) {
-  const url = s.content?.image_url;
+/** Lines of an optional message: a missing key gives none. */
+function lines(t: ReturnType<typeof useT>['t'], key: string): string[] {
+  const text = t(key as MessageKey);
+  if (text === key) return [];
+  return text.split('\n').filter((l) => l.trim() !== '');
+}
+
+function Question({ text }: { text: string }) {
   return (
-    <View style={[st.hero, { backgroundColor: serviceTint(s.code) }]}>
-      {typeof url === 'string' && url.startsWith('https://') ? (
-        <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={label} />
-      ) : (
-        <Icon id={serviceIcon(s)} size={88} label={label} />
-      )}
-    </View>
+    <Txt variant="titleSmall" weight="700" style={st.question} accessibilityRole="header">
+      {text}
+    </Txt>
   );
 }
 
-function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
+/** The service art beside the title (88): the console's catalogue photo when set, else the bundled picture. */
+function Art({ s, label }: { s: Service; label: string }) {
+  const url = s.content?.image_url;
+  if (typeof url === 'string' && url.startsWith('https://')) {
+    return <Image source={{ uri: url }} style={st.art} contentFit="cover" accessibilityLabel={label} />;
+  }
+  return <Icon id={serviceIcon(s)} size={ART} label={label} />;
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={st.fact}>
-      <Txt variant="small" color={light.inkMuted}>
+      <Txt variant="label" weight="400" color={light.inkMuted}>
         {label}
       </Txt>
-      <Txt variant="title" weight="800">
+      <Txt variant="titleSmall" weight="700">
         {value}
       </Txt>
-      {note ? (
-        <Txt variant="small" color={light.inkMuted}>
-          {note}
-        </Txt>
-      ) : null}
     </View>
   );
 }
@@ -296,7 +330,7 @@ function Stepper({
       onPress={() => onChange(value + d)}
       style={[st.stepBtn, off ? st.stepOff : null]}
     >
-      <Txt variant="title" color={off ? light.inkMuted : light.ink}>
+      <Txt variant="title" color={light.ink}>
         {glyph}
       </Txt>
     </Pressable>
@@ -312,55 +346,46 @@ function Stepper({
   );
 }
 
+const ART = 88;
+
 const st = StyleSheet.create({
-  scopeLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    maxWidth: '50%',
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: space.sm,
-  },
   screen: { flex: 1, backgroundColor: light.surface },
-  scroll: { paddingBottom: space.xxxl, gap: space.lg },
-  head: { paddingHorizontal: space.gutter, gap: space.sm },
   gutter: { paddingHorizontal: space.gutter, gap: space.md },
-  hero: {
-    aspectRatio: 12 / 7,
-    borderRadius: radii.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
+  scroll: { paddingHorizontal: space.gutter, paddingBottom: space.huge, gap: space.xl },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  headText: { flex: 1, gap: 2 },
+  art: { width: ART, height: ART, borderRadius: radii.tile },
   facts: {
     flexDirection: 'row',
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: light.line,
-    borderRadius: radii.card,
-    padding: space.lg,
+    paddingVertical: 14,
   },
-  fact: { flex: 1, gap: 4 },
-  factRule: { width: StyleSheet.hairlineWidth, backgroundColor: light.line, marginHorizontal: space.lg },
-  band: {
-    borderTopWidth: 8,
-    borderTopColor: light.surfaceHigh,
-    paddingHorizontal: space.gutter,
-    paddingTop: space.xl,
-    gap: space.md,
-  },
-  notes: { paddingHorizontal: space.gutter, gap: space.xs },
+  fact: { flex: 1, gap: space.xs },
+  factRule: { width: 1, alignSelf: 'stretch', backgroundColor: light.line, marginHorizontal: space.lg },
+  factNote: { marginTop: space.md },
+  block: { gap: space.sm },
+  steps: { gap: space.md },
+  question: { paddingBottom: space.xs },
+  optionRow: { paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: light.line },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  grow: { flex: 1 },
+  discount: { paddingTop: space.md },
+  footer: { padding: space.gutter, backgroundColor: light.surface },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.lg,
     paddingHorizontal: space.gutter,
     paddingVertical: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderTopColor: light.line,
+    backgroundColor: light.surface,
   },
-  barAmount: { flex: 1 },
-  barButton: { flex: 1 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  barAmount: { flex: 1, gap: space.xs },
+  barButton: { flex: 1.3 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stepBtn: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,
