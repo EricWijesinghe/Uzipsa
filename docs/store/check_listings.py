@@ -7,6 +7,7 @@ Each listing has, per app section (## ...), a table with rows in this fixed orde
   4. iOS keywords (100, comma separated, no spaces)  5. iOS promotional text (170)  6. category (no limit)
 followed by exactly two fenced blocks: the full description (4000) and "what's new" (4000).
 The limit column must state the same number the store enforces, and the text must fit it.
+An iOS keyword must not repeat another keyword or a word of the app name or subtitle: Apple already searches those.
 Lengths are counted in characters (Unicode code points), which is what the consoles count for Korean and Japanese.
 """
 
@@ -19,6 +20,18 @@ LIMITS = [30, 30, 80, 100, 170]
 BLOCK_LIMIT = 4000
 ROW_COUNT = 6
 TABLE_ROW = re.compile(r"^\|(.+)\|\s*$")
+WORD_SPLIT = re.compile(r"[\s·,\-:&/]+")
+
+
+def wasted_keywords(name, subtitle, keywords):
+    """Keywords that repeat an earlier keyword or a word of the name or subtitle (case-insensitive)."""
+    seen = {w.lower() for w in WORD_SPLIT.split(f"{name} {subtitle}") if w}
+    wasted = []
+    for k in keywords.split(","):
+        if k.lower() in seen:
+            wasted.append(k)
+        seen.add(k.lower())
+    return wasted
 
 
 def parse(path):
@@ -78,6 +91,9 @@ def check_file(path):
         keywords = rows[3][1]
         if ", " in keywords or " ," in keywords:
             problems.append(f"{where}: keywords must be comma separated with no spaces")
+        wasted = wasted_keywords(rows[0][1], rows[1][1], keywords)
+        if wasted:
+            problems.append(f"{where}: keywords repeat the name, subtitle or another keyword: {','.join(wasted)}")
         if rows[5][1] == "":
             problems.append(f"{where}: category is empty")
         if len(sec["blocks"]) != 2:
