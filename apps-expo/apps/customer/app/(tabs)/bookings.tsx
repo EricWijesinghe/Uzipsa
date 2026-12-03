@@ -4,31 +4,22 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { seoulDate, shiftMonth } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  EmptyState,
-  ListRow,
-  MonthCalendar,
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-  Txt,
-  light,
-  space,
-} from '@uzipsa/ui';
+import { EmptyState, ListRow, MonthCalendar, PrimaryButton, SecondaryButton, TextButton, Txt, space } from '@uzipsa/ui';
 
 import { useBookings } from '../../src/api';
 import { useFeatures } from '../../src/booking-extras';
 import { bookingPath, paidDays, whenLabel } from '../../src/flow';
 import { SignInGate } from '../../src/gate';
+import { NumberedSteps } from '../../src/design-rows';
 import { Loading, StageChip } from '../../src/screen';
 
 /** Version 1 order (c02): consultation first, payment confirms. */
 const STEPS: readonly [MessageKey, MessageKey][] = [
-  ['guestFlowQuote', 'guestFlowQuoteBody'],
-  ['guestFlowPrice', 'guestFlowPriceBody'],
-  ['guestFlowConfirm', 'guestFlowConfirmBody'],
-  ['guestFlowVisit', 'guestFlowVisitBody'],
-  ['guestFlowDone', 'guestFlowDoneBody'],
+  ['guestStep1', 'guestStep1Body'],
+  ['guestStep2', 'guestStep2Body'],
+  ['guestStep3', 'guestStep3Body'],
+  ['guestStep4', 'guestStep4Body'],
+  ['guestStep5', 'guestStep5Body'],
 ];
 
 export default function Bookings() {
@@ -102,38 +93,22 @@ function GuestSteps() {
   const { t } = useT();
   const router = useRouter();
   return (
-    <ScrollView contentContainerStyle={s.body}>
-      <Txt variant="title">{t('guestFlowTitle')}</Txt>
-      {STEPS.map(([title, body], i) => (
-        <View key={title} style={s.step}>
-          <View style={s.dot}>
-            <Txt variant="label">{String(i + 1)}</Txt>
-          </View>
-          <View style={s.text}>
-            <Txt variant="titleSmall">{t(title)}</Txt>
-            <Txt variant="small" color={light.inkSoft}>
-              {t(body)}
-            </Txt>
-          </View>
-        </View>
-      ))}
-      <PrimaryButton label={t('guestFirstQuoteCta')} onPress={() => router.navigate('/')} />
-    </ScrollView>
+    <>
+      <ScrollView contentContainerStyle={s.guest}>
+        <Txt variant="titleSmall" weight="700">
+          {t('guestStepsTitle')}
+        </Txt>
+        <NumberedSteps steps={STEPS.map(([title, body]) => ({ title: t(title), body: t(body) }))} />
+      </ScrollView>
+      <View style={s.footer}>
+        <PrimaryButton label={t('guestFirstQuoteCta')} onPress={() => router.navigate('/')} />
+      </View>
+    </>
   );
 }
 
-const DOT = 28;
-
 const s = StyleSheet.create({
   body: { paddingHorizontal: space.gutter, paddingBottom: space.gutter, gap: space.md },
-  step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  dot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    backgroundColor: light.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { flex: 1, gap: space.xs },
+  guest: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.lg },
+  footer: { padding: space.gutter },
 });

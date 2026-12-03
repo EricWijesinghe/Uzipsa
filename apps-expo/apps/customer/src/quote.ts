@@ -24,25 +24,26 @@ export interface Answers {
   floor_3_or_higher: boolean;
 }
 
-export type Step = 'type' | 'basic' | 'space';
+export type Step = 'type' | 'basic' | 'space' | 'estimate';
 
 export const MAX_ROOM_COUNT = 5;
 export const LUGGAGE = ['empty', 'not_unpacked', 'partly_unpacked'] as const;
-export const BUILDINGS = ['apartment', 'officetel', 'villa', 'commercial'] as const;
+
+/** Luggage answers each service offers (c07m1, c07h1, c07j1). */
+export function luggageFor(service: string): readonly string[] {
+  if (service === 'move_out') return ['empty', 'partly_unpacked', 'fully_lived_in', 'unknown'];
+  if (service === 'whole_home') return ['fully_lived_in', 'partly_unpacked', 'unknown'];
+  return LUGGAGE;
+}
 const ALL_LAYOUTS = ['studio', 'one_and_half', 'two_rooms', 'three_rooms', 'four_plus'];
 
-export const BUILDING_KEYS: Record<string, MessageKey> = {
-  apartment: 'building_apartment',
-  officetel: 'building_officetel',
-  villa: 'dfBldVillaHouse',
-  commercial: 'building_commercial',
-};
+/** Layout names as c07m2 draws them: 원룸, 1.5룸, 방 2개, 방 3개, 방 4개 이상. */
 export const LAYOUT_KEYS: Record<string, MessageKey> = {
   studio: 'layout_studio',
-  one_and_half: 'dfLayoutOneHalf',
-  two_rooms: 'dfLayoutTwo',
-  three_rooms: 'dfLayoutThree',
-  four_plus: 'dfLayoutFour',
+  one_and_half: 'layout_one_and_half',
+  two_rooms: 'layout_two_rooms',
+  three_rooms: 'layout_three_rooms',
+  four_plus: 'layout_four_plus',
 };
 export const TYPE_KEYS: Record<string, MessageKey> = {
   standard: 'type_standard',
@@ -50,11 +51,12 @@ export const TYPE_KEYS: Record<string, MessageKey> = {
   some_luggage_left: 'type_some_luggage_left',
   normal_move_in: 'type_normal_move_in',
   after_interior: 'type_after_interior',
+  lived_in_deep_clean: 'type_lived_in_deep_clean',
 };
 
-/** 퇴거 청소 words its luggage options its own way (design p14). */
+/** 퇴거 청소 words its luggage options its own way (design p14, c07h1); 짐 없음 reads the same. */
 export const luggageKey = (code: string, moveOut: boolean): MessageKey =>
-  (moveOut && code === 'partly_unpacked' ? 'luggage_out_partly_unpacked' : `luggage_${code}`) as MessageKey;
+  (moveOut && code !== 'empty' ? `luggage_out_${code}` : `luggage_${code}`) as MessageKey;
 
 export const cleaningTypes = (service: string) =>
   service === 'move_in' ? ['normal_move_in', 'after_interior'] : ['standard', 'same_day_move', 'some_luggage_left'];
@@ -66,17 +68,20 @@ export function layoutsFor(home: Home | null): string[] {
   return ALL_LAYOUTS;
 }
 
-/** Whole-home skips the cleaning-type page. */
-export const stepsFor = (service: string): Step[] =>
-  service === 'whole_home' ? ['basic', 'space'] : ['type', 'basic', 'space'];
+/** Three question pages, then the estimate (c07m1–m4); whole-home's first page asks the luggage only (c07j1). */
+export const QUOTE_STEPS: readonly Step[] = ['type', 'basic', 'space', 'estimate'];
+export const QUESTION_PAGES = 3;
 
-/** Start answers: the home picked before the flow answers 건물 유형; whole-home is a lived-in deep clean. */
+/**
+ * Start answers: the home picked on the older chooser answers 건물 유형, else it is filed as 기타 (Version 1 asks seven
+ * questions and the building type is not one of them); whole-home is a lived-in deep clean.
+ */
 export function initialAnswers(service: string, home: Home | null): Answers {
   const wholeHome = service === 'whole_home';
   return {
     cleaning_type: wholeHome ? 'lived_in_deep_clean' : null,
     luggage: wholeHome ? 'fully_lived_in' : 'empty',
-    building: home === 'apartment' ? 'apartment' : home === 'villa_house' ? 'villa' : home ? 'other' : null,
+    building: home === 'apartment' ? 'apartment' : home === 'villa_house' ? 'villa' : 'other',
     home_type: home,
     layout: null,
     duplex: null,
@@ -89,8 +94,9 @@ export function initialAnswers(service: string, home: Home | null): Answers {
 
 export function stepDone(step: Step, a: Answers): boolean {
   if (step === 'type') return a.cleaning_type !== null;
-  if (step === 'basic') return a.building !== null && a.layout !== null && a.duplex !== null;
-  return a.elevator !== null;
+  if (step === 'basic') return a.layout !== null && a.duplex !== null;
+  if (step === 'space') return a.elevator !== null;
+  return true;
 }
 
 /** `answers` of the request and of `POST /quote/estimate`; aircon add-ons are not offered in Version 1. */
