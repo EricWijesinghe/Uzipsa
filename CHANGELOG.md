@@ -16,6 +16,7 @@ from the release branches; no tags existed for them.
 - Each imported booking now carries its brand (from the CLEANUS 브랜드 tag), its contract and its assigned team leader. CLEANUS contracts come across as contracts.
 - Inspection signs and contract files are listed with their place in CLEANUS's file storage; the files themselves are copied once DODA gives read access. The report says how many wait for that.
 - Subcontracted orders still open at the freeze stay in CLEANUS until they are done and are counted apart in the report.
+- A team leader brought over earlier who has since left CLEANUS (or is no longer a leader there) is suspended by the next CLEANUS import, and an import never lifts a suspension the office set in Uzipsa.
 
 ## [3.6.0] - Unreleased
 
