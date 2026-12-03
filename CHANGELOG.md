@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.8.0] - Unreleased
+
+### Added
+- Booking details in the app (switch `app_intake`, off; the booking details link switch must be on too): a signed-in customer whose office sent a booking details link sees the same form and contract consent on the app's booking screen (phone and web), with the same checks, the same privacy notice and the same consent record. Once a team is assigned the form only reads; a stopped or expired link shows nothing.
+- Booking progress in the app (switch `booking_timeline`, off): the booking screen lists team assigned, on the way, arrived, cleaning started, inspection and done with their times, and the before and after photos of the completion report. No amounts, team names or messages are shown.
+- Find an old booking (switch `alias_lookup`, off): a signed-in customer enters a booking number from the old CLEANUS or order system and the account's mobile number and sees that booking's day, address and new number. Only a booking on the customer's own account is found; every wrong pair gets the same "no booking matches" answer, five tries a minute.
+- The developer console lists the three new switches.
+
 ## [3.7.0] - Unreleased
 
 ### Added
