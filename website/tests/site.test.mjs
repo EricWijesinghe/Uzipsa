@@ -108,6 +108,19 @@ test('a service the site does not know yet gets a plain label and the generic ar
   assert.equal(run("art('balcony_x')"), '/assets/icons3d/svc_whole_home.webp');
 });
 
+test('an icon the office uploaded in the console shows on the service card; other links are ignored', () => {
+  const { grid, ctx, run } = loadSite('ko');
+  const icon = 'https://api.test/v1/files/0123456789abcdef0123456789abcdef.png';
+  ctx.catalog = [{ code: 'kitchen', pricing: counts([['x', 12000]]), content: { icon } }];
+  run('services = catalog; renderServices()');
+  assert.equal(grid.children[0].querySelector('img').src, icon);
+  assert.equal(run(`art('kitchen', ${JSON.stringify(icon)})`), icon);
+  assert.equal(run("art('kitchen', 'javascript:alert(1)')"), '/assets/icons3d/svc_kitchen.webp');
+  assert.equal(run("art('kitchen', 'svc_move')"), '/assets/icons3d/svc_move.webp', 'a bundled picture the site has');
+  assert.equal(run("art('kitchen', 'scope_dishes')"), '/assets/icons3d/svc_kitchen.webp', 'one the site lacks');
+  assert.equal(run("art('kitchen', '../x')"), '/assets/icons3d/svc_kitchen.webp');
+});
+
 test('the services section says once, under its subtitle, that nothing more is charged after payment', () => {
   const head = read(site, 'index.html').split('id="services"')[1].split('id="services-grid"')[0];
   assert.equal(head.split(NO_EXTRA.ko).length - 1, 1);

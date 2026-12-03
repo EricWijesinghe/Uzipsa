@@ -43,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Photo uploads (chat photos, completion photos): validated by magic bytes, stripped of EXIF/GPS, stored under random
  * names. Files are never mounted publicly: {@code /v1/files/<name>?exp=&sig=} serves them when the HMAC over name and
- * expiry checks out. The current brand files are served unsigned. rust: routes/uploads.rs (upload, discard_upload, serve).
+ * expiry checks out. The current brand files and service icons are served unsigned. rust: routes/uploads.rs (upload, discard_upload, serve).
  */
 @RestController
 public class UploadRoutes {
@@ -51,7 +51,7 @@ public class UploadRoutes {
     static final int MAX_IMAGE_BYTES = 10 * 1024 * 1024;
     private static final int SERVE_CHUNK_BYTES = 64 * 1024;
     private static final String PRIVATE_CACHE = "private, max-age=3600";
-    /** A changed brand image gets a new random name, so its URL never needs revalidating. */
+    /** A changed brand image or service icon gets a new random name, so its URL never needs revalidating. */
     private static final String BRAND_CACHE = "public, max-age=31536000, immutable";
     private static final int NAME_BYTES = 16;
     /**
@@ -235,7 +235,7 @@ public class UploadRoutes {
         String cache;
         if (exp.isPresent() && sig.isPresent() && Uploads.verify(Uploads.urlKey(cfg.dataKey()), name, exp.get(), sig.get(), Instant.now().getEpochSecond())) {
             cache = PRIVATE_CACHE;
-        } else if (exp.isEmpty() && sig.isEmpty() && Brand.isBrandFile(Business.cached(db, cfg.databaseUrl()), name)) {
+        } else if (exp.isEmpty() && sig.isEmpty() && (Brand.isBrandFile(Business.cached(db, cfg.databaseUrl()), name) || ServiceIcons.inUse(db, name))) {
             cache = BRAND_CACHE;
         } else {
             throw ApiError.forbidden();

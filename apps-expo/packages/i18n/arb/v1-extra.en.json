@@ -1415,5 +1415,18 @@
   "rulesGroupCutover": "System cutover",
   "ruleFeature.cutover.counselor": "Counselor program switched over (off = emergency stop)",
   "ruleFeature.cutover.cleanus": "CLEANUS switched over (off = emergency stop)",
-  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)"
+  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)",
+  "cgIconLabel": "Icon",
+  "cgIconHelp": "This picture shows on the customer app home and in service lists. Pick a built-in picture or upload your own.",
+  "cgIconUpload": "Upload my own",
+  "cgIconUploadHint": "PNG or WebP · square · at least 192×192 · up to 512 KB",
+  "cgIconDefault": "Default picture",
+  "cgIconPreview": "How it looks on the customer home",
+  "cgIconOwn": "Your own picture",
+  "cgIconBuiltIn": "Pick a built-in picture",
+  "err_icon_wrong_type": "Only PNG or WebP pictures can be used. SVG and photos (JPG) cannot.",
+  "err_icon_too_big": "Make the picture 512 KB or smaller and upload it again.",
+  "err_icon_not_square": "Use a square picture: the same width and height.",
+  "err_icon_too_small": "Use a picture of at least 192×192.",
+  "err_icon_unknown": "Upload the picture again."
 }

@@ -255,9 +255,7 @@ class _ServiceScreenState extends State<ServiceScreen> {
       child: tileRows([
         for (var i = 0; i < s.units.length; i++)
           ChoiceTile3D(
-            icon: s.code == 'aircon'
-                ? 'ac_${s.units[i].labelKey}'
-                : 'svc_${s.code}',
+            icon: s.code == 'aircon' ? 'ac_${s.units[i].labelKey}' : s.icon,
             label: t.unit(s.units[i].labelKey),
             subtitle: t.duration(s.units[i].minutes),
             trailing: context.won(s.units[i].price),
@@ -352,7 +350,7 @@ class ServiceHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = service.content['image_url'];
-    final art = _ServiceArt(code: service.code);
+    final art = _ServiceArt(code: service.code, icon: service.icon);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.card),
       child: AspectRatio(
@@ -376,8 +374,9 @@ class ServiceHero extends StatelessWidget {
 }
 
 class _ServiceArt extends StatelessWidget {
-  const _ServiceArt({required this.code});
+  const _ServiceArt({required this.code, required this.icon});
   final String code;
+  final String icon;
 
   /// The svc art ships at 64dp (192 px at 3x); larger reads soft.
   static const _size = 88.0;
@@ -385,11 +384,7 @@ class _ServiceArt extends StatelessWidget {
   // Still, like the photo it stands in for (design p07): no idle float.
   @override
   Widget build(BuildContext context) => Center(
-    child: Icon3D(
-      Icon3DRegistry.serviceId(code),
-      size: _size,
-      semanticLabel: context.t.service(code),
-    ),
+    child: Icon3D(icon, size: _size, semanticLabel: context.t.service(code)),
   );
 }
 

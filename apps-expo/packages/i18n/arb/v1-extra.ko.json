@@ -1396,5 +1396,18 @@
   "rulesGroupCutover": "시스템 전환",
   "ruleFeature.cutover.counselor": "상담 프로그램 전환됨 (끄면 비상 정지)",
   "ruleFeature.cutover.cleanus": "클린어스 전환됨 (끄면 비상 정지)",
-  "ruleFeature.cutover.brain": "브레인 전환됨 (끄면 비상 정지)"
+  "ruleFeature.cutover.brain": "브레인 전환됨 (끄면 비상 정지)",
+  "cgIconLabel": "아이콘",
+  "cgIconHelp": "고객 앱 첫 화면과 서비스 목록에 이 그림이 보여요. 기본 그림에서 고르거나 직접 만든 이미지를 올리세요.",
+  "cgIconUpload": "내 이미지 올리기",
+  "cgIconUploadHint": "PNG 또는 WebP · 정사각형 · 192×192 이상 · 512KB 이하",
+  "cgIconDefault": "기본 그림",
+  "cgIconPreview": "고객 앱 첫 화면에서 이렇게 보여요",
+  "cgIconOwn": "직접 올린 이미지",
+  "cgIconBuiltIn": "기본 그림에서 고르기",
+  "err_icon_wrong_type": "PNG나 WebP 이미지만 올릴 수 있어요. SVG나 사진(JPG)은 안 돼요.",
+  "err_icon_too_big": "512KB 이하로 줄여서 올려 주세요.",
+  "err_icon_not_square": "가로와 세로 크기가 같은 정사각형 이미지를 올려 주세요.",
+  "err_icon_too_small": "192×192 이상 크기로 올려 주세요.",
+  "err_icon_unknown": "이미지를 다시 올려 주세요."
 }
