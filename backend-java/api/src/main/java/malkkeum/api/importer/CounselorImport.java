@@ -570,6 +570,7 @@ final class CounselorImport {
 
     static void apply(JdbcClient db, UUID batch, Source source, List<Op> ops) {
         Map<String, Map<String, String>> ids = new HashMap<>();
+        Journal.flush(db);
         Sql.on(db, "SELECT entity, src_key, dst_id FROM import_rows WHERE source = $1", source.wire())
                 .query((rs, i) -> ids.computeIfAbsent(rs.getString(1), k -> new HashMap<>()).put(rs.getString(2), rs.getString(3))).list();
         for (Op op : ops) {
@@ -580,6 +581,7 @@ final class CounselorImport {
                 id = Sql.on(db, t.insertSql(), Importer.Apply.concat(resolve(ids, op.extra()), v)).query(String.class).single();
                 Importer.Apply.log(db, batch, "dst_insert", null, null, t.table, id, null);
             } else {
+                Journal.flush(db);
                 Sql.on(db, t.logBeforeSql(), batch, t.table, op.dstId()).update();
                 id = Sql.on(db, t.updateSql(), Importer.Apply.concat(v, op.dstId())).query(String.class).optional()
                         .orElseThrow(() -> ApiError.conflict("import_target_missing"));
@@ -603,12 +605,15 @@ final class CounselorImport {
     /** Replaces the row's size bands; on an update the old bands are logged whole first, so a revert puts them back. */
     private static void tiers(JdbcClient db, UUID batch, String matrix, List<Object[]> tiers, boolean fresh) {
         if (!fresh) {
+            Journal.flush(db);
             Sql.on(db, "INSERT INTO import_log (batch_id, kind, dst_table, dst_id, before) SELECT $1, 'dst_update', 'price_tiers', $2,"
                     + " COALESCE(jsonb_agg(to_jsonb(p)), '[]'::jsonb) FROM price_tiers p WHERE p.matrix_id = $2::bigint", batch, matrix).update();
             Sql.on(db, "DELETE FROM price_tiers WHERE matrix_id = $1::bigint", matrix).update();
         }
-        for (Object[] t : tiers) {
-            Sql.on(db, "INSERT INTO price_tiers (matrix_id, max_pyeong, multiplier) VALUES ($1::bigint, $2::int, $3::numeric)", matrix, t[0], t[1]).update();
+        if (!tiers.isEmpty()) {
+            Sql.on(db, "INSERT INTO price_tiers (matrix_id, max_pyeong, multiplier) SELECT $1::bigint, u.p::int, u.m::numeric FROM unnest($2::text[], $3::text[]) AS u(p, m)",
+                    matrix, tiers.stream().map(t -> t[0] == null ? null : t[0].toString()).toArray(String[]::new),
+                    tiers.stream().map(t -> t[1].toString()).toArray(String[]::new)).update();
         }
     }
 

@@ -87,6 +87,8 @@ approved_domain_served() { [ "$(get /.well-known/dahae-domain)" = "$DOMAIN" ]; }
 # API down: a proxied non-API path gets the static maintenance page (Caddy's 502 handler), then the API comes back.
 maintenance_page_when_api_down() {
   dc stop api >/dev/null 2>&1 || return 1
+  # The stop's exit code, checked by the next step: 0 after a graceful shutdown, 143 or 137 when the server was cut off.
+  STOP_EXIT=$($SUDO docker inspect -f '{{.State.ExitCode}}' "$(dc ps -aq api)")
   local shown=1
   case "$(code /)" in 502|503) grep -q '점검 중이에요' <<<"$(get /)" && shown=0 ;; esac
   [ "$(code /health)" = 200 ] && shown=1 # a dead API must not look healthy to probes
@@ -288,6 +290,7 @@ expect "setup wizard waits for the owner" needs_owner
 expect "dahae status" dahae status
 expect "dahae version shows the image version" version_shown
 expect "API down: a page path shows the maintenance page" maintenance_page_when_api_down
+expect "docker stop of the API exits 0 (graceful shutdown)" test "${STOP_EXIT:-unset}" = 0
 
 step "3. owner account, console sign-in, setup wizard"
 expect "owner created with the setup code" create_owner
