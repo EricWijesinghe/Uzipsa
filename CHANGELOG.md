@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Tests
+- Whole-flow checks on a live server: a phone order from the desk through the booking details link, the deposit, the team leader's day (start, photos, inspection signature, done), the daily settle and the admin's confirmation into the payout list; a payment request paid now with a coupon and points, cancelled by the customer (card, points and coupon back) and by the desk (the refund waits for a second person); and an import that cannot be taken back once its old system is switched over.
+
 ## [3.8.0] - Unreleased
 
 ### Added
