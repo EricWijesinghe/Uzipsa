@@ -156,7 +156,7 @@ class ImportDbTest {
                     "staged", 3L)), tables.toString());
             assertTrue(tables.stream().anyMatch(x -> Json.obj("table", "ip_consultation_limits_weekly", "rows", 1L, "status", "dropped", "target",
                     "b4: spam limits keyed by visitor address", "staged", 0L).equals(x)));
-            assertBrainPricesWalletsPhotos(v);
+            assertBrainPricesWalletsPhotos(v, first.id());
             assertNotNull(v.get("summary_ko"));
 
             assertEquals(4, count("SELECT count(*) FROM bookings WHERE channel = 'import' AND source_system = 'brain' AND payment_mode = 'offline' AND pre_v1"));
@@ -216,7 +216,7 @@ class ImportDbTest {
     }
 
     /** brain's prices, estimate options, wallets' closing statement and Drive photo index after the first import. */
-    private static void assertBrainPricesWalletsPhotos(Map<String, Object> v) {
+    private static void assertBrainPricesWalletsPhotos(Map<String, Object> v, UUID batch) {
         assertEquals(3, n(v, "entities", BrainImport.PRICES, "new"), "one row per region x service");
         assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", BrainImport.PRICES, "balanced"));
         assertEquals(2, n(v, "entities", "regions", "new"));
@@ -255,7 +255,7 @@ class ImportDbTest {
         assertEquals(2, count("SELECT count(*) FROM import_photo_index p JOIN bookings b ON b.id = p.booking_id WHERE b.number = 'IB-1'"
                 + " AND p.keep_until = DATE '2029-10-05'"));
         assertEquals(1, count("SELECT count(*) FROM import_photo_index WHERE kind = 'after' AND drive_file_id = 'fileA2'"));
-        assertEquals(1, count("SELECT count(*) FROM audit_log WHERE action = 'import.wallet_closeout'"));
+        assertEquals(1, count("SELECT count(*) FROM audit_log WHERE action = 'import.wallet_closeout' AND target = $1", batch.toString()));
     }
 
     @Test
