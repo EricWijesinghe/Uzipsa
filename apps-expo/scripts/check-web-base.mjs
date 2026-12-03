@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-// Usage: node scripts/check-web-base.mjs [app...]  (no names: both; deploy/web.Dockerfile builds the console only)
+// Usage: node scripts/check-web-base.mjs [app...]  (no names: all; deploy/web.Dockerfile builds all three)
 const only = process.argv.slice(2);
 const apps = [
   ['customer', '/app', 'customer', 'dist'],
@@ -25,6 +25,10 @@ for (const [app, base, folder, dist] of apps) {
   if (scripts.length === 0) problems.push(`${app}: no script in index.html`);
   for (const src of scripts) {
     if (!src.startsWith(`${base}/_expo/`)) problems.push(`${app}: script ${src} is not under ${base}/_expo/`);
+  }
+  // The developer's check before feature.customer_web_expo goes on reads this page (backend CustomerWebRoutes).
+  if (app === 'customer' && !existsSync(join(root, 'apps', folder, dist, 'health.json'))) {
+    problems.push('customer: health.json is missing from the export (apps/customer/public/health.json)');
   }
 }
 if (problems.length > 0) {

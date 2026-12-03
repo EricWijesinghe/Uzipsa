@@ -653,6 +653,13 @@ def check_console_web(caddy):
     check(re.search(r"handle_path /admin/\* \{\s+root \* /srv/console\n", caddy) is not None
           and re.search(r"handle_path /admin-legacy/\* \{\s+root \* /srv/console-legacy\n", caddy) is not None,
           "deploy/Caddyfile: /admin/* must serve /srv/console and /admin-legacy/* /srv/console-legacy")
+    # M6.1: the Expo customer export waits beside the Flutter build; /app/ picks it only when the API says so.
+    check("npm run build:customer" in docker and "check-web-base.mjs console console-dev customer" in docker
+          and "COPY --from=expo /src/apps-expo/apps/customer/dist/ /srv/app-expo/" in docker
+          and "COPY --from=flutter /src/app/apps/customer/build/web/ /srv/app/" in docker,
+          "deploy/web.Dockerfile: the Expo customer export in /srv/app-expo (build:customer, /app base check) beside the Flutter build in /srv/app")
+    check("uri /internal/customer-web" in caddy and "@app_expo header X-Customer-Web expo" in caddy and "root * /srv/app-expo" in caddy,
+          "deploy/Caddyfile: /app/* must ask /internal/customer-web and serve /srv/app-expo only for X-Customer-Web expo")
     m = {k: re.search(rf"^\s*@{k} (not path|path) (.+)$", caddy, re.M) for k in ["console_csp", "app_csp", "site_csp"]}
     check(all(m.values()), "deploy/Caddyfile: @console_csp, @app_csp and @site_csp matchers needed")
     if not all(m.values()):

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# Web image: Caddy serving the website (/), the customer web app (/app/), the console (/admin/, Expo) and proxying the API.
+# Web image: Caddy serving the website (/), the customer web app (/app/: Flutter, or the Expo export by switch), the console (/admin/, Expo) and proxying the API.
 # The Flutter console stays at /admin-legacy/ as a fallback (docs/DEPLOY.md, 이전 콘솔); drop its build here and its
 # Caddy route together once the Expo console covers every screen.
 # Build context: repository root.
@@ -51,10 +51,13 @@ WORKDIR /src/apps-expo
 COPY apps-expo/ .
 # The developer console (variant developer, base /dev) is served only on the developer host (Caddyfile, M5.3); the
 # bundle checks keep the developer sections out of /admin/.
+# The Expo customer web export (base /app) waits in /srv/app-expo beside the Flutter build until the developer turns on
+# feature.customer_web_expo (Caddyfile, M6.1); its build script checks the httpInclude lines, check-web-base the /app/_expo base.
 RUN npm ci --no-audit --no-fund \
  && npm run build:console \
  && npm run build:console:dev \
- && node scripts/check-web-base.mjs console console-dev \
+ && npm run build:customer \
+ && node scripts/check-web-base.mjs console console-dev customer \
  && node scripts/check-console-bundles.mjs web apps/console/dist \
  && node scripts/check-console-bundles.mjs developer apps/console/dist-dev
 
@@ -92,4 +95,5 @@ COPY --from=expo /src/apps-expo/apps/console/dist/ /srv/console/
 COPY --from=expo /src/apps-expo/apps/console/dist-dev/ /srv/console-dev/
 COPY --from=flutter /src/app/apps/console/build/web/ /srv/console-legacy/
 COPY --from=flutter /src/app/apps/customer/build/web/ /srv/app/
+COPY --from=expo /src/apps-expo/apps/customer/dist/ /srv/app-expo/
 COPY --from=flutter /webfonts/ /srv/webfonts/

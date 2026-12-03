@@ -8,6 +8,7 @@ import { adminFeatures, isApiError, useApi } from '@uzipsa/api';
 import {
   breachTest,
   consoleAppKeys,
+  customerWebCheck,
   deleteTeamReview,
   putConsoleAppKeys,
   putTeamReview,
@@ -50,6 +51,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['import.counselor', 'imcDevSwitch', 'imcDevHint'],
   ['import.brain', 'imbDevSwitch', 'imbDevHint'],
   ['import.cleanus', 'imclDevSwitch', 'imclDevHint'],
+  ['customer_web_expo', 'cwSwitch', 'cwHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
@@ -79,6 +81,7 @@ export function DeveloperGuardSection() {
           />
         ))}
         <BreachTest />
+        <CustomerWebCheck />
       </Card>
       <ConsoleKeys />
     </>
@@ -98,6 +101,23 @@ function BreachTest() {
   return (
     <View style={s.buttons}>
       <TextButton label={t('brTest')} onPress={() => void test()} disabled={busy} />
+    </View>
+  );
+}
+
+/** M6.1 self-test: the web server must serve the Expo customer export before customer_web_expo may go on. */
+function CustomerWebCheck() {
+  const { t } = useT();
+  const api = useApi();
+  const { run, busy } = useRun();
+  const toast = useToast();
+  const check = async () => {
+    const r = await run(() => customerWebCheck(api));
+    if (r) toast(t(r.ok ? 'cwTestOk' : 'cwTestFail'));
+  };
+  return (
+    <View style={s.buttons}>
+      <TextButton label={t('cwTest')} onPress={() => void check()} disabled={busy} />
     </View>
   );
 }

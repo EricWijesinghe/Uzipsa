@@ -72,6 +72,8 @@ public class FeatureRoutes {
         if (name.equals(Features.SIGN_IN_CHOICES) && t.on() && !SignInPolicy.selfTested(db, req, cfg, a.id())) throw ApiError.conflict("unlock_selftest_required");
         // Access review's self-test: the developer looked at who the stale-accounts job would switch off, within a day.
         if (name.equals(Features.ACCESS_REVIEW) && t.on() && !AccessReviewRoutes.selfTested(db, a.id())) throw ApiError.conflict("review_selftest_required");
+        // The customer web switch's self-test: the developer's check of the Expo build inside the web server passed today.
+        if (name.equals(Features.CUSTOMER_WEB_EXPO) && t.on() && !CustomerWebRoutes.selfTested(db, a.id())) throw ApiError.conflict("web_selftest_required");
         Features.set(db, name, t.on());
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));

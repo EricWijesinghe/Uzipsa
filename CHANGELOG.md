@@ -21,6 +21,7 @@ from the release branches; no tags existed for them.
 - Inspection signs and contract files are listed with their place in CLEANUS's file storage; the files themselves are copied once DODA gives read access. The report says how many wait for that.
 - Subcontracted orders still open at the freeze stay in CLEANUS until they are done and are counted apart in the report.
 - A team leader brought over earlier who has since left CLEANUS (or is no longer a leader there) is suspended by the next CLEANUS import, and an import never lifts a suspension the office set in Uzipsa.
+- 새 고객 웹앱 (switch `customer_web_expo`, off until the developer turns it on): the web server now also carries the new customer web app (Expo, served under `/app/`). With the switch off `/app/` stays today's Flutter web app, unchanged. The developer first presses `새 고객 웹앱 확인` in 개발자 설정 (the server opens the new app's first page and health page inside the web server); only a check passed within 24 hours lets the switch go on. Turning it off brings the old web app back with the next request; a server that cannot answer which app to show (an older server) also gets the old web app. Payments go through the same Toss payment page in both (client key only in the browser, confirmed by the server).
 
 ## [3.6.0] - Unreleased
 
