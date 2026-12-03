@@ -1409,5 +1409,10 @@
   "err_icon_too_big": "512KB 이하로 줄여서 올려 주세요.",
   "err_icon_not_square": "가로와 세로 크기가 같은 정사각형 이미지를 올려 주세요.",
   "err_icon_too_small": "192×192 이상 크기로 올려 주세요.",
-  "err_icon_unknown": "이미지를 다시 올려 주세요."
+  "err_icon_unknown": "이미지를 다시 올려 주세요.",
+  "cgSvcNameKo": "카드 이름 (한국어)",
+  "cgSvcNameEn": "카드 이름 (영어)",
+  "cgSvcDescKo": "카드 설명 (한국어)",
+  "cgSvcDescEn": "카드 설명 (영어)",
+  "cgSvcTextsHint": "웹사이트 가격 카드에 바로 보여요. 비워 두면 기본 이름이 나와요."
 }

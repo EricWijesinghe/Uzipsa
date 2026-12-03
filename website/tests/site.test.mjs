@@ -4,7 +4,7 @@
 // The price grid on the home page: every fixed-price service gets a name, art and its fixed prices; quote services are not shown.
 // Run:  node --test website/tests/site.test.mjs   (no dependencies). Caddy answers /tests/* with 404, so nothing here is served.
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
@@ -28,6 +28,10 @@ const CATALOG = [
   { code: 'window', pricing: counts([['window_small', 9000], ['window_large', 15000]]) },
   { code: 'disinfection', pricing: counts([['pest', 80000], ['mite_bedbug', 90000], ['sanitize', 100000], ['sick_house', 300000]]) },
 ];
+// Card texts as the console holds them (content.name / content.desc), from the migration that moved them out of the website.
+const TEXTS = Object.fromEntries([...read(repo, 'backend/migrations/9913_service_texts.sql').matchAll(/\('([a-z_]+)', '(\{[^']*\})', '(\{[^']*\})'\)/g)]
+  .map(([, code, name, desc]) => [code, { name: JSON.parse(name), desc: JSON.parse(desc) }]));
+for (const s of CATALOG) if (TEXTS[s.code]) s.content = TEXTS[s.code];
 const SOLD = CATALOG.filter((s) => s.pricing.type !== 'quote');
 const NO_EXTRA = { ko: '결제 후 추가 금액이 발생하지 않습니다.', en: 'No additional charges after payment.' };
 
@@ -35,8 +39,9 @@ const NO_EXTRA = { ko: '결제 후 추가 금액이 발생하지 않습니다.',
 function fakeElement() {
   const parts = {};
   return {
-    children: [], style: { setProperty() {} }, textContent: '', innerHTML: '', className: '',
+    children: [], style: { setProperty() {} }, textContent: '', innerHTML: '', className: '', attrs: {},
     append(...c) { this.children.push(...c); },
+    setAttribute(k, v) { this.attrs[k] = v; },
     addEventListener() {},
     querySelector(sel) { parts[sel] ??= fakeElement(); return parts[sel]; },
   };
@@ -56,7 +61,6 @@ function loadSite(lang) {
     fetch: () => Promise.reject(new Error('offline')), Intl, URL, URLSearchParams,
   });
   vm.runInContext(read(site, 'assets/site.js'), ctx);
-  ctx.names = JSON.parse(read(site, 'assets/services.json'));
   return { grid, ctx, run: (code) => vm.runInContext(code, ctx) };
 }
 
@@ -93,19 +97,70 @@ for (const lang of ['ko', 'en']) {
       assert.ok(price.textContent || price.children.length, `${code}: no price line`);
       const note = card.children.find((c) => c.className === 'no-extra');
       assert.equal(note?.textContent, NO_EXTRA[lang], `${code}: no charge note`);
-      const src = run(`art(${JSON.stringify(code)})`);
+      const src = card.querySelector('img').attrs.src;
+      assert.equal(src, run(`art(${JSON.stringify(SOLD[i])})`));
       assert.notEqual(src, '/assets/icons3d/svc_whole_home.webp', `${code}: generic art`);
       assert.ok(existsSync(new URL(`.${src}`, site)), `${code}: ${src} missing`);
     });
   });
 }
 
-test('a service the site does not know yet gets a plain label and the generic art, never its code', () => {
+test('a service without a console name gets a plain label and the generic art, never its code', () => {
   const { grid, ctx, run } = loadSite('ko');
   ctx.catalog = [{ code: 'balcony_x', pricing: counts([['x', 12000]]) }];
   run('services = catalog; renderServices()');
   assert.equal(grid.children[0].querySelector('h3').textContent, '청소 서비스');
-  assert.equal(run("art('balcony_x')"), '/assets/icons3d/svc_whole_home.webp');
+  assert.equal(run("art({ code: 'balcony_x' })"), '/assets/icons3d/svc_whole_home.webp');
+});
+
+test('the cards follow the console: its order, a new service with its own texts, an archived one gone', () => {
+  const { grid, ctx, run } = loadSite('en');
+  ctx.catalog = [
+    { code: 'balcony', pricing: { type: 'fixed', price: 30000, minutes: 60 }, content: { name: { ko: '베란다', en: 'Balcony' }, desc: '바닥과 창틀', icon: 'svc_window' } },
+    { ...CATALOG[0], content: { name: '원룸 특가' } },
+  ];
+  run('services = catalog; renderServices()');
+  assert.deepEqual(grid.children.map((c) => c.querySelector('h3').textContent), ['Balcony', '원룸 특가']);
+  assert.equal(grid.children[0].querySelector('p').textContent, '바닥과 창틀');
+  assert.equal(grid.children[0].querySelector('.price').textContent, '₩30,000');
+  assert.equal(grid.children[0].querySelector('img').attrs.src, '/assets/icons3d/svc_window.webp');
+});
+
+test('until the API answers, the cards the server rendered into the page stay', () => {
+  const { grid, run } = loadSite('ko');
+  grid.innerHTML = '<article class="card">server</article>';
+  run('services = []; renderServices()');
+  assert.equal(grid.innerHTML, '<article class="card">server</article>');
+});
+
+test('a console icon is a bundled key or uploaded art, never a script or another site without https', () => {
+  const { run } = loadSite('ko');
+  const art = (icon, code = 'x') => run(`art(${JSON.stringify({ code, content: { icon } })})`);
+  assert.equal(art('svc_sofa'), '/assets/icons3d/svc_sofa.webp');
+  assert.equal(art('aircon'), '/assets/icons3d/svc_aircon.webp');
+  assert.equal(art('/files/ab.png'), '/v1/files/ab.png');
+  assert.equal(art({ url: 'https://cdn.example/a.webp' }), 'https://cdn.example/a.webp');
+  assert.equal(art({ key: 'svc_move' }), '/assets/icons3d/svc_move.webp');
+  assert.equal(art('javascript:alert(1)', 'window'), '/assets/icons3d/svc_window.webp');
+  assert.equal(art('//evil.example/a.png'), '/assets/icons3d/svc_whole_home.webp');
+  assert.equal(run("art({ code: 'x', icon: 'svc_kitchen', content: { icon: 'svc_sofa' } })"), '/assets/icons3d/svc_kitchen.webp');
+});
+
+test('the page carries the server-rendered cards, and both servers draw them with the same tints, art and note', () => {
+  const grid = read(site, 'index.html').split('id="services-grid"')[1].split('</div>')[0];
+  assert.match(grid, /\{\{httpInclude "\/v1\/public\/seller-info\?field=price_grid"\}\}/);
+  const js = read(site, 'assets/site.js');
+  const hues = Object.entries(JSON.parse(js.match(/const HUES = (\{[^}]*\})/)[1].replace(/'/g, '"').replace(/(\w+):/g, '"$1":')));
+  const icons = [...js.match(/const ICONS = new Set\(\[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const files = readdirSync(new URL('assets/icons3d/', site)).filter((f) => f.startsWith('svc_')).map((f) => f.replace('.webp', ''));
+  assert.deepEqual([...icons].sort(), files.sort());
+  for (const path of ['backend-java/api/src/main/java/malkkeum/api/routes/PriceGrid.java', 'backend/crates/api/src/routes/seller/price_grid.rs']) {
+    const src = read(repo, path);
+    for (const [code, hue] of hues) assert.match(src, new RegExp(`"${code}", "${hue}"`), `${path}: ${code} tint`);
+    for (const icon of icons) assert.ok(src.includes(`"${icon}"`), `${path}: ${icon}`);
+    assert.ok(src.includes(NO_EXTRA.ko) && src.includes('"청소 서비스"'), `${path}: note or generic name`);
+    for (const cls of ['card reveal in', 'shine', 'glyph', 'icon3d', 'price', 'price-list', 'no-extra']) assert.ok(src.includes(cls), `${path}: ${cls}`);
+  }
 });
 
 test('an icon the office uploaded in the console shows on the service card; other links are ignored', () => {
@@ -113,12 +168,12 @@ test('an icon the office uploaded in the console shows on the service card; othe
   const icon = 'https://api.test/v1/files/0123456789abcdef0123456789abcdef.png';
   ctx.catalog = [{ code: 'kitchen', pricing: counts([['x', 12000]]), content: { icon } }];
   run('services = catalog; renderServices()');
-  assert.equal(grid.children[0].querySelector('img').src, icon);
-  assert.equal(run(`art('kitchen', ${JSON.stringify(icon)})`), icon);
-  assert.equal(run("art('kitchen', 'javascript:alert(1)')"), '/assets/icons3d/svc_kitchen.webp');
-  assert.equal(run("art('kitchen', 'svc_move')"), '/assets/icons3d/svc_move.webp', 'a bundled picture the site has');
-  assert.equal(run("art('kitchen', 'scope_dishes')"), '/assets/icons3d/svc_kitchen.webp', 'one the site lacks');
-  assert.equal(run("art('kitchen', '../x')"), '/assets/icons3d/svc_kitchen.webp');
+  assert.equal(grid.children[0].querySelector('img').attrs.src, icon);
+  assert.equal(run(`art(${JSON.stringify({ code: 'kitchen', content: { icon } })})`), icon);
+  assert.equal(run("art({ code: 'kitchen', content: { icon: 'javascript:alert(1)' } })"), '/assets/icons3d/svc_kitchen.webp');
+  assert.equal(run("art({ code: 'kitchen', content: { icon: 'svc_move' } })"), '/assets/icons3d/svc_move.webp', 'a bundled picture the site has');
+  assert.equal(run("art({ code: 'kitchen', content: { icon: 'scope_dishes' } })"), '/assets/icons3d/svc_kitchen.webp', 'one the site lacks');
+  assert.equal(run("art({ code: 'kitchen', content: { icon: '../x' } })"), '/assets/icons3d/svc_kitchen.webp');
 });
 
 test('the services section says once, under its subtitle, that nothing more is charged after payment', () => {

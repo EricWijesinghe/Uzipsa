@@ -119,6 +119,7 @@ public class ServiceGroupRoutes {
         String icon = ServiceIcons.stored(db, cfg, u.icon());
         tx.executeWithoutResult(st -> applyGroup(code, u, icon));
         Ops.audit(db, "staff", a.id(), "service_group.update", code, Json.obj("services", u.services(), "active", u.active(), "icon", icon));
+        SellerRoutes.invalidateFragments(); // the website price cards follow the new order
         return Http.json(200, Json.obj("ok", true));
     }
 
