@@ -84,8 +84,8 @@ a { color: inherit; }
 .nav { position: sticky; top: 0; z-index: 50; backdrop-filter: saturate(1.4) blur(18px); -webkit-backdrop-filter: saturate(1.4) blur(18px); background: color-mix(in srgb, var(--bg) 70%, transparent); border-bottom: 1px solid var(--line); }
 .nav .wrap { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; text-decoration: none; letter-spacing: -0.02em; }
-/* House with a check inside: the Dahae mark. An owner logo from /v1/brand replaces it (site.js). */
-.logo-mark { width: 38px; height: 38px; border-radius: 11px; background: url(icons3d/logo_3d.webp) center / contain no-repeat; display: grid; place-items: center; overflow: hidden; }
+/* The 우집사 app icon (favicon.svg, the same file browsers show in the tab). An owner logo from /v1/brand replaces it. */
+.logo-mark { width: 38px; height: 38px; border-radius: 11px; background: url(favicon.svg) center / contain no-repeat; display: grid; place-items: center; overflow: hidden; }
 .logo-mark img { width: 100%; height: 100%; object-fit: cover; }
 /* The server puts the owner's logo inside the mark; the built-in art shows only without one. */
 .logo-mark:has(img) { background: none; }

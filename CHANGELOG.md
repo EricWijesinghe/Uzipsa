@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Changed
+- New 우집사 app icon and logo from DODA (blue, approved 2026-12-03) in the customer, team and consultation apps, the Android icon background (#3575E8), the white iPhone launch screen with the blue wordmark, the website tab icon, home-screen icons and header mark, the web apps' icons, and the Play Store icon file (docs/store). Phones show the new icon after the next store build; the old teal icon and the website's house mark are gone from the builds.
+
 ## [3.8.0] - Unreleased
 
 ### Added
