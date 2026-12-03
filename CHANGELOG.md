@@ -12,7 +12,7 @@ from the release branches; no tags existed for them.
 
 ### Added
 - 운영 시작 안내 (`docs/GO-LIVE.md`, Korean and English): the safe order to turn every switch on, and for each one what it changes, what must be ready (self-tests, DODA data, store builds), how to turn it back off and the risks, with the import and cutover sequence counselor program → CLEANUS → brain. A check in the build fails when a switch is missing from it or from the developer console's switch card.
-- Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
+- Manual book chapters 34 (importing the old systems and switching over), 35 (what is new in the customer app and web) and 36 (the team app), in Korean and English, as a new part 10 of the book. The English book now also has account control, access review, autofill, sign-in choices and app lock, temporary passwords, the breach check and the company vault, as the Korean book does; chapter 26 covers the daily automatic update.
 
 ### Fixed
 - The developer console's switch card now lists 예약금 · 입금 (`office_money`) and 계정 관리 (`account_control`); before, neither could be turned on from the console.

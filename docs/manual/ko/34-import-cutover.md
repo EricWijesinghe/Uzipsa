@@ -38,7 +38,7 @@
 3. 서버 작업 **옛 시스템 자료 가져오기** 를 그 시스템 이름으로 시작해요. 서버가 덤프를 임시 데이터베이스로 읽어 들여요. 큰 덤프는 몇십 분 걸려요 (30분이 넘으면 멈춰요).
 4. 덤프의 해시(sha256)를 적어 두세요. 다음 단계에서 같은 해시를 넣어야 받아들여요.
 
-> **개발자** 가져오기는 개발자 계정과 비밀번호 재확인으로만 돼요: `POST /v1/admin/import/batches` (`source`, `job_id`, `dump_sha256`), `…/{id}/dry-run`, `…/{id}/approve` (`report_hash`), `…/{id}/commit`, `…/{id}/revert`. CLEANUS 는 미리보기와 확정 때 `cleanus_aes_keys` 를 함께 보내요.
+> **참고** (개발자) 가져오기는 개발자 계정과 비밀번호 재확인으로만 돼요: `POST /v1/admin/import/batches` (`source`, `job_id`, `dump_sha256`), `…/{id}/dry-run`, `…/{id}/approve` (`report_hash`), `…/{id}/commit`, `…/{id}/revert`. CLEANUS 는 미리보기와 확정 때 `cleanus_aes_keys` 를 함께 보내요.
 
 > **주의** 덤프에는 고객 개인정보가 들어 있어요. PC, 메신저, GitHub 에 두지 말고 서버로만 옮겨요. 오래된 덤프는 서버가 30일 뒤에 지워요.
 

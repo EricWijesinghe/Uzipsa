@@ -173,7 +173,7 @@ The company vault keeps the logins staff share (website usernames and passwords)
 
 > **Warning** The vault is locked with the server's secret key (`DATA_KEY`). That is why a forgotten shared password can be found again, but **losing the secret key loses the whole vault.** Make the secret key copy as in 27.4. If you suspect the key leaked, follow 32.9 and change every password in the vault.
 
-> **Warning** Keys only the developer should use (server keys, original payment secret keys) do not go in the vault. They stay in the console's **[Setup]** cards as now.
+> **Warning** Keys only the developer should use (server keys, original payment secret keys) do not go in the vault. They stay in the console's **[Settings]** cards as now.
 
 **The developer's order to turn it on**
 
