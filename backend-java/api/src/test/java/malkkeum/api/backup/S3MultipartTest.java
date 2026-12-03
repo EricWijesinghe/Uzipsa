@@ -51,12 +51,17 @@ class S3MultipartTest {
         return file;
     }
 
-    /** The JVM_OPTS the image passes to every api subcommand, read from docker/Dockerfile. */
+    /**
+     * The JVM_OPTS the image passes to every api subcommand, read from docker/Dockerfile, plus the compose memory limit
+     * (512 MB) as MaxRAM: the heap is a percentage of it, so the probe gets the image's 208 MiB, not a share of the host.
+     */
     private static List<String> imageJvmOpts() throws IOException {
         String line = Files.readAllLines(Path.of("..", "docker", "Dockerfile")).stream().filter(l -> l.contains("JVM_OPTS=\"")).findFirst().orElseThrow();
         String opts = line.substring(line.indexOf('"') + 1, line.lastIndexOf('"'));
-        assertTrue(opts.contains("-XX:MaxDirectMemorySize=32m") && opts.contains("-Xmx208m"), opts);
-        return List.of(opts.trim().split("\\s+"));
+        assertTrue(opts.contains("-XX:MaxDirectMemorySize=32m") && opts.contains("-XX:MaxRAMPercentage=40.625"), opts);
+        List<String> out = new ArrayList<>(List.of(opts.trim().split("\\s+")));
+        out.add("-XX:MaxRAM=512m");
+        return out;
     }
 
     @Test

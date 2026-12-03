@@ -611,4 +611,61 @@ class ImportDbTest {
             assertEquals("import_report_blocked", assertThrows(ApiError.class, () -> importer.approve(id, (String) v.get("report_hash"), DEV)).code());
         }
     }
+
+    /**
+     * 3,000 made-up orders (copies of order 1, each with its own id, number, address and phone) commit the same through the
+     * batched journal writes as row by row: the same rows, the same import map and the same undo journal in the same
+     * order; both revert to nothing. The time bound is generous: it catches a return to one round trip per statement on
+     * a slow runner, not a regression of a few percent.
+     */
+    @Test
+    void batchedWritesMatchRowByRowAndRevert() throws Exception {
+        try (Connection src = source(Source.BRAIN)) {
+            exec(src, """
+                    INSERT INTO orders SELECT (jsonb_populate_record(NULL::orders, to_jsonb(o) || jsonb_build_object('id', 1000 + g,
+                        'order_number', 'BX-' || g, 'address', '시험시 시험로 ' || (1000 + g), 'phone_number', '0103' || lpad(g::text, 7, '0')))).*
+                      FROM orders o, generate_series(1, 3000) g WHERE o.id = 1""");
+            String rowByRow;
+            Journal.enabled = false;
+            try {
+                Run old = importAll(Source.BRAIN, src, Map.of());
+                rowByRow = fingerprint();
+                importer.revert(old.id(), DEV);
+                assertRevertedToNothing();
+            } finally {
+                Journal.enabled = true;
+            }
+            clean();
+            long start = System.nanoTime();
+            Run batched = importAll(Source.BRAIN, src, Map.of());
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            assertEquals(3004, count("SELECT count(*) FROM bookings"));
+            assertEquals(rowByRow, fingerprint(), "batched writes must leave exactly what the row-by-row writes left");
+            assertTrue(ms < 120_000, "3,000 orders took " + ms + " ms to stage, plan and commit");
+            importer.revert(batched.id(), DEV);
+            assertRevertedToNothing();
+        }
+    }
+
+    private void assertRevertedToNothing() {
+        for (String table : List.of("bookings", "users", "booking_aliases", "import_rows", "price_matrix", "price_tiers", "price_addons", "regions",
+                "import_wallet_statements", "import_photo_index")) {
+            assertEquals(0, count("SELECT count(*) FROM " + table), table + " after the revert");
+        }
+    }
+
+    /** What an import leaves, without generated ids: rows, import map, and the undo journal in id order. */
+    private static String fingerprint() {
+        return Sql.on(db, """
+                SELECT concat_ws(' | ',
+                  (SELECT count(*) || ':' || md5(string_agg(concat_ws('/', kind, entity, src_key, dst_table, before IS NULL), ',' ORDER BY id)) FROM import_log),
+                  (SELECT count(*) || ':' || md5(string_agg(concat_ws('/', entity, src_key, dst_table, checksum, tombstoned_at IS NULL), ','
+                      ORDER BY entity, src_key)) FROM import_rows),
+                  (SELECT count(*) || ':' || md5(string_agg(concat_ws('/', b.number, b.status, b.estimate, b.final_price, b.deposit, b.paid_amount,
+                      b.visit_date, b.address::text, b.team_memo, b.area_pyeong, b.stage, b.time_slot, u.phone, u.name), ',' ORDER BY b.number))
+                     FROM bookings b JOIN users u ON u.id = b.user_id),
+                  (SELECT count(*) || ':' || md5(string_agg(a.alias || '>' || b.number, ',' ORDER BY a.alias)) FROM booking_aliases a JOIN bookings b ON b.id = a.booking_id),
+                  (SELECT count(*) || ':' || md5(string_agg(concat_ws('/', max_pyeong, multiplier), ',' ORDER BY max_pyeong NULLS LAST, multiplier)) FROM price_tiers),
+                  (SELECT count(*) FROM users))""").query(String.class).single();
+    }
 }

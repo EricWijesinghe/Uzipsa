@@ -83,7 +83,8 @@ class StopDrainTest {
             await(() -> dockerOk("exec", pg, "pg_isready", "-U", "postgres", "-h", "127.0.0.1"), "postgres ready");
             docker("exec", pg, "psql", "-U", "postgres", "-qc", "CREATE DATABASE api");
             String secret = System.getenv("CONTRACT_JWT_SECRET");
-            docker("run", "-d", "--network", tag, "--name", srv, "-p", "127.0.0.1::8080",
+            // The production memory limit: the Java image sizes its heap from it (docker/Dockerfile).
+            docker("run", "-d", "--network", tag, "--name", srv, "--memory", "512m", "-p", "127.0.0.1::8080",
                     "-e", "DATABASE_URL=postgres://postgres@" + pg + ":5432/api", "-e", "JWT_SECRET=" + secret,
                     "-e", "DATA_KEY=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", "-e", "RUST_LOG=info", "-e", "SETUP_CODE=STOPDRAIN1", image);
             String base = "http://" + docker("port", srv, "8080").lines().findFirst().orElseThrow().strip();

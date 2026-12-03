@@ -19,6 +19,12 @@ from the release branches; no tags existed for them.
 - Privacy policy update draft for DODA's review, Korean and English (`docs/legal/privacy-policy-draft-3.8.*.md`): team app (phones, device binding, photos, signatures), call desk (call logs, recording file names, 050 numbers), company vault, the move from CLEANUS, brain and the counselor program (sources, retention, deletion of the old dumps) and the breached-password check (only 5 characters of a hash leave the server). Effective date left blank; the live policy is unchanged.
 - `api demo review-accounts`: on a demo install only (demo kit loaded, no real customer, booking or payment) it makes the store reviewers' sign-ins, a desk-app counselor with a fresh password and the team app's demo crew with a fresh 6-digit code (14 days). On a live install it stops and writes nothing; `api demo clear` removes the desk account and turns off the team review login it made (a review login the developer set on another number stays).
 
+### Changed
+- Committing an import of the old systems (orders, CLEANUS, the counselor program) needs far fewer database round trips: the undo record and the list of what came from where are written a thousand rows at a time instead of one statement per row, the size steps of a price row in one go, and existing customers are looked up once for the whole import. The result and the undo are exactly the same as before.
+- The import check reads the staged rows page by page, so a large import needs less server memory.
+- The server's memory is sized from the container's memory limit: the same 208 MiB under the standard 512 MB limit, and more when the limit is raised, without changing any setting.
+- Stopping the server (`docker stop`, an update or a restart) gives it 45 seconds to finish open requests and the running job pass instead of 10, and a stop that comes during start-up also ends cleanly with exit code 0. The install test now checks that exit code.
+
 ## [3.7.0] - Unreleased
 
 ### Added

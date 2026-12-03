@@ -137,6 +137,12 @@ by G1 on 2026-11-29; see the first section.)
 - `-XX:SweeperThreshold=50` (JDK default 15). Compiled code is unloaded only in a full GC. With the default, every 7 MiB
   of new JIT code (15% of the 48 MiB code cache) forced one, at 75–110 ms with 1,000 sockets.
 
+2026-12-03: `-Xms208m -Xmx208m` became `-XX:InitialRAMPercentage=40.625 -XX:MaxRAMPercentage=40.625`. Under the 512 MB
+`mem_limit` that is the same 208 MiB heap; a raised limit raises the heap with it (1 GB: 416 MiB). The rest of the
+budget (metaspace 128 MiB, code cache 48 MiB, direct 32 MiB, thread stacks) is fixed, so a limit below 512 MB leaves
+less heap than the soak measured; keep 512 MB as the floor. Without any memory limit the JVM takes the percentage of
+the host's RAM, so the image always runs with one (compose, StopDrainTest and the soak set 512m).
+
 Also found, not changed, because Rust has the same code and the fix belongs there first (the Java port copies it):
 - **Booking numbers run out at 99,999.** The number is `'BK' || yymm || '-' || lpad(nextval('booking_number_seq'), 5,
   '0')` (`booking_core.rs`, `BookingCore.java`). The sequence is never reset, and `lpad` cuts a 6-digit value to 5
