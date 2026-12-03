@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import FinanceScreen, { bpsPercent, n, payout, periodQuery, share } from '../src/screens/finance';
 import { approvalOk, invoiceLine, issuedOnOk, vatYear } from '../src/screens/finance-tax';
 import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
@@ -113,6 +115,7 @@ describe('재무 screen', () => {
       'GET /v1/admin/finance/export/ledger': needsStepUp('csv'),
     });
     expect(await screen.findByText('12.3%')).toBeTruthy();
+    expectAccessiblePressables();
     expect(await screen.findByText('김파트너 · 1팀')).toBeTruthy();
     expect(screen.getByText(/750,000원 \(75%\)/)).toBeTruthy();
     expect(sent(calls, 'GET /v1/admin/finance/summary')[0]?.query).toBe('?period=month');
@@ -141,6 +144,7 @@ describe('재무 screen', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
     expect(await screen.findByText('말끔상사 · 1234567890')).toBeTruthy();
+    expectAccessiblePressables();
 
     await fireEvent.changeText(screen.getByLabelText(t('tVatYear')), '2025');
     await fireEvent.press(screen.getByRole('button', { name: t('tVatQuarter', { q: 2 }) }));
@@ -174,6 +178,7 @@ describe('재무 screen', () => {
       'GET /v1/admin/finance/export/ledger': needsStepUp('csv'),
     });
     expect(await screen.findByText('12.3%')).toBeTruthy();
+    expectAccessiblePressables();
     const ledger = () => screen.getByRole('button', { name: t('fExportLedger') });
 
     await fireEvent.press(screen.getByRole('button', { name: t('fPeriodCustom') }));
@@ -231,6 +236,7 @@ describe('재무 screen', () => {
     await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
     await fireEvent.press((await screen.findAllByRole('button', { name: t('tMarkIssued') }))[0]!);
     expect(await screen.findByText(t('tApprovalHint'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(await screen.findByLabelText(t('tApprovalNumber')), 'A1');
     await fireEvent.changeText(screen.getByLabelText(t('tIssuedOn')), '2026-11-30');
     await fireEvent.press(screen.getAllByRole('button', { name: t('tMarkIssued') }).at(-1)!);
@@ -243,6 +249,7 @@ describe('재무 screen', () => {
     await mount(<FinanceScreen />, { ...REPORT, 'GET /v1/admin/payout-accounts': { items: [] } });
     await fireEvent.press(await screen.findByRole('button', { name: t('cPayeeTitle') }));
     expect(await screen.findByText(t('cPayeeEmpty'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cPayeeHint'))).toBeTruthy();
   });
 });

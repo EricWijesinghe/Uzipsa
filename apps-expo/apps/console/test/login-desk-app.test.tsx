@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { ApiProvider } from '@uzipsa/api';
 import { fakeApi } from '@uzipsa/api/src/testing';
 import { initI18n } from '@uzipsa/i18n';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import Login from '../app/login';
 import PasswordWithCode from '../app/password';
@@ -51,6 +52,7 @@ describe('recovery codes in the desk app', () => {
     const calls = await secondStep(['totp', 'recovery']);
     await fireEvent.press(screen.getByRole('button', { name: t('mfUseRecovery') }));
     expect(await screen.findByText(t('err_web_only'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByLabelText(t('mfRecovery'))).toBeNull();
     expect(screen.getByLabelText(t('mfCode'))).toBeTruthy();
     expect(sent(calls, 'POST /v1/auth/staff/login/verify')).toEqual([]);
@@ -59,6 +61,7 @@ describe('recovery codes in the desk app', () => {
   it('says so at once when a recovery code is the only factor the app could take', async () => {
     await secondStep(['recovery']);
     expect(await screen.findByText(t('err_web_only'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByLabelText(t('mfRecovery'))).toBeNull();
   });
 });
@@ -120,6 +123,7 @@ describe('a temporary password', () => {
     await fireEvent.changeText(screen.getByLabelText(t('cPassword')), 'x');
     await fireEvent.press(screen.getByRole('button', { name: t('cLogin') }));
     expect(await screen.findByText(t('err_temp_password_expired'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('sets the new password with a suggestion, then asks for a fresh sign-in', async () => {
@@ -139,6 +143,7 @@ describe('a temporary password', () => {
     expect(screen.getByText(suggested)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('save') }));
     expect(await screen.findByText(t('accChangeDone'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/auth/staff/password/change')[0]?.body).toEqual({
       change_token: 'ct1',
       new_password: suggested,

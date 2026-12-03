@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { DeveloperGuardSection } from '../src/sections/dev';
 import { mount, sent, STEP_UP, t } from './harness';
@@ -18,6 +19,7 @@ describe('새 고객 웹앱 (M6.1)', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cwTest') }));
     expect(await screen.findByText(t('cwTestOk'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/admin/customer-web/check')).toHaveLength(1);
   });
 
@@ -28,6 +30,7 @@ describe('새 고객 웹앱 (M6.1)', () => {
     });
     await fireEvent.press(await screen.findByRole('button', { name: t('cwTest') }));
     expect(await screen.findByText(t('cwTestFail'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('says to run the check first when the switch is refused', async () => {
@@ -47,5 +50,6 @@ describe('새 고객 웹앱 (M6.1)', () => {
       expect(sent(calls, 'PUT /v1/admin/features/customer_web_expo').at(-1)?.body).toEqual({ on: true }),
     );
     expect(await screen.findByText(t('err_web_selftest_required'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 });

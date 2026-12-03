@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import StaffScreen from '../src/screens/staff';
 import { accessLines } from '../src/screens/staff-access';
 import { mount, needsStepUp, sent, STEP_UP, t } from './harness';
@@ -52,6 +54,7 @@ describe('계정 관리', () => {
   it('lets an admin manage a consultant only, and shows a temporary password once after the step-up', async () => {
     const { calls } = await mount(<StaffScreen />, routes(false));
     expect(await screen.findByText('김상담')).toBeTruthy();
+    expectAccessiblePressables();
     // Admin rows are the developer's: one 계정 관리 button, on the consultant's card.
     await waitFor(() => expect(screen.getAllByRole('button', { name: t('accManage') })).toHaveLength(1));
     await fireEvent.press(screen.getByRole('button', { name: t('accManage') }));
@@ -80,6 +83,7 @@ describe('계정 관리', () => {
   it('gives the developer role changes and admin rows', async () => {
     const { calls } = await mount(<StaffScreen />, routes(true, false));
     expect(await screen.findByText('이관리')).toBeTruthy();
+    expectAccessiblePressables();
     // Switch off: the developer still sees it (the switch's self-test runs through it).
     await waitFor(() => expect(screen.getAllByRole('button', { name: t('accManage') })).toHaveLength(2));
     await fireEvent.press(screen.getAllByRole('button', { name: t('accManage') })[1]!);
@@ -94,6 +98,7 @@ describe('계정 관리', () => {
   it('stays hidden from admins while the switch is off', async () => {
     const { calls } = await mount(<StaffScreen />, routes(false, false));
     expect(await screen.findByText('김상담')).toBeTruthy();
+    expectAccessiblePressables();
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/features').length).toBeGreaterThan(0));
     expect(screen.queryByRole('button', { name: t('accManage') })).toBeNull();
   });

@@ -65,6 +65,7 @@ When you start, read in this order.
 | 7 | Part 7 Brand (ch. 28) | Change the company name, logo, colours and domain | Owner |
 | 8 | Part 8 Troubleshooting (ch. 29) | Look things up when something goes wrong | Anyone |
 | 9 | Part 9 Appendices (ch. 30–33) | Glossary, checklists, security rules, developer appendix | Anyone / developer |
+| 10 | Part 10 New in 3.6–3.9 (ch. 34–36) | Importing the old systems and switching over, what is new in the customer app, the team app | Owner + developer |
 
 > **Tip** The first time, follow chapters 1 to 7 in order, to the end. After that, read only the chapter you need.
 

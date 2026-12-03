@@ -1387,5 +1387,14 @@
   "cxTimelineSwitch": "예약 진행 상황",
   "cxTimelineSwitchHint": "켜면 고객이 앱의 예약 화면에서 팀 배정, 방문 안내, 도착, 시작, 검수, 완료와 완료 사진을 볼 수 있어요.",
   "cxAliasSwitch": "예전 예약번호 찾기",
-  "cxAliasSwitchHint": "켜면 고객이 예전 시스템의 예약번호와 자기 휴대폰 번호로 가져온 예약을 찾아볼 수 있어요. 1분에 5번까지예요."
+  "cxAliasSwitchHint": "켜면 고객이 예전 시스템의 예약번호와 자기 휴대폰 번호로 가져온 예약을 찾아볼 수 있어요. 1분에 5번까지예요.",
+  "err_vault_selftest_required": "먼저 금고 화면에서 테스트 항목을 하나 만들고, 보기를 한 번 하고, 금고 키 교체까지 해 주세요.",
+  "omDevSwitch": "예약금 · 입금",
+  "omDevHint": "켜면 전화 주문에 예약금 토스 결제 링크를 문자로 보내고, 관리자가 입금을 직접 확인하고, 두 사람이 확인해 계좌로 환불할 수 있어요. 끄면 그 화면이 닫혀요.",
+  "accDevSwitch": "계정 관리",
+  "accDevHint": "켜면 관리자가 아래 직원의 계정 관리(임시 비밀번호, 모든 기기에서 로그아웃, 잠금 해제)를 써요. 켜기 전에 개발자 계정으로 시험용 상담원에게 임시 비밀번호를 발급하고, 그 계정으로 로그인해 새 비밀번호까지 정해 주세요.",
+  "rulesGroupCutover": "시스템 전환",
+  "ruleFeature.cutover.counselor": "상담 프로그램 전환됨 (끄면 비상 정지)",
+  "ruleFeature.cutover.cleanus": "클린어스 전환됨 (끄면 비상 정지)",
+  "ruleFeature.cutover.brain": "브레인 전환됨 (끄면 비상 정지)"
 }
