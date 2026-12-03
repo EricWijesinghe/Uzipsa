@@ -7,6 +7,7 @@ import AccountScreen from '../../screens/account';
 import AuditScreen from '../../screens/audit';
 import BannersScreen from '../../screens/banners';
 import CallDeskScreen from '../../screens/call-desk';
+import CutoverSignOffScreen from '../../screens/cutover-sign-off';
 import FinanceScreen from '../../screens/finance';
 import NotifyScreen from '../../screens/notify';
 import RenewalsScreen from '../../screens/renewals';
@@ -36,6 +37,8 @@ export const ADMIN_SCREENS: Record<string, ComponentType> = {
   'team-devices': TeamDevicesScreen,
   // M4.2: 키폰·050 (keyphones and 050 numbers).
   'call-desk': CallDeskScreen,
+  // M7.5: the owner signs the final import run of an old system before its cutover.
+  'cutover-sign-off': CutoverSignOffScreen,
   // M5.2c: ported from the previous console.
   subscriptions: SubscriptionsScreen,
   renewals: RenewalsScreen,

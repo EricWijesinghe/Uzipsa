@@ -460,6 +460,14 @@ const consoleRows: Row[] = [
   ['accessReview', (a) => v1.accessReview(a), 'GET', '/v1/admin/access/review'],
   ['stalePreview', (a) => v1.stalePreview(a), 'GET', '/v1/admin/access/stale-preview'],
   ['stalePreview days', (a) => v1.stalePreview(a, 30), 'GET', '/v1/admin/access/stale-preview?days=30'],
+  ['cutoverSignOffs', (a) => v1.cutoverSignOffs(a), 'GET', '/v1/admin/cutover/sign-off'],
+  [
+    'signOffCutover',
+    (a) => v1.signOffCutover(a, 'cleanus', 'b1', 'h1'),
+    'POST',
+    '/v1/admin/cutover/cleanus/sign-off',
+    { batch_id: 'b1', report_hash: 'h1' },
+  ],
 ];
 
 const fieldRows: Row[] = [

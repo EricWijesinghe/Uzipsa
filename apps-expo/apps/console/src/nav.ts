@@ -144,6 +144,15 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
         feature: 'company_vault',
         routeOpen: true,
       },
+      // M7.5: the owner's sign-off of each old system's final import run, while feature.cutover_tools is on.
+      {
+        slug: 'cutover-sign-off',
+        icon: 'c_audit',
+        label: 'cutSignTitle',
+        hint: 'navHintCutSign',
+        adminOnly: true,
+        feature: 'cutover_tools',
+      },
     ],
   },
   {
@@ -152,6 +161,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
     sections: [
       { slug: 'server', icon: 'c_monitor', label: 'navServer', hint: 'navHintServer', devOnly: true },
       { slug: 'setup', icon: 'c_settings', label: 'navSetupWizard', hint: 'navHintSetupWizard', devOnly: true },
+      { slug: 'cutover', icon: 'c_monitor', label: 'cutTitle', hint: 'navHintCutover', devOnly: true },
     ],
   },
 ];
