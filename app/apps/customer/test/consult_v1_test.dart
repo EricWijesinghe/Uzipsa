@@ -85,7 +85,11 @@ void main() {
       );
       expect(find.text(koT.quotePayFull), findsOneWidget);
       expect(find.textContaining('예약금'), findsNothing);
-      expect(find.textContaining('10%'), findsNothing, reason: 'full payment, no deposit rate');
+      expect(
+        find.textContaining('10%'),
+        findsNothing,
+        reason: 'full payment, no deposit rate',
+      );
       await unmount(tester);
     },
   );
