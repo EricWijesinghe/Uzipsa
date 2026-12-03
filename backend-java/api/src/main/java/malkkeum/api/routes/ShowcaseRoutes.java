@@ -94,10 +94,13 @@ public class ShowcaseRoutes {
         return s;
     }
 
-    /** The stored {@code /files/<name>} of one of our uploads, or 400 `invalid_showcase`. */
-    private String stored(String url) {
+    /**
+     * The stored {@code /files/<name>} of a photo the caller uploaded, or 400 `invalid_showcase`. Only the caller's own:
+     * a shown pair is public, so another account's file (a customer's job photo, a contract scan) can never be made so.
+     */
+    private String stored(UUID caller, String url) {
         String path = Util.ownUpload(cfg.publicBaseUrl(), Domains.formerBases, url);
-        if (path == null || !Uploads.owned(db, null, List.of(path))) throw ApiError.badRequest("invalid_showcase");
+        if (path == null || !Uploads.owned(db, caller, List.of(path))) throw ApiError.badRequest("invalid_showcase");
         return path;
     }
 
@@ -145,8 +148,8 @@ public class ShowcaseRoutes {
         PairInput in = body(req, PairInput.class);
         String ko = caption(in.captionKo());
         String en = caption(in.captionEn());
-        String before = stored(in.beforeUrl());
-        String after = stored(in.afterUrl());
+        String before = stored(st.id(), in.beforeUrl());
+        String after = stored(st.id(), in.afterUrl());
         if (before.equals(after)) throw ApiError.badRequest("invalid_showcase");
         ImageSize.Size b = cleanPhoto(before);
         ImageSize.Size a = cleanPhoto(after);
