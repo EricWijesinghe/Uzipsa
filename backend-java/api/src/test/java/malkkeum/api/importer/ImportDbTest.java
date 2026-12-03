@@ -270,6 +270,17 @@ class ImportDbTest {
             assertEquals(2, count("SELECT count(*) FROM message_archive"));
             assertEquals(2, n(again.view(), "entities", "company_tag_values", "unchanged"));
 
+            try (Statement st = src.createStatement()) {
+                st.executeUpdate("UPDATE company_members SET status = 'CLOSED' WHERE id = 1");
+            }
+            Run left = importAll(Source.CLEANUS, src, KEYS);
+            assertEquals(1, n(left.view(), "flagged", "leaders_gone_from_cleanus_suspended"));
+            assertEquals(1, count("SELECT count(*) FROM pros WHERE phone = '01000002222' AND status = 'suspended'"),
+                    "a leader who left CLEANUS after the import loses the team app");
+            assertEquals(1, count("SELECT count(*) FROM bookings WHERE number = 'IC-1' AND pro_id IS NULL"));
+            importer.revert(left.id(), DEV);
+            assertEquals(1, count("SELECT count(*) FROM pros WHERE phone = '01000002222' AND status = 'verified'"), "the revert lets the leader back in");
+
             importer.revert(again.id(), DEV);
             importer.revert(run.id(), DEV);
             assertEquals(0, count("SELECT count(*) FROM message_archive") + count("SELECT count(*) FROM bookings WHERE source_system = 'cleanus'"));

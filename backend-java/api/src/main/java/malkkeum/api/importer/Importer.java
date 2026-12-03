@@ -230,7 +230,7 @@ public final class Importer {
 
         static void run(JdbcClient db, UUID batch, Source source, String service, Plan p) {
             Map<String, UUID> users = new HashMap<>();
-            Map<String, String> pros = CleanusImport.applyPros(db, batch, source, p.people().pros());
+            Map<String, String> pros = CleanusImport.applyPros(db, batch, source, p.people().pros(), p.people().suspend());
             Map<String, String> contracts = CleanusImport.applyContracts(db, batch, source, p.people().contracts());
             Map<String, Long> brands = new HashMap<>();
             Map<String, String> tagIds = mapped(db, source, Planner.TAGS);

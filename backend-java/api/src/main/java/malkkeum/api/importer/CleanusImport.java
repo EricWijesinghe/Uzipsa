@@ -37,6 +37,8 @@ final class CleanusImport {
     private static final String CONTRACT_COLS = "title, active";
     private static final String FILE_COLS = "kind, storage_key, content_type, bytes, booking_id, contract_id, meta";
     private static final String FILE_VALUES = "$1, $2, $3, $4::bigint, $5::uuid, $6::bigint, $7";
+    /** Why a member is no longer a leader in CLEANUS (left, withdrawn, now office only); not a data problem such as a phone. */
+    private static final Set<String> NO_LONGER_LEADER = Set.of("member_closed", "user_withdrawn", "user_missing", "office_member_invite_by_hand");
 
     private CleanusImport() {}
 
@@ -51,10 +53,13 @@ final class CleanusImport {
     /** {@code leaderKey}: the member who took the sign, resolved to the crew pro at commit (null when not imported). */
     record SignOp(String srcKey, String checksum, String orderKey, File file, Map<String, Object> meta, String leaderKey, String dstId) {}
 
-    /** The members and contracts the orders may point at ({@code leaders}, {@code contracts}: imported source keys). */
+    /**
+     * The members and contracts the orders may point at ({@code leaders}, {@code contracts}: imported source keys);
+     * {@code suspend}: pros ids of leaders an earlier batch brought in who are no longer leaders in CLEANUS.
+     */
     record People(List<ProOp> pros, List<ContractOp> contracts, Set<String> leaders, Set<String> contractKeys, Map<String, Object> entities,
-            Map<String, Long> kept, List<Tomb> tombs, long officeMembers, long contractFiles) {
-        static final People EMPTY = new People(List.of(), List.of(), Set.of(), Set.of(), Map.of(), Map.of(), List.of(), 0, 0);
+            Map<String, Long> kept, List<Tomb> tombs, long officeMembers, long contractFiles, List<String> suspend) {
+        static final People EMPTY = new People(List.of(), List.of(), Set.of(), Set.of(), Map.of(), Map.of(), List.of(), 0, 0, List.of());
     }
 
     record Signs(List<SignOp> ops, Map<String, Object> entities, Map<String, Long> kept, List<Tomb> tombs) {
@@ -95,6 +100,7 @@ final class CleanusImport {
         List<ProOp> ops = new ArrayList<>();
         Set<String> leaders = new HashSet<>();
         Set<String> seenPhones = new HashSet<>();
+        List<String> suspend = new ArrayList<>();
         long office = 0;
         for (Candidate c : candidates) {
             ps.rows++;
@@ -106,6 +112,12 @@ final class CleanusImport {
             if (c.r().pro() == null) {
                 if ("office_member_invite_by_hand".equals(c.r().drop())) office++;
                 if ("phone_needs_key".equals(c.r().drop())) count(flagged, "leader_phone_needs_key");
+                // A leader who left CLEANUS after an earlier batch must not keep the team app: the commit suspends them.
+                Cur gone = cur.get(c.member().key());
+                if (gone != null && !gone.tombstoned() && NO_LONGER_LEADER.contains(c.r().drop())) {
+                    suspend.add(gone.dstId());
+                    count(flagged, "leaders_gone_from_cleanus_suspended");
+                }
                 ps.drop(c.r().drop());
                 continue;
             }
@@ -170,7 +182,7 @@ final class CleanusImport {
         entities.put(MEMBERS, ps.json(memberTombs, tables.getOrDefault(MEMBERS, 0L)));
         entities.put(CONTRACTS, cs.json(contractTombs, tables.getOrDefault(CONTRACTS, 0L)));
         return new People(ops, contracts, leaders, contractKeys, entities, Map.of(MEMBERS, (long) leaders.size(), CONTRACTS, (long) contractKeys.size()),
-                tombs, office, contractFiles);
+                tombs, office, contractFiles, List.copyOf(suspend));
     }
 
     /** A live file row as its R2 key; null when the file is missing or deleted in CLEANUS. */
@@ -253,8 +265,12 @@ final class CleanusImport {
     // ---- commit ----
 
     /** Writes the leaders; returns every imported member's pros id (earlier batches included). */
-    static Map<String, String> applyPros(JdbcClient db, UUID batch, Source source, List<ProOp> ops) {
+    static Map<String, String> applyPros(JdbcClient db, UUID batch, Source source, List<ProOp> ops, List<String> suspend) {
         Map<String, String> ids = Importer.Apply.mapped(db, source, MEMBERS);
+        for (String id : suspend) {
+            Importer.Apply.logBefore(db, batch, "pros", PRO_COLS, id);
+            Sql.on(db, "UPDATE pros SET status = 'suspended' WHERE id = $1::uuid", id).update();
+        }
         for (ProOp op : ops) {
             Transform.Pro p = op.p();
             String id;
@@ -266,7 +282,9 @@ final class CleanusImport {
                 id = op.dstId();
                 if (!op.join()) {
                     Importer.Apply.logBefore(db, batch, "pros", PRO_COLS, id);
-                    if (Sql.on(db, "UPDATE pros SET (" + PRO_COLS + ") = ($1, $2, $3) WHERE id = $4::uuid", p.name(), p.status(), p.locale(), id).update() != 1) {
+                    // A leader the office suspended in Uzipsa stays suspended; a re-import never lets them back in.
+                    if (Sql.on(db, "UPDATE pros SET (" + PRO_COLS + ") = ($1, CASE WHEN status = 'suspended' THEN status ELSE $2 END, $3) WHERE id = $4::uuid",
+                            p.name(), p.status(), p.locale(), id).update() != 1) {
                         throw ApiError.conflict("import_target_missing");
                     }
                 }
