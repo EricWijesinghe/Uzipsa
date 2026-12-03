@@ -1,6 +1,6 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Share, Text } from 'react-native';
 
 import { memoryKeyStore } from '@uzipsa/api';
 
@@ -15,7 +15,10 @@ import BusinessInfo from '../app/more/business';
 import Consents from '../app/more/consents';
 import Coupons from '../app/more/coupons';
 import Export from '../app/more/export';
+import PaymentDetail from '../app/more/payment';
 import Payments from '../app/more/payments';
+import Withdraw from '../app/more/withdraw';
+import LegalText from '../app/legal/[slug]';
 import Notifications from '../app/notifications';
 import SignIn from '../app/sign-in';
 import { getDraft, setDraft } from '../src/draft';
@@ -44,6 +47,10 @@ const ROUTES = {
   'more/address-form': AddressForm,
   'more/coupons': Coupons,
   'more/payments': Payments,
+  'more/payment': PaymentDetail,
+  'more/withdraw': Withdraw,
+  'legal/[slug]': LegalText,
+  'booking/[id]': () => <Text>BOOKING</Text>,
   'more/business': BusinessInfo,
   'content/[kind]': ContentList,
   'book/address': AddressPick,
@@ -51,7 +58,19 @@ const ROUTES = {
   'sign-in': SignIn,
 };
 
-function server(opts: { search?: boolean } = {}) {
+const BOOKING = {
+  id: 'b1',
+  number: 'B-1001',
+  service_code: 'kitchen',
+  status: 1,
+  visit_date: '2026-11-27',
+  start_hour: 9,
+  final_price: 50000,
+  discount: 5000,
+  created_at: '2026-11-20T00:00:00Z',
+};
+
+function server(opts: { search?: boolean; cancelled?: boolean; addresses?: number } = {}) {
   const route: Server = (call) => {
     switch (`${call.method} ${call.path}`) {
       case 'GET /v1/me':
@@ -88,9 +107,21 @@ function server(opts: { search?: boolean } = {}) {
       case 'PUT /v1/me/consents':
         return { body: {} };
       case 'GET /v1/me/export':
-        return { body: { name: '김고객', bookings: [] } };
+        return {
+          body: {
+            name: '김고객',
+            bookings: [],
+            payments: [{ booking: 'B-1001', kind: 'full', amount: 45000, refunded_amount: 40500 }],
+          },
+        };
+      case 'GET /v1/bookings/b1':
+        return {
+          body: opts.cancelled ? { ...BOOKING, status: -1, cancelled_at: '2026-11-21T06:05:00Z' } : BOOKING,
+        };
       case 'GET /v1/me/addresses':
-        return { body: [ADDRESS] };
+        return {
+          body: (opts.addresses ?? 1) > 1 ? [ADDRESS, { ...ADDRESS, id: 'a2', label: '회사' }] : [ADDRESS],
+        };
       case 'POST /v1/me/addresses':
         return { body: { ...ADDRESS, id: 'a9', ...json(call) } };
       case 'PUT /v1/me/addresses/a1':
@@ -111,11 +142,12 @@ function server(opts: { search?: boolean } = {}) {
           body: [
             {
               id: 'k1',
-              order_name: '주방 청소',
+              kind: 'deposit',
+              booking_id: 'b1',
               amount: 45000,
               method: 'card',
               status: 'paid',
-              created_at: '2026-11-20',
+              created_at: '2026-11-20T09:14:00Z',
             },
           ],
           headers: { 'X-Next-Cursor': 'p2' },
@@ -129,18 +161,59 @@ function server(opts: { search?: boolean } = {}) {
           },
         };
       case 'GET /v1/content':
-        return call.query.includes('kind=faq')
-          ? {
-              body: [
-                {
-                  id: 'f1',
-                  kind: 'faq',
-                  title: { ko: '취소는 언제까지?' },
-                  body: { text: { ko: '방문 2일 전까지 무료예요' } },
-                },
-              ],
-            }
-          : { body: [] };
+        if (call.query.includes('kind=faq')) {
+          return {
+            body: [
+              {
+                id: 'f1',
+                kind: 'faq',
+                title: { ko: '취소는 언제까지?' },
+                body: { text: { ko: '방문 2일 전까지 무료예요' } },
+              },
+            ],
+          };
+        }
+        if (call.query.includes('kind=notice')) {
+          return {
+            body: [
+              {
+                id: 'n1',
+                kind: 'notice',
+                title: { ko: '연말 예약 마감 안내' },
+                body: { text: { ko: '12월 18일까지 상담 신청해 주세요.' } },
+                created_at: '2026-12-01T01:00:00Z',
+              },
+            ],
+          };
+        }
+        if (call.query.includes('kind=tip')) {
+          return {
+            body: [
+              {
+                id: 't1',
+                kind: 'tip',
+                title: { ko: '후드 기름때, 이렇게 미리 불려 두세요' },
+                body: { text: { ko: '베이킹소다를 푼 뜨거운 물에 담가 두세요.' } },
+                created_at: '2026-11-25T01:00:00Z',
+              },
+            ],
+          };
+        }
+        if (call.query.includes('kind=legal')) {
+          return {
+            body: [
+              {
+                id: 'l1',
+                kind: 'legal',
+                slug: 'terms',
+                title: { ko: '이용약관' },
+                body: { text: { ko: '제1조 (목적)\n이 약관은 이용 조건을 정해요.\n\n부칙' } },
+                created_at: '2026-11-30T15:00:00Z',
+              },
+            ],
+          };
+        }
+        return { body: [] };
       case 'GET /v1/me/notifications':
         return {
           body: [
@@ -166,13 +239,38 @@ function server(opts: { search?: boolean } = {}) {
 }
 
 describe('더보기', () => {
-  it('shows the member line, the coupon count, and the light-only theme', async () => {
+  it('shows the name, phone and coupon count, without the theme menu (m01)', async () => {
     await setup(ROUTES, server(), '/more');
     expect(await screen.findByText('김고객님')).toBeTruthy();
+    expect(await screen.findByText('010-1234-5678')).toBeTruthy();
     expect(await screen.findByText('1장')).toBeTruthy();
     expect(screen.queryByText('포인트')).toBeNull();
-    await fireEvent.press(screen.getByText('테마'));
-    expect(await screen.findByText('지금은 라이트 테마만 쓸 수 있어요.')).toBeTruthy();
+    expect(screen.queryByText('테마')).toBeNull();
+    expect(screen.queryByText('청소 팁')).toBeNull();
+  });
+
+  it('공지사항 opens 우집사 소식 with notices and tips, split by chips (m08a)', async () => {
+    await setup(ROUTES, server(), '/more');
+    await fireEvent.press(await screen.findByText('공지사항'));
+    expect(await screen.findByText('우집사 소식')).toBeTruthy();
+    expect(await screen.findByText('후드 기름때, 이렇게 미리 불려 두세요')).toBeTruthy();
+    expect(screen.getByText('공지 · 12월 1일')).toBeTruthy();
+    await fireEvent.press(screen.getByText('연말 예약 마감 안내'));
+    expect(screen.getByText('12월 18일까지 상담 신청해 주세요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '공지' }));
+    expect(screen.queryByText('후드 기름때, 이렇게 미리 불려 두세요')).toBeNull();
+    expect(screen.getByText('연말 예약 마감 안내')).toBeTruthy();
+  });
+
+  it('약관·개인정보 처리방침 lists the documents and opens one in the app (m08b, m08c)', async () => {
+    await setup(ROUTES, server(), '/more');
+    await fireEvent.press(await screen.findByText('약관·개인정보 처리방침'));
+    expect(await screen.findByText('마케팅 정보 수신 안내')).toBeTruthy();
+    expect(screen.getByText('오픈소스 라이선스')).toBeTruthy();
+    await fireEvent.press(screen.getByText('서비스 이용약관'));
+    expect(await screen.findByText('시행일 2026년 12월 1일')).toBeTruthy();
+    expect(screen.getByText('제1조 (목적)')).toBeTruthy();
+    expect(screen.getByText('이 약관은 이용 조건을 정해요.')).toBeTruthy();
   });
 
   it('switches every screen to English from the 언어 row and keeps the choice on the phone', async () => {
@@ -207,10 +305,34 @@ describe('더보기', () => {
   it('shows payment history with 결제 wording and loads more', async () => {
     const { calls } = await setup(ROUTES, server(), '/more/payments');
     expect(await screen.findByText('주방 청소')).toBeTruthy();
-    expect(screen.getByText('신용·체크카드 · 2026.11.20 · 결제 완료')).toBeTruthy();
+    expect(screen.getByText('신용·체크카드 · 11월 20일 · 결제')).toBeTruthy();
     expect(screen.getByText('45,000원')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '더 보기' }));
     await waitFor(() => expect(callsTo(calls, 'GET', '/v1/checkouts')[1]?.query).toContain('cursor=p2'));
+  });
+
+  it('a payment opens 결제 상세 with the money lines and the booking (m04a)', async () => {
+    await setup(ROUTES, server(), '/more/payments');
+    await fireEvent.press(await screen.findByText('주방 청소'));
+    expect(await screen.findByText('결제 상세')).toBeTruthy();
+    expect(screen.getByText('결제 완료')).toBeTruthy();
+    expect(screen.getByText('50,000원')).toBeTruthy();
+    expect(screen.getByText('−5,000원')).toBeTruthy();
+    expect(screen.getByText('11월 20일 오후 6:14')).toBeTruthy();
+    expect(screen.getByText('B-1001')).toBeTruthy();
+    await fireEvent.press(screen.getByText('예약 상세 보기'));
+    expect(await screen.findByText('BOOKING')).toBeTruthy();
+  });
+
+  it('a cancelled booking shows as 환불 and opens 환불 상세 (m04b)', async () => {
+    await setup(ROUTES, server({ cancelled: true }), '/more/payments');
+    expect(await screen.findByText('신용·체크카드 · 11월 20일 · 환불')).toBeTruthy();
+    await fireEvent.press(screen.getByText('주방 청소'));
+    expect(await screen.findByText('40,500원')).toBeTruthy();
+    expect(screen.getByText('4,500원')).toBeTruthy();
+    expect(screen.getByText('11월 21일 오후 3:05')).toBeTruthy();
+    expect(screen.getByText(/3~5영업일/)).toBeTruthy();
+    expect(screen.queryByText('예약 상세 보기')).toBeNull();
   });
 
   it('shows the seller details from the brand', async () => {
@@ -240,7 +362,7 @@ describe('더보기', () => {
 });
 
 describe('account', () => {
-  it('saves the name, shows the export, and deletes the account after asking', async () => {
+  it('saves the name and deletes the account after the check and the last question (m06b, m06c)', async () => {
     const base = server();
     const { api, calls, pending } = await setup(
       ROUTES,
@@ -256,8 +378,13 @@ describe('account', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH', '/v1/me')[0]?.body).toEqual({ name: '김우집' }));
 
     await fireEvent.press(screen.getByText('회원 탈퇴'));
-    expect(await screen.findByText(/되돌릴 수 없어요/)).toBeTruthy();
-    await fireEvent.press(screen.getAllByRole('button', { name: '회원 탈퇴' }).at(-1)!);
+    expect(await screen.findByText('탈퇴하기 전에 확인해 주세요')).toBeTruthy();
+    expect(await screen.findByText('남은 쿠폰 1장이 사라지고 되살릴 수 없어요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '탈퇴하기', disabled: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: '위 내용을 모두 확인했어요' }));
+    await fireEvent.press(screen.getByRole('button', { name: '탈퇴하기' }));
+    expect(await screen.findByText('정말 탈퇴할까요?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '탈퇴' }));
     await waitFor(() => expect(callsTo(calls, 'DELETE', '/v1/me')).toHaveLength(1));
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
     // The phone stops getting this member's pushes, and no payment of theirs is resumed here.
@@ -267,10 +394,15 @@ describe('account', () => {
     expect(pending.data.size).toBe(0);
   });
 
-  it('shows the data export as text', async () => {
-    await setup(ROUTES, server(), '/more/export');
-    expect(await screen.findByText(/"name": "김고객"/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: '공유하기' })).toBeTruthy();
+  it('requests the data export and goes back with a note (m06a)', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    await setup(ROUTES, server(), '/more/account');
+    await fireEvent.press(await screen.findByText('내 데이터 내려받기'));
+    expect(await screen.findByText('상담 대화와 남긴 후기')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '내려받기 요청' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('"name": "김고객"') }));
+    expect(await screen.findByText('요청했어요. 준비되면 알림을 보내 드릴게요')).toBeTruthy();
+    expect(await screen.findByText('2026.01.02 가입')).toBeTruthy();
   });
 
   it('keeps required consents on and saves the optional ones', async () => {
@@ -295,20 +427,30 @@ describe('account', () => {
 });
 
 describe('addresses', () => {
-  it('lists, edits and deletes saved addresses', async () => {
-    const { calls } = await setup(ROUTES, server(), '/more/addresses');
-    expect(await screen.findByText('우리집 · 8평')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '삭제' }));
+  it('lists, edits and deletes saved addresses after asking (m05, m05a)', async () => {
+    const { calls } = await setup(ROUTES, server({ addresses: 2 }), '/more/addresses');
+    expect(await screen.findByText('우리집')).toBeTruthy();
+    expect(screen.getAllByText('서울 마포구 월드컵북로 400 101호 · 8평')).toHaveLength(2);
+    await fireEvent.press(screen.getAllByRole('button', { name: '삭제' })[0]!);
+    expect(await screen.findByText('이 주소를 지울까요?')).toBeTruthy();
+    expect(screen.getByText(/이미 신청한 예약의 주소는 그대로 남아요/)).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: '삭제' }).at(-1)!);
     await waitFor(() => expect(callsTo(calls, 'DELETE', '/v1/me/addresses/a1')).toHaveLength(1));
+    expect(await screen.findByText('주소를 지웠어요')).toBeTruthy();
 
-    await fireEvent.press(screen.getByText('우리집 · 8평'));
+    await fireEvent.press(screen.getByText('우리집'));
     expect(await screen.findByDisplayValue('101호')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('집 크기 (평)'), '9평');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() =>
       expect(callsTo(calls, 'PUT', '/v1/me/addresses/a1')[0]?.body).toMatchObject({ size_pyeong: 9 }),
     );
+  });
+
+  it('keeps the last address: it can be edited, not deleted', async () => {
+    await setup(ROUTES, server(), '/more/addresses');
+    expect(await screen.findByText('우리집')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
   });
 
   it('adds an address found by search and picks it for the request', async () => {
