@@ -475,6 +475,8 @@ public class Domains {
         if (pendingAllowed(domain)) return ResponseEntity.ok().build();
         List<String> hosts;
         try {
+            // M7.5: an old company domain gets a certificate while its 301 is live (CutoverRoutes).
+            if (CutoverRoutes.certAllowed(db, cfg.publicBaseUrl(), domain)) return ResponseEntity.ok().build();
             hosts = aliasHosts();
         } catch (RuntimeException e) {
             LOG.warn("tls-ask could not read the aliases: {}", e.toString());

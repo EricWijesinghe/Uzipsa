@@ -91,9 +91,15 @@ public final class Features {
      * on once the owner signed the counselor reconciliation report.
      */
     public static final String IMPORT_COUNSELOR = "import.counselor";
+    /**
+     * M7.5: the cutover tools for the old company systems: the owner's sign-off screen of each final import run, and the
+     * old-domain 301s at the edge (CutoverRoutes, each only after its system's flip, for 12 months). Off, the sign-off
+     * routes answer 404 to all but the developer and no old domain is redirected. The flip gate holds with it off too.
+     */
+    public static final String CUTOVER_TOOLS = "cutover_tools";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR);
+            IMPORT_COUNSELOR, CUTOVER_TOOLS);
 
     private Features() {}
 

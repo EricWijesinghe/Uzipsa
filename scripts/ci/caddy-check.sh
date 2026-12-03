@@ -103,7 +103,8 @@ echo "DEVMAIN=$(st https://shop.example.com/dev/)"
 echo "LEGACY=$(st https://work.shop.example.com/admin-legacy/)"'
 # The developer host admits loopback here: its API paths reach the (missing) API. /dev/ on the work host and the former
 # console first ask the API (forward_auth, until the developer host's self-test), so with no API each is an error,
-# never a served file; /dev/ on the main host goes to the work host like the console.
+# never a served file. /dev/ on the main host asks the API too before it goes to the work host like the console
+# (forward_auth runs before redir since M7.5, so an old company domain's 301 wins on the former-domain site).
 if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host work.shop.example.com:127.0.0.1 \
     --add-host dev.shop.example.com:127.0.0.1 \
     -e DOMAIN=shop.example.com -e ACME_EMAIL=owner@example.com -e TLS_MODE=internal \
@@ -111,10 +112,11 @@ if ! out=$(docker run --rm --add-host shop.example.com:127.0.0.1 --add-host work
     -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$img" sh -c "$split_probe"); then
   echo "::error::host split check could not run Caddy"; exit 1
 fi
-for want in CONSOLE=302 ADMIN=404 STAFF=404 PARTNER=404 WORK=502 LIMIT=429 DEVIN=502 DEVMAIN=302; do
+for want in CONSOLE=302 ADMIN=404 STAFF=404 PARTNER=404 WORK=502 LIMIT=429 DEVIN=502; do
   grep -qxF "$want" <<< "$out" || { echo "::error::host split: expected $want, got: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 done
 grep -Eqx 'LEGACY=50[23]' <<< "$out" || { echo "::error::/admin-legacy/ is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
+grep -Eqx 'DEVMAIN=50[23]' <<< "$out" || { echo "::error::/dev/ on the main host is redirected without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 grep -Eqx 'DEVPUB=50[23]' <<< "$out" || { echo "::error::/dev/ off the developer host is served without asking the API: $(tr '\n' ' ' <<< "$out")"; fail=1; }
 [ "$fail" = 0 ] && echo "ok: host split closes the public host and rate-limits sign-in; the developer host and the former console's switch hold"
 exit "$fail"

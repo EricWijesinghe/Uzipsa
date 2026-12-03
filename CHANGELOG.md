@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.7.0] - Unreleased
+
+### Added
+- 시스템 전환 (developer console): one checklist for each old system (counselor program, CLEANUS, brain). Tick that the switch-over was announced, tick that new entries in the old system have stopped, run the final import, have the owner approve its report, then switch over. The switch-over button refuses until the final import is newer than the "entries stopped" tick and the owner approved exactly that import. A newer import or an undone import cancels the approval.
+- The cutover switches (feature.cutover.counselor, .cleanus, .brain) can no longer be turned on from the settings screen; only the checklist turns them on. Turning one off from settings still works as the emergency stop. Uzipsa starts texting a system's customers only after that system is switched over, as before.
+- 전환 보고서 승인 (admin console, switch `cutover_tools`, off): the owner reads the final import report of each old system and approves it with the password; every approval is kept in the audit log.
+- 예전 주소 이동 (switch `cutover_tools`, off): the developer lists the old systems' web addresses and the Uzipsa page each one should open. After that system is switched over, visitors to the old address are sent there (permanent redirect) for 12 months; the screen shows the end date. The server gets a certificate for those addresses only while the redirect is live.
+
 ## [3.6.0] - Unreleased
 
 ### Added

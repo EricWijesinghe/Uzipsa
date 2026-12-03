@@ -73,6 +73,7 @@ public class FeatureRoutes {
         // Access review's self-test: the developer looked at who the stale-accounts job would switch off, within a day.
         if (name.equals(Features.ACCESS_REVIEW) && t.on() && !AccessReviewRoutes.selfTested(db, a.id())) throw ApiError.conflict("review_selftest_required");
         Features.set(db, name, t.on());
+        if (name.equals(Features.CUTOVER_TOOLS)) CutoverRoutes.invalidate(); // the old-domain 301s follow the switch at once
         Ops.audit(db, "staff", a.id(), "feature.set", name, Json.obj("on", t.on()));
         return Http.json(200, view(a));
     }

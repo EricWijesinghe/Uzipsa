@@ -18,6 +18,7 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import { SecondaryButton, TextButton, light, space, useToast } from '@uzipsa/ui';
 
 import { Card, LabeledField, Loaded, Muted, ToggleRow, useAdmin, useRun } from '../../kit';
+import CutoverScreen from './cutover';
 import ServerScreen from './server';
 import SetupWizardScreen from './setup';
 
@@ -28,6 +29,8 @@ export const DEV_MARK = '__DEV_ONLY__';
 export const DEV_SCREENS: Record<string, ComponentType> = {
   server: ServerScreen,
   setup: SetupWizardScreen,
+  // M7.5: the cutover checklist per old system and the old-domain 301 list.
+  cutover: CutoverScreen,
 };
 
 /** Server switches (`feature.<name>`) in the order the card lists them: name, label, hint. */
@@ -48,6 +51,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['access_review', 'arSwitch', 'arSwitchHint'],
   ['breach_check', 'brSwitch', 'brHint'],
   ['import.counselor', 'imcDevSwitch', 'imcDevHint'],
+  ['cutover_tools', 'cutSwitch', 'cutSwitchHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */
