@@ -166,6 +166,7 @@ public class PaymentRoutes {
     @GetMapping("/v1/features")
     public ResponseEntity<byte[]> features() {
         Integrations integ = providers.integ();
-        return Http.json(200, Json.obj("address_search", integ.jusoConfmKey().isPresent(), "card_billing", integ.billingGateway() != null));
+        return Http.json(200, Json.obj("address_search", integ.jusoConfmKey().isPresent(), "card_billing", integ.billingGateway() != null,
+                "pay_now_discounts", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.PAY_NOW_DISCOUNTS)));
     }
 }

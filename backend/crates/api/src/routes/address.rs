@@ -97,5 +97,8 @@ async fn features(State(s): State<AppState>) -> Json<Value> {
     Json(json!({
         "address_search": integ.juso_confm_key.is_some(),
         "card_billing": s.providers.billing_ready(),
+        // The Java server's pay_now_discounts switch (coupons, points and coupon-paid bookings in the phone app's
+        // pay-now step). This server books nothing without a payment method, so it never offers them.
+        "pay_now_discounts": false,
     }))
 }

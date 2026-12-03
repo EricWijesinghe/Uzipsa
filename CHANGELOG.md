@@ -22,6 +22,10 @@ from the release branches; no tags existed for them.
 - Subcontracted orders still open at the freeze stay in CLEANUS until they are done and are counted apart in the report.
 - A team leader brought over earlier who has since left CLEANUS (or is no longer a leader there) is suspended by the next CLEANUS import, and an import never lifts a suspension the office set in Uzipsa.
 - 새 고객 웹앱 (switch `customer_web_expo`, off until the developer turns it on): the web server now also carries the new customer web app (Expo, served under `/app/`). With the switch off `/app/` stays today's Flutter web app, unchanged. The developer first presses `새 고객 웹앱 확인` in 개발자 설정 (the server opens the new app's first page and health page inside the web server); only a check passed within 24 hours lets the switch go on. Turning it off brings the old web app back with the next request; a server that cannot answer which app to show (an older server) also gets the old web app. Payments go through the same Toss payment page in both (client key only in the browser, confirmed by the server).
+- 바로 결제 쿠폰·포인트 (switch `pay_now_discounts`, off until the developer turns it on): in the phone app's pay-now step the customer picks a coupon (or none) and can use points up to the programme's limit, always leaving at least 1 won for the card. Every amount shown comes from the server's price, the checkout must match the price shown (otherwise 가격이 바뀌었어요 and no payment page opens), and Toss charges the final amount. A coupon that covers the whole price confirms the booking without a payment method. Off, the step pays the full price as before.
+
+### Security
+- Issuing a staff temporary password counts in the same per-address limit as sign-in, for every staff account.
 
 ## [3.6.0] - Unreleased
 

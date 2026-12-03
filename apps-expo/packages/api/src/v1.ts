@@ -103,6 +103,20 @@ export const depositResultSchema = z.looseObject({
   status: z.number().int().min(1),
 }) as unknown as z.ZodType<Booking>;
 
+/** Answer of `POST /bookings/price` (pay-now, read-only): the server's price for a draft and its coupon; `total` is due. */
+export const bookingPriceSchema = z.looseObject({
+  list_price: won,
+  multi_discount: won,
+  discount: won,
+  total: won,
+  welcome: z.boolean().nullish(),
+});
+export type BookingPrice = z.infer<typeof bookingPriceSchema>;
+
+/** Answer of `GET /me/points`: the balance and the programme's cap per payment (basis points of the total). */
+export const walletSchema = z.looseObject({ enabled: z.boolean(), balance: won, max_use_bps: won });
+export type Wallet = z.infer<typeof walletSchema>;
+
 /** Body of a `quote` chat message (the payment request card), written by the server. */
 export const quoteBodySchema = z.looseObject({
   booking_id: z.string().min(1),

@@ -108,9 +108,14 @@ public final class Features {
      * passed (CustomerWebRoutes.selfTested); off again at once.
      */
     public static final String CUSTOMER_WEB_EXPO = "customer_web_expo";
+    /**
+     * M6.3: the phone app's pay-now step offers coupons and points, and a booking a coupon covers in full is booked
+     * without a payment method (POST /bookings with expected_total 0). Off: the step pays the full price as before.
+     */
+    public static final String PAY_NOW_DISCOUNTS = "pay_now_discounts";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO);
+            IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS);
 
     private Features() {}
 
