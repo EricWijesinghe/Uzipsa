@@ -133,6 +133,20 @@ class ShowcaseAppTest {
         assertEquals(0, app.count("SELECT count(*) FROM website_showcase WHERE before_file = $1", ok));
     }
 
+    @Test
+    void anotherAccountsUploadCannotBeMadePublic() throws Exception {
+        Staff admin = app.staff("admin");
+        String mine = upload(admin.id(), ShowcaseUnitTest.jpeg(1600, 900, false, false, 0), "jpg");
+        String customers = upload(app.customer().id(), ShowcaseUnitTest.jpeg(1600, 900, false, false, 0), "jpg");
+        String otherAdmins = upload(app.staff("admin").id(), ShowcaseUnitTest.jpeg(1600, 900, false, false, 0), "jpg");
+        for (String theirs : List.of(customers, otherAdmins)) {
+            Res r = app.call("POST", "/v1/admin/showcase", admin.token(), pair(mine, theirs, true));
+            assertEquals(400, r.status(), r.toString());
+            assertEquals("invalid_showcase", r.code());
+            assertEquals(403, raw("/v1" + theirs).statusCode());
+        }
+    }
+
     private static HttpResponse<byte[]> raw(String path) throws Exception {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(app.base + path)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
     }
