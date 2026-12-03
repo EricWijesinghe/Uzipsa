@@ -273,7 +273,8 @@ class _PhoneScreenState extends State<PhoneScreen> {
     try {
       final dev = await session.requestOtp(
         _digits,
-        locale: 'ko', // server texts (SMS, push) stay Korean whatever the app language
+        // Server texts (SMS, push) stay Korean whatever the app language.
+        locale: 'ko',
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -455,7 +456,8 @@ class _CodeScreenState extends State<CodeScreen> {
     try {
       final dev = await Deps.read(context).session.requestOtp(
         widget.phone,
-        locale: 'ko', // server texts (SMS, push) stay Korean whatever the app language
+        // Server texts (SMS, push) stay Korean whatever the app language.
+        locale: 'ko',
       );
       if (dev != null) _ctrl.text = dev;
       _tick();
