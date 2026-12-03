@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { AssignBoard } from '@uzipsa/api';
 import { hourLabel } from '@uzipsa/domain';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import AssignScreen, { columns, picked, progressPill } from '../src/screens/assign';
@@ -88,6 +89,7 @@ describe('배정 board', () => {
   it('says the board is off while the server answers 404', async () => {
     await mount(<AssignScreen />, { 'GET /v1/admin/assign/board': fail(404, 'not_found') }, 'staff_consultant');
     expect(await screen.findByText(t('asgOff'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('assigns the selected jobs to a leader with the versions the board showed', async () => {
@@ -97,6 +99,7 @@ describe('배정 board', () => {
       'staff_consultant',
     );
     await screen.findAllByText('1팀');
+    expectAccessiblePressables();
     expect(card('d').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(card('a'));
     await fireEvent.press(card('b'));
@@ -124,6 +127,7 @@ describe('배정 board', () => {
       'staff_consultant',
     );
     await screen.findAllByText('1팀');
+    expectAccessiblePressables();
     await fireEvent.press(card('c'));
     await fireEvent.press(screen.getByRole('button', { name: t('asgUnassign') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/assign')).toHaveLength(1));
@@ -145,6 +149,7 @@ describe('배정 board', () => {
       'staff_consultant',
     );
     await screen.findAllByText('1팀');
+    expectAccessiblePressables();
     await fireEvent.press(screen.getAllByRole('button', { name: t('asgSwap') })[0]!);
     expect(screen.queryByRole('radio', { name: '1팀' })).toBeNull();
     await fireEvent.press(screen.getByRole('radio', { name: '2팀' }));
@@ -170,6 +175,7 @@ describe('배정 board', () => {
   it('keeps hidden bits in the layout but out of reach, so nothing pops when they show', async () => {
     await mount(<AssignScreen />, { 'GET /v1/admin/assign/board': BOARD }, 'staff_consultant');
     await screen.findAllByText('1팀');
+    expectAccessiblePressables();
     // Every column holds its "no jobs" note; only the empty ones (2팀, 정반장) show it.
     expect(screen.getAllByText(t('asgNoJobs'), { includeHiddenElements: true })).toHaveLength(4);
     expect(screen.getAllByText(t('asgNoJobs'))).toHaveLength(2);

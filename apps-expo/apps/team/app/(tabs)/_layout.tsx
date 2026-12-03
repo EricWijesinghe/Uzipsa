@@ -6,11 +6,10 @@ import { StyleSheet } from 'react-native';
 
 import { myCapabilities, teamChat, useApi, useSession } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { light } from '@uzipsa/ui';
 import { GlassTabBar } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
-import { FIELD_STEP } from '../../src/kit';
+import { FIELD_STEP, TAB_TINT } from '../../src/kit';
 import { RequireUnlock } from '../../src/lock';
 import { moreRows, TAB_ROUTES, teamTabs } from '../../src/tabs';
 
@@ -21,7 +20,7 @@ type Glyph = ComponentProps<typeof MaterialIcons>['name'];
 
 function icon(name: Glyph) {
   return function TabIcon({ focused }: { focused: boolean }) {
-    return <MaterialIcons name={name} size={28} color={focused ? light.ink : light.inkMuted} />;
+    return <MaterialIcons name={name} size={28} color={focused ? TAB_TINT.active : TAB_TINT.glyphOff} />;
   };
 }
 
@@ -75,8 +74,8 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           animation: 'fade',
-          tabBarActiveTintColor: light.ink,
-          tabBarInactiveTintColor: light.inkMuted,
+          tabBarActiveTintColor: TAB_TINT.active,
+          tabBarInactiveTintColor: TAB_TINT.inactive,
           tabBarLabelStyle: { fontSize: 12 + FIELD_STEP, fontWeight: '600' },
           tabBarStyle: { position: 'absolute', borderTopWidth: 0, backgroundColor: 'transparent', elevation: 0 },
           tabBarBackground: TabBack,

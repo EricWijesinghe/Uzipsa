@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import type { CrewRequest } from '@uzipsa/api';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import WorkersScreen, { needsPick, wageInput } from '../src/screens/workers';
@@ -52,6 +53,7 @@ describe('작업자 screen', () => {
       'staff_consultant',
     );
     expect(await screen.findByText(t('wkOff'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('approves a leader proposal as is', async () => {

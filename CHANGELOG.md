@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.9.0] - Unreleased
+
+### Changed
+- Console and team app accessibility: the selected menu item in the console and the inactive tab names in the team app are now dark enough to read on every background (WCAG AA), the console's 더보기 heading and the filter chips are easier to tap (44 pt, same look), the console shows a focus ring when moved through with the keyboard, and the setup progress bar no longer slides when the device asks for reduced motion. Screen tests now fail when a button has no role, no Korean label or too small a tap area.
+
 ## [3.8.0] - Unreleased
 
 ### Added

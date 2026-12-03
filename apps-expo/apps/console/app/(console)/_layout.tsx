@@ -29,12 +29,15 @@ import {
 } from '@uzipsa/ui/src/glass';
 
 import { BrandMark, setConsoleLang } from '../../src/brand';
-import { openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
+import { NAV_ON_TEXT, openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
 import { findSection, groupsFor, type ConsoleSection } from '../../src/nav';
 
 const RAIL = 248;
 // The top bar's own height: the menu button plus its hairline.
 const TOP_BAR = MIN_TOUCH + 1;
+// The 더보기 heading is drawn 32 tall; the slop takes its target to 44 without moving the rows.
+const GROUP_HEAD = 32;
+const GROUP_SLOP = { top: (MIN_TOUCH - GROUP_HEAD) / 2, bottom: (MIN_TOUCH - GROUP_HEAD) / 2 };
 
 /**
  * The rail and the top bar swap at the WIDE breakpoint: each grows or shrinks its own size while it fades, so the
@@ -147,6 +150,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
                   onPress={() => setMoreChoice(!moreOpen)}
+                  hitSlop={GROUP_SLOP}
                   style={s.groupHead}
                 >
                   <Txt variant="label" color={light.inkSoft}>
@@ -257,7 +261,7 @@ function NavRow({
           style={style}
         >
           <Icon id={section.icon} size={22} />
-          <Txt weight={selected ? '700' : '400'} color={selected ? light.brand : light.ink} style={s.navLabel}>
+          <Txt weight={selected ? '700' : '400'} color={selected ? NAV_ON_TEXT : light.ink} style={s.navLabel}>
             {t(section.label)}
           </Txt>
           {badge > 0 ? (
@@ -289,7 +293,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.sm,
-    minHeight: 32,
+    minHeight: GROUP_HEAD,
   },
   navRow: {
     flexDirection: 'row',
