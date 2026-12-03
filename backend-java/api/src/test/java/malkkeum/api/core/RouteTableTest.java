@@ -178,7 +178,10 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/admin/cutover"), RustRoutes.key("PUT", "/v1/admin/cutover/{source}/steps/{step}"),
             RustRoutes.key("POST", "/v1/admin/cutover/{source}/flip"), RustRoutes.key("PUT", "/v1/admin/cutover/redirects"),
             RustRoutes.key("GET", "/v1/admin/cutover/sign-off"), RustRoutes.key("POST", "/v1/admin/cutover/{source}/sign-off"),
-            RustRoutes.key("GET", "/internal/old-domain"));
+            RustRoutes.key("GET", "/internal/old-domain"),
+            // M6.2 customer app intake form, progress timeline, old order number lookup
+            RustRoutes.key("GET", "/v1/bookings/{id}/intake"), RustRoutes.key("POST", "/v1/bookings/{id}/intake"),
+            RustRoutes.key("GET", "/v1/bookings/{id}/timeline"), RustRoutes.key("POST", "/v1/bookings/alias-lookup"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

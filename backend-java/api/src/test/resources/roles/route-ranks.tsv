@@ -547,3 +547,7 @@ DEVELOPER	PUT /v1/admin/cutover/redirects
 ADMIN	GET /v1/admin/cutover/sign-off
 ADMIN	POST /v1/admin/cutover/{source}/sign-off
 PUBLIC	GET /internal/old-domain
+CUSTOMER	GET /v1/bookings/{id}/intake
+CUSTOMER	POST /v1/bookings/{id}/intake
+CUSTOMER	GET /v1/bookings/{id}/timeline
+CUSTOMER	POST /v1/bookings/alias-lookup

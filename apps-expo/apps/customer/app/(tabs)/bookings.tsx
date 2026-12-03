@@ -4,9 +4,20 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { seoulDate, shiftMonth } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { EmptyState, ListRow, MonthCalendar, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import {
+  EmptyState,
+  ListRow,
+  MonthCalendar,
+  PrimaryButton,
+  SecondaryButton,
+  TextButton,
+  Txt,
+  light,
+  space,
+} from '@uzipsa/ui';
 
 import { useBookings } from '../../src/api';
+import { useFeatures } from '../../src/booking-extras';
 import { bookingPath, paidDays, whenLabel } from '../../src/flow';
 import { SignInGate } from '../../src/gate';
 import { Loading, StageChip } from '../../src/screen';
@@ -37,6 +48,7 @@ function MemberBookings() {
   const { t, lang, service, monthTitle } = useT();
   const router = useRouter();
   const bookings = useBookings();
+  const findOld = useFeatures().alias_lookup === true;
   const today = seoulDate();
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [day, setDay] = useState<string | null>(null);
@@ -80,6 +92,7 @@ function MemberBookings() {
       {bookings.hasNextPage ? (
         <SecondaryButton label={t('audLoadMore')} onPress={() => void bookings.fetchNextPage()} />
       ) : null}
+      {findOld ? <TextButton label={t('cxFindLink')} onPress={() => router.push('/find-booking')} /> : null}
     </ScrollView>
   );
 }
