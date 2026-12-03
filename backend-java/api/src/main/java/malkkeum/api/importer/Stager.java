@@ -51,7 +51,7 @@ public final class Stager {
             Source.Table spec = source.table(name).orElse(null);
             String where = spec == null || spec.where() == null ? "" : " WHERE (" + spec.where() + ")";
             counts.put(name, count(src, q + table + q + where, company));
-            if (spec == null) continue;
+            if (spec == null || spec.dropped()) continue;
             List<String> cols = columns(src, table, spec);
             copy(src, db, batch, source, name, q + table + q + where, company, cols, keyColumns(src, table, cols), q);
         }

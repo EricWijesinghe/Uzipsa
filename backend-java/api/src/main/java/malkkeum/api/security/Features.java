@@ -86,8 +86,14 @@ public final class Features {
      * (VaultRoutes.selfTested: create, reveal, rotate).
      */
     public static final String COMPANY_VAULT = "company_vault";
+    /**
+     * M7.2: the counselor import may commit (stage and dry run work without it). Off by default; the developer turns it
+     * on once the owner signed the counselor reconciliation report.
+     */
+    public static final String IMPORT_COUNSELOR = "import.counselor";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
-            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT);
+            NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
+            IMPORT_COUNSELOR);
 
     private Features() {}
 

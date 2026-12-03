@@ -14,10 +14,15 @@ final class Summary {
         sb.append("원본: ").append(r.get("source")).append(" (덤프 sha256 ").append(String.valueOf(r.get("dump_sha256")), 0, 12).append("…)\n");
         ((Map<String, Object>) r.get("entities")).forEach((name, v) -> {
             Map<String, Object> e = (Map<String, Object>) v;
-            sb.append("· ").append(name).append(": 원본 ").append(e.get("source_rows")).append("건 → 새로 ").append(e.get("new"))
+            sb.append("· ").append(name).append(": 원본 ").append(e.get("source_rows")).append("건 → 새로 ").append(e.get("new")).append(", 기존과 합침 ").append(e.get("joined"))
                     .append(", 바뀜 ").append(e.get("changed")).append(", 그대로 ").append(e.get("unchanged")).append(", 제외 ").append(e.get("dropped"))
                     .append(", 원본에서 사라짐 ").append(e.get("tombstoned")).append(Boolean.TRUE.equals(e.get("balanced")) ? " (수 맞음)" : " (수 안 맞음!)").append('\n');
         });
+        Map<String, Object> staff = (Map<String, Object>) r.get("staff");
+        if (staff != null) {
+            sb.append("· 상담사 계정 ").append(staff.get("counselor_users")).append("개 중 같은 이름의 직원과 연결 ").append(staff.get("linked"))
+                    .append(", 연결 안 됨 ").append(staff.get("not_linked")).append(" (계정은 새로 만들지 않아요)\n");
+        }
         Map<String, Object> users = (Map<String, Object>) r.get("users");
         sb.append("· 고객: 전화번호 ").append(users.get("distinct_phones")).append("개 중 기존 ").append(users.get("existing")).append(", 새로 ")
                 .append(users.get("new")).append('\n');
@@ -33,7 +38,7 @@ final class Summary {
             String what = switch (String.valueOf(m.get("status"))) {
                 case "pending_target" -> "대기(새 표 " + m.get("target") + " 준비 뒤 이관, 임시 보관 " + m.get("staged") + "건)";
                 case "missing_in_dump" -> "덤프에 없음";
-                default -> "이관 안 함(승인 필요)";
+                default -> "이관 안 함(승인 필요" + (m.get("target") == null ? "" : ": " + m.get("target")) + ")";
             };
             sb.append("· 표 ").append(m.get("table")).append(' ').append(m.get("rows")).append("건: ").append(what).append('\n');
         }

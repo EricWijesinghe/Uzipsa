@@ -1227,6 +1227,8 @@
   "err_invalid_file_name": "Rename the file and upload it again.",
   "vltDevSwitch": "Company vault",
   "vltDevHint": "Before switching it on, create a test item on the vault screen, show it once and rotate the vault keys.",
+  "imcDevSwitch": "Counselor data import",
+  "imcDevHint": "Switch on only after the owner signed the counselor reconciliation report. On, an approved import can be committed. Dry runs and reverts work while it is off.",
   "lockTitle": "The app is locked",
   "lockPinHint": "Enter your 6-digit PIN",
   "lockWrong": "Wrong PIN. Five wrong tries sign you out.",

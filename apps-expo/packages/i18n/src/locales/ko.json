@@ -2004,6 +2004,8 @@
  "homeType_one_two_room": "원룸·투룸",
  "homeType_villa_house": "빌라·주택",
  "homeUpcoming": "다가오는 예약",
+ "imcDevHint": "사장님이 상담 프로그램 확인 보고서를 승인한 뒤에 켜 주세요. 켜면 승인된 가져오기를 확정할 수 있어요. 미리보기와 되돌리기는 꺼져 있어도 돼요.",
+ "imcDevSwitch": "상담 프로그램 자료 가져오기",
  "inboxSummaryAddress": "주소",
  "inboxSummaryAmount": "금액",
  "inboxSummaryCustomer": "고객",

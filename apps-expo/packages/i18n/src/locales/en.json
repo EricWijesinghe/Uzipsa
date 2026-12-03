@@ -2004,6 +2004,8 @@
  "homeType_one_two_room": "Studio / two rooms",
  "homeType_villa_house": "Villa / house",
  "homeUpcoming": "Upcoming",
+ "imcDevHint": "Switch on only after the owner signed the counselor reconciliation report. On, an approved import can be committed. Dry runs and reverts work while it is off.",
+ "imcDevSwitch": "Counselor data import",
  "inboxSummaryAddress": "Address",
  "inboxSummaryAmount": "Amount",
  "inboxSummaryCustomer": "Customer",
