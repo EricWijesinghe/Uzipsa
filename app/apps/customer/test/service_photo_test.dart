@@ -70,6 +70,26 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('the icon set in the console replaces the service art', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      Service.fromJson({
+        'code': 'studio',
+        'pricing': {'type': 'fixed', 'minutes': 120, 'price': 45000},
+        'content': {'icon': 'svc_window'},
+      }),
+    );
+
+    expect(
+      find.descendant(of: find.byType(ServiceHero), matching: _art('window')),
+      findsOneWidget,
+    );
+    expect(_art('studio'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('a catalog photo replaces the art', (tester) async {
     await _pump(tester, _cleaning(imageUrl: 'https://example.test/room.jpg'));
 

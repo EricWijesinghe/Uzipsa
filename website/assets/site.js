@@ -59,8 +59,13 @@ const COPY = {
 const HUES = { studio: '#1E9EBA', kitchen: '#FF7A59', bathroom: '#19C39A', mattress: '#8B5CF6', aircon: '#0EA5E9', sofa: '#E11D74', window: '#06B6D4', disinfection: '#65A30D' };
 // Service code -> rendered art in /assets/icons3d/ (ids follow the app's Icon3D ids). An icon the office uploaded in
 // the console (its public https link) comes first; a service added later without one gets the generic house.
-const art = (code, icon) =>
-  typeof icon === 'string' && icon.startsWith('https://') ? icon : `/assets/icons3d/${HUES[code] ? `svc_${code}` : 'svc_whole_home'}.webp`;
+// A bundled picture picked in the console shows when the site has it too.
+const SITE_ART = new Set(['svc_move', 'svc_whole_home', ...Object.keys(HUES).map((c) => `svc_${c}`)]);
+const art = (code, icon) => {
+  if (typeof icon === 'string' && icon.startsWith('https://')) return icon;
+  const id = SITE_ART.has(icon) ? icon : HUES[code] ? `svc_${code}` : 'svc_whole_home';
+  return `/assets/icons3d/${id}.webp`;
+};
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 

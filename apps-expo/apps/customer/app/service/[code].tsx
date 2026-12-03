@@ -151,7 +151,7 @@ function Detail({ s }: { s: Service }) {
           ? units.map((u, i) => (
               <ListRow
                 key={u.label_key}
-                leading={<Icon id={s.code === 'aircon' ? `ac_${u.label_key}` : `svc_${s.code}`} size={36} />}
+                leading={<Icon id={s.code === 'aircon' ? `ac_${u.label_key}` : serviceIcon(s)} size={36} />}
                 title={unit(u.label_key)}
                 subtitle={duration(u.minutes)}
                 trailing={<Txt weight="700">{won(u.price)}</Txt>}
