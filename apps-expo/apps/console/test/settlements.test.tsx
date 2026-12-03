@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { seoulDate } from '@uzipsa/domain';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import { sellerBody } from '../src/screens/payout-dialogs';
@@ -116,6 +117,7 @@ describe('정산 · 지급', () => {
       'GET /v1/admin/settlements/payouts': [tossPayout],
     });
     expect(await screen.findByText('김팀장 팀 · B-100')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(new RegExp(t('fldExpense')))).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: t('pS_offset') }));
@@ -145,6 +147,7 @@ describe('정산 · 지급', () => {
       'POST /v1/admin/settlements/payouts/po1/fail': needsStepUp({ id: 'po1', state: 'failed' }),
     });
     expect(await screen.findByText(t('stlEmpty'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(screen.getByRole('button', { name: t('poTabPayouts') }));
     expect(await screen.findByText(/96,700/)).toBeTruthy();
 
@@ -195,6 +198,7 @@ describe('정산 · 지급', () => {
       'POST /v1/admin/settlements/s1/hold': { ok: true },
     });
     expect(await screen.findByText('김팀장 팀 · B-101')).toBeTruthy();
+    expectAccessiblePressables();
     // Only the held line has a button; the 보류 state chip is the only other match for the word.
     expect(screen.getAllByRole('button', { name: t('cRelease') })).toHaveLength(1);
     expect(screen.queryAllByRole('button', { name: t('cHold') })).toHaveLength(t('pS_held') === t('cHold') ? 1 : 0);
@@ -256,6 +260,7 @@ describe('정산 · 지급', () => {
     await fireEvent.changeText(screen.getByLabelText(t('poSellerPhone')), '010-1234-5678');
     await fireEvent.press(screen.getByRole('button', { name: t('poSellerSubmit') }));
     expect(await screen.findByText(t('poSellerDone', { status: 'APPROVAL_REQUIRED' }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/admin/settlements/toss-sellers/p1').at(-1)?.body).toEqual({
       business_type: 'individual',
       name: '김팀장',
@@ -276,6 +281,7 @@ describe('정산 · 지급', () => {
     await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('poCheckToss') }));
     expect(await screen.findByText(t('poCheckPending'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.press(await screen.findByRole('button', { name: t('poNotSent') }));
     await fireEvent.press(await screen.findByRole('checkbox', { name: t('poNotSentChecked') }));
     await fireEvent.press(screen.getByRole('button', { name: t('poNotSentConfirm') }));
@@ -294,6 +300,7 @@ describe('정산 · 지급', () => {
     await fireEvent.press(await screen.findByRole('button', { name: t('poTabPayouts') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('poCheckToss') }));
     expect(await screen.findByRole('button', { name: t('poCheckToss') })).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByRole('button', { name: t('poNotSent') })).toBeNull();
     expect(screen.queryByRole('button', { name: t('poMarkFailed') })).toBeNull();
   });
@@ -318,5 +325,6 @@ describe('정산 · 지급', () => {
     await fireEvent.press(screen.getAllByRole('button', { name: t('poShowAccount') }).at(-1)!);
     await stepUp();
     expect(await screen.findByText(/123456781234/)).toBeTruthy();
+    expectAccessiblePressables();
   });
 });

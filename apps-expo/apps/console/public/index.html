@@ -61,6 +61,15 @@
         flex: 1;
       }
     </style>
+    <style id="a11y">
+      /* Keyboard users see where they are: a ring only on keyboard focus, never on a click. Fields draw their own. */
+      [tabindex]:focus-visible,
+      a:focus-visible,
+      button:focus-visible {
+        outline: 2px solid #17232c;
+        outline-offset: 2px;
+      }
+    </style>
   </head>
 
   <body>

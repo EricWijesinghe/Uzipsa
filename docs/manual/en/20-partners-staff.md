@@ -223,6 +223,59 @@ You should now see: the text message note, or for an invite handed over, the **S
 > **Tip**
 > Staff also sign in with their email and password. It works as in [chapter 6](06-owner-account.md).
 
+### Account (temporary password, sign out on every device, unlock)
+
+Use this screen when a staff member forgot the password and cannot receive a text, or lost their phone. It shows only after the developer turns on the **Account control** switch (it starts off).
+
+1. In **[Staff]**, click **[Account]** on that person's row. It shows only for staff below you; admin rows open only for the developer.
+2. The current state is at the top: **Sign-in locked**, **Waiting for a new password**, **Last sign-in**, **Signed in on N devices**.
+3. Click the button you need.
+
+| Button | What it does |
+|---|---|
+| **[Issue temporary password]** | After you enter your own password, a temporary password is shown once. That person is signed out on every device; signing in with it within 24 hours, they go straight to choosing a new password. |
+| **[Sign out on every device]** | For a lost phone: every place the account is signed in ends. |
+| **[Unlock sign-in]** | Lifts the lock after too many wrong passwords. |
+| **[Reset two-step sign-in]** | For a consultant who lost the authenticator app. Asks for your password. |
+| **[Change role]** | Developer only: switches between consultant and admin. |
+
+You should now see: the temporary password window shows a password split into groups of four, like `ABcd-2345-...`, and the time it works until.
+
+> **Warning** Once you close the window, the temporary password cannot be shown again. Hand it over in person or in a separate message. A staff member with a phone number gets a text that a temporary password was issued (the password is never in the text). Every issue and change is in the audit log.
+
+> **Warning** An admin can take over an account below them (temporary password plus a two-step reset). The owner wanted it that way; in return the holder gets a text and the audit log keeps it. Only the developer issues a temporary password to an admin account, and then the owner's phone gets a text too.
+
+> **Tip** Before the developer can turn the switch on, they try it once: issue a temporary password to a test consultant from the developer account, sign in with it and set its new password.
+
+### Access review (who signs in how, unused accounts)
+
+One screen to check every staff and team account. Admins see it only after the developer turns on the **Access review** switch (it starts off).
+
+1. In **[Staff]**, click **[Access review]** at the top.
+2. Every account below you is listed: role, switched off or not, how it signs in (Password only / Authenticator app / passkeys), waiting for a new password, number of devices, last sign-in. Admins see consultants and team members; the developer sees admins too.
+3. Click **[Download CSV]** and enter your password again to download the same list. It holds names and emails, so keep it safe. Every download is in the audit log.
+
+You should now see: the staff below you in the list, and the CSV file's first line starting with `kind,rank,role,name,email,...`.
+
+**Switch off unused accounts automatically**
+
+1. Under **[Operating rules] > [Server and alert limits]**, set **Switch off unused staff accounts after (days: 0 = never, else 30 or more)** (for example 90). 0, the default, never switches anything off.
+2. Under **[Staff] > [Access review]**, enter the same days in **Unused accounts** and click **[Preview]**. The accounts that would be switched off are listed. Nothing changes yet.
+3. The developer turns on **Access review · switch off unused accounts** under **Developer settings**. It turns on only after a preview within the last 24 hours.
+4. From then on, once a day, consultant accounts with no sign-in or use for longer than the days are switched off and signed out everywhere.
+
+> **Warning** The developer account is never switched off. Admin accounts are switched off only when the developer turns on **Also switch off unused admin accounts**. Team accounts are only listed, never switched off.
+
+> **Warning** Before long holidays or leave, use generous days or preview first. A wrongly closed account works again as soon as an admin switches it back on in **[Staff]**.
+
+### Password autofill
+
+The console's sign-in, password change and password confirmation fields are marked so browsers and phones (iCloud Keychain, Google Password Manager and others) recognise them and fill saved passwords and texted codes.
+
+To use the same saved passwords in the desk, admin and team apps, the developer turns on **Password autofill (staff, admin and team apps)**. The Apple Team ID must be under **App links** and the app-signing key fingerprints under **Developer settings** first.
+
+You should now see: tapping the email field on the desk app's sign-in screen offers the saved account above the keyboard.
+
 ## 20.6 Handing over the owner role
 
 Your account is the **owner**. There is only one owner. Handing it to another admin (**Hand over the owner role**) is done in **[My account]**; nobody can take it from the console. See [8.5 My account](08-console-tour.md#85-my-account).

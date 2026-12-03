@@ -409,3 +409,25 @@ developer-only material lives in chapter 33.
 - 33.5 Store builds (`docs/guide/11` full: `store` environment, upload key, Play/TestFlight upload, not-yet-verified items).
 - 33.6 Payment integration reference (`payments-reference.md`), local dev (`README.md` 개발자용).
 - Screenshots: none.
+
+## Part 10. 3.6~3.9 새 기능 · New in 3.6–3.9
+
+The switch order and each switch's prerequisites, undo and risks are in `docs/GO-LIVE.md` (CI `GoLiveDocTest` keeps every
+`Features.NAMES` entry in it). Staff account control, access review and autofill are in 20.5; sign-in choices, app lock,
+temporary passwords, the breach check and the company vault in 32.3, 32.5 and 32.11; the daily automatic update in 26.
+
+### 34. 옛 시스템 자료 가져오기와 시스템 전환 · Importing the old systems and switching over — `34-import-cutover`
+- What moves per system, roles, uploading a dump, dry run report, owner decisions, approve and commit, undo rules,
+  the cutover checklist, the owner's report sign-off, old-address redirects, the emergency stop.
+- Sources: `backend-java/.../importer/` (`Summary`, `Decisions`, `Importer`), `routes/Cutover*.java`, `deploy/agent.sh` (`import_job`),
+  console `sections/dev/cutover.tsx`, `screens/cutover-sign-off.tsx`.
+
+### 35. 고객 앱과 웹의 새 기능 · What is new in the customer app and web — `35-customer-app-updates`
+- New customer web app (`customer_web_expo`), coupons and points when paying now (`pay_now_discounts`), booking details in
+  the app (`app_intake`), booking progress (`booking_timeline`), old booking number lookup (`alias_lookup`).
+- Sources: `apps-expo/apps/customer` (`paynow-flow.tsx`, `booking-extras.tsx`, `find-booking.tsx`).
+
+### 36. 팀 앱 · The team app — `36-team-app`
+- Sign-in by code, one phone and approval (`[팀 앱 기기]`), bottom tabs and 더보기, app lock, shared logins.
+- Sources: `apps-expo/apps/team` (`src/tabs.ts`, `app/(tabs)/`), console `screens/team-devices.tsx`.
+

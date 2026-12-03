@@ -732,11 +732,15 @@ async fn fulfil(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<U
             (booking.id, if full { "full" } else { "deposit" }, None)
         }
         Plan::Balance { booking, amount } => {
+            // Points first: paying the balance completes the booking, and its cashback must count them as spent.
+            if ck.points > 0 {
+                crate::points::spend(&mut tx, ck.user_id, booking.id, Won(ck.amount), ck.points).await?;
+            }
             take_balance(&mut tx, &booking, amount).await?;
             (booking.id, "balance", None)
         }
     };
-    if ck.points > 0 {
+    if ck.points > 0 && db_kind != "balance" {
         // Same transaction as the booking and the payment: balance and cap are re-checked under the
         // user lock, and a failure rolls everything back (the PG charge is then refunded by `apply`).
         crate::points::spend(&mut tx, ck.user_id, booking_id, Won(ck.amount), ck.points).await?;
