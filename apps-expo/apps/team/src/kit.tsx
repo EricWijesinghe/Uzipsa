@@ -38,6 +38,11 @@ export const FIELD_LINE_STEP = 4;
 export const BIG_BUTTON = 72;
 /** Every other target for the team leader (spec §3.5 MIN_TOUCH_FIELD). */
 export const MIN_TOUCH_FIELD = 56;
+/**
+ * Tab bar label colours. The bar is glass, where text is `ink` or `inkSoft` only (glass tokens): `inkMuted` labels
+ * fell under AA over a dark backdrop. Inactive glyphs stay `inkMuted` (3:1 is enough for an icon).
+ */
+export const TAB_TINT = { active: light.ink, inactive: light.inkSoft, glyphOff: light.inkMuted } as const;
 
 /** Size of a variant in the team app. */
 export const fieldType = (v: Variant) => ({

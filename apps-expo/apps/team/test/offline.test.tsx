@@ -10,6 +10,7 @@ import { initI18n } from '@uzipsa/i18n';
 import type { OfflineState } from '@uzipsa/offline';
 import { memorySql } from '@uzipsa/offline/test/node-sql';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import JobDetail from '../app/job/[id]';
 import { OfflineProvider, orStored, type OfflineDeps } from '../src/offline';
@@ -135,6 +136,7 @@ describe('job detail with the outbox', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBe(body.client_op_id);
     expect(typeof body.at).toBe('string');
     expect(await screen.findByRole('button', { name: '작업 시작' })).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText('도착')).toBeTruthy();
   });
 
@@ -164,6 +166,7 @@ describe('job detail with the outbox', () => {
       return undefined;
     });
     await screen.findByRole('button', { name: '도착했어요' });
+    expectAccessiblePressables();
     online = false;
     await fireEvent.press(screen.getByRole('button', { name: '도착했어요' }));
     await waitFor(async () => {

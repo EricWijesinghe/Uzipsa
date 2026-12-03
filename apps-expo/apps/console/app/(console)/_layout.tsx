@@ -29,12 +29,15 @@ import {
 } from '@uzipsa/ui/src/glass';
 
 import { BrandMark, setConsoleLang } from '../../src/brand';
-import { openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
+import { NAV_ON_TEXT, openLegacyConsole, useAdmin, WIDE } from '../../src/kit';
 import { findSection, groupsFor, type ConsoleSection } from '../../src/nav';
 
 const RAIL = 248;
 // The top bar's own height: the menu button plus its hairline.
 const TOP_BAR = MIN_TOUCH + 1;
+// Headings take 32 of the rail; the 더보기 button is 44 tall with negative margins, so it keeps that spacing. Not
+// hitSlop: the web console ignores it.
+const GROUP_HEAD = 32;
 
 /**
  * The rail and the top bar swap at the WIDE breakpoint: each grows or shrinks its own size while it fades, so the
@@ -147,7 +150,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
                   onPress={() => setMoreChoice(!moreOpen)}
-                  style={s.groupHead}
+                  style={[s.groupHead, s.groupHit]}
                 >
                   <Txt variant="label" color={light.inkSoft}>
                     {t(g.label)}
@@ -257,7 +260,7 @@ function NavRow({
           style={style}
         >
           <Icon id={section.icon} size={22} />
-          <Txt weight={selected ? '700' : '400'} color={selected ? light.brand : light.ink} style={s.navLabel}>
+          <Txt weight={selected ? '700' : '400'} color={selected ? NAV_ON_TEXT : light.ink} style={s.navLabel}>
             {t(section.label)}
           </Txt>
           {badge > 0 ? (
@@ -289,8 +292,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.sm,
-    minHeight: 32,
+    minHeight: GROUP_HEAD,
   },
+  groupHit: { minHeight: MIN_TOUCH, marginVertical: (GROUP_HEAD - MIN_TOUCH) / 2 },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',

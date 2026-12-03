@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+
 import LeadsScreen, { leadLine } from '../src/screens/leads';
 import PriceMatrixScreen, { parseTiers } from '../src/screens/price-matrix';
 import { mount, sent, t } from './harness';
@@ -56,6 +58,7 @@ describe('lead screens', () => {
       'staff_consultant',
     );
     expect(await screen.findByText(t('ldOff'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/leads')).toHaveLength(0);
   });
 
@@ -66,6 +69,7 @@ describe('lead screens', () => {
       'staff_consultant',
     );
     expect(await screen.findByText('거실 블라인드')).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/leads')[0]?.query).toBe('?status=new');
     await fireEvent.press(screen.getByRole('button', { name: t('ldTake') }));
     await waitFor(() => expect(sent(calls, 'PUT /v1/admin/leads/l1')).toHaveLength(1));
@@ -111,6 +115,7 @@ describe('lead screens', () => {
       'staff_consultant',
     );
     expect(await screen.findByText(t('pmReadOnly'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('pmAdd'))).toBeNull();
     await fireEvent.changeText(screen.getByLabelText(t('pmPyeong')), '8');
     await fireEvent.press(screen.getByRole('button', { name: t('pmCalc') }));

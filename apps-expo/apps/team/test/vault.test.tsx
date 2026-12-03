@@ -6,6 +6,7 @@ import { ApiProvider } from '@uzipsa/api';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
 import { initI18n, i18next } from '@uzipsa/i18n';
 import { ToastProvider } from '@uzipsa/ui';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { REVEAL_SECONDS, TeamVaultCard } from '../src/vault';
 
@@ -50,6 +51,7 @@ describe('공용 계정', () => {
             : undefined,
       );
       expect(await screen.findByText('현장 출입문')).toBeTruthy();
+      expectAccessiblePressables();
       await fireEvent.press(screen.getByRole('button', { name: i18next.t('vltShow') }));
       expect(await screen.findByText('4321*')).toBeTruthy();
       expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);

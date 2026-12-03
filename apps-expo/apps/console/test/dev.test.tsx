@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { base64Bytes, heartbeatArg, passphraseHex, scheduleArg, waitHostJob, type HostJob } from '@uzipsa/api/src/dev';
 import { fakeApi, type FakeCall } from '@uzipsa/api/src/testing';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor, isGated } from '../src/nav';
 import { dnsLines, moveNote, typedDomain, typedWorkHost, valueRows } from '../src/sections/dev/domains';
@@ -123,6 +124,7 @@ describe('서버 업데이트', () => {
       'POST /v1/admin/host/jobs': jobRoute,
     });
     expect(await screen.findByText(`${t('cRbKindChannel')} · beta`)).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.queryByText(t('cRbKindDomainCheck'))).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: t('devUpdateLogAll') }));
     expect(await screen.findByText(t('cRbKindDomainCheck'))).toBeTruthy();
@@ -164,6 +166,7 @@ describe('서버 업데이트', () => {
       'POST /v1/admin/host/jobs': jobRoute,
     });
     expect(await screen.findByText(/이미지 받는 중/)).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByRole('button', { name: t('hjUpdateNow') }).props.accessibilityState?.disabled).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: t('cRbSkipUpdate') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('cStepUpCancel') }));
@@ -180,6 +183,7 @@ describe('서버 업데이트', () => {
     await fireEvent.changeText(await screen.findByLabelText(t('srKeysPass')), 'short');
     await fireEvent.press(screen.getByRole('button', { name: t('srKeysButton') }));
     expect(await screen.findByText(t('srKeysPassShort'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(t('srKeysPass')), 'long enough pass');
     await fireEvent.changeText(screen.getByLabelText(t('srKeysPassAgain')), 'long enough pazz');
     await fireEvent.press(screen.getByRole('button', { name: t('srKeysButton') }));
@@ -206,6 +210,7 @@ describe('서버 업데이트: rollback, key copy and a failed job list', () => 
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/host/jobs')).toHaveLength(1));
     expect(sent(calls, 'POST /v1/admin/host/jobs')[0]?.body).toEqual({ kind: 'rollback', arg: '' });
     expect(await screen.findByText(t('srRollbackDone'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 
   it('keeps the cards and turns rollback off while a rollback runs, through a failed job list', async () => {
@@ -221,6 +226,7 @@ describe('서버 업데이트: rollback, key copy and a failed job list', () => 
     // The running job polls again; that answer fails while the API restarts.
     await waitFor(() => expect(gets).toBe(2), { timeout: 6_000 });
     expect(await screen.findByRole('button', { name: t('retry') })).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByRole('button', { name: t('srKeysButton') })).toBeTruthy();
     expect(disabled(t('srRollbackButton'))).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: t('retry') }));
@@ -266,6 +272,7 @@ describe('서버 업데이트: rollback, key copy and a failed job list', () => 
     await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledTimes(1));
     await fireEvent.press(await screen.findByRole('button', { name: t('cancel') }));
     expect(await screen.findByText(t('srKeysNotKept'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'POST /v1/admin/host/jobs/new/kept')).toHaveLength(0);
   });
 
@@ -277,6 +284,7 @@ describe('서버 업데이트: rollback, key copy and a failed job list', () => 
     );
     await askKeyCopy();
     expect(await screen.findByText(t('srKeysFailed', { reason: t('cRbDomainNoReason') }))).toBeTruthy();
+    expectAccessiblePressables();
     expect(mockSaveBlob).not.toHaveBeenCalled();
   });
 });
@@ -360,6 +368,7 @@ describe('설정 마법사', () => {
       'PUT /v1/admin/domains/checklist/pg_site_url': needsStepUp({ ok: true }),
     });
     expect(await screen.findByText(t('cSetupAllDone'))).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('cRbStoreChanged', { items: t('cRbStoreItemName') }))).toBeTruthy();
     expect(await screen.findByText(t('cRbWorkCurrent', { host: 'work.uzipsa.co.kr' }))).toBeTruthy();
     expect(screen.getByText(t('cRbWorkSplitOff'))).toBeTruthy();
@@ -395,6 +404,7 @@ describe('설정 마법사', () => {
     await fireEvent.changeText(field, 'https://hb.example.com/?k=v');
     await fireEvent.press(screen.getAllByRole('button', { name: t('save') })[0]!);
     expect(await screen.findByText(t('cRbHeartbeatInvalid'))).toBeTruthy();
+    expectAccessiblePressables();
     await fireEvent.changeText(field, 'https://hb.example.com/ping');
     await fireEvent.press(screen.getAllByRole('button', { name: t('save') })[0]!);
     await stepUp();

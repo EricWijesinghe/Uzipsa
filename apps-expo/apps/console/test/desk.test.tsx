@@ -4,6 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { addDays, seoulDate } from '@uzipsa/domain';
+import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import QuotesScreen, { quoteQuery } from '../src/screens/quotes';
@@ -96,6 +97,7 @@ describe('정기 청소 구독', () => {
       'PUT /v1/admin/subscriptions/s1': SUB,
     });
     await screen.findAllByText(new RegExp(t('subBiweekly')));
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/subscriptions')[0]?.query).toBe('');
     // a cancelled one has no buttons: two of each for three rows
     expect(screen.getAllByRole('button', { name: t('cgSubEdit') })).toHaveLength(2);
@@ -128,6 +130,7 @@ describe('정기 청소 구독 상한', () => {
     const full = Array.from({ length: 200 }, (_, i) => ({ ...CANCELLED, id: `c${i}` }));
     await mount(<SubscriptionsScreen />, { 'GET /v1/admin/subscriptions': full });
     expect(await screen.findByText(t('subListCapped'))).toBeTruthy();
+    expectAccessiblePressables();
   });
 });
 
@@ -159,6 +162,7 @@ describe('갱신 일정', () => {
       'DELETE /v1/admin/renewals/r1': { deleted: true },
     });
     expect(await screen.findByText('uzipsa.co.kr')).toBeTruthy();
+    expectAccessiblePressables();
     expect(screen.getByText(t('rnwKeysNote'))).toBeTruthy();
     expect(screen.getAllByRole('button', { name: t('rnwEdit') })).toHaveLength(1);
 
@@ -220,6 +224,7 @@ describe('견적 데스크', () => {
       'staff_consultant',
     );
     expect(await screen.findByText(/^U-100/)).toBeTruthy();
+    expectAccessiblePressables();
     expect(sent(calls, 'GET /v1/admin/bookings')[0]?.query).toBe('?status=0');
     await fireEvent.press(screen.getByRole('button', { name: t('svc_move_in') }));
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/bookings').at(-1)?.query).toBe('?status=0&service=move_in'));
