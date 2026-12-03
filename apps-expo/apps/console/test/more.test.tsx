@@ -20,7 +20,11 @@ const mockSaveBlob = jest.fn();
 // Multi-step screen flows: generous on the slow shared build disk, where the first test also pays the warm-up.
 jest.setTimeout(30_000);
 
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), router: { push: jest.fn(), replace: jest.fn() } }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({}),
+  router: { push: (href: string) => mockPush(href), replace: jest.fn() },
+}));
 jest.mock('../src/files', () => ({
   pickFile: async () => new Blob(['png'], { type: 'image/png' }),
   saveBlob: (blob: Blob, name: string) => mockSaveBlob(blob, name),
@@ -101,6 +105,29 @@ describe('고객', () => {
     await fireEvent(screen.getByLabelText(t('cCustomerSearch')), 'submitEditing');
     expect(await screen.findByText(t('cNoResults'))).toBeTruthy();
   });
+
+  it('opens a customer: phone, join date and their bookings, each to 예약 상세', async () => {
+    const { calls } = await mount(<CustomersScreen />, {
+      'GET /v1/admin/customers': [
+        { id: 'u1', name: '윤태윤', phone: '01000000007', bookings: 1, created_at: '2026-08-05T01:00:00Z' },
+      ],
+      'GET /v1/admin/bookings': [
+        { id: 'b1', number: 'BK2611-00012', service_code: 'move_in', status: 0, visit_date: '2026-11-25', start_hour: 9, estimate: 420000 },
+      ],
+    });
+    await fireEvent.press(await screen.findByText('윤태윤'));
+    expect(await screen.findByText(t('v9CustomerDetail'))).toBeTruthy();
+    expect(screen.getByText('2026년 8월 5일')).toBeTruthy();
+    expect(await screen.findByText(t('v9BookingsN', { n: 1 }))).toBeTruthy();
+    expect(screen.getByText(t('v9Estimated', { amount: '420,000원' }))).toBeTruthy();
+    expect(screen.getByText(t('v9Wished', { day: '11월 25일' }))).toBeTruthy();
+    expect(sent(calls, 'GET /v1/admin/bookings')[0]?.query).toContain('q=01000000007');
+    expectAccessiblePressables();
+    await fireEvent.press(screen.getByText(`BK2611-00012 · ${t('svc_move_in')}`));
+    expect(mockPush).toHaveBeenCalledWith('/schedule?booking=b1');
+    await fireEvent.press(screen.getByRole('button', { name: `‹ ${t('back')}` }));
+    expect(await screen.findByLabelText(t('cCustomerSearch'))).toBeTruthy();
+  });
 });
 
 describe('직원', () => {
@@ -125,14 +152,15 @@ describe('직원', () => {
     expect(screen.getByText(`b@u.kr · ${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffInvite') })[0]!);
-    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('v9InviteSend') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
+    expect(screen.getByText(t('v9RoleAdminHint'))).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('cName')), '최신입');
     await fireEvent.changeText(screen.getByLabelText(t('cEmail')), 'new@u.kr');
     await fireEvent.changeText(screen.getByLabelText(t('cStaffPhone')), '010-5555-6666');
-    await fireEvent.press(screen.getByRole('button', { name: t('cRoleAdmin') }));
+    await fireEvent.press(screen.getByRole('radio', { name: t('cRoleAdmin') }));
     await fireEvent.press(screen.getByRole('button', { name: t('cStaffChannelCopy') }));
-    await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('v9InviteSend') }));
     expect(await screen.findByText('482913')).toBeTruthy();
     expect(sent(calls, 'POST /v1/admin/staff/invite')[0]?.body).toEqual({
       name: '최신입',

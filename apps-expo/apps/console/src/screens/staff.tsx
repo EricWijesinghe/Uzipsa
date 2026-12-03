@@ -20,9 +20,10 @@ import { useT, type T } from '@uzipsa/i18n';
 import { FilterChips, PrimaryButton, StatusPill, TextButton, Txt, light, space, useToast } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
+import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, str, useAdmin, useDevLock, useRun, useWide } from '../kit';
 import { AccessReviewView } from './access-review';
 import { StaffAccessSheet } from './staff-access';
+import { RadioRow } from './table';
 
 type Channel = 'sms' | 'copy';
 
@@ -285,38 +286,48 @@ function InviteDialog({
   return (
     <GlassDialog
       visible={visible}
-      title={t('cStaffInviteTitle')}
-      body={t('cStaffInviteBody')}
-      confirmLabel={t('cStaffSendCode')}
+      title={t('cStaffInvite')}
+      confirmLabel={t('v9InviteSend')}
       cancelLabel={t('cancel')}
       busy={busy}
       onCancel={onClose}
       onConfirm={() => void send()}
     >
-      <LabeledField label={t('cName')} value={f.name} onChangeText={(name) => set({ name })} />
-      <LabeledField
-        label={t('cEmail')}
-        value={f.email}
-        onChangeText={(email) => set({ email })}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
-      <LabeledField
-        label={t('cStaffPhone')}
-        value={f.phone}
-        onChangeText={(phone) => set({ phone })}
-        keyboardType="phone-pad"
-      />
-      <FilterChips
-        inset={0}
-        options={[
-          { key: 'consultant' as const, label: t('cRoleConsultant') },
-          { key: 'admin' as const, label: t('cRoleAdmin') },
-        ]}
-        value={f.role}
-        onChange={(role) => set({ role })}
-      />
-      <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
+      <DialogScroll>
+        <LabeledField label={t('cName')} value={f.name} onChangeText={(name) => set({ name })} />
+        <LabeledField
+          label={t('cEmail')}
+          value={f.email}
+          onChangeText={(email) => set({ email })}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <LabeledField
+          label={t('cStaffPhone')}
+          value={f.phone}
+          onChangeText={(phone) => set({ phone })}
+          keyboardType="phone-pad"
+        />
+        <Txt variant="label" color={light.inkSoft}>
+          {t('v9Role')}
+        </Txt>
+        <View>
+          <RadioRow
+            label={t('cRoleConsultant')}
+            hint={t('v9RoleConsultantHint')}
+            on={f.role === 'consultant'}
+            onPress={() => set({ role: 'consultant' })}
+          />
+          <RadioRow
+            label={t('cRoleAdmin')}
+            hint={t('v9RoleAdminHint')}
+            on={f.role === 'admin'}
+            onPress={() => set({ role: 'admin' })}
+          />
+        </View>
+        <ChannelChips value={f.channel} onChange={(channel) => set({ channel })} />
+        <Muted>{t('v9InviteNote')}</Muted>
+      </DialogScroll>
     </GlassDialog>
   );
 }
