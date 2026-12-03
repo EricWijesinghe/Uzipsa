@@ -73,6 +73,9 @@ class ServiceIconAppTest {
 
     @Test
     void ownGroupIconIsCheckedAuditedAndPublic() throws Exception {
+        // A scratch database has no catalogue; a group must keep at least one service to be saved.
+        Sql.on(app.db, "INSERT INTO services (code, pricing, group_code) VALUES ($1, '{\"type\": \"quote\"}'::jsonb, 'living') ON CONFLICT (code) DO NOTHING",
+                "m14_icon_member").update();
         Map<String, Object> g = group("living");
         String before = (String) g.get("icon");
         try {
@@ -117,7 +120,8 @@ class ServiceIconAppTest {
         assertEquals(200, app.call("PUT", "/v1/admin/services/" + code, admin.token(), body).status());
         assertEquals("/files/" + file, Sql.on(app.db, "SELECT content->>'icon' FROM services WHERE code = $1", code).query(String.class).single());
         assertEquals(1, app.count("SELECT count(*) FROM audit_log WHERE action = 'service.update' AND target = $1 AND data->>'icon' = $2", code, "/files/" + file));
-        Object listed = ((List<?>) app.call("GET", "/v1/services", null, null).body()).stream().filter(x -> code.equals(Json.str(x, "code"))).findFirst().orElseThrow();
+        // The admin list: /v1/services cannot read the bare test rows other suites add; every JSON answer gets the same link rule.
+        Object listed = ((List<?>) app.call("GET", "/v1/admin/services", admin.token(), null).body()).stream().filter(x -> code.equals(Json.str(x, "code"))).findFirst().orElseThrow();
         String url = Json.str(listed, "content", "icon");
         assertTrue(url.endsWith("/v1/files/" + file) && !url.contains("sig="), url);
 
