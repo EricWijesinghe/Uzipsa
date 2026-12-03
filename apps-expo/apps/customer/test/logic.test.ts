@@ -35,7 +35,8 @@ import {
   layoutsFor,
   luggageKey,
   stepDone,
-  stepsFor,
+  QUOTE_STEPS,
+  luggageFor,
 } from '../src/quote';
 
 initI18n('ko');
@@ -155,8 +156,8 @@ describe('booking flow rules', () => {
   });
 
   it('sends question services to their chooser', () => {
-    expect(serviceRoute(svc({ code: 'move_in' }))).toBe('/move?service=move_in');
-    expect(serviceRoute(svc({ code: 'whole_home' }))).toBe('/move?service=whole_home');
+    expect(serviceRoute(svc({ code: 'move_in' }))).toBe('/quote/move_in');
+    expect(serviceRoute(svc({ code: 'whole_home' }))).toBe('/quote/whole_home');
     expect(serviceRoute(svc({ code: 'window', pricing: { type: 'quote' } }))).toBe('/quote/window');
     expect(serviceRoute(svc({ code: 'kitchen' }))).toBeNull();
   });
@@ -245,7 +246,7 @@ describe('quote questions', () => {
     expect(initialAnswers('whole_home', null)).toMatchObject({
       cleaning_type: 'lived_in_deep_clean',
       luggage: 'fully_lived_in',
-      building: null,
+      building: 'other',
     });
     expect(initialAnswers('move_in', 'apartment')).toMatchObject({ building: 'apartment', home_type: 'apartment' });
     expect(initialAnswers('move_in', 'villa_house').building).toBe('villa');
@@ -256,22 +257,26 @@ describe('quote questions', () => {
     expect(layoutsFor('one_two_room')).toEqual(['studio', 'one_and_half', 'two_rooms']);
     expect(layoutsFor('apartment')).toEqual(['two_rooms', 'three_rooms', 'four_plus']);
     expect(layoutsFor(null)).toHaveLength(5);
-    expect(stepsFor('whole_home')).toEqual(['basic', 'space']);
-    expect(stepsFor('move_in')).toEqual(['type', 'basic', 'space']);
+    expect(QUOTE_STEPS).toEqual(['type', 'basic', 'space', 'estimate']);
+    expect(luggageFor('move_in')).toEqual(['empty', 'not_unpacked', 'partly_unpacked']);
+    expect(luggageFor('move_out')).toEqual(['empty', 'partly_unpacked', 'fully_lived_in', 'unknown']);
+    expect(luggageFor('whole_home')).toEqual(['fully_lived_in', 'partly_unpacked', 'unknown']);
     expect(cleaningTypes('move_in')).toEqual(['normal_move_in', 'after_interior']);
     expect(cleaningTypes('move_out')).toContain('same_day_move');
     expect(luggageKey('partly_unpacked', true)).toBe('luggage_out_partly_unpacked');
     expect(luggageKey('partly_unpacked', false)).toBe('luggage_partly_unpacked');
+    expect(luggageKey('empty', true)).toBe('luggage_empty');
   });
 
   it('needs every required answer of a step', () => {
     const a = initialAnswers('move_in', null);
     expect(stepDone('type', a)).toBe(false);
     expect(stepDone('type', { ...a, cleaning_type: 'normal_move_in' })).toBe(true);
-    expect(stepDone('basic', { ...a, building: 'apartment', layout: 'two_rooms' })).toBe(false);
-    expect(stepDone('basic', { ...a, building: 'apartment', layout: 'two_rooms', duplex: false })).toBe(true);
+    expect(stepDone('basic', { ...a, layout: 'two_rooms' })).toBe(false);
+    expect(stepDone('basic', { ...a, layout: 'two_rooms', duplex: false })).toBe(true);
     expect(stepDone('space', a)).toBe(false);
     expect(stepDone('space', { ...a, elevator: true })).toBe(true);
+    expect(stepDone('estimate', a)).toBe(true);
     expect(answersBody(a).ac_addons).toEqual([]);
   });
 

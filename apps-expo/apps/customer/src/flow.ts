@@ -13,11 +13,10 @@ export const lastWishDay = (now: Date = new Date()) => addDays(firstWishDay(now)
 export const fitsService = (a: Pick<Address, 'size_pyeong'>, s: Pick<Service, 'max_pyeong'>) =>
   s.max_pyeong == null || (a.size_pyeong != null && a.size_pyeong <= s.max_pyeong);
 
-/** Services that ask questions before the address (move chooser, then the quote flow). */
+/** Services that ask questions before the address: their detail's 예상 금액 알아보기 opens the questions (c07m1). */
 export function serviceRoute(s: Service): string | null {
-  if (s.code === 'move_in' || s.code === 'move_out' || s.code === 'whole_home') return `/move?service=${s.code}`;
-  if (s.pricing.type === 'quote') return `/quote/${s.code}`;
-  return null;
+  const asks = s.code === 'move_in' || s.code === 'move_out' || s.code === 'whole_home' || s.pricing.type === 'quote';
+  return asks ? `/quote/${s.code}` : null;
 }
 
 /** After sign-in: exactly one saved address that fits skips the address step. */
