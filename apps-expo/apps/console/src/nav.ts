@@ -94,7 +94,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       // M3.1: team leaders' and workers' phones; the office approves a new one or cuts off a lost one.
       {
         slug: 'team-devices',
-        icon: 'c_staff',
+        icon: 'menu_version',
         label: 'navTeamDevices',
         hint: 'navHintTeamDevices',
         adminOnly: true,
@@ -102,7 +102,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       },
       {
         slug: 'workers',
-        icon: 'c_partners',
+        icon: 'manager_avatar',
         label: 'wkTitle',
         hint: 'navHintWorkers',
         feature: 'team_app',

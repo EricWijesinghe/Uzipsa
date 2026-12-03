@@ -8,20 +8,25 @@ import { StyleSheet, View } from 'react-native';
 
 import { isApiError, teamRevealVaultItem, teamVaultItems, useApi, type VaultItem } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { light, space, useToast } from '@uzipsa/ui';
+import { EmptyState, light, space, useToast } from '@uzipsa/ui';
 
 import { Card, SoftButton, T } from './kit';
 
 export const REVEAL_SECONDS = 30;
 const VAULT_KEY = ['team', 'vault'] as const;
 
-export function TeamVaultCard() {
+/** Off answers 404 and another role 403: the 더보기 row shows only once this succeeds. */
+export function useTeamVault(enabled = true) {
   const api = useApi();
+  return useQuery({ queryKey: VAULT_KEY, queryFn: () => teamVaultItems(api), retry: false, enabled });
+}
+
+export function TeamVaultCard() {
   const { t } = useT();
-  const items = useQuery({ queryKey: VAULT_KEY, queryFn: () => teamVaultItems(api), retry: false });
+  const items = useTeamVault();
   if (items.isError && isApiError(items.error, 'not_found')) return null;
   const list = items.data?.items ?? [];
-  if (list.length === 0) return null;
+  if (list.length === 0) return items.isSuccess ? <EmptyState message={t('vltEmpty')} /> : null;
   return (
     <Card>
       <T variant="label" color={light.inkMuted}>
