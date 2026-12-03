@@ -25,6 +25,7 @@ import malkkeum.api.core.Db;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.Sql;
 import malkkeum.api.routes.BookingRow;
+import malkkeum.api.security.Codec;
 import malkkeum.api.security.Features;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -205,6 +206,10 @@ class ImportDbTest {
             assertEquals(1, count("SELECT count(*) FROM price_tiers WHERE multiplier = 0.866667"), "the revert puts the old bands back");
             assertEquals(0, count("SELECT count(*) FROM import_rows WHERE tombstoned_at IS NOT NULL"));
             importer.revert(again.id(), DEV);
+            assertEquals("import_revert_edited", assertThrows(ApiError.class, () -> importer.revert(first.id(), DEV)).code(),
+                    "the office cancelled IB-1 after the first import: the revert would delete that edit");
+            Sql.on(db, "UPDATE bookings b SET (status, cancelled_at) = (SELECT r.status, r.cancelled_at FROM jsonb_populate_record(NULL::bookings, l.after) r)"
+                    + " FROM import_log l WHERE l.batch_id = $1 AND l.dst_id = b.id::text AND b.id = $2", first.id(), ib1).update();
             Sql.on(db, "INSERT INTO user_consents (user_id, kind, version, granted) VALUES ($1, 'terms', 'v1', TRUE)", customer).update();
             importer.revert(first.id(), DEV);
             assertEquals(0, count("SELECT count(*) FROM bookings") + count("SELECT count(*) FROM booking_aliases") + count("SELECT count(*) FROM import_rows"));
@@ -316,7 +321,13 @@ class ImportDbTest {
             Map<String, Object> v = importer.dryRun(noKey, SERVICE, Map.of(), DEV);
             assertEquals(3, n(v, "flagged", "phone_needs_key"));
             assertEquals(0, n(v, "entities", "orders", "new"));
-            importer.approve(noKey, (String) v.get("report_hash"), DEV);
+            assertTrue(((List<?>) Json.at(v, "report", "blocking")).contains(Planner.CLEANUS_KEY_BLOCK), "a run without the key imports nothing: never approvable");
+            String noKeyHash = (String) v.get("report_hash");
+            assertEquals("import_report_blocked", assertThrows(ApiError.class, () -> importer.approve(noKey, noKeyHash, DEV)).code());
+            Map<String, Object> wrong = importer.dryRun(noKey, SERVICE, Transform.parseKeys("2=" + Codec.b64(Codec.sha256(Codec.utf8("not the key")))), DEV);
+            assertTrue(((List<?>) Json.at(wrong, "report", "blocking")).contains(Planner.CLEANUS_KEY_BLOCK), "a key that opens no phone is as bad as none");
+            Map<String, Object> keyed = importer.dryRun(noKey, SERVICE, KEYS, DEV);
+            importer.approve(noKey, (String) keyed.get("report_hash"), DEV);
             assertEquals("import_switched_off", assertThrows(ApiError.class, () -> importer.commit(noKey, KEYS, DEV)).code(),
                     "the owner signs the report before the developer lets a CLEANUS commit through");
             Features.set(db, Features.IMPORT_CLEANUS, true);
@@ -325,8 +336,8 @@ class ImportDbTest {
             assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE src_table IN ('company_members', 'users', 'contracts', 'files')"
                     + " AND data::text LIKE '%남의%' OR data->>'storage_key' = 'contracts/other-company.pdf'"), "no other company's member, contract or file");
             assertEquals(2, n(v, "flagged", "leader_phone_needs_key"));
-            ApiError changed = assertThrows(ApiError.class, () -> importer.commit(noKey, KEYS, DEV));
-            assertEquals("import_report_changed", changed.code(), "a key at commit changes the plan, so the approved report no longer holds");
+            ApiError changed = assertThrows(ApiError.class, () -> importer.commit(noKey, Map.of(), DEV));
+            assertEquals("import_report_changed", changed.code(), "a commit without the key changes the plan, so the approved report no longer holds");
 
             Run run = importAll(Source.CLEANUS, src, KEYS);
             v = run.view();
@@ -582,6 +593,36 @@ class ImportDbTest {
         assertEquals(1, count("SELECT count(*) FROM price_adjustments WHERE kind = 'condition' AND code = 'occupied' AND multiplier = 1.200"));
         assertEquals(2, count("SELECT count(*) FROM call_quick_tags"));
         assertEquals(0, count("SELECT count(*) FROM import_stage_counselor_rows WHERE src_table = 'calls'"), "mapped rows leave staging at commit");
+    }
+
+    @Test
+    void revertNeverTakesWhatTheOfficeAddedOrAnythingAfterTheSwitchOver() throws Exception {
+        try (Connection src = source(Source.BRAIN)) {
+            Run first = importAll(Source.BRAIN, src, Map.of());
+            assertEquals(4, count("SELECT count(*) FROM import_log WHERE batch_id = $1 AND dst_table = 'bookings' AND after IS NOT NULL", first.id()),
+                    "the commit keeps each booking as it left it");
+            UUID ib3 = Sql.on(db, "SELECT id FROM bookings WHERE number = 'IB-3'").query(UUID.class).single();
+
+            Sql.on(db, "INSERT INTO settings (key, value) VALUES ('reg.feature.cutover.brain', 'true'::jsonb)"
+                    + " ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value").update();
+            try {
+                assertEquals("import_revert_after_cutover", assertThrows(ApiError.class, () -> importer.revert(first.id(), DEV)).code(),
+                        "after the switch-over Uzipsa is the only live copy");
+            } finally {
+                Sql.on(db, "DELETE FROM settings WHERE key = 'reg.feature.cutover.brain'").update();
+            }
+
+            Sql.on(db, "INSERT INTO booking_notes (booking_id, staff_id, body) VALUES ($1, $2, '고객이 일정 변경 요청')", ib3, DEV).update();
+            assertEquals("import_revert_in_use", assertThrows(ApiError.class, () -> importer.revert(first.id(), DEV)).code(),
+                    "the office's note would go with the booking by cascade");
+            assertEquals(1, count("SELECT count(*) FROM booking_notes"));
+            assertEquals(4, count("SELECT count(*) FROM bookings"), "the refused revert changed nothing");
+            assertEquals("committed", importer.view(first.id()).get("state"));
+
+            Sql.on(db, "DELETE FROM booking_notes").update();
+            importer.revert(first.id(), DEV);
+            assertEquals(0, count("SELECT count(*) FROM bookings"));
+        }
     }
 
     @Test

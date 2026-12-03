@@ -17,6 +17,7 @@ import malkkeum.api.importer.Planner.MessageOp;
 import malkkeum.api.importer.Planner.Plan;
 import malkkeum.api.importer.Planner.TagOp;
 import malkkeum.api.importer.Planner.Tomb;
+import malkkeum.api.jobs.Automation;
 import malkkeum.api.security.Features;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -155,6 +156,7 @@ public final class Importer {
             Plan p = Planner.plan(db, id, b.source(), b.dumpSha(), b.tables(), b.options(), keys);
             if (!p.hash().equals(b.reportHash())) throw ApiError.conflict("import_report_changed");
             Apply.run(db, b.id(), b.source(), b.options().serviceCode(), p);
+            Apply.snapshotAfter(db, b.id());
             verify(b.source(), p);
             // Pending-target rows stay staged for Phase 1-3; the mapped ones now live in Uzipsa.
             Sql.on(db, "DELETE FROM " + b.source().stageTable() + " WHERE batch_id = $1 AND src_table = ANY($2)", id,
@@ -193,6 +195,12 @@ public final class Importer {
             if (!"committed".equals(b.state())) throw ApiError.conflict("import_not_committed");
             UUID latest = db.sql("SELECT id FROM import_batches WHERE state = 'committed' ORDER BY committed_at DESC, id DESC LIMIT 1").query(UUID.class).single();
             if (!latest.equals(id)) throw ApiError.conflict("import_revert_newer_first");
+            // After the switch-over Uzipsa is that system's only live copy; the cutover switch goes off first (the kill switch).
+            if (Sql.on(db, "SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'reg.' || $1 AND value = 'true'::jsonb)",
+                    Automation.cutoverKey(b.source().wire())).query(Boolean.class).single()) {
+                throw ApiError.conflict("import_revert_after_cutover");
+            }
+            if (Apply.editedSince(db, id) > 0) throw ApiError.conflict("import_revert_edited");
             long kept = Apply.undo(db, id);
             Sql.on(db, "UPDATE import_batches SET state = 'reverted', reverted_at = now() WHERE id = $1", id).update();
             audit(actor, "import.revert", id, Json.obj("users_kept", kept));
@@ -444,6 +452,11 @@ public final class Importer {
                     kept++;
                     continue;
                 }
+                // The batch's own rows on the booking are gone by now (logged after it); anything left is the office's
+                // (a note, a deposit link, a refund, field photos) and would go with it by cascade.
+                if ("dst_insert".equals(e.kind()) && "bookings".equals(e.table()) && inUse(db, "bookings", e.id())) {
+                    throw ApiError.conflict("import_revert_in_use");
+                }
                 switch (e.kind()) {
                     case "dst_insert" -> Sql.on(db, switch (e.table()) {
                         case "users" -> "DELETE FROM users WHERE id = $1::uuid";
@@ -484,11 +497,34 @@ public final class Importer {
          * table. {@code table} is one of this package's constants, never input.
          */
         static boolean inUse(JdbcClient db, String table, String id) {
-            if (!List.of("users", "pros").contains(table)) throw new IllegalArgumentException(table);
+            if (!List.of("users", "pros", "bookings").contains(table)) throw new IllegalArgumentException(table);
             List<String> refs = db.sql("SELECT format('SELECT 1 FROM %s WHERE %I = $1::uuid', c.conrelid::regclass, a.attname)"
                     + " FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]"
-                    + " WHERE c.contype = 'f' AND c.confrelid = '" + table + "'::regclass AND cardinality(c.conkey) = 1 ORDER BY 1").query(String.class).list();
+                    + " WHERE c.contype = 'f' AND c.confrelid = '" + table + "'::regclass AND cardinality(c.conkey) = 1"
+                    // A fresh booking's imported tags are not logged and go with it.
+                    + " AND c.conrelid <> 'booking_tags'::regclass ORDER BY 1").query(String.class).list();
             return !refs.isEmpty() && Sql.on(db, "SELECT EXISTS (" + String.join(" UNION ALL ", refs) + ")", id).query(Boolean.class).single();
+        }
+
+        /** The booking row as compared; a revert of a newer batch moves updated_at and version without an office edit. */
+        private static final String ROW_NOW = "(to_jsonb(b) - 'updated_at' - 'version')";
+
+        /**
+         * Keeps each booking the batch inserted or updated as it stood right after the commit (the whole row), so a revert
+         * can tell whether the office has changed it since.
+         */
+        static void snapshotAfter(JdbcClient db, UUID batch) {
+            Sql.on(db, "UPDATE import_log l SET after = (SELECT " + ROW_NOW + " FROM bookings b WHERE b.id::text = l.dst_id)"
+                    + " WHERE l.batch_id = $1 AND l.dst_table = 'bookings' AND l.kind IN ('dst_insert', 'dst_update')", batch).update();
+        }
+
+        /**
+         * Bookings of the batch changed in Uzipsa since its commit: a revert would delete them or put the old values
+         * back over the office's edits. A batch committed before the snapshot existed has none to compare.
+         */
+        static long editedSince(JdbcClient db, UUID batch) {
+            return Sql.on(db, "SELECT count(*) FROM import_log l JOIN bookings b ON b.id::text = l.dst_id WHERE l.batch_id = $1"
+                    + " AND l.dst_table = 'bookings' AND l.after IS NOT NULL AND l.after IS DISTINCT FROM " + ROW_NOW, batch).query(Long.class).single();
         }
 
         private static String prefixed(String cols) { return "r." + cols.replace(", ", ", r."); }

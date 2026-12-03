@@ -26,6 +26,8 @@ final class Planner {
     static final String ORDERS = "orders";
     static final String MESSAGES = "order_message_logs";
     static final String TAGS = "company_tag_values";
+    /** Blocking: a CLEANUS run without its AES key, or with keys that open no customer phone. */
+    static final String CLEANUS_KEY_BLOCK = "cleanus_key_missing_or_wrong";
     private static final String TAG_GROUPS = "company_tags";
     private static final String ORDER_TAGS = "order_tag_values";
     /** Mapped tables a company may have no rows in; missing from the dump they still block (the dump is incomplete). */
@@ -150,6 +152,8 @@ final class Planner {
                 : CleanusImport.People.EMPTY;
         Children children = children(staged, tagOfValue, people.leaders(), flagged);
         long inFlight = 0;
+        long undecryptable = 0;
+        long readable = 0;
         signs(staged, flagged);
         for (Staged s : staged.getOrDefault(ORDERS, List.of())) {
             os.rows++;
@@ -157,6 +161,8 @@ final class Planner {
             row.putAll(children.fields().getOrDefault(s.key(), Map.of()));
             Transform.Result r = transform(source, row, opt, keys, flagged);
             if ("subcontract_in_flight".equals(r.drop())) inFlight++;
+            if ("phone_undecryptable".equals(r.drop())) undecryptable++;
+            else if (r.booking() != null) readable++;
             if (r.unmapped() != null) unmapped.merge(r.unmapped(), 1L, (a, b) -> (Long) a + (Long) b);
             if (r.booking() == null) {
                 os.drop(r.drop() != null ? r.drop() : "unmapped");
@@ -194,6 +200,11 @@ final class Planner {
                 String brand = Transform.brand(tagKeys.stream().map(k -> (List<String>) SerdeJson.parse(k)).toList());
                 bookings.add(new BookingOp(s.key(), checksum, b, tagKeys, c == null ? null : c.dstId(), (String) row.get("leader_member_id"), brand, contractKey));
             }
+        }
+        // No CLEANUS key, or one that opens no phone, drops every DODA order as if it had gone: such a run would import
+        // nothing and mark the orders an earlier run imported as gone, so it is never approvable.
+        if (source == Source.CLEANUS && (flagged.containsKey("phone_needs_key") || (undecryptable > 0 && readable == 0))) {
+            blocking.add(CLEANUS_KEY_BLOCK);
         }
         Stats ms = new Stats();
         List<MessageOp> messages = new ArrayList<>();
