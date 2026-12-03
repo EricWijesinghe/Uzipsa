@@ -11,6 +11,7 @@ import FieldSettleScreen from './field-settle';
 import InboxScreen from './inbox';
 import IntakeScreen from './intake';
 import LeadsScreen from './leads';
+import LicensesScreen from './licenses';
 import MarketingScreen from './marketing';
 import OpsScreen from './ops';
 import PhoneOrdersScreen from './phone-orders';
@@ -30,6 +31,7 @@ const SCREENS: Record<string, ComponentType> = {
   ...ADMIN_SCREENS,
   ...DEV_SCREENS,
   inbox: InboxScreen,
+  licenses: LicensesScreen,
   schedule: ScheduleScreen,
   assign: AssignScreen,
   'field-settle': FieldSettleScreen,

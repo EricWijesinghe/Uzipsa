@@ -455,12 +455,15 @@ describe('first run and passwords with a code', () => {
     });
   });
 
-  it('login links to the owner reset with a server code and to setting a password with an SMS code', async () => {
+  it('login links to the code page, which also offers the owner reset with a server code', async () => {
     const { calls } = await boot((call) => {
       if (call.path === '/v1/auth/staff/owner-reset') return { status: 401, body: { error: { code: 'unauthorized' } } };
       if (call.path === '/v1/auth/staff/code/redeem') return { body: {} };
       return undefined;
     });
+    // Design k01: one 비밀번호를 잊었어요 under the button; the code page links on to the server-code reset.
+    expect(await screen.findByText('직원 계정으로 로그인하세요.')).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: '비밀번호를 잊었어요' }));
     await fireEvent.press(await screen.findByRole('button', { name: '서버 코드로 비밀번호 재설정' }));
     await fireEvent.changeText(await screen.findByLabelText('이메일'), 'owner@uzipsa.kr');
     await fireEvent.changeText(screen.getByLabelText('서버 코드'), 'ABC123');
@@ -478,7 +481,7 @@ describe('first run and passwords with a code', () => {
     });
 
     await fireEvent.press(screen.getByRole('button', { name: '로그인으로 돌아가기' }));
-    await fireEvent.press(await screen.findByRole('button', { name: '인증번호로 비밀번호 정하기' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '비밀번호를 잊었어요' }));
     await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호'), '010-1234-5678');
     await fireEvent.changeText(screen.getByLabelText('인증번호'), '482913');
     await fireEvent.changeText(screen.getByLabelText('새 비밀번호'), 'a-long-password');

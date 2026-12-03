@@ -265,6 +265,14 @@ function Sidebar({ onNavigate, onCommand }: { onNavigate?: () => void; onCommand
             {...{ activeThumbColor: light.surface }}
           />
         </Pressable>
+        <Link href="/licenses" asChild onPress={onNavigate}>
+          <Pressable accessibilityRole="link" hitSlop={slopTo(FOOT_ROW)} style={s.footerRow}>
+            <MaterialIcons name="description" size={20} color={light.inkSoft} />
+            <Txt color={light.inkSoft} style={s.footText}>
+              {t('moreLicenses')}
+            </Txt>
+          </Pressable>
+        </Link>
         <Pressable
           accessibilityRole="button"
           onPress={() => void logout(api)}
