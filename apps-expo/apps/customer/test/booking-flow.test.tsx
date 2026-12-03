@@ -130,6 +130,14 @@ function server(
 
 const lastButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
 
+/** 희망 시간 [변경] (c09) → a start-hour chip → its 선택 button (c09b). */
+async function pickHour(chip = '9시', confirm = '오전 9시 선택') {
+  const changes = await screen.findAllByRole('button', { name: '변경' });
+  await fireEvent.press(changes.at(-1)!);
+  await fireEvent.press(await screen.findByRole('button', { name: chip }));
+  await fireEvent.press(screen.getByRole('button', { name: confirm }));
+}
+
 describe('pay now (consult_first off, the Uzipsa default)', () => {
   it('goes service → address → day and hour → the final price → Toss, with no consultation step', async () => {
     const { calls, pending } = await setup(ROUTES, server({ consultFirst: false }), '/service/kitchen');
@@ -137,7 +145,7 @@ describe('pay now (consult_first off, the Uzipsa default)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
     await fireEvent.press(await screen.findByText('우리집 · 8평'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
-    await fireEvent.press(await screen.findByText('오전 9시'));
+    await pickHour();
     expect(screen.queryByText(/상담/)).toBeNull();
     await fireEvent.press(lastButton('다음'));
 
@@ -175,7 +183,7 @@ describe('pay now with coupons and points (switch pay_now_discounts on)', () => 
     await fireEvent.press(await screen.findByRole('button', { name: '예약하기' }));
     await fireEvent.press(await screen.findByText('우리집 · 8평'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
-    await fireEvent.press(await screen.findByText('오전 9시'));
+    await pickHour();
     await fireEvent.press(lastButton('다음'));
   };
 
@@ -244,12 +252,20 @@ describe('consultation request', () => {
     await fireEvent.press(screen.getByText('우리집 · 8평'));
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
-    expect(await screen.findByText('희망 날짜/시간을 선택해 주세요.')).toBeTruthy();
-    expect(screen.getByText(/희망 일정이에요/)).toBeTruthy();
-    expect(await screen.findByText('마감')).toBeTruthy();
-    expect(screen.getByText('1자리 남음')).toBeTruthy();
+    expect(await screen.findByText('희망하는 날짜와 시간을 골라 주세요')).toBeTruthy();
+    expect(screen.getByText('실제 방문 일정은 상담 후 확정돼요.')).toBeTruthy();
+    expect(screen.getByText('약 2시간')).toBeTruthy();
+    expect(screen.getByText('시간을 골라 주세요')).toBeTruthy();
     expect(lastButton('다음').props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.press(screen.getByText('오전 9시'));
+    await fireEvent.press(screen.getAllByRole('button', { name: '변경' }).at(-1)!);
+    // A full hour (13시) is not offered; the latest start is named for the 2-hour service.
+    expect(await screen.findByRole('button', { name: '2시' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '1시' })).toBeNull();
+    expect(screen.getByText('서비스가 약 2시간이라 오후 2시까지 시작할 수 있어요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '선택', disabled: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '9시' }));
+    await fireEvent.press(screen.getByRole('button', { name: '오전 9시 선택' }));
+    expect(await screen.findByText('오전 9시~10시')).toBeTruthy();
     await fireEvent.press(lastButton('다음'));
 
     expect(await screen.findByText('상담을 신청할까요?')).toBeTruthy();
@@ -269,7 +285,8 @@ describe('consultation request', () => {
     });
     expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
     expect(callsTo(calls, 'GET', '/v1/slots')[0]?.query).toContain('quote=false');
-    expect(await screen.findByText('서울 마포구 월드컵북로 400 101호')).toBeTruthy();
+    expect(await screen.findByText('서울 마포구 월드컵북로 400')).toBeTruthy();
+    expect(screen.getByText('희망 일시')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '예약 보기' }));
     expect(await screen.findByText('상담팀이 견적을 준비하고 있어요')).toBeTruthy();
   });
@@ -284,7 +301,7 @@ describe('consultation request', () => {
       '/service/studio',
     );
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
-    await fireEvent.press(await screen.findByText('오전 9시'));
+    await pickHour();
     await fireEvent.press(lastButton('다음'));
     expect(await screen.findByText('청소기')).toBeTruthy();
     expect(await screen.findByText(/김고객님/)).toBeTruthy();
@@ -305,7 +322,7 @@ describe('consultation request', () => {
   it('asks a nameless account for its name before sending', async () => {
     const { calls } = await setup(ROUTES, server({ addresses: [ADDRESS], name: null }), '/service/kitchen');
     await fireEvent.press(await screen.findByRole('button', { name: '상담 신청' }));
-    await fireEvent.press(await screen.findByText('오전 9시'));
+    await pickHour();
     await fireEvent.press(lastButton('다음'));
     await fireEvent.press(lastButton('상담 신청'));
     expect(await screen.findByLabelText('이름')).toBeTruthy();
@@ -339,9 +356,9 @@ describe('quote questions', () => {
     expect(await screen.findByText('350,000원')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '다음' }));
 
+    await pickHour('오전 방문', '오전 방문 선택');
     expect(await screen.findByText('오전 방문')).toBeTruthy();
     expect(callsTo(calls, 'GET', '/v1/slots')[0]?.query).toContain('quote=true');
-    await fireEvent.press(screen.getByText('오전 방문'));
     await fireEvent.press(lastButton('다음'));
     await fireEvent.press(lastButton('상담 신청'));
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/bookings')).toHaveLength(1));

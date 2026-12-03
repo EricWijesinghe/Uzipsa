@@ -127,12 +127,16 @@ describe('edges', () => {
     setDraft({ service: 'kitchen', quote: false, needsPrep: false, unitIndex: null, estimate: null });
     await setup(ROUTES, server, '/book/schedule');
     setDraft({ service: 'kitchen', quote: false, needsPrep: false, unitIndex: null, estimate: null });
+    await fireEvent.press((await screen.findAllByRole('button', { name: '변경' }))[0]!);
+    expect(screen.getByText('내일부터 고를 수 있어요.')).toBeTruthy();
     const month = async () => (await screen.findByText(/^\d{4}년 \d+월$/)).props.children as string;
     const before = await month();
     await fireEvent.press(screen.getByRole('button', { name: '다음 달 ›' }));
     await fireEvent.press(screen.getByRole('button', { name: '다음 달 ›' }));
     await fireEvent.press(screen.getByRole('button', { name: '‹ 이전 달' }));
     expect(await month()).not.toBe(before);
+    await fireEvent.press(screen.getByRole('button', { name: /선택$/ }));
+    expect(screen.queryByText('내일부터 고를 수 있어요.')).toBeNull();
   });
 
   it('resumes the confirmation after the web Toss page, and goes home after a failure', async () => {

@@ -1,7 +1,7 @@
 // Customer-side rules between two server answers: which screen comes next, what a booking's date line says.
 
 import type { Address, Booking, ChatThread } from '@uzipsa/api';
-import { addDays, seoulDate, v1Stage, visitLabel, type Service } from '@uzipsa/domain';
+import { addDays, hourLabel, seoulDate, v1Stage, visitLabel, type Service } from '@uzipsa/domain';
 import type { Lang, MessageKey, T } from '@uzipsa/i18n';
 
 /** Wished days start tomorrow and reach 60 days out (server `date_out_of_range` otherwise). */
@@ -27,6 +27,26 @@ export function addressStep(
 ): { next: 'schedule'; addressId: string } | { next: 'address' } {
   const only = addresses.length === 1 ? addresses[0] : undefined;
   return only && fitsService(only, s) ? { next: 'schedule', addressId: only.id } : { next: 'address' };
+}
+
+/** Tools a customer lays out before a service that needs them (c10 준비물 안내, c13 준비물 체크). */
+export const PREP_TOOLS: readonly MessageKey[] = [
+  'tool_vacuum',
+  'tool_trash',
+  'tool_mop',
+  'tool_cloth',
+  'tool_gloves',
+  'tool_sponge',
+  'tool_spray',
+];
+
+/** The wished hour as a one-hour window: "오전 8시~9시", "오전 11시~오후 12시" / "8 AM–9 AM". */
+export function hourWindow(hour: number, lang: Lang): string {
+  const start = hourLabel(hour, lang);
+  const end = hourLabel((hour + 1) % 24, lang);
+  if (lang !== 'ko') return `${start}–${end}`;
+  const samePeriod = hour + 1 !== 12 && hour + 1 !== 24;
+  return `${start}~${samePeriod ? end.replace(/^\S+ /, '') : end}`;
 }
 
 /** Request tracker (3 steps): requested, confirmed by payment, done. */
