@@ -141,7 +141,7 @@ function Detail({ s }: { s: Service }) {
               <Fact
                 label={t(consult ? 'estimate' : 'dfPriceVat')}
                 value={price === null ? t('v1PriceAfterConsult') : won(price)}
-                note={price === null ? undefined : t(consult ? 'v1PriceAfterConsult' : 'payNoExtraCharge')}
+                note={price === null || !consult ? undefined : t('v1PriceAfterConsult')}
               />
             </View>
           </View>

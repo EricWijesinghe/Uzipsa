@@ -15,16 +15,17 @@ class PriceGridTest {
     private static Object j(String json) { return SerdeJson.parse(json); }
 
     @Test
-    void aFixedServiceIsOnePriceAndOptionsAreAList() {
+    void cardsShowTheFromPriceOrAnOnSiteQuote() {
         String fixed = PriceGrid.card("studio", new Catalog.Pricing.Fixed(new Won(45000), 120), j("{\"name\":{\"ko\":\"원룸\"},\"desc\":{\"ko\":\"2시간\"}}"), null);
-        assertTrue(fixed.contains("<h3>원룸</h3><p>2시간</p><div class=\"price\">₩45,000</div>"), fixed);
-        assertTrue(fixed.contains("--hue: #1E9EBA") && fixed.contains("/assets/icons3d/svc_studio.webp") && fixed.contains(PriceGrid.NO_EXTRA), fixed);
-        Catalog.Pricing unit = new Catalog.Pricing.Unit(List.of(new Catalog.UnitOption("count_1", 60, new Won(39000))));
+        assertTrue(fixed.contains("<h3>원룸</h3><p>2시간</p><div class=\"price\">₩45,000 <small>부터</small></div>"), fixed);
+        assertTrue(fixed.contains("--hue: #1E9EBA") && fixed.contains("/assets/icons3d/svc_studio.webp") && !fixed.contains("no-extra"), fixed);
+        Catalog.Pricing unit = new Catalog.Pricing.Unit(List.of(new Catalog.UnitOption("count_2", 60, new Won(52000)), new Catalog.UnitOption("count_1", 60, new Won(39000))));
         String list = PriceGrid.card("new_x", unit, j("{\"name\":\"새<b>\"}"), null);
-        assertTrue(list.contains("<li><span>1곳</span><b>₩39,000</b></li>") && list.contains("새&lt;b&gt;"), list);
+        assertTrue(list.contains("<div class=\"price\">₩39,000 <small>부터</small></div>") && list.contains("새&lt;b&gt;"), list);
         assertTrue(list.contains("var(--brand)") && list.contains("svc_whole_home"), list);
         assertTrue(PriceGrid.card("x", unit, j("{}"), null).contains("<h3>" + PriceGrid.GENERIC + "</h3>"));
-        assertEquals("", PriceGrid.card("move_in", new Catalog.Pricing.Quote(), j("{}"), null));
+        String quote = PriceGrid.card("move_in", new Catalog.Pricing.Quote(), j("{\"name\":{\"ko\":\"입주청소\"}}"), null);
+        assertTrue(quote.contains("<div class=\"price\">방문 견적</div>") && quote.contains("--hue: #10B981") && quote.contains("/assets/icons3d/svc_move.webp"), quote);
         assertEquals("₩1,234,567", PriceGrid.won(1_234_567));
     }
 

@@ -1,6 +1,5 @@
 package malkkeum.api.routes;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,16 +14,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * The website's price cards, rendered from the live services table into the served home page (seller-info field
- * {@code price_grid}), so visitors without JavaScript and crawlers see the same cards and final prices the console set.
+ * {@code price_grid}), so visitors without JavaScript and crawlers see the same cards and prices the console set.
  * The markup and the rules below mirror renderServices() in website/assets/site.js; website/tests/site.test.mjs checks both.
  */
 final class PriceGrid {
     private static final Logger LOG = LoggerFactory.getLogger(PriceGrid.class);
-    static final String NO_EXTRA = "결제 후 추가 금액이 발생하지 않습니다.";
     static final String GENERIC = "청소 서비스";
     /** Tile tints per service: HUES in site.js. */
-    static final Map<String, String> HUES = Map.of("studio", "#1E9EBA", "kitchen", "#FF7A59", "bathroom", "#19C39A", "mattress", "#8B5CF6",
-            "aircon", "#0EA5E9", "sofa", "#E11D74", "window", "#06B6D4", "disinfection", "#65A30D");
+    static final Map<String, String> HUES = Map.ofEntries(
+            Map.entry("studio", "#1E9EBA"), Map.entry("kitchen", "#FF7A59"), Map.entry("bathroom", "#19C39A"),
+            Map.entry("mattress", "#8B5CF6"), Map.entry("aircon", "#0EA5E9"), Map.entry("sofa", "#E11D74"),
+            Map.entry("move_out", "#F59E0B"), Map.entry("move_in", "#10B981"), Map.entry("whole_home", "#3B82F6"),
+            Map.entry("window", "#06B6D4"), Map.entry("disinfection", "#65A30D"));
+    /** Services that share one art (else svc_<code>): ART in site.js. */
+    static final Map<String, String> ART = Map.of("move_in", "svc_move", "move_out", "svc_move");
     /** Art that ships in website/assets/icons3d/: ICONS in site.js. */
     static final Set<String> ICONS = Set.of("svc_aircon", "svc_bathroom", "svc_disinfection", "svc_kitchen", "svc_mattress", "svc_move", "svc_sofa",
             "svc_studio", "svc_whole_home", "svc_window");
@@ -32,7 +35,7 @@ final class PriceGrid {
 
     private PriceGrid() {}
 
-    /** Every active service with a fixed price, in the console's order; a row that does not decode is left out, never the page. */
+    /** Every active service, in the console's order; a row that does not decode is left out, never the page. */
     static String html(JdbcClient db) {
         // to_jsonb(s)->>'icon' reads an icon column if one exists, else null; content.icon is the other place an icon can live.
         List<Object[]> rows = db.sql("SELECT code, pricing::text, content::text, to_jsonb(s)->>'icon' FROM services s WHERE active ORDER BY sort_order, code")
@@ -50,38 +53,32 @@ final class PriceGrid {
         return h.toString();
     }
 
-    /** One card, or "" for a service without a fixed price (quote services are never shown). */
+    /** One card: the from price with 부터, or 방문 견적 for a quote service. */
     static String card(String code, Catalog.Pricing pricing, Object content, Object icon) {
-        List<String[]> rows = rows(pricing);
-        if (rows.isEmpty()) return "";
+        Long from = fromPrice(pricing);
         String name = Seo.localized(Json.at(content, "name"));
         Object descV = Json.at(content, "desc");
         String desc = Seo.localized(descV != null ? descV : Json.at(content, "description"));
-        StringBuilder h = new StringBuilder("<article class=\"card reveal in\" style=\"--hue: ").append(HUES.getOrDefault(code, "var(--brand)"))
+        return new StringBuilder("<article class=\"card reveal in\" style=\"--hue: ").append(HUES.getOrDefault(code, "var(--brand)"))
                 .append("\"><div class=\"shine\"></div>\n<div class=\"glyph\" aria-hidden=\"true\"><img class=\"icon3d\" src=\"")
                 .append(Seo.escapeHtml(iconSrc(code, icon)))
                 .append("\" alt=\"\" width=\"72\" height=\"72\" loading=\"lazy\" decoding=\"async\"></div>\n<h3>")
-                .append(Seo.escapeHtml(name.isEmpty() ? GENERIC : name)).append("</h3><p>").append(Seo.escapeHtml(desc)).append("</p><div class=\"price\">");
-        if (rows.size() == 1 && rows.get(0)[0].isEmpty()) {
-            h.append(rows.get(0)[1]);
-        } else {
-            h.append("<ul class=\"price-list\">");
-            for (String[] row : rows) h.append("<li><span>").append(Seo.escapeHtml(row[0])).append("</span><b>").append(row[1]).append("</b></li>");
-            h.append("</ul>");
-        }
-        return h.append("</div><p class=\"no-extra\">").append(NO_EXTRA).append("</p></article>\n").toString();
+                .append(Seo.escapeHtml(name.isEmpty() ? GENERIC : name)).append("</h3><p>").append(Seo.escapeHtml(desc)).append("</p><div class=\"price\">")
+                .append(from == null ? "방문 견적" : won(from) + " <small>부터</small>").append("</div></article>\n").toString();
     }
 
-    /** [label, price] rows: priceRows() in site.js, Korean labels. */
-    static List<String[]> rows(Catalog.Pricing p) {
-        List<String[]> out = new ArrayList<>();
-        switch (p) {
-            case Catalog.Pricing.Fixed f -> out.add(new String[] {"", won(f.price().value())});
-            case Catalog.Pricing.Unit u -> u.units().forEach(x -> out.add(new String[] {Seo.unitName(x.labelKey()), won(x.price().value())}));
-            case Catalog.Pricing.Counts c -> c.units().forEach(x -> out.add(new String[] {Seo.unitName(x.labelKey()), won(x.price().value())}));
-            case Catalog.Pricing.Quote q -> { }
-        }
-        return out;
+    /** A fixed price, or the cheapest option of a unit or counts service; null for a quote: fromPrice() in site.js. */
+    static Long fromPrice(Catalog.Pricing p) {
+        return switch (p) {
+            case Catalog.Pricing.Fixed f -> Long.valueOf(f.price().value());
+            case Catalog.Pricing.Unit u -> cheapest(u.units());
+            case Catalog.Pricing.Counts c -> cheapest(c.units());
+            case Catalog.Pricing.Quote q -> null;
+        };
+    }
+
+    private static Long cheapest(List<Catalog.UnitOption> units) {
+        return units.stream().map(x -> x.price().value()).min(Long::compare).orElse(null);
     }
 
     /** Intl ko-KR KRW as the browser writes it: ₩45,000. */
@@ -102,6 +99,6 @@ final class PriceGrid {
                 if (ICONS.contains("svc_" + s)) return "/assets/icons3d/svc_" + s + ".webp";
             }
         }
-        return "/assets/icons3d/" + (ICONS.contains("svc_" + code) ? "svc_" + code : "svc_whole_home") + ".webp";
+        return "/assets/icons3d/" + ART.getOrDefault(code, ICONS.contains("svc_" + code) ? "svc_" + code : "svc_whole_home") + ".webp";
     }
 }

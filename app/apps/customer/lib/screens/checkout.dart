@@ -423,19 +423,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: PayBar(
-        label: _choice == null ? t.needMethod : t.payAmount(context.won(due)),
-        note: t.payNoExtraCharge,
-        busy: _busy || (_choice != null && price == null && !_priceFailed),
-        // Maintenance pauses new bookings: the pay button stays off until the owner switches it off.
-        // Without the server's price, a tap asks for it again instead of paying.
-        onPressed: _choice == null
-            ? _pickMethod
-            : paused
-            ? null
-            : price == null
-            ? (_priceFailed ? _retryPrice : null)
-            : () => _pay(total, points),
+      bottomNavigationBar: BottomActionBar(
+        child: PrimaryButton(
+          label: _choice == null ? t.needMethod : t.payAmount(context.won(due)),
+          busy: _busy || (_choice != null && price == null && !_priceFailed),
+          // Maintenance pauses new bookings: the pay button stays off until the owner switches it off.
+          // Without the server's price, a tap asks for it again instead of paying.
+          onPressed: _choice == null
+              ? _pickMethod
+              : paused
+              ? null
+              : price == null
+              ? (_priceFailed ? _retryPrice : null)
+              : () => _pay(total, points),
+        ),
       ),
     );
   }

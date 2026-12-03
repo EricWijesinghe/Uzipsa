@@ -18,7 +18,7 @@ class RemoteConfig {
     this.maintenance = false,
     this.maintenanceMessage = '',
     this.providers,
-    this.consultFirst = false,
+    this.consultFirst = true,
     this.visitHourStart = 7,
     this.visitHourEnd = 20,
   });
@@ -26,8 +26,7 @@ class RemoteConfig {
   final Map<String, bool> flags;
 
   /// Owner setting `booking.consult_first`: every service starts as a consultation, staff send the price and the
-  /// visit slot in chat, and the customer pays the whole amount once. Missing means off: the customer sees the final
-  /// price and pays at booking (the Uzipsa default; a consultant never decides the price).
+  /// visit slot in chat, and the customer pays the whole amount once. Missing means on (the Uzipsa default).
   final bool consultFirst;
 
   /// First and last start hour staff may give a visit (`booking.visit_hour_start` / `_end`).
@@ -64,7 +63,7 @@ class RemoteConfig {
     final start = hour('visit_hour_start', 7);
     final end = hour('visit_hour_end', 20);
     return RemoteConfig(
-      consultFirst: b is Map && b['consult_first'] == true,
+      consultFirst: !(b is Map && b['consult_first'] == false),
       visitHourStart: start <= end ? start : 7,
       visitHourEnd: start <= end ? end : 20,
       flags: flags,

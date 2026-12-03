@@ -43,9 +43,6 @@ final class Bk {
             for (String t : BOOKING_TABLES.split(",")) st.execute("DELETE FROM " + t.strip());
             st.execute("SET session_replication_role = DEFAULT");
             st.execute("DELETE FROM settings WHERE key LIKE 'reg.%' OR key IN ('welcome_offer', 'welcome_pack', 'referral_offer', 'points_policy', 'cancel_policy')");
-            // These booking cases were written for the consult-first flow; a new install pays at booking (consult_first
-            // off by default), so the switch is written on here and the pay-now cases turn it off themselves.
-            st.execute("INSERT INTO settings (key, value) VALUES ('reg.consult_first', 'true')");
         } catch (java.sql.SQLException e) {
             throw new IllegalStateException(e);
         }

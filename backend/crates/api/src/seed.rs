@@ -91,8 +91,13 @@ pub async fn run(db: &PgPool, config: &Config) -> Result<(), Box<dyn std::error:
     }
     // Website card names and descriptions, for rows inserted just now only (as Seed.java), so a text the owner
     // cleared in the console is not written back on the next start.
-    let texts = include_str!("../../../migrations/9913_service_texts.sql").trim_end().trim_end_matches(';');
-    sqlx::query(&format!("{texts} AND s.code = ANY($1)")).bind(&inserted).execute(db).await?;
+    for texts in [
+        include_str!("../../../migrations/9913_service_texts.sql"),
+        include_str!("../../../migrations/9928_quote_service_texts.sql"),
+    ] {
+        let texts = texts.trim_end().trim_end_matches(';');
+        sqlx::query(&format!("{texts} AND s.code = ANY($1)")).bind(&inserted).execute(db).await?;
+    }
     sqlx::query("INSERT INTO settings (key, value) VALUES ('quote_formula', $1) ON CONFLICT DO NOTHING")
         .bind(sqlx::types::Json(QuoteFormula::default()))
         .execute(db)

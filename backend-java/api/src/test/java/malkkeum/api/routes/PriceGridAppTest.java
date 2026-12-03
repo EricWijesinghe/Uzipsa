@@ -73,7 +73,7 @@ class PriceGridAppTest {
         assertEquals("public, max-age=60", page.headers().firstValue("cache-control").orElse(""));
         String card = cardOf(page.body(), name);
         assertTrue(card.contains("<p>바닥과 창틀까지</p>") && card.contains("₩30,000") && card.contains("/assets/icons3d/svc_window.webp"), card);
-        assertTrue(card.contains("결제 후 추가 금액이 발생하지 않습니다."), card);
+        assertTrue(card.contains("₩30,000 <small>부터</small>") && !card.contains("결제 후 추가 금액"), card);
 
         Res changed = app.call("PUT", "/v1/admin/services/" + code, admin, body(35000, true, content));
         assertEquals(200, changed.status(), changed.toString());
