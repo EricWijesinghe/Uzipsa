@@ -57,7 +57,13 @@ final class Common {
 
     static synchronized Connection db() {
         try {
-            if (conn == null || conn.isClosed()) conn = connect();
+            if (conn == null || conn.isClosed()) {
+                conn = connect();
+                // The reference refunds a customer's cancel at once; Java does so only with k08d's switch on.
+                try (Statement st = conn.createStatement()) {
+                    st.execute("INSERT INTO settings (key, value) VALUES ('feature.auto_refund', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'");
+                }
+            }
             return conn;
         } catch (SQLException e) {
             throw new IllegalStateException(e);

@@ -24,6 +24,7 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.realtime.Notify;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
+import malkkeum.api.security.Features;
 import malkkeum.api.security.Guard;
 import malkkeum.api.security.StepUp;
 import malkkeum.api.uploads.Uploads;
@@ -310,6 +311,25 @@ public class AdminContentRoutes {
         SellerRoutes.invalidateFragments();
         Ops.audit(db, "staff", a.id(), "cancel_policy.update", "cancel_policy", json(p));
         return Http.json(200, Json.obj("ok", true));
+    }
+
+    /** k08d 정책대로 자동 환불 (feature.auto_refund, off by default: a customer's cancel then waits for an admin's refund). */
+    @JsonNaming(SnakeCaseStrategy.class)
+    record AutoRefund(@Req boolean on) {}
+
+    @GetMapping("/v1/admin/cancel-policy/auto-refund")
+    public ResponseEntity<byte[]> getAutoRefund(HttpServletRequest req) {
+        guard.admin(req);
+        return Http.json(200, Json.obj("on", Features.on(db, Features.AUTO_REFUND)));
+    }
+
+    @PutMapping("/v1/admin/cancel-policy/auto-refund")
+    public ResponseEntity<byte[]> putAutoRefund(HttpServletRequest req) {
+        Auth.Caller a = guard.admin(req);
+        AutoRefund r = body(req, AutoRefund.class);
+        Features.set(db, Features.AUTO_REFUND, r.on());
+        Ops.audit(db, "staff", a.id(), "cancel_policy.auto_refund", Features.AUTO_REFUND, Json.obj("on", r.on()));
+        return Http.json(200, Json.obj("on", r.on()));
     }
 
     // ------------------------------------------------------------------ coupons
