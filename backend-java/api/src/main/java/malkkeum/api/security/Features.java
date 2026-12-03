@@ -91,9 +91,14 @@ public final class Features {
      * on once the owner signed the counselor reconciliation report.
      */
     public static final String IMPORT_COUNSELOR = "import.counselor";
+    /**
+     * M7.4: the brain import may commit (stage and dry run work without it). Off by default; the developer turns it on once
+     * the owner signed the brain reconciliation report and the office settled every worker wallet by hand.
+     */
+    public static final String IMPORT_BRAIN = "import.brain";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
-            IMPORT_COUNSELOR);
+            IMPORT_COUNSELOR, IMPORT_BRAIN);
 
     private Features() {}
 

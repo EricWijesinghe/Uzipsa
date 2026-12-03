@@ -23,6 +23,13 @@ final class Summary {
             sb.append("· 상담사 계정 ").append(staff.get("counselor_users")).append("개 중 같은 이름의 직원과 연결 ").append(staff.get("linked"))
                     .append(", 연결 안 됨 ").append(staff.get("not_linked")).append(" (계정은 새로 만들지 않아요)\n");
         }
+        Map<String, Object> wallets = (Map<String, Object>) r.get("wallets");
+        if (wallets != null) {
+            sb.append("· 작업자 지갑 ").append(wallets.get("wallets")).append("개 중 잔액·대기 출금 남음 ").append(wallets.get("open")).append("개 (잔액 합계 ")
+                    .append(wallets.get("balance_total")).append("원, 대기 출금 ").append(wallets.get("pending_amount")).append("원), 거래 내역과 안 맞음 ")
+                    .append(wallets.get("ledger_mismatches")).append("개, 거절됐는데 환불 안 된 지갑 ").append(wallets.get("rejected_not_refunded"))
+                    .append("개. 자동으로 지급하지 않아요: 옛 시스템에서 모두 정리해 주세요").append('\n');
+        }
         Map<String, Object> users = (Map<String, Object>) r.get("users");
         sb.append("· 고객: 전화번호 ").append(users.get("distinct_phones")).append("개 중 기존 ").append(users.get("existing")).append(", 새로 ")
                 .append(users.get("new")).append('\n');

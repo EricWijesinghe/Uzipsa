@@ -25,7 +25,7 @@ import malkkeum.api.security.Codec;
  */
 public final class Transform {
     /** Bump on any change to how a row maps: the next re-diff then rewrites every imported row, changed source or not. */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
     private static final int GCM_IV = 12;
     private static final int GCM_TAG_BITS = 128;
     private static final short MORNING = 9;
@@ -83,16 +83,63 @@ public final class Transform {
         });
     }
 
-    // shortcut: brain has no status column; this reads the main flags only. M7.4 replaces it with the explicit table of
-    // every flag combination (PLAN-final §3.3) before the brain commit is used for real.
-    static Optional<Short> brainStatus(Map<String, Object> r) {
+    /**
+     * One row of the brain flag table. {@code pattern} is six characters over (deleted, settlement, balance paid, leader
+     * set, form filled, deposit paid): {@code 0}/{@code 1} for a flag, settlement {@code p} pending (or empty),
+     * {@code s} paid, {@code o} office_paid, {@code c} cancelled; {@code *} matches anything. A row gives the status and
+     * office stage, or an {@code unmapped} reason that fails the dry run; {@code flag} is counted in the report.
+     */
+    public record BrainRule(String pattern, Short status, String stage, String flag, String unmapped) {
+        boolean matches(String key) {
+            for (int i = 0; i < pattern.length(); i++) if (pattern.charAt(i) != '*' && pattern.charAt(i) != key.charAt(i)) return false;
+            return true;
+        }
+    }
+
+    private static BrainRule rule(String pattern, int status, String stage, String flag) { return new BrainRule(pattern, (short) status, stage, flag, null); }
+
+    /**
+     * brain has no status column (PLAN-final §3.3, M7.4): every combination of its flags, first match wins. The last row
+     * matches everything left, so no combination falls through; the unmapped rows are the ones DODA must decide (b-d1).
+     */
+    public static final List<BrainRule> BRAIN_FLAGS = List.of(
+            new BrainRule("1s****", null, null, null, "deleted_but_settled"),
+            new BrainRule("1o****", null, null, null, "deleted_but_settled"),
+            new BrainRule("1*1***", null, null, null, "deleted_but_balance_paid"),
+            rule("1*****", -1, null, null),
+            rule("0s1***", 3, null, null),
+            rule("0o1***", 3, null, null),
+            // b-d9: the office settled with the leader but nobody ticked 잔금: done, balance not marked paid.
+            rule("0s0***", 3, null, "settled_balance_not_marked"),
+            rule("0o0***", 3, null, "settled_balance_not_marked"),
+            rule("0*11**", 3, null, null),
+            rule("0*10**", 3, null, "completed_without_leader"),
+            rule("0*01**", 2, null, null),
+            rule("0*001*", 1, "intake_done", null),
+            // b-d2: the customer never filled the form; deposit paid or not, the booking stays open for the office.
+            rule("0*0001", 1, "deposit_confirmed", "never_filled"),
+            rule("0*0000", 0, "received", "never_filled"));
+
+    /** The flag table's key of a brain order; empty when settlement_status is a value brain does not have. */
+    static Optional<String> brainKey(Map<String, Object> r) {
         String settle = lower(r.get("settlement_status"));
-        if (settle != null && !List.of("pending", "paid", "office_paid", "cancelled").contains(settle)) return Optional.empty();
-        if (r.get("deleted_at") != null) return Optional.of((short) -1);
-        if (bool(r.get("rest_fee_paid")) || "paid".equals(settle) || "office_paid".equals(settle)) return Optional.of((short) 3);
-        if (r.get("assigned_team_leader_id") != null) return Optional.of((short) 2);
-        if (bool(r.get("reservation_fee_paid"))) return Optional.of((short) 1);
-        return Optional.of((short) 0);
+        Character s = settle == null ? Character.valueOf('p') : switch (settle) {
+            case "pending" -> 'p';
+            case "paid" -> 's';
+            case "office_paid" -> 'o';
+            case "cancelled" -> 'c';
+            default -> null;
+        };
+        if (s == null) return Optional.empty();
+        return Optional.of("" + flag(r.get("deleted_at") != null) + s + flag(bool(r.get("rest_fee_paid"))) + flag(r.get("assigned_team_leader_id") != null)
+                + flag(bool(r.get("is_completed"))) + flag(bool(r.get("reservation_fee_paid"))));
+    }
+
+    private static char flag(boolean b) { return b ? '1' : '0'; }
+
+    /** The first flag-table row for the order; empty for an unknown settlement_status. */
+    public static Optional<BrainRule> brainRule(Map<String, Object> r) {
+        return brainKey(r).map(k -> BRAIN_FLAGS.stream().filter(x -> x.matches(k)).findFirst().orElseThrow());
     }
 
     /** CLEANUS ScheduledTime (MORNING, AFTERNOON, BETWEEN, ANY) and brain clean_time; empty for a value not known. */
@@ -173,8 +220,9 @@ public final class Transform {
     public static Result brain(Map<String, Object> r) {
         Optional<String> phone = Auth.normalizePhone(text(r.get("phone_number")));
         if (phone.isEmpty()) return Result.dropped("phone_invalid");
-        Optional<Short> status = brainStatus(r);
-        if (status.isEmpty()) return Result.unknown("settlement_status:" + lower(r.get("settlement_status")));
+        BrainRule rule = brainRule(r).orElse(null);
+        if (rule == null) return Result.unknown("settlement_status:" + lower(r.get("settlement_status")));
+        if (rule.unmapped() != null) return Result.unknown("brain_flags:" + rule.unmapped());
         Optional<Slot> slot = slot(r.get("clean_time"));
         if (slot.isEmpty()) return Result.unknown("clean_time:" + lower(r.get("clean_time")));
         long estimate = num(r.get("estimate_amount"));
@@ -188,13 +236,13 @@ public final class Transform {
         LocalDate date = date(r.get("clean_date"));
         if (date == null && created == null) return Result.dropped("no_date");
         Long size = r.get("customer_house_size") != null ? (Long) num(r.get("customer_house_size")) : nullableNum(r.get("counselor_house_size"));
-        short st = status.get();
+        short st = rule.status();
         String memo = memo("brain", null, r.get("counselor_notes"), r.get("other_requirements"));
         List<String> aliases = r.get("order_number") == null ? List.of() : List.of(text(r.get("order_number")));
         return Result.ok(new Booking(phone.get(), text(r.get("name")), st, date != null ? date : created.toLocalDate(), date == null,
                 slot.get().hour(), text(r.get("address")), "", size, estimate, fee, estimate + extra, paid, restPaid, memo, created,
                 st == -1 ? time(r.get("deleted_at")) : null, st == 3 ? (date != null ? date.atTime(AFTERNOON, 0) : created) : null,
-                extra, aliases, slot.get().code(), null, null, null, null, null, null, null, null));
+                extra, aliases, slot.get().code(), rule.stage(), null, null, null, null, null, null, null));
     }
 
     /**

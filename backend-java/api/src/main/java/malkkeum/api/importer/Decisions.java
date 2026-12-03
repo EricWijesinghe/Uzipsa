@@ -5,7 +5,7 @@ import java.util.TreeMap;
 
 /**
  * The owner's open choices for the CLEANUS import (schema map M7.3, "Owner decisions") and, nested, the counselor import
- * (M7.2), each at its documented default.
+ * (M7.2) and brain (M7.4), each at its documented default.
  * Only the default is built; picking the other choice means changing this value and the code that reads it. The dry-run
  * report lists them, so the owner signs off on the choices together with the counts.
  */
@@ -62,6 +62,47 @@ final class Decisions {
             m.put("d8_keep_mobile_answers", KEEP_MOBILE_ANSWERS);
             m.put("d9_import_sessions", IMPORT_SESSIONS);
             m.put("d10_memo_max", (long) MEMO_MAX);
+            return m;
+        }
+    }
+
+    /** brain (M7.4, schema map brain-schema-map.md "Decisions"), at the defaults the dry run reports. */
+    static final class Brain {
+        /** B-D1: a deleted order that was settled or had its 잔금 paid is not guessed: it fails the dry run until DODA decides. */
+        static final boolean IMPORT_DELETED_PAID = false;
+        /** B-D2: an order whose 기재사항 form was never filled comes in open (received, or deposit_confirmed when 예약금 was paid). */
+        static final String NEVER_FILLED = "open";
+        /** B-D3: price row service code from the cleaning and space type names (Transform.brainService); a name not known is coded by id. */
+        static final String PRICE_SERVICE = "by_name_else_id";
+        /** B-D4: the top size band has no upper bound in Uzipsa (brain refused a size at or above its max_area). */
+        static final boolean TOP_BAND_OPEN = true;
+        /** B-D5: Drive photos are indexed, not copied, for this many years after the visit (plan Q9). */
+        static final int PHOTO_YEARS = 3;
+        /** B-D6: wallets become a read-only closing statement; no balance is paid out or opened in Uzipsa. */
+        static final boolean WALLET_PAYOUT = false;
+        /** B-D7: a brain region joins the Uzipsa region of the same name (keeping its order and on/off), else it is added as brain-<id>. */
+        static final String REGIONS = "join_by_name";
+        /** B-D8: a brain estimate option joins the Uzipsa add-on of the same name, else it is added as brain_opt_<id>. */
+        static final String ADDONS = "join_by_name";
+        /** B-D9: settled with the leader but 잔금 not ticked: completed, balance not marked paid, counted in the report. */
+        static final String SETTLED_UNMARKED = "completed";
+        /** B-D10: no settlements rows until brain's leaders are crew pros (users is pending); the report counts them per leader. */
+        static final boolean WRITE_SETTLEMENTS = false;
+
+        private Brain() {}
+
+        static Map<String, Object> json() {
+            Map<String, Object> m = new TreeMap<>();
+            m.put("b_d1_import_deleted_paid", IMPORT_DELETED_PAID);
+            m.put("b_d2_never_filled", NEVER_FILLED);
+            m.put("b_d3_price_service", PRICE_SERVICE);
+            m.put("b_d4_top_band_open", TOP_BAND_OPEN);
+            m.put("b_d5_photo_years", (long) PHOTO_YEARS);
+            m.put("b_d6_wallet_payout", WALLET_PAYOUT);
+            m.put("b_d7_regions", REGIONS);
+            m.put("b_d8_addons", ADDONS);
+            m.put("b_d9_settled_unmarked", SETTLED_UNMARKED);
+            m.put("b_d10_write_settlements", WRITE_SETTLEMENTS);
             return m;
         }
     }
