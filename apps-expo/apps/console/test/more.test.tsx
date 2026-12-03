@@ -349,7 +349,7 @@ describe('설정', () => {
     ...STEP_UP,
     'GET /v1/admin/setup': {
       dev_mode: true,
-      business: { name: '우집사', primary_color: '#00BCD4', company: { ceo: '대표' }, kakao_channel_url: 'https://pf' },
+      business: { name: '우집사', primary_color: '#2F6BE3', company: { ceo: '대표' }, kakao_channel_url: 'https://pf' },
       integrations: [
         toss,
         { code: 'portone', configured: false, fields: [] },

@@ -2,10 +2,13 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { contrast, LARGE_TEXT_CONTRAST, light, readableOn, TEXT_CONTRAST } from '../src/tokens';
 
 describe('readableOn', () => {
-  it('puts dark ink on the bright fill, where white is too faint', () => {
-    expect(contrast(light.fill, '#FFFFFF')).toBeLessThan(LARGE_TEXT_CONTRAST);
-    expect(readableOn(light.fill)).toBe(light.ink);
-    expect(contrast(light.fill, readableOn(light.fill))).toBeGreaterThanOrEqual(4.5);
+  it('puts white on the blue fill (design v1.9: labels, check marks, the send arrow)', () => {
+    expect(readableOn(light.fill)).toBe('#FFFFFF');
+    expect(contrast(light.fill, '#FFFFFF')).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  });
+  it('puts dark ink on a bright owner colour, where white is too faint', () => {
+    expect(contrast('#00BCD4', '#FFFFFF')).toBeLessThan(LARGE_TEXT_CONTRAST);
+    expect(readableOn('#00BCD4')).toBe(light.ink);
   });
   it('keeps white on dark fills', () => {
     expect(readableOn(light.brand)).toBe('#FFFFFF');
@@ -34,7 +37,7 @@ describe('contrast', () => {
   it('matches the WCAG reference values', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrast('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);
-    // brand teal used for text on white must pass body contrast
+    // brand blue used for text on white must pass body contrast
     expect(contrast(light.brand, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -757,7 +757,7 @@
  "cSetupCodeExpired": "This setup code expired (valid for 7 days). Ask your developer or installer for a new code",
  "cSetupColor": "Brand colour",
  "cSetupColorContrast": "White text on this colour is hard to read, so the apps will not use it. Choose a darker colour.",
- "cSetupColorHint": "Fills buttons and selected items. Write it like #00BCD4. The label colour is chosen automatically so it stays readable.",
+ "cSetupColorHint": "Fills buttons and selected items. Write it like #2F6BE3. The label colour is chosen automatically so it stays readable.",
  "cSetupColorPreview": "Colour preview",
  "cSetupColorSample": "Send payment request",
  "cSetupCompany": "Company details (shown in app and website footer)",

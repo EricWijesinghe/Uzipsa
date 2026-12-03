@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { loadAsync } from 'expo-font';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
-import { light, setTextFont, ToastProvider } from '@uzipsa/ui';
+import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '@uzipsa/ui';
 import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
@@ -16,12 +16,11 @@ import { StepUpProvider } from '../src/stepup';
 
 initI18n(startLang());
 installPasskeys();
-// The previous console's face, a Pretendard subset (@font-face "Console Sans" in public/index.html, public/fonts). A CSS
-// stack means nothing to iOS and Android (one unknown family, weights lost), so the store apps keep the system font.
-if (Platform.OS === 'web')
-  setTextFont(
-    '"Console Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, sans-serif',
-  );
+// The design's face (Uzipsa Sans, a Pretendard subset) before the first render; if it cannot load, the platform font stands in.
+const fontsReady = loadAsync(TEXT_FONT_FILES).then(
+  () => setTextFont(TEXT_FACES),
+  () => undefined,
+);
 const api = createConsoleApi();
 const queryClient = createQueryClient();
 const lock = createConsoleLock(api);
@@ -35,7 +34,7 @@ export default function RootLayout() {
   useEffect(() => {
     // Unreadable storage leaves the console signed out for now, but the stored session is never wiped for it: a
     // passing storage or WebCrypto error must not sign staff out of the session kept across the bundle swap (B4).
-    void Promise.allSettled([api.session.restore(), restoreConsoleLang()]).finally(() => setReady(true));
+    void Promise.allSettled([api.session.restore(), restoreConsoleLang(), fontsReady]).finally(() => setReady(true));
     let subject = api.session.snapshot().subject;
     const follow = () => (api.session.snapshot().signedIn ? realtime.connect() : realtime.disconnect());
     follow();

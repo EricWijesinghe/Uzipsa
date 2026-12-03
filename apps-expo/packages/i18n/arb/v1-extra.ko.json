@@ -94,7 +94,7 @@
   "cPayRequestBadDate": "오늘부터 180일 안의 날짜를 골라 주세요",
   "cSetupAppStoreUrl": "App Store 주소 (고객 앱)",
   "cSetupPlayStoreUrl": "Google Play 주소 (고객 앱)",
-  "cSetupColorHint": "버튼과 선택한 항목을 칠하는 색이에요. #00BCD4처럼 적어 주세요. 글자 색은 잘 보이도록 자동으로 정해져요.",
+  "cSetupColorHint": "버튼과 선택한 항목을 칠하는 색이에요. #2F6BE3처럼 적어 주세요. 글자 색은 잘 보이도록 자동으로 정해져요.",
   "cSetupColorPreview": "색 미리 보기",
   "cSetupColorSample": "결제 요청 보내기",
   "cSlotCapacityHint": "시간대마다 받을 수 있는 예약 수예요. 비우면 제한이 없어요. 결제했거나 결제 요청을 받은 예약만 자리를 차지해요.",

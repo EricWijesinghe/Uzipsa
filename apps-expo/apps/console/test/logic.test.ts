@@ -512,17 +512,17 @@ describe('settings', () => {
       kakao_channel_url: 'https://pf',
       company: { ceo: '대표', extra: 1 },
       app_versions: { partner: { min_app_version: '1' } },
-      primary_color: '#00838F',
+      primary_color: '#1F4FD1',
     };
     const f = businessForm(saved);
-    expect(f.color).toBe('#00838F');
-    expect(businessForm({}).color).toBe('#00BCD4');
-    const body = businessBody(saved, { ...f, color: '#00bcd4', minVersion: '2.0.0' });
+    expect(f.color).toBe('#1F4FD1');
+    expect(businessForm({}).color).toBe('#2F6BE3');
+    const body = businessBody(saved, { ...f, color: '#2f6be3', minVersion: '2.0.0' });
     expect(body).toMatchObject({
       name: '우집사',
       kakao_channel_url: 'https://pf',
       company: { ceo: '대표', extra: 1 },
-      primary_color: '#00BCD4',
+      primary_color: '#2F6BE3',
       app_versions: {
         partner: { min_app_version: '1' },
         customer: { min_app_version: '2.0.0', latest_app_version: '' },

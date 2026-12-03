@@ -137,7 +137,7 @@ export function PayCard({
       <Txt variant="label" color={light.brand}>
         {title}
       </Txt>
-      <Txt variant="headline">{amount}</Txt>
+      <Txt variant="amount">{amount}</Txt>
       <Txt variant="body" weight="700">
         {visit}
       </Txt>
@@ -216,9 +216,11 @@ export function ConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={s.dialogScrim}>
         <View style={s.dialog} accessibilityViewIsModal accessibilityRole="alert">
-          <Txt variant="title">{title}</Txt>
+          <Txt variant="titleSmall" weight="700">
+            {title}
+          </Txt>
           {body ? (
-            <Txt variant="body" color={light.inkSoft}>
+            <Txt variant="small" color={light.inkSoft}>
               {body}
             </Txt>
           ) : null}
@@ -343,10 +345,10 @@ export function DataRow({
 
 // ---- toast ----
 
-export const TOAST_MS = 3000;
+export const TOAST_MS = 2500;
 const ToastContext = createContext<(message: string) => void>(() => undefined);
 
-/** Short message at the bottom after an action; one at a time, gone after three seconds. */
+/** Short message at the bottom after an action; one at a time, gone after 2.5 seconds. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -381,7 +383,7 @@ const s = StyleSheet.create({
   secondary: {
     minHeight: MIN_TOUCH,
     borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderWidth: 1,
     borderColor: light.line,
     backgroundColor: light.surface,
     alignItems: 'center',
@@ -397,7 +399,7 @@ const s = StyleSheet.create({
     minHeight: CHIP_HEIGHT,
     justifyContent: 'center',
     borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderWidth: 1,
     borderColor: light.line,
     paddingHorizontal: space.md + 2,
     backgroundColor: light.surface,
@@ -444,8 +446,8 @@ const s = StyleSheet.create({
   dataRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    minHeight: MIN_TOUCH,
+    gap: space.lg,
+    minHeight: 52,
     paddingHorizontal: space.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: light.line,
