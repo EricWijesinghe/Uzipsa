@@ -90,6 +90,7 @@ describe('app config', () => {
     expect(cfg.ios?.icon).toBe('./assets/icon.png');
     expect(cfg.android?.icon).toBe('./assets/icon.png');
     expect(cfg.android?.adaptiveIcon?.foregroundImage).toBe('./assets/android-icon-foreground.png');
+    expect(cfg.android?.adaptiveIcon?.backgroundColor).toBe('#3575E8'); // middle of the 2026-12-03 icon gradient
     expect(cfg.plugins).toContain('../customer/plugins/ios-splash');
   });
 

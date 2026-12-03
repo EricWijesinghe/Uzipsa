@@ -51,6 +51,7 @@ What the owner (DODA) does in App Store Connect and Play Console. The developer 
   - 정부 앱 아님, 금융 기능 없음, 건강 앱 아님
   - 사진·동영상 권한 선언(팀 앱만, Play 가 물으면): [play-declarations.md](play-declarations.md) 참고. 팀 앱은 시스템 사진 선택기를 써서 전체 사진 권한을 요청하지 않아요.
 - [ ] [기본 스토어 등록정보]: 짧은 설명·자세한 설명([listing-team-ko.md](listing-team-ko.md)), 아이콘 512, 그래픽 이미지 1024x500, 휴대전화 스크린샷 2장 이상.
+- [ ] **새 앱 아이콘(2026-12-03 확정, 파랑)**: Play Console 의 앱 아이콘을 [play-store-icon-512.png](play-store-icon-512.png) 로 바꿔요 (고객·팀·상담 앱 모두). App Store 는 빌드 안의 아이콘을 쓰니 따로 올리지 않아요. 휴대폰에 새 아이콘이 보이려면 **새 스토어 빌드**를 올려야 해요 (앱 업데이트만으로는 아이콘이 바뀌지 않아요). / Replace the Play listing icon with play-store-icon-512.png; native apps show the new icon only after a new store build.
 - [ ] [테스트 → 내부 테스트]: 개발자가 올린 AAB 확인 → 테스터 목록에 DODA 직원 몇 명 → 설치·로그인 확인.
 - [ ] [앱 무결성] → **앱 서명 키 SHA-256** 을 개발자에게 전달 (상담 앱: 콘솔 앱 서명 키, [console-apps.md](console-apps.md) 5.).
 - [ ] [프로덕션] 출시 만들기 → 국가: 대한민국 → 검토를 위해 전송. 상담 앱을 공개하고 싶지 않으면 관리 앱처럼 비공개(Managed Google Play) 로 만드는 방법도 있어요 (처음 출시 전에만 정할 수 있어요).
