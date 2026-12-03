@@ -5,47 +5,56 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useApi } from '@uzipsa/api';
-import { dDay, groupTitle, isActive, isListed, v1Stage, type ServiceGroup } from '@uzipsa/domain';
-import { useT } from '@uzipsa/i18n';
-import { Hairline, Icon, ListRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
+import { useApi, useSession } from '@uzipsa/api';
+import { couponUsable, dDay, groupTitle, isActive, v1Stage, type Coupon, type ServiceGroup } from '@uzipsa/domain';
+import { useT, type Lang } from '@uzipsa/i18n';
+import { Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import {
   pick,
   pickServiceCode,
   useBookings,
   useContent,
+  useCoupons,
   useServiceGroups,
   useServices,
   type ContentItem,
 } from '../../src/api';
+import { useOpenChat } from '../../src/chat';
 import { bookingPath, whenLabel } from '../../src/flow';
+import { couponName } from '../../src/pay';
+import { Loading } from '../../src/screen';
 import { requireSignIn } from '../../src/sign-in';
 
-type View_ = 'all' | 'pick';
+type View_ = 'all' | 'coupons';
 
-/** Home (c01): 전체 / {brand} PICK toggle and bell, service groups, banners, news. */
+/**
+ * Home (c01, c05, c05b): 전체 / 내 쿠폰함 switch and bell, service groups, the open booking card, recommended services,
+ * banners, news. 내 쿠폰함 swaps the content below the switch in place (c01a guest, c05a member).
+ */
 export default function Home() {
-  const { t, brand } = useT();
+  const { t } = useT();
   const router = useRouter();
   const api = useApi();
   const [view, setView] = useState<View_>('all');
   const groups = useServiceGroups();
   const banners = useContent('banner');
   const notices = useContent('notice');
+  const tips = useContent('tip');
   const items = banners.data ?? [];
   const refreshing = groups.isRefetching || banners.isRefetching || notices.isRefetching;
   const refresh = () => {
     void groups.refetch();
     void banners.refetch();
     void notices.refetch();
+    void tips.refetch();
   };
 
   return (
     <SafeAreaView edges={['top']} style={s.screen}>
       <View style={s.header}>
         <View style={s.toggle} accessibilityRole="tablist">
-          {(['all', 'pick'] as const).map((v) => (
+          {(['all', 'coupons'] as const).map((v) => (
             <Pressable
               key={v}
               accessibilityRole="tab"
@@ -54,7 +63,7 @@ export default function Home() {
               style={[s.toggleItem, view === v ? s.toggleOn : null]}
             >
               <Txt variant="body" weight={view === v ? '700' : '500'} color={view === v ? light.ink : light.inkMuted}>
-                {v === 'all' ? t('dhHomeAll') : t('dhHomePick', { brand })}
+                {v === 'all' ? t('dhHomeAll') : t('homeCoupons')}
               </Txt>
             </Pressable>
           ))}
@@ -87,10 +96,10 @@ export default function Home() {
             </View>
             <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
             <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
-            <News title={t('dhHomeNews', { brand })} items={notices.data ?? []} />
+            <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
           </>
         ) : (
-          <PickList />
+          <CouponBox />
         )}
       </ScrollView>
     </SafeAreaView>
@@ -103,24 +112,21 @@ function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
   const open = (g: ServiceGroup) => {
     const only = g.services.length === 1 ? g.services[0] : undefined;
     if (g.chooser === 'direct' && only) router.push(`/service/${only}`);
-    else if (g.chooser === 'move') router.push({ pathname: '/move', params: { group: g.code } });
     else router.push(`/group/${g.code}`);
   };
   return (
     <View style={s.grid}>
       {groups.map((g) => (
         <Pressable key={g.code} accessibilityRole="button" onPress={() => open(g)} style={s.gridItem}>
-          <View style={s.tile}>
-            <Icon id={g.icon} size={40} />
-            {g.badge ? (
-              <View style={s.hot}>
-                <Txt variant="label" color="#FFFFFF" style={s.hotText}>
-                  {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
-                </Txt>
-              </View>
-            ) : null}
-          </View>
-          <Txt variant="small" style={s.center} numberOfLines={2}>
+          <Icon id={g.icon} size={60} />
+          {g.badge ? (
+            <View style={s.hot}>
+              <Txt variant="label" color="#FFFFFF" style={s.hotText}>
+                {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
+              </Txt>
+            </View>
+          ) : null}
+          <Txt variant="small" weight="600" style={s.center} numberOfLines={2}>
             {groupTitle(g, lang)}
           </Txt>
         </Pressable>
@@ -131,9 +137,11 @@ function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
 
 /**
  * The next open booking (c05): an unpaid request reads 상담 중인 요청 with the wished day; a paid one 다가오는 예약 · D-n.
+ * The card opens the booking, 상담 열기 its chat. Nothing is drawn without one (c05b).
  */
 function Upcoming() {
   const router = useRouter();
+  const openChat = useOpenChat();
   const { t, lang, service } = useT();
   const next = (useBookings().data ?? [])
     .filter(isActive)
@@ -142,55 +150,70 @@ function Upcoming() {
   const paid = v1Stage(next) === 'paid';
   const days = dDay(next.visit_date);
   return (
-    <View style={s.gutter}>
-      <ListRow
-        leading={<Icon id={`svc_${next.service_code}`} size={36} />}
-        title={paid ? `${t('homeUpcoming')} · ${t('dDay', { days: Math.max(0, days) })}` : t('homeRequestWaiting')}
-        subtitle={`${service(next.service_code)} · ${whenLabel(next, t, lang)}`}
+    <View style={[s.gutter, s.upcoming]}>
+      <Pressable
+        accessibilityRole="button"
         onPress={() => router.push(bookingPath(next))}
-      />
-    </View>
-  );
-}
-
-/**
- * 추천 서비스: the first console pick whose service is in the catalogue.
- * shortcut: personalised /feed cards are left out until the feed screen is ported (M6); picks cover Version 1.
- */
-function Recommended({ picks }: { picks: readonly ContentItem[] }) {
-  const router = useRouter();
-  const { t, lang, service } = useT();
-  const services = (useServices().data ?? []).filter(isListed);
-  const top = picks
-    .map((p) => ({ p, sv: services.find((x) => x.code === pickServiceCode(p)) }))
-    .find((r) => r.sv !== undefined);
-  if (!top?.sv) return null;
-  const { p, sv } = top;
-  const body = pick(p.body?.text, lang) || service(sv.code);
-  return (
-    <View style={s.rec}>
-      <Txt variant="title" accessibilityRole="header">
-        {t('dhHomeRecommended')}
-      </Txt>
-      <Pressable accessibilityRole="button" onPress={() => router.push(`/service/${sv.code}`)} style={s.recRow}>
-        <View style={s.recDisc}>
-          <Icon id={`svc_${sv.code}`} size={60} />
-        </View>
-        <View style={s.recText}>
-          <Txt variant="title">{pick(p.title, lang)}</Txt>
-          <View style={s.recBody}>
-            <Txt color={light.inkSoft} style={s.recBodyText}>
-              {body}
-            </Txt>
-            <MaterialIcons name="chevron-right" size={20} color={light.inkMuted} />
+        style={({ pressed }) => [s.card, pressed ? s.pressed : null]}
+      >
+        <Txt variant="label" weight="400" color={light.inkMuted}>
+          {paid ? `${t('homeUpcoming')} · ${t('dDay', { days: Math.max(0, days) })}` : t('homeRequestWaiting')}
+        </Txt>
+        <Txt variant="titleSmall" weight="700">
+          {whenLabel(next, t, lang)}
+        </Txt>
+        <View style={s.cardFoot}>
+          <View style={s.cardService}>
+            <Txt color={light.inkSoft}>{service(next.service_code)}</Txt>
+            <MaterialIcons name="chevron-right" size={18} color={light.inkSoft} />
           </View>
+          <SecondaryButton label={t('homeOpenChat')} onPress={() => void openChat(next.service_code, next.id)} />
         </View>
       </Pressable>
     </View>
   );
 }
 
-/** Banner carousel with a page counter; it stays out when there are none or the list failed. */
+/** 추천 서비스: every console pick whose service is in the catalogue, art without a backdrop. */
+function Recommended({ picks }: { picks: readonly ContentItem[] }) {
+  const router = useRouter();
+  const { t, lang, service } = useT();
+  const services = useServices().data ?? [];
+  const rows = picks
+    .map((p) => ({ p, sv: services.find((x) => x.code === pickServiceCode(p)) }))
+    .filter((r) => r.sv !== undefined);
+  if (rows.length === 0) return null;
+  return (
+    <View style={s.rec}>
+      <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+        {t('dhHomeRecommended')}
+      </Txt>
+      {rows.map(({ p, sv }) =>
+        sv ? (
+          <Pressable
+            key={p.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/service/${sv.code}`)}
+            style={s.recRow}
+          >
+            <Icon id={`svc_${sv.code}`} size={60} />
+            <View style={s.recText}>
+              <Txt weight="700">{pick(p.title, lang) || service(sv.code)}</Txt>
+              {pick(p.body?.text, lang) ? (
+                <Txt variant="small" color={light.inkSoft}>
+                  {pick(p.body?.text, lang)}
+                </Txt>
+              ) : null}
+            </View>
+            <MaterialIcons name="chevron-right" size={22} color={light.inkMuted} />
+          </Pressable>
+        ) : null,
+      )}
+    </View>
+  );
+}
+
+/** Banner carousel on the light grey surface with a page counter; it stays out when there are none. */
 function Banners({ items }: { items: readonly ContentItem[] }) {
   const { lang } = useT();
   const { width } = useWindowDimensions();
@@ -198,67 +221,157 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
   if (items.length === 0) return null;
   const cardWidth = width - space.gutter * 2;
   return (
-    <View style={s.band}>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-      >
-        {items.map((b) => (
+    <ScrollView
+      horizontal
+      pagingEnabled
+      showsHorizontalScrollIndicator={false}
+      onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+    >
+      {items.map((b) => {
+        const body = pick(b.body?.text, lang);
+        return (
           <View key={b.id} style={[s.bannerPage, { width }]}>
             <View style={[s.banner, { width: cardWidth }]}>
-              <Txt variant="title" style={s.bannerTitle}>
-                {pick(b.title, lang)}
-              </Txt>
-              {b.image_url ? <Image source={{ uri: b.image_url }} style={s.bannerArt} contentFit="contain" /> : null}
-              <View style={s.counter}>
-                <Txt variant="label">{`${page + 1}/${items.length}`}</Txt>
+              <View style={s.bannerText}>
+                <Txt variant="titleSmall" weight="700">
+                  {pick(b.title, lang)}
+                </Txt>
+                {body ? (
+                  <Txt variant="small" color={light.inkSoft}>
+                    {body}
+                  </Txt>
+                ) : null}
               </View>
+              {b.image_url ? <Image source={{ uri: b.image_url }} style={s.bannerArt} contentFit="contain" /> : null}
+              <Txt variant="label" color={light.inkMuted} style={s.counter}>
+                {`${page + 1} / ${items.length}`}
+              </Txt>
             </View>
           </View>
-        ))}
-      </ScrollView>
-    </View>
+        );
+      })}
+    </ScrollView>
   );
 }
 
-function News({ title, items }: { title: string; items: readonly ContentItem[] }) {
-  const { lang } = useT();
-  if (items.length === 0) return null;
-  return (
-    <View style={s.section}>
-      <Txt variant="title" style={s.gutter}>
-        {title}
-      </Txt>
-      {items.slice(0, 5).map((n) => (
-        <ListRow
-          key={n.id}
-          leading={<Icon id="notice_pin" size={24} />}
-          title={pick(n.title, lang)}
-          subtitle={n.created_at ? n.created_at.slice(0, 10).replace(/-/g, '.') : undefined}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** PICK view: every listed service (quote services stay out), straight to its detail. */
-function PickList() {
+/** {brand} 소식: the latest notice and the latest cleaning tip; 전체 보기 and each line open the list (m08a). */
+function News({ notice, tip }: { notice?: ContentItem; tip?: ContentItem }) {
+  const { t, lang, brand } = useT();
   const router = useRouter();
-  const { service } = useT();
-  const services = useServices();
+  const rows = [
+    ...(notice ? [{ item: notice, kind: 'notice', icon: 'news_megaphone', label: t('dhNoticeTag') }] : []),
+    ...(tip ? [{ item: tip, kind: 'tip', icon: 'tip_bulb', label: t('homeNewsTip') }] : []),
+  ];
+  if (rows.length === 0) return null;
   return (
-    <View style={s.section}>
-      {(services.data ?? []).filter(isListed).map((sv) => (
-        <ListRow
-          key={sv.code}
-          leading={<Icon id={`svc_${sv.code}`} size={36} />}
-          title={service(sv.code)}
-          onPress={() => router.push(`/service/${sv.code}`)}
-        />
+    <View style={s.news}>
+      <View style={s.newsHead}>
+        <Txt variant="titleSmall" weight="700" accessibilityRole="header">
+          {t('dhHomeNews', { brand })}
+        </Txt>
+        <TextButton label={`${t('viewAll')} ›`} onPress={() => router.push('/content/notice')} />
+      </View>
+      {rows.map((r) => (
+        <Pressable
+          key={r.kind}
+          accessibilityRole="button"
+          onPress={() => router.push(`/content/${r.kind}`)}
+          style={s.newsRow}
+        >
+          <Icon id={r.icon} size={28} />
+          <View style={s.recText}>
+            <Txt variant="label" weight="400" color={light.inkMuted}>
+              {r.label}
+            </Txt>
+            <Txt>{pick(r.item.title, lang)}</Txt>
+          </View>
+        </Pressable>
       ))}
     </View>
+  );
+}
+
+/** "12월 31일" / "Dec 31" of a date or an instant (its first ten characters). */
+function monthDay(at: string, lang: Lang): string {
+  const [, m, d] = at.slice(0, 10).split('-').map(Number);
+  if (lang === 'ko') return `${m}월 ${d}일`;
+  return new Date(Date.UTC(2000, (m ?? 1) - 1, d ?? 1)).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** 내 쿠폰함 inside home: a sign-in prompt for a guest (c01a), the member's coupons (c05a, same list as 더보기 › 쿠폰). */
+function CouponBox() {
+  const { t, lang, won, service } = useT();
+  const router = useRouter();
+  const api = useApi();
+  const { signedIn } = useSession();
+  const coupons = useCoupons();
+  if (!signedIn) {
+    return (
+      <>
+        <View style={s.couponGuest}>
+          <Txt variant="titleSmall" weight="700">
+            {t('homeCouponsGuestTitle')}
+          </Txt>
+          <Txt variant="small" color={light.inkSoft}>
+            {t('homeCouponsGuestBody')}
+          </Txt>
+        </View>
+        <View style={s.gutter}>
+          <PrimaryButton
+            label={t('homeCouponsSignIn')}
+            onPress={() => void requireSignIn(router, api.session, 'account')}
+          />
+        </View>
+      </>
+    );
+  }
+  if (coupons.data === undefined) return <Loading error={coupons.error} onRetry={() => void coupons.refetch()} />;
+  const all = coupons.data;
+  const usable = all.filter((c) => couponUsable(c));
+  const rest = all.filter((c) => !couponUsable(c));
+  const scope = (c: Coupon) => (c.service_code ? service(c.service_code) : t('couponAnyService'));
+  return (
+    <>
+      <View style={s.couponSection}>
+        <Txt variant="label" weight="400" color={light.inkMuted} style={s.couponLabel}>
+          {t('homeCouponsAvailable', { count: usable.length })}
+        </Txt>
+        {usable.map((c) => (
+          <View key={c.id} style={s.couponRow}>
+            <Txt variant="titleSmall" weight="700">
+              {won(c.amount)}
+            </Txt>
+            <Txt variant="small" color={light.inkSoft}>
+              {[couponName(c.name), scope(c), t('couponUntil', { date: monthDay(c.expires_at, lang) })].join(' · ')}
+            </Txt>
+          </View>
+        ))}
+      </View>
+      {rest.length > 0 ? (
+        <View style={s.couponSection}>
+          <Txt variant="label" weight="400" color={light.inkMuted} style={s.couponLabel}>
+            {t('couponsUsedTitle')}
+          </Txt>
+          {rest.map((c) => (
+            <View key={c.id} style={s.couponRow}>
+              <Txt weight="700" color={light.inkMuted}>
+                {won(c.amount)}
+              </Txt>
+              <Txt variant="small" color={light.inkMuted}>
+                {[couponName(c.name), t(c.used_booking_id ? 'couponUsed' : 'couponExpired')].join(' · ')}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Txt variant="small" color={light.inkMuted} style={s.gutter}>
+        {t('homeCouponsNote')}
+      </Txt>
+    </>
   );
 }
 
@@ -273,22 +386,26 @@ const s = StyleSheet.create({
     paddingVertical: space.sm,
   },
   toggle: { flexDirection: 'row', backgroundColor: light.surfaceHigh, borderRadius: radii.pill, padding: 4 },
-  toggleItem: { paddingHorizontal: space.xl, paddingVertical: space.sm, borderRadius: radii.pill, minHeight: 40 },
-  toggleOn: { backgroundColor: light.surface },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.md, paddingVertical: space.md },
-  gridItem: { width: '25%', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  tile: {
-    width: 60,
-    height: 60,
-    borderRadius: radii.tile,
-    backgroundColor: light.surfaceHigh,
-    alignItems: 'center',
+  toggleItem: {
+    paddingHorizontal: 18,
+    paddingVertical: space.sm,
+    borderRadius: radii.pill,
+    minHeight: 40,
     justifyContent: 'center',
   },
+  toggleOn: { backgroundColor: light.surface },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.lg,
+  },
+  gridItem: { width: '25%', alignItems: 'center', gap: 6, paddingVertical: space.sm },
   hot: {
     position: 'absolute',
-    top: -8,
-    right: -10,
+    top: 0,
+    right: 10,
     backgroundColor: light.badge,
     borderRadius: radii.pill,
     paddingHorizontal: 6,
@@ -296,38 +413,41 @@ const s = StyleSheet.create({
   hotText: { fontSize: 11, lineHeight: 16, fontWeight: '800' },
   center: { textAlign: 'center' },
   gutter: { paddingHorizontal: space.gutter },
-  band: { backgroundColor: light.canvas, paddingVertical: space.xl, marginTop: space.lg },
+  upcoming: { marginBottom: space.xl },
+  card: {
+    borderWidth: 1,
+    borderColor: light.line,
+    borderRadius: radii.card,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: 14,
+    gap: space.xs,
+    backgroundColor: light.surface,
+  },
+  pressed: { backgroundColor: light.surfaceHigh },
+  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs },
+  cardService: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
+  rec: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.xs },
+  recRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: space.sm },
+  recText: { flex: 1 },
   bannerPage: { alignItems: 'center' },
   banner: {
-    minHeight: 120,
+    minHeight: 104,
     borderRadius: radii.card,
-    backgroundColor: light.primaryTint,
+    backgroundColor: light.surfaceHigh,
     padding: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.md,
   },
-  bannerTitle: { flex: 1 },
-  bannerArt: { width: 96, height: 72 },
-  counter: {
-    position: 'absolute',
-    right: space.md,
-    bottom: space.md,
-    backgroundColor: light.surface,
-    borderRadius: radii.pill,
-    paddingHorizontal: space.sm,
-  },
-  section: { paddingVertical: space.lg, gap: space.sm },
-  rec: { paddingHorizontal: space.gutter, paddingTop: space.xl, gap: space.sm },
-  recRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  recDisc: {
-    width: 104,
-    height: 104,
-    borderRadius: radii.pill,
-    backgroundColor: light.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recText: { flex: 1, gap: space.xs },
-  recBody: { flexDirection: 'row', alignItems: 'center' },
-  recBodyText: { flex: 1 },
+  bannerText: { flex: 1, gap: space.xs },
+  bannerArt: { width: 72, height: 72 },
+  counter: { position: 'absolute', right: space.md, bottom: 10, fontSize: 12 },
+  news: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.sm },
+  newsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  newsRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs, minHeight: 44 },
+  couponGuest: { paddingHorizontal: space.gutter, paddingTop: 28, paddingBottom: space.xl, gap: space.xs },
+  couponSection: { paddingHorizontal: space.gutter, paddingTop: space.md, paddingBottom: space.xl },
+  couponLabel: { paddingBottom: space.xs },
+  couponRow: { paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: light.line },
 });

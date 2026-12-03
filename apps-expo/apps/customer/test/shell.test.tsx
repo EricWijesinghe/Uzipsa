@@ -65,19 +65,21 @@ async function setup(initialUrl = '/') {
 }
 
 describe('tabs and home', () => {
-  it('switches tabs, shows notices, and lists every service in the PICK view', async () => {
+  it('shows the latest notice and swaps to 내 쿠폰함 in place, which asks a guest to sign in', async () => {
     await setup();
     expect(await screen.findByText('설 연휴 안내')).toBeTruthy();
-    expect(screen.getByText('2026.01.20')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: '우집사 PICK' }));
-    await fireEvent.press(await screen.findByText('주방 청소'));
-    expect(await screen.findByText('예약하기')).toBeTruthy();
+    expect(screen.getByText('공지')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: '내 쿠폰함' }));
+    expect(await screen.findByText('로그인하면 받은 쿠폰을 볼 수 있어요')).toBeTruthy();
+    expect(screen.queryByText('설 연휴 안내')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
   });
 
   it('opens 내 예약 from the tab bar', async () => {
     await setup();
     await fireEvent.press(await screen.findByRole('button', { name: /내 예약/ }));
-    expect(await screen.findByText('예약 후 이렇게 진행돼요')).toBeTruthy();
+    expect(await screen.findByText('예약은 이렇게 진행돼요')).toBeTruthy();
   });
 });
 
@@ -86,9 +88,9 @@ describe('sign-in code step', () => {
     jest.useFakeTimers();
     otpCalls = 0;
     await setup('/sign-in');
-    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려주세요'), '01012345678');
-    await fireEvent.press(screen.getByRole('checkbox', { name: '이용약관 동의, 필수' }));
-    await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용 동의, 필수' }));
+    await fireEvent.changeText(await screen.findByLabelText('휴대폰 번호를 알려 주세요'), '01012345678');
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^이용약관 동의, 필수/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^개인정보 수집·이용 동의, 필수/ }));
     await fireEvent.press(screen.getByRole('button', { name: '인증번호 받기' }));
     expect(await screen.findByDisplayValue('111111')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다시 받기 (60)', disabled: true })).toBeTruthy();
@@ -96,7 +98,7 @@ describe('sign-in code step', () => {
     await fireEvent.press(screen.getByRole('button', { name: '다시 받기' }));
     expect(await screen.findByDisplayValue('222222')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '뒤로' }));
-    expect(await screen.findByLabelText('휴대폰 번호를 알려주세요')).toBeTruthy();
+    expect(await screen.findByLabelText('휴대폰 번호를 알려 주세요')).toBeTruthy();
     jest.useRealTimers();
   });
 });
