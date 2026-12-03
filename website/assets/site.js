@@ -54,12 +54,34 @@ const COPY = {
   },
 };
 
-// Tile tints per service (recognition); the 3D art itself is palette-coloured.
-// Keys in catalogue order: the grid shows them this way while /v1/services has not answered.
+// The price cards come from the console: which services, their order, title, description, icon and prices. The server
+// renders the same cards into the page (PriceGrid.java, price_grid.rs) for visitors without JavaScript and for crawlers;
+// this redraws them in the visitor's language. Tile tints per service (recognition); the 3D art itself is palette-coloured.
 const HUES = { studio: '#1E9EBA', kitchen: '#FF7A59', bathroom: '#19C39A', mattress: '#8B5CF6', aircon: '#0EA5E9', sofa: '#E11D74', window: '#06B6D4', disinfection: '#65A30D' };
-// Service code -> rendered art in /assets/icons3d/ (ids follow the app's Icon3D ids). A service added later in the
-// console gets the generic house until its art ships.
-const art = (code) => `/assets/icons3d/${HUES[code] ? `svc_${code}` : 'svc_whole_home'}.webp`;
+// Art that ships in /assets/icons3d/ (ids follow the app's Icon3D ids).
+const ICONS = new Set(['svc_aircon', 'svc_bathroom', 'svc_disinfection', 'svc_kitchen', 'svc_mattress', 'svc_move', 'svc_sofa', 'svc_studio', 'svc_whole_home', 'svc_window']);
+// The console's icon: uploaded art (an https or same-origin address; a stored /files/ path is served under /v1) or a
+// bundled key with or without its svc_ prefix, given as a string or as {url} / {key}. Else the service's own art, else the house.
+function art(s) {
+  const raw = s.icon || s.content?.icon;
+  const v = raw && typeof raw === 'object' ? (raw.url ?? raw.key) : raw;
+  if (typeof v === 'string' && v.trim()) {
+    const t = v.trim();
+    if (t.startsWith('/files/')) return `/v1${t}`;
+    if (t.startsWith('https://') || (t.startsWith('/') && !t.startsWith('//'))) return t;
+    if (/^[a-z][a-z0-9_]{1,39}$/.test(t)) {
+      if (ICONS.has(t)) return `/assets/icons3d/${t}.webp`;
+      if (ICONS.has(`svc_${t}`)) return `/assets/icons3d/svc_${t}.webp`;
+    }
+  }
+  return `/assets/icons3d/${ICONS.has(`svc_${s.code}`) ? `svc_${s.code}` : 'svc_whole_home'}.webp`;
+}
+// A console text: a plain string or {ko, en}; the visitor's language first, then Korean.
+function localized(v) {
+  if (typeof v === 'string') return v.trim();
+  if (v && typeof v === 'object') for (const k of [lang, 'ko', 'en']) if (typeof v[k] === 'string') return v[k].trim();
+  return '';
+}
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
@@ -72,7 +94,6 @@ function pickLang() {
 
 let lang = pickLang();
 let services = [];
-let names = {};
 let webCopy = {};
 function applyWebCopy() {
   const per = webCopy[lang] || webCopy.en || {};
@@ -133,21 +154,22 @@ function priceRows(s) {
 function renderServices() {
   const grid = document.getElementById('services-grid');
   if (!grid) return;
-  const list = services.length ? services : Object.keys(HUES).map((code) => ({ code, pricing: {} }));
-  const per = names[lang] || names.en || {};
+  // Until /v1/services answers, the server's cards stay as they are.
+  if (!services.length) return;
   grid.innerHTML = '';
-  for (const s of list) {
+  for (const s of services) {
     const rows = priceRows(s);
-    if (services.length && rows.length === 0) continue;
-    const n = per[s.code] || {};
+    if (rows.length === 0) continue;
+    const c = s.content || {};
     const card = document.createElement('article');
     card.className = 'card reveal in';
     card.style.setProperty('--hue', HUES[s.code] || 'var(--brand)');
     card.innerHTML = `<div class="shine"></div>
-      <div class="glyph" aria-hidden="true"><img class="icon3d" src="${art(s.code)}" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
+      <div class="glyph" aria-hidden="true"><img class="icon3d" src="" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
       <h3></h3><p></p><div class="price"></div>`;
-    card.querySelector('h3').textContent = n.name || text('svc_generic');
-    card.querySelector('p').textContent = n.desc || '';
+    card.querySelector('img').setAttribute('src', art(s));
+    card.querySelector('h3').textContent = localized(c.name) || text('svc_generic');
+    card.querySelector('p').textContent = localized(c.desc ?? c.description);
     const priceEl = card.querySelector('.price');
     if (rows.length === 1 && !rows[0][0]) priceEl.textContent = rows[0][1];
     else if (rows.length) {
@@ -288,8 +310,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   reveal();
   const year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
-  const [n, svc, brand] = await Promise.allSettled([fetch('/assets/services.json').then((r) => r.json()), getJson('/v1/services'), getJson('/v1/brand')]);
-  if (n.status === 'fulfilled') names = n.value;
+  const [svc, brand] = await Promise.allSettled([getJson('/v1/services'), getJson('/v1/brand')]);
   if (svc.status === 'fulfilled' && Array.isArray(svc.value)) services = svc.value;
   if (brand.status === 'fulfilled') applyBrand(brand.value);
   applyCopy();

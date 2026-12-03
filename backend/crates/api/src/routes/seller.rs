@@ -26,6 +26,7 @@ use std::{
 };
 
 pub mod live;
+pub mod price_grid;
 
 /// Short cache: the owner changes these rarely, and the fragment is cheap to rebuild.
 const CACHE_CONTROL: &str = "public, max-age=300";

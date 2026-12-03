@@ -1415,5 +1415,10 @@
   "rulesGroupCutover": "System cutover",
   "ruleFeature.cutover.counselor": "Counselor program switched over (off = emergency stop)",
   "ruleFeature.cutover.cleanus": "CLEANUS switched over (off = emergency stop)",
-  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)"
+  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)",
+  "cgSvcNameKo": "Card name (Korean)",
+  "cgSvcNameEn": "Card name (English)",
+  "cgSvcDescKo": "Card description (Korean)",
+  "cgSvcDescEn": "Card description (English)",
+  "cgSvcTextsHint": "Shown on the website price cards right away. Left empty, the default name shows."
 }
