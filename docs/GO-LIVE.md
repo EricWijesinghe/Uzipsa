@@ -122,7 +122,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 **`office_money` · 예약금 · 입금**
 - 바뀌는 것: 전화 주문에 예약금 토스 결제 링크를 문자로 보내고, 관리자가 입금을 직접 확인하고, 두 사람이 확인해 계좌로 환불해요.
 - 준비: 토스페이먼츠 설정 (12장), `phone_orders` 켜짐, 관리자 두 명.
-- 끄기: 스위치를 끄면 그 화면이 닫혀요. 이미 받은 돈과 기록은 남아요. 이미 보낸 링크로 결제가 들어오는지는 **확인 필요** 이니 끄기 전에 열린 링크가 없는지 봐요.
+- 끄기: 스위치를 끄면 그 화면이 닫혀요. 이미 받은 돈과 기록은 남아요. 이미 보낸 예약금 링크도 열리지 않고 결제를 시작할 수 없어요. 다만 끄기 직전에 토스 결제창을 연 고객의 결제는 그대로 끝나니, 끄기 전에 열린 링크가 없는지 봐요.
 - 위험: 돈이 움직이는 기능이에요. 처음 몇 건은 토스 화면과 콘솔 금액을 맞춰 봐요.
 
 **`leads` · 상담 신청과 견적 단가**
@@ -346,7 +346,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 **`office_money` · Deposits and payments**
 - Changes: phone orders get the deposit Toss payment link by text, admins confirm a bank deposit by hand, and two people approve a refund to a bank account.
 - Ready: Toss Payments set up (ch. 12), `phone_orders` on, two admins.
-- Off: the screens close; money received and records stay. Whether a link already sent still takes a payment is **to be confirmed**: check no link is open before switching off.
+- Off: the screens close; money received and records stay. A deposit link already sent no longer opens and cannot start a payment. A customer who opened the Toss payment window just before still completes that payment, so check no link is open before switching off.
 - Risk: money moves. Match the first few payments between the Toss dashboard and the console.
 
 **`leads` · Leads and phone-quote prices**

@@ -38,7 +38,7 @@ The order is always **counselor program → CLEANUS → brain**. Move on after t
 3. Start the server job **옛 시스템 자료 가져오기** (import the old system's data) with that system's name. The server reads the dump into a temporary database; a large dump takes tens of minutes (it stops after 30 minutes).
 4. Note the dump's hash (sha256). The next step accepts it only with the same hash.
 
-> **Developer** Imports need the developer account and a fresh password check: `POST /v1/admin/import/batches` (`source`, `job_id`, `dump_sha256`), `…/{id}/dry-run`, `…/{id}/approve` (`report_hash`), `…/{id}/commit`, `…/{id}/revert`. For CLEANUS, send `cleanus_aes_keys` with the dry run and the commit.
+> **Note** (developer) Imports need the developer account and a fresh password check: `POST /v1/admin/import/batches` (`source`, `job_id`, `dump_sha256`), `…/{id}/dry-run`, `…/{id}/approve` (`report_hash`), `…/{id}/commit`, `…/{id}/revert`. For CLEANUS, send `cleanus_aes_keys` with the dry run and the commit.
 
 > **Warning** Dumps hold customers' personal data. Never keep them on a PC, in a messenger or on GitHub; move them only to the server. The server deletes old dumps after 30 days.
 
