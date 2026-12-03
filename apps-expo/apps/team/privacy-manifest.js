@@ -3,8 +3,9 @@
  * in docs/store/team-app.md and docs/store/console-desk-privacy.md: no tracking, no analytics, no advertising, every
  * purpose is the app's function. Required-reason APIs: the set React Native and Expo modules use, as the customer app
  * declares it (apps/customer/app.config.ts, left untouched while its build is in review).
+ * CommonJS with a .d.ts beside it, as console/variants.js: Expo loads app.config.ts's imports with plain require.
  */
-export const TEAM_COLLECTED = [
+const TEAM_COLLECTED = [
   'Name',
   'PhoneNumber',
   'OtherFinancialInfo',
@@ -15,20 +16,13 @@ export const TEAM_COLLECTED = [
   'DeviceID',
   'ProductInteraction',
   'CrashData',
-] as const;
-export const DESK_COLLECTED = [
-  'Name',
-  'EmailAddress',
-  'UserID',
-  'CustomerSupport',
-  'OtherUserContent',
-  'ProductInteraction',
-] as const;
+];
+const DESK_COLLECTED = ['Name', 'EmailAddress', 'UserID', 'CustomerSupport', 'OtherUserContent', 'ProductInteraction'];
 
 /** Not linked to the person: crash reports are stripped of phone numbers and e-mails (client_errors, 14 days). */
-const UNLINKED = new Set<string>(['CrashData']);
+const UNLINKED = new Set(['CrashData']);
 
-export function privacyManifest(types: readonly string[]) {
+function privacyManifest(types) {
   return {
     NSPrivacyTracking: false,
     NSPrivacyTrackingDomains: [],
@@ -58,3 +52,5 @@ export function privacyManifest(types: readonly string[]) {
     ],
   };
 }
+
+module.exports = { TEAM_COLLECTED, DESK_COLLECTED, privacyManifest };
