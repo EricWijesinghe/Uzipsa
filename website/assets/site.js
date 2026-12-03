@@ -92,6 +92,7 @@ function applyCopy() {
   document.querySelectorAll('[data-brand-name]').forEach((el) => { el.textContent = brandName(); });
   renderServices();
   renderProof();
+  renderShowcase();
   applyWebCopy();
   setTheme(document.documentElement.dataset.theme || 'dark'); // theme button label in the new language
 }
@@ -219,6 +220,37 @@ function applyBrand(b) {
   }
 }
 
+// Real photos of one home, dusty and clean, from the console (GET /v1/public/showcase); several shown pairs = one per
+// visit. Until one is shown the drawn placeholder stays (and crawlers without scripts always see it).
+let showcase = null;
+const SHOWCASE_PATH = /^\/v1\/files\/[0-9a-f]{32}\.(jpg|png|webp)$/;
+function pickShowcase(body) {
+  const pairs = (Array.isArray(body?.pairs) ? body.pairs : []).filter((p) => SHOWCASE_PATH.test(p.before_image) && SHOWCASE_PATH.test(p.after_image));
+  return pairs.length ? pairs[Math.floor(Math.random() * pairs.length)] : null;
+}
+function renderShowcase() {
+  const ba = document.querySelector('.ba');
+  if (!ba || !showcase) return;
+  const cap = showcase.caption?.[lang] || showcase.caption?.ko || '';
+  for (const side of ['before', 'after']) {
+    const layer = ba.querySelector(`.layer.${side}`);
+    let img = layer.querySelector('img');
+    if (!img) {
+      img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.width = showcase.width;
+      img.height = showcase.height;
+      img.src = API + showcase[`${side}_image`];
+      layer.prepend(img);
+    }
+    img.alt = cap ? `${cap} · ${text(`ba_${side}`)}` : text(`ba_${side}`);
+  }
+  ba.classList.add('photos');
+  const caption = document.getElementById('ba-caption');
+  if (caption) { caption.textContent = cap; caption.hidden = !cap; }
+}
+
 function beforeAfter() {
   const ba = document.querySelector('.ba');
   if (!ba) return;
@@ -288,10 +320,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   reveal();
   const year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
-  const [n, svc, brand] = await Promise.allSettled([fetch('/assets/services.json').then((r) => r.json()), getJson('/v1/services'), getJson('/v1/brand')]);
+  const [n, svc, brand, shots] = await Promise.allSettled([fetch('/assets/services.json').then((r) => r.json()), getJson('/v1/services'), getJson('/v1/brand'), getJson('/v1/public/showcase')]);
   if (n.status === 'fulfilled') names = n.value;
   if (svc.status === 'fulfilled' && Array.isArray(svc.value)) services = svc.value;
   if (brand.status === 'fulfilled') applyBrand(brand.value);
+  if (shots.status === 'fulfilled') showcase = pickShowcase(shots.value);
   applyCopy();
   try { proof = await getJson('/v1/public/proof'); renderProof(); } catch { /* optional section stays hidden */ }
 });

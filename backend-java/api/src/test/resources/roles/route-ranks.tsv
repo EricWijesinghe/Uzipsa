@@ -551,3 +551,8 @@ CUSTOMER	GET /v1/bookings/{id}/intake
 CUSTOMER	POST /v1/bookings/{id}/intake
 CUSTOMER	GET /v1/bookings/{id}/timeline
 CUSTOMER	POST /v1/bookings/alias-lookup
+ADMIN	GET /v1/admin/showcase
+ADMIN	POST /v1/admin/showcase
+ADMIN	PUT /v1/admin/showcase/{id}
+ADMIN	DELETE /v1/admin/showcase/{id}
+PUBLIC	GET /v1/public/showcase

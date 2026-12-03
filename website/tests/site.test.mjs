@@ -138,3 +138,100 @@ ${sel} {`)[1].split('}')[0];
     assert.match(read(site, page), new RegExp(`<p class="no-extra">${NO_EXTRA.ko}</p>\\s*<button type="button" class="pay"`), page);
   }
 });
+
+// M14.4 before/after slider: real photos from GET /v1/public/showcase once the console shows a pair, the drawn
+// placeholder until then. The slider is a native range input (role slider, aria-valuenow, arrow keys and touch drag).
+function fakeNode(tag = 'div') {
+  const kids = [];
+  const attrs = {};
+  const listeners = {};
+  const classes = new Set();
+  const props = {};
+  return {
+    tag, kids, attrs, listeners, props, hidden: true, textContent: '',
+    style: { setProperty(k, v) { props[k] = v; } },
+    classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) },
+    prepend(c) { kids.unshift(c); },
+    addEventListener(type, fn) { listeners[type] = fn; },
+    querySelector(sel) { return sel === 'img' ? kids.find((k) => k.tag === 'img') || null : null; },
+  };
+}
+
+function loadSlider(lang) {
+  const before = fakeNode();
+  const after = fakeNode();
+  const input = fakeNode('input');
+  input.value = '50';
+  const ba = fakeNode();
+  ba.querySelector = (sel) => ({ '.layer.before': before, '.layer.after': after, input }[sel] || null);
+  const caption = fakeNode('p');
+  const document = {
+    documentElement: { dataset: {}, lang: 'ko' },
+    querySelector: (sel) => (sel === '.ba' ? ba : null), querySelectorAll: () => [], addEventListener() {},
+    getElementById: (id) => (id === 'ba-caption' ? caption : null),
+    createElement: (tag) => fakeNode(tag),
+  };
+  const ctx = vm.createContext({
+    document, location: { hostname: 'shop.example' }, navigator: { language: lang },
+    localStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: true }),
+    fetch: () => Promise.reject(new Error('offline')), Intl, URL, URLSearchParams,
+  });
+  vm.runInContext(read(site, 'assets/site.js'), ctx);
+  return { ba, before, after, input, caption, run: (code) => vm.runInContext(code, ctx) };
+}
+
+const PAIR = {
+  pairs: [{ id: 'p1', before_image: `/v1/files/${'a'.repeat(32)}.jpg`, after_image: `/v1/files/${'b'.repeat(32)}.webp`, width: 1600, height: 900,
+    caption: { ko: '거실 청소 전후', en: 'Living room' } }],
+};
+
+test('the slider markup is a labelled native range over the two layers, with tags that survive a language change', () => {
+  const html = read(site, 'index.html');
+  const ba = /<div class="ba reveal">([\s\S]*?)<\/div>\s*<p class="ba-caption" id="ba-caption" hidden><\/p>/.exec(html);
+  assert.ok(ba, 'slider block and its caption line');
+  assert.match(ba[1], /<div class="layer before"><span class="tag" data-t="ba_before">청소 전<\/span><\/div>/);
+  assert.match(ba[1], /<div class="layer after"><span class="tag" data-t="ba_after">청소 후<\/span><\/div>/);
+  assert.match(ba[1], /<input type="range" min="0" max="100" value="50" step="1" aria-label="[^"]+">/);
+  assert.match(read(site, 'assets/site.css'), /\.ba:focus-within \{ outline:/, 'the hidden range input still shows keyboard focus');
+});
+
+test('moving the slider (drag, touch or arrow keys) moves the split', () => {
+  const s = loadSlider('ko');
+  s.run('beforeAfter()');
+  assert.equal(s.ba.props['--split'], '50%');
+  s.input.value = '30';
+  s.input.listeners.input();
+  assert.equal(s.ba.props['--split'], '30%');
+});
+
+test('a shown pair puts both real photos in, lazy loaded, with alt texts and the caption', () => {
+  const s = loadSlider('ko');
+  s.run(`showcase = pickShowcase(${JSON.stringify(PAIR)}); renderShowcase()`);
+  const [b] = s.before.kids;
+  const [a] = s.after.kids;
+  assert.equal(b.src, PAIR.pairs[0].before_image);
+  assert.equal(a.src, PAIR.pairs[0].after_image);
+  for (const img of [a, b]) {
+    assert.equal(img.loading, 'lazy');
+    assert.equal(img.width, 1600);
+    assert.equal(img.height, 900);
+  }
+  assert.equal(b.alt, '거실 청소 전후 · 청소 전');
+  assert.equal(a.alt, '거실 청소 전후 · 청소 후');
+  assert.ok(s.ba.classList.contains('photos'));
+  assert.equal(s.caption.textContent, '거실 청소 전후');
+  assert.equal(s.caption.hidden, false);
+  s.run('lang = "en"; renderShowcase()');
+  assert.equal(s.before.kids.length, 1, 'a language change keeps the same photo');
+  assert.equal(b.alt, 'Living room · Before');
+});
+
+test('with no pair (or a path that is not one of our files) the drawn placeholder stays', () => {
+  const s = loadSlider('ko');
+  s.run('showcase = pickShowcase({ pairs: [] }); renderShowcase()');
+  assert.equal(s.before.kids.length, 0);
+  assert.equal(s.ba.classList.contains('photos'), false);
+  const odd = { pairs: [{ ...PAIR.pairs[0], before_image: 'https://elsewhere.example/x.jpg' }] };
+  assert.equal(s.run(`pickShowcase(${JSON.stringify(odd)})`), null);
+  assert.equal(s.run('pickShowcase(null)'), null);
+});

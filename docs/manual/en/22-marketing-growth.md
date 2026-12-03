@@ -294,6 +294,38 @@ Send an ad by app push or SMS to customers who agreed to marketing messages.
 
 ---
 
+## 22.10 Upload before/after photos for the website (Admin only)
+
+The **"Slide to see the difference"** block on the website's home page is a photo you drag left and right to switch between before and after. Until photos are uploaded, a drawn example shows.
+
+**Rules first:**
+- Use **real photos of DODA's own jobs** only. Never another company's photos or photos from the internet.
+- Get the **customer's consent** to use the photos on the website first (keep it in a text or chat).
+- **No faces, addresses, unit numbers, door plates, mail, car plates or family photos** may be visible. Crop them out or use another photo.
+- You need **one before and one after photo of the same spot from the same angle**, with the same shape (for example both landscape).
+- JPEG, PNG or WebP, at most 3 MB each, at least 480 pixels on the short side.
+- The server removes location (GPS) and camera data from the photos.
+
+### Upload a pair
+
+1. In the console's left menu, click **[Banners]**.
+2. Under the banner list, in **Website before/after photos**, click **[New before/after pair]**.
+3. Click **[Pick the before photo]** and choose the before photo.
+4. Click **[Pick the after photo]** and choose the after photo.
+5. Fill in **Caption (Korean)** and **Caption (English)** (120 characters at most, may stay empty). Example: `Living room, move-in clean`
+6. Leave **Show on the website** on and click **[Save]**.
+
+**Success looks like:** "Saved" appears and the two photos show side by side in the list. Reload the website a few minutes later and the photos are in the slider.
+
+### Show, hide, delete
+
+- Switching a pair off takes it off the website at once (copies left in visitors' browsers expire within a day).
+- With several pairs on, each visit shows one of them. With all off, the drawn example shows again.
+- If a customer withdraws consent, **[Delete]** the pair. The server removes the photo files automatically a few days later.
+- Every upload, change and delete is kept in the **audit log**.
+
+---
+
 ## If something goes wrong
 
 | You see | Do this |
