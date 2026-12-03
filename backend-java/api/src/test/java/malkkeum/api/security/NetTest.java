@@ -67,6 +67,21 @@ class NetTest {
     }
 
     @Test
+    void adminTemporaryPasswordCountsWithSignInForAnyStaffId() {
+        for (String id : List.of("0190a4c2-7b1e-7c3d-9e4f-123456789abc", "x", "%30")) {
+            assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/admin/staff/" + id + "/temp-password"), id);
+        }
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff/x/access"), "other staff routes keep the general budget");
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff//temp-password"), "no id: no route");
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff/a/b/temp-password"), "one segment only");
+        RateLimit.Limiter l = limiter(2, 0);
+        Ip a = ip("10.0.0.9");
+        assertTrue(l.check(RateLimit.bucketFor("/v1/auth/staff/login"), a, 0));
+        assertTrue(l.check(RateLimit.bucketFor("/v1/admin/staff/one/temp-password"), a, 0));
+        assertFalse(l.check(RateLimit.bucketFor("/v1/admin/staff/two/temp-password"), a, 0), "sign-in and temporary passwords share one budget");
+    }
+
+    @Test
     void callDeskWebhooksCountAsWebhooks() {
         for (String p : List.of("/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
                 "/v1/webhooks/cleanus/orders")) {

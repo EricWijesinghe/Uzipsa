@@ -35,6 +35,12 @@ public final class RateLimit {
     static final int INTAKE_PER_HOUR = 20;
     static final long INTAKE_WINDOW_NANOS = Duration.ofHours(1).toNanos();
 
+    /**
+     * The admin temporary-password route (M10.1, Java only) sets a password like sign-in does, so it counts in the sign-in
+     * budget. Matched by its route pattern: every staff id shares the one per-address budget.
+     */
+    static final java.util.regex.Pattern TEMP_PASSWORD_ROUTE = java.util.regex.Pattern.compile("/v1/admin/staff/[^/]+/temp-password");
+
     private RateLimit() {}
 
     public enum Bucket {
@@ -66,7 +72,7 @@ public final class RateLimit {
             case "/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
                  "/v1/webhooks/cleanus/orders" -> Bucket.WEBHOOK;
             case "/v1/public/intake", "/v1/public/intake/submit" -> Bucket.INTAKE;
-            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") ? Bucket.AUTH
+            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") || TEMP_PASSWORD_ROUTE.matcher(path).matches() ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
         };
     }

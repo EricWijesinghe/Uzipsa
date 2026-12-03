@@ -1,5 +1,5 @@
 // Customer app calls for Version 1 (expo-port 01 §5). Paths are the server's; bodies follow the V1 contract (§5.3).
-// Not here on purpose: pay-now checkout, saved cards (`/bookings/{id}/deposit` with a card), points, referral, rescheduling,
+// Not here on purpose: saved cards (`/bookings/{id}/deposit` with a card), referral, rescheduling,
 // cash receipts, social sign-in (00-plan §11 "Not ported in V1").
 
 import { consultBody, type ConsultDraft, type Coupon, type Service, type ServiceGroup } from '@uzipsa/domain';
@@ -8,6 +8,7 @@ import type { Api } from './client';
 import { isApiError } from './errors';
 import { call, page, type UploadFile, upload } from './http';
 import {
+  bookingPriceSchema,
   bookingSchema,
   cancelPreviewSchema,
   checkoutIntentSchema,
@@ -26,6 +27,7 @@ import {
   type Json,
   type Me,
   type Slot,
+  walletSchema,
 } from './v1';
 
 const id = encodeURIComponent;
@@ -149,14 +151,53 @@ export const startCheckout = (api: Api, p: PayStart) =>
   });
 
 /**
+ * Pay-now extras (switch pay_now_discounts): the coupon, the points to use and the total the customer was shown, which
+ * the server checks against its own price (409 `price_changed`).
+ */
+export interface PayNowExtras {
+  couponId?: string | null;
+  expectedTotal?: number;
+  points?: number;
+}
+
+const payNowBooking = (draft: ConsultDraft, couponId?: string | null) => ({
+  ...consultBody(draft),
+  consult: false,
+  coupon_id: couponId ?? null,
+});
+
+/**
  * Pay-now (owner switch consult_first off): opens a checkout for a new fixed-price booking. The server sets the price;
  * the answer's `amount` is the final amount the Toss page charges. 400 `consultation_required` while the switch is on.
  */
-export const startBookingCheckout = (api: Api, method: string, draft: ConsultDraft) =>
+export const startBookingCheckout = (api: Api, method: string, draft: ConsultDraft, extras: PayNowExtras = {}) =>
   call(api, 'POST', '/v1/checkouts', {
-    body: { kind: 'booking', method, booking: { ...consultBody(draft), consult: false } },
+    body: {
+      kind: 'booking',
+      method,
+      booking: payNowBooking(draft, extras.couponId),
+      ...(extras.expectedTotal === undefined ? {} : { expected_total: extras.expectedTotal }),
+      ...(extras.points ? { points: extras.points } : {}),
+    },
     idempotent: true,
     schema: checkoutIntentSchema,
+  });
+
+/** The server's price for a pay-now draft with its coupon, read-only. 400 `quote_not_payable` for quote services. */
+export const bookingPrice = (api: Api, draft: ConsultDraft, couponId: string | null) =>
+  call(api, 'POST', '/v1/bookings/price', { body: payNowBooking(draft, couponId), schema: bookingPriceSchema });
+
+export const myPoints = (api: Api) => call(api, 'GET', '/v1/me/points', { schema: walletSchema });
+
+/**
+ * Pay-now with nothing to pay (switch pay_now_discounts): the coupon covers the whole price, so no method. The server
+ * books it only if its price is 0 too (409 `price_changed`); the answer must be a confirmed booking.
+ */
+export const bookCovered = (api: Api, draft: ConsultDraft, couponId: string | null) =>
+  call(api, 'POST', '/v1/bookings', {
+    body: { ...payNowBooking(draft, couponId), expected_total: 0 },
+    idempotent: true,
+    schema: depositResultSchema,
   });
 
 /** 409 `payment_pending`: ask again; `slot_full` after payment shows as paid but slot taken. */
