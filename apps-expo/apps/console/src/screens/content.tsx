@@ -3,7 +3,7 @@
 // Banners take an uploaded image.
 
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -121,8 +121,8 @@ export function contentBody(d: ContentDraft, item: ContentItem | null, lang = 'k
   };
 }
 
-/** `only` = one kind (the 배너 screen); otherwise every kind with a kind filter. */
-export function ContentList({ only }: { only?: string }) {
+/** `only` = one kind (the 배너 screen); otherwise every kind with a kind filter. `children` follow the list. */
+export function ContentList({ only, children }: { only?: string; children?: ReactNode }) {
   const { t, lang } = useT();
   const wide = useWide();
   const items = useAdmin(['content'], adminContent);
@@ -182,6 +182,7 @@ export function ContentList({ only }: { only?: string }) {
           );
         }}
       </Loaded>
+      {children}
       {editingHeld ? (
         <ContentForm
           key={editingHeld === 'new' ? 'new' : editingHeld.id}
