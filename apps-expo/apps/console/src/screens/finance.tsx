@@ -21,6 +21,7 @@ import { DataRow, FilterChips, InfoRow, SecondaryButton, Txt, light, radii, spac
 
 import { Card, LabeledField, Loaded, Muted, Reveal, Screen, s as kit, str } from '../kit';
 import { TaxSection, useExport, usePeriodQuery } from './finance-tax';
+import { Tabs } from './table';
 import PayoutAccountsScreen from './payout-accounts';
 
 export type Period = 'day' | 'week' | 'month' | 'custom';
@@ -105,15 +106,18 @@ export default function FinanceScreen() {
   );
   return (
     <View style={st.page}>
-      <FilterChips
-        options={[
-          { key: 'report' as Tab, label: t('fFinance') },
-          { key: 'tax' as Tab, label: t('tTaxSection') },
-          { key: 'payee' as Tab, label: t('cPayeeTitle') },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      {/* Underline tabs (design v1.9 x03): tabs never read as a filter. */}
+      <View style={st.tabs}>
+        <Tabs
+          tabs={[
+            { key: 'report' as Tab, label: t('fFinance') },
+            { key: 'tax' as Tab, label: t('tTaxSection') },
+            { key: 'payee' as Tab, label: t('cPayeeTitle') },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      </View>
       {/* A new tab fades in under its own key instead of cutting in (design spec 9). */}
       <Reveal key={tab} show style={st.tabBody}>
         {tab === 'payee' ? (
@@ -359,6 +363,7 @@ function Exports({ query }: { query: Query | null }) {
 const st = StyleSheet.create({
   page: { flex: 1, gap: space.sm, paddingTop: space.sm },
   tabBody: { flex: 1 },
+  tabs: { paddingHorizontal: space.xl },
   date: { flex: 1, minWidth: 140 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   kpi: {

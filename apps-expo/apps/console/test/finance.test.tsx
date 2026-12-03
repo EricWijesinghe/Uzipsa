@@ -142,7 +142,7 @@ describe('재무 screen', () => {
       'POST /v1/admin/finance/export/tax-invoices/re-export': needsStepUp('csv'),
       'POST /v1/admin/finance/tax-invoices/ti1/issued': { ...INVOICE, state: 'issued' },
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     expect(await screen.findByText('말끔상사 · 1234567890')).toBeTruthy();
     expectAccessiblePressables();
 
@@ -208,7 +208,7 @@ describe('재무 screen', () => {
       'GET /v1/admin/finance/export/withholding': needsStepUp('csv'),
       'GET /v1/admin/finance/export/tax-invoices': needsStepUp('csv'),
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     await fireEvent.press((await screen.findAllByRole('button', { name: t('fPeriodWeek') }))[0]!);
     await fireEvent.press(await screen.findByRole('button', { name: t('tExportWithholding') }));
     await stepUp();
@@ -233,7 +233,7 @@ describe('재무 screen', () => {
         return fail(409, 'not_requested')();
       },
     });
-    await fireEvent.press(await screen.findByRole('button', { name: t('tTaxSection') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('tTaxSection') }));
     await fireEvent.press((await screen.findAllByRole('button', { name: t('tMarkIssued') }))[0]!);
     expect(await screen.findByText(t('tApprovalHint'))).toBeTruthy();
     expectAccessiblePressables();
@@ -247,7 +247,7 @@ describe('재무 screen', () => {
 
   it('still shows the payee approval list on its tab', async () => {
     await mount(<FinanceScreen />, { ...REPORT, 'GET /v1/admin/payout-accounts': { items: [] } });
-    await fireEvent.press(await screen.findByRole('button', { name: t('cPayeeTitle') }));
+    await fireEvent.press(await screen.findByRole('tab', { name: t('cPayeeTitle') }));
     expect(await screen.findByText(t('cPayeeEmpty'))).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.getByText(t('cPayeeHint'))).toBeTruthy();
