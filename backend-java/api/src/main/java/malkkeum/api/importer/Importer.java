@@ -483,13 +483,13 @@ public final class Importer {
             return !refs.isEmpty() && Sql.on(db, "SELECT EXISTS (" + String.join(" UNION ALL ", refs) + ")", id).query(Boolean.class).single();
         }
 
+        /** The booking row as compared; a revert of a newer batch moves updated_at and version without an office edit. */
+        private static final String ROW_NOW = "(to_jsonb(b) - 'updated_at' - 'version')";
+
         /**
          * Keeps each booking the batch inserted or updated as it stood right after the commit (the whole row), so a revert
          * can tell whether the office has changed it since.
          */
-        /** The booking row as compared; a revert of a newer batch moves updated_at and version without an office edit. */
-        private static final String ROW_NOW = "(to_jsonb(b) - 'updated_at' - 'version')";
-
         static void snapshotAfter(JdbcClient db, UUID batch) {
             Sql.on(db, "UPDATE import_log l SET after = (SELECT " + ROW_NOW + " FROM bookings b WHERE b.id::text = l.dst_id)"
                     + " WHERE l.batch_id = $1 AND l.dst_table = 'bookings' AND l.kind IN ('dst_insert', 'dst_update')", batch).update();
