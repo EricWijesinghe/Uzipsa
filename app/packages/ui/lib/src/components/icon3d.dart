@@ -328,7 +328,10 @@ class _Icon3DArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = Icon3DRegistry.of(id);
-    final logo = id == _brandArt ? BrandScope.of(context).logoUrl : null;
+    // An office's own icon arrives as its public link in place of an art id.
+    final logo = id == _brandArt
+        ? BrandScope.of(context).logoUrl
+        : (id.startsWith('https://') || id.startsWith('http://') ? id : null);
     final dimIdle = idle && spec.hasIdle;
     final plate = Clay3DPlate(
       icon: spec.icon,

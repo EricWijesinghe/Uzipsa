@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimen
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useApi } from '@uzipsa/api';
-import { dDay, groupTitle, isActive, isListed, v1Stage, type ServiceGroup } from '@uzipsa/domain';
+import { dDay, groupTitle, isActive, isListed, serviceIcon, v1Stage, type ServiceGroup } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, ListRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
@@ -174,7 +174,7 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
       </Txt>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/service/${sv.code}`)} style={s.recRow}>
         <View style={s.recDisc}>
-          <Icon id={`svc_${sv.code}`} size={60} />
+          <Icon id={serviceIcon(sv)} size={60} />
         </View>
         <View style={s.recText}>
           <Txt variant="title">{pick(p.title, lang)}</Txt>
@@ -253,7 +253,7 @@ function PickList() {
       {(services.data ?? []).filter(isListed).map((sv) => (
         <ListRow
           key={sv.code}
-          leading={<Icon id={`svc_${sv.code}`} size={36} />}
+          leading={<Icon id={serviceIcon(sv)} size={36} />}
           title={service(sv.code)}
           onPress={() => router.push(`/service/${sv.code}`)}
         />

@@ -24,6 +24,8 @@ public final class Uploads {
     public static final List<String> IMAGE_EXTS = List.of("jpg", "png", "webp", "heic");
     /** JSON keys whose string values hold stored photo paths; free text elsewhere is never turned into a live link. */
     static final Set<String> PHOTO_KEYS = Set.of("url", "image_url", "logo_url", "photo", "photos", "before", "after", "before_photos", "after_photos");
+    /** Keys whose stored paths become unsigned public links: service icons, served only while in use (ServiceIcons.inUse). */
+    static final Set<String> PUBLIC_KEYS = Set.of("icon");
 
     private Uploads() {}
 
@@ -57,29 +59,34 @@ public final class Uploads {
      * on {@code base}. Takes and returns SerdeJson values (Map/List/scalars); the input is not changed.
      */
     public static Object signUrls(Object v, byte[] dataKey, String publicBaseUrl, String base, long now) {
-        return signUnder(v, new Signer(urlKey(dataKey), publicBaseUrl, base, expiryBucket(now)), false);
+        return signUnder(v, new Signer(urlKey(dataKey), publicBaseUrl, base, expiryBucket(now)), "");
     }
 
     private record Signer(byte[] key, String publicBaseUrl, String base, long exp) {
-        Optional<String> signedFor(String stored) {
+        Optional<String> nameOf(String stored) {
             String path = stored.startsWith(publicBaseUrl) ? stored.substring(publicBaseUrl.length()) : stored;
             if (!path.startsWith("/files/")) return Optional.empty();
-            String name = path.substring("/files/".length());
-            if (!safeName(name)) return Optional.empty();
-            return Optional.of(base + "/v1/files/" + name + "?exp=" + exp + "&sig=" + sign(key, name, exp));
+            return Optional.of(path.substring("/files/".length())).filter(Uploads::safeName);
+        }
+
+        /** The live link for a string under {@code key}: signed for photo keys, public for icon keys, else unchanged. */
+        String linkFor(String key, String stored) {
+            if (PHOTO_KEYS.contains(key)) return nameOf(stored).map(n -> base + "/v1/files/" + n + "?exp=" + exp + "&sig=" + sign(this.key, n, exp)).orElse(stored);
+            if (PUBLIC_KEYS.contains(key)) return nameOf(stored).map(n -> base + "/v1/files/" + n).orElse(stored);
+            return stored;
         }
     }
 
-    private static Object signUnder(Object v, Signer s, boolean photo) {
-        if (v instanceof String str) return photo ? s.signedFor(str).orElse(str) : str;
+    private static Object signUnder(Object v, Signer s, String key) {
+        if (v instanceof String str) return s.linkFor(key, str);
         if (v instanceof List<?> items) {
             List<Object> out = new ArrayList<>(items.size());
-            for (Object x : items) out.add(signUnder(x, s, photo));
+            for (Object x : items) out.add(signUnder(x, s, key));
             return out;
         }
         if (v instanceof Map<?, ?> m) {
             Map<String, Object> out = m instanceof TreeMap<?, ?> ? new TreeMap<>() : new LinkedHashMap<>();
-            m.forEach((k, x) -> out.put((String) k, signUnder(x, s, PHOTO_KEYS.contains((String) k))));
+            m.forEach((k, x) -> out.put((String) k, signUnder(x, s, (String) k)));
             return out;
         }
         return v;
