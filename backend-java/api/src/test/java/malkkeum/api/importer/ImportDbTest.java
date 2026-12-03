@@ -66,11 +66,13 @@ class ImportDbTest {
     void clean() {
         TestDb.truncate(db, t.tx(), "import_log, import_rows, booking_aliases, import_stage_brain_rows, import_stage_cleanus_rows, import_stage_counselor_rows,"
                 + " import_batches, message_archive, user_consents, import_photo_index, import_wallet_statements, price_addons, "
-                + String.join(", ", SIDE_EFFECTS) + ", booking_tags, tags, bookings, users, " + DESK);
+                + String.join(", ", SIDE_EFFECTS) + ", booking_tags, tags, import_files, pro_aliases,"
+                + " bookings, contracts, pros, users, " + DESK);
         Sql.on(db, "UPDATE price_adjustments SET multiplier = 1.150 WHERE kind = 'condition' AND code = 'occupied'").update();
         Sql.on(db, "UPDATE price_adjustments SET multiplier = 1.050 WHERE kind = 'housing' AND code = 'villa'").update();
         Features.set(db, Features.IMPORT_COUNSELOR, false);
         Features.set(db, Features.IMPORT_BRAIN, true);
+        Features.set(db, Features.IMPORT_CLEANUS, false);
         Sql.on(db, "INSERT INTO services (code, pricing) VALUES ($1, '{}'::jsonb) ON CONFLICT DO NOTHING", SERVICE).update();
     }
 
@@ -301,6 +303,7 @@ class ImportDbTest {
     void cleanusNeedsTheKeyDedupesByPhoneAndArchivesMessages() throws Exception {
         try (Connection brain = source(Source.BRAIN); Connection src = source(Source.CLEANUS)) {
             importAll(Source.BRAIN, brain, Map.of());
+            Sql.on(db, "INSERT INTO pros (phone, name) VALUES ('01000003333', '시험파트너')").update();
 
             assertEquals("cleanus_company_id_missing", assertThrows(ApiError.class, () -> importer.stage(Source.CLEANUS, src, null, SHA, null, DEV)).code());
             UUID noKey = stage(Source.CLEANUS, src);
@@ -314,14 +317,23 @@ class ImportDbTest {
             assertEquals(3, n(v, "flagged", "phone_needs_key"));
             assertEquals(0, n(v, "entities", "orders", "new"));
             importer.approve(noKey, (String) v.get("report_hash"), DEV);
+            assertEquals("import_switched_off", assertThrows(ApiError.class, () -> importer.commit(noKey, KEYS, DEV)).code(),
+                    "the owner signs the report before the developer lets a CLEANUS commit through");
+            Features.set(db, Features.IMPORT_CLEANUS, true);
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE (data -> 'password_hash') IS NOT NULL OR (data -> 'phone_hash') IS NOT NULL"
+                    + " OR src_table = 'user_auths'"), "no credential or CLEANUS hash is staged");
+            assertEquals(0, count("SELECT count(*) FROM import_stage_cleanus_rows WHERE src_table IN ('company_members', 'users', 'contracts', 'files')"
+                    + " AND data::text LIKE '%남의%' OR data->>'storage_key' = 'contracts/other-company.pdf'"), "no other company's member, contract or file");
+            assertEquals(2, n(v, "flagged", "leader_phone_needs_key"));
             ApiError changed = assertThrows(ApiError.class, () -> importer.commit(noKey, KEYS, DEV));
             assertEquals("import_report_changed", changed.code(), "a key at commit changes the plan, so the approved report no longer holds");
 
             Run run = importAll(Source.CLEANUS, src, KEYS);
             v = run.view();
-            assertEquals(4, n(v, "entities", "orders", "source_rows"), "DODA's orders only");
+            assertEquals(5, n(v, "entities", "orders", "source_rows"), "DODA's orders only");
             assertEquals(2, n(v, "entities", "orders", "new"));
             assertEquals(1, n(v, "entities", "orders", "dropped", "subcontract_q3"));
+            assertEquals(1, n(v, "entities", "orders", "dropped", "subcontract_in_flight"));
             assertEquals(1, n(v, "entities", "orders", "dropped", "phone_undecryptable"));
             assertEquals(2, n(v, "entities", "order_message_logs", "new"));
             assertEquals(1, n(v, "entities", "order_message_logs", "dropped", "order_not_imported"));
@@ -337,17 +349,37 @@ class ImportDbTest {
             assertEquals(1, count("SELECT count(*) FROM message_archive WHERE phone_masked = '010****1111'"));
             assertEquals(2, count("SELECT count(*) FROM booking_aliases WHERE alias IN ('11-AAA', '00000000-0000-4000-8000-000000000001')"));
             assertCleanusColumnsPrivacyAndTags(v);
+            assertCleanusPeopleContractsAndSigns(v);
             assertNoSideEffects();
 
             Run again = importAll(Source.CLEANUS, src, KEYS);
+            assertEquals(1, n(again.view(), "entities", "company_members", "unchanged"));
+            assertEquals(1, n(again.view(), "entities", "order_inspection_signs", "unchanged"));
+            assertEquals(1, n(again.view(), "entities", "contracts", "unchanged"));
+            assertEquals(2, count("SELECT count(*) FROM pros"), "a re-run adds no leader");
+            assertEquals(2, count("SELECT count(*) FROM import_files"), "a re-run adds no file row");
             assertEquals(2, n(again.view(), "entities", "order_message_logs", "unchanged"));
             assertEquals(2, count("SELECT count(*) FROM message_archive"));
             assertEquals(2, n(again.view(), "entities", "company_tag_values", "unchanged"));
+
+            try (Statement st = src.createStatement()) {
+                st.executeUpdate("UPDATE company_members SET status = 'CLOSED' WHERE id = 1");
+            }
+            Run left = importAll(Source.CLEANUS, src, KEYS);
+            assertEquals(1, n(left.view(), "flagged", "leaders_gone_from_cleanus_suspended"));
+            assertEquals(1, count("SELECT count(*) FROM pros WHERE phone = '01000002222' AND status = 'suspended'"),
+                    "a leader who left CLEANUS after the import loses the team app");
+            assertEquals(1, count("SELECT count(*) FROM bookings WHERE number = 'IC-1' AND pro_id IS NULL"));
+            importer.revert(left.id(), DEV);
+            assertEquals(1, count("SELECT count(*) FROM pros WHERE phone = '01000002222' AND status = 'verified'"), "the revert lets the leader back in");
 
             importer.revert(again.id(), DEV);
             importer.revert(run.id(), DEV);
             assertEquals(0, count("SELECT count(*) FROM message_archive") + count("SELECT count(*) FROM bookings WHERE source_system = 'cleanus'"));
             assertEquals(0, count("SELECT count(*) FROM tags") + count("SELECT count(*) FROM booking_tags"), "the revert takes the imported tags too");
+            assertEquals(0, count("SELECT count(*) FROM pros WHERE kind = 'crew'") + count("SELECT count(*) FROM pro_aliases") + count("SELECT count(*) FROM contracts")
+                    + count("SELECT count(*) FROM import_files") + count("SELECT count(*) FROM brands"), "the revert takes the leaders, contracts, file list and brand");
+            assertEquals(1, count("SELECT count(*) FROM pros WHERE phone = '01000003333' AND kind = 'partner'"), "the partner who was there before stays");
             assertEquals(3, count("SELECT count(*) FROM users"), "the brain customers stay; only the one CLEANUS created goes");
         }
     }
@@ -376,6 +408,43 @@ class ImportDbTest {
         assertEquals(1, count("SELECT count(*) FROM tags WHERE tag_group = '청소종류' AND name = '입주' AND NOT active AND visible_customer"));
         assertEquals(2, count("SELECT count(*) FROM booking_tags bt JOIN bookings b ON b.id = bt.booking_id WHERE b.number = 'IC-1'"),
                 "the deleted value's order carries the live value of the same name");
+    }
+
+    /** M7.3 leftovers: the leader as a crew pro, brand, contract and leader on the booking, the sign indexed by its R2 key. */
+    private static void assertCleanusPeopleContractsAndSigns(Map<String, Object> v) {
+        assertEquals(4, n(v, "entities", "company_members", "source_rows"), "DODA's members only");
+        assertEquals(1, n(v, "entities", "company_members", "new"));
+        assertEquals(1, n(v, "entities", "company_members", "dropped", "office_member_invite_by_hand"));
+        assertEquals(1, n(v, "entities", "company_members", "dropped", "member_closed"));
+        assertEquals(1, n(v, "entities", "company_members", "dropped", "phone_used_by_another_pro"));
+        assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", "company_members", "balanced"));
+        assertEquals(1, n(v, "flagged", "leader_phone_used_by_another_pro"));
+        assertEquals(1, n(v, "flagged", "assigned_leader_not_imported"), "the closed leader's order keeps no leader");
+        assertEquals(1, count("SELECT count(*) FROM pros WHERE kind = 'crew' AND status = 'verified' AND phone = '01000002222' AND name = '시험팀장'"));
+        assertEquals(1, count("SELECT count(*) FROM pro_aliases a JOIN pros p ON p.id = a.pro_id WHERE a.alias = '00000000-0000-4000-8000-0000000000e1'"
+                + " AND a.source = 'cleanus' AND p.phone = '01000002222'"));
+        assertEquals(1, count("""
+                SELECT count(*) FROM bookings b JOIN pros p ON p.id = b.pro_id JOIN brands br ON br.id = b.brand_id JOIN contracts c ON c.id = b.contract_id
+                 WHERE b.number = 'IC-1' AND p.phone = '01000002222' AND br.name = '시험브랜드' AND c.title = '시험 계약서' AND c.active"""));
+        assertEquals(1, count("SELECT count(*) FROM bookings WHERE number = 'IC-2' AND pro_id IS NULL AND brand_id IS NULL AND contract_id IS NULL"));
+        assertEquals(1, n(v, "brands", "new"));
+        assertEquals(1, n(v, "entities", "contracts", "new"));
+        assertEquals(1, count("SELECT count(*) FROM import_files f JOIN contracts c ON c.id = f.contract_id WHERE f.kind = 'contract_doc'"
+                + " AND f.storage_key = 'contracts/test-contract-0001.pdf' AND f.bytes = 4096 AND f.copied_at IS NULL"));
+        assertEquals(2, n(v, "entities", "order_inspection_signs", "source_rows"));
+        assertEquals(1, n(v, "entities", "order_inspection_signs", "new"));
+        assertEquals(1, n(v, "entities", "order_inspection_signs", "dropped", "order_not_imported"));
+        assertEquals(Boolean.TRUE, Json.at(v, "report", "entities", "order_inspection_signs", "balanced"));
+        assertEquals(1, count("""
+                SELECT count(*) FROM import_files f JOIN bookings b ON b.id = f.booking_id JOIN pros p ON p.id::text = f.meta ->> 'signed_by'
+                 WHERE b.number = 'IC-1' AND f.kind = 'inspection_sign' AND f.storage_key = 'signs/test-sign-0001.png' AND f.content_type = 'image/png'
+                   AND f.meta ->> 'notice' = '(CLEANUS 기록: 고지 문구 없이 받은 사인)' AND f.meta ->> 'signed_at' = '2026-10-20T17:40+09:00'
+                   AND f.copied_to IS NULL"""));
+        assertEquals(0, count("SELECT count(*) FROM inspection_signs"), "signs wait for the R2 copy (D7)");
+        assertEquals(Json.obj("contract_files_waiting_for_r2", 1L, "inspection_sign_files_waiting_for_r2", 1L, "office_members_to_invite", 1L,
+                "subcontracts_in_flight_kept_in_cleanus", 1L), Json.at(v, "report", "later"));
+        assertEquals("keep_in_cleanus_until_done", Json.at(v, "report", "decisions", "d8_subcontract_in_flight"));
+        assertTrue(((String) v.get("summary_ko")).contains("R2 열람 권한"));
     }
 
     /** Uzipsa as the office set it up before the import: a staff list, a brand, a region, a quick tag and a call of its own. */

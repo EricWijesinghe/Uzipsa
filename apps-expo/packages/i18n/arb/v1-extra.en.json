@@ -1311,5 +1311,7 @@
   "afHint": "On: the desk, admin and team apps can fill passwords and text codes saved for this address. Needs the Apple Team ID under app links and the app-signing key fingerprints below.",
   "ruleStaleAccountDays": "Switch off unused staff accounts after (days: 0 = never, else 30 or more)",
   "ruleStaleIncludesAdmins": "Also switch off unused admin accounts",
-  "cRbDaily": "Every day"
+  "cRbDaily": "Every day",
+  "imclDevSwitch": "CLEANUS data import",
+  "imclDevHint": "Switch on only after the owner signed the CLEANUS reconciliation report. On, an approved import (bookings, team leaders, contracts, sign list) can be committed. Dry runs and reverts work while it is off."
 }

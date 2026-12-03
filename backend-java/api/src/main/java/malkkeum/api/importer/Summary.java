@@ -33,6 +33,17 @@ final class Summary {
         Map<String, Object> users = (Map<String, Object>) r.get("users");
         sb.append("· 고객: 전화번호 ").append(users.get("distinct_phones")).append("개 중 기존 ").append(users.get("existing")).append(", 새로 ")
                 .append(users.get("new")).append('\n');
+        Map<String, Object> brands = (Map<String, Object>) r.get("brands");
+        if (brands != null) {
+            sb.append("· 브랜드: ").append(brands.get("wanted")).append("개 중 기존 ").append(brands.get("existing")).append(", 새로 ").append(brands.get("new")).append('\n');
+        }
+        Map<String, Object> later = (Map<String, Object>) r.get("later");
+        if (later != null) {
+            sb.append("· 나중에 할 일: 검수 사인 이미지 ").append(later.get("inspection_sign_files_waiting_for_r2")).append("건과 계약서 파일 ")
+                    .append(later.get("contract_files_waiting_for_r2")).append("건은 R2 열람 권한을 받은 뒤 복사 (지금은 목록만), 진행 중인 하청 ")
+                    .append(later.get("subcontracts_in_flight_kept_in_cleanus")).append("건은 CLEANUS에서 끝까지 진행, 사무실 직원 ")
+                    .append(later.get("office_members_to_invite")).append("명은 콘솔에서 따로 초대 (팀장은 전화번호 인증으로 팀 앱에 들어와요)\n");
+        }
         ((Map<String, Object>) r.get("money_by_month")).forEach((month, v) -> {
             Map<String, Object> m = (Map<String, Object>) v;
             sb.append("· ").append(month).append(": 예약 ").append(m.get("bookings")).append("건, 견적 ").append(m.get("quote")).append("원, 예약금 ")

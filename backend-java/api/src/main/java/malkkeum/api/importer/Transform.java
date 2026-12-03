@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,6 +62,21 @@ public final class Transform {
     /** One CLEANUS tag value as a tags row: {@code group} is the CLEANUS tag it belongs to. */
     public record Tag(String group, String name, String color, boolean multi, boolean representative, List<String> visibleRoles,
             boolean visibleCustomer, boolean active, int sort) {}
+
+    /** A CLEANUS team leader as a crew pros row (M1.3): phone is the decrypted, normalized number; alias the member uuid. */
+    public record Pro(String phone, String name, String status, String locale, String alias) {}
+
+    /** A leader, or why the member was not imported ({@code drop}) or what value is unknown ({@code unmapped}). */
+    public record ProResult(Pro pro, String drop, String unmapped) {
+        static ProResult dropped(String why) { return new ProResult(null, why, null); }
+
+        static ProResult unknown(String what) { return new ProResult(null, null, what); }
+    }
+
+    /** CLEANUS CompanyRole values; LEADER makes a crew pro, the office roles go to the staff invite list. */
+    static final Set<String> MEMBER_ROLES = Set.of("OWNER", "BRANCH_MANAGER", "MANAGER", "STAFF", "LEADER");
+    /** Locales a pros row may carry; any other CLEANUS preferred_language falls back to Korean. */
+    private static final Set<String> PRO_LOCALES = Set.of("ko", "en");
 
     /** A mapped row, or why it was not imported ({@code drop}) or what value is unknown ({@code unmapped}). */
     public record Result(Booking booking, String drop, String unmapped) {
@@ -141,6 +157,47 @@ public final class Transform {
     public static Optional<BrainRule> brainRule(Map<String, Object> r) {
         return brainKey(r).map(k -> BRAIN_FLAGS.stream().filter(x -> x.matches(k)).findFirst().orElseThrow());
     }
+
+    /** Whether a CLEANUS order is still being worked (neither closed nor cancelled), as at the freeze. */
+    static boolean open(Object status) { return !List.of("CLOSED", "CANCELED").contains(text(status)); }
+
+    /**
+     * A CLEANUS company member as a crew pro: only an active member with the LEADER role whose user is active or
+     * suspended and whose phone the keys can read. No credential is read; the leader signs in by phone code.
+     */
+    public static ProResult cleanusLeader(Map<String, Object> member, Map<String, Object> user, List<String> roles, Map<Integer, byte[]> keys) {
+        for (String r : roles) if (!MEMBER_ROLES.contains(r)) return ProResult.unknown("member_role:" + r);
+        String status = text(member.get("status"));
+        if (!List.of("ACTIVE", "CLOSED").contains(status)) return ProResult.unknown("member_status:" + status);
+        if (status.equals("CLOSED")) return ProResult.dropped("member_closed");
+        if (!roles.contains("LEADER")) return ProResult.dropped("office_member_invite_by_hand");
+        if (user == null) return ProResult.dropped("user_missing");
+        String us = text(user.get("status"));
+        String proStatus = switch (us) {
+            case "ACTIVE" -> "verified";
+            case "SUSPENDED" -> "suspended";
+            case "WITHDRAWN" -> "";
+            default -> null;
+        };
+        if (proStatus == null) return ProResult.unknown("user_status:" + us);
+        if (proStatus.isEmpty() || user.get("deleted_at") != null || user.get("phone") == null) return ProResult.dropped("user_withdrawn");
+        if (keys.isEmpty()) return ProResult.dropped("phone_needs_key");
+        String plain = decryptCleanus(text(user.get("phone")), keys).orElse(null);
+        if (plain == null) return ProResult.dropped("phone_undecryptable");
+        Optional<String> phone = Auth.normalizePhone(plain);
+        if (phone.isEmpty()) return ProResult.dropped("phone_invalid");
+        String locale = text(user.get("preferred_language")).toLowerCase(Locale.ROOT);
+        return new ProResult(new Pro(phone.get(), text(user.get("name")).strip(), proStatus, PRO_LOCALES.contains(locale) ? locale : "ko",
+                text(member.get("uuid"))), null, null);
+    }
+
+    /** The order's brand: the first name, in order, among its values of the CLEANUS tag named 브랜드; null when none. */
+    static String brand(List<List<String>> groupAndNames) {
+        return groupAndNames.stream().filter(t -> BRAND_GROUP.equals(t.get(0).strip())).map(t -> t.get(1)).sorted().findFirst().orElse(null);
+    }
+
+    /** The CLEANUS tag (group) whose values are DODA's sub-brands (schema map #24). */
+    static final String BRAND_GROUP = "브랜드";
 
     /** CLEANUS ScheduledTime (MORNING, AFTERNOON, BETWEEN, ANY) and brain clean_time; empty for a value not known. */
     static Optional<Slot> slot(Object v) {
