@@ -45,7 +45,7 @@ public class SellerRoutes {
     private static final String DEFAULT_APPLE = "/assets/icon-192.png";
     private static final String DEFAULT_OG = "/assets/og-image.png";
     private static final String DEFAULT_ICON = "/assets/icon-512.png";
-    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
 
     /** Database-read fragments by (database, field), kept as long as the business row (a page flood is no DB flood). */
     private record Fragment(long at, String html) {}
@@ -159,7 +159,7 @@ public class SellerRoutes {
         StringBuilder rows = new StringBuilder();
         for (CancelPolicy.Tier t : policy.tiers()) {
             String when = t.minDays() == 0 ? "방문 당일 취소" : t.minDays() > 0 ? "방문일 " + t.minDays() + "일 전까지 취소" : "방문 후";
-            String what = t.percent() == null ? "앱에서 취소 불가, 고객센터 확인 후 처리"
+            String what = t.percent() == null ? "앱에서 취소 불가, 상담팀 확인 후 처리"
                     : t.percent() == 0 ? "전액 환불" : "결제 금액의 " + t.percent() + "% 취소 수수료 (최소 " + Seo.krw(policy.minFee()) + ")";
             rows.append("<li>").append(when).append(": ").append(what).append("</li>");
         }

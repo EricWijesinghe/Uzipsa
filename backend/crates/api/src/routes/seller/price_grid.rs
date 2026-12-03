@@ -2,30 +2,34 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 //! The website's price cards, rendered from the live services table into the served home page (seller-info field
-//! `price_grid`), so visitors without JavaScript and crawlers see the same cards and final prices the console set.
+//! `price_grid`), so visitors without JavaScript and crawlers see the same cards and prices the console set.
 //! The markup and rules mirror renderServices() in website/assets/site.js; website/tests/site.test.mjs checks both.
 
 use crate::{
     error::ApiResult,
-    seo::{escape_html, localized, unit_name},
+    seo::{escape_html, localized},
 };
 use domain::catalog::Pricing;
 use serde_json::Value;
 use sqlx::PgPool;
 
-pub const NO_EXTRA: &str = "결제 후 추가 금액이 발생하지 않습니다.";
 const GENERIC: &str = "청소 서비스";
 /// Tile tints per service: HUES in site.js.
-const HUES: [(&str, &str); 8] = [
+const HUES: [(&str, &str); 11] = [
     ("studio", "#1E9EBA"),
     ("kitchen", "#FF7A59"),
     ("bathroom", "#19C39A"),
     ("mattress", "#8B5CF6"),
     ("aircon", "#0EA5E9"),
     ("sofa", "#E11D74"),
+    ("move_out", "#F59E0B"),
+    ("move_in", "#10B981"),
+    ("whole_home", "#3B82F6"),
     ("window", "#06B6D4"),
     ("disinfection", "#65A30D"),
 ];
+/// Services that share one art (else svc_<code>): ART in site.js.
+const ART: [(&str, &str); 2] = [("move_in", "svc_move"), ("move_out", "svc_move")];
 /// Art that ships in website/assets/icons3d/: ICONS in site.js.
 const ICONS: [&str; 10] = [
     "svc_aircon",
@@ -40,7 +44,7 @@ const ICONS: [&str; 10] = [
     "svc_window",
 ];
 
-/// Every active service with a fixed price, in the console's order; a row that does not decode is left out, never the page.
+/// Every active service, in the console's order; a row that does not decode is left out, never the page.
 pub async fn html(db: &PgPool) -> ApiResult<String> {
     // to_jsonb(s)->>'icon' reads an icon column if one exists, else null; content.icon is the other place an icon can live.
     let rows: Vec<(String, Value, Value, Option<String>)> =
@@ -60,12 +64,8 @@ pub async fn html(db: &PgPool) -> ApiResult<String> {
     Ok(out)
 }
 
-/// One card, or "" for a service without a fixed price (quote services are never shown).
+/// One card: the from price with 부터, or 방문 견적 for a quote service.
 pub fn card(code: &str, pricing: &Pricing, content: &Value, icon: &Value) -> String {
-    let rows = rows(pricing);
-    if rows.is_empty() {
-        return String::new();
-    }
     let name = localized(&content["name"]);
     let desc = localized(if content["desc"].is_null() {
         &content["description"]
@@ -73,33 +73,23 @@ pub fn card(code: &str, pricing: &Pricing, content: &Value, icon: &Value) -> Str
         &content["desc"]
     });
     let hue = HUES.iter().find(|h| h.0 == code).map_or("var(--brand)", |h| h.1);
-    let mut h = format!(
+    let price = from_price(pricing).map_or_else(|| "방문 견적".to_string(), |p| format!("{} <small>부터</small>", won(p)));
+    format!(
         "<article class=\"card reveal in\" style=\"--hue: {hue}\"><div class=\"shine\"></div>\n<div class=\"glyph\" aria-hidden=\"true\">\
          <img class=\"icon3d\" src=\"{}\" alt=\"\" width=\"72\" height=\"72\" loading=\"lazy\" decoding=\"async\"></div>\n<h3>{}</h3><p>{}</p>\
-         <div class=\"price\">",
+         <div class=\"price\">{price}</div></article>\n",
         escape_html(&icon_src(code, icon)),
         escape_html(if name.is_empty() { GENERIC } else { &name }),
         escape_html(&desc)
-    );
-    if rows.len() == 1 && rows[0].0.is_empty() {
-        h.push_str(&rows[0].1);
-    } else {
-        h.push_str("<ul class=\"price-list\">");
-        for (label, price) in &rows {
-            h.push_str(&format!("<li><span>{}</span><b>{price}</b></li>", escape_html(label)));
-        }
-        h.push_str("</ul>");
-    }
-    h.push_str(&format!("</div><p class=\"no-extra\">{NO_EXTRA}</p></article>\n"));
-    h
+    )
 }
 
-/// [label, price] rows: priceRows() in site.js, Korean labels.
-fn rows(p: &Pricing) -> Vec<(String, String)> {
+/// A fixed price, or the cheapest option of a unit or counts service; None for a quote: fromPrice() in site.js.
+fn from_price(p: &Pricing) -> Option<i64> {
     match p {
-        Pricing::Fixed { price, .. } => vec![(String::new(), won(price.0))],
-        Pricing::Unit { units } | Pricing::Counts { units, .. } => units.iter().map(|u| (unit_name(&u.label_key), won(u.price.0))).collect(),
-        _ => Vec::new(),
+        Pricing::Fixed { price, .. } => Some(price.0),
+        Pricing::Unit { units } | Pricing::Counts { units, .. } => units.iter().map(|u| u.price.0).min(),
+        _ => None,
     }
 }
 
@@ -146,9 +136,10 @@ pub fn icon_src(code: &str, icon: &Value) -> String {
         }
     }
     let own = format!("svc_{code}");
+    let shared = ART.iter().find(|a| a.0 == code).map(|a| a.1);
     format!(
         "/assets/icons3d/{}.webp",
-        if ICONS.contains(&own.as_str()) { own.as_str() } else { "svc_whole_home" }
+        shared.unwrap_or(if ICONS.contains(&own.as_str()) { own.as_str() } else { "svc_whole_home" })
     )
 }
 
@@ -159,7 +150,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_fixed_service_is_one_price_and_options_are_a_list() {
+    fn cards_show_the_from_price_or_an_on_site_quote() {
         let fixed = card(
             "studio",
             &Pricing::Fixed {
@@ -170,22 +161,33 @@ mod tests {
             &Value::Null,
         );
         assert!(
-            fixed.contains("<h3>원룸</h3>") && fixed.contains("<div class=\"price\">₩45,000</div>"),
+            fixed.contains("<h3>원룸</h3>") && fixed.contains("<div class=\"price\">₩45,000 <small>부터</small></div>"),
             "{fixed}"
         );
-        assert!(fixed.contains("--hue: #1E9EBA") && fixed.contains("/assets/icons3d/svc_studio.webp") && fixed.contains(NO_EXTRA));
-        let units = vec![UnitOption {
-            label_key: "count_1".into(),
-            minutes: 60,
-            price: Won(39000),
-        }];
+        assert!(fixed.contains("--hue: #1E9EBA") && fixed.contains("/assets/icons3d/svc_studio.webp") && !fixed.contains("no-extra"));
+        let units = vec![
+            UnitOption {
+                label_key: "count_2".into(),
+                minutes: 60,
+                price: Won(52000),
+            },
+            UnitOption {
+                label_key: "count_1".into(),
+                minutes: 60,
+                price: Won(39000),
+            },
+        ];
         let list = card("new_x", &Pricing::Unit { units }, &json!({"name": "새<b>"}), &Value::Null);
         assert!(
-            list.contains("<li><span>1곳</span><b>₩39,000</b></li>") && list.contains("새&lt;b&gt;"),
+            list.contains("<div class=\"price\">₩39,000 <small>부터</small></div>") && list.contains("새&lt;b&gt;"),
             "{list}"
         );
         assert!(list.contains("var(--brand)") && list.contains("svc_whole_home"));
-        assert_eq!(card("move_in", &Pricing::Quote, &json!({}), &Value::Null), "");
+        let quote = card("move_in", &Pricing::Quote, &json!({}), &Value::Null);
+        assert!(
+            quote.contains("<div class=\"price\">방문 견적</div>") && quote.contains("--hue: #10B981") && quote.contains("svc_move.webp"),
+            "{quote}"
+        );
         assert_eq!(won(1_234_567), "₩1,234,567");
     }
 

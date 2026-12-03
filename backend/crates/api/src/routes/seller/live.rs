@@ -15,7 +15,7 @@ const DEFAULT_FAVICON: &str = "/assets/favicon.svg";
 const DEFAULT_APPLE: &str = "/assets/icon-192.png";
 const DEFAULT_OG: &str = "/assets/og-image.png";
 const DEFAULT_ICON: &str = "/assets/icon-512.png";
-const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실, 주방, 에어컨, 매트리스까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
@@ -139,7 +139,7 @@ pub fn cancel_rows(policy: &domain::cancel_policy::CancelPolicy) -> String {
             _ => "방문 후".to_owned(),
         };
         let what = match t.percent {
-            None => "앱에서 취소 불가, 고객센터 확인 후 처리".to_owned(),
+            None => "앱에서 취소 불가, 상담팀 확인 후 처리".to_owned(),
             Some(0) => "전액 환불".to_owned(),
             Some(p) => format!("결제 금액의 {p}% 취소 수수료 (최소 {})", crate::seo::krw(policy.min_fee)),
         };
@@ -320,7 +320,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             cancel_rows(&p),
-            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 고객센터 확인 후 처리</li>"
+            "<li>방문일 3일 전까지 취소: 전액 환불</li><li>방문일 1일 전까지 취소: 결제 금액의 30% 취소 수수료 (최소 10,000원)</li><li>방문 당일 취소: 앱에서 취소 불가, 상담팀 확인 후 처리</li>"
         );
     }
 

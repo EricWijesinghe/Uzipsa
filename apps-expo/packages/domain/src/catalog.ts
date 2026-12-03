@@ -68,9 +68,6 @@ export function countsMinutes(s: Service, counts: readonly number[]): number {
   return sum === 0 ? 0 : Math.max(sum, MIN_COUNT_MINUTES);
 }
 
-/** False for quote services: they have no fixed price to pay online, so the customer catalogue leaves them out. */
-export const isListed = (s: Service) => s.pricing.type !== 'quote';
-
 /** The icon id a service shows: the one set in the console, else its bundled `svc_<code>` art. */
 export const serviceIcon = (s: Pick<Service, 'code' | 'content'>) => {
   const icon = s.content?.icon;

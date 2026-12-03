@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimen
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useApi } from '@uzipsa/api';
-import { dDay, groupTitle, isActive, isListed, serviceIcon, v1Stage, type ServiceGroup } from '@uzipsa/domain';
+import { dDay, groupTitle, isActive, serviceIcon, v1Stage, type ServiceGroup } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Hairline, Icon, ListRow, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
 
@@ -160,7 +160,7 @@ function Upcoming() {
 function Recommended({ picks }: { picks: readonly ContentItem[] }) {
   const router = useRouter();
   const { t, lang, service } = useT();
-  const services = (useServices().data ?? []).filter(isListed);
+  const services = useServices().data ?? [];
   const top = picks
     .map((p) => ({ p, sv: services.find((x) => x.code === pickServiceCode(p)) }))
     .find((r) => r.sv !== undefined);
@@ -243,14 +243,14 @@ function News({ title, items }: { title: string; items: readonly ContentItem[] }
   );
 }
 
-/** PICK view: every listed service (quote services stay out), straight to its detail. */
+/** PICK view: every service, straight to its detail. */
 function PickList() {
   const router = useRouter();
   const { service } = useT();
   const services = useServices();
   return (
     <View style={s.section}>
-      {(services.data ?? []).filter(isListed).map((sv) => (
+      {(services.data ?? []).map((sv) => (
         <ListRow
           key={sv.code}
           leading={<Icon id={serviceIcon(sv)} size={36} />}

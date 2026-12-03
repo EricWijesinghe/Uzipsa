@@ -5,9 +5,6 @@ import { useFill } from './fill';
 import { textFont, Txt } from './text';
 import { light, MIN_TOUCH, radii, space } from './tokens';
 
-/** Pay button height: larger than PrimaryButton (52). */
-const PAY_HEIGHT = 56;
-
 /** The one filled button of a screen: bright fill, bold label in a colour that reads on it. */
 export function PrimaryButton({
   label,
@@ -52,47 +49,6 @@ export function PrimaryButton({
         </Txt>
       )}
     </Pressable>
-  );
-}
-
-/**
- * The pay button of a checkout (Toss merchant review): full width, at least 56 tall, the deep brand teal with a white
- * bold label (WCAG AA, whatever the owner's fill), and the line above it that no charge follows the payment. Sits in a
- * screen's fixed footer so it stays on screen while the body scrolls.
- */
-export function PayButton({
-  label,
-  note,
-  onPress,
-  busy = false,
-}: {
-  label: string;
-  note: string;
-  onPress: () => void;
-  busy?: boolean;
-}) {
-  return (
-    <View style={s.pay}>
-      <Txt variant="body" weight="700" style={s.payNote}>
-        {note}
-      </Txt>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: busy, busy }}
-        disabled={busy}
-        onPress={onPress}
-        style={({ pressed }) => [s.payButton, pressed ? s.pressed : null]}
-      >
-        {busy ? (
-          <ActivityIndicator color={light.surface} />
-        ) : (
-          <Txt variant="titleSmall" weight="700" color={light.surface} style={s.payLabel}>
-            {label}
-          </Txt>
-        )}
-      </Pressable>
-    </View>
   );
 }
 
@@ -269,17 +225,6 @@ const s = StyleSheet.create({
   },
   primaryCompact: { minHeight: MIN_TOUCH, borderRadius: radii.pill, alignSelf: 'flex-start' },
   primaryOff: { backgroundColor: light.surfaceHigh },
-  pay: { gap: space.sm },
-  payNote: { textAlign: 'center' },
-  payButton: {
-    minHeight: PAY_HEIGHT,
-    borderRadius: radii.input,
-    backgroundColor: light.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.xl,
-  },
-  payLabel: { fontSize: 18, textAlign: 'center' },
   pressed: { opacity: 0.85 },
   textButton: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: space.sm },
   row: {

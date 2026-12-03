@@ -107,43 +107,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the pay bar is dark teal under white, large, with its note above',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Scaffold(
-              bottomNavigationBar: PayBar(
-                label: '45,000원 결제하기',
-                note: '결제 후 추가 금액이 발생하지 않습니다.',
-                onPressed: () {},
-              ),
-            ),
-          ),
-        );
-        final button = tester.widget<FilledButton>(find.byType(FilledButton));
-        final fill = button.style!.backgroundColor!.resolve({})!;
-        expect(
-          fill,
-          theme.colorScheme.primary,
-          reason: 'never the light sky fill',
-        );
-        expect(
-          contrastRatio(_textColour(tester, '45,000원 결제하기'), fill),
-          greaterThanOrEqualTo(minTextContrast),
-        );
-        expect(
-          tester.getSize(find.byType(FilledButton)).height,
-          greaterThanOrEqualTo(56),
-        );
-        expect(
-          tester.getBottomLeft(find.text('결제 후 추가 금액이 발생하지 않습니다.')).dy,
-          lessThan(tester.getTopLeft(find.byType(FilledButton)).dy),
-        );
-      },
-    );
-
     test('a primary that already reads is left alone', () {
       const green = BrandConfig(
         name: '청소왕',

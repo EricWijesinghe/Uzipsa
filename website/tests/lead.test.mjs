@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-// The public consult form's body and error texts (assets/lead.js).
+// The public consult form's body, estimate line and error texts (assets/lead.js).
 // Run:  node --test website/tests/lead.test.mjs   (no dependencies). Caddy answers /tests/* with 404.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/lead.js', import.meta.url), 'utf8');
 const sandbox = { module: { exports: {} }, URLSearchParams };
 vm.runInNewContext(source, sandbox);
-const { leadBody, errorText } = sandbox.module.exports;
+const { leadBody, estimateLine, errorText } = sandbox.module.exports;
 const q = (s) => new URLSearchParams(s);
 
 test('the body keeps only filled fields, a whole size and the utm source', () => {
@@ -37,6 +37,11 @@ test('an unknown kind falls back to a call-back and a blank size is left out', (
   assert.equal(body.consent, false);
   assert.equal('area_pyeong' in body, false);
   assert.equal('source' in body, false);
+});
+
+test('the estimate reads as a won range, nothing without one', () => {
+  assert.match(estimateLine({ total: 242520, low: 230394, high: 261922 }), /230,394원 ~ 261,922원/);
+  assert.equal(estimateLine(null), '');
 });
 
 test('a switched-off form, a busy address and a bad phone each get their own text', () => {

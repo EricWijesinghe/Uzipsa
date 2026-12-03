@@ -1,9 +1,9 @@
 Uzipsa what's new
 
-Book straight away, no consultation needed.
+Pick a cleaning and ask for a consultation: the consultant tells you the price and visit date.
 
-- Choose a service and your home size: the final price shows at once, and paying that amount confirms the booking. Nothing is added after payment.
-- Aircon, mattress, sofa and window cleaning and pest control can now be booked in the app.
-- With no saved card, card payment is picked for you so you can pay in one tap.
-- Use your welcome coupon and points right at checkout.
+- The app and website show each service's starting price ("from"); the final price is set in the consultation.
+- Move-in, move-out and whole-home cleaning can be requested in the app too.
+- Pay the agreed amount and your booking is confirmed.
+- New Uzipsa app icon and logo.
 - Stability and security improvements.

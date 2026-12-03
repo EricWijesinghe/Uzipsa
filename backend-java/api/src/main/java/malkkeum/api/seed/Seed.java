@@ -26,7 +26,7 @@ public final class Seed {
     private static final Map<String, String> SEED_BADGES = Map.of("mattress", "new", "aircon", "hot");
     /**
      * Card title and description per service (ko name, en name, ko description, en description), written into a new row's
-     * content; existing rows got the same text from migration 9913_service_texts.sql. The owner edits them in the console.
+     * content; existing rows got the same text from migrations 9913_service_texts.sql and 9928_quote_service_texts.sql. The owner edits them in the console.
      */
     static final Map<String, String[]> SERVICE_TEXTS = Map.ofEntries(
             Map.entry("studio", new String[] {"원룸", "Studio", "방 1개, 화장실 1개인 10평 이하 원룸을 2시간 동안 꼼꼼하게 청소해요.", "A 2-hour clean of a studio up to 10 pyeong: one room and one bathroom."}),
@@ -36,7 +36,11 @@ public final class Seed {
             Map.entry("mattress", new String[] {"매트리스", "Mattress", "전문 장비로 먼지, 진드기, 얼룩을 흡입하고 스팀으로 살균 세척해요.", "Pro equipment extracts dust, mites and stains, then steam-sanitises."}),
             Map.entry("aircon", new String[] {"에어컨", "Aircon", "분해 후 열교환기, 송풍팬, 필터를 고압 세척하고 살균으로 마무리해요.", "Disassembled, then coil, fan and filter pressure-washed and sanitised."}),
             Map.entry("sofa", new String[] {"소파", "Sofa", "소재에 맞는 세제로 오염을 분해하고 습식 추출 방식으로 세척해요.", "Fabric-matched cleaner breaks down dirt, then wet extraction lifts it out."}),
-            Map.entry("disinfection", new String[] {"방역·소독", "Disinfection", "필요한 방역과 소독을 골라 주세요", "Choose the pest control and disinfection you need"}));
+            Map.entry("disinfection", new String[] {"방역·소독", "Disinfection", "필요한 방역과 소독을 골라 주세요", "Choose the pest control and disinfection you need"}),
+            Map.entry("move_out", new String[] {"이사", "Move-out", "이사 나가기 전, 짐을 뺀 집을 전문 청소팀이 장비를 가지고 방문해 청소해요.", "Before you move out, a pro team brings equipment and cleans the empty home."}),
+            Map.entry("move_in", new String[] {"입주", "Move-in", "새 집에 들어가기 전, 전문 청소팀이 장비를 가지고 방문해 실내를 청소해요.", "Before you move in, a pro team brings equipment and cleans the new home."}),
+            Map.entry("whole_home", new String[] {"집 전체", "Whole home", "살고 있는 집을 방·욕실·주방까지 구석구석 깊이 청소해요. 집 크기에 따라 바로 견적을 드려요.",
+                    "A deep clean of the whole home you live in, rooms, bathrooms and kitchen. Instant quote by home size."}));
     /** rust: routes/payments.rs METHODS, in order. */
     private static final List<String> METHODS = List.of("card", "kakaopay", "naverpay", "tosspay", "payco", "samsungpay", "applepay", "transfer", "virtual_account",
             "phone");
