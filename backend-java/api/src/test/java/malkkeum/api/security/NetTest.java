@@ -71,6 +71,9 @@ class NetTest {
         for (String id : List.of("0190a4c2-7b1e-7c3d-9e4f-123456789abc", "x", "%30")) {
             assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/admin/staff/" + id + "/temp-password"), id);
         }
+        assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/admin/staff/x/temp%2Dpassword"), "an escaped spelling routes the same");
+        assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/admin/st%61ff/x/temp-password"), "an escaped spelling routes the same");
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff/x/temp-password%3Bx"), "a literal semicolon is another path");
         assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff/x/access"), "other staff routes keep the general budget");
         assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff//temp-password"), "no id: no route");
         assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/admin/staff/a/b/temp-password"), "one segment only");
