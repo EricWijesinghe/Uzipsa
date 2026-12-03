@@ -8,6 +8,17 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.0] - Unreleased
+
+### Added
+- 비밀번호 재설정 (k01a): **비밀번호를 잊었어요** on the console sign-in now opens a page that takes the staff account's email and sends a reset link that works once, for 30 minutes. The server has no mail sending, so the link goes by SMS to the phone on the account. The answer is the same whether the email has an account or not, one account gets at most one link a minute and five a day, and setting the new password signs the account out everywhere. The owner keeps the server-code reset, and **인증번호가 있어요** still leads to the code page. Switch `password_link`, off until turned on.
+- 정책대로 자동 환불 (k08d) on 서비스 가격 › 취소 정책. Off (the start), a customer's cancel in the app cancels the booking and the policy refund waits as one refund request for an admin. On, the refund goes out at once as before. Switch `auto_refund`; admins set it on the tab, the developer on the switch card.
+- 쿠폰 (x07, x07a): the coupon list with 할인 · 주는 때 · 기한 · 쓴 수 / 준 수, and 새 쿠폰 or a row opens the coupon window. A coupon is given 가입하면 (when sign-up completes), 후기를 남기면 (after the customer's review), 배너에서 받기 (the customer takes it; the server route is ready, the customer app does not offer it yet) or 직접 주기 (to phones or all customers). Each customer gets a coupon once, and a coupon that is off gives nothing. The 기한 is a day or a number of days from the giving.
+- 재무 (x03) shows 결제 요청 만료: payment requests that lapsed unpaid in the period.
+- 재무 › 세무 (x03a): the last twelve months with 과세 매출 (부가세 포함), 공급가액, 부가세 추정 (a tenth of the supply value), card and transfer amounts, 환불 and 현금영수증, read only, and 엑셀 받기 per month (CSV, after the password). The VAT, withholding and tax-invoice tools stay below it.
+- 샘플 데이터 지우기 (k08e) in 서비스 가격 › 고급 설정 for admins: it shows how many sample bookings and customers there are and, after a confirm and the password, deletes only what the sample load made. It is written to the audit log.
+- 계정 관리 (x02b): 로그인 허용 (off signs the account out at once) and 계정 삭제. A deleted account is switched off for good, its email and phone are free for a new account, it leaves the staff list, and its records stay. Never the owner or oneself; an admin account is the developer's.
+
 ## [3.9.0] - Unreleased
 
 ### Added
