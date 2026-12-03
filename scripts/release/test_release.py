@@ -34,6 +34,15 @@ class ListingLengthTests(unittest.TestCase):
         problems = LISTINGS.check_file(TESTDATA / "listing-overlong.md")
         self.assertTrue(any("row 1" in p and "limit 30" in p for p in problems), problems)
 
+    def test_keywords_repeating_name_subtitle_or_each_other_are_flagged(self):
+        wasted = LISTINGS.wasted_keywords("우집사 - 청소 앱", "에어컨·소파청소 정찰제", "청소,입주청소,소파청소,입주청소,Cleaning")
+        self.assertEqual(wasted, ["청소", "소파청소", "입주청소"])
+        self.assertEqual(LISTINGS.wasted_keywords("Uzipsa - Home Cleaning", "Aircon & Sofa", "cleaning,cleaner"), ["cleaning"])
+
+    def test_uzipsa_customer_listings_are_checked(self):
+        names = {p.name for p in (ROOT / "docs" / "store").glob("listing-*.md")}
+        self.assertTrue({"listing-uzipsa-ko.md", "listing-uzipsa-en.md"} <= names, names)
+
     def test_real_listings_pass(self):
         for path in sorted((ROOT / "docs" / "store").glob("listing-*.md")):
             with self.subTest(file=path.name):
