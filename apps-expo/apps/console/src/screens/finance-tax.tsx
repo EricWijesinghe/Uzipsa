@@ -4,10 +4,11 @@
 
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   financeExport,
+  financeTaxMonths,
   isApiError,
   markTaxInvoiceIssued,
   reExportTaxInvoices,
@@ -16,14 +17,16 @@ import {
   type Api,
   type Json,
   type Query,
+  type TaxMonth,
 } from '@uzipsa/api';
 import { isYmd, seoulDate } from '@uzipsa/domain';
-import { useT, type T } from '@uzipsa/i18n';
-import { PrimaryButton, SecondaryButton, Txt, space } from '@uzipsa/ui';
+import { useT, type MessageKey, type T } from '@uzipsa/i18n';
+import { PrimaryButton, SecondaryButton, TextButton, Txt, space } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { saveBlob } from '../files';
-import { Card, LabeledField, Loaded, Muted, Reveal, adminKey, s as kit, str, useRun } from '../kit';
+import { Card, LabeledField, Loaded, Muted, Reveal, adminKey, s as kit, str, useAdmin, useRun } from '../kit';
+import { Table, Td, Tr } from './table';
 
 /** The year typed for the VAT export, or null outside 2000-2100. */
 export function vatYear(text: string): number | null {
@@ -71,6 +74,74 @@ export function useExport() {
     if (blob) saveBlob(blob, name);
   };
   return { save, busy };
+}
+
+/** "2026년 11월" / "11/2026" from the server's YYYY-MM. */
+export const monthLabel = (t: T, ym: string) =>
+  t('txMonthLabel', { year: Number(ym.slice(0, 4)), month: Number(ym.slice(5, 7)) });
+
+/** x03a's columns past the month: what the table shows of each server month. */
+const TAX_COLUMNS: [MessageKey, keyof TaxMonth][] = [
+  ['txTaxable', 'taxable'],
+  ['txSupply', 'supply'],
+  ['txVat', 'vat'],
+  ['txCard', 'card'],
+  ['txTransfer', 'transfer'],
+  ['fRefunds', 'refunds'],
+];
+
+/**
+ * 세무 (x03a): the last twelve months, newest first: 과세 매출 (부가세 포함), 공급가액, 부가세 추정, the card and transfer
+ * split, 환불 and 현금영수증, each month with 엑셀 받기 (the password step-up). Read only.
+ */
+export function TaxMonths() {
+  const { t, won } = useT();
+  const api = useApi();
+  const { save, busy } = useExport();
+  const months = useAdmin(['finance', 'tax-months'], financeTaxMonths);
+  return (
+    <Loaded query={months}>
+      {(d) => (
+        <>
+          <ScrollView horizontal>
+            <Table style={st.monthTable}>
+              <Tr head>
+                <Td head>{t('txMonth')}</Td>
+                {TAX_COLUMNS.map(([label]) => (
+                  <Td key={label} head flex={label === 'txTaxable' ? 2 : 1}>
+                    {t(label)}
+                  </Td>
+                ))}
+                <Td head>{t('txCashReceipts')}</Td>
+                <Td head> </Td>
+              </Tr>
+              {d.months.map((m) => (
+                <Tr key={m.month}>
+                  <Td>{monthLabel(t, m.month)}</Td>
+                  {TAX_COLUMNS.map(([label, key]) => (
+                    <Td key={label} flex={label === 'txTaxable' ? 2 : 1} strong={key === 'taxable'}>
+                      {won(Number(m[key]))}
+                    </Td>
+                  ))}
+                  <Td>{t('pJobsCount', { n: m.cash_receipts })}</Td>
+                  <Td>
+                    <TextButton
+                      label={t('txDownload')}
+                      disabled={busy}
+                      onPress={() =>
+                        void save(() => financeExport(api, 'tax-months', { month: m.month }), `tax-${m.month}.csv`)
+                      }
+                    />
+                  </Td>
+                </Tr>
+              ))}
+            </Table>
+          </ScrollView>
+          <Muted>{t('txNote')}</Muted>
+        </>
+      )}
+    </Loaded>
+  );
 }
 
 export function TaxSection({ query }: { query: Query | null }) {
@@ -227,6 +298,7 @@ function IssuedDialog({ row, visible, onClose }: { row: Json; visible: boolean; 
 }
 
 const st = StyleSheet.create({
+  monthTable: { minWidth: 1000 },
   year: { width: 110 },
   item: { gap: space.xs, paddingVertical: space.xs },
   itemButton: { alignItems: 'flex-start' },

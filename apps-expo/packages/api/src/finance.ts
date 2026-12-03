@@ -35,3 +35,20 @@ export const markTaxInvoiceIssued = (api: Api, invoiceId: string, approvalNumber
   call<Json>(api, 'POST', `/v1/admin/finance/tax-invoices/${id(invoiceId)}/issued`, {
     body: { approval_number: approvalNumber, issued_on: issuedOn },
   });
+
+/** x03 결제 요청 만료: `{from, to, count}` for the period. */
+export const financeExpiredRequests = (api: Api, period: Query) =>
+  call<{ count: number }>(api, 'GET', '/v1/admin/finance/expired-requests', { query: period });
+/** x03a one month of the tax table, newest first. */
+export interface TaxMonth {
+  month: string;
+  taxable: number;
+  supply: number;
+  vat: number;
+  card: number;
+  transfer: number;
+  other: number;
+  refunds: number;
+  cash_receipts: number;
+}
+export const financeTaxMonths = (api: Api) => call<{ months: TaxMonth[] }>(api, 'GET', '/v1/admin/finance/tax-months');
