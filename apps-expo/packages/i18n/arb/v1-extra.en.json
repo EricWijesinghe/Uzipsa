@@ -1406,5 +1406,14 @@
   "cxTimelineSwitch": "Booking progress",
   "cxTimelineSwitchHint": "On: customers see team assigned, on the way, arrived, started, inspection, done and the completion photos on the app's booking screen.",
   "cxAliasSwitch": "Old booking number lookup",
-  "cxAliasSwitchHint": "On: customers can find an imported booking with the old system's booking number and their own mobile number. Five tries a minute."
+  "cxAliasSwitchHint": "On: customers can find an imported booking with the old system's booking number and their own mobile number. Five tries a minute.",
+  "err_vault_selftest_required": "First create a test item on the vault screen, show it once and rotate the vault keys.",
+  "omDevSwitch": "Deposits and payments",
+  "omDevHint": "On: phone orders can get the deposit Toss payment link by text, admins confirm a bank deposit by hand, and two people approve a refund to a bank account. Off, those screens close.",
+  "accDevSwitch": "Account control",
+  "accDevHint": "On: admins use Account (temporary password, sign out on every device, unlock) on the accounts below them. Before turning it on, issue a temporary password to a test consultant from the developer account, sign in with it and set its new password.",
+  "rulesGroupCutover": "System cutover",
+  "ruleFeature.cutover.counselor": "Counselor program switched over (off = emergency stop)",
+  "ruleFeature.cutover.cleanus": "CLEANUS switched over (off = emergency stop)",
+  "ruleFeature.cutover.brain": "brain switched over (off = emergency stop)"
 }
