@@ -10,6 +10,7 @@ import { useT, type MessageKey } from '@uzipsa/i18n';
 import { FilterChips, ListRow, Txt, light, space, useToast } from '@uzipsa/ui';
 import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
+import { IconPicker } from '../icon-picker';
 import { Card, DialogScroll, LabeledField, Loaded, Muted, Screen, toInt, ToggleRow, useAdmin, useRun } from '../kit';
 
 export const CHOOSERS = ['move', 'list', 'direct'] as const;
@@ -201,6 +202,7 @@ function GroupDialog({ visible, group, onClose }: { visible: boolean; group: Ser
           keyboardType="number-pad"
         />
         <ToggleRow label={t('cgGroupShown')} value={d.active} onChange={(active) => set({ active })} />
+        <IconPicker value={d.icon} name={d.titleKo || d.code} onChange={(icon) => set({ icon })} />
         <Txt variant="label" color={light.inkSoft}>
           {t('cgGroupChooser')}
         </Txt>

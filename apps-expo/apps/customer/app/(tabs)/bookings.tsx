@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Booking } from '@uzipsa/api';
-import { addDays, dateLabel, hourLabel, isActive, seoulDate, shiftMonth, v1Stage } from '@uzipsa/domain';
+import { addDays, dateLabel, hourLabel, isActive, seoulDate, serviceIcon, shiftMonth, v1Stage } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { EmptyState, Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { useBookings } from '../../src/api';
+import { useBookings, useServices } from '../../src/api';
 import { useFeatures } from '../../src/booking-extras';
 import { useOpenChat } from '../../src/chat';
 import { SmallButton } from '../../src/chat-parts';
@@ -54,6 +54,7 @@ function MemberBookings() {
   const router = useRouter();
   const openChat = useOpenChat();
   const bookings = useBookings();
+  const catalog = useServices().data ?? [];
   const findOld = useFeatures().alias_lookup === true;
   const today = seoulDate();
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
@@ -72,7 +73,7 @@ function MemberBookings() {
     v1Stage(b) === 'requested' ? void openChat(b.service_code, b.id, b.thread_id) : router.push(bookingPath(b));
   const row = (b: Booking) => (
     <Pressable key={b.id} accessibilityRole="button" onPress={() => open(b)} style={s.row}>
-      <Icon id={`svc_${b.service_code}`} size={40} />
+      <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
       <View style={s.grow}>
         <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
         <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>

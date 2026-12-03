@@ -27,6 +27,7 @@ import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import {
   Card,
+  DialogScroll,
   LabeledField,
   Loaded,
   localized,
@@ -40,6 +41,7 @@ import {
   useWide,
 } from '../kit';
 import { isAdmin } from '../nav';
+import { IconPicker } from '../icon-picker';
 import { GroupsTab } from './pricing-groups';
 
 type Tab = 'prices' | 'groups' | 'capacity' | 'cancel';
@@ -112,15 +114,48 @@ export function pricingFrom(p: Pricing, texts: PriceTexts): Pricing | null {
   return { type: 'quote' };
 }
 
-/** PUT body: the service as it was, with the new pricing and active flag. */
-export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean): Json => ({
-  pricing,
-  needs_preparation: sv.needs_preparation ?? false,
-  max_pyeong: sv.max_pyeong ?? null,
-  content: sv.content ?? {},
-  active,
-  sort_order: sv.sort_order ?? 100,
+/** `content` with `icon` set, or with no icon key at all for ''. */
+const withIcon = (content: Record<string, unknown>, icon: string) => {
+  const rest = Object.fromEntries(Object.entries(content).filter(([k]) => k !== 'icon'));
+  return icon ? { ...rest, icon } : rest;
+};
+
+/** The card texts the website shows (content.name / content.desc), one field per language; a plain string is Korean. */
+export type CardTexts = { name_ko: string; name_en: string; desc_ko: string; desc_en: string };
+const textIn = (v: unknown, lang: 'ko' | 'en') =>
+  typeof v === 'string' ? (lang === 'ko' ? v : '') : str((v as Record<string, unknown> | null)?.[lang]);
+export const cardTexts = (content: Json | undefined): CardTexts => ({
+  name_ko: textIn(content?.name, 'ko'),
+  name_en: textIn(content?.name, 'en'),
+  desc_ko: textIn(content?.desc, 'ko'),
+  desc_en: textIn(content?.desc, 'en'),
 });
+
+/** Content with the card texts written back; an empty language is left out and an empty text removes its key. */
+export function withCardTexts(content: Json, t: CardTexts): Json {
+  const out: Json = { ...content };
+  for (const key of ['name', 'desc'] as const) {
+    const langs = Object.fromEntries(
+      (['ko', 'en'] as const).map((l) => [l, t[`${key}_${l}`].trim()] as const).filter(([, v]) => v !== ''),
+    );
+    if (Object.keys(langs).length) out[key] = langs;
+    else delete out[key];
+  }
+  return out;
+}
+
+/** PUT body: the service as it was, with the new pricing, active flag, (when given) icon ('' clears it) and card texts. */
+export const serviceBody = (sv: AdminService, pricing: Pricing, active: boolean, icon?: string, texts?: CardTexts): Json => {
+  const content = icon === undefined ? (sv.content ?? {}) : withIcon(sv.content ?? {}, icon);
+  return {
+    pricing,
+    needs_preparation: sv.needs_preparation ?? false,
+    max_pyeong: sv.max_pyeong ?? null,
+    content: texts ? withCardTexts(content, texts) : content,
+    active,
+    sort_order: sv.sort_order ?? 100,
+  };
+};
 
 export const SERVICE_CODE = /^[a-z][a-z0-9_]{1,39}$/;
 
@@ -131,6 +166,7 @@ export function newServiceBody(f: {
   quote: boolean;
   price: string;
   minutes: string;
+  icon?: string;
 }): Json | null {
   const code = f.code.trim();
   const name = f.name.trim();
@@ -142,7 +178,7 @@ export function newServiceBody(f: {
     pricing,
     needs_preparation: false,
     max_pyeong: null,
-    content: { name },
+    content: f.icon ? { name, icon: f.icon } : { name },
     active: true,
     sort_order: 100,
   };
@@ -200,6 +236,11 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const { run, busy } = useRun();
   const [texts, setTexts] = useState(() => priceTexts(sv.pricing));
   const [active, setActive] = useState(sv.active !== false);
+  const [icon, setIcon] = useState(typeof sv.content?.icon === 'string' ? sv.content.icon : '');
+  const [card, setCard] = useState(() => cardTexts(sv.content));
+  const cardField = (k: keyof CardTexts, label: string) => (
+    <LabeledField key={k} label={label} value={card[k]} onChangeText={(v) => setCard({ ...card, [k]: v })} />
+  );
   const field = (k: string, label: string) => (
     <LabeledField
       key={k}
@@ -212,7 +253,7 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
   const save = async () => {
     const pricing = pricingFrom(sv.pricing, texts);
     if (!pricing) return toast(t('cgServiceInvalid'));
-    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active)), { done: 'cSaved' });
+    const ok = await run(() => updateService(api, sv.code, serviceBody(sv, pricing, active, icon, card)), { done: 'cSaved' });
     if (ok !== undefined) onClose();
   };
   const p = sv.pricing;
@@ -226,18 +267,26 @@ function ServiceDialog({ visible, sv, onClose }: { visible: boolean; sv: AdminSe
       onCancel={onClose}
       busy={busy}
     >
-      <ToggleRow label={t('cActive')} hint={t('cgArchiveHint')} value={active} onChange={setActive} />
-      {p.type === 'fixed' ? [field('price', t('listPrice')), field('minutes', t('cMinutes'))] : null}
-      {p.type === 'unit' || p.type === 'counts'
-        ? (p.units ?? []).map((u, i) => (
-            <View key={i} style={s.unitRow}>
-              <Txt style={s.unitLabel}>{unit(u.label_key)}</Txt>
-              <View style={s.grow}>{field(`p${i}`, t('listPrice'))}</View>
-              <View style={s.grow}>{field(`m${i}`, t('cMinutes'))}</View>
-            </View>
-          ))
-        : null}
-      {p.type === 'quote' ? <Muted>{t('cgPriceQuote')}</Muted> : null}
+      <DialogScroll>
+        <ToggleRow label={t('cActive')} hint={t('cgArchiveHint')} value={active} onChange={setActive} />
+        <Muted>{t('cgSvcTextsHint')}</Muted>
+        {cardField('name_ko', t('cgSvcNameKo'))}
+        {cardField('name_en', t('cgSvcNameEn'))}
+        {cardField('desc_ko', t('cgSvcDescKo'))}
+        {cardField('desc_en', t('cgSvcDescEn'))}
+        {p.type === 'fixed' ? [field('price', t('listPrice')), field('minutes', t('cMinutes'))] : null}
+        {p.type === 'unit' || p.type === 'counts'
+          ? (p.units ?? []).map((u, i) => (
+              <View key={i} style={s.unitRow}>
+                <Txt style={s.unitLabel}>{unit(u.label_key)}</Txt>
+                <View style={s.grow}>{field(`p${i}`, t('listPrice'))}</View>
+                <View style={s.grow}>{field(`m${i}`, t('cMinutes'))}</View>
+              </View>
+            ))
+          : null}
+        {p.type === 'quote' ? <Muted>{t('cgPriceQuote')}</Muted> : null}
+        <IconPicker value={icon} fallback={`svc_${sv.code}`} name={service(sv.code)} onChange={setIcon} />
+      </DialogScroll>
     </GlassDialog>
   );
 }
@@ -247,7 +296,7 @@ function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () 
   const api = useApi();
   const toast = useToast();
   const { run, busy } = useRun();
-  const [f, setF] = useState({ code: '', name: '', quote: false, price: '', minutes: '' });
+  const [f, setF] = useState({ code: '', name: '', quote: false, price: '', minutes: '', icon: '' });
   const save = async () => {
     const body = newServiceBody(f);
     if (!body) return toast(t('cgServiceInvalid'));
@@ -267,39 +316,47 @@ function NewServiceDialog({ visible, onClose }: { visible: boolean; onClose: () 
       onCancel={onClose}
       busy={busy}
     >
-      <LabeledField
-        label={t('cgServiceCode')}
-        hint={t('cgServiceCodeHint')}
-        value={f.code}
-        onChangeText={(code) => setF({ ...f, code })}
-        autoCapitalize="none"
-      />
-      <LabeledField label={t('cgServiceName')} value={f.name} onChangeText={(name) => setF({ ...f, name })} />
-      <FilterChips
-        inset={0}
-        options={[
-          { key: 'fixed', label: t('cgPriceFixed') },
-          { key: 'quote', label: t('cgPriceQuote') },
-        ]}
-        value={f.quote ? 'quote' : 'fixed'}
-        onChange={(k) => setF({ ...f, quote: k === 'quote' })}
-      />
-      {f.quote ? null : (
-        <>
-          <LabeledField
-            label={t('listPrice')}
-            value={f.price}
-            onChangeText={(price) => setF({ ...f, price })}
-            keyboardType="number-pad"
-          />
-          <LabeledField
-            label={t('cMinutes')}
-            value={f.minutes}
-            onChangeText={(minutes) => setF({ ...f, minutes })}
-            keyboardType="number-pad"
-          />
-        </>
-      )}
+      <DialogScroll>
+        <LabeledField
+          label={t('cgServiceCode')}
+          hint={t('cgServiceCodeHint')}
+          value={f.code}
+          onChangeText={(code) => setF({ ...f, code })}
+          autoCapitalize="none"
+        />
+        <LabeledField label={t('cgServiceName')} value={f.name} onChangeText={(name) => setF({ ...f, name })} />
+        <FilterChips
+          inset={0}
+          options={[
+            { key: 'fixed', label: t('cgPriceFixed') },
+            { key: 'quote', label: t('cgPriceQuote') },
+          ]}
+          value={f.quote ? 'quote' : 'fixed'}
+          onChange={(k) => setF({ ...f, quote: k === 'quote' })}
+        />
+        {f.quote ? null : (
+          <>
+            <LabeledField
+              label={t('listPrice')}
+              value={f.price}
+              onChangeText={(price) => setF({ ...f, price })}
+              keyboardType="number-pad"
+            />
+            <LabeledField
+              label={t('cMinutes')}
+              value={f.minutes}
+              onChangeText={(minutes) => setF({ ...f, minutes })}
+              keyboardType="number-pad"
+            />
+          </>
+        )}
+        <IconPicker
+          value={f.icon}
+          fallback={SERVICE_CODE.test(f.code.trim()) ? `svc_${f.code.trim()}` : 'svc_whole_home'}
+          name={f.name || t('cgNewServiceTitle')}
+          onChange={(icon) => setF({ ...f, icon })}
+        />
+      </DialogScroll>
     </GlassDialog>
   );
 }

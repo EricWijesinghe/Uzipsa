@@ -6,7 +6,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getBrand, listMessages, queryKeys, saveNotes, useApi, type Booking } from '@uzipsa/api';
-import { dateLabel, isActive, seoulDate, v1Stage } from '@uzipsa/domain';
+import { dateLabel, isActive, seoulDate, serviceIcon, v1Stage } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
   Field,
@@ -74,7 +74,8 @@ function Detail({ b, refreshing, onRefresh }: { b: Booking; refreshing: boolean;
   const { t, lang, won, service } = useT();
   const api = useApi();
   const router = useRouter();
-  const needsPrep = useServices().data?.find((sv) => sv.code === b.service_code)?.needs_preparation;
+  const sv = useServices().data?.find((x) => x.code === b.service_code);
+  const needsPrep = sv?.needs_preparation;
   const support = useQuery({ queryKey: ['brand'], queryFn: () => getBrand(api) }).data?.support_phone;
   const openChat = useOpenChat();
   const cancel = useCancel(b.id, () => router.navigate('/bookings'), b.discount ?? 0);
@@ -109,7 +110,7 @@ function Detail({ b, refreshing, onRefresh }: { b: Booking; refreshing: boolean;
     <>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         <View style={[s.sec, s.head]}>
-          <Icon id={`svc_${b.service_code}`} size={60} />
+          <Icon id={serviceIcon(sv ?? { code: b.service_code })} size={60} />
           <View style={s.headText}>
             <StageChip booking={b} />
             <Txt variant="title" color={cancelled ? light.inkMuted : light.ink}>

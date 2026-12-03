@@ -147,6 +147,7 @@ async fn create_service(State(s): State<AppState>, Admin(a): Admin, Json(n): Jso
         return Err(ApiError::Conflict("service_exists"));
     }
     audit(&s.db, "staff", Some(a.id), "service.create", &code, json!({ "pricing": u.pricing })).await?;
+    super::seller::live::invalidate_fragments();
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -170,6 +171,7 @@ async fn update_service(State(s): State<AppState>, Admin(a): Admin, Path(code): 
         return Err(ApiError::NotFound);
     }
     audit(&s.db, "staff", Some(a.id), "service.update", &code, json!({ "pricing": u.pricing })).await?;
+    super::seller::live::invalidate_fragments();
     Ok(Json(json!({ "ok": true })))
 }
 

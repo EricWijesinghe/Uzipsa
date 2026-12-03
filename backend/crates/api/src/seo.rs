@@ -149,7 +149,7 @@ fn price_text(price: Option<(i64, i64)>) -> String {
 }
 
 /// Text of a localized JSON value: a plain string, or `{ "ko": .., "en": .. }` (Korean first).
-fn localized(v: &Value) -> String {
+pub(crate) fn localized(v: &Value) -> String {
     if let Some(s) = v.as_str() {
         return s.trim().to_string();
     }

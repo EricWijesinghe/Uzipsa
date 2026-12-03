@@ -19,7 +19,7 @@ const SITE_DESCRIPTION: &str = "검증된 청소 전문가가 욕실부터 이�
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 24] = [
+pub const FIELDS: [&str; 25] = [
     "name",
     "name_en",
     "short_name",
@@ -46,6 +46,8 @@ pub const FIELDS: [&str; 24] = [
     "privacy_email",
     // Search Console / Search Advisor meta tags for the home page <head> (empty until a token is saved).
     "verify_meta",
+    // The website's price cards (price_grid.rs), refreshed when a service is saved.
+    "price_grid",
 ];
 
 /// Caddy renders included text as a template again, so a `{{` typed into the console must never reach it.
@@ -196,7 +198,7 @@ fn remember_fragment(db: &str, field: &str, html: &str) {
     }
 }
 
-/// Forget every cached fragment; called when the owner saves legal texts, the cancel policy or a settings group.
+/// Forget every cached fragment; called when the owner saves legal texts, the cancel policy, a service or a settings group.
 pub(crate) fn invalidate_fragments() {
     if let Ok(mut c) = DB_FRAGMENTS.lock() {
         c.clear();
@@ -213,6 +215,7 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
         "legal_terms" => legal(s, "terms").await?,
         "legal_privacy" => legal(s, "privacy").await?,
         "legal_location" => legal(s, "location-terms").await?,
+        "price_grid" => super::price_grid::html(&s.db).await?,
         _ => settings_registry::get(&s.db, &s.config, field).await?.to_string(),
     };
     remember_fragment(&db, field, &html);
@@ -222,7 +225,7 @@ async fn from_db(s: &AppState, field: &str) -> ApiResult<String> {
 /// Fields that read live settings. `None` for a field this module does not know.
 pub async fn live_fragment(s: &AppState, field: &str) -> ApiResult<Option<String>> {
     Ok(Some(match field {
-        "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" => from_db(s, field).await?,
+        "cancel_policy" | "upload_orphan_days" | "legal_terms" | "legal_privacy" | "legal_location" | "price_grid" => from_db(s, field).await?,
         "uses_toss" => used(s, Section::TossPayments),
         "uses_solapi" => used(s, Section::Solapi),
         "uses_fcm" => used(s, Section::Push),

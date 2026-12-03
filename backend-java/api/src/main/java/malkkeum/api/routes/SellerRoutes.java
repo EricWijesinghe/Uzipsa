@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class SellerRoutes {
     private static final String CACHE_CONTROL = "public, max-age=300";
+    /** The price cards follow a console save within a minute. */
+    private static final String PRICE_GRID_CACHE = "public, max-age=60";
     private static final int BIZ_NO_DIGITS = 10;
     private static final String FTC_LOOKUP = "https://www.ftc.go.kr/bizCommPop.do";
     /** Single fields the legal pages put inline. */
@@ -71,7 +73,8 @@ public class SellerRoutes {
             if (html == null) throw ApiError.notFound();
             body = defuse(html);
         }
-        return ResponseEntity.ok().header("content-type", "text/html; charset=utf-8").header("cache-control", CACHE_CONTROL).body(body);
+        return ResponseEntity.ok().header("content-type", "text/html; charset=utf-8")
+                .header("cache-control", "price_grid".equals(field) ? PRICE_GRID_CACHE : CACHE_CONTROL).body(body);
     }
 
     /** Seller, brand or live-setting fragment; null for an unknown field. */
@@ -198,6 +201,7 @@ public class SellerRoutes {
             case "legal_terms" -> legal("terms");
             case "legal_privacy" -> legal("privacy");
             case "legal_location" -> legal("location-terms");
+            case "price_grid" -> PriceGrid.html(db);
             default -> Long.toString(SettingsRegistry.getInt(db, cfg, field));
         };
         synchronized (DB_FRAGMENTS) {
@@ -206,7 +210,7 @@ public class SellerRoutes {
         return html;
     }
 
-    /** Forget every cached fragment; called when the owner saves legal texts, the cancel policy or a settings group. */
+    /** Forget every cached fragment; called when the owner saves legal texts, the cancel policy, a service or a settings group. */
     public static void invalidateFragments() {
         synchronized (DB_FRAGMENTS) {
             DB_FRAGMENTS.clear();
@@ -222,6 +226,7 @@ public class SellerRoutes {
             case "uses_fcm" -> used(Section.PUSH);
             case "uses_backup" -> used(Section.BACKUP);
             case "uses_juso" -> used(Section.JUSO);
+            case "price_grid" -> fromDb(field);
             default -> null;
         };
     }

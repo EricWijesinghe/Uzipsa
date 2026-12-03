@@ -36,7 +36,7 @@
     // Theme before first paint: no flash of the wrong theme.
     try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script defer src="assets/site.js"></script>
+  <script defer src="assets/site.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -86,7 +86,8 @@
           <h2 id="svc-title" data-t="svc_title">필요한 청소만, 투명한 가격으로</h2>
           <p data-t="svc_sub">아래 가격은 실시간으로 반영돼요.</p>
         </div>
-        <div class="grid" id="services-grid" aria-live="polite"></div>
+        <!-- The cards and their final prices come from the console data, rendered here on the server (seller-info price_grid). -->
+        <div class="grid" id="services-grid" aria-live="polite">{{httpInclude "/v1/public/seller-info?field=price_grid"}}</div>
       </div>
     </section>
 
@@ -106,11 +107,12 @@
       <div class="wrap">
         <div class="section-head reveal"><h2 id="ba-title" data-t="ba_title">차이를 직접 밀어서 확인하세요</h2></div>
         <div class="ba reveal">
-          <div class="layer before" data-t="ba_before">청소 전</div>
-          <div class="layer after" data-t="ba_after">청소 후</div>
+          <div class="layer before"><span class="tag" data-t="ba_before">청소 전</span></div>
+          <div class="layer after"><span class="tag" data-t="ba_after">청소 후</span></div>
           <div class="handle" aria-hidden="true"></div>
-          <input type="range" min="0" max="100" value="50" aria-label="청소 전후 비교 (Before / after)">
+          <input type="range" min="0" max="100" value="50" step="1" aria-label="청소 전후 비교 (Before / after)">
         </div>
+        <p class="ba-caption" id="ba-caption" hidden></p>
       </div>
     </section>
 

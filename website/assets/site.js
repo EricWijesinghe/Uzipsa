@@ -56,13 +56,36 @@ const COPY = {
   },
 };
 
-// Tile tints per service (recognition); the 3D art itself is palette-coloured.
-// Keys in catalogue order: the grid shows them this way while /v1/services has not answered.
+// The price cards come from the console: which services, their order, title, description, icon and prices. The server
+// renders the same cards into the page (PriceGrid.java, price_grid.rs) for visitors without JavaScript and for crawlers;
+// this redraws them in the visitor's language. Tile tints per service (recognition); the 3D art itself is palette-coloured.
 const HUES = { studio: '#1E9EBA', kitchen: '#FF7A59', bathroom: '#19C39A', mattress: '#8B5CF6', aircon: '#0EA5E9', sofa: '#E11D74', move_out: '#F59E0B', move_in: '#10B981', whole_home: '#3B82F6', window: '#06B6D4', disinfection: '#65A30D' };
-// Service code -> rendered art in /assets/icons3d/ (ids follow the app's Icon3D ids). A service added later in the
-// console gets the generic house until its art ships.
+// Services that share one art (else svc_<code>).
 const ART = { move_in: 'svc_move', move_out: 'svc_move' };
-const art = (code) => `/assets/icons3d/${ART[code] || (HUES[code] ? `svc_${code}` : 'svc_whole_home')}.webp`;
+// Art that ships in /assets/icons3d/ (ids follow the app's Icon3D ids).
+const ICONS = new Set(['svc_aircon', 'svc_bathroom', 'svc_disinfection', 'svc_kitchen', 'svc_mattress', 'svc_move', 'svc_sofa', 'svc_studio', 'svc_whole_home', 'svc_window']);
+// The console's icon: uploaded art (an https or same-origin address; a stored /files/ path is served under /v1) or a
+// bundled key with or without its svc_ prefix, given as a string or as {url} / {key}. Else the service's own art, else the house.
+function art(s) {
+  const raw = s.icon || s.content?.icon;
+  const v = raw && typeof raw === 'object' ? (raw.url ?? raw.key) : raw;
+  if (typeof v === 'string' && v.trim()) {
+    const t = v.trim();
+    if (t.startsWith('/files/')) return `/v1${t}`;
+    if (t.startsWith('https://') || (t.startsWith('/') && !t.startsWith('//'))) return t;
+    if (/^[a-z][a-z0-9_]{1,39}$/.test(t)) {
+      if (ICONS.has(t)) return `/assets/icons3d/${t}.webp`;
+      if (ICONS.has(`svc_${t}`)) return `/assets/icons3d/svc_${t}.webp`;
+    }
+  }
+  return `/assets/icons3d/${ART[s.code] || (ICONS.has(`svc_${s.code}`) ? `svc_${s.code}` : 'svc_whole_home')}.webp`;
+}
+// A console text: a plain string or {ko, en}; the visitor's language first, then Korean.
+function localized(v) {
+  if (typeof v === 'string') return v.trim();
+  if (v && typeof v === 'object') for (const k of [lang, 'ko', 'en']) if (typeof v[k] === 'string') return v[k].trim();
+  return '';
+}
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
@@ -75,7 +98,6 @@ function pickLang() {
 
 let lang = pickLang();
 let services = [];
-let names = {};
 let webCopy = {};
 function applyWebCopy() {
   const per = webCopy[lang] || webCopy.en || {};
@@ -95,6 +117,7 @@ function applyCopy() {
   document.querySelectorAll('[data-brand-name]').forEach((el) => { el.textContent = brandName(); });
   renderServices();
   renderProof();
+  renderShowcase();
   applyWebCopy();
   setTheme(document.documentElement.dataset.theme || 'dark'); // theme button label in the new language
 }
@@ -124,20 +147,21 @@ function fromPrice(s) {
 function renderServices() {
   const grid = document.getElementById('services-grid');
   if (!grid) return;
-  const list = services.length ? services : Object.keys(HUES).map((code) => ({ code, pricing: {} }));
-  const per = names[lang] || names.en || {};
+  // Until /v1/services answers, the server's cards stay as they are.
+  if (!services.length) return;
   grid.innerHTML = '';
-  for (const s of list) {
-    const n = per[s.code] || {};
+  for (const s of services) {
+    const c = s.content || {};
     const price = fromPrice(s);
     const card = document.createElement('article');
     card.className = 'card reveal in';
     card.style.setProperty('--hue', HUES[s.code] || 'var(--brand)');
     card.innerHTML = `<div class="shine"></div>
-      <div class="glyph" aria-hidden="true"><img class="icon3d" src="${art(s.code)}" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
+      <div class="glyph" aria-hidden="true"><img class="icon3d" src="" alt="" width="72" height="72" loading="lazy" decoding="async"></div>
       <h3></h3><p></p><div class="price"></div>`;
-    card.querySelector('h3').textContent = n.name || text('svc_generic');
-    card.querySelector('p').textContent = n.desc || '';
+    card.querySelector('img').setAttribute('src', art(s));
+    card.querySelector('h3').textContent = localized(c.name) || text('svc_generic');
+    card.querySelector('p').textContent = localized(c.desc ?? c.description);
     const priceEl = card.querySelector('.price');
     if (price != null) {
       priceEl.textContent = won(price) + ' ';
@@ -194,6 +218,37 @@ function applyBrand(b) {
   for (const key of ['kakao_channel_url', 'naver_talk_url']) {
     if (b[key]) document.querySelectorAll(`[data-link="${key}"]`).forEach((a) => { a.href = b[key]; a.hidden = false; });
   }
+}
+
+// Real photos of one home, dusty and clean, from the console (GET /v1/public/showcase); several shown pairs = one per
+// visit. Until one is shown the drawn placeholder stays (and crawlers without scripts always see it).
+let showcase = null;
+const SHOWCASE_PATH = /^\/v1\/files\/[0-9a-f]{32}\.(jpg|png|webp)$/;
+function pickShowcase(body) {
+  const pairs = (Array.isArray(body?.pairs) ? body.pairs : []).filter((p) => SHOWCASE_PATH.test(p.before_image) && SHOWCASE_PATH.test(p.after_image));
+  return pairs.length ? pairs[Math.floor(Math.random() * pairs.length)] : null;
+}
+function renderShowcase() {
+  const ba = document.querySelector('.ba');
+  if (!ba || !showcase) return;
+  const cap = showcase.caption?.[lang] || showcase.caption?.ko || '';
+  for (const side of ['before', 'after']) {
+    const layer = ba.querySelector(`.layer.${side}`);
+    let img = layer.querySelector('img');
+    if (!img) {
+      img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.width = showcase.width;
+      img.height = showcase.height;
+      img.src = API + showcase[`${side}_image`];
+      layer.prepend(img);
+    }
+    img.alt = cap ? `${cap} · ${text(`ba_${side}`)}` : text(`ba_${side}`);
+  }
+  ba.classList.add('photos');
+  const caption = document.getElementById('ba-caption');
+  if (caption) { caption.textContent = cap; caption.hidden = !cap; }
 }
 
 function beforeAfter() {
@@ -265,10 +320,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   reveal();
   const year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
-  const [n, svc, brand] = await Promise.allSettled([fetch('/assets/services.json').then((r) => r.json()), getJson('/v1/services'), getJson('/v1/brand')]);
-  if (n.status === 'fulfilled') names = n.value;
+  const [svc, brand, shots] = await Promise.allSettled([getJson('/v1/services'), getJson('/v1/brand'), getJson('/v1/public/showcase')]);
   if (svc.status === 'fulfilled' && Array.isArray(svc.value)) services = svc.value;
   if (brand.status === 'fulfilled') applyBrand(brand.value);
+  if (shots.status === 'fulfilled') showcase = pickShowcase(shots.value);
   applyCopy();
   try { proof = await getJson('/v1/public/proof'); renderProof(); } catch { /* optional section stays hidden */ }
 });

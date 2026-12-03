@@ -26,9 +26,12 @@ use std::{
 };
 
 pub mod live;
+pub mod price_grid;
 
 /// Short cache: the owner changes these rarely, and the fragment is cheap to rebuild.
 const CACHE_CONTROL: &str = "public, max-age=300";
+/// The price cards follow a console save within a minute.
+const PRICE_GRID_CACHE: &str = "public, max-age=60";
 /// Every website page includes several fragments, so the business setting is read from memory for this long.
 pub(crate) const BUSINESS_TTL: Duration = Duration::from_secs(60);
 const BIZ_NO_DIGITS: usize = 10;
@@ -78,15 +81,16 @@ struct SellerQuery {
 
 async fn seller_info(State(s): State<AppState>, Query(q): Query<SellerQuery>) -> ApiResult<Response> {
     let business = cached_business(&s.db).await?;
+    let cache = if q.field.as_deref() == Some("price_grid") {
+        PRICE_GRID_CACHE
+    } else {
+        CACHE_CONTROL
+    };
     let body = match q.field.as_deref() {
         Some("ld_json") => live::ld_json(&s.config.public_base_url, &business),
         f => live::defuse(&any_fragment(&s, &business, f).await?.ok_or(ApiError::NotFound)?),
     };
-    Ok((
-        [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, CACHE_CONTROL)],
-        body,
-    )
-        .into_response())
+    Ok(([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, cache)], body).into_response())
 }
 
 /// Seller, brand or live-setting fragment for `field`; `None` for an unknown field (404, as before).
