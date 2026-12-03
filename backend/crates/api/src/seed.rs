@@ -61,6 +61,7 @@ pub(crate) fn welcome_body() -> serde_json::Value {
 }
 
 pub async fn run(db: &PgPool, config: &Config) -> Result<(), Box<dyn std::error::Error>> {
+    let mut inserted: Vec<String> = Vec::new();
     for s in default_catalog() {
         // Unlisted codes go after the brief's eight, in catalogue order.
         let order = SEED_ORDER.iter().position(|c| *c == s.code).unwrap_or(SEED_ORDER.len());
@@ -71,7 +72,7 @@ pub async fn run(db: &PgPool, config: &Config) -> Result<(), Box<dyn std::error:
         if hidden_from_home(&s.code) {
             content["hidden_from_home"] = json!(true);
         }
-        sqlx::query(
+        let added = sqlx::query(
             "INSERT INTO services (code, pricing, needs_preparation, max_pyeong, sort_order, content, group_code) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (code) DO NOTHING",
         )
         .bind(&s.code)
@@ -82,8 +83,16 @@ pub async fn run(db: &PgPool, config: &Config) -> Result<(), Box<dyn std::error:
         .bind(content)
         .bind(default_group_of(&s.code))
         .execute(db)
-        .await?;
+        .await?
+        .rows_affected();
+        if added > 0 {
+            inserted.push(s.code.clone());
+        }
     }
+    // Website card names and descriptions, for rows inserted just now only (as Seed.java), so a text the owner
+    // cleared in the console is not written back on the next start.
+    let texts = include_str!("../../../migrations/9913_service_texts.sql").trim_end().trim_end_matches(';');
+    sqlx::query(&format!("{texts} AND s.code = ANY($1)")).bind(&inserted).execute(db).await?;
     sqlx::query("INSERT INTO settings (key, value) VALUES ('quote_formula', $1) ON CONFLICT DO NOTHING")
         .bind(sqlx::types::Json(QuoteFormula::default()))
         .execute(db)
