@@ -1,12 +1,12 @@
 // iOS launch screen in the Uzipsa brand without the expo-splash-screen package: the prebuild template's
 // SplashScreen.storyboard already centres an image named "SplashScreen" at its own size; this adds that image (the
-// white wordmark at @3x, 200 pt wide) and paints the background in the brand colour.
+// blue wordmark at @3x, 200 pt wide) and paints the background white, as DODA's 2026-12-03 brand files ask.
 // shortcut: edits the template storyboard text, upgrade to expo-splash-screen when the apps take a dependency change.
 const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const BACKGROUND = { r: 0x00, g: 0x83, b: 0x8f }; // tokens.ts `brand`
+const BACKGROUND = { r: 0xff, g: 0xff, b: 0xff }; // white in dark mode too: the wordmark is drawn for a white page
 const LOGO = 'assets/splash-logo.png';
 const BG_FROM = '<color key="backgroundColor" systemColor="systemBackgroundColor"/>';
 

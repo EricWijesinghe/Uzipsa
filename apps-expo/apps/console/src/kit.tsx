@@ -17,29 +17,15 @@ import {
 
 import { adminFeatures, isApiError, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import {
-  ErrorRetry,
-  Field,
-  SecondaryButton,
-  Txt,
-  light,
-  radii,
-  space,
-  statusHues,
-  useFill,
-  useToast,
-} from '@uzipsa/ui';
+import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
 import { EXIT_FACTOR, distance, duration, enterStyle, useGlass, usePresence } from '@uzipsa/ui/src/glass';
 
 import { useStepUp } from './stepup';
 
 /** Below this width the sidebar is a drawer and list -> detail opens in place of the list. */
 export const WIDE = 900;
-/**
- * The selected nav row's label: `brand` on the selection tint is 4.0:1, under AA; this teal of the same hue is the
- * one the status pills already use on that tint.
- */
-export const NAV_ON_TEXT = statusHues.requested.text;
+/** The selected nav row's label: ink, bold, on the selection tint (design v1.9 console menu). */
+export const NAV_ON_TEXT = light.ink;
 export const useWide = () => useWindowDimensions().width >= WIDE;
 
 /** "2026.11.26 14:05" / "Nov 26, 2026, 2:05 PM" in Seoul time; the raw text when it does not parse. */
@@ -209,7 +195,7 @@ export function ToggleRow({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: fill, false: light.line }}
+        trackColor={{ true: fill, false: light.switchOff }}
         thumbColor={light.surface}
         {...{ activeThumbColor: light.surface }}
       />
@@ -363,9 +349,9 @@ export const s = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   grow: { flex: 1 },
   card: {
-    gap: space.md,
+    gap: space.sm,
     padding: space.lg,
-    borderRadius: radii.tile,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: light.line,
     backgroundColor: light.surface,

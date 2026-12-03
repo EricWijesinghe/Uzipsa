@@ -86,7 +86,7 @@ export const COMPANY_FIELDS: [string, MessageKey][] = [
   ['privacy_email', 'cRbPrivacyEmail'],
 ];
 
-export const DEFAULT_FILL = '#00BCD4';
+export const DEFAULT_FILL = '#2F6BE3';
 export const isHexColor = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v.trim());
 
 export interface BusinessForm {

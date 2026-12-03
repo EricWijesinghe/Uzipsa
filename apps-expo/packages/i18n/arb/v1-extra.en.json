@@ -98,7 +98,7 @@
   "cPayRequestBadDate": "Pick a day within 180 days from today",
   "cSetupAppStoreUrl": "App Store link (customer app)",
   "cSetupPlayStoreUrl": "Google Play link (customer app)",
-  "cSetupColorHint": "Fills buttons and selected items. Write it like #00BCD4. The label colour is chosen automatically so it stays readable.",
+  "cSetupColorHint": "Fills buttons and selected items. Write it like #2F6BE3. The label colour is chosen automatically so it stays readable.",
   "cSetupColorPreview": "Colour preview",
   "cSetupColorSample": "Send payment request",
   "cSlotCapacityHint": "How many bookings each hour can take. Empty means no limit. Only paid bookings and bookings with a payment request take a place.",
