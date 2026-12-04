@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.2] - Unreleased
+
+### Fixed
+- The `app-update` workflow (screen updates over the air) names each missing or wrong value of the `store` environment and where it goes (`API_BASE` and `UPDATES_CERT_PEM` as variables, `UPDATES_PRIVATE_KEY` as a secret), refuses plain http, a certificate or key that is not PEM and a private key also saved as a plain variable, and shows the certificate's SHA-256 in the run summary so it can be compared with the one installed apps trust.
+
+### Added
+- `docs/store/ota.md` (Korean and English): installed 3.0.0 apps already carry the update address `https://uzipsa.co.kr/v1/app-updates/manifest` and the signing certificate, so screen updates can reach them without a new store build once the owner enters the three `store` values; the 3.1.0 store build carries the same; what to do if the private key is lost or leaked.
+
 ## [3.10.1] - Unreleased
 
 ### Added

@@ -4,7 +4,7 @@
 # publishes it on the server (backend-java/docs/app-updates.md). The key is used only here, never on a PC.
 #
 # Environment "store" (as store-apps.yml). Variables: API_BASE (https://<client domain>), UPDATES_CERT_PEM (the public
-# certificate the store build carries). Secret: UPDATES_PRIVATE_KEY (its PEM private key).
+# certificate the store build carries). Secret: UPDATES_PRIVATE_KEY (its PEM private key). Owner steps: docs/store/ota.md.
 #   platform         android | ios (one run per platform: their runtime versions differ)
 #   channel          the expo-channel-name apps send; an app that sends none asks for "default".
 #   runtime_version  the store build's runtime version for that platform, copied from its EAS build page. Not computed
@@ -58,24 +58,16 @@ jobs:
           cache-dependency-path: apps-expo/package-lock.json
       - run: npm ci
         working-directory: apps-expo
-      - name: Check the inputs and the key, write the public files
+      # Names every missing or wrong value and where it goes (docs/store/ota.md); Node built-ins only, like the signing step.
+      - name: Check the inputs and the store setup, write the public certificate
         env:
           CHANNEL: ${{ inputs.channel }}
           RUNTIME: ${{ inputs.runtime_version }}
+          API_BASE: ${{ vars.API_BASE }}
           CERT: ${{ vars.UPDATES_CERT_PEM }}
           UPDATES_PRIVATE_KEY: ${{ secrets.UPDATES_PRIVATE_KEY }}
-        run: |
-          [[ "$CHANNEL" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || { echo "channel: lowercase letters, digits, . _ - only"; exit 1; }
-          [[ "$RUNTIME" =~ ^[[:graph:]]{1,256}$ ]] || { echo "runtime_version: the store build's, from its EAS build page"; exit 1; }
-          if [ -z "$EXPO_PUBLIC_API_BASE" ] || [ -z "$CERT" ] || [ -z "$UPDATES_PRIVATE_KEY" ]; then
-            echo "set API_BASE, UPDATES_CERT_PEM and UPDATES_PRIVATE_KEY in the store environment"; exit 1
-          fi
-          mkdir -p certs
-          printf '%s\n' "$CERT" | tr -d '\r' > certs/updates.pem
-          # Apps refuse an update signed by any other key than the one of their certificate.
-          if ! cmp -s <(openssl x509 -in certs/updates.pem -noout -pubkey) <(printf '%s\n' "$UPDATES_PRIVATE_KEY" | openssl pkey -pubout); then
-            echo "UPDATES_PRIVATE_KEY is not the key of UPDATES_CERT_PEM"; exit 1
-          fi
+          KEY_AS_VARIABLE: ${{ vars.UPDATES_PRIVATE_KEY != '' }}
+        run: node ../../scripts/ota-preflight.mjs "$UPDATES_CERT"
       - name: Export
         run: |
           npx expo export --platform android --platform ios --output-dir dist-ota
