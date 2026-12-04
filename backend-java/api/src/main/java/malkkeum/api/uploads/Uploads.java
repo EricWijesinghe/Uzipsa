@@ -132,6 +132,21 @@ public final class Uploads {
         return found == names.length;
     }
 
+    /** Uploader roles whose photos are private (chat, completion, inspection): never made a public brand file or icon. */
+    static final Object[] PRIVATE_UPLOADER_ROLES = {"customer", "pro", "member"};
+
+    /**
+     * True when every path is an upload by staff. Brand files and service icons are served unsigned to anyone, so a
+     * customer's or a team's photo (chat, completion, signature) must not become one by an admin pasting its link.
+     */
+    public static boolean ownedByStaff(org.springframework.jdbc.core.simple.JdbcClient db, List<String> paths) {
+        Object[] names = new java.util.TreeSet<>(paths.stream().map(Uploads::trimFilesPrefix).toList()).toArray();
+        long found = malkkeum.api.core.Sql.on(db, "SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1) AND owner_role <> ALL($2)",
+                new org.springframework.jdbc.support.SqlArrayValue("text", names), new org.springframework.jdbc.support.SqlArrayValue("text", PRIVATE_UPLOADER_ROLES))
+                .query(Long.class).single();
+        return found == names.length;
+    }
+
     /** Like {@link #owned}, for a pro: files uploaded by the pro or by anyone on the pro's team. */
     public static boolean ownedByTeam(org.springframework.jdbc.core.simple.JdbcClient db, java.util.UUID pro, List<String> paths) {
         Object[] names = new java.util.TreeSet<>(paths.stream().map(Uploads::trimFilesPrefix).toList()).toArray();

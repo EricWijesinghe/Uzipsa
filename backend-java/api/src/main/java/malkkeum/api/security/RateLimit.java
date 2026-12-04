@@ -40,18 +40,28 @@ public final class RateLimit {
      * budget. Matched by its route pattern: every staff id shares the one per-address budget.
      */
     static final java.util.regex.Pattern TEMP_PASSWORD_ROUTE = java.util.regex.Pattern.compile("/v1/admin/staff/[^/]+/temp-password");
+    /**
+     * The team app's sign-in code check (Java only) guesses codes like /v1/auth/verify, so it counts in the sign-in budget
+     * too. Its claim poll stays in GENERAL: a 256-bit token a waiting phone asks with every 10 seconds.
+     */
+    static final String TEAM_VERIFY_ROUTE = "/v1/team/auth/verify";
 
     private RateLimit() {}
 
     /** Spring routes on the decoded segments, so {@code temp%2Dpassword} reaches the handler too and must count here. */
     static boolean tempPasswordRoute(String path) {
-        String decoded;
+        return TEMP_PASSWORD_ROUTE.matcher(path).matches() || TEMP_PASSWORD_ROUTE.matcher(decoded(path)).matches();
+    }
+
+    /** Same decoding reason as {@link #tempPasswordRoute}: {@code verif%79} reaches the team code check too. */
+    static boolean teamVerifyRoute(String path) { return path.equals(TEAM_VERIFY_ROUTE) || decoded(path).equals(TEAM_VERIFY_ROUTE); }
+
+    private static String decoded(String path) {
         try {
-            decoded = org.springframework.web.util.UriUtils.decode(path, java.nio.charset.StandardCharsets.UTF_8);
+            return org.springframework.web.util.UriUtils.decode(path, java.nio.charset.StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
-            decoded = path; // a malformed escape: Spring does not route it either
+            return path; // a malformed escape: Spring does not route it either
         }
-        return TEMP_PASSWORD_ROUTE.matcher(path).matches() || TEMP_PASSWORD_ROUTE.matcher(decoded).matches();
     }
 
     public enum Bucket {
@@ -83,7 +93,7 @@ public final class RateLimit {
             case "/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
                  "/v1/webhooks/cleanus/orders" -> Bucket.WEBHOOK;
             case "/v1/public/intake", "/v1/public/intake/submit" -> Bucket.INTAKE;
-            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") || tempPasswordRoute(path) ? Bucket.AUTH
+            default -> path.equals("/v1/auth") || path.startsWith("/v1/auth/") || tempPasswordRoute(path) || teamVerifyRoute(path) ? Bucket.AUTH
                     : path.startsWith(APP_UPDATE_ASSET_PREFIX) ? Bucket.APP_UPDATE_ASSET : Bucket.GENERAL;
         };
     }

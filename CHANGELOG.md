@@ -26,6 +26,11 @@ from the release branches; no tags existed for them.
 - Migration 9860: an English name for each region (`regions.name_en`), additive.
 - Live site check: GitHub opens uzipsa.co.kr every 30 minutes without logging in (`.github/workflows/live-check.yml`, `scripts/ci/live-check.sh`) and checks `/health` and its version, the home page price grid without the old "no extra charge" and "book in one minute" promises, `/app/`, `/en/`, `robots.txt`, a sitemap of at least 10 pages and one `/c/` page from it, and that the TLS certificate is valid for more than 14 days. A failure fails the run and GitHub emails it. Read-only; never runs on pull requests (docs/OPERATIONS.md section 8).
 
+### Security
+
+- The team app's sign-in code check (`/v1/team/auth/verify`) counts in the same per-address sign-in budget as the customer and partner code checks, on top of its per-number lockout. The waiting phone's approval check keeps the general budget.
+- Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
+
 ## [3.10.3] - Unreleased
 
 ### Changed
