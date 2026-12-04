@@ -25,11 +25,15 @@ from the release branches; no tags existed for them.
 - 예약 일정: a 모든 지역 filter next to 전체 서비스 lists only the bookings in one area (`GET /v1/admin/bookings?area=`); it shows once an area is switched on.
 - Migration 9860: an English name for each region (`regions.name_en`), additive.
 - Live site check: GitHub opens uzipsa.co.kr every 30 minutes without logging in (`.github/workflows/live-check.yml`, `scripts/ci/live-check.sh`) and checks `/health` and its version, the home page price grid without the old "no extra charge" and "book in one minute" promises, `/app/`, `/en/`, `robots.txt`, a sitemap of at least 10 pages and one `/c/` page from it, and that the TLS certificate is valid for more than 14 days. A failure fails the run and GitHub emails it. Read-only; never runs on pull requests (docs/OPERATIONS.md section 8).
+- Handover documents for the owner and DODA, Korean first with English after (`docs/handover/`): `우집사-운영-가이드.md` (the daily work from 상담함 to 결제 요청, 예약 일정 and 완료 처리, refunds, coupons and banners, prices, icons and photos, staff accounts, what every switch does, who to contact when something breaks, rolling back to the previous version, backups), `DODA-할-일.md` (what DODA still owes and why: the Toss webhook and security key, the deposit choice, the 6 design decisions and 33 open design questions, real before/after photos, service areas, the old systems' data and keys, search registration, store review, first reviews) and `what-is-built.md` (every feature by area, what 3.6 to 3.11 added, what is switched off).
 
 ### Security
 
 - The team app's sign-in code check (`/v1/team/auth/verify`) counts in the same per-address sign-in budget as the customer and partner code checks, on top of its per-number lockout. The waiting phone's approval check keeps the general budget.
 - Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
+
+### Changed
+- Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
 
 ## [3.10.3] - Unreleased
 

@@ -154,15 +154,20 @@ Test keys leave **Active** off after 12.4, so do steps 1–4. If it is already o
 
 ## 12.8 Move to live keys
 
-1. In the developer center, get the **live keys** (`live_ck_…`, `live_sk_…`) of the same MIDs.
-2. In the console card, click **[Unlock (password check)]** and type your password.
-3. Paste live keys into **all** four key boxes (two if you do not use billing). Check that **Active** is on: it keeps the value it had.
+1. In the developer center, get the **live keys** (`live_ck_…`, `live_sk_…`) of the **same MID**.
+2. In the console card, click **[Unlock (password check)]** and type your password. Typing while the card is locked shows **Unlock first (password check)** next to **Save**.
+3. Paste live keys into **both** **Client key (test_ck_ or live_ck_)** and **Secret key (kept on the server only)**.
 4. Click **[Save]** within 5 minutes.
 5. Click **[Check API key]**.
 
-**You should now see:** the card label changes to **Live**, and **(test keys: no real money moves)** next to Toss Payments disappears from under the **Payments** heading.
+**You should now see:** right after saving, the card label changes to **Live**, and **(test keys: no real money moves)** next to Toss Payments disappears from under the **Payments** heading.
 
-> **Warning** If you change only one key, you get **Test and live keys can't be mixed. Use keys of one kind.** Change them all at once.
+- Test payments still on the gateway no longer block a move to live keys of the **same merchant (MID)** (since 3.10.1). Another merchant's keys, and going from live back to test while money is on the gateway, are still refused.
+- Billing keys saved earlier with test keys are not shown in the console. A save that moves the card to live clears them, so they no longer block it; get live billing keys if you use billing.
+- Looking up or refunding an old test payment after the move answers at once with **This was a test payment, so there is no real refund. …** No real money moved; leave it.
+- A refused save keeps its reason on the card, not only in a toast.
+
+> **Warning** Changing only one of the two keys gives **Test and live keys can't be mixed. Use keys of one kind.** Change both at once.
 
 ---
 

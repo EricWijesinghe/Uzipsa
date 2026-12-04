@@ -324,6 +324,37 @@ The **"Slide to see the difference"** block on the website's home page is a phot
 - If a customer withdraws consent, **[Delete]** the pair. The server removes the photo files automatically a few days later.
 - Every upload, change and delete is kept in the **audit log**.
 
+## 22.11 The coupon window and banner coupons (3.10, Admin only)
+
+In the new console coupons are made under **[More] > [Coupons & content]**, tab **Coupons**. The list shows the discount, **Given**, the end date and used / given.
+
+### Make a coupon
+
+1. Click **[+ New coupon]** (or a row to change one).
+2. Enter **Coupon name (customers see it)** and **Discount (KRW)**.
+3. **Valid until**: a date (`2027-01-31`) or a number of days from receipt (`60`). Empty means 14 days.
+4. Pick **Given**:
+   - **On sign-up**: goes to each customer who finishes signing up.
+   - **After a review**: goes to each customer who leaves a review.
+   - **From a banner**: customers take it with **[Get coupon]** once it is on a banner (below).
+   - **By hand**: switch **To all customers** on, or list **Phone numbers (one per line)**.
+5. Choose **Usable for** (all services or one), switch **Give this coupon** on and click **[Create]**.
+
+**You should now see:** the coupon in the list; a hand-given coupon briefly shows how many customers got it.
+
+- Each customer gets a coupon once. Switching **Give this coupon** off stops the giving.
+- Customers pick one coupon per booking at payment; a full refund gives it back.
+
+### Put a coupon on a banner
+
+1. Under **[Banners]**, click a banner to open **Edit banner**.
+2. In **Coupon handed out by this banner**, pick a **From a banner** coupon (only switched-on ones are listed), or **None** to take it off.
+3. Click **[Save]**.
+
+**You should now see:** the banner on the customer home shows **[Get coupon]** (35.7).
+
+> **Tip** Make the coupon first; with no **From a banner** coupon there is nothing to pick.
+
 ---
 
 ## If something goes wrong
