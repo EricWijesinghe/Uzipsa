@@ -55,6 +55,8 @@ public class SetupCards {
     /** rust: checkout_recon.rs::RECON_MAX_AGE_HOURS. */
     static final int RECON_MAX_AGE_HOURS = 24;
     static final String TOSS_BILLING = "tosspayments_billing";
+    /** The payment card's secret fields and the payments.provider each one charges and refunds. */
+    private static final String[][] TOSS_KEYS = {{"secret_key", Integrations.TOSS}, {"billing_secret_key", TOSS_BILLING}};
     private static final int HTTP_OK = 200;
     private static final int HTTP_BAD_REQUEST = 400;
     private static final int HTTP_UNAUTHORIZED = 401;
@@ -173,6 +175,7 @@ public class SetupCards {
         // Leaving Toss strands transfers still open at Toss: their sync needs these keys.
         if (sec == Section.PAYOUT && !isToss(merged) && malkkeum.api.jobs.PayoutSync.tossTransfersOpen(db)) throw ApiError.conflict("payout_in_transfer");
         if (accountChanged(sec, current, merged)) throw ApiError.conflict("gateway_account_changed");
+        if (sec == Section.TOSS_PAYMENTS) stampPaymentModes(current, merged);
         if (!Integrations.saveSection(db, cfg.dataKey(), sec, merged, a.id())) throw ApiError.conflict("card_locked");
         providers.reload();
         List<Object> gateways = paymentGateways().stream().map(g -> Json.at(g, "code")).toList();
@@ -196,6 +199,7 @@ public class SetupCards {
             String why = gatewayInUse(Integrations.TOSS, new String[] {Integrations.TOSS, TOSS_BILLING});
             if (why != null) throw ApiError.conflict(why);
         }
+        if (sec == Section.TOSS_PAYMENTS) stampPaymentModes(Integrations.loadSection(db, cfg.dataKey(), sec), Map.of());
         // The row stays, locked and empty: a non-owner admin cannot re-save the card without an unlock.
         if (!Integrations.saveSection(db, cfg.dataKey(), sec, Map.of(), a.id())) throw ApiError.conflict("card_locked");
         providers.reload();
@@ -227,22 +231,34 @@ public class SetupCards {
 
     /**
      * Whether re-saving the payment card would send the rows on its gateway to another account: a Toss secret that
-     * cannot read its MID's newest payment. A new key of the same account passes.
+     * cannot read its MID's newest payment. A new key of the same account passes. Like is compared with like: a live
+     * key cannot read test payments, so only payments made in the new key's mode count, and a move from test to live
+     * keys with no live payment yet is allowed. A move from live back to test keys needs a gateway with nothing on it,
+     * so real money is never left without the key that refunds it.
      */
     private boolean accountChanged(Section sec, Map<String, Object> current, Map<String, Object> merged) {
         if (sec != Section.TOSS_PAYMENTS) return false;
-        String[][] keys = {{"secret_key", Integrations.TOSS}, {"billing_secret_key", TOSS_BILLING}};
-        for (String[] k : keys) {
+        for (String[] k : TOSS_KEYS) {
             if (!(current.get(k[0]) instanceof String old)) continue;
             String fresh = merged.get(k[0]) instanceof String s ? s : null;
             if (old.equals(fresh)) continue;
+            String oldMode = Integrations.tossKeyMode(old);
+            // Billing keys dropped by a mode move (Integrations.merge) go where the card goes.
+            String newMode = Integrations.tossKeyMode(fresh != null ? fresh : merged.get("secret_key") instanceof String sk ? sk : "");
+            boolean toLive = "test".equals(oldMode) && "live".equals(newMode);
+            boolean toTest = "live".equals(oldMode) && "test".equals(newMode);
+            // Rows without a mode were made with the key being replaced (stampPaymentModes).
             var newest = Sql.on(db, """
                     SELECT provider_tx_id FROM payments WHERE provider = $1 AND provider_tx_id IS NOT NULL
+                       AND COALESCE(provider_mode, $2::text) IS NOT DISTINCT FROM $3::text
                        AND NOT EXISTS (SELECT 1 FROM demo_rows d WHERE d.tbl = 'payments' AND d.row_key = payments.id::text)
-                     ORDER BY created_at DESC LIMIT 1""", k[1]).query(String.class).optional();
+                     ORDER BY created_at DESC LIMIT 1""", k[1], oldMode, newMode).query(String.class).optional();
             boolean sameMid;
-            if (fresh != null && newest.isPresent() && !cfg.devMode()) {
+            if (!toTest && fresh != null && newest.isPresent() && !cfg.devMode()) {
                 sameMid = SetupProbe.tossReadsOrder(fresh, newest.get()).orElseThrow(() -> ApiError.unavailable("provider_unreachable"));
+            } else if (toLive && newest.isEmpty()) {
+                // A first move to live keys: nothing a live key could read yet, and test payments move no real money.
+                sameMid = true;
             } else {
                 // Nothing to read with the new key: only a gateway with nothing on it may change.
                 sameMid = gatewayInUse(Integrations.TOSS, new String[] {Integrations.TOSS, TOSS_BILLING}) == null;
@@ -250,6 +266,18 @@ public class SetupCards {
             if (!sameMid) return true;
         }
         return false;
+    }
+
+    /**
+     * Before a Toss key is replaced or cleared, the payments still without a mode get the mode of the key that made
+     * them, so the account check and refunds tell test payments from live ones after a move between test and live keys.
+     */
+    private void stampPaymentModes(Map<String, Object> current, Map<String, Object> merged) {
+        for (String[] k : TOSS_KEYS) {
+            if (!(current.get(k[0]) instanceof String old) || old.equals(merged.get(k[0]))) continue;
+            String oldMode = Integrations.tossKeyMode(old);
+            if (oldMode != null) Sql.on(db, "UPDATE payments SET provider_mode = $2 WHERE provider = $1 AND provider_mode IS NULL", k[1], oldMode).update();
+        }
     }
 
     /** Whether the Toss gate is open for these payout values: switch on and the saved test passed for this key. */

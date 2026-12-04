@@ -3,6 +3,7 @@ package malkkeum.api.integrations;
 import java.util.UUID;
 import malkkeum.api.core.Config;
 import malkkeum.api.core.Ops;
+import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.DevPg.PaymentInfo;
 import malkkeum.api.security.Codec;
 import malkkeum.api.security.Crypto;
@@ -88,6 +89,7 @@ public class Providers {
         if (dev()) return DevPg.devPayment(paymentId, devTotal).orElseThrow(ProviderError::notFound);
         TossPayments.Mid mid = tossMid(provider);
         if (mid == null) throw ProviderError.notConfigured("payments");
+        refuseTestPaymentOnLiveKeys(provider, paymentId);
         return observed(() -> toss().payment(mid, paymentId));
     }
 
@@ -105,6 +107,7 @@ public class Providers {
     private void cancelAt(String provider, String txId, long amount, Long cancellable) {
         TossPayments.Mid mid = tossMid(provider);
         if (mid != null && !dev()) {
+            refuseTestPaymentOnLiveKeys(provider, txId);
             observed(() -> {
                 toss().cancel(mid, txId, amount, cancellable);
                 return null;
@@ -113,6 +116,24 @@ public class Providers {
         }
         if (!dev()) throw ProviderError.notConfigured("payments");
         LOG.info("fake_pg refunded provider={} tx_id={} amount={}", provider, txId, amount);
+    }
+
+    /**
+     * A payment made with Toss test keys is not there for the live keys of the same merchant: its lookup or refund is
+     * refused at once (DECLINED {@link TossPayments#TEST_MODE_PAYMENT}) instead of failing at Toss on every retry. No real
+     * money moved on it. rust: providers.rs::refuse_test_payment_on_live_keys.
+     */
+    private void refuseTestPaymentOnLiveKeys(String provider, String txId) {
+        boolean liveKeys = integ().tossPayments().map(t -> "live".equals(Integrations.tossKeyMode(t.secretKey()))).orElse(false);
+        if (!liveKeys) return;
+        boolean testPayment;
+        try {
+            testPayment = Sql.on(db, "SELECT EXISTS (SELECT 1 FROM payments WHERE provider = $1 AND provider_tx_id = $2 AND provider_mode = 'test')", provider, txId)
+                    .query(Boolean.class).single();
+        } catch (RuntimeException e) {
+            throw ProviderError.upstream("payment mode lookup failed: " + e.getMessage());
+        }
+        if (testPayment) throw ProviderError.declined(TossPayments.TEST_MODE_PAYMENT);
     }
 
     /** rust: providers.rs::PORTONE, the retired gateway's code on rows of an older release. */

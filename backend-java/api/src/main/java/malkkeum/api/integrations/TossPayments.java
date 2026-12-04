@@ -42,6 +42,8 @@ public class TossPayments {
     static final int AUTH_KEY_MAX = 300;
     /** The refusal code for a cancel whose balance moved since our books were written. Retrying cannot succeed. */
     public static final String BALANCE_MOVED = "cancellable_amount_changed";
+    /** A payment made with test keys, looked up or refunded while live keys are saved (Providers). */
+    public static final String TEST_MODE_PAYMENT = "test_mode_payment";
     private static final List<String> ALREADY_DONE = List.of("ALREADY_PROCESSED_PAYMENT", "ALREADY_COMPLETED_PAYMENT", "DUPLICATED_REQUEST",
             "FORBIDDEN_CONSECUTIVE_REQUEST");
     private static final String PATH_SEGMENT_ESCAPES = " \"#<>?`{}/%\\";
