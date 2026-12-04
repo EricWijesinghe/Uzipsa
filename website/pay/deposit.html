@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <title>예약금 결제</title>
+  <title>결제하기</title>
   <style>
     /* White theme only (owner decision 2026-11-30); colours from packages/ui/tokens.ts. */
     :root {
@@ -81,7 +81,7 @@
         show('<h1>결제할 수 없는 링크예요</h1><p class="msg">링크가 만료됐거나 새 링크로 바뀌었어요. 받은 문자의 번호로 문의해 주세요.</p>');
       }
       function head(d) {
-        return '<p class="brand">' + esc(d.brand) + '</p><h1>예약금 결제</h1>'
+        return '<p class="brand">' + esc(d.brand) + '</p><h1>' + (d.full ? '결제하기' : '예약금 결제') + '</h1>'
           + '<div class="row"><span>예약 번호</span><span>' + esc(d.number) + '</span></div>';
       }
       function paid(d) {

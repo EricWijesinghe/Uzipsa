@@ -45,6 +45,27 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 const CHECKOUT_TTL_MIN: i64 = 30;
+/// Hours a Toss virtual account stays open for a deposit: website/pay/toss.html asks for `validHours: 24`.
+const VIRTUAL_ACCOUNT_HOURS: i64 = 24;
+
+/// A virtual account for a payment request must close before the request does. Otherwise a deposit can land after
+/// the minute pass cancelled the request, and a deposited virtual account cannot be refunded without the customer's
+/// own account (Toss `refundReceiveAccount`), so the money would stay stuck. The account opens up to the checkout's
+/// lifetime after the checkout, so that time counts too. No `pay_due_at`: the visit start bounds it.
+fn check_virtual_account_window(method: &str, pay_due_at: Option<DateTime<Utc>>, visit_start: Option<DateTime<Utc>>, now: DateTime<Utc>) -> ApiResult<()> {
+    if method != "virtual_account" {
+        return Ok(());
+    }
+    let closes = now + Duration::hours(VIRTUAL_ACCOUNT_HOURS) + Duration::minutes(CHECKOUT_TTL_MIN);
+    let end = match (pay_due_at, visit_start) {
+        (Some(due), Some(start)) => Some(due.min(start)),
+        (due, start) => due.or(start),
+    };
+    match end {
+        Some(end) if closes < end => Ok(()),
+        _ => Err(ApiError::Conflict("virtual_account_too_late")),
+    }
+}
 /// A Toss paymentKey is opaque, at most 200 characters.
 const TOSS_KEY_MAX: usize = 200;
 pub(super) const CHECKOUT_COLS: &str =
@@ -254,6 +275,8 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
                 return Err(ApiError::BadRequest("amount_required"));
             }
             check_deposit_pro(&s, b.id).await?;
+            let visit_start = u32::try_from(b.start_hour).ok().and_then(|h| domain::peak::kst_to_utc(b.visit_date, h));
+            check_virtual_account_window(req.method(), b.pay_due_at, visit_start, Utc::now())?;
             Intent {
                 kind: "deposit",
                 order_name: order_name("deposit", pays_in_full(&b)),
@@ -895,5 +918,24 @@ mod tests {
         assert!(deposit_changed(&ApiError::Conflict("already_confirmed")));
         assert!(!deposit_changed(&ApiError::Conflict("already_paid")));
         assert_eq!(refund_reason(&ApiError::Conflict("booking_changed")), "booking_changed");
+    }
+}
+
+#[cfg(test)]
+mod virtual_account_tests {
+    use super::check_virtual_account_window;
+    use chrono::{Duration, TimeZone, Utc};
+
+    #[test]
+    fn a_virtual_account_must_close_before_the_payment_request_does() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 4, 3, 0, 0).unwrap();
+        let visit = Some(now + Duration::days(7));
+        let at = |h| Some(now + Duration::hours(h));
+        assert!(check_virtual_account_window("virtual_account", at(48), visit, now).is_ok());
+        assert!(check_virtual_account_window("virtual_account", at(10), visit, now).is_err());
+        assert!(check_virtual_account_window("virtual_account", at(24), visit, now).is_err());
+        assert!(check_virtual_account_window("virtual_account", None, at(20), now).is_err());
+        assert!(check_virtual_account_window("virtual_account", None, visit, now).is_ok());
+        assert!(check_virtual_account_window("card", at(1), visit, now).is_ok());
     }
 }

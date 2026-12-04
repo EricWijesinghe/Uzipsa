@@ -1895,6 +1895,7 @@
   "accDeleteConfirm": "Delete this account?",
   "accDeleteBody": "{name} is signed out at once and cannot sign in again. The records stay.",
   "cSetupUnlockFirst": "Unlock first (password check)",
+  "err_virtual_account_too_late": "Less than a day is left to pay, so a virtual account cannot be used. Please pay by card or bank transfer.",
   "err_test_mode_payment": "This was a test payment, so there is no real refund. A payment made with test keys cannot be looked up or refunded with live keys. Check it in the Toss Payments developer center's test history.",
   "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine."
 }

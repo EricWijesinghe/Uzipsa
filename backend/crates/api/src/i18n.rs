@@ -44,6 +44,7 @@ const TABLE: &[(&str, &str)] = &[
         "You can check the payment details in your booking",
     ),
     ("예약 상태가 바뀌었어요", "Your booking status changed"),
+    ("예약이 확정됐어요", "Your booking is confirmed"),
     ("결제가 자동으로 취소됐어요", "Your payment was cancelled automatically"),
     ("예약 조건이 바뀌어 결제 금액을 환불했어요", "The booking changed, so we refunded your payment"),
     ("결제 취소를 진행하고 있어요", "We're cancelling your payment"),

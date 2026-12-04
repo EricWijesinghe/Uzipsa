@@ -126,7 +126,8 @@ class OfficeMoneyAppTest {
 
         Res shown = app.call("GET", "/v1/pay-links/" + token, null, null);
         assertEquals(200, shown.status(), shown.toString());
-        assertEquals(Set.of("brand", "number", "amount", "open", "paid", "expires_at"), ((Map<?, ?>) shown.body()).keySet(), "no name, phone or address");
+        assertEquals(Set.of("brand", "number", "amount", "open", "paid", "expires_at", "full"), ((Map<?, ?>) shown.body()).keySet(), "no name, phone or address");
+        assertEquals(Boolean.FALSE, shown.at("full"), "a phone order paid in two parts: the page says 예약금");
         assertEquals(Boolean.TRUE, shown.at("open"));
         assertEquals(404, app.call("POST", "/v1/pay-links/" + "b".repeat(32) + "/checkout", null, Json.obj("method", "card")).status());
 

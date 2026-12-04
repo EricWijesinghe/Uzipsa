@@ -86,6 +86,11 @@ public class DepositRoutes {
 
     static String tokenHash(String token) { return Codec.sha256Hex(Codec.utf8(token)); }
 
+    /** The link text. Consult-first asks for the whole price, so it says 결제 금액; only a two-part quote has a 예약금. */
+    static String linkText(String brand, String number, long amount, boolean full, String url) {
+        return "[" + brand + "] 예약 " + number + (full ? " 결제 금액 " : " 예약금 ") + won(amount) + "원 결제 링크예요.\n" + url;
+    }
+
     static String won(long amount) { return String.format(java.util.Locale.ROOT, "%,d", amount); }
 
     /** When a link sent now stops working: 72 h, the payment deadline or the visit start, whichever is first. */
@@ -130,7 +135,7 @@ public class DepositRoutes {
             Ops.audit(db, "staff", st.id(), "deposit.link", id.toString(), Json.obj("amount", amount));
         });
         String url = cfg.publicBaseUrl().replaceAll("/+$", "") + "/pay/deposit.html#" + token;
-        String text = "[" + Brand.shortBrand(db) + "] 예약 " + b.number() + " 예약금 " + won(amount) + "원 결제 링크예요.\n" + url;
+        String text = linkText(Brand.shortBrand(db), b.number(), amount, BookingCore.paysInFull(b), url);
         boolean sent = true;
         try {
             texts.send(Optional.of(b.userId()), phone, "deposit_link", new SmsOutbox.Message.Text(text));
@@ -160,7 +165,7 @@ public class DepositRoutes {
         boolean open = b.statusEnum() == BookingStatus.CONSULTATION;
         boolean paid = !open && b.status() > 0 && b.paidAmount() > 0;
         return Http.json(200, Json.obj("brand", Brand.shortBrand(db), "number", b.number(), "amount", l.amount(), "open", open, "paid", paid,
-                "expires_at", l.expires().toString()));
+                "expires_at", l.expires().toString(), "full", BookingCore.paysInFull(b)));
     }
 
     /** {@code #[serde(deny_unknown_fields)]}: the Toss method the customer picked (card, transfer, kakaopay...). */
