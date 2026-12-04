@@ -26,12 +26,14 @@ export function preflight(env) {
   if (!/^[!-~]{1,256}$/.test(env.RUNTIME ?? ''))
     problems.push("runtime_version: the store build's, copied from its EAS build page (no spaces)");
 
-  const base = (env.API_BASE ?? '').trim().replace(/\/+$/, '');
-  if (!base)
+  // Same form the sign step passes to ota-bundle.mjs ("${EXPO_PUBLIC_API_BASE%/}"): no trim, one trailing / dropped.
+  const base = (env.API_BASE ?? '').replace(/\/$/, '');
+  if (!base.trim())
     problems.push(
       `API_BASE is empty: add the Environment variable API_BASE (${WHERE}) = the server address the store build was made with, e.g. https://uzipsa.co.kr`,
     );
-  else if (!/^https:\/\/[^/]+$/.test(base)) problems.push(`API_BASE must be https://host with no path, not ${base}`);
+  else if (!/^https:\/\/[^/\s]+$/.test(base))
+    problems.push(`API_BASE must be https://host with no path or spaces, not ${JSON.stringify(base)}`);
 
   const certPem = (env.CERT ?? '').replace(/\r/g, '').trim();
   const keyPem = (env.UPDATES_PRIVATE_KEY ?? '').trim();

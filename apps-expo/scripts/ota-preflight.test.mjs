@@ -48,6 +48,8 @@ test('refuses a key of another certificate, junk values, plain http and bad inpu
   assert.match(preflight({ ...ok, UPDATES_PRIVATE_KEY: 'x' }).problems.join(), /not an unencrypted PEM private key/);
   assert.match(preflight({ ...ok, API_BASE: 'http://uzipsa.co.kr' }).problems.join(), /https:\/\/host/);
   assert.match(preflight({ ...ok, API_BASE: 'https://uzipsa.co.kr/api' }).problems.join(), /https:\/\/host/);
+  assert.match(preflight({ ...ok, API_BASE: 'https://uzipsa.co.kr//' }).problems.join(), /https:\/\/host/);
+  assert.match(preflight({ ...ok, API_BASE: 'https://uzipsa.co.kr \n' }).problems.join(), /https:\/\/host/);
   assert.match(preflight({ ...ok, CHANNEL: 'Main' }).problems.join(), /channel/);
   assert.match(preflight({ ...ok, RUNTIME: 'a b' }).problems.join(), /runtime_version/);
 });
