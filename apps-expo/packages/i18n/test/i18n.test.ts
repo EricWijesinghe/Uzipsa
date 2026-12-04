@@ -50,6 +50,10 @@ describe('labels', () => {
   });
   it('spells chat system messages, including the V1 expiry codes, and never shows a raw code', () => {
     expect(l.system('deposit_paid', { amount: 80000 })).toBe('80,000원이 결제됐어요. 예약이 확정됐어요.');
+    expect(l.system('balance_due', { amount: 270000, booking_id: 'b1' })).toBe(
+      '작업이 끝났어요. 잔금 270,000원을 결제해 주세요.',
+    );
+    expect(l.system('balance_paid', { amount: 270000 })).toBe('잔금 270,000원이 결제됐어요. 감사합니다.');
     expect(l.system('pay_request_expired', { hours: 24 })).toBe(
       '결제 기한(24시간)이 지나 요청이 취소됐어요. 필요하시면 다시 신청해 주세요.',
     );

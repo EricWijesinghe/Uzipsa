@@ -415,8 +415,14 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
         return Err(ApiError::BadRequest("invalid_amount"));
     }
     let price = Won(q.final_price).round100();
-    // Consult-first: the customer pays the whole price at once, so the amount due is the price (less a coupon later).
-    let deposit = if consult_first { price } else { load_formula(&s.db).await?.deposit(price) };
+    // Consult-first: the customer pays the whole price at once, so the amount due is the price (less a coupon later);
+    // with deposit_mode percent only that share now and the 잔금 after the work.
+    let percent = if consult_first { consult::deposit_percent(&s).await? } else { None };
+    let deposit = match (consult_first, percent) {
+        (false, _) => load_formula(&s.db).await?.deposit(price),
+        (true, None) => price,
+        (true, Some(p)) => consult::deposit_for(price, p),
+    };
     check_quote_price(price, deposit, b.estimate, q.override_ratio)?;
     let (visit_date, start_hour) = consult::request_slot(&s, &b, q.visit_date, q.start_hour, consult_first).await?;
     let hours = consult::request_hours(&s).await?;
@@ -429,7 +435,7 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     let pay_due_at: Option<DateTime<Utc>> = sqlx::query_scalar(
         "UPDATE bookings SET final_price = $2, deposit = $3, visit_date = $4, start_hour = $5, coupon_id = NULL, discount = 0,
            pay_due_at = LEAST(now() + make_interval(hours => $6), ($4::date + make_interval(hours => $5::int)) AT TIME ZONE 'Asia/Seoul'),
-           updated_at = now()
+           deposit_percent = $7, updated_at = now()
          WHERE id = $1 AND status = 0 RETURNING pay_due_at",
     )
     .bind(id)
@@ -438,6 +444,7 @@ async fn send_quote(State(s): State<AppState>, Staff(st): Staff, Path(id): Path<
     .bind(visit_date)
     .bind(i16::from(start_hour))
     .bind(i32::try_from(hours).map_err(|_| ApiError::Internal("payment_request_hours out of range".into()))?)
+    .bind(percent.map(|p| i16::try_from(p).unwrap_or(100)))
     .fetch_optional(&mut *tx)
     .await?;
     // Paid or cancelled since the read above: no quote changes and no card.

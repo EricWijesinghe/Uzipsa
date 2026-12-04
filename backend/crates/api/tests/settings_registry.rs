@@ -244,3 +244,28 @@ async fn maintenance_flag_and_message_round_trip(pool: PgPool) {
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "a flag takes only true or false");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deposit_mode_is_full_by_default_and_takes_only_its_words(pool: PgPool) {
+    let app = common::app(pool.clone());
+    let (token, _) = staff_token(&pool, Role::StaffAdmin).await;
+    let (st, doc) = call(&app, "GET", "/v1/admin/settings/business", Some(&token), None).await;
+    assert_eq!(st, StatusCode::OK, "{doc}");
+    assert_eq!(item(&doc, "deposit_mode")["value"], "full");
+    assert_eq!(item(&doc, "deposit_mode")["choices"], json!(["full", "percent"]));
+    assert_eq!(item(&doc, "deposit_percent")["value"], 10);
+    for bad in [
+        json!({ "deposit_mode": "half" }),
+        json!({ "deposit_percent": 0 }),
+        json!({ "deposit_percent": 101 }),
+    ] {
+        let (st, doc) = call(&app, "PUT", "/v1/admin/settings/business", Some(&token), Some(json!({ "values": bad }))).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{doc}");
+    }
+    let values = json!({ "values": { "deposit_mode": "percent", "deposit_percent": 20 } });
+    let (st, doc) = call(&app, "PUT", "/v1/admin/settings/business", Some(&token), Some(values)).await;
+    assert_eq!(st, StatusCode::OK, "{doc}");
+    let cfg = test_config();
+    assert_eq!(settings_registry::get_text(&pool, &cfg, "deposit_mode").await.expect("text"), "percent");
+    assert_eq!(settings_registry::get(&pool, &cfg, "deposit_percent").await.expect("int"), 20);
+}

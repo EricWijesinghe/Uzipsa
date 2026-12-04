@@ -229,6 +229,19 @@ public class FinanceRoutes {
     }
 
     /**
+     * Payments in the range by kind: full (paid at once), deposit (예약금) and balance (잔금, deposit_mode percent and older
+     * quotes), each with its count, amount and refunded amount. Kinds with no payment are left out.
+     */
+    List<Struct> paymentKinds(LocalDate from, LocalDate to) {
+        return Sql.on(db, """
+                SELECT kind, count(*)::bigint, COALESCE(SUM(amount), 0)::bigint, COALESCE(SUM(refunded_amount), 0)::bigint FROM payments
+                         WHERE kind IN ('full', 'deposit', 'balance') AND status IN ('paid','partially_refunded','refunded')
+                           AND created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul') AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')
+                         GROUP BY kind ORDER BY kind""", from, to)
+                .query((rs, n) -> Struct.of("kind", rs.getString(1), "count", rs.getLong(2), "amount", rs.getLong(3), "refunded", rs.getLong(4))).list();
+    }
+
+    /**
      * Net revenue (gross minus refunds) over the last 30 KST days including today; the console dashboard tile uses this
      * so it agrees with the finance summary. rust: finance.rs::net_revenue_30d.
      */
@@ -246,6 +259,7 @@ public class FinanceRoutes {
         List<Agg> rows = aggregate(r.from(), r.to(), "year");
         Struct body = Struct.of("from", r.from().toString(), "to", r.to().toString()).with(totalOf(rows).metrics());
         body.put("payment_methods", paymentMethods(r.from(), r.to()).stream().map(MethodRow::json).toList());
+        body.put("payment_kinds", paymentKinds(r.from(), r.to()));
         body.put("recurring", RecurringMetrics.recurringMetrics(db, r.from(), r.to()));
         body.put("vat_basis", "platform_fee_10pct_estimate");
         return malkkeum.api.core.Http.json(200, body);

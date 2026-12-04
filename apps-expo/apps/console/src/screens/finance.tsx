@@ -57,6 +57,12 @@ export const n = (row: unknown, key: string): number => {
 export const payout = (row: unknown, key: string) => n((row as Json | null | undefined)?.payouts, key);
 const rows = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 
+/** Amount paid in the period as one payment kind (`payment_kinds`: full, deposit or balance); 0 when none. */
+export const kindAmount = (summary: Json, kind: string) =>
+  rows(summary.payment_kinds)
+    .filter((r) => r.kind === kind)
+    .reduce((sum, r) => sum + n(r, 'amount'), 0);
+
 /** Checkout methods the design groups as 간편결제 (x03). */
 const EASY_PAY = new Set(['kakaopay', 'naverpay', 'tosspay', 'payco', 'samsungpay', 'applepay']);
 
@@ -223,6 +229,11 @@ function Kpis({ summary, expired }: { summary: Json; expired: number | null }) {
     // 결제 요청 만료 has its own read; a consultant's 403 or a slow answer leaves the tile out.
     ...(expired === null ? [] : [['fExpiredRequests', t('pJobsCount', { n: expired })] as [MessageKey, string]]),
     ...(m.other > 0 ? [['fOtherPay', won(m.other)] as [MessageKey, string]] : []),
+    // deposit_mode percent: what came in as 예약금 and as 잔금, shown once there is any.
+    ...(['deposit', 'balance'] as const)
+      .map((k) => [`finPayKind_${k}` as MessageKey, kindAmount(summary, k)] as const)
+      .filter(([, v]) => v > 0)
+      .map(([label, v]) => [label, won(v)] as [MessageKey, string]),
   ];
   return (
     <View style={st.kpis}>

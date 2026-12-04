@@ -336,7 +336,7 @@ public final class BookingCore {
         if (gross == null) throw ApiError.conflict("job_unpriced");
         int feeBps = Sql.on(db, "SELECT fee_bps FROM pros WHERE id = $1", pro).query(Integer.class).single();
         Partner.Payout p = Partner.payout(new Won(gross), feeBps);
-        boolean waits = b.answers() != null && !b.balancePaid();
+        boolean waits = (b.answers() != null || b.splitPay()) && !b.balancePaid();
         LocalDate payoutOn = waits ? null : Partner.payoutDate(today);
         String state = waits ? "waiting_balance" : "pending";
         Notify.Queued done = tx.execute(s -> {
@@ -357,6 +357,7 @@ public final class BookingCore {
         });
         if (b.threadId() != null) Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "job_completed", Json.obj()));
         notify.deliver(done, Instant.now());
+        requestBalance(notify, chat, b);
         return new Completed(p.net().value(), payoutOn);
     }
 
@@ -561,6 +562,33 @@ public final class BookingCore {
         LocalDate from = today.isAfter(completed) ? today : completed;
         Sql.on(db, "UPDATE settlements SET state = 'pending', payout_date = $2 WHERE booking_id = $1 AND state = 'waiting_balance'",
                 b.id(), Partner.payoutDate(from)).update();
+    }
+
+    /** The 잔금 still open on a booking sent with deposit_mode percent; 0 for every other booking or once it is paid. */
+    public static long splitBalance(BookingRow b) {
+        if (!b.splitPay() || b.balancePaid() || b.finalPrice() == null || b.deposit() == null) return 0;
+        return Math.max(0, b.finalPrice() - b.deposit() - b.discount());
+    }
+
+    /**
+     * After the work on a booking sent with deposit_mode percent: the 잔금 card in the customer chat (system line
+     * {@code balance_due}, paid through the balance checkout) and the same request as a notice, AlimTalk or SMS.
+     * Nothing for a booking paid in full. Best effort: a failure never undoes the completion.
+     */
+    public static void requestBalance(Notify notify, ChatRoutes chat, BookingRow b) {
+        long balance = splitBalance(b);
+        if (balance <= 0) return;
+        Map<String, Object> params = Json.obj("booking_id", b.id().toString(), "amount", balance);
+        if (b.threadId() != null) Refunds.bestEffort("chat", () -> chat.postSystem(b.threadId(), "balance_due", params));
+        Refunds.bestEffort("notify", () -> notify.notify(Recipient.user(b.userId()), "booking.balance_due", "잔금 결제 안내",
+                DepositRoutes.won(balance) + "원 잔금을 앱 채팅에서 결제해 주세요", Json.obj("booking_id", b.id().toString(), "amount", balance)));
+    }
+
+    /** Chat line and staff notice once the 잔금 of a booking sent with deposit_mode percent is paid. */
+    public static void afterBalance(Notify notify, ChatRoutes chat, BookingRow b, long amount) {
+        if (!b.splitPay()) return;
+        if (b.threadId() != null) Refunds.bestEffort("chat", () -> chat.postSystem(b.threadId(), "balance_paid", Json.obj("amount", amount)));
+        Refunds.bestEffort("notify", () -> notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", b.id().toString())));
     }
 
     /** Chat line and notifications after a payment request is paid. {@code b} must be reloaded after the commit. */

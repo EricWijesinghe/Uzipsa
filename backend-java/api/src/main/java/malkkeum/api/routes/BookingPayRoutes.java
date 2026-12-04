@@ -140,6 +140,8 @@ public class BookingPayRoutes {
             if (charged[0] != null) refunds.refundOrAlert(charged[0].provider(), charged[0].paymentId(), balance);
             throw e;
         }
-        return Http.json(200, BookingRow.load(db, id).json());
+        BookingRow after = BookingRow.load(db, id);
+        BookingCore.afterBalance(notify, chat, after, balance);
+        return Http.json(200, after.json());
     }
 }

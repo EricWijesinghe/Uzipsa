@@ -154,7 +154,18 @@ pub const SPECS: &[Spec] = &[
     // Stale accounts: the job runs on the Java server only; kept here so both servers list the same ops settings.
     int("stale_account_days", "ops", 0, 3_650, 0),
     boolean("stale_includes_admins", "ops", false),
+    // What a payment request asks for: the whole price (full, today's behaviour), or deposit_percent of it now and the
+    // rest (잔금) after the work (percent). A coupon comes off the 잔금 first; points pay the 잔금 only.
+    text("deposit_mode", "business", 16, "full"),
+    int("deposit_percent", "business", 1, 100, 10),
 ];
+
+/// Text keys that take one of a fixed set of words (the Java server's sign-in minimums are not kept here).
+const CHOICES: [(&str, &[&str]); 1] = [("deposit_mode", &["full", "percent"])];
+
+fn choices(key: &str) -> Option<&'static [&'static str]> {
+    CHOICES.iter().find(|(k, _)| *k == key).map(|(_, c)| *c)
+}
 
 /// The shortest non-zero stale_account_days.
 pub const STALE_MIN_DAYS: i64 = 30;
@@ -204,7 +215,13 @@ pub fn validate(spec: &Spec, raw: &Value) -> ApiResult<Value> {
     match spec.kind {
         Kind::Int { min, max, default } => validate_int(spec.tighten, raw, min, max, default),
         Kind::Bool { .. } => raw.as_bool().map(|b| json!(b)).ok_or(ApiError::BadRequest("invalid_input")),
-        Kind::Text { max_chars, .. } => validate_text(raw, max_chars),
+        Kind::Text { max_chars, .. } => {
+            let v = validate_text(raw, max_chars)?;
+            match choices(spec.key) {
+                Some(words) if !words.iter().any(|w| v.as_str() == Some(*w)) => Err(ApiError::BadRequest("invalid_choice")),
+                _ => Ok(v),
+            }
+        }
     }
 }
 
@@ -311,6 +328,9 @@ fn item(spec: &Spec, stored: Option<&Value>, cfg: &Config) -> Value {
     });
     if let (Some(map), Value::Object(bounds)) = (out.as_object_mut(), bounds(spec.kind)) {
         map.extend(bounds);
+        if let Some(words) = choices(spec.key) {
+            map.insert("choices".into(), json!(words));
+        }
     }
     out
 }

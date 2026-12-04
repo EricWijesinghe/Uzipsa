@@ -127,7 +127,7 @@ export type PayCardState =
 /**
  * 확정 견적 카드 (c15, c19, c24): 1.5 px brand border, the amount largest, the visit bold, the policy line, the staff
  * note, then 결제하기 (open), a grey ✓ 결제 완료 (paid) or a grey 취소된 요청이에요 with a line-colour border and a
- * faint amount (closed).
+ * faint amount (closed). The 잔금 card (deposit_mode percent) is the same card without a visit line.
  */
 export function ChatPayCard({
   title,
@@ -139,7 +139,7 @@ export function ChatPayCard({
 }: {
   title: string;
   amount: string;
-  visit: string;
+  visit?: string;
   note: string;
   memo?: string;
   state: PayCardState;
@@ -153,9 +153,11 @@ export function ChatPayCard({
       <Txt variant="amount" color={closed ? light.inkFaint : light.ink}>
         {amount}
       </Txt>
-      <Txt weight="700" color={closed ? light.inkMuted : light.ink}>
-        {visit}
-      </Txt>
+      {visit ? (
+        <Txt weight="700" color={closed ? light.inkMuted : light.ink}>
+          {visit}
+        </Txt>
+      ) : null}
       <Txt variant="small" color={closed ? light.inkMuted : light.inkSoft}>
         {note}
       </Txt>

@@ -162,6 +162,27 @@ export function quoteState(messages: readonly ChatMessageLike[], now: Date = new
 /** Whether the card `messageId` gets a pay button. */
 export const quotePayable = (s: QuoteState, messageId: string) => s.latestQuoteId === messageId && !s.paid && !s.closed;
 
+export interface BalanceState {
+  /** The newest 잔금 request (system line `balance_due`, deposit_mode percent); only it can be paid. */
+  latestId: string | null;
+  paid: boolean;
+  /** Cancelled after the request: the card stays readable without a pay button. */
+  closed: boolean;
+}
+
+/** Reads a thread's messages (oldest first) for the state of its 잔금 card. */
+export function balanceState(messages: readonly ChatMessageLike[]): BalanceState {
+  const codes = messages.map(systemCode);
+  const last = codes.lastIndexOf('balance_due');
+  if (last < 0) return { latestId: null, paid: false, closed: false };
+  const after = codes.slice(last + 1);
+  return {
+    latestId: messages[last]?.id ?? null,
+    paid: after.includes('balance_paid'),
+    closed: after.some((c) => c !== null && CLOSING_CODES.has(c)),
+  };
+}
+
 // ---- console: the payment request form (결제 요청) ----
 
 /** Latest visit date a payment request may name, counted from today. */

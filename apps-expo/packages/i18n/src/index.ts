@@ -127,6 +127,8 @@ export function labels(t: T, lang: Lang) {
     system: (code: string, params: Record<string, unknown> = {}) => {
       const num = (v: unknown) => (typeof v === 'number' ? v : 0);
       if (code === 'deposit_paid') return t('sys_deposit_paid', { amount: formatWon(num(params.amount), lang) });
+      if (code === 'balance_due' || code === 'balance_paid')
+        return t(`sys_${code}`, { amount: formatWon(num(params.amount), lang) });
       if (code === 'status_changed') {
         const s = num(params.status);
         // A cancel reads as the plain 2-5 sentence (c14, c24), not "status changed to 취소".

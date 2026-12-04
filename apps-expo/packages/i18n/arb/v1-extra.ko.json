@@ -1869,5 +1869,21 @@
   "cSetupUnlockFirst": "잠금을 먼저 풀어 주세요 (비밀번호 확인)",
   "err_virtual_account_too_late": "결제 기한이 하루도 남지 않아 가상계좌는 쓸 수 없어요. 카드나 계좌이체로 결제해 주세요.",
   "err_test_mode_payment": "테스트 결제라 실제 환불이 없어요. 테스트 키로 받은 결제는 라이브 키로 조회하거나 환불할 수 없어요. 토스페이먼츠 개발자센터의 테스트 내역에서 확인해 주세요.",
-  "err_gateway_account_changed": "이 결제사로 받은 결제나 남은 환불이 아직 지금 토스페이먼츠 상점(MID)에 있어서 다른 상점의 키로 바꿀 수 없어요. 같은 상점에서 새로 받은 키나, 같은 상점의 테스트 키에서 라이브 키로 바꾸는 건 돼요."
+  "err_gateway_account_changed": "이 결제사로 받은 결제나 남은 환불이 아직 지금 토스페이먼츠 상점(MID)에 있어서 다른 상점의 키로 바꿀 수 없어요. 같은 상점에서 새로 받은 키나, 같은 상점의 테스트 키에서 라이브 키로 바꾸는 건 돼요.",
+  "ruleDepositMode": "결제 방식 (결제 요청)",
+  "ruleDepositPercent": "예약금 비율 (%, 예약금 먼저 방식일 때)",
+  "ruleChoice_full": "상담 후 전액 결제",
+  "ruleChoice_percent": "예약금 먼저, 잔금은 작업 후",
+  "sys_balance_due": "작업이 끝났어요. 잔금 {amount}을 결제해 주세요.",
+  "sys_balance_paid": "잔금 {amount}이 결제됐어요. 감사합니다.",
+  "splitPayDeposit": "먼저 결제하기",
+  "splitQuoteLine": "{deposit}을 먼저 결제하고, 잔금 {balance}은 작업이 끝난 뒤 결제해요. 쿠폰은 잔금에서 먼저 빠져요.",
+  "splitBalanceTitle": "잔금 결제",
+  "splitBalancePay": "잔금 결제하기",
+  "splitBalanceLine": "작업이 끝났어요. 남은 금액을 결제해 주세요.",
+  "splitDepositNow": "지금 결제할 금액",
+  "splitBalanceLater": "작업 후 결제할 잔금",
+  "err_points_balance_only": "예약금에는 포인트를 쓸 수 없어요. 잔금을 결제할 때 써 주세요.",
+  "finPayKind_deposit": "예약금",
+  "finPayKind_balance": "잔금"
 }

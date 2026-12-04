@@ -45,7 +45,7 @@ export interface Booking {
   estimate?: number | null;
   /** Price staff sent in the payment request, before the coupon. */
   final_price?: number | null;
-  /** Amount due: final_price minus the coupon discount (Version 1 pays in full). */
+  /** Amount due now: final_price minus the coupon discount, or the deposit share (deposit_mode percent). */
   deposit?: number | null;
   discount?: number | null;
   coupon_id?: string | null;
@@ -84,12 +84,13 @@ const bookingCore = {
 export const bookingSchema = z.looseObject(bookingCore) as unknown as z.ZodType<Booking>;
 
 /**
- * Answer of `POST /bookings/{id}/coupon`: the booking with the coupon applied. The amount due must be the sent price
- * minus the discount, and the discount never more than the price.
+ * Answer of `POST /bookings/{id}/coupon`: the booking with the coupon applied. The amount due is never more than the
+ * sent price minus the discount (equal when it is paid in full; less with deposit_mode percent, where the coupon comes
+ * off the 잔금 first), and the discount never more than the price.
  */
 export const couponResultSchema = z
   .looseObject({ ...bookingCore, final_price: won, deposit: won, discount: won.nullish() })
-  .refine((b) => b.deposit === b.final_price - (b.discount ?? 0), 'deposit is not final_price - discount')
+  .refine((b) => b.deposit <= b.final_price - (b.discount ?? 0), 'deposit is over final_price - discount')
   .refine((b) => (b.discount ?? 0) <= b.final_price, 'discount over price') as unknown as z.ZodType<
   Booking & { final_price: number; deposit: number }
 >;

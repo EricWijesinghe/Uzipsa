@@ -66,7 +66,7 @@ pub const BOOKING_COLS: &str =
     b.pay_due_at, (b.access_code_enc IS NOT NULL) AS entry_code_set,
     (SELECT t.id FROM chat_threads t WHERE t.booking_id = b.id AND t.audience = 'customer') AS thread_id,
     (SELECT jsonb_build_object('before', c.before_photos, 'after', c.after_photos) FROM completion_reports c WHERE c.booking_id = b.id) AS photos,
-    EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) AS reviewed";
+    EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) AS reviewed, b.deposit_percent";
 
 #[derive(Serialize, sqlx::FromRow, Clone)]
 pub struct BookingRow {
@@ -110,11 +110,27 @@ pub struct BookingRow {
     pub thread_id: Option<Uuid>,
     pub photos: Option<Value>,
     pub reviewed: bool,
+    /// Sent with deposit_mode percent: the share asked for now. Not in the booking JSON (the card carries the amounts).
+    #[serde(skip)]
+    pub deposit_percent: Option<i16>,
 }
 
 impl BookingRow {
     pub fn status(&self) -> ApiResult<BookingStatus> {
         BookingStatus::from_i16(self.status).ok_or(ApiError::Internal("bad status".into()))
+    }
+
+    /// Sent with deposit_mode percent: the deposit now, the 잔금 after the work (a coupon comes off the 잔금 first).
+    pub fn split_pay(&self) -> bool {
+        self.deposit_percent.is_some()
+    }
+
+    /// The 잔금 still open on a booking sent with deposit_mode percent; 0 for every other booking or once it is paid.
+    pub fn split_balance(&self) -> i64 {
+        match (self.split_pay() && !self.balance_paid, self.final_price, self.deposit) {
+            (true, Some(price), Some(deposit)) => (price - deposit - self.discount).max(0),
+            _ => 0,
+        }
     }
 }
 
@@ -709,7 +725,9 @@ async fn pay_balance(State(s): State<AppState>, Customer(a): Customer, Path(id):
         refund_or_alert(&s, provider, &tx_id, balance).await;
         return Err(e.into());
     }
-    Ok(Json(load_booking(&s.db, id).await?))
+    let after = load_booking(&s.db, id).await?;
+    super::consult::after_balance(&s, &after, balance).await;
+    Ok(Json(after))
 }
 
 #[derive(Deserialize)]

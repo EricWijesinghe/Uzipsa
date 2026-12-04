@@ -429,8 +429,10 @@ public class AdminRoutes {
         // Bounded before rounding so the arithmetic below cannot overflow.
         if (q.finalPrice() < 1 || q.finalPrice() > MAX_QUOTE_PRICE) throw ApiError.badRequest("invalid_amount");
         Won price = new Won(q.finalPrice()).round100();
-        // Consult-first: the customer pays the whole price at once, so the amount due is the price (less a coupon later).
-        Won deposit = consultFirst ? price : CatalogRoutes.loadFormula(db).deposit(price);
+        // Consult-first: the customer pays the whole price at once, so the amount due is the price (less a coupon later);
+        // with deposit_mode percent only that share now and the 잔금 after the work.
+        Integer percent = consultFirst ? consult.depositPercent() : null;
+        Won deposit = !consultFirst ? CatalogRoutes.loadFormula(db).deposit(price) : percent == null ? price : Consult.depositFor(price, percent);
         checkQuotePrice(price, deposit, b.estimate(), q.overrideRatio());
         Consult.Slot slot = consult.requestSlot(b, q.visitDate(), q.startHour(), consultFirst);
         long hours = consult.requestHours();
@@ -442,9 +444,9 @@ public class AdminRoutes {
             Instant payDueAt = Sql.on(db, """
                     UPDATE bookings SET final_price = $2, deposit = $3, visit_date = $4, start_hour = $5, coupon_id = NULL, discount = 0,
                                pay_due_at = LEAST(now() + make_interval(hours => $6), ($4::date + make_interval(hours => $5::int)) AT TIME ZONE 'Asia/Seoul'),
-                               updated_at = now()
+                               deposit_percent = $7, updated_at = now()
                              WHERE id = $1 AND status = 0 RETURNING pay_due_at""",
-                    id, price.value(), deposit.value(), slot.date(), (short) slot.hour(), (int) hours)
+                    id, price.value(), deposit.value(), slot.date(), (short) slot.hour(), (int) hours, percent == null ? null : percent.shortValue())
                     .query((rs, n) -> BookingRow.ts(rs, 1)).optional().orElse(null);
             // Paid or cancelled since the read above: no quote changes and no card.
             if (payDueAt == null) throw ApiError.conflict("not_open_quote");

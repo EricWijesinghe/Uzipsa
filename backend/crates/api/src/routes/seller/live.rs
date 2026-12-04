@@ -20,7 +20,7 @@ const SITE_DESCRIPTION: &str =
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 26] = [
+pub const FIELDS: [&str; 27] = [
     "name",
     "name_en",
     "short_name",
@@ -51,6 +51,8 @@ pub const FIELDS: [&str; 26] = [
     "price_grid",
     // Links to every service page for the home page (seo.rs::seo_links), crawlable without JavaScript.
     "seo_links",
+    // Terms 제4조 (예약과 결제) as the owner's deposit_mode has it.
+    "payment_terms",
 ];
 
 /// Caddy renders included text as a template again, so a `{{` typed into the console must never reach it.
@@ -235,8 +237,23 @@ pub async fn live_fragment(s: &AppState, field: &str) -> ApiResult<Option<String
         "uses_fcm" => used(s, Section::Push),
         "uses_backup" => used(s, Section::Backup),
         "uses_juso" => used(s, Section::Juso),
+        "payment_terms" => payment_terms(
+            settings_registry::get_text(&s.db, &s.config, "deposit_mode").await? == "percent",
+            settings_registry::get(&s.db, &s.config, "deposit_percent").await?,
+        ),
         _ => return Ok(None),
     }))
+}
+
+/// Terms 제4조 (예약과 결제) as the owner's deposit_mode has it: today's text in full mode.
+fn payment_terms(percent: bool, share: i64) -> String {
+    if !percent {
+        return "예약은 결제가 완료된 때 확정됩니다. 견적형 서비스(이사·입주 청소 등)는 견적 확인 후 예약금 결제로 확정되고, 잔금은 작업 완료 후 결제합니다."
+            .into();
+    }
+    format!(
+        "예약은 상담 후 안내된 확정 금액의 {share}%를 예약금으로 결제한 때 확정되고, 잔금은 작업 완료 후 결제합니다. 쿠폰 할인은 잔금에서 먼저 빠지고, 포인트는 잔금 결제에만 쓸 수 있습니다. 취소와 환불은 제5조에 따라 결제한 금액을 기준으로 합니다."
+    )
 }
 
 #[cfg(test)]
@@ -244,6 +261,12 @@ mod tests {
     use super::*;
 
     const BASE: &str = "https://shop.example";
+
+    #[test]
+    fn payment_terms_keep_todays_text_in_full_mode_and_name_the_share_in_percent_mode() {
+        assert!(payment_terms(false, 10).starts_with("예약은 결제가 완료된 때 확정됩니다."));
+        assert!(payment_terms(true, 15).contains("확정 금액의 15%를 예약금으로"));
+    }
 
     #[test]
     fn database_fragments_are_cached_per_database() {

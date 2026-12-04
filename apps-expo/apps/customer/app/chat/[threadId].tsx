@@ -19,6 +19,7 @@ import {
 } from '@uzipsa/api';
 import {
   PAY_REQUEST_HOURS,
+  balanceState,
   dateLabel,
   quotePayable,
   quoteState,
@@ -26,6 +27,7 @@ import {
   timeLabel,
   v1Stage,
   visitLabel,
+  type BalanceState,
   type QuoteState,
 } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
@@ -130,6 +132,7 @@ export default function ChatRoom() {
     });
 
   const state = quoteState(list);
+  const balance = balanceState(list);
   const general = !thread?.booking_id;
   const title = !general
     ? t('chatTeamName', { brand })
@@ -196,7 +199,14 @@ export default function ChatRoom() {
                   <DayPill text={received ? `${dateLabel(day, lang)} · ${system(RECEIVED)}` : dateLabel(day, lang)} />
                 ) : null}
                 {newDay && received ? null : (
-                  <Message m={m} state={state} onPay={(bookingId) => void pay.start(bookingId, m.id)} busy={pay.busy} />
+                  <Message
+                    m={m}
+                    state={state}
+                    balance={balance}
+                    onPay={(bookingId) => void pay.start(bookingId, m.id)}
+                    onPayBalance={(bookingId) => void pay.startBalance(bookingId)}
+                    busy={pay.busy}
+                  />
                 )}
               </View>
             );
@@ -218,6 +228,8 @@ export default function ChatRoom() {
 }
 
 const RECEIVED = 'consultation_received';
+/** The 잔금 request after the work (deposit_mode percent): drawn as a payment card, not a bubble. */
+const BALANCE_DUE = 'balance_due';
 /** Ready answers: a booking still in consultation (c15), a general chat (c14a), a new one (c14b). */
 const QUICK_BOOKING = ['chatQuickHello', 'chatQuickPrice', 'chatQuickTime'] as const;
 const QUICK_GENERAL = ['chatQuickThanks', 'chatQuickReceipt'] as const;
@@ -231,12 +243,16 @@ const systemCode = (m: ChatMessage) =>
 function Message({
   m,
   state,
+  balance,
   onPay,
+  onPayBalance,
   busy,
 }: {
   m: ChatMessage;
   state: QuoteState;
+  balance: BalanceState;
   onPay: (bookingId: string) => void;
+  onPayBalance: (bookingId: string) => void;
   busy: boolean;
 }) {
   const { t, system, service, won, lang } = useT();
@@ -244,8 +260,30 @@ function Message({
   const time = timeLabel(m.created_at, lang);
 
   if (m.kind === 'system') {
-    const line = system(String(body.code ?? ''), (body.params as Record<string, unknown> | undefined) ?? {});
+    const params = (body.params as Record<string, unknown> | undefined) ?? {};
+    const line = system(String(body.code ?? ''), params);
     if (body.code === RECEIVED) return <DayPill text={line} />;
+    if (body.code === BALANCE_DUE && typeof params.amount === 'number' && typeof params.booking_id === 'string') {
+      const bookingId = params.booking_id;
+      const card: PayCardState =
+        balance.latestId !== m.id
+          ? { kind: 'closed', label: t('quoteSuperseded') }
+          : balance.paid
+            ? { kind: 'paid', label: t('quotePaid') }
+            : balance.closed
+              ? { kind: 'closed', label: t('quoteClosed') }
+              : { kind: 'open', label: t('splitBalancePay'), onPress: () => onPayBalance(bookingId), busy };
+      return (
+        <TeamRow>
+          <ChatPayCard
+            title={t('splitBalanceTitle')}
+            amount={won(params.amount)}
+            note={t('splitBalanceLine')}
+            state={card}
+          />
+        </TeamRow>
+      );
+    }
     return (
       <TeamRow time={time}>
         <Bubble>
@@ -259,9 +297,16 @@ function Message({
     if (!q) return <Txt style={s.center}>{t('sysUnknown')}</Txt>;
     const latest = state.latestQuoteId === m.id;
     const pending = isPendingBooking(q.booking_id);
+    // deposit_mode percent: the card asks for the deposit now and names the 잔금 paid after the work.
+    const split = q.deposit < q.final_price;
     const card: PayCardState =
       quotePayable(state, m.id) && !pending
-        ? { kind: 'open', label: t('quotePayFull'), onPress: () => onPay(q.booking_id), busy }
+        ? {
+            kind: 'open',
+            label: t(split ? 'splitPayDeposit' : 'quotePayFull'),
+            onPress: () => onPay(q.booking_id),
+            busy,
+          }
         : !latest
           ? { kind: 'closed', label: t('quoteSuperseded') }
           : state.paid
@@ -275,7 +320,11 @@ function Message({
           title={t('quoteConfirmedTitle')}
           amount={won(q.final_price)}
           visit={`${t('quoteVisit')} · ${visitLabel(q.visit_date, q.start_hour, lang)}`}
-          note={t('quotePayLine', { hours: PAY_REQUEST_HOURS })}
+          note={
+            split
+              ? `${t('splitQuoteLine', { deposit: won(q.deposit), balance: won(q.final_price - q.deposit) })} ${t('quotePayLine', { hours: PAY_REQUEST_HOURS })}`
+              : t('quotePayLine', { hours: PAY_REQUEST_HOURS })
+          }
           memo={q.note ?? undefined}
           state={card}
         />

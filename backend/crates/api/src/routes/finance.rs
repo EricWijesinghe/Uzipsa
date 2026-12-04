@@ -259,6 +259,29 @@ async fn payment_methods(db: &mut PgConnection, from: NaiveDate, to: NaiveDate) 
     .await?)
 }
 
+/// Payments in the range of one kind: full (paid at once), deposit (예약금) or balance (잔금).
+#[derive(Serialize, FromRow)]
+struct KindRow {
+    kind: String,
+    count: i64,
+    amount: i64,
+    refunded: i64,
+}
+
+/// Payments in the range by kind, with count, amount and refunded amount. Kinds with no payment are left out.
+async fn payment_kinds(db: &mut PgConnection, from: NaiveDate, to: NaiveDate) -> ApiResult<Vec<KindRow>> {
+    Ok(sqlx::query_as(
+        "SELECT kind, count(*)::bigint AS count, COALESCE(SUM(amount), 0)::bigint AS amount, COALESCE(SUM(refunded_amount), 0)::bigint AS refunded FROM payments
+         WHERE kind IN ('full', 'deposit', 'balance') AND status IN ('paid','partially_refunded','refunded')
+           AND created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul') AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')
+         GROUP BY kind ORDER BY kind",
+    )
+    .bind(from)
+    .bind(to)
+    .fetch_all(db)
+    .await?)
+}
+
 #[derive(Serialize)]
 struct Summary {
     from: NaiveDate,
@@ -266,6 +289,7 @@ struct Summary {
     #[serde(flatten)]
     metrics: Metrics,
     payment_methods: Vec<MethodRow>,
+    payment_kinds: Vec<KindRow>,
     /// MRR, churn and prorated recurring revenue for the period (see `subscriptions::recurring_metrics`).
     recurring: serde_json::Value,
     vat_basis: &'static str,
@@ -292,6 +316,7 @@ async fn summary(State(s): State<AppState>, _a: Admin, Query(q): Query<PeriodQue
         to,
         metrics: total_of(&rows).into(),
         payment_methods: payment_methods(&mut conn, from, to).await?,
+        payment_kinds: payment_kinds(&mut conn, from, to).await?,
         recurring: super::subscriptions::recurring_metrics(&s.db, from, to).await?,
         vat_basis: "platform_fee_10pct_estimate",
     }))

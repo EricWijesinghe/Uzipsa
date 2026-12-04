@@ -137,6 +137,38 @@ describe('재무 (x03, x03a)', () => {
     cash_receipts: 12,
   };
 
+  it('shows 예약금 and 잔금 tiles only once deposit_mode percent payments came in', async () => {
+    await mount(<FinanceScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/finance/summary': {
+        ...SUMMARY,
+        payment_kinds: [
+          { kind: 'full', count: 2, amount: 100_000, refunded: 0 },
+          { kind: 'deposit', count: 1, amount: 30_000, refunded: 0 },
+          { kind: 'balance', count: 1, amount: 270_000, refunded: 0 },
+        ],
+      },
+      'GET /v1/admin/finance/expired-requests': { count: 0 },
+      'GET /v1/admin/finance/tax-months': { months: [] },
+    });
+    expect(await screen.findByLabelText(`${t('finPayKind_deposit')} 30,000원`)).toBeTruthy();
+    expect(screen.getByLabelText(`${t('finPayKind_balance')} 270,000원`)).toBeTruthy();
+  });
+
+  it('leaves the 예약금 and 잔금 tiles out while everything is paid in full', async () => {
+    await mount(<FinanceScreen />, {
+      ...STEP_UP,
+      'GET /v1/admin/finance/summary': {
+        ...SUMMARY,
+        payment_kinds: [{ kind: 'full', count: 1, amount: 1000, refunded: 0 }],
+      },
+      'GET /v1/admin/finance/expired-requests': { count: 0 },
+      'GET /v1/admin/finance/tax-months': { months: [] },
+    });
+    expect(await screen.findByLabelText(`${t('fExpiredRequests')} 0건`)).toBeTruthy();
+    expect(screen.queryByLabelText(new RegExp(t('finPayKind_deposit')))).toBeNull();
+  });
+
   it('shows 결제 요청 만료 for the period, and the monthly tax table with 엑셀 받기 after the password', async () => {
     mockSaved.length = 0;
     const { calls } = await mount(<FinanceScreen />, {

@@ -231,6 +231,8 @@ public class CheckoutRoutes {
         };
         // Nothing is debited yet; the same rules run again under lock when the checkout settles.
         long applied = 0;
+        // deposit_mode percent: points pay the 잔금 only, as a coupon comes off the 잔금 first.
+        if (points != 0 && intent.kind().equals("deposit") && BookingRow.load(db, intent.bookingId()).splitPay()) throw ApiError.badRequest("points_balance_only");
         if (points != 0) {
             var split = PointsRoutes.quote(db, a.id(), intent.bookingId(), new Won(intent.amount()), points);
             if (split.pg().value() <= 0) throw ApiError.badRequest("points_cover_total"); // the PG cannot charge zero won
@@ -618,6 +620,7 @@ public class CheckoutRoutes {
         TaxInvoiceRoutes.onSettled(db, ck.id(), ck.gateway(), paymentId);
         if (done[2] instanceof String number) BookingCore.afterBookingCreated(notify, bookingId, number);
         else if (ck.kind().equals("deposit")) BookingCore.afterDeposit(notify, chat, BookingRow.load(db, bookingId), ck.amount());
+        else if (ck.kind().equals("balance")) BookingCore.afterBalance(notify, chat, BookingRow.load(db, bookingId), ck.amount());
         return bookingId;
     }
 

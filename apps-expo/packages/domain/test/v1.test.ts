@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   addDays,
   autoCompletesOn,
+  balanceState,
   canOpenRequest,
   consultBody,
   couponDiscount,
@@ -185,6 +186,18 @@ describe('quoteState', () => {
     expect(s.deadline?.toISOString()).toBe('2026-11-27T03:00:00.000Z');
     expect(quotePayable(s, 'q3')).toBe(false);
     expect(quoteState([msg('q4', 'quote', { final_price: 1 })], NOW)).toMatchObject({ deadline: null, closed: false });
+  });
+  it('reads the 잔금 card: open after the request, paid after balance_paid, closed after a cancel', () => {
+    const due = (id: string) =>
+      msg(id, 'system', { code: 'balance_due', params: { amount: 270_000, booking_id: 'b1' } });
+    expect(balanceState([q2])).toEqual({ latestId: null, paid: false, closed: false });
+    expect(balanceState([q2, due('d1')])).toEqual({ latestId: 'd1', paid: false, closed: false });
+    const paid = msg('bp', 'system', { code: 'balance_paid', params: { amount: 270_000 } });
+    expect(balanceState([q2, due('d1'), paid])).toEqual({ latestId: 'd1', paid: true, closed: false });
+    expect(balanceState([due('d1'), msg('c', 'system', { code: 'booking_cancelled' })])).toMatchObject({
+      closed: true,
+    });
+    expect(balanceState([due('d1'), paid, due('d2')])).toEqual({ latestId: 'd2', paid: false, closed: false });
   });
   it('shows a paid card as cancelled once the booking is cancelled and refunded', () => {
     const paid = msg('p', 'system', { code: 'deposit_paid', params: { amount: 1 } });

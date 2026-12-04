@@ -213,6 +213,27 @@ pub(crate) async fn request_hours(s: &AppState) -> ApiResult<i64> {
     settings_registry::get(&s.db, &s.config, "payment_request_hours").await
 }
 
+/// The share of the price a new payment request asks for now (owner settings `deposit_mode` and `deposit_percent`), or
+/// `None` when it asks for the whole price (`deposit_mode` full, the default).
+pub(crate) async fn deposit_percent(s: &AppState) -> ApiResult<Option<i64>> {
+    if settings_registry::get_text(&s.db, &s.config, "deposit_mode").await? != "percent" {
+        return Ok(None);
+    }
+    Ok(Some(settings_registry::get(&s.db, &s.config, "deposit_percent").await?))
+}
+
+/// `percent` of the price rounded to 100 won, at least 100 won and never more than the price.
+pub(crate) fn deposit_for(price: Won, percent: i64) -> Won {
+    let share = price.times_bps(percent * 100).round100();
+    if share.0 < 100 { Won(price.0.min(100)) } else { share.min(price) }
+}
+
+/// Amount due now once a coupon of `discount` is on a request sent with `percent`: the coupon comes off the 잔금 first,
+/// and only the part larger than the 잔금 lowers the deposit.
+pub(crate) fn deposit_after_coupon(price: i64, percent: i64, discount: i64) -> i64 {
+    deposit_for(Won(price), percent).0.min(price - discount).max(0)
+}
+
 #[derive(Deserialize)]
 pub(crate) struct CouponChoice {
     /// The coupon to use on this payment; null takes the chosen one off.
@@ -236,9 +257,9 @@ pub(crate) async fn apply_coupon(
         .execute(&mut *tx)
         .await?;
     // Booking row before coupon rows, as in send_quote and the cancel path.
-    type Row = (i16, Option<i64>, Option<i64>, i64, Option<DateTime<Utc>>, String);
-    let (status, price, due, discount, pay_due, service_code): Row =
-        sqlx::query_as("SELECT status, final_price, deposit, discount, pay_due_at, service_code FROM bookings WHERE id = $1 FOR UPDATE")
+    type Row = (i16, Option<i64>, Option<i64>, i64, Option<DateTime<Utc>>, String, Option<i16>);
+    let (status, price, due, discount, pay_due, service_code, percent): Row =
+        sqlx::query_as("SELECT status, final_price, deposit, discount, pay_due_at, service_code, deposit_percent FROM bookings WHERE id = $1 FOR UPDATE")
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
@@ -251,8 +272,8 @@ pub(crate) async fn apply_coupon(
     if pay_due.is_some_and(|d| d <= Utc::now()) {
         return Err(ApiError::Conflict("payment_request_expired"));
     }
-    // A quote paid in two parts (deposit, then balance) takes no coupon.
-    if due + discount < price {
+    // A quote paid in two parts (deposit, then balance) takes no coupon, unless it was sent with deposit_mode percent.
+    if percent.is_none() && due + discount < price {
         return Err(ApiError::Conflict("coupon_not_allowed"));
     }
     sqlx::query("UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1")
@@ -272,10 +293,15 @@ pub(crate) async fn apply_coupon(
         }
         None => 0,
     };
-    sqlx::query("UPDATE bookings SET coupon_id = $2, discount = $3, deposit = final_price - $3, updated_at = now() WHERE id = $1")
+    let due = match percent {
+        Some(p) => deposit_after_coupon(price, i64::from(p), discount),
+        None => price - discount,
+    };
+    sqlx::query("UPDATE bookings SET coupon_id = $2, discount = $3, deposit = $4, updated_at = now() WHERE id = $1")
         .bind(id)
         .bind(c.coupon_id)
         .bind(discount)
+        .bind(due)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -301,7 +327,58 @@ pub(crate) async fn finish_visit(s: &AppState, b: &BookingRow) {
         ),
     )
     .await;
+    request_balance(s, b).await;
     s.hub.send(Recipient::Staff, "booking.updated", json!({ "booking_id": b.id }));
+}
+
+/// After the work on a booking sent with deposit_mode percent: the 잔금 card in the customer chat (system line
+/// `balance_due`, paid through the balance checkout) and the same request as a notice, AlimTalk or SMS. Nothing for a
+/// booking paid in full. Best effort: a failure never undoes the completion.
+pub(crate) async fn request_balance(s: &AppState, b: &BookingRow) {
+    let balance = b.split_balance();
+    if balance <= 0 {
+        return;
+    }
+    if let Some(t) = b.thread_id {
+        best_effort("chat", chat::post_system(s, t, "balance_due", json!({ "booking_id": b.id, "amount": balance }))).await;
+    }
+    let body = format!("{}원 잔금을 앱 채팅에서 결제해 주세요", won_text(balance));
+    best_effort(
+        "notify",
+        notify(
+            s,
+            Recipient::User(b.user_id),
+            "booking.balance_due",
+            "잔금 결제 안내",
+            &body,
+            json!({ "booking_id": b.id, "amount": balance }),
+        ),
+    )
+    .await;
+}
+
+/// Chat line and staff notice once the 잔금 of a booking sent with deposit_mode percent is paid.
+pub(crate) async fn after_balance(s: &AppState, b: &BookingRow, amount: i64) {
+    if !b.split_pay() {
+        return;
+    }
+    if let Some(t) = b.thread_id {
+        best_effort("chat", chat::post_system(s, t, "balance_paid", json!({ "amount": amount }))).await;
+    }
+    s.hub.send(Recipient::Staff, "booking.updated", json!({ "booking_id": b.id }));
+}
+
+/// 1234567 -> "1,234,567".
+fn won_text(n: i64) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
 }
 
 /// Cancels each booking in `ids` the way a staff cancel does (refund of anything paid, coupon back, quotes closed,
@@ -380,13 +457,14 @@ pub async fn close_stale_requests(s: &AppState) -> ApiResult<usize> {
 /// Paid visits with no partner on them, from the day after the visit date: completed (owner setting
 /// `auto_complete_visits`). A visit that did not happen must be cancelled before then. A partner's job completes
 /// through the partner app (photos and settlement) and is left alone. Only bookings paid through a payment request
-/// (`pay_due_at` set) and paid in full qualify: older bookings, and a deposit-only payment, stay with staff.
+/// (`pay_due_at` set) and paid in full qualify, or sent with deposit_mode percent (their 잔금 request goes out on
+/// completion): older bookings, and an older deposit-only quote, stay with staff.
 pub async fn auto_complete_visits(s: &AppState) -> ApiResult<usize> {
     if !settings_registry::get_flag(&s.db, &s.config, "auto_complete_visits").await? {
         return Ok(0);
     }
     let due = format!(
-        "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < {KST_TODAY} AND (balance_paid OR paid_amount + discount >= final_price)"
+        "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < {KST_TODAY} AND (balance_paid OR paid_amount + discount >= final_price OR deposit_percent IS NOT NULL)"
     );
     let ids: Vec<Uuid> = sqlx::query_scalar(&format!("SELECT id FROM bookings WHERE {due} ORDER BY visit_date LIMIT $1"))
         .bind(BATCH)
@@ -448,4 +526,34 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
             crate::jobs::run(&state, "booking_lifecycle", pass(&state)).await;
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_deposit_is_the_share_rounded_to_100_won_at_least_100_and_never_above_the_price() {
+        assert_eq!(deposit_for(Won(300_000), 10), Won(30_000));
+        assert_eq!(deposit_for(Won(305_000), 10), Won(30_500));
+        assert_eq!(deposit_for(Won(30_500), 10), Won(3_100));
+        assert_eq!(deposit_for(Won(12_300), 1), Won(100));
+        assert_eq!(deposit_for(Won(4_000), 1), Won(100));
+        assert_eq!(deposit_for(Won(50), 1), Won(50));
+        assert_eq!(deposit_for(Won(10_000), 100), Won(10_000));
+    }
+
+    #[test]
+    fn a_coupon_comes_off_the_balance_first() {
+        assert_eq!(deposit_after_coupon(300_000, 10, 20_000), 30_000);
+        assert_eq!(deposit_after_coupon(300_000, 10, 280_000), 20_000);
+        assert_eq!(deposit_after_coupon(300_000, 10, 400_000), 0);
+    }
+
+    #[test]
+    fn won_text_groups_thousands() {
+        assert_eq!(won_text(270_000), "270,000");
+        assert_eq!(won_text(1_234_567), "1,234,567");
+        assert_eq!(won_text(100), "100");
+    }
 }
