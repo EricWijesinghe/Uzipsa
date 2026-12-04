@@ -229,7 +229,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: node --test scripts/ota-bundle.test.mjs
+      - run: node --test scripts/ota-bundle.test.mjs scripts/ota-preflight.test.mjs
       - run: node --test scripts/check-console-bundles.test.mjs
       - run: node --test scripts/licenses-from-notices.test.mjs
       # The public intake page (website/intake.html) loads no staff code and calls only the public intake routes.

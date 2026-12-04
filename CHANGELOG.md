@@ -13,12 +13,15 @@ from the release branches; no tags existed for them.
 ### Added
 - Customer app: a banner that hands out a coupon (배너에서 받기) now has a 쿠폰 받기 button, and 내 쿠폰함 on the home screen lists those coupons under 받을 수 있는 쿠폰. A guest signs in first; each customer gets the coupon once (the server's existing claim route), and an already-taken or finished coupon says so.
 - Console banner editor (k09a): 이 배너에서 받는 쿠폰 lists the switched-on 배너에서 받기 coupons; picking one links the banner to it, 없음 takes it off. The server now accepts '-' in an in-app banner link, so the link `coupon/<id>` saves (before, the server refused every coupon id because of its dashes).
+- `docs/store/ota.md` (Korean and English): installed 3.0.0 apps already carry the update address `https://uzipsa.co.kr/v1/app-updates/manifest` and the signing certificate, so screen updates can reach them without a new store build once the owner enters the three `store` values; the 3.1.0 store build carries the same; what to do if the private key is lost or leaked.
 
 ### Changed
 - Console 오픈소스 라이선스 (x05): the table is now built from THIRD_PARTY_NOTICES.md every time the console is built (`apps-expo/scripts/licenses-from-notices.mjs`, checked by its test), so the note "목록은 빌드할 때 자동으로 만들어져요" is true.
 
 ### Fixed
 - Filter chips in the console and the apps: the touch area is a real 44 pt on the web too (the web ignored the old touch margin); the chips look the same.
+- The `app-update` workflow (screen updates over the air) names each missing or wrong value of the `store` environment and where it goes (`API_BASE` and `UPDATES_CERT_PEM` as variables, `UPDATES_PRIVATE_KEY` as a secret), refuses plain http, a certificate or key that is not PEM and a private key also saved as a plain variable, and shows the certificate's SHA-256 in the run summary so it can be compared with the one installed apps trust.
+- The English 3.1.0 store release notes are 497 characters, under Google Play's 500 (they were 501 and the listing check failed).
 
 ## [3.10.1] - Unreleased
 
