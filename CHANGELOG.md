@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Added
+- Console 서비스 가격 › 서비스 지역: DODA enters the service areas. Pick a 시·도, then add its 시·군·구 from the nationwide list (one button adds all of 전라남도 or 광주광역시), give each a Korean and an English name, switch it on or off and set the order; one 저장 saves the list. An area is never deleted, only switched off. Staff can read the list, only admins change it (`GET`/`PUT /v1/admin/service-areas`, Java server).
+- Each area that is on gets its own search page and sitemap entry (`/c/{service}/jeonnam-naju-si` "나주시 입주청소", `/c/{service}/gwangju-nam-gu` "광주 남구 …"), and the search engines are told at the next IndexNow pass. With no areas the pages keep using the business address's province as before.
+- The customer address flow uses the saved areas: an address outside them shows "아직 서비스 지역이 아니에요" and can still be saved for a consultation (no change while no area is saved: every address counts as served). Areas in 강원 and 전북 also cover addresses saved under the old 42/45 codes.
+- 예약 일정: a 모든 지역 filter next to 전체 서비스 lists only the bookings in one area (`GET /v1/admin/bookings?area=`); it shows once an area is switched on.
+- Migration 9860: an English name for each region (`regions.name_en`), additive.
+
 ## [3.10.3] - Unreleased
 
 ### Changed

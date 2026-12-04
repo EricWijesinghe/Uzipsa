@@ -1905,5 +1905,22 @@
   "cSetupUnlockFirst": "Unlock first (password check)",
   "err_virtual_account_too_late": "Less than a day is left to pay, so a virtual account cannot be used. Please pay by card or bank transfer.",
   "err_test_mode_payment": "This was a test payment, so there is no real refund. A payment made with test keys cannot be looked up or refunded with live keys. Check it in the Toss Payments developer center's test history.",
-  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine."
+  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine.",
+  "saTab": "Service areas",
+  "saHint": "Each area that is on gets its own search page (/c/service/area) and a sitemap entry. An address outside these areas shows \"Not a service area yet\", and the customer can still ask for a consultation. With no areas, every address counts as served.",
+  "saEmpty": "No service areas yet. Pick a province below and add its cities, counties or districts.",
+  "saColName": "Name",
+  "saColNameEn": "English name",
+  "saColOrder": "Order",
+  "saColOn": "On",
+  "saUp": "Move {name} up",
+  "saDown": "Move {name} down",
+  "saRemove": "Remove {name}",
+  "saAddTitle": "Add areas",
+  "saPickProvince": "Pick a province to see its cities, counties and districts. Tap one to add it to the list.",
+  "saAddAll": "Add all of {province}",
+  "saAllAdded": "Every area of this province is already on the list.",
+  "saUnsaved": "Save to apply.",
+  "saAllAreas": "All areas",
+  "err_invalid_service_area": "The area list was not saved. A name is empty or an area is listed twice."
 }

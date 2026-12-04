@@ -574,3 +574,5 @@ ADMIN	POST /v1/admin/sample-data/clear
 ADMIN	DELETE /v1/admin/staff/{id}
 PUBLIC	POST /v1/auth/staff/password-link
 PUBLIC	POST /v1/auth/staff/password-link/redeem
+STAFF	GET /v1/admin/service-areas
+ADMIN	PUT /v1/admin/service-areas

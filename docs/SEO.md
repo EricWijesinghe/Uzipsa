@@ -29,8 +29,9 @@
 | `/sitemap.xml` | 위 페이지 전부와 마지막 변경일. 서비스나 지역을 바꾸면 바로 바뀌어요 |
 | `/robots.txt` | `/admin` `/app` `/v1` 은 막고 사이트맵 주소를 알려요 |
 
-- **지역**은 콘솔의 지역 목록(상담 데스크·가격표에서 쓰는 목록)에서 와요. 목록이 비어 있으면 사업장 주소의 시·도
-  (광주광역시 → 광주)를 써요.
+- **지역**은 콘솔의 **서비스 가격 › 서비스 지역**에서 와요. 시·도를 고르고 시·군·구를 추가하면(전라남도·광주광역시는
+  버튼 한 번으로 전체) 켜 둔 지역마다 페이지가 생겨요 (예: `/c/move_in/jeonnam-naju-si` "나주시 입주청소"). 목록이
+  비어 있으면 사업장 주소의 시·도(광주광역시 → 광주)를 써요.
 - **가격**은 콘솔의 서비스 가격에서 "45,000원부터" 또는 "방문 견적"으로 나와요. 서비스 설명도 콘솔 그대로예요.
 - **IndexNow**: 서비스·가격·지역이 바뀌면 서버가 네이버와 빙에 바뀐 주소를 알려요(한 시간에 한 번까지). 운영 규칙 ›
   사업장 한도의 **검색엔진에 바뀐 페이지 알리기 (IndexNow)** (`seo.indexnow`)로 끌 수 있어요. 구글은 IndexNow 를 쓰지 않아서
@@ -93,8 +94,8 @@
 
 `/` (keyword title, intro and links to every service page), `/c/{service}` per active service, `/c/{service}/{region}`
 per service x region, `/en/` and `/en/c/{service}` with hreflang ko/en/x-default both ways, `sitemap.xml` with every page
-and its last change, and `robots.txt` (`/admin`, `/app`, `/v1` blocked, sitemap named). Regions are the console's region
-list, else the province of the business address. Prices come from the console as "from" or "visit quote". IndexNow tells
+and its last change, and `robots.txt` (`/admin`, `/app`, `/v1` blocked, sitemap named). Regions are the console's 서비스 가격 ›
+서비스 지역 list (Prices › Service areas: 시·군·구 picked from a nationwide list), else the province of the business address. Prices come from the console as "from" or "visit quote". IndexNow tells
 Naver and Bing about changed pages (at most hourly); switch `seo.indexnow` (운영 규칙 › 사업장 한도 / Rules › Business limits), on by default when the
 server has a public https address. Google does not use IndexNow; it reads the sitemap.
 

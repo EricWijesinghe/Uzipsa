@@ -65,6 +65,8 @@ export interface AdminBookingQuery extends Query {
   from?: string | null;
   to?: string | null;
   q?: string | null;
+  /** A service area's code: bookings in its districts. */
+  area?: string | null;
   limit?: number;
   cursor?: string | null;
 }
@@ -953,3 +955,44 @@ export const clearSampleData = (api: Api) =>
 
 /** x02b 계정 삭제. Step-up; an admin account is the developer's. */
 export const deleteStaff = (api: Api, staffId: string) => call(api, 'DELETE', `/v1/admin/staff/${id(staffId)}`);
+
+/** 서비스 가격 › 서비스 지역 (M26.3): the office's areas in order, and the nationwide 시·도 › 시·군·구 list to add from. */
+export interface ServiceArea {
+  code: string;
+  name: string;
+  name_en: string | null;
+  sort: number;
+  active: boolean;
+  /** The district code prefixes the area covers. */
+  districts: string[];
+}
+export interface AreaDistrict {
+  code: string;
+  name: string;
+  name_en: string;
+  /** The name a new area starts with (광주 남구 for a 구 of a metropolitan city). */
+  label: string;
+  label_en: string;
+}
+export interface AreaProvince {
+  code: string;
+  name: string;
+  name_en: string;
+  districts: AreaDistrict[];
+}
+export interface ServiceAreas {
+  items: ServiceArea[];
+  provinces: AreaProvince[];
+}
+/** `code` for an area already saved, `district` to add one from the list. */
+export interface ServiceAreaInput {
+  code: string | null;
+  district: string | null;
+  name: string;
+  name_en: string | null;
+  active: boolean;
+}
+export const serviceAreas = (api: Api) => call<ServiceAreas>(api, 'GET', '/v1/admin/service-areas');
+/** The whole ordered list; an area left out is switched off. 400 `invalid_service_area`: a blank name or an area twice. */
+export const saveServiceAreas = (api: Api, items: ServiceAreaInput[]) =>
+  call<ServiceAreas>(api, 'PUT', '/v1/admin/service-areas', { body: { items } });
