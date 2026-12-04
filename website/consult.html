@@ -12,7 +12,7 @@
   <style>
     @font-face { font-family: "Dahae Sans"; src: url("assets/fonts/DahaeSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
     @font-face { font-family: "Dahae Sans"; src: url("assets/fonts/DahaeSans-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-    :root { color-scheme: light; --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --ink: #14202A; --muted: #5B6B78;
+    :root { color-scheme: light; --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; --ink: #14202A; --muted: #5B6B78;
       --line: #E3E9EE; --surface: #FFFFFF; --page: #F6F8FA; --danger: #C2362B; --ease: cubic-bezier(.22, .61, .36, 1); }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 "Dahae Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
@@ -37,7 +37,7 @@
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
     .consent { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 14px; color: var(--muted); margin: 6px 0 18px; }
     .consent input { margin-top: 4px; accent-color: var(--brand); } .consent a { color: inherit; }
-    button { width: 100%; font: inherit; font-weight: 700; color: #fff; background: var(--brand); border: 0; border-radius: 14px; padding: 14px; cursor: pointer;
+    button { width: 100%; font: inherit; font-weight: 700; color: var(--on-fill); background: var(--fill); border: 0; border-radius: 14px; padding: 14px; cursor: pointer;
       transition: opacity .28s var(--ease), transform .28s var(--ease); } button:active { transform: scale(.985); } button[disabled] { opacity: .6; cursor: default; }
     .msg { min-height: 24px; margin: 12px 0 0; font-size: 14px; color: var(--danger); } .msg.in { animation: fade .28s var(--ease) both; }
     .consent.third { animation: rise .28s var(--ease) both; }

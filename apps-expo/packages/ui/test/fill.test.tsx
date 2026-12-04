@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { PrimaryButton } from '../src/controls';
-import { FillProvider } from '../src/fill';
+import { FillProvider, ownerFill } from '../src/fill';
 import { light } from '../src/tokens';
 
 const button = async (fill?: string | null) => {
@@ -29,5 +29,17 @@ describe('FillProvider', () => {
     for (const fill of [undefined, null, 'cyan', '#12345']) {
       expect(await button(fill)).toEqual({ background: light.fill, color: '#FFFFFF' }); // white on the design blue
     }
+  });
+});
+
+describe('ownerFill', () => {
+  it('takes 버튼 채움 when set, else the 대표색 as before the split', () => {
+    expect(ownerFill({ primary_color: '#1F4FD1', fill_color: '#2F6BE3' })).toBe('#2F6BE3');
+    expect(ownerFill({ primary_color: '#1F4FD1' })).toBe('#1F4FD1');
+    expect(ownerFill({ primary_color: '#1F4FD1', fill_color: '' })).toBe('#1F4FD1');
+    expect(ownerFill({ primary_color: '#1F4FD1', fill_color: 'sky' })).toBe('#1F4FD1');
+    expect(ownerFill({ fill_color: '#00BCD4' })).toBe('#00BCD4');
+    expect(ownerFill({ primary_color: 'blue' })).toBeNull();
+    expect(ownerFill(undefined)).toBeNull();
   });
 });

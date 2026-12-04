@@ -4,6 +4,9 @@
    System Korean fonts: the site's Dahae Sans subset does not carry this page's syllables. */
 :root {
   --brand: #187A8F;
+  /* 버튼 채움: the page sets it and its label from the console; unset, the brand colour with white. */
+  --fill: var(--brand);
+  --on-fill: #FFFFFF;
   --bg: #F6F7F9;
   --card: #FFFFFF;
   --ink: #111827;
@@ -63,7 +66,7 @@ legend { color: var(--ink-soft); font-size: 0.95rem; margin-bottom: 8px; padding
 button { font: inherit; border-radius: 12px; padding: 12px 18px; cursor: pointer; transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease); }
 button:disabled { opacity: 0.55; cursor: default; }
 .ghost { background: #FFFFFF; color: var(--brand); border: 1px solid var(--brand); white-space: nowrap; }
-.primary { width: 100%; background: var(--brand); color: #FFFFFF; border: 0; font-weight: 700; padding: 15px 18px; }
+.primary { width: 100%; background: var(--fill); color: var(--on-fill); border: 0; font-weight: 700; padding: 15px 18px; }
 .addr-search { position: relative; }
 .pop {
   position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% - 4px); background: var(--card);

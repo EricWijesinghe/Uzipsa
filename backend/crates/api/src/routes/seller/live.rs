@@ -20,12 +20,14 @@ const SITE_DESCRIPTION: &str =
 
 /// Every field this module answers. The website contract test checks pages against `all_fields`.
 #[cfg(test)]
-pub const FIELDS: [&str; 26] = [
+pub const FIELDS: [&str; 28] = [
     "name",
     "name_en",
     "short_name",
     "base_url",
     "primary_color",
+    "fill_color",
+    "fill_label",
     "logo_img",
     "favicon",
     "apple_icon",
@@ -69,6 +71,45 @@ fn asset_path(b: &Value, slot: &str, fallback: &str) -> String {
         .map_or_else(|| fallback.to_owned(), |p| brand::public_url("", p))
 }
 
+const WHITE: &str = "#FFFFFF";
+/// The website's dark text colour, for labels on a light 버튼 채움.
+const LABEL_INK: &str = "#17232C";
+const TEXT_CONTRAST: f64 = 4.5;
+
+/// 버튼 채움 (`fill_color`) when set, else the 대표색 as before the two were split.
+fn fill_of(b: &Value) -> &str {
+    ["fill_color", "primary_color"]
+        .into_iter()
+        .find_map(|k| text(b, k).filter(|c| crate::routes::setup::is_hex_color(c)))
+        .unwrap_or(brand::DEFAULT_COLOR)
+}
+
+fn luminance(hex: &str) -> f64 {
+    let n = u32::from_str_radix(&hex[1..], 16).unwrap_or(0);
+    let channel = |c: u32| {
+        let s = f64::from(c) / 255.0;
+        if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
+}
+
+fn contrast(a: &str, b: &str) -> f64 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// Label on a fill: white at normal-text contrast, else whichever of ink and white reads better (as the apps).
+fn readable_on(fill: &str) -> &'static str {
+    if contrast(fill, WHITE) >= TEXT_CONTRAST {
+        return WHITE;
+    }
+    if contrast(fill, LABEL_INK) >= contrast(fill, WHITE) {
+        LABEL_INK
+    } else {
+        WHITE
+    }
+}
+
 /// Fields that need only the profile and the base URL.
 pub fn brand_fragment(base: &str, b: &Value, field: &str) -> Option<String> {
     let base = base.trim_end_matches('/');
@@ -81,6 +122,12 @@ pub fn brand_fragment(base: &str, b: &Value, field: &str) -> Option<String> {
         "primary_color" => text(b, "primary_color")
             .filter(|c| crate::routes::setup::is_hex_color(c))
             .unwrap_or(brand::DEFAULT_COLOR)
+            .to_owned(),
+        "fill_color" => fill_of(b).to_owned(),
+        // Unset, buttons are the 대표색 with the white label the website has always used.
+        "fill_label" => text(b, "fill_color")
+            .filter(|c| crate::routes::setup::is_hex_color(c))
+            .map_or(WHITE, readable_on)
             .to_owned(),
         "logo_img" => text(b, "logo_url")
             .map(|l| format!("<img src=\"{}\" alt=\"\">", escape_html(&brand::public_url(base, l))))
@@ -252,6 +299,26 @@ mod tests {
         assert_eq!(fresh_fragment("live-db", "legal_terms").as_deref(), Some("<h1>약관</h1>"));
         assert_eq!(fresh_fragment("other-db", "legal_terms"), None, "another database never reads this entry");
         assert_eq!(fresh_fragment("live-db", "legal_privacy"), None);
+    }
+
+    #[test]
+    fn button_fill_follows_the_brand_colour_until_set_apart() {
+        let fill = |b: Value| (brand_fragment(BASE, &b, "fill_color").unwrap(), brand_fragment(BASE, &b, "fill_label").unwrap());
+        assert_eq!(fill(json!({})), (brand::DEFAULT_COLOR.to_owned(), WHITE.to_owned()));
+        // Only the 대표색 saved: buttons as today, the 대표색 with white text even on a light colour.
+        assert_eq!(fill(json!({"primary_color": "#00BCD4"})), ("#00BCD4".to_owned(), WHITE.to_owned()));
+        assert_eq!(
+            fill(json!({"primary_color": "#1F4FD1", "fill_color": "#2F6BE3"})),
+            ("#2F6BE3".to_owned(), WHITE.to_owned())
+        );
+        assert_eq!(
+            fill(json!({"primary_color": "#1F4FD1", "fill_color": "#00BCD4"})),
+            ("#00BCD4".to_owned(), LABEL_INK.to_owned())
+        );
+        assert_eq!(
+            fill(json!({"primary_color": "#1F4FD1", "fill_color": "red;}"})),
+            ("#1F4FD1".to_owned(), WHITE.to_owned())
+        );
     }
 
     #[test]

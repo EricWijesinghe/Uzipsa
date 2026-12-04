@@ -8,7 +8,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { getBrand, getConfig, reportClientError, secureStorageReady, useApi, type Api } from '@uzipsa/api';
 import { BrandNameProvider, useT } from '@uzipsa/i18n';
-import { FillProvider, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import { FillProvider, ownerFill, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
 /** The store version of this build (app.config.ts `version`); OTA updates keep it. */
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
@@ -22,6 +22,7 @@ type Brand = {
   name?: unknown;
   name_en?: unknown;
   primary_color?: unknown;
+  fill_color?: unknown;
   tagline?: unknown;
   app_store_url?: unknown;
   play_store_url?: unknown;
@@ -61,7 +62,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   const brand = useBrand().data;
   return (
     <BrandNameProvider ko={text(brand?.name)} en={text(brand?.name_en)}>
-      <FillProvider fill={text(brand?.primary_color)}>
+      <FillProvider fill={ownerFill(brand)}>
         <TaglineContext.Provider value={text(brand?.tagline)}>{children}</TaglineContext.Provider>
       </FillProvider>
     </BrandNameProvider>

@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-const FIELDS: [&str; 23] = [
+const FIELDS: [&str; 25] = [
     "name",
     "name_en",
     "short_name",
@@ -27,6 +27,8 @@ const FIELDS: [&str; 23] = [
     "tagline_en",
     "base_url",
     "primary_color",
+    "fill_color",
+    "fill_label",
     "logo_img",
     "favicon",
     "apple_icon",

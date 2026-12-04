@@ -20,7 +20,19 @@ import {
 } from '@uzipsa/api';
 import { phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, readableOn, space, useToast } from '@uzipsa/ui';
+import {
+  PrimaryButton,
+  SecondaryButton,
+  TEXT_CONTRAST,
+  TextButton,
+  Txt,
+  contrast,
+  light,
+  radii,
+  readableOn,
+  space,
+  useToast,
+} from '@uzipsa/ui';
 
 import { pickFile } from '../files';
 import { Card, LabeledField, Loaded, Muted, Screen, str, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
@@ -89,10 +101,17 @@ export const COMPANY_FIELDS: [string, MessageKey][] = [
 export const DEFAULT_FILL = '#2F6BE3';
 export const isHexColor = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v.trim());
 
+/** 대표색 is drawn as text on white: warn when it does not reach normal-text contrast (the Flutter apps then ignore it). */
+export const brandTextHard = (c: string) => isHexColor(c) && contrast(c.trim(), light.surface) < TEXT_CONTRAST;
+/** 버튼 채움 gets an automatic label colour: warn only when neither label colour reads on it. */
+export const fillLabelHard = (c: string) => isHexColor(c) && contrast(c.trim(), readableOn(c.trim())) < TEXT_CONTRAST;
+
 export interface BusinessForm {
   top: Record<string, string>;
   company: Record<string, string>;
   color: string;
+  /** 버튼 채움; empty fills with the 대표색, as before the two were split. */
+  fill: string;
   logo: string | null;
   minVersion: string;
   latestVersion: string;
@@ -105,6 +124,7 @@ export function businessForm(b: Json): BusinessForm {
     top: Object.fromEntries(BUSINESS_FIELDS.map(([k]) => [k, str(b[k])])),
     company: Object.fromEntries(COMPANY_FIELDS.map(([k]) => [k, str(company[k])])),
     color: str(b.primary_color) || DEFAULT_FILL,
+    fill: str(b.fill_color),
     logo: typeof b.logo_url === 'string' ? b.logo_url : null,
     minVersion: str(customer.min_app_version),
     latestVersion: str(customer.latest_app_version),
@@ -114,12 +134,15 @@ export function businessForm(b: Json): BusinessForm {
 /** PUT body: the saved business with the form over it; fields the form does not show (links, SEO, partner app) kept. */
 export function businessBody(b: Json, f: BusinessForm): Json | null {
   if (f.top.name?.trim() === '' || !isHexColor(f.color)) return null;
+  if (f.fill.trim() !== '' && !isHexColor(f.fill)) return null;
   const versions = (b.app_versions ?? {}) as Json;
   return {
     ...b,
     ...f.top,
     company: { ...((b.company ?? {}) as Json), ...f.company },
     primary_color: f.color.trim().toUpperCase(),
+    // Empty clears it on the server: the apps and the website then fill with the 대표색.
+    fill_color: f.fill.trim().toUpperCase(),
     logo_url: f.logo,
     app_versions: {
       ...versions,
@@ -138,6 +161,7 @@ function BusinessCard({ business }: { business: Json }) {
   // The update floor forces every installed app to update: the developer's, like the store links and site verification.
   const devLock = useDevLock();
   const color = isHexColor(f.color) ? f.color.trim() : DEFAULT_FILL;
+  const fill = isHexColor(f.fill) ? f.fill.trim() : color;
   const pickLogo = async () => {
     const file = await pickFile('image/png,image/jpeg');
     setUploading(true);
@@ -186,13 +210,27 @@ function BusinessCard({ business }: { business: Json }) {
         autoCapitalize="none"
         maxLength={7}
       />
+      {brandTextHard(f.color) ? <Txt color={light.danger}>{t('cSetupColorTextHard')}</Txt> : null}
+      <LabeledField
+        label={t('cSetupFill')}
+        hint={t('cSetupFillHint')}
+        value={f.fill}
+        onChangeText={(c) => setF({ ...f, fill: c })}
+        placeholder={color}
+        autoCapitalize="none"
+        maxLength={7}
+      />
+      {fillLabelHard(f.fill) ? <Txt color={light.danger}>{t('cSetupFillHard')}</Txt> : null}
       <View style={s.preview}>
         <Txt variant="label" color={light.inkSoft}>
           {t('cSetupColorPreview')}
         </Txt>
+        <Txt variant="label" color={color} style={s.linkSample}>
+          {t('cSetupColorLinkSample')}
+        </Txt>
         {/* A sample, not a button: no press role, drawn smaller than the real buttons. */}
-        <View style={[s.swatch, { backgroundColor: color }]} accessible={false}>
-          <Txt variant="label" color={readableOn(color)}>
+        <View style={[s.swatch, { backgroundColor: fill }]} accessible={false}>
+          <Txt variant="label" color={readableOn(fill)}>
             {t('cSetupColorSample')}
           </Txt>
         </View>
@@ -332,6 +370,7 @@ const s = StyleSheet.create({
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   logo: { width: 64, height: 64, borderRadius: radii.chip, backgroundColor: light.surfaceHigh },
   preview: { gap: space.xs, alignItems: 'flex-start' },
+  linkSample: { textDecorationLine: 'underline' },
   swatch: {
     minHeight: 36,
     paddingHorizontal: space.lg,

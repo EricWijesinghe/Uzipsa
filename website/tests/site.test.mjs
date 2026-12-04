@@ -326,3 +326,20 @@ test('the home page names what people search for, links every service page and p
   const { run } = loadSite('ko');
   assert.equal(run('COPY.ko.kw_intro'), intro, 'the Korean copy table carries the same intro');
 });
+
+test('every page that takes the 대표색 also takes the 버튼 채움 and its label, and buttons paint with them', () => {
+  const pages = readdirSync(site).filter((f) => f.endsWith('.html'));
+  let checked = 0;
+  for (const page of pages) {
+    const html = read(site, page);
+    if (!html.includes('field=primary_color')) continue;
+    assert.match(html, /--fill: \{\{httpInclude "\/v1\/public\/seller-info\?field=fill_color"\}\};/, page);
+    assert.match(html, /--on-fill: \{\{httpInclude "\/v1\/public\/seller-info\?field=fill_label"\}\};/, page);
+    checked += 1;
+  }
+  assert.ok(checked >= 9, `pages checked: ${checked}`);
+  const css = read(site, 'assets/site.css');
+  assert.match(css, /--fill: var\(--brand\);/);
+  assert.match(css, /\.btn-primary \{ background: linear-gradient\(135deg, var\(--fill\), var\(--fill-deep\)\); color: var\(--on-fill\);/);
+  assert.match(read(site, 'assets/intake.css'), /\.primary \{ width: 100%; background: var\(--fill\); color: var\(--on-fill\);/);
+});

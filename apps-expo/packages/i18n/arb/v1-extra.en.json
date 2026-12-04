@@ -212,7 +212,7 @@
   "cPayRequestBadDate": "Pick a day within 180 days from today",
   "cSetupAppStoreUrl": "App Store link (customer app)",
   "cSetupPlayStoreUrl": "Google Play link (customer app)",
-  "cSetupColorHint": "Fills buttons and selected items. Write it like #2F6BE3. The label colour is chosen automatically so it stays readable.",
+  "cSetupColorHint": "Used for text, links and borders. Write it like #1F4FD1. If button fill is left empty, buttons use this colour too.",
   "cSetupColorPreview": "Colour preview",
   "cSetupColorSample": "Send payment request",
   "cSlotCapacityHint": "How many bookings one time slot takes. When it is full, the customer app shows that time greyed out.",
@@ -296,7 +296,7 @@
   "apIdentityBody": "We confirm it's you through your mobile carrier. This keeps payments and payouts safe.",
   "apIdentityDevPass": "Mark as verified",
   "tInvoiceEmail": "Email for tax invoices",
-  "cSetupColor": "Brand colour",
+  "cSetupColor": "Brand colour (text, links, borders)",
   "cStaffInactive": "Inactive",
   "ntKindBookingCreated": "New booking (staff)",
   "ntKindBookingQuoteRequested": "Consultation request (staff)",
@@ -1905,5 +1905,10 @@
   "cSetupUnlockFirst": "Unlock first (password check)",
   "err_virtual_account_too_late": "Less than a day is left to pay, so a virtual account cannot be used. Please pay by card or bank transfer.",
   "err_test_mode_payment": "This was a test payment, so there is no real refund. A payment made with test keys cannot be looked up or refunded with live keys. Check it in the Toss Payments developer center's test history.",
-  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine."
+  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine.",
+  "cSetupFill": "Button fill",
+  "cSetupFillHint": "Fills buttons and selected items. Write it like #2F6BE3. Leave it empty to use the brand colour. The button label colour is chosen automatically so it stays readable.",
+  "cSetupColorLinkSample": "Sample link text",
+  "cSetupColorTextHard": "This brand colour is hard to read as text on white, so the apps may not use it. Choose a darker colour.",
+  "cSetupFillHard": "Neither white nor dark text reads well on this button fill. Choose another colour."
 }

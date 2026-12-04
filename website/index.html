@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="assets/site.css">
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
   {{httpInclude "/v1/public/seller-info?field=ld_json"}}
-  <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; }</style>
+  <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; }</style>
   <script>
     // Theme before first paint: no flash of the wrong theme.
     try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}

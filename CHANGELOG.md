@@ -8,6 +8,12 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Added
+- Console 설정 › 사업장 정보 (design x04): the 대표색 (text, links, borders) and the 버튼 채움 (button fill) can now be kept apart, as in DODA's drawing. Leaving 버튼 채움 empty keeps today's behaviour: buttons use the 대표색, so a business that saved only one colour sees no change. The form warns when the 대표색 is hard to read as text on white, or when neither white nor dark text reads on the 버튼 채움, and previews both.
+- The customer and console apps paint buttons with the 버튼 채움 when it is set (`fill_color` in `/v1/brand`), else the 대표색 as before. The website does the same through two new page fields, `fill_color` and `fill_label` (`/v1/public/seller-info`); with no 버튼 채움 saved its buttons stay the 대표색 with white text.
+
 ## [3.10.3] - Unreleased
 
 ### Changed

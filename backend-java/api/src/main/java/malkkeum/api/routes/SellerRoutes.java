@@ -97,6 +97,41 @@ public class SellerRoutes {
         return p == null ? fallback : Brand.publicUrl("", p);
     }
 
+    static final String WHITE = "#FFFFFF";
+    /** The website's dark text colour, for labels on a light 버튼 채움. */
+    static final String LABEL_INK = "#17232C";
+    static final double TEXT_CONTRAST = 4.5;
+
+    /** 버튼 채움 (`fill_color`) when set, else the 대표색 as before the two were split. rust: live.rs::fill_of. */
+    static String fillOf(Object b) {
+        for (String k : List.of("fill_color", "primary_color")) {
+            String c = Json.text(b, k);
+            if (c != null && isHexColor(c)) return c;
+        }
+        return Brand.DEFAULT_COLOR;
+    }
+
+    private static double channel(int c) {
+        double s = c / 255.0;
+        return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    }
+
+    static double luminance(String hex) {
+        int n = Integer.parseInt(hex.substring(1), 16);
+        return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+    }
+
+    static double contrast(String a, String b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    /** Label on a fill: white at normal-text contrast, else whichever of ink and white reads better (as the apps). */
+    static String readableOn(String fill) {
+        if (contrast(fill, WHITE) >= TEXT_CONTRAST) return WHITE;
+        return contrast(fill, LABEL_INK) >= contrast(fill, WHITE) ? LABEL_INK : WHITE;
+    }
+
     /** Fields that need only the profile and the base URL; null for any other field. rust: live.rs::brand_fragment. */
     static String brandFragment(String rawBase, Object b, String field) {
         String base = Brand.stripTrailingSlashes(rawBase);
@@ -109,6 +144,12 @@ public class SellerRoutes {
             case "primary_color" -> {
                 String c = Json.text(b, "primary_color");
                 yield c != null && isHexColor(c) ? c : Brand.DEFAULT_COLOR;
+            }
+            case "fill_color" -> fillOf(b);
+            case "fill_label" -> {
+                String f = Json.text(b, "fill_color");
+                // Unset, buttons are the 대표색 with the white label the website has always used.
+                yield f != null && isHexColor(f) ? readableOn(f) : WHITE;
             }
             case "logo_img" -> {
                 String l = Json.text(b, "logo_url");
