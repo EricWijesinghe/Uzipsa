@@ -125,6 +125,9 @@ pub const SPECS: &[Spec] = &[
     tightened(int("review_report_threshold", "business", 1, 50, 3), Tighten::Up),
     int("noshow_grace_minutes", "business", 10, 240, 30),
     int("upload_orphan_days", "business", 7, 365, 30),
+    // Tell the search engines (IndexNow) when service or region pages change; the job runs on the Java server only.
+    // Seeded on only for a public https address.
+    boolean("seo.indexnow", "business", false),
     Spec {
         read_only: true,
         applies: Applies::Rebuild,
@@ -171,6 +174,10 @@ pub fn find(key: &str) -> Option<&'static Spec> {
 fn seed(cfg: &Config, key: &str) -> Option<Value> {
     if key == "consult_first" {
         return Some(json!(cfg.consult_first));
+    }
+    if key == "seo.indexnow" {
+        let base = &cfg.public_base_url;
+        return Some(json!(!crate::config::is_private_url(base) && base.starts_with("https://")));
     }
     let v = match key {
         "upload_daily_quota" => i64::from(cfg.upload_daily_quota),

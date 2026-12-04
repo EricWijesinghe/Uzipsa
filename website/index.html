@@ -3,25 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{httpInclude "/v1/public/seller-info?field=name"}} · 믿을 수 있는 홈클리닝</title>
-  <meta name="description" content="검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.">
+  <title>{{httpInclude "/v1/public/seller-info?field=name"}} - 입주청소·이사청소·아파트 청소, 홈클리닝 상담 예약</title>
+  <meta name="description" content="아파트 청소, 원룸 청소, 입주청소, 이사청소부터 에어컨·매트리스·소파 청소, 방역까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.">
   <meta name="theme-color" content="#0B1217">
   <!-- Brand values and absolute URLs are filled on the server by Caddy (backend routes/seller/live.rs). -->
   <link rel="canonical" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/">
+  <!-- The English home is rendered by the API (routes/SeoEnglish.java). -->
+  <link rel="alternate" hreflang="ko" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/">
+  <link rel="alternate" hreflang="en" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/en/">
+  <link rel="alternate" hreflang="x-default" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/">
   {{httpInclude "/v1/public/seller-info?field=verify_meta"}}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{httpInclude "/v1/public/seller-info?field=name"}}">
   <meta property="og:locale" content="ko_KR">
   <meta property="og:url" content="{{httpInclude "/v1/public/seller-info?field=base_url"}}/">
-  <meta property="og:title" content="{{httpInclude "/v1/public/seller-info?field=name"}} · 믿을 수 있는 홈클리닝">
-  <meta property="og:description" content="검증된 청소 전문가, 투명한 가격, 1분 예약.">
+  <meta property="og:title" content="{{httpInclude "/v1/public/seller-info?field=name"}} - 입주청소·이사청소·아파트 청소 상담 예약">
+  <meta property="og:description" content="입주청소·이사청소·아파트 청소, 상담으로 금액과 일정을 안내해 드려요.">
   <meta property="og:image" content="{{httpInclude "/v1/public/seller-info?field=og_image"}}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{{httpInclude "/v1/public/seller-info?field=name"}} · 믿을 수 있는 홈클리닝">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{{httpInclude "/v1/public/seller-info?field=name"}} · 믿을 수 있는 홈클리닝">
-  <meta name="twitter:description" content="검증된 청소 전문가, 투명한 가격, 1분 예약.">
+  <meta name="twitter:title" content="{{httpInclude "/v1/public/seller-info?field=name"}} - 입주청소·이사청소·아파트 청소 상담 예약">
+  <meta name="twitter:description" content="입주청소·이사청소·아파트 청소, 상담으로 금액과 일정을 안내해 드려요.">
   <meta name="twitter:image" content="{{httpInclude "/v1/public/seller-info?field=og_image"}}">
   <link rel="icon" href="{{httpInclude "/v1/public/seller-info?field=favicon"}}">
   <link rel="apple-touch-icon" href="{{httpInclude "/v1/public/seller-info?field=apple_icon"}}">
@@ -36,7 +40,7 @@
     // Theme before first paint: no flash of the wrong theme.
     try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script defer src="assets/site.js?v=2"></script>
+  <script defer src="assets/site.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -64,7 +68,7 @@
         <div class="reveal in">
           <span class="eyebrow"><span class="dot"></span><span data-t="eyebrow">오늘 예약하면 내일 방문</span></span>
           <h1><span data-t="h1a">집안일은 맡기고,</span><br><span class="grad" data-t="h1b">반짝이는 하루를.</span></h1>
-          <p class="lead" data-t="lead">검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격 확인하고 1분 만에 예약하세요.</p>
+          <p class="lead" data-t="lead">검증된 청소 전문가가 아파트 청소부터 입주청소·이사청소까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.</p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="/app/" data-web-t="bookNow">웹에서 바로 예약</a>
             <a class="btn btn-ghost" href="#download" data-t="cta_book">앱으로 예약하기</a>
@@ -91,13 +95,21 @@
       </div>
     </section>
 
+    <!-- What people search for, in plain words, and a link to every service page (/c/...), readable without JavaScript. -->
+    <section id="areas" aria-labelledby="kw-title">
+      <div class="wrap">
+        <div class="section-head"><h2 id="kw-title" data-t="kw_title">아파트 청소부터 입주청소·이사청소까지</h2><p data-t="kw_intro">아파트 청소, 원룸 청소, 입주청소, 이사청소, 거주청소, 에어컨 청소, 매트리스 청소, 소파 청소, 방역까지 집 청소가 필요할 때 상담으로 시작하세요. 담당자가 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요. 믿을 수 있는 청소업체를 찾는다면 홈클리닝 상담 예약으로 간편하게 맡기세요.</p></div>
+        <ul class="kw-links">{{httpInclude "/v1/public/seller-info?field=seo_links"}}</ul>
+      </div>
+    </section>
+
     <section id="how" aria-labelledby="how-title">
       <div class="wrap">
-        <div class="section-head reveal"><h2 id="how-title" data-t="how_title">예약은 1분, 나머지는 저희가</h2></div>
+        <div class="section-head reveal"><h2 id="how-title" data-t="how_title">상담으로 시작하는 예약</h2></div>
         <div class="steps">
-          <div class="step reveal"><h3 data-t="how_1t">서비스 선택</h3><p data-t="how_1">필요한 청소와 집 크기를 고르면 가격이 바로 나와요.</p></div>
-          <div class="step reveal"><h3 data-t="how_2t">날짜 선택</h3><p data-t="how_2">내일부터 60일 안의 원하는 시간으로.</p></div>
-          <div class="step reveal"><h3 data-t="how_3t">간편 결제</h3><p data-t="how_3">카드, 카카오페이, 네이버페이, 토스페이 등 원하는 방법으로.</p></div>
+          <div class="step reveal"><h3 data-t="how_1t">상담 요청</h3><p data-t="how_1">필요한 청소와 원하는 날짜를 골라 상담을 요청해요.</p></div>
+          <div class="step reveal"><h3 data-t="how_2t">집 상태 확인</h3><p data-t="how_2">담당자가 채팅이나 전화로 집 크기와 상태, 일정을 확인해요.</p></div>
+          <div class="step reveal"><h3 data-t="how_3t">금액 안내 · 결제</h3><p data-t="how_3">금액과 방문 시간을 안내받고 결제하면 예약이 확정돼요.</p></div>
           <div class="step reveal"><h3 data-t="how_4t">방문 · 완료</h3><p data-t="how_4">전문가가 방문해 청소하고, 전후 사진으로 확인해요.</p></div>
         </div>
       </div>

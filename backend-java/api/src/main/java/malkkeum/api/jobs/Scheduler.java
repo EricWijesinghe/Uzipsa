@@ -52,6 +52,7 @@ public class Scheduler implements SmartLifecycle {
     private final PayoutSync payoutSync;
     private final Reconciler reconciler;
     private final CrewJobs crew;
+    private final malkkeum.api.routes.IndexNow indexNow;
     private final CountDownLatch stop = new CountDownLatch(1);
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean running;
@@ -60,7 +61,8 @@ public class Scheduler implements SmartLifecycle {
             org.springframework.beans.factory.ObjectProvider<malkkeum.api.realtime.Hub> hubs, malkkeum.api.realtime.Notify notify, org.springframework.jdbc.core.simple.JdbcClient db,
             malkkeum.api.core.Config cfg, malkkeum.api.ops.OpsAlerts opsAlerts, malkkeum.api.marketing.Marketing marketing,
             SubscriptionEngine subscriptionEngine, Renewals renewals, org.springframework.transaction.support.TransactionTemplate tx,
-            PayoutSync payoutSync, Reconciler reconciler, CrewJobs crew) {
+            PayoutSync payoutSync, Reconciler reconciler, CrewJobs crew, malkkeum.api.routes.IndexNow indexNow) {
+        this.indexNow = indexNow;
         this.reconciler = reconciler;
         this.crew = crew;
         this.providers = providers;
@@ -177,6 +179,11 @@ public class Scheduler implements SmartLifecycle {
         // Leader-locked: one replica switches stale accounts off (M10.5; nothing while the switch is off or the days are 0).
         StaleAccounts stale = new StaleAccounts(db, cfg, tx);
         loop(StaleAccounts.JOB, StaleAccounts.EVERY_SECS, false, () -> jobs.run(StaleAccounts.JOB, () -> stale.pass(false)));
+        // Leader-locked: one replica tells the search engines about changed pages (IndexNow; Java only).
+        loop(malkkeum.api.routes.IndexNow.JOB, malkkeum.api.routes.IndexNow.EVERY_SECS, false, () -> jobs.run(malkkeum.api.routes.IndexNow.JOB, () -> {
+            indexNow.pass();
+            return Boolean.TRUE;
+        }));
         // Not leader-locked, as in Rust (payout_sync.rs::spawn); dev mode never starts it.
         if (!providers.dev()) loop(PayoutSync.JOB, PayoutSync.SYNC_EVERY_SECS, false, payoutSync::scheduledPass);
         running = true;
