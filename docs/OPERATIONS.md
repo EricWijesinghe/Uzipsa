@@ -151,7 +151,15 @@ curl -fsSL https://raw.githubusercontent.com/EricWijesinghe/Uzipsa-install/beta/
 - 릴리스 태그 `vX.Y.Z` 는 이미지 태그 `X.Y.Z`, `beta`, 그리고 정식 버전일 때만 `stable`, `latest` 를 받아요.
   `beta` 와 버전 태그(`X.Y.Z-beta.N`)를 받아요. `stable`·`latest` 는 받지 않아요. 근거: [.github/workflows/release.yml](../.github/workflows/release.yml) 의 `Channels` 주석과 태그 계산 줄.
 - 릴리스 태그는 `master` 에 있는 커밋에서만 만들어요 (`guard` 작업).
-- 발행 전에 [ci.yml](../.github/workflows/ci.yml) 과 [e2e.yml](../.github/workflows/e2e.yml) 이 태그 커밋에서 통과해야 해요. [release-tools.yml](../.github/workflows/release-tools.yml) 은 워크플로 파일 검사라서 발행 조건은 아니에요.
+- 발행 전에 [ci.yml](../.github/workflows/ci.yml), [java-expo.yml](../.github/workflows/java-expo.yml), [e2e.yml](../.github/workflows/e2e.yml) 이 태그 커밋에서 모든 작업을 돌려 통과해야 해요. [release-tools.yml](../.github/workflows/release-tools.yml) 은 워크플로 파일 검사라서 발행 조건은 아니에요.
+
+### CI (엔지니어)
+- 풀 리퀘스트와 `master` 푸시는 바뀐 파일이 영향을 주는 작업만 돌려요. 규칙은 [scripts/ci/changes.sh](../scripts/ci/changes.sh) 한 곳에 있어요. 문서만 바꾸면 비밀 검사·셸·마이그레이션·네이티브 검사만, 웹사이트만 바꾸면 Expo 검사까지만 돌고 Java·Android·iOS·설치 작업은 건너뛰어요. iOS 빌드(macOS)는 iOS 관련 파일(네이티브 코드, app.config, eas.json, 플러그인, 네이티브 의존성)이 바뀔 때만 돌아요.
+- 태그(릴리스), 수동 실행(workflow_dispatch), 매일 03:00 (한국 시간) 야간 실행은 언제나 모든 작업을 돌려요. 그래서 건너뛴 작업도 하루 안에 다시 검사돼요.
+- 건너뛴 작업도 실행 결과는 성공이에요. 릴리스 스크립트(`E:/release-tags/release-*.sh`)는 master 맨 위 커밋에서 `ci.yml`, `java-expo.yml`, `e2e.yml` 세 실행이 `completed success` 인지 기다리고, 태그가 그 커밋에서 모든 작업을 다시 돌려요.
+- 같은 풀 리퀘스트의 새 푸시는 이전 실행을 취소해요. `master`, 태그, 야간, 릴리스 실행은 취소되지 않아요 (실행마다 자기 그룹).
+- 미리 보기: `git diff --name-only master... | bash scripts/ci/changes.sh --files` 가 어떤 작업이 돌지 보여 줘요. `bash scripts/ci/changes.sh --self-test` 는 규칙 검사예요 (ci.yml shell 작업도 돌려요).
+- Gradle 다운로드가 429·5xx 로 실패하면 [scripts/ci/retry-net.sh](../scripts/ci/retry-net.sh) 가 최대 3번 다시 돌려요. 테스트·컴파일 실패는 다시 돌리지 않아요.
 
 ### 자동 업데이트
 - 기본: 매주 월요일 04:00 (한국 시간). `dahae update-schedule` 로 바꾸거나 끌 수 있어요. `daily@04:00` 은 매일 04:00 이에요: 수요일에 나온 베타를 다음 월요일까지 기다리지 않고 받아요. 위 점검(건너뛰기, 기다리는 작업, 되돌린 버전 지키기, 안정 채널 24시간 대기)은 매일 일정에도 그대로예요. 근거: `cmd_write_cron`, `write_schedules` in [deploy/install.sh](../deploy/install.sh).
@@ -505,6 +513,7 @@ Cron-only commands: `auto-update`, `write-cron`; installer-only: `prepare`.
 
 ## 4. Updates and channels
 - Channels: `stable` (default) and `beta`. Release tags `vX.Y.Z` publish `X.Y.Z`, `beta`, and, for non-prerelease tags, `stable` and `latest`. `vX.Y.Z-beta.N` publishes `X.Y.Z-beta.N` and `beta`, never `stable` or `latest` ([.github/workflows/release.yml](../.github/workflows/release.yml)). Tags must point at a commit on `master`.
+- CI: pull requests and `master` pushes run only the jobs their files can affect ([scripts/ci/changes.sh](../scripts/ci/changes.sh); preview with `git diff --name-only master... | bash scripts/ci/changes.sh --files`). Tags, workflow_dispatch and the nightly 03:00 KST run run every job, the macOS iOS build included. A skipped job leaves the run green, so the release scripts (waiting for `ci.yml`, `java-expo.yml` and `e2e.yml` to be `completed success` on the master head) still pass, and the tag reruns everything before anything is published. Pull request runs cancel their older run; master, tag, nightly and release runs are never cancelled. Gradle steps rerun up to 3 times on a download error only (`scripts/ci/retry-net.sh`).
 - Automatic update: Monday 04:00 Korea time by default. It skips when a skip marker exists or a job is waiting, and on the stable channel it waits 24 hours after first seeing a new image (`stable_seasoned`, `cmd_auto_update`).
 - Images are accepted only with a valid cosign keyless signature from the release workflow of the signer repository (`verify_image`). Images loaded from a tar (`dahae load`) skip this check.
 - Host tools follow the version: `dahae update [tag]` first downloads that release's `install.sh`, `SHA256SUMS` and `SHA256SUMS.bundle` from the delivery repo (`DELIVERY_RAW`; the tag, or `main` for stable, `beta` for beta), verifies the SHA256SUMS cosign bundle with the same identity rule as the images and the install.sh hash against it, and stops before the backup on any mismatch (no fallback). Once the new images answer, it keeps that installer as `host/install.sh` (the previous one as `host/install.prev.sh`) and runs it with `MALKKEUM_HOST_UPDATE=tools`: CLI, agent, systemd units, cron and compose are rewritten; `.env`, data, packages, firewall and SSH settings are untouched. Dev installs without `DELIVERY_RAW`, tar images and unsigned test registries keep their tools. Servers installed with v1.6.0 or older re-run the install line once.

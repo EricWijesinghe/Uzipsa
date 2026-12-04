@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.3] - Unreleased
+
+### Changed
+- CI: a pull request or a `master` push runs only the jobs its files can affect (`scripts/ci/changes.sh`): a docs-only change runs the quick checks, a website-only change skips the Java, Android, iOS and install jobs, a Java server change skips the app builds, an app change skips the Java database tests unless the API contract changes, and the macOS iOS build runs only for iOS-relevant files. Tags (releases), manual runs and a new nightly run at 03:00 KST still run every job, so a release checks exactly what it did before. `java-expo.yml` and `e2e.yml` gain the nightly run; `ci.yml`'s weekly run becomes nightly.
+- CI: a new push to `master` no longer cancels the running `master` checks (java-expo cancelled them before), so the release gate does not wait for a rerun; only an older run of the same pull request is cancelled.
+- CI: Gradle steps rerun up to 3 times when a download fails (Maven Central or the Gradle plugin portal answering 429 or 5xx); a test or compile failure still fails at once.
+
 ## [3.10.2] - Unreleased
 
 ### Added

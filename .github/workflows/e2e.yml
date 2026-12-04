@@ -6,28 +6,17 @@ name: install-e2e
 # The API image is the server deploy/api-impl names (what release.yml publishes). With java, the Rust image of the
 # v2.0.0 release tree (V2_SHA below, what `dahae rollback` restores) is built too, labelled 2.0.0, and the run moves
 # Java <-> Rust 2.0.0 on the same database and rolls back.
-# Runs on pull requests that touch the server build or the installer, on every push to master, and from
-# release.yml (workflow_call): no image or installer is published unless this passes on the tag.
+# Every pull request and master push starts it; the install jobs run only when the change touches the server build,
+# the Expo apps in the web image or the installer (scripts/ci/changes.sh, group install; a website-only change skips
+# them), so the run is green either way for the release gate. Tags (release.yml, workflow_call: no image or installer
+# is published unless this passes on the tag), workflow_dispatch and the nightly run at 03:00 KST run everything.
 # GitHub-hosted only: it installs to /opt/malkkeum as root.
 on:
   pull_request:
-    paths:
-      - deploy/**
-      - backend/crates/**
-      - backend/migrations/**
-      - backend/Dockerfile
-      - backend/.dockerignore
-      - backend/Cargo.lock
-      - backend/rust-toolchain.toml
-      - backend-java/**
-      - apps-expo/**
-      - .dockerignore
-      - scripts/e2e/**
-      - scripts/ci/api-impl.sh
-      - scripts/smoke.py
-      - .github/workflows/e2e.yml
   push:
     branches: [master]
+  schedule:
+    - cron: "0 18 * * *" # 03:00 KST
   workflow_call:
   workflow_dispatch:
 
@@ -37,12 +26,32 @@ permissions:
 env:
   V2_SHA: 9f3e36c9e1af87ef24fb8b5be08ed463590ef585 # the v2.0.0 tag (deploy day 2026-11-29)
 
+# A new push to a pull request cancels its older run. Master, tags, nightly and release runs are never cancelled or
+# replaced (own group per run): the release gate needs e2e.yml green on the master head commit.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      install: ${{ steps.f.outputs.install }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: f
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: bash scripts/ci/changes.sh >> "$GITHUB_OUTPUT" && cat "$GITHUB_OUTPUT"
+
   install:
+    needs: changes
+    if: needs.changes.outputs.install == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -119,6 +128,8 @@ jobs:
   # DoD 12.5: the same install e2e on a native arm64 VM (release.yml publishes linux/arm64 images too), images
   # built for arm64 on that VM. Not scanned here: the install job scans the amd64 images built from the same files.
   install-arm64:
+    needs: changes
+    if: needs.changes.outputs.install == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
