@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Added
+- Live site check: GitHub opens uzipsa.co.kr every 30 minutes without logging in (`.github/workflows/live-check.yml`, `scripts/ci/live-check.sh`) and checks `/health` and its version, the home page price grid without the old "no extra charge" and "book in one minute" promises, `/app/`, `/en/`, `robots.txt`, a sitemap of at least 10 pages and one `/c/` page from it, and that the TLS certificate is valid for more than 14 days. A failure fails the run and GitHub emails it. Read-only; never runs on pull requests (docs/OPERATIONS.md section 8).
+
 ## [3.10.3] - Unreleased
 
 ### Changed

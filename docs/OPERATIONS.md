@@ -406,6 +406,18 @@ AWS 템플릿의 `SystemCheckAlarm` (EC2 시스템 점검 실패 → 자동 복�
 
 서버가 전부 멈추면 핑이 끊기고, 가동 확인 서비스가 알려 줘요. 서버 안의 문제(문자, 결제)는 위 콘솔 알림으로 알려요.
 
+### 바깥에서 30분마다 사이트 점검 (GitHub)
+GitHub 이 30분마다 로그인 없이 uzipsa.co.kr 을 열어 봐요 ([.github/workflows/live-check.yml](../.github/workflows/live-check.yml), 점검 내용은 [scripts/ci/live-check.sh](../scripts/ci/live-check.sh)).
+- `/health` 가 200 이고 `"ok":true` 와 버전을 돌려주는지 (버전은 실행 기록에 남아요)
+- 첫 화면이 200 이고 가격표가 보이는지, 예전 문구 '결제 후 추가 금액이 발생하지 않습니다', '1분 만에 예약' 이 없는지
+- `/app/`, `/en/`, `/robots.txt`, `/sitemap.xml` (10쪽 이상), 사이트맵의 첫 `/c/` 서비스 쪽이 200 인지
+- 보안 인증서(TLS)가 14일 넘게 남았는지
+
+하나라도 틀리면 실행이 실패하고 GitHub 이 메일을 보내요 (예약 실행의 메일은 이 파일의 예약 시간을 마지막으로 바꾼 계정으로 가요).
+따로 설정할 것은 없어요: 서버의 `dahae alert` 는 서버 안의 가동 확인 주소를 쓰므로 GitHub 에서는 쓰지 않아요.
+바로 확인하려면 GitHub **Actions > live-check > Run workflow** 를 누르세요. 저장소에 60일 동안 변경이 없으면 GitHub 이 예약 실행을 멈추니, 그때는 같은 화면에서 다시 켜세요.
+읽기만 하고 서버는 바꾸지 않아요. 한 번에 1분 안쪽이에요.
+
 ### 선택: Uptime Kuma (모니터링 프로필)
 `.env` 에 `COMPOSE_PROFILES=monitoring` 을 넣고 `docker compose up -d` 를 하면 Uptime Kuma 가 켜져요.
 주소는 `127.0.0.1:3001` 뿐이라 SSH 터널로만 볼 수 있어요. Caddy 로는 노출하지 않아요 ([deploy/install.sh](../deploy/install.sh) `uptime-kuma`).
@@ -545,6 +557,7 @@ There is no owner-level drill command. The repository drill is [scripts/ci/backu
 - Console **시스템 상태** (`GET /v1/admin/ops/status`): database, disk (red under 10 % free, yellow under 20 %), backup age (yellow after 26 h, red after 36 h), 5xx count in 24 h, stuck payments, webhook signature failures, eight external services, background jobs, SMS dead letters. Thresholds can be tightened in **설정 > 운영** ([backend/crates/api/src/ops.rs](../backend/crates/api/src/ops.rs), [backend/crates/api/src/ops_alerts.rs](../backend/crates/api/src/ops_alerts.rs)).
 - Owner alerts: 12 rules plus `sms_dead_letter`, sent to the console inbox, the owner's phone by SMS, and staff push. Six-hour cooldown per rule; quiet hours 22:00–07:00 Korea time by default.
 - Heartbeat: `sudo dahae heartbeat https://…` (https only). Cron pings every 5 minutes, but only when `https://DOMAIN/health` returns `"ok":true` ([deploy/install.sh](../deploy/install.sh) `write_heartbeat`).
+- Live site check: `.github/workflows/live-check.yml` runs `scripts/ci/live-check.sh` every 30 minutes (and on demand) without logging in: `/health` 200 with `"ok":true` and a version, the home page price grid without the Toss-era promises, `/app/`, `/en/`, `/robots.txt`, a sitemap of at least 10 pages and its first `/c/` page, and a TLS certificate valid for more than 14 days. A failure fails the run and GitHub emails it (scheduled runs notify the account that last changed the schedule). Nothing to configure: `dahae alert` uses the server's own heartbeat URL. GitHub pauses schedules after 60 days without repository activity; re-enable it under Actions.
 - Optional Uptime Kuma: set `COMPOSE_PROFILES=monitoring`; it listens on `127.0.0.1:3001` only.
 - Metrics: `/metrics` and `/ready` return 404 at the public edge ([deploy/Caddyfile](../deploy/Caddyfile)). Scraping needs `METRICS_TOKEN` (32+ bytes), or a loopback peer when no token is set ([backend/crates/api/src/metrics.rs](../backend/crates/api/src/metrics.rs)). The installed compose file does not pass `METRICS_TOKEN` to the API (see the note in section 8 of the Korean part).
 

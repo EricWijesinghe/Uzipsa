@@ -1,0 +1,30 @@
+name: live-check
+
+# Watches the live site uzipsa.co.kr from outside every 30 minutes, without logging in (scripts/ci/live-check.sh):
+# /health with its version, the home page price grid without the Toss-era promises, /app/, /en/, robots.txt,
+# a sitemap of at least 10 pages and one /c/ page from it, and a TLS certificate valid for more than 14 days.
+# Read-only GETs with curl; nothing is changed on the server. A failed run fails the workflow, and GitHub emails
+# the failure (docs/OPERATIONS.md section 8). Never runs on pull requests or pushes.
+on:
+  schedule:
+    - cron: "7,37 * * * *" # every 30 minutes, off the busy top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - name: Check the live site
+        run: bash scripts/ci/live-check.sh https://uzipsa.co.kr
