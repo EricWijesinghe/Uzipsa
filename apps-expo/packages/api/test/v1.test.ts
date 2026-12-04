@@ -287,6 +287,8 @@ describe('V1 console calls', () => {
     expect(calls[0]?.headers.get('Idempotency-Key')).toBeTruthy();
     await adminBookings(api, { status: 0, from: '2026-11-26', q: null, limit: 100 });
     expect(calls[1]?.query).toBe('?status=0&from=2026-11-26&limit=100');
+    await adminBookings(api, { area: 'jeonnam-naju-si' });
+    expect(calls[2]?.query).toBe('?area=jeonnam-naju-si');
   });
 
   it('checks the booking inside the detail answer', async () => {

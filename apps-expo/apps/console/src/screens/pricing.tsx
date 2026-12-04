@@ -1,4 +1,4 @@
-// 서비스 가격 (k08, design v1.9): underline tabs 가격 · 상품 묶음 · 시간대별 수용량 · 취소 정책, 새 상품 on the tab row
+// 서비스 가격 (k08, design v1.9): underline tabs 가격 · 상품 묶음 · 시간대별 수용량 · 취소 정책 (· 서비스 지역, M26.3), 새 상품 on the tab row
 // and 고급 설정, which opens the formula, peak and quality settings in place of the tabs (k08e). The 가격 tab is a
 // table: service, pricing type, estimated price, duration and the 판매 switch; a row opens the price dialog (k08a, or
 // k08g for services priced from the customer's answers), 새 상품 the new product dialog (k08f).
@@ -49,6 +49,7 @@ import {
 import { IconPicker } from '../icon-picker';
 import { isAdmin } from '../nav';
 import { groupBody, groupDraft, GroupsTab } from './pricing-groups';
+import { AreasTab } from './pricing-areas';
 import { Advanced, CancelTab, CapacityTab } from './pricing-more';
 import { CellSwitch, RadioRow, Table, Tabs, Td, Tr } from './table';
 
@@ -63,12 +64,13 @@ export {
   ruleTexts,
 } from './pricing-more';
 
-type Tab = 'prices' | 'groups' | 'capacity' | 'cancel';
+type Tab = 'prices' | 'groups' | 'capacity' | 'cancel' | 'areas';
 const TABS: { key: Tab; label: MessageKey }[] = [
   { key: 'prices', label: 'cPricing' },
   { key: 'groups', label: 'cgTabGroups' },
   { key: 'capacity', label: 'cSlotCapacity' },
   { key: 'cancel', label: 'cTabCancelPolicy' },
+  { key: 'areas', label: 'saTab' },
 ];
 
 export type AdminService = Service & { active?: boolean; sort_order?: number };
@@ -104,6 +106,8 @@ export default function PricingScreen() {
         <GroupsTab />
       ) : tab === 'capacity' ? (
         <CapacityTab />
+      ) : tab === 'areas' ? (
+        <AreasTab />
       ) : (
         <CancelTab />
       )}

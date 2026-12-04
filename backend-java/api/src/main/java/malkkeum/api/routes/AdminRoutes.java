@@ -145,6 +145,9 @@ public class AdminRoutes {
         LocalDate to = FinanceRoutes.date(q, "to");
         String search = searchPattern(q.opt("q").orElse(null));
         String stageName = q.opt("stage").orElse(null);
+        // A service area (console 서비스 지역): bookings whose district one of its prefixes covers. Imported bookings carry
+        // district_code '' (which every prefix would "cover") and their legal-dong code instead.
+        String area = q.opt("area").filter(v -> !v.isBlank()).orElse(null);
         String cursor = q.opt("cursor").orElse(null);
         long limit = Paging.pageLimit(q);
         String stage = stageSql(stageName);
@@ -167,8 +170,11 @@ public class AdminRoutes {
                            AND ($3::date IS NULL OR b.visit_date >= $3) AND ($4::date IS NULL OR b.visit_date <= $4)
                            AND ($5::text IS NULL OR b.number ILIKE $5 OR u.phone LIKE $5 OR u.name ILIKE $5 OR b.address->>'road_address' ILIKE $5)
                            AND ($7::date IS NULL OR b.visit_date > $7 OR (b.visit_date = $7 AND (b.start_hour > $8::smallint OR (b.start_hour = $8::smallint AND b.id > $9::uuid))))
+                           AND ($10::text IS NULL OR EXISTS (SELECT 1 FROM region_dongs d WHERE d.region_code = $10
+                                AND (starts_with(COALESCE(NULLIF(b.district_code, ''), b.legal_dong_code), d.dong_prefix)
+                                     OR starts_with(d.dong_prefix, COALESCE(NULLIF(b.district_code, ''), b.legal_dong_code)))))
                            AND\s""" + stage + " ORDER BY b.visit_date, b.start_hour, b.id LIMIT $6",
-                status, service, from, to, search, limit, date, hour, id).query(BookingRow::map).list();
+                status, service, from, to, search, limit, date, hour, id, area).query(BookingRow::map).list();
         return Paging.paged(rows, limit, BookingRow::json, r -> Paging.encodeCursor(r.visitDate().toString(), Short.toString(r.startHour()), r.id().toString()));
     }
 

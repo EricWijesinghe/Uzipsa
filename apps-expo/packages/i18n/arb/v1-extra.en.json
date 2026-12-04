@@ -1926,5 +1926,22 @@
   "cSetupFillHint": "Fills buttons and selected items. Write it like #2F6BE3. Leave it empty to use the brand colour. The button label colour is chosen automatically so it stays readable.",
   "cSetupColorLinkSample": "Sample link text",
   "cSetupColorTextHard": "This brand colour is hard to read as text on white, so the apps may not use it. Choose a darker colour.",
-  "cSetupFillHard": "Neither white nor dark text reads well on this button fill. Choose another colour."
+  "cSetupFillHard": "Neither white nor dark text reads well on this button fill. Choose another colour.",
+  "saTab": "Service areas",
+  "saHint": "Each area that is on gets its own search page (/c/service/area) and a sitemap entry. An address outside these areas shows \"Not a service area yet\", and the customer can still ask for a consultation. With no areas, every address counts as served.",
+  "saEmpty": "No service areas yet. Pick a province below and add its cities, counties or districts.",
+  "saColName": "Name",
+  "saColNameEn": "English name",
+  "saColOrder": "Order",
+  "saColOn": "On",
+  "saUp": "Move {name} up",
+  "saDown": "Move {name} down",
+  "saRemove": "Remove {name}",
+  "saAddTitle": "Add areas",
+  "saPickProvince": "Pick a province to see its cities, counties and districts. Tap one to add it to the list.",
+  "saAddAll": "Add all of {province}",
+  "saAllAdded": "Every area of this province is already on the list.",
+  "saUnsaved": "Save to apply.",
+  "saAllAreas": "All areas",
+  "err_invalid_service_area": "The area list was not saved. A name is empty or an area is listed twice."
 }

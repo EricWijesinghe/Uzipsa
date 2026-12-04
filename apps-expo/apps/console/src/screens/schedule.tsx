@@ -1,5 +1,6 @@
 // 예약 일정 (k05, k05a, k06): bookings from today under day headers, filters, and the calendar of paid bookings.
-// 전체 서비스 opens the service list under its button (k05a); a picked service shows as a chip with ✕.
+// 전체 서비스 opens the service list under its button (k05a); a picked service shows as a chip with ✕. 모든 지역 (shown
+// once 서비스 지역 has an area switched on) filters by service area the same way.
 // Picking a calendar day lists only that day's paid bookings. A row opens the detail (k07) in place of the calendar.
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -7,7 +8,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { adminBookings, adminServices, type AdminBookingQuery, type Api, type Booking } from '@uzipsa/api';
+import {
+  adminBookings,
+  adminServices,
+  serviceAreas,
+  type AdminBookingQuery,
+  type Api,
+  type Booking,
+} from '@uzipsa/api';
 import { dateLabel, hourLabel, seoulDate, shiftMonth, v1Stage, STAGE_KEYS, STAGES, type Stage } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import {
@@ -33,6 +41,8 @@ export type StageFilter = 'all' | Stage;
 export interface ScheduleFilters {
   q: string;
   service: string | null;
+  /** A service area's code (서비스 지역). */
+  area?: string | null;
   past: boolean;
   stage: StageFilter;
   /** A calendar day: that day's paid bookings only. */
@@ -55,6 +65,7 @@ export function scheduleQuery(f: ScheduleFilters, today: string): AdminBookingQu
     from: f.day ?? (f.past || q ? null : today),
     to: f.day,
     q: q || null,
+    ...(f.area ? { area: f.area } : {}),
   };
 }
 
@@ -226,6 +237,7 @@ function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<
           <MaterialIcons name="tune" size={18} color={light.ink} />
           <Txt variant="label">{serviceName ?? t('cAllServices')}</Txt>
         </Pressable>
+        <AreaFilter value={filters.area ?? null} onPick={(area) => set({ area })} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipRow} contentContainerStyle={s.chips}>
         {serviceName ? <Chip label={serviceName} on onClear={() => set({ service: null })} /> : null}
@@ -257,6 +269,47 @@ function Filters({ filters, set }: { filters: ScheduleFilters; set: (p: Partial<
         closeLabel={t('close')}
       />
     </View>
+  );
+}
+
+/** 모든 지역: the switched-on service areas under a button like 전체 서비스; nothing until one is switched on. */
+function AreaFilter({ value, onPick }: { value: string | null; onPick: (area: string | null) => void }) {
+  const { t, lang } = useT();
+  const [menu, setMenu] = useState(false);
+  const button = useRef<ComponentRef<typeof Pressable>>(null);
+  const areas = (useAdmin(['service-areas'], serviceAreas).data?.items ?? []).filter((a) => a.active);
+  if (areas.length === 0) return null;
+  const nameOf = (a: (typeof areas)[number]) => (lang === 'en' && a.name_en ? a.name_en : a.name);
+  const picked = areas.find((a) => a.code === value);
+  const label = picked ? nameOf(picked) : t('saAllAreas');
+  return (
+    <>
+      <Pressable
+        ref={button}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: menu }}
+        onPress={() => setMenu(!menu)}
+        style={[s.outlined, menu || picked ? s.outlinedOn : null]}
+      >
+        <MaterialIcons name="place" size={18} color={light.ink} />
+        <Txt variant="label">{label}</Txt>
+      </Pressable>
+      <DropMenu
+        visible={menu}
+        anchor={button}
+        width={220}
+        align="right"
+        options={[{ key: '', label: t('saAllAreas') }, ...areas.map((a) => ({ key: a.code, label: nameOf(a) }))]}
+        value={value ?? ''}
+        onPick={(c) => {
+          setMenu(false);
+          onPick(c || null);
+        }}
+        onClose={() => setMenu(false)}
+        closeLabel={t('close')}
+      />
+    </>
   );
 }
 

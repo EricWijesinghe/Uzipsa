@@ -197,7 +197,9 @@ class RouteTableTest {
             RustRoutes.key("GET", "/v1/admin/finance/tax-months"), RustRoutes.key("GET", "/v1/admin/finance/export/tax-months"),
             RustRoutes.key("GET", "/v1/admin/finance/expired-requests"),
             RustRoutes.key("GET", "/v1/admin/sample-data"), RustRoutes.key("POST", "/v1/admin/sample-data/clear"),
-            RustRoutes.key("DELETE", "/v1/admin/staff/{id}"));
+            RustRoutes.key("DELETE", "/v1/admin/staff/{id}"),
+            // M26.3 서비스 지역 in the console
+            RustRoutes.key("GET", "/v1/admin/service-areas"), RustRoutes.key("PUT", "/v1/admin/service-areas"));
 
     private static Set<String> specRoutes() throws IOException {
         Map<?, ?> paths = (Map<?, ?>) ((Map<?, ?>) SerdeJson.parse(specText())).get("paths");

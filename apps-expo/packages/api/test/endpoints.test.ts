@@ -576,6 +576,14 @@ const consoleRows: Row[] = [
     '/v1/admin/finance/expired-requests?period=month',
   ],
   ['financeTaxMonths', (a) => v1.financeTaxMonths(a), 'GET', '/v1/admin/finance/tax-months'],
+  ['serviceAreas', (a) => v1.serviceAreas(a), 'GET', '/v1/admin/service-areas'],
+  [
+    'saveServiceAreas',
+    (a) => v1.saveServiceAreas(a, [{ code: null, district: '46170', name: '나주시', name_en: null, active: true }]),
+    'PUT',
+    '/v1/admin/service-areas',
+    { items: [{ code: null, district: '46170', name: '나주시', name_en: null, active: true }] },
+  ],
 ];
 
 const fieldRows: Row[] = [
