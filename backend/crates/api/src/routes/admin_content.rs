@@ -353,10 +353,11 @@ impl ContentInput {
 
     async fn validate(&self, s: &AppState) -> ApiResult<()> {
         // Links and images end up in customer apps: allow only https or in-app routes, and our own uploads.
+        // '-' lets an in-app route carry an id, e.g. coupon/<coupon kind id> (배너에서 받기).
         let safe_link = self
             .link
             .as_deref()
-            .is_none_or(|l| l.starts_with("https://") || l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '/'));
+            .is_none_or(|l| l.starts_with("https://") || l.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '/' | '-')));
         let safe_image = self
             .image_url
             .as_deref()

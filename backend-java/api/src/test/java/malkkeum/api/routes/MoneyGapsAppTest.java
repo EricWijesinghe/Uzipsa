@@ -131,6 +131,13 @@ class MoneyGapsAppTest {
         assertEquals(false, app.call("POST", "/v1/me/coupon-kinds/" + banner + "/claim", c.token(), null).at("claimed"));
         assertEquals(404, app.call("POST", "/v1/me/coupon-kinds/" + review + "/claim", c.token(), null).status(), "only a banner kind is claimed");
         assertEquals(1, given(c.id(), banner));
+        // The console links a banner to the kind as coupon/<id> (the id has '-'); a scheme stays refused.
+        Map<String, Object> content = new HashMap<>(Map.of("kind", "banner", "title", Map.of("ko", "첫 청소"), "body", Map.of(),
+                "link", "coupon/" + banner, "sort_order", 0, "active", true));
+        Res linked = app.call("POST", "/v1/admin/content", admin.token(), content);
+        assertEquals(200, linked.status(), linked.toString());
+        content.put("link", "javascript:alert(1)");
+        assertEquals(400, app.call("POST", "/v1/admin/content", admin.token(), content).status());
         // 직접 주기: to a phone, then the same phone again gives nothing new.
         String phone = Sql.on(app.db, "SELECT phone FROM users WHERE id = $1", c.id()).query(String.class).single();
         Map<String, Object> manualBody = kind("웰컴 쿠폰팩", "manual");

@@ -378,8 +378,9 @@ public class AdminContentRoutes {
     private void validate(ContentInput c) {
         String base = cfg.publicBaseUrl();
         // Links and images end up in customer apps: allow only https or in-app routes, and our own uploads.
+        // '-' lets an in-app route carry an id, e.g. coupon/<coupon kind id> (배너에서 받기).
         boolean safeLink = c.link() == null || c.link().startsWith("https://")
-                || c.link().chars().allMatch(ch -> ch < 128 && (Character.isLetterOrDigit(ch) || ch == '_' || ch == '/'));
+                || c.link().chars().allMatch(ch -> ch < 128 && (Character.isLetterOrDigit(ch) || ch == '_' || ch == '/' || ch == '-'));
         boolean safeImage = c.imageUrl() == null || c.imageUrl().startsWith("https://") || Util.ownUpload(base, Domains.formerBases, c.imageUrl()) != null;
         boolean ok = CONTENT_KINDS.contains(c.kind()) && c.title().isObject() && c.body().isObject() && safeLink && safeImage;
         if (!ok) throw ApiError.badRequest("invalid_content");

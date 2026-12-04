@@ -38,6 +38,14 @@ async fn news_is_created_edited_and_listed_publicly_by_kind(pool: PgPool) {
     assert_eq!(st, StatusCode::OK, "{b}");
     let (st, b) = call(&app, "POST", "/v1/admin/content", admin, Some(item("blog", "없는 종류", true))).await;
     assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_content")), "{b}");
+    // An in-app link may carry an id with '-' (coupon/<coupon kind id>); a scheme stays refused.
+    let mut linked = item("banner", "첫 청소", true);
+    linked["link"] = json!("coupon/5f0c2a4e-7b1d-4c3a-9e2f-0a1b2c3d4e5f");
+    let (st, b) = call(&app, "POST", "/v1/admin/content", admin, Some(linked.clone())).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    linked["link"] = json!("javascript:alert(1)");
+    let (st, b) = call(&app, "POST", "/v1/admin/content", admin, Some(linked)).await;
+    assert_eq!((st, b["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_content")), "{b}");
 
     let titles = |v: &Value| -> Vec<String> {
         v.as_array()
