@@ -83,7 +83,7 @@ public class Seo {
             + "h1{font-size:1.6rem;margin:8px 0}h2{font-size:1.1rem;margin:24px 0 8px}.price{font-size:1.4rem;font-weight:700}"
             + ".cta{display:inline-block;padding:14px 20px;border-radius:12px;background:#2f6fed;color:#fff;font-weight:700;text-decoration:none}"
             + "details{border-top:1px solid #e5e8ef;padding:10px 0}summary{cursor:pointer;font-weight:600}footer{font-size:.85rem;color:#5b6375}"
-            + "@media (prefers-color-scheme:dark){body{background:#0b1022;color:#e8ecf5}a{color:#8fb3ff}footer{color:#9aa3b8}}</style>\n</head>\n";
+            + "@media (prefers-color-scheme:dark){body{background:#0b1022;color:#e8ecf5}a{color:#8fb3ff}footer{color:#9aa3b8}}</style>\n";
 
     private final JdbcClient db;
     private final Config cfg;

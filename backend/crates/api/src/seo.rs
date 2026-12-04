@@ -607,7 +607,7 @@ header,footer,main{max-width:720px;margin:0 auto;padding:16px}header a{font-weig
 h1{font-size:1.6rem;margin:8px 0}h2{font-size:1.1rem;margin:24px 0 8px}.price{font-size:1.4rem;font-weight:700}\
 .cta{display:inline-block;padding:14px 20px;border-radius:12px;background:#2f6fed;color:#fff;font-weight:700;text-decoration:none}\
 details{border-top:1px solid #e5e8ef;padding:10px 0}summary{cursor:pointer;font-weight:600}footer{font-size:.85rem;color:#5b6375}\
-@media (prefers-color-scheme:dark){body{background:#0b1022;color:#e8ecf5}a{color:#8fb3ff}footer{color:#9aa3b8}}</style>\n</head>\n";
+@media (prefers-color-scheme:dark){body{background:#0b1022;color:#e8ecf5}a{color:#8fb3ff}footer{color:#9aa3b8}}</style>\n";
 
 /// Links to every service page, for the home page (seller-info field `seo_links`): crawlable without JavaScript.
 pub fn seo_links(services: &[SeoService]) -> String {
@@ -1010,6 +1010,7 @@ mod tests {
         assert!(h.contains("<p class=\"price\">45,000원부터</p>"));
         assert!(h.contains("<a href=\"https://example.com/c/aircon/gwangju\">광주 에어컨청소</a>"));
         assert!(!h.contains("hreflang") && !h.contains("추가 금액") && !h.contains("1분"));
+        assert_eq!(h.matches("</head>").count(), 1);
     }
 
     #[test]
