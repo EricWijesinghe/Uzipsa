@@ -17,6 +17,7 @@ from the release branches; no tags existed for them.
   - Cancelling and refunding follow the cancel policy on what was actually paid: before the work that is the 예약금 only.
   - 재무: the summary lists payments by kind (전액 결제, 예약금, 잔금) and the console shows 예약금 and 잔금 tiles once there are any; the ledger export already names each payment's kind. A partner's settlement waits for the 잔금 as older quotes did.
   - Terms 제4조 on the website follows the switch: today's text in `full`, the 예약금 share, the coupon rule and the refund basis in `percent`. Switching to `percent` changes the terms text customers see, so announce it before switching.
+
 ## [3.10.3] - Unreleased
 
 ### Changed

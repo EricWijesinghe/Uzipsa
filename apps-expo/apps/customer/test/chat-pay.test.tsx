@@ -570,15 +570,15 @@ describe('deposit first, balance after the work (owner setting deposit_mode perc
       '/chat/t1',
     );
     expect(await screen.findByText('300,000원')).toBeTruthy();
-    expect(screen.getByText(/예약금 30,000원을 먼저 결제하고, 잔금 270,000원은 작업이 끝난 뒤 결제해요/)).toBeTruthy();
+    expect(screen.getByText(/30,000원을 먼저 결제하고, 잔금 270,000원은 작업이 끝난 뒤 결제해요/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '결제하기' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: '예약금 결제하기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '먼저 결제하기' }));
     expect(await screen.findByText('결제 금액 확인')).toBeTruthy();
     expect(screen.getByText('작업 후 결제할 잔금')).toBeTruthy();
     expect(screen.getByText('270,000원')).toBeTruthy();
-    expect(screen.getByText('지금 결제할 예약금')).toBeTruthy();
+    expect(screen.getByText('지금 결제할 금액')).toBeTruthy();
     expect(screen.getByText('30,000원')).toBeTruthy();
-    await fireEvent.press(lastButton('예약금 결제하기'));
+    await fireEvent.press(lastButton('먼저 결제하기'));
     await waitFor(() => expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(1));
     expect(callsTo(calls, 'POST', '/v1/checkouts')[0]?.body).toMatchObject({
       kind: 'deposit',
