@@ -548,7 +548,9 @@ describe('설정', () => {
     expect(screen.queryByText(t('cSetupUnlockFirst'))).toBeNull();
     await fireEvent.changeText(secretField(), 'live_sk_typed');
     expect(await screen.findByText(t('cSetupUnlockFirst'))).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: t('cSetupSave') })[1]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: t('cSetupSave') })[1]?.props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
   });
 
   it('Toss card: a refused save stays on the card as text', async () => {
