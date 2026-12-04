@@ -243,13 +243,13 @@ pub fn manifest(app: &str, b: &Value) -> Option<Value> {
     let mut m = match app {
         "site" => json!({
             "name": name, "short_name": short, "lang": "ko", "start_url": "/", "display": "browser",
-            "description": tagline.unwrap_or("검증된 청소 전문가, 투명한 가격, 1분 예약."),
+            "description": tagline.unwrap_or("입주청소·이사청소·아파트 청소, 상담으로 예약하는 홈클리닝."),
             "icons": icons(b, "/assets", false),
         }),
         "customer" => json!({
             "name": name, "short_name": short, "id": "/app/", "start_url": "/app/", "scope": "/app/",
             "display": "standalone", "lang": "ko", "orientation": "portrait-primary", "prefer_related_applications": false,
-            "description": tagline.unwrap_or("검증된 청소 전문가를 1분 만에 예약하세요."),
+            "description": tagline.unwrap_or("청소 상담을 요청하고 예약을 확인하세요."),
             "icons": icons(b, "/app", true),
         }),
         "console" => json!({

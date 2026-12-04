@@ -150,10 +150,10 @@ public class Brand {
         String tagline = Json.text(b, "tagline");
         Map<String, Object> m = switch (app) {
             case "site" -> Json.obj("name", name, "short_name", shortName, "lang", "ko", "start_url", "/", "display", "browser",
-                    "description", tagline != null ? tagline : "검증된 청소 전문가, 투명한 가격, 1분 예약.", "icons", icons(b, "/assets", false));
+                    "description", tagline != null ? tagline : "입주청소·이사청소·아파트 청소, 상담으로 예약하는 홈클리닝.", "icons", icons(b, "/assets", false));
             case "customer" -> Json.obj("name", name, "short_name", shortName, "id", "/app/", "start_url", "/app/", "scope", "/app/",
                     "display", "standalone", "lang", "ko", "orientation", "portrait-primary", "prefer_related_applications", false,
-                    "description", tagline != null ? tagline : "검증된 청소 전문가를 1분 만에 예약하세요.", "icons", icons(b, "/app", true));
+                    "description", tagline != null ? tagline : "청소 상담을 요청하고 예약을 확인하세요.", "icons", icons(b, "/app", true));
             case "console" -> Json.obj("name", name + " 관리자", "short_name", shortName + " 관리", "id", "malkkeum-console",
                     "start_url", "/admin/", "display", "standalone", "lang", "ko", "orientation", "any",
                     "prefer_related_applications", false, "description", name + " 운영 콘솔 — 예약, 상담, 정산, 설정",

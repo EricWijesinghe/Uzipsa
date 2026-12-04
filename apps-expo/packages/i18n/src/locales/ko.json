@@ -3436,6 +3436,7 @@
  "ruleReconcileIntervalSecs": "결제 대사 주기 (초)",
  "ruleReviewReportThreshold": "후기 신고 몇 명이면 숨길지",
  "ruleSameDayCancelAlertPct": "당일 취소 비율 알림 기준 (%)",
+ "ruleSeo.indexnow": "검색엔진에 바뀐 페이지 알리기 (IndexNow)",
  "ruleStaleAccountDays": "오래 안 쓴 직원 계정 끄기 (일, 0이면 끄지 않음, 아니면 30 이상)",
  "ruleStaleIncludesAdmins": "오래 안 쓴 관리자 계정도 끄기",
  "ruleTaxDeadlineRemindDays": "부가가치세 신고 며칠 전에 알림 (일)",

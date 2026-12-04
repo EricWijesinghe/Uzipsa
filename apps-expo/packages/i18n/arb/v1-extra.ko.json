@@ -1579,6 +1579,7 @@
   "afHint": "켜면 상담 앱, 관리 앱, 팀 앱이 이 주소에 저장한 비밀번호와 문자 코드를 자동으로 채울 수 있어요. 앱 링크 설정의 Apple 팀 ID와 아래 앱 서명 키 지문이 있어야 해요.",
   "ruleStaleAccountDays": "오래 안 쓴 직원 계정 끄기 (일, 0이면 끄지 않음, 아니면 30 이상)",
   "ruleStaleIncludesAdmins": "오래 안 쓴 관리자 계정도 끄기",
+  "ruleSeo.indexnow": "검색엔진에 바뀐 페이지 알리기 (IndexNow)",
   "cRbDaily": "매일",
   "imclDevSwitch": "CLEANUS 자료 가져오기",
   "imclDevHint": "사장님이 CLEANUS 확인 보고서를 승인한 뒤에 켜 주세요. 켜면 승인된 가져오기(예약, 팀장, 계약서, 사인 목록)를 확정할 수 있어요. 미리보기와 되돌리기는 꺼져 있어도 돼요.",

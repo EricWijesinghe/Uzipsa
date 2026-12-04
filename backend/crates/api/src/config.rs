@@ -353,7 +353,7 @@ impl Config {
 }
 
 /// True for loopback and RFC 1918 hosts (home/office networks), where dev mode may run for demos.
-fn is_private_url(url: &str) -> bool {
+pub(crate) fn is_private_url(url: &str) -> bool {
     let host = url.split("//").nth(1).unwrap_or("").split(['/', ':']).next().unwrap_or("");
     if host == "localhost" {
         return true;

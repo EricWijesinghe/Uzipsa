@@ -82,7 +82,7 @@ class ParityTest {
                 "/v1/public/proof", "/v1/public/offers", "/v1/public/reviews", "/v1/public/reviews?limit=2", "/v1/public/reviews?limit=0",
                 "/v1/public/reviews?limit=x", "/v1/public/reviews?cursor=bad", "/v1/public/seller-info", "/v1/policy/cancellation",
                 "/v1/policy/subscription", "/v1/features", "/v1/service-groups", "/v1/payments/methods", "/v1/payments/methods?gateways=tosspayments",
-                "/v1/payments/methods?gateways=portone,%20tosspayments", "/v1/receipt-options", "/c/move_in/11680", "/c/move_in/11680/og.svg",
+                "/v1/payments/methods?gateways=portone,%20tosspayments", "/v1/receipt-options", "/c/move_in/11680", "/c/move_in/11680/og.svg", "/c/move_in", "/c/nope", "/c/move_in/seoul", "/c/move_in/seoul/og.svg",
                 "/c/nope/11680", "/c/move_in/99999", "/c/aircon/11110", "/sitemap.xml", "/robots.txt", "/notices.xml", "/googlegTok_1.html",
                 "/navernTok-2.html", "/googlex.html", "/x.txt", "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association",
                 "/internal/tls-ask?domain=old.example.com", "/internal/tls-ask?domain=WWW.old.example.com.", "/internal/tls-ask?domain=shop.example.com",
@@ -92,7 +92,7 @@ class ParityTest {
         for (String f : List.of("legal_name", "ceo", "registration_no", "mail_order_no", "address", "privacy_officer", "hosting_provider", "support_phone",
                 "support_email", "bizcheck", "name", "name_en", "short_name", "base_url", "primary_color", "logo_img", "favicon", "apple_icon", "og_image",
                 "ld_json", "cancel_policy", "upload_orphan_days", "uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
-                "legal_terms", "legal_privacy", "legal_location", "tagline", "tagline_en", "privacy_email", "verify_meta", "password")) {
+                "legal_terms", "legal_privacy", "legal_location", "tagline", "tagline_en", "privacy_email", "verify_meta", "seo_links", "password")) {
             cases.add(new Case("GET", "/v1/public/seller-info?field=" + f, null, none));
         }
         cases.add(new Case("HEAD", "/v1/brand", null, none));
