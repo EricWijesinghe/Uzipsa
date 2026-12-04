@@ -104,6 +104,17 @@ public class BookingPayRoutes {
         // Reload: the pro attached by the deposit is needed for the notifications.
         BookingRow after = BookingRow.load(db, id);
         BookingCore.afterDeposit(notify, chat, after, deposit);
+        // A Toss window payment tells the customer from the checkout (payment.receipt); a saved card or a coupon covering
+        // the whole price must tell them too, or the request just turns confirmed in silence.
+        Refunds.bestEffort("notify", () -> {
+            if (deposit > 0) {
+                notify.notify(malkkeum.api.realtime.Recipient.user(after.userId()), "payment.receipt", "결제가 완료됐어요", "결제 내역은 예약 상세에서 확인할 수 있어요",
+                        malkkeum.api.core.Json.obj("booking_id", id.toString()));
+            } else {
+                notify.notify(malkkeum.api.realtime.Recipient.user(after.userId()), "booking.status", "예약이 확정됐어요", after.number(),
+                        malkkeum.api.core.Json.obj("booking_id", id.toString(), "status", (long) after.status()));
+            }
+        });
         return Http.json(200, after.json());
     }
 

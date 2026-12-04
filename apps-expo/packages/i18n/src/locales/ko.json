@@ -1999,6 +1999,7 @@
  "err_vault_invalid_seed": "OTP 키를 다시 확인해 주세요. 영문과 숫자로 된 키예요.",
  "err_vault_not_copyable": "문서는 내려받기만 할 수 있어요.",
  "err_vault_selftest_required": "먼저 금고 화면에서 테스트 항목을 하나 만들고, 보기를 한 번 하고, 금고 키 교체까지 해 주세요.",
+ "err_virtual_account_too_late": "결제 기한이 하루도 남지 않아 가상계좌는 쓸 수 없어요. 카드나 계좌이체로 결제해 주세요.",
  "err_wage_out_of_range": "일당은 0원에서 1,000만 원 사이로 적어 주세요.",
  "err_weak_password": "비밀번호는 12자 이상이어야 해요",
  "err_web_only": "이 기능은 웹 콘솔에서 써 주세요.",

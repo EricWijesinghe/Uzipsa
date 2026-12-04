@@ -221,7 +221,7 @@ public class CheckoutRoutes {
         if (variant instanceof BookingVariant && maintenanceOn(db, cfg)) throw ApiError.unavailable("maintenance");
         Intent intent = switch (variant) {
             case BookingVariant v -> bookingIntent(a.id(), v);
-            case DepositVariant v -> depositIntent(a.id(), v);
+            case DepositVariant v -> depositIntent(a.id(), v, method);
             case BalanceVariant v -> {
                 BookingRow b = BookingRow.owned(db, a.id(), v.bookingId());
                 BookingCore.requireTossPayable(db, b.id());
@@ -248,6 +248,7 @@ public class CheckoutRoutes {
         BookingCore.requireTossPayable(db, b.id());
         if (BookingCore.depositDue(b) != amount) throw ApiError.conflict("price_changed");
         BookingCore.checkDepositPro(db, cfg, b.id());
+        BookingCore.checkVirtualAccountWindow(method, b);
         SeenQuote card = BookingCore.currentQuote(db, b.id());
         return open(b.userId(), new Intent("deposit", orderName("deposit", BookingCore.paysInFull(b)), b.id(), Json.obj("seen", card.json()), amount),
                 method, gw, 0);
@@ -268,7 +269,7 @@ public class CheckoutRoutes {
                 "order_name", intent.orderName(), "method", method, "gateway", gw, "channel_key", key);
     }
 
-    private Intent depositIntent(UUID user, DepositVariant v) {
+    private Intent depositIntent(UUID user, DepositVariant v, String method) {
         SeenQuote seen = new SeenQuote(v.expectedDeposit(), v.expectedFinalPrice(), v.expectedQuoteMessageId());
         seen.validate();
         BookingRow b = BookingRow.owned(db, user, v.bookingId());
@@ -281,6 +282,7 @@ public class CheckoutRoutes {
         // A coupon covering everything leaves nothing for the PG: POST /bookings/{id}/deposit confirms it.
         if (amount <= 0) throw ApiError.badRequest("amount_required");
         BookingCore.checkDepositPro(db, cfg, b.id());
+        BookingCore.checkVirtualAccountWindow(method, b);
         return new Intent("deposit", orderName("deposit", BookingCore.paysInFull(b)), b.id(), Json.obj("seen", card.json()), amount);
     }
 

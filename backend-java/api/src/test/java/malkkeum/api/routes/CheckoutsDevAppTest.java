@@ -175,6 +175,8 @@ class CheckoutsDevAppTest {
         assertEquals(true, paid.at("balance_paid"));
         assertEquals(id.toString(), paid.at("id"));
         assertTrue(payments(id).isEmpty(), "nothing charged");
+        assertEquals(1, notices(c.id(), "booking.status"), "the customer hears the booking is confirmed");
+        assertEquals(0, notices(c.id(), "payment.receipt"), "no money moved: no receipt");
         Res again = app.call("POST", "/v1/bookings/" + id + "/deposit", c.token(), Json.obj());
         assertEquals("already_confirmed", again.code());
         Res balance = app.call("POST", "/v1/bookings/" + id + "/balance", c.token(), Json.obj("payment_method_id", UUID.randomUUID().toString()));
@@ -278,6 +280,24 @@ class CheckoutsDevAppTest {
         assertEquals(ck.toString(), Json.at(first, "id"));
         assertEquals(r.at("virtual_account"), Json.at(first, "virtual_account"), "listed like the confirm answer");
         assertTrue(!((Map<?, ?>) first).containsKey("points"), "points stay off the customer view");
+    }
+
+    @Test
+    void aVirtualAccountIsNotOfferedWhenItWouldOutliveThePaymentRequest() throws Exception {
+        Customer c = app.customer();
+        UUID soon = app.request(c.id(), 50_000, 0, 10, 7);
+        Map<String, Object> body = new java.util.TreeMap<>(depositBody(soon, 50_000, 50_000));
+        body.put("method", "virtual_account");
+        Res late = app.call("POST", "/v1/checkouts", c.token(), body);
+        assertEquals(409, late.status(), late.toString());
+        assertEquals("virtual_account_too_late", late.code());
+        body.put("method", "card");
+        assertEquals(200, app.call("POST", "/v1/checkouts", c.token(), body).status(), "a card settles at once: still offered");
+        UUID roomy = app.request(c.id(), 50_000, 0, 48, 7);
+        Map<String, Object> ok = new java.util.TreeMap<>(depositBody(roomy, 50_000, 50_000));
+        ok.put("method", "virtual_account");
+        Res r = app.call("POST", "/v1/checkouts", c.token(), ok);
+        assertEquals(200, r.status(), r.toString());
     }
 
     @Test

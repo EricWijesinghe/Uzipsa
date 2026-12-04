@@ -22,6 +22,9 @@ from the release branches; no tags existed for them.
 - Filter chips in the console and the apps: the touch area is a real 44 pt on the web too (the web ignored the old touch margin); the chips look the same.
 - The `app-update` workflow (screen updates over the air) names each missing or wrong value of the `store` environment and where it goes (`API_BASE` and `UPDATES_CERT_PEM` as variables, `UPDATES_PRIVATE_KEY` as a secret), refuses plain http, a certificate or key that is not PEM and a private key also saved as a plain variable, and shows the certificate's SHA-256 in the run summary so it can be compared with the one installed apps trust.
 - The English 3.1.0 store release notes are 497 characters, under Google Play's 500 (they were 501 and the listing check failed).
+- Payment requests: 가상계좌 is refused when less than a day is left to pay (409 `virtual_account_too_late`, "결제 기한이 하루도 남지 않아 가상계좌는 쓸 수 없어요"). A virtual account stays open 24 hours, so a deposit could arrive after the request was cancelled at its deadline, and Toss cannot refund a deposited virtual account without the customer's own account, so the money stayed stuck at Toss. Card, transfer and easy pay are unchanged. Same rule in the Rust build.
+- Deposit link: the text and the pay page say 결제 금액 / 결제하기 when the request is paid in full (consult-first), instead of 예약금. A phone order paid in two parts keeps 예약금. `GET /v1/pay-links/{token}` answers `full`.
+- Paying a request with a saved card, or confirming one a coupon covers in full, now tells the customer like a Toss window payment does: 결제가 완료됐어요 after a charge, 예약이 확정됐어요 when nothing was charged (push and AlimTalk/SMS). Same in the Rust build.
 
 ## [3.10.1] - Unreleased
 

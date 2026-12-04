@@ -460,6 +460,26 @@ public final class BookingCore {
         return b.deposit();
     }
 
+    /** Hours a Toss virtual account stays open for a deposit: website/pay/toss.html asks for {@code validHours: 24}. */
+    static final long VIRTUAL_ACCOUNT_HOURS = 24;
+
+    /**
+     * A virtual account for a payment request must close before the request does. Otherwise a deposit can land after the
+     * minute pass cancelled the request, and a deposited virtual account cannot be refunded without the customer's own
+     * account (Toss refundReceiveAccount), so the money would stay stuck. The account opens up to the checkout's
+     * lifetime after the checkout, so that time counts too. {@code payDueAt} null: the visit start bounds it.
+     */
+    static void checkVirtualAccountWindow(String method, Instant payDueAt, Instant visitStart, Instant now) {
+        if (!"virtual_account".equals(method)) return;
+        Instant closes = now.plus(Duration.ofHours(VIRTUAL_ACCOUNT_HOURS)).plus(Duration.ofMinutes(CheckoutRoutes.CHECKOUT_TTL_MIN));
+        Instant end = payDueAt == null ? visitStart : visitStart == null || payDueAt.isBefore(visitStart) ? payDueAt : visitStart;
+        if (end == null || !closes.isBefore(end)) throw ApiError.conflict("virtual_account_too_late");
+    }
+
+    static void checkVirtualAccountWindow(String method, BookingRow b) {
+        checkVirtualAccountWindow(method, b.payDueAt(), Peak.kstToUtc(b.visitDate(), b.startHour()).orElse(null), Instant.now());
+    }
+
     /** True when paying the open amount settles the booking: nothing is left to collect after the visit. */
     public static boolean paysInFull(BookingRow b) {
         return b.finalPrice() != null && b.deposit() != null && b.deposit() + b.discount() >= b.finalPrice();

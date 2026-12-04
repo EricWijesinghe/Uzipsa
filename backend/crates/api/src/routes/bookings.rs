@@ -672,6 +672,29 @@ async fn pay_deposit(State(s): State<AppState>, Customer(a): Customer, Path(id):
     // Reload: the pro attached by the deposit is needed for the notifications.
     let after = load_booking(&s.db, id).await?;
     after_deposit(&s, &after, deposit).await;
+    // A Toss window payment tells the customer from the checkout (payment.receipt); a saved card or a coupon covering
+    // the whole price must tell them too, or the request just turns confirmed in silence.
+    let to = Recipient::User(after.user_id);
+    let notice = if deposit > 0 {
+        notify(
+            &s,
+            to,
+            "payment.receipt",
+            "결제가 완료됐어요",
+            "결제 내역은 예약 상세에서 확인할 수 있어요",
+            json!({ "booking_id": id }),
+        )
+    } else {
+        notify(
+            &s,
+            to,
+            "booking.status",
+            "예약이 확정됐어요",
+            &after.number,
+            json!({ "booking_id": id, "status": after.status }),
+        )
+    };
+    best_effort("notify", notice).await;
     Ok(Json(after))
 }
 

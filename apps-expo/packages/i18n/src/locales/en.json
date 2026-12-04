@@ -1999,6 +1999,7 @@
  "err_vault_invalid_seed": "Check the one-time code key: it is made of letters and digits.",
  "err_vault_not_copyable": "A document can only be downloaded.",
  "err_vault_selftest_required": "First create a test item on the vault screen, show it once and rotate the vault keys.",
+ "err_virtual_account_too_late": "Less than a day is left to pay, so a virtual account cannot be used. Please pay by card or bank transfer.",
  "err_wage_out_of_range": "Enter a day wage between 0 and 10,000,000 won.",
  "err_weak_password": "Passwords need at least 12 characters",
  "err_web_only": "Please use this in the web console.",
