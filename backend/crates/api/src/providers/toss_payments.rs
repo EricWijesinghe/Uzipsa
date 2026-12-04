@@ -30,6 +30,9 @@ pub const SETUP_CHECK_ORDER: &str = "dahae-setup-check";
 /// The refusal code for a cancel whose balance moved since our books were written. Retrying cannot succeed.
 pub const BALANCE_MOVED: &str = "cancellable_amount_changed";
 
+/// A payment made with test keys, looked up or refunded while live keys are saved (`Providers`).
+pub const TEST_MODE_PAYMENT: &str = "test_mode_payment";
+
 /// One payment from the daily list: what the reconciliation diff needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderPayment {

@@ -5,7 +5,10 @@
 
 use crate::{
     error::ApiResult,
-    providers::{ProviderError, toss_payments::BALANCE_MOVED},
+    providers::{
+        ProviderError,
+        toss_payments::{BALANCE_MOVED, TEST_MODE_PAYMENT},
+    },
     routes::cases::{self, NewCase},
     state::AppState,
 };
@@ -142,8 +145,9 @@ pub async fn retry_refund(s: &AppState, r: &QueuedRefund) -> Refund {
     let result = attempt_refund(s, r).await;
     let attempts = r.attempts + 1;
     let state = if result.is_ok() { Refund::Done } else { Refund::Pending };
-    // A refusal for a moved balance never succeeds on a retry: staff decide, the drain stops.
-    let parked = matches!(&result, Err(ProviderError::Declined(code)) if code == BALANCE_MOVED);
+    // A refusal for a moved balance or a test payment under live keys never succeeds on a retry: staff decide, the drain stops.
+    let test_payment = matches!(&result, Err(ProviderError::Declined(code)) if code == TEST_MODE_PAYMENT);
+    let parked = test_payment || matches!(&result, Err(ProviderError::Declined(code)) if code == BALANCE_MOVED);
     let error = result.err().map(|e| e.to_string());
     let saved = sqlx::query(
         "UPDATE refund_queue SET attempts = $2, done_at = CASE WHEN $3 THEN now() END, last_error = $4,
@@ -161,7 +165,7 @@ pub async fn retry_refund(s: &AppState, r: &QueuedRefund) -> Refund {
         tracing::error!(error = %e, refund = %r.id, "refund outcome not saved");
     }
     if parked {
-        park_for_staff(s, r).await;
+        park_for_staff(s, r, test_payment).await;
     }
     if let Some(error) = error {
         let (provider, tx_id, amount) = (r.provider.as_str(), r.tx_id.as_str(), r.amount);
@@ -210,7 +214,15 @@ pub async fn flag_retired_gateway(s: &AppState, conn: &mut PgConnection, booking
 }
 
 /// Opens the staff case and the ops alert for a refund that will not go through on its own.
-async fn park_for_staff(s: &AppState, r: &QueuedRefund) {
+async fn park_for_staff(s: &AppState, r: &QueuedRefund, test_payment: bool) {
+    let summary = if test_payment {
+        format!(
+            "테스트 결제라 실제 환불이 없어요: 토스페이먼츠 테스트 키로 받은 결제({})는 라이브 키로 환불할 수 없고 실제 돈도 오가지 않았어요. A payment made with Toss test keys cannot be refunded with live keys; no real money moved.",
+            r.tx_id
+        )
+    } else {
+        "A refund was refused by the payment gateway because the payment balance changed (a cancel made outside the app). Check the payment in the payment gateway's console and refund the rest by hand.".to_owned()
+    };
     let opened = cases::insert(
         &s.db,
         NewCase {
@@ -219,7 +231,7 @@ async fn park_for_staff(s: &AppState, r: &QueuedRefund) {
             source: "provider",
             reporter: "system",
             reporter_id: None,
-            summary: "A refund was refused by the payment gateway because the payment balance changed (a cancel made outside the app). Check the payment in the payment gateway's console and refund the rest by hand.",
+            summary: &summary,
             photos: json!([]),
         },
     )

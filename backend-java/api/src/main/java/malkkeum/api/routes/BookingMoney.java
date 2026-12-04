@@ -12,6 +12,7 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.DevPg.PaymentInfo;
 import malkkeum.api.integrations.ProviderError;
 import malkkeum.api.integrations.Providers;
+import malkkeum.api.integrations.TossPayments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -140,6 +141,7 @@ public class BookingMoney {
             try {
                 providers.refundChecked(p.provider(), p.txId(), amt, p.amount() - p.refunded());
             } catch (ProviderError e) {
+                if (e.is(ProviderError.Kind.DECLINED) && e.detail().equals(TossPayments.TEST_MODE_PAYMENT)) throw ApiError.conflict(TossPayments.TEST_MODE_PAYMENT);
                 throw ApiError.paymentFailed(e.getMessage());
             }
             String status = p.refunded() + amt == p.amount() ? "refunded" : "partially_refunded";

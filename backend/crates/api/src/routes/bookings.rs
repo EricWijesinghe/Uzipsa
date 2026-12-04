@@ -16,7 +16,7 @@ use crate::{
     contract::{PageQuery, cursor_part, decode_cursor, encode_cursor, page_limit, paged},
     crypto,
     error::{ApiError, ApiResult},
-    providers::{Gateway, ProviderError, SavedCard, TOSS_BILLING},
+    providers::{Gateway, ProviderError, SavedCard, TOSS_BILLING, toss_payments::TEST_MODE_PAYMENT},
     realtime::{Recipient, notify},
     safety,
     schedule::slot_clash,
@@ -362,10 +362,10 @@ async fn refund_locked(s: &AppState, conn: &mut PgConnection, booking: Uuid, max
             left -= amt;
             continue;
         }
-        s.providers
-            .refund_checked(&provider, &tx, amt, amount - refunded)
-            .await
-            .map_err(|e| ApiError::PaymentFailed(e.to_string()))?;
+        s.providers.refund_checked(&provider, &tx, amt, amount - refunded).await.map_err(|e| match e {
+            ProviderError::Declined(code) if code == TEST_MODE_PAYMENT => ApiError::Conflict(TEST_MODE_PAYMENT),
+            e => ApiError::PaymentFailed(e.to_string()),
+        })?;
         let status = if refunded + amt == amount { "refunded" } else { "partially_refunded" };
         sqlx::query("UPDATE payments SET refunded_amount = refunded_amount + $2, status = $3 WHERE id = $1")
             .bind(pid)

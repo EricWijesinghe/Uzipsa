@@ -335,6 +335,7 @@ impl Providers {
     async fn cancel_at(&self, provider: &str, tx_id: &str, amount: i64, cancellable: Option<i64>) -> Result<(), ProviderError> {
         match toss_mid(provider) {
             Some(mid) if !self.dev() => {
+                self.refuse_test_payment_on_live_keys(provider, tx_id).await?;
                 let cancelled = toss_payments::cancel(self, mid, tx_id, amount, cancellable).await;
                 self.observe(TOSS, outcome(&cancelled)).await;
                 cancelled
@@ -347,6 +348,32 @@ impl Providers {
         }
     }
 
+    /// A payment made with Toss test keys is not there for the live keys of the same merchant: its lookup or
+    /// refund is refused at once (`Declined(TEST_MODE_PAYMENT)`) instead of failing at Toss on every retry. No
+    /// real money moved on it.
+    async fn refuse_test_payment_on_live_keys(&self, provider: &str, tx_id: &str) -> Result<(), ProviderError> {
+        let live_keys = self
+            .integ()
+            .toss_payments
+            .as_ref()
+            .and_then(|t| crate::integrations::toss_key_mode(&t.secret_key))
+            == Some("live");
+        if !live_keys {
+            return Ok(());
+        }
+        let test_payment: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM payments WHERE provider = $1 AND provider_tx_id = $2 AND provider_mode = 'test')")
+                .bind(provider)
+                .bind(tx_id)
+                .fetch_one(&self.db)
+                .await
+                .map_err(|e| ProviderError::Upstream(format!("payment mode lookup failed: {e}")))?;
+        if test_payment {
+            return Err(ProviderError::Declined(toss_payments::TEST_MODE_PAYMENT.into()));
+        }
+        Ok(())
+    }
+
     /// Fetches a payment from the gateway `provider` names (a `payments.provider` or `checkouts.gateway` code).
     /// Dev mode fakes only `dev:` ids and checkout ids, priced at `dev_total`. A provider other than Toss (a row
     /// from before Toss-only) cannot be looked up: not configured.
@@ -355,6 +382,7 @@ impl Providers {
             return dev_pg::dev_payment(payment_id, dev_total).ok_or(ProviderError::NotFound);
         }
         let mid = toss_mid(provider).ok_or(ProviderError::NotConfigured("payments"))?;
+        self.refuse_test_payment_on_live_keys(provider, payment_id).await?;
         let found = toss_payments::payment(self, mid, payment_id).await;
         self.observe(TOSS, outcome(&found)).await;
         found
