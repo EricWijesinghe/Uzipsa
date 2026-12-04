@@ -11,7 +11,7 @@ from the release branches; no tags existed for them.
 ## [3.10.2] - Unreleased
 
 ### Fixed
-- Addresses outside Seoul: the customer app's district list showed only Seoul's 25 구, so nobody in 나주시, 광주 or anywhere else could add an address or book. The district now comes from the road-address search (시·도 and 시·군·구, e.g. 전라남도 나주시, 광주광역시 남구) with no list to pick from; the server checks that the road is in that district's 시·도 and names its 시·군·구, and Seoul addresses saved before keep their rules. A search result outside the console's service regions shows "아직 서비스 지역이 아니에요" and still saves, so the customer can ask for a consultation. The console's bookings list names any district. No database change.
+- Addresses outside Seoul: the customer app's district list showed only Seoul's 25 구, so nobody in 나주시, 광주 or anywhere else could add an address or book. The district now comes from the road-address search (시·도 and 시·군·구, e.g. 전라남도 나주시, 광주광역시 남구) with no list to pick from; the server checks that the road is in that district's 시·도 and names its 시·군·구, and Seoul addresses saved before keep their rules. A search result outside the console's service regions shows "아직 서비스 지역이 아니에요" and still saves, so the customer can ask for a consultation. The console's bookings list and the home feed's "booked in your district" line name any district; a made-up Seoul district code is refused. No database change.
 
 ## [3.10.1] - Unreleased
 

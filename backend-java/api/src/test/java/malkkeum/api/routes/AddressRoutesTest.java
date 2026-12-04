@@ -65,6 +65,7 @@ class AddressRoutesTest {
         assertTrue(AddressRoutes.roadInDistrict("서울특별시 강남구 테헤란로 1", "11680"));
         assertFalse(AddressRoutes.roadInDistrict("서울특별시 송파구 올림픽로 1", "11680"));
         assertFalse(AddressRoutes.roadInDistrict("서울특별시 강남구청길 1", "11680"));
+        assertFalse(AddressRoutes.roadInDistrict("서울특별시 강남구 테헤란로 1", "11999"), "a made-up Seoul code");
         assertEquals("서울특별시 강남구 테헤란로 152", AddressRoutes.withDistrict(" 테헤란로 152 ", "11680"));
         assertEquals("전라남도 나주시 빛가람로 101", AddressRoutes.withDistrict(" 전라남도 나주시 빛가람로 101 ", "46170"));
     }

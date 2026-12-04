@@ -37,9 +37,9 @@ pub struct Hit {
 }
 
 /// 시·도 part of a 시군구 code (its first two digits) and the province page code it belongs to (seo::PROVINCES). 42 and
-/// 45 are 강원 and 전북 before they became 51 and 52; rows saved under the old codes keep working.
-const PROVINCE_CODES: [(&str, &str); 19] = [
-    ("11", "seoul"),
+/// 45 are 강원 and 전북 before they became 51 and 52; rows saved under the old codes keep working. Seoul (11) is left
+/// out: its 25 codes are checked by name, so a made-up 11xxx code is refused.
+const PROVINCE_CODES: [(&str, &str); 18] = [
     ("26", "busan"),
     ("27", "daegu"),
     ("28", "incheon"),
@@ -282,6 +282,7 @@ mod tests {
         assert!(!road_in_district("빛가람로 101", "46170"));
         assert!(!road_in_district("전라남도 빛가람로 101", "46170"));
         assert!(!road_in_district("전라남도 나주시 빛가람로 101", "99999"));
+        assert!(!road_in_district("서울특별시 강남구 테헤란로 1", "11999"), "a made-up Seoul code");
         assert_eq!(with_district(" 전라남도 나주시 빛가람로 101 ", "46170"), "전라남도 나주시 빛가람로 101");
     }
 

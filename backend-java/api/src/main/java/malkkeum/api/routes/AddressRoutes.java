@@ -85,10 +85,11 @@ public class AddressRoutes {
 
     /**
      * 시·도 part of a 시군구 code (its first two digits) and the province page code it belongs to (Seo.PROVINCES).
-     * 42 and 45 are 강원 and 전북 before they became 51 and 52; rows saved under the old codes keep working.
+     * 42 and 45 are 강원 and 전북 before they became 51 and 52; rows saved under the old codes keep working. Seoul (11)
+     * is left out: its 25 codes are checked by name, so a made-up 11xxx code is refused.
      */
     static final String[][] PROVINCE_CODES = {
-        {"11", "seoul"}, {"26", "busan"}, {"27", "daegu"}, {"28", "incheon"}, {"29", "gwangju"}, {"30", "daejeon"}, {"31", "ulsan"},
+        {"26", "busan"}, {"27", "daegu"}, {"28", "incheon"}, {"29", "gwangju"}, {"30", "daejeon"}, {"31", "ulsan"},
         {"36", "sejong"}, {"41", "gyeonggi"}, {"42", "gangwon"}, {"51", "gangwon"}, {"43", "chungbuk"}, {"44", "chungnam"},
         {"45", "jeonbuk"}, {"52", "jeonbuk"}, {"46", "jeonnam"}, {"47", "gyeongbuk"}, {"48", "gyeongnam"}, {"50", "jeju"},
     };
