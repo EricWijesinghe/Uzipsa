@@ -42,7 +42,7 @@ public final class ServiceIcons {
         List<String> ours = new ArrayList<>(Domains.formerBases);
         ours.addAll(cfg.allowedOrigins());
         Optional<String> own = Uploads.ownUpload(cfg.publicBaseUrl(), ours, value);
-        if (own.isEmpty() || !Uploads.owned(db, null, List.of(own.get()))) throw ApiError.badRequest("icon_unknown");
+        if (own.isEmpty() || !Uploads.ownedByStaff(db, List.of(own.get()))) throw ApiError.badRequest("icon_unknown");
         String name = own.get().substring(FILES.length());
         check(name, read(cfg.uploadDir().resolve(name)));
         return own.get();

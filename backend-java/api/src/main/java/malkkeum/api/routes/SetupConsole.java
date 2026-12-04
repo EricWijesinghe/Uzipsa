@@ -171,7 +171,7 @@ public class SetupConsole {
         Object input = Body.value(req);
         Object stored = business();
         Map<String, Object> value = BusinessProfile.keepAbsent(stored, input, BusinessProfile.cleanBusiness(cfg.publicBaseUrl(), input));
-        if (value.get("logo_url") instanceof String logo && logo.startsWith("/files/") && !Uploads.owned(db, null, List.of(logo))) {
+        if (value.get("logo_url") instanceof String logo && logo.startsWith("/files/") && !Uploads.ownedByStaff(db, List.of(logo))) {
             throw ApiError.badRequest("invalid_logo");
         }
         BusinessProfile.checkAssets(db, cfg.uploadDir(), value);

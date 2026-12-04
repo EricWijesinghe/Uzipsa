@@ -43,11 +43,13 @@ class ServiceIconAppTest {
     }
 
     /** A file as /v1/uploads leaves it: random name in UPLOAD_DIR plus its uploads row. */
-    private static String upload(String ext, byte[] bytes) throws Exception {
+    private static String upload(String ext, byte[] bytes) throws Exception { return upload(ext, bytes, "staff_admin"); }
+
+    private static String upload(String ext, byte[] bytes, String role) throws Exception {
         String file = Codec.hex(Codec.random(16)) + "." + ext;
         Files.createDirectories(app.cfg.uploadDir());
         Files.write(app.cfg.uploadDir().resolve(file), bytes);
-        Sql.on(app.db, "INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ('staff', $1, $2, $3)", admin.id(), file, (long) bytes.length).update();
+        Sql.on(app.db, "INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ($1, $2, $3, $4)", role, admin.id(), file, (long) bytes.length).update();
         return file;
     }
 
@@ -87,6 +89,12 @@ class ServiceIconAppTest {
             assertEquals("icon_too_small", putGroup(g, shown(upload("png", ServiceIconsUnitTest.png(100, 100, 0))), admin.token()).code());
             assertEquals("icon_unknown", putGroup(g, "https://elsewhere.test/a.png", admin.token()).code());
             assertEquals(403, putGroup(g, shown(ok), app.staffToken("consultant")).status(), "below admin rank");
+            // A customer's chat photo or a team's completion photo is private: pasting its link must not publish it unsigned.
+            for (String role : List.of("customer", "pro", "member")) {
+                String theirs = upload("png", ServiceIconsUnitTest.png(256, 256, 0), role);
+                assertEquals("icon_unknown", putGroup(g, shown(theirs), admin.token()).code(), role);
+                assertFalse(ServiceIcons.inUse(app.db, theirs), role);
+            }
             assertFalse(ServiceIcons.inUse(app.db, ok), "a refused save leaves nothing public");
 
             Res saved = putGroup(g, shown(ok), admin.token());

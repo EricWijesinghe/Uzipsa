@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Security
+
+- The team app's sign-in code check (`/v1/team/auth/verify`) counts in the same per-address sign-in budget as the customer and partner code checks, on top of its per-number lockout. The waiting phone's approval check keeps the general budget.
+- Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
+
 ## [3.10.3] - Unreleased
 
 ### Changed

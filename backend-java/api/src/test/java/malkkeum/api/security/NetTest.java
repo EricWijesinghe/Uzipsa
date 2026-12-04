@@ -85,6 +85,19 @@ class NetTest {
     }
 
     @Test
+    void teamSignInCodesCountWithSignInButTheClaimPollDoesNot() {
+        assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/team/auth/verify"));
+        assertEquals(RateLimit.Bucket.AUTH, RateLimit.bucketFor("/v1/team/auth/verif%79"), "an escaped spelling routes the same");
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/team/auth/claim"), "a waiting phone polls every 10 s");
+        assertEquals(RateLimit.Bucket.GENERAL, RateLimit.bucketFor("/v1/team/auth/verify/x"));
+        RateLimit.Limiter l = limiter(2, 0);
+        Ip a = ip("10.0.0.10");
+        assertTrue(l.check(RateLimit.bucketFor("/v1/auth/verify"), a, 0));
+        assertTrue(l.check(RateLimit.bucketFor("/v1/team/auth/verify"), a, 0));
+        assertFalse(l.check(RateLimit.bucketFor("/v1/team/auth/verify"), a, 0), "customer and team code checks share one budget");
+    }
+
+    @Test
     void callDeskWebhooksCountAsWebhooks() {
         for (String p : List.of("/v1/webhooks/delphicom/call-start", "/v1/webhooks/delphicom/call-end", "/v1/webhooks/centrex/ring.html",
                 "/v1/webhooks/cleanus/orders")) {

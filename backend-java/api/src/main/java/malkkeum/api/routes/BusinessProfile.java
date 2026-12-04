@@ -212,7 +212,7 @@ final class BusinessProfile {
         assets.values().forEach(v -> {
             if (v instanceof String s) paths.add(s);
         });
-        if (!Uploads.owned(db, null, paths)) throw ApiError.badRequest("invalid_brand_asset");
+        if (!Uploads.ownedByStaff(db, paths)) throw ApiError.badRequest("invalid_brand_asset");
         for (Map.Entry<?, ?> e : assets.entrySet()) {
             String path = e.getValue() instanceof String s ? s : "";
             String name = path;
