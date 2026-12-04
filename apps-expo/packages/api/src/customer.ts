@@ -53,6 +53,9 @@ export const searchAddress = (api: Api, q: string, pageNo = 1) =>
   call<{ results: Json[] }>(api, 'GET', '/v1/address/search', { query: { q, page: pageNo } });
 
 export const listCoupons = (api: Api) => call<Coupon[]>(api, 'GET', '/v1/me/coupons');
+/** 배너에서 받기 (x07a): once per customer; `claimed` false means this customer already has it. 404 when it is over. */
+export const claimCouponKind = (api: Api, kindId: string) =>
+  call<{ claimed: boolean }>(api, 'POST', `/v1/me/coupon-kinds/${id(kindId)}/claim`);
 
 export const listNotifications = (api: Api, cursor?: string | null) =>
   page<Json>(api, '/v1/me/notifications', { cursor });

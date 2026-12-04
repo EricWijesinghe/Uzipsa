@@ -49,6 +49,8 @@ FROM --platform=$BUILDPLATFORM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef6
 ENV CI=1 EXPO_NO_TELEMETRY=1
 WORKDIR /src/apps-expo
 COPY apps-expo/ .
+# The console build makes the x05 licence list from the notices file (scripts/licenses-from-notices.mjs).
+COPY THIRD_PARTY_NOTICES.md /src/THIRD_PARTY_NOTICES.md
 # The developer console (variant developer, base /dev) is served only on the developer host (Caddyfile, M5.3); the
 # bundle checks keep the developer sections out of /admin/.
 # The Expo customer web export (base /app) waits in /srv/app-expo beside the Flutter build until the developer turns on

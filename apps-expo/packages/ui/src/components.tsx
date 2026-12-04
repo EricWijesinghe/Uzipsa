@@ -54,8 +54,11 @@ export function StatusPill({ tone, label }: { tone: StatusTone; label: string })
 }
 
 const CHIP_HEIGHT = 36;
-/** Chips are drawn 36 tall and reach the 44 pt touch target through the slop, so the row keeps its look. */
-const CHIP_SLOP = { top: (MIN_TOUCH - CHIP_HEIGHT) / 2, bottom: (MIN_TOUCH - CHIP_HEIGHT) / 2 };
+/**
+ * Chips are drawn 36 tall inside a 44 pt pressable whose negative margin takes the extra back, so the row keeps its
+ * look and the web (which ignores hitSlop) gets the full target too. The band stays inside the row's own padding.
+ */
+const CHIP_BAND = (MIN_TOUCH - CHIP_HEIGHT) / 2;
 
 /**
  * One horizontally scrolling row; the selected chip gets the light tint. `inset` pads the ends: the page gutter (the
@@ -83,12 +86,13 @@ export function FilterChips<K extends string>({
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         onPress={() => onChange(o.key)}
-        hitSlop={CHIP_SLOP}
-        style={[s.chip, on ? s.chipOn : null]}
+        style={s.chipHit}
       >
-        <Txt variant="label" color={on ? light.brand : light.inkSoft}>
-          {o.label}
-        </Txt>
+        <View style={[s.chip, on ? s.chipOn : null]}>
+          <Txt variant="label" color={on ? light.brand : light.inkSoft}>
+            {o.label}
+          </Txt>
+        </View>
       </Pressable>
     );
   });
@@ -402,6 +406,7 @@ const s = StyleSheet.create({
   chipsRow: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: space.sm, paddingVertical: space.sm, alignItems: 'center' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  chipHit: { minHeight: MIN_TOUCH, marginVertical: -CHIP_BAND, justifyContent: 'center' },
   chip: {
     minHeight: CHIP_HEIGHT,
     justifyContent: 'center',

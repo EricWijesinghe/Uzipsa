@@ -57,6 +57,7 @@ const customer: Row[] = [
   ['deleteAddress', (a) => v1.deleteAddress(a, 'a1'), 'DELETE', '/v1/me/addresses/a1'],
   ['searchAddress', (a) => v1.searchAddress(a, '강남'), 'GET', '/v1/address/search?q=%EA%B0%95%EB%82%A8&page=1'],
   ['listCoupons', (a) => v1.listCoupons(a), 'GET', '/v1/me/coupons'],
+  ['claimCouponKind', (a) => v1.claimCouponKind(a, 'k/1'), 'POST', '/v1/me/coupon-kinds/k%2F1/claim'],
   ['listNotifications', (a) => v1.listNotifications(a), 'GET', '/v1/me/notifications'],
   ['markNotificationsRead', (a) => v1.markNotificationsRead(a), 'POST', '/v1/me/notifications/read'],
   [

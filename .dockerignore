@@ -1,4 +1,4 @@
-# Web image context is the repo root; it only needs app/, apps-expo/, website/, deploy/Caddyfile and deploy/flutter_bootstrap.js.
+# Web image context is the repo root; it only needs app/, apps-expo/, website/, deploy/Caddyfile, THIRD_PARTY_NOTICES.md and deploy/flutter_bootstrap.js.
 # Hidden files and folders at the root (version control, CI, local env and editor state).
 .*
 backend

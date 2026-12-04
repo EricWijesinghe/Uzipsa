@@ -10,6 +10,7 @@ import {
   ErrorRetry,
   FilterChips,
   InfoRow,
+  MIN_TOUCH,
   MonthCalendar,
   PageHeader,
   PayCard,
@@ -54,6 +55,13 @@ describe('V1 components', () => {
     expect(screen.getByRole('button', { name: '전체' }).props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByText('결제 완료'));
     expect(onChange).toHaveBeenCalledWith('paid');
+  });
+
+  it('gives each chip a real 44 pt target, since the web ignores hitSlop', async () => {
+    await render(<FilterChips options={[{ key: 'all', label: '전체' }]} value="all" onChange={jest.fn()} />);
+    const chip = screen.getByRole('button', { name: '전체' });
+    expect(chip.props.hitSlop).toBeUndefined();
+    expect(StyleSheet.flatten(chip.props.style)).toMatchObject({ minHeight: MIN_TOUCH, marginVertical: -4 });
   });
 
   it('shows a pay card with its button, or closed without one', async () => {
