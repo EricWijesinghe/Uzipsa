@@ -19,6 +19,7 @@ from the release branches; no tags existed for them.
 ### Changed
 - Home page: title "우집사 - 입주청소·이사청소·아파트 청소, 홈클리닝 상담 예약", a description and steps for the consultation flow (no more "1분 만에 예약"), a visible paragraph with 아파트 청소, 원룸 청소, 입주청소, 이사청소, 거주청소, 에어컨·매트리스·소파 청소, 방역, 청소업체, 홈클리닝, and links to every service page that work without JavaScript.
 - sitemap.xml lists every page with its last change and follows services and regions at once; the app manifests and the business description in the page data no longer say "1분".
+- The search pages close their head once (they had a stray second `</head>`).
 
 ## [3.10.0] - Unreleased
 

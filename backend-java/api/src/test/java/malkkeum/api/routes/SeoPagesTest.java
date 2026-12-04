@@ -57,6 +57,7 @@ class SeoPagesTest {
 
     private static void noForbidden(String html) {
         for (String f : FORBIDDEN) assertFalse(html.contains(f), "page says " + f);
+        assertEquals(html.split("</head>", -1).length - 1, html.split("<html ", -1).length - 1, "one </head> per page");
     }
 
     @Test
