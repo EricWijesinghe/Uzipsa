@@ -171,6 +171,16 @@ class MeTest {
         wrong.put("road_address", "서울특별시 서초구 서초대로 1");
         r = call(app, "POST", "/v1/me/addresses", c.token(), wrong);
         assertEquals(List.of(400, "invalid_address"), List.of(r.status(), r.code()), "the road must match its district");
+        // Outside Seoul: 나주시 (46170) saves as juso.go.kr writes it, a 광주 road under the 나주 code does not.
+        Map<String, Object> naju = new HashMap<>(base);
+        naju.put("road_address", "전라남도 나주시 빛가람로 101");
+        naju.put("district_code", "46170");
+        r = call(app, "POST", "/v1/me/addresses", c.token(), naju);
+        assertEquals(List.of(200, "전라남도 나주시 빛가람로 101"), List.of(r.status(), r.str("road_address")), r.toString());
+        assertEquals(200, call(app, "DELETE", "/v1/me/addresses/" + r.str("id"), c.token(), null).status());
+        naju.put("road_address", "광주광역시 남구 봉선로 12");
+        r = call(app, "POST", "/v1/me/addresses", c.token(), naju);
+        assertEquals(List.of(400, "invalid_address"), List.of(r.status(), r.code()), "a 광주 road under the 나주 code");
         Map<String, Object> edit = new HashMap<>(base);
         edit.put("label", "회사");
         edit.put("kind", "office");

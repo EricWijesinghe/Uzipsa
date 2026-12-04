@@ -36,12 +36,53 @@ pub struct Hit {
     pub district_code: String,
 }
 
-/// Whether `road` names the Seoul district `code`: the district's Korean name must be a whole word of the address.
+/// 시·도 part of a 시군구 code (its first two digits) and the province page code it belongs to (seo::PROVINCES). 42 and
+/// 45 are 강원 and 전북 before they became 51 and 52; rows saved under the old codes keep working. Seoul (11) is left
+/// out: its 25 codes are checked by name, so a made-up 11xxx code is refused.
+const PROVINCE_CODES: [(&str, &str); 18] = [
+    ("26", "busan"),
+    ("27", "daegu"),
+    ("28", "incheon"),
+    ("29", "gwangju"),
+    ("30", "daejeon"),
+    ("31", "ulsan"),
+    ("36", "sejong"),
+    ("41", "gyeonggi"),
+    ("42", "gangwon"),
+    ("51", "gangwon"),
+    ("43", "chungbuk"),
+    ("44", "chungnam"),
+    ("45", "jeonbuk"),
+    ("52", "jeonbuk"),
+    ("46", "jeonnam"),
+    ("47", "gyeongbuk"),
+    ("48", "gyeongnam"),
+    ("50", "jeju"),
+];
+
+/// Whether `road` lies in the district `code` (the 시군구 code juso.go.kr gives, the first five digits of `admCd`). A
+/// Seoul district's Korean name must be a whole word of the address (rows saved before nationwide addresses).
+/// Elsewhere the address must start with the code's 시·도 and then name a 시, 군 or 구 (세종 has none).
+// shortcut: outside Seoul the 시·군·구 word is not matched against the code (no nationwide name table to go stale);
+// add one if a wrong 시·군·구 code within the right 시·도 ever matters.
 pub fn road_in_district(road: &str, code: &str) -> bool {
-    crate::seo::SEOUL_DISTRICTS
-        .iter()
-        .find(|d| d.0 == code)
-        .is_some_and(|d| road.split_whitespace().any(|word| word == d.1))
+    let words: Vec<&str> = road.split_whitespace().collect();
+    if let Some(d) = crate::seo::SEOUL_DISTRICTS.iter().find(|d| d.0 == code) {
+        return words.contains(&d.1);
+    }
+    let Some(province) = PROVINCE_CODES.iter().find(|p| code.starts_with(p.0)).map(|p| p.1) else {
+        return false;
+    };
+    if crate::seo::address_place(Some(road)).is_none_or(|p| p.code != province) {
+        return false;
+    }
+    province == "sejong" || words.get(1).is_some_and(|w| w.ends_with(['시', '군', '구']))
+}
+
+/// Whether a district code is in the console's service regions: a region's legal-dong prefix covers all or part of
+/// it. No prefixes set means no limit.
+pub fn in_service_area(code: &str, prefixes: &[String]) -> bool {
+    prefixes.is_empty() || prefixes.iter().any(|p| code.starts_with(p.as_str()) || p.starts_with(code))
 }
 
 /// A typed road with no Seoul district in it gets the chosen one in front ("테헤란로 152" with 강남구 ->
@@ -224,6 +265,33 @@ mod tests {
         // A substring is not a district: 강남구 must match as a whole word.
         assert!(!road_in_district("서울특별시 강남구청길 1", "11680"));
         assert!(!road_in_district("서울특별시 강남구 테헤란로 1", "99999"));
+    }
+
+    #[test]
+    fn any_district_in_the_country_saves_when_the_road_is_in_it() {
+        // 나주시 (46170) and 광주 남구 (29155), as juso.go.kr writes them; made-up street numbers.
+        assert!(road_in_district("전라남도 나주시 빛가람로 101", "46170"));
+        assert!(road_in_district("광주광역시 남구 봉선로 12", "29155"));
+        assert!(road_in_district("전남 나주시 빛가람로 101", "46170"));
+        assert!(road_in_district("경기도 수원시 영통구 광교로 1", "41117"));
+        assert!(road_in_district("세종특별자치시 한누리대로 1", "36110"));
+        assert!(road_in_district("전북특별자치도 전주시 완산구 효자로 1", "52111"));
+        assert!(road_in_district("전라북도 전주시 완산구 효자로 1", "45111"));
+        assert!(!road_in_district("전라남도 나주시 빛가람로 101", "29155"));
+        assert!(!road_in_district("광주광역시 남구 봉선로 12", "46170"));
+        assert!(!road_in_district("빛가람로 101", "46170"));
+        assert!(!road_in_district("전라남도 빛가람로 101", "46170"));
+        assert!(!road_in_district("전라남도 나주시 빛가람로 101", "99999"));
+        assert!(!road_in_district("서울특별시 강남구 테헤란로 1", "11999"), "a made-up Seoul code");
+        assert_eq!(with_district(" 전라남도 나주시 빛가람로 101 ", "46170"), "전라남도 나주시 빛가람로 101");
+    }
+
+    #[test]
+    fn the_service_area_is_the_console_regions_prefixes() {
+        assert!(in_service_area("46170", &[]));
+        assert!(in_service_area("46170", &["46".into()]));
+        assert!(in_service_area("29155", &["2915510100".into()]));
+        assert!(!in_service_area("11680", &["46".into(), "29".into()]));
     }
 
     #[tokio::test]

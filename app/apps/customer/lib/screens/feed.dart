@@ -51,13 +51,20 @@ String? _cardWhy(BuildContext context, Json card) {
     'holiday_deep_clean' => t.feedWhyHoliday(facts),
     'saved_home_size' => t.feedWhySize(facts),
     'repeat_customer' => t.feedWhyRepeat,
-    'district_booked' => t.feedWhyDistrict(
-      districtByCode(card['district'] as String? ?? '')?.name(context.lang) ??
-          '',
-      facts,
-    ),
+    'district_booked' => _districtWhy(context, card, facts),
     _ => null,
   };
+}
+
+/// The district by name (any 시·군·구, from the saved address with that code); no name, no reason line.
+String? _districtWhy(BuildContext context, Json card, String facts) {
+  final code = card['district'] as String? ?? '';
+  final road = context.app.addresses
+      .where((a) => a.districtCode == code)
+      .firstOrNull
+      ?.roadAddress;
+  final name = districtLabel(code, road ?? '', context.lang);
+  return name.isEmpty ? null : context.t.feedWhyDistrict(name, facts);
 }
 
 /// "Recommended": console picks (banner content linking to a service) first, then the personalized

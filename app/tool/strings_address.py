@@ -13,6 +13,8 @@ S = {
   "addressSearchFailedHint": ["주소 검색을 지금 쓸 수 없어요. 주소를 직접 입력해 주세요.", "Address search is not working right now. Please type your address."],
   "addressSearchMinChars": ["두 글자 이상 입력해 주세요", "Enter at least 2 characters"],
   "addressNoResults": ["검색 결과가 없어요. 다른 단어로 검색해 보세요.", "No results. Try different words."],
+  "addressOutsideArea": ["아직 서비스 지역이 아니에요. 상담 요청은 그대로 남길 수 있어요.", "We do not serve this area yet. You can still ask for a consultation."],
+  "addressAreaUnknown": ["지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.", "We could not tell the area (city or district). Please pick the address from the search."],
   "cardRegisterTitle": ["카드 등록", "Register card"],
   "cIntJuso": ["주소 검색 (도로명주소)", "Address search (juso.go.kr)"],
 }

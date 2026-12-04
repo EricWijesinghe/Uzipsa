@@ -1,4 +1,4 @@
-/** Seoul districts the service covers (Flutter core districts.dart): code, Korean and English name. */
+/** Seoul districts (Flutter core districts.dart): code, Korean and English name; typed Seoul roads take their code from here. */
 export const SEOUL_DISTRICTS: readonly { code: string; ko: string; en: string }[] = [
   { code: '11680', ko: '강남구', en: 'Gangnam-gu' },
   { code: '11650', ko: '서초구', en: 'Seocho-gu' },
@@ -27,7 +27,8 @@ export const SEOUL_DISTRICTS: readonly { code: string; ko: string; en: string }[
   { code: '11350', ko: '노원구', en: 'Nowon-gu' },
 ];
 
-export const isDistrict = (code: string) => SEOUL_DISTRICTS.some((d) => d.code === code);
+/** A 시군구 code anywhere in the country: the five digits the address search gives (juso.go.kr admCd). */
+export const isDistrict = (code: string) => /^\d{5}$/.test(code);
 
 /** Size in 평: a whole number from 1 to 200, else null. */
 export function parsePyeong(text: string): number | null {
@@ -35,7 +36,7 @@ export function parsePyeong(text: string): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 200 ? n : null;
 }
 
-/** The district named in a typed address ("서울 강남구 테헤란로 1" → 강남구), or null when it names none we cover. */
+/** The Seoul district named in a typed address ("서울 강남구 테헤란로 1" → 강남구), or null; elsewhere the search gives it. */
 export function districtOf(road: string): string | null {
   const words = road.split(/\s+/);
   return SEOUL_DISTRICTS.find((d) => words.includes(d.ko))?.code ?? null;

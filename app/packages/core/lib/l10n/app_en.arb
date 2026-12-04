@@ -6,6 +6,8 @@
  "addressSearchFailedHint": "Address search is not working right now. Please type your address.",
  "addressSearchMinChars": "Enter at least 2 characters",
  "addressNoResults": "No results. Try different words.",
+ "addressOutsideArea": "We do not serve this area yet. You can still ask for a consultation.",
+ "addressAreaUnknown": "We could not tell the area (city or district). Please pick the address from the search.",
  "cardRegisterTitle": "Register card",
  "cIntJuso": "Address search (juso.go.kr)",
  "cAppLinkTitle": "App links",

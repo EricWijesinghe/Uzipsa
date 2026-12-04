@@ -22,7 +22,7 @@ import {
 
 import { useAddresses } from '../../src/api';
 import { updateDraft } from '../../src/draft';
-import { districtOf, isDistrict, parsePyeong, SEOUL_DISTRICTS } from '../../src/districts';
+import { districtOf, isDistrict, parsePyeong } from '../../src/districts';
 import { Screen } from '../../src/screen';
 
 const MIN_QUERY = 2;
@@ -39,12 +39,13 @@ const NAMES: readonly { key: string; label: MessageKey; kind: 'home' | 'office' 
 
 /**
  * 주소 추가 (c08a) / 주소 수정 (c08b, `id`): 주소 opens the road-address search (typed input when the server has no
- * search key), then 상세 주소, 평수 and a name. The district comes from the search or the typed words; only when it
- * cannot be told are the district chips shown. Opened from the address step (`pick=1`) it also picks the address.
+ * search key), then 상세 주소, 평수 and a name. The district (any 시·군·구 in the country) comes from the search, or from a
+ * typed Seoul road's words. An address outside the console's service regions is still saved, with a note: the customer
+ * can still ask for a consultation. Opened from the address step (`pick=1`) it also picks the address.
  */
 export default function AddressForm() {
   const { id, pick } = useLocalSearchParams<{ id?: string; pick?: string }>();
-  const { t, lang, error } = useT();
+  const { t, error } = useT();
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -57,6 +58,7 @@ export default function AddressForm() {
   const [road, setRoad] = useState(existing?.road_address ?? '');
   const [detail, setDetail] = useState(existing?.detail ?? '');
   const [district, setDistrict] = useState(existing?.district_code ?? '');
+  const [outside, setOutside] = useState(false);
   const [size, setSize] = useState(existing?.size_pyeong ? String(existing.size_pyeong) : '');
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
@@ -82,6 +84,7 @@ export default function AddressForm() {
 
   const typeRoad = (v: string) => {
     setRoad(v);
+    setOutside(false);
     const d = districtOf(v);
     if (d) setDistrict(d);
   };
@@ -162,6 +165,7 @@ export default function AddressForm() {
                 onPress={() => {
                   setRoad(str(r.road_address));
                   setDistrict(isDistrict(str(r.district_code)) ? str(r.district_code) : '');
+                  setOutside(r.in_service_area === false);
                   setResults(null);
                   setSearching(false);
                 }}
@@ -170,15 +174,14 @@ export default function AddressForm() {
           </View>
         ) : null}
         {road.trim() && !isDistrict(district) ? (
-          <Labeled label={t('addressDistrict')}>
-            <FilterChips
-              options={SEOUL_DISTRICTS.map((d) => ({ key: d.code, label: lang === 'ko' ? d.ko : d.en }))}
-              value={district}
-              onChange={setDistrict}
-              inset={0}
-              wrap
-            />
-          </Labeled>
+          <Txt variant="small" color={light.inkMuted}>
+            {t('addressAreaUnknown')}
+          </Txt>
+        ) : null}
+        {outside ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {t('addressOutsideArea')}
+          </Txt>
         ) : null}
         <Labeled label={t('addrDetail')}>
           <Field value={detail} onChangeText={setDetail} accessibilityLabel={t('addrDetail')} />

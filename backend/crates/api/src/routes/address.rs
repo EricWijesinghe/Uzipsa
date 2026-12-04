@@ -82,13 +82,28 @@ async fn search(State(s): State<AppState>, a: Auth, Query(query): Query<SearchQu
         return Err(ApiError::BadRequest("invalid_page"));
     }
     let cache_key = (keyword.clone(), page);
-    if let Some(hit) = s.address_search.cached(&cache_key, now) {
-        return Ok(Json(hit));
+    let body = match s.address_search.cached(&cache_key, now) {
+        Some(hit) => hit,
+        None => {
+            let hits = address::search(s.providers.http(), key, &keyword, page).await?;
+            let body = json!({ "results": hits, "page": page });
+            s.address_search.remember(cache_key, body.clone(), now);
+            body
+        }
+    };
+    Ok(Json(with_area(&s.db, body).await?))
+}
+
+/// The hits with `in_service_area` added (after the cache: the console's regions can change any time).
+async fn with_area(db: &sqlx::PgPool, mut body: Value) -> ApiResult<Value> {
+    let prefixes: Vec<String> = sqlx::query_scalar("SELECT d.dong_prefix FROM region_dongs d JOIN regions r ON r.code = d.region_code WHERE r.active")
+        .fetch_all(db)
+        .await?;
+    for hit in body["results"].as_array_mut().into_iter().flatten() {
+        let inside = address::in_service_area(hit["district_code"].as_str().unwrap_or(""), &prefixes);
+        hit["in_service_area"] = json!(inside);
     }
-    let hits = address::search(s.providers.http(), key, &keyword, page).await?;
-    let body = json!({ "results": hits, "page": page });
-    s.address_search.remember(cache_key, body.clone(), now);
-    Ok(Json(body))
+    Ok(body)
 }
 
 /// Which optional integrations are configured, so the apps can hide what would not work.

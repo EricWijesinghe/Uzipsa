@@ -167,7 +167,7 @@ Future<Address?> showAddressForm(BuildContext context, {Address? existing}) =>
       ),
     );
 
-/// Add / edit. District comes from the service-area list; size is required (studio rule).
+/// Add / edit. The district (any 시·군·구) comes from the road search or a typed Seoul road; size is required (studio rule).
 class AddressFormScreen extends StatefulWidget {
   const AddressFormScreen({
     super.key,
@@ -197,6 +197,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   );
   late String _kind = widget.existing?.kind ?? 'home';
   late String? _district = widget.existing?.districtCode;
+  // The picked result is outside the console's service regions: a note, never a block.
+  bool _outside = false;
   bool _busy = false;
   // Road search: null while the server's feature check is pending (the field takes typed entry either way).
   bool? _searchOn;
@@ -259,9 +261,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   void _pick(AddressHit h) {
     setState(() {
       _road.text = h.road;
-      _district = seoulDistricts.any((d) => d.code == h.districtCode)
-          ? h.districtCode
-          : null;
+      _district = h.districtCode.isEmpty ? null : h.districtCode;
+      _outside = !h.inServiceArea;
       _query.clear();
       _hits = const [];
       _searched = false;
@@ -330,6 +331,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   void _acceptSuggestion() {
     setState(() {
       _road.text = _suggestion!;
+      _district = districtOf(_suggestion!) ?? _district;
+      _outside = false;
       _suggestion = null;
     });
   }
@@ -388,7 +391,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final lang = context.lang;
     InputDecoration deco(String label, [String? hint, String? helper]) =>
         InputDecoration(labelText: label, hintText: hint, helperText: helper);
     final searchOn = _searchOn == true;
@@ -441,17 +443,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: Space.md),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            initialValue: _district,
-            decoration: deco(t.addressDistrict),
-            items: [
-              for (final d in seoulDistricts)
-                DropdownMenuItem(value: d.code, child: KeepAllText(d.name(lang))),
-            ],
-            onChanged: (v) => setState(() => _district = v),
-          ),
-          const SizedBox(height: Space.md),
           if (locationSupported) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -479,7 +470,10 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      KeepAllText(t.locSuggestionTitle, style: context.text.bodySmall),
+                      KeepAllText(
+                        t.locSuggestionTitle,
+                        style: context.text.bodySmall,
+                      ),
                       KeepAllText(_suggestion!, style: context.text.titleSmall),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
@@ -512,7 +506,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                     t.addressRoad,
                     searchOn ? t.addressSearchHint : null,
                   ).copyWith(counterText: ''),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (v) => setState(() {
+                    if (!searchOn) {
+                      _district = districtOf(v) ?? _district;
+                      _outside = false;
+                    }
+                  }),
                 ),
               ),
               // Design p25: the ink "검색" button. Shown once the server status is known; disabled when search is off.
@@ -561,6 +560,15 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               child: AppCard(
                 child: KeepAllText(_road.text, style: context.text.titleSmall),
               ),
+            ),
+          for (final note in [
+            if (_road.text.trim().isNotEmpty && _district == null)
+              t.addressAreaUnknown,
+            if (_outside) t.addressOutsideArea,
+          ])
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: KeepAllText(note, style: context.text.bodySmall),
             ),
           if (searchOn) ...[
             for (final h in _hits)

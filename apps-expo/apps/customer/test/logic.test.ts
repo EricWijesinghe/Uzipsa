@@ -316,7 +316,9 @@ describe('draft, districts and the pending payment', () => {
 
   it('checks districts and sizes', () => {
     expect(isDistrict('11440')).toBe(true);
-    expect(isDistrict('99999')).toBe(false);
+    expect(isDistrict('46170')).toBe(true); // 나주시: any 시군구 code, not only Seoul
+    expect(isDistrict('4617')).toBe(false);
+    expect(isDistrict('4617a')).toBe(false);
     expect(parsePyeong('25')).toBe(25);
     expect(parsePyeong('0')).toBeNull();
     expect(parsePyeong('2.5')).toBeNull();

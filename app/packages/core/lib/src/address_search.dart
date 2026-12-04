@@ -11,6 +11,7 @@ class AddressHit {
     required this.zip,
     required this.building,
     required this.districtCode,
+    this.inServiceArea = true,
   });
   final String road;
   final String jibun;
@@ -20,12 +21,16 @@ class AddressHit {
   /// Five-digit 시군구 code of the road address ('' when the provider sends none).
   final String districtCode;
 
+  /// False when the address is outside the console's service regions (still saved; a consultation stays open).
+  final bool inServiceArea;
+
   factory AddressHit.fromJson(Map<String, dynamic> j) => AddressHit(
     road: j['road_address'] as String? ?? '',
     jibun: j['jibun_address'] as String? ?? '',
     zip: j['zip_code'] as String? ?? '',
     building: j['building_name'] as String? ?? '',
     districtCode: j['district_code'] as String? ?? '',
+    inServiceArea: j['in_service_area'] as bool? ?? true,
   );
 }
 

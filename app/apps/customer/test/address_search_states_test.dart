@@ -8,6 +8,7 @@ import 'package:customer/screens/addresses.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_support/test_support.dart';
+import 'package:ui/ui.dart';
 
 import 'support/customer_host.dart';
 import 'support/customer_routes.dart';
@@ -57,6 +58,57 @@ void main() {
     expect(find.text(koT.addressNoResults), findsNothing);
     await unmount(tester);
   });
+
+  testWidgets(
+    'an address outside Seoul takes its district from the search, with a note when not served yet',
+    (tester) async {
+      setViewport(tester, phoneSize);
+      final env = await TestEnv.create(
+        fake: _api(
+          (_) => {
+            'results': [
+              {
+                ..._hit('전라남도 나주시 빛가람로 101'),
+                'district_code': '46170',
+                'in_service_area': false,
+              },
+            ],
+            'page': 1,
+          },
+        ),
+      );
+      await pumpCustomerScreen(tester, env, const AddressFormScreen());
+      await settle(tester);
+      expect(
+        find.text(koT.addressDistrict),
+        findsNothing,
+        reason: 'no Seoul-only district picker',
+      );
+
+      await _search(tester, '빛가람로 101');
+      await pumpUntilFound(tester, find.text('전라남도 나주시 빛가람로 101'));
+      await tester.tap(find.text('전라남도 나주시 빛가람로 101'));
+      await settle(tester);
+      expect(find.text(koT.addressOutsideArea), findsOneWidget);
+      expect(find.text(koT.addressAreaUnknown), findsNothing);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, koT.addressLabel),
+        '본가',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, koT.addressSize),
+        '32',
+      );
+      await tester.pump();
+      expect(
+        tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed,
+        isNotNull,
+        reason: 'outside the service regions still saves',
+      );
+      await unmount(tester);
+    },
+  );
 
   testWidgets(
     'a search with no hits shows the no-results message and the typed fallback',
