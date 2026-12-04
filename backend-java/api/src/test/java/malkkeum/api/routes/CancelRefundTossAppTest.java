@@ -177,4 +177,17 @@ class CancelRefundTossAppTest {
         assertTrue(summaries.get(0).contains(tx) && summaries.get(0).contains(Long.toString(PRICE)), "names the transaction and amount: " + summaries.get(0));
         assertEquals(1, app.count("SELECT count(*) FROM ops_failures WHERE integration = 'payment_stuck' AND code = 'retired_gateway'"));
     }
+
+    @Test
+    void aTestPaymentUnderLiveKeysIsRefusedWithItsReasonAndTossIsNotCalled() throws Exception {
+        app.setToss(Json.obj("client_key", "live_ck_window0001", "secret_key", "live_sk_window0001", "billing_client_key", "live_ck_billing0001",
+                "billing_secret_key", "live_sk_billing0001", "active", true));
+        Customer c = app.customer();
+        UUID id = (UUID) book(c, 10)[0];
+        Sql.on(app.db, "UPDATE payments SET provider_mode = 'test' WHERE booking_id = $1", id).update();
+        Res r = adminCancel(app.staff("admin"), id);
+        assertEquals("test_mode_payment", r.code(), r.toString());
+        assertEquals(0, toss.callsOf("cancel").size(), "a live key never sees a test payment");
+        assertEquals(0L, refunded(id));
+    }
 }

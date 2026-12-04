@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.1] - Unreleased
+
+### Fixed
+- 결제 연결 (토스페이먼츠): the owner can move the card from test keys to live keys of the same merchant. Only payments made in the new keys' mode are compared (a live key cannot see test payments), so the move goes through with test payments still on the gateway; another merchant's keys, and live keys back to test keys while money is on the gateway, are still refused. Each payment now records whether test or live keys made it (`payments.provider_mode`, migration 9970, additive; filled before the saved keys change mode).
+- 결제 연결: automatic-payment (billing) keys saved earlier with test keys, which the console does not show, no longer block the save with "테스트 키와 라이브 키를 섞을 수 없어요": a save that moves the card to the other mode clears them, and the console sends the clear itself.
+- A test payment looked up or refunded after the move to live keys is refused at once with "테스트 결제라 실제 환불이 없어요" instead of failing at Toss on every retry; a queued refund of one goes to staff review.
+- 결제 연결 card: while the card is locked, typing shows "잠금을 먼저 풀어 주세요 (비밀번호 확인)" next to Save; a refused save keeps its reason on the card (not only a toast); a successful save shows the new mode (실거래) at once.
+
 ## [3.10.0] - Unreleased
 
 ### Added

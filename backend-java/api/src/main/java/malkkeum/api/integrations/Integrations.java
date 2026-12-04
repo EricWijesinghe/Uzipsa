@@ -578,12 +578,24 @@ public record Integrations(Optional<String> kakaoAppId, Optional<String> kakaoAd
             }
             if (next != null) out.put(field.name(), next);
         }
+        // Saved billing keys of the other mode cannot work beside the new keys (key_mode_mismatch) and the console does
+        // not show them: unless this save sends billing keys, they go.
+        if (section == Section.TOSS_PAYMENTS && out.get("billing_secret_key") instanceof String bsk && out.get("secret_key") instanceof String sk
+                && !java.util.Objects.equals(tossKeyMode(bsk), tossKeyMode(sk)) && !sent(incoming, "billing_secret_key") && !sent(incoming, "billing_client_key")) {
+            out.remove("billing_secret_key");
+            out.remove("billing_client_key");
+        }
         // The Toss switch is stored on save, so the console shows what runs and a later key change keeps it.
         if (section == Section.TOSS_PAYMENTS && !out.containsKey("active")) {
             boolean live = out.get("secret_key") instanceof String sk && "live".equals(tossKeyMode(sk));
             out.put("active", live);
         }
         return out;
+    }
+
+    /** Whether a save carries a value for {@code name}: a blank keeps the saved one, so it is not one. */
+    private static boolean sent(Map<String, Object> incoming, String name) {
+        return incoming.get(name) instanceof String s && !RustStr.trim(s).isEmpty();
     }
 
     /** A map field's saved entries overlaid with the incoming ones; null removes an entry, a blank keeps it. */

@@ -509,7 +509,8 @@ describe('설정', () => {
       'test_gck_1',
     );
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[1]!);
-    expect(await screen.findByText(t('err_invalid_client_key'))).toBeTruthy();
+    // The toast and the card both say it; the card keeps it.
+    expect((await screen.findAllByText(t('err_invalid_client_key'))).length).toBeGreaterThan(0);
     await fireEvent.changeText(
       screen.getByLabelText(new RegExp(t('setupField_client_key').replace(/[()]/g, '.'))),
       'test_ck_new',
@@ -529,6 +530,55 @@ describe('설정', () => {
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[0]!);
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupClear') })[1]!);
     await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/setup/tosspayments')).toHaveLength(1));
+  });
+
+  const secretField = () => screen.getByLabelText(new RegExp(t('setupField_secret_key').replace(/[()]/g, '.')));
+  const mountToss = (card: object, put: unknown) => {
+    const base = routes();
+    return mount(<SettingsScreen />, {
+      ...base,
+      'GET /v1/admin/setup': { ...base['GET /v1/admin/setup'], integrations: [{ ...toss, ...card }] },
+      'PUT /v1/admin/setup/tosspayments': put,
+    });
+  };
+
+  it('Toss card: a locked card says to unlock first next to Save once the owner types', async () => {
+    await mountToss({ locked: true }, {});
+    expect(await screen.findByText('https://api.test/v1/webhooks/toss')).toBeTruthy();
+    expect(screen.queryByText(t('cSetupUnlockFirst'))).toBeNull();
+    await fireEvent.changeText(secretField(), 'live_sk_typed');
+    expect(await screen.findByText(t('cSetupUnlockFirst'))).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: t('cSetupSave') })[1]).toBeDisabled();
+  });
+
+  it('Toss card: a refused save stays on the card as text', async () => {
+    await mountToss({}, fail(409, 'gateway_account_changed'));
+    expect(await screen.findByText('https://api.test/v1/webhooks/toss')).toBeTruthy();
+    await fireEvent.changeText(secretField(), 'live_sk_other');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[1]!);
+    await waitFor(() => expect(screen.getAllByText(t('err_gateway_account_changed')).length).toBeGreaterThan(0));
+    // The toast goes; the card keeps the reason.
+    await waitFor(() => expect(screen.getAllByText(t('err_gateway_account_changed'))).toHaveLength(1), {
+      timeout: 8000,
+    });
+  });
+
+  it('Toss card: test to live keys clears the hidden test billing keys and shows Live at once', async () => {
+    const billing = [
+      { name: 'billing_client_key', kind: 'text', required: false, set: true, preview: 'test_ck_…b' },
+      { name: 'billing_secret_key', kind: 'secret', required: false, set: true, preview: '••••' },
+    ];
+    const { calls } = await mountToss({ fields: [...toss.fields.slice(0, 2), ...billing] }, { ...toss, mode: 'live' });
+    expect(await screen.findByText(t('cSetupModeTest'))).toBeTruthy();
+    await fireEvent.changeText(secretField(), 'live_sk_new');
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[1]!);
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/tosspayments')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/setup/tosspayments')[0]?.body).toEqual({
+      secret_key: 'live_sk_new',
+      billing_client_key: null,
+      billing_secret_key: null,
+    });
+    expect(await screen.findByText(t('cSetupModeLive'))).toBeTruthy();
   });
 
   it('Solapi card: names the cause, shows the server IP for the allow-list and resends failed texts once it passes', async () => {
