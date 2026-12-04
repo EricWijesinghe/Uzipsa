@@ -78,6 +78,11 @@ class ServiceAreasAppTest {
         assertTrue(inNaju.toString().contains(b.toString()), inNaju.toString());
         Res inNam = app.call("GET", "/v1/admin/bookings?area=gwangju-nam-gu&limit=100", admin, null);
         assertFalse(inNam.toString().contains(b.toString()), inNam.toString());
+        // An imported booking has district_code '' and its legal-dong code: it shows only under the area that code is in.
+        UUID imported = app.request(app.customer().id(), 150000, 0, 48, 3);
+        Sql.on(app.db, "UPDATE bookings SET district_code = '', legal_dong_code = '2915510100' WHERE id = $1", imported).update();
+        assertFalse(app.call("GET", "/v1/admin/bookings?area=jeonnam-naju-si&limit=100", admin, null).toString().contains(imported.toString()));
+        assertTrue(app.call("GET", "/v1/admin/bookings?area=gwangju-nam-gu&limit=100", admin, null).toString().contains(imported.toString()));
 
         // Renamed and reordered by code; 나주시 left out is switched off (its page and sitemap entry go), never deleted.
         Res again = app.call("PUT", "/v1/admin/service-areas", admin, Json.obj("items", List.of(

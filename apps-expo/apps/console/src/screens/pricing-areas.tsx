@@ -145,31 +145,33 @@ function AreasForm({ data }: { data: ServiceAreas }) {
                 />
               </Td>
               <Td width={140}>
-                <View style={s.order}>
-                  <Step
-                    icon="arrow-upward"
-                    label={t('saUp', { name: r.name })}
-                    onPress={() => change(moved(rows, i, -1))}
-                  />
-                  <Step
-                    icon="arrow-downward"
-                    label={t('saDown', { name: r.name })}
-                    onPress={() => change(moved(rows, i, 1))}
-                  />
-                  {r.code ? null : (
+                {admin ? (
+                  <View style={s.order}>
                     <Step
-                      icon="close"
-                      label={t('saRemove', { name: r.name })}
-                      onPress={() => change(rows.filter((_, k) => k !== i))}
+                      icon="arrow-upward"
+                      label={t('saUp', { name: r.name })}
+                      onPress={() => change(moved(rows, i, -1))}
                     />
-                  )}
-                </View>
+                    <Step
+                      icon="arrow-downward"
+                      label={t('saDown', { name: r.name })}
+                      onPress={() => change(moved(rows, i, 1))}
+                    />
+                    {r.code ? null : (
+                      <Step
+                        icon="close"
+                        label={t('saRemove', { name: r.name })}
+                        onPress={() => change(rows.filter((_, k) => k !== i))}
+                      />
+                    )}
+                  </View>
+                ) : null}
               </Td>
               <Td width={48} end>
                 <CellSwitch
                   label={`${r.name} ${t('saColOn')}`}
                   value={r.active}
-                  onChange={(on) => patch(i, { active: on })}
+                  onChange={(on) => (admin ? patch(i, { active: on }) : undefined)}
                 />
               </Td>
             </Tr>
