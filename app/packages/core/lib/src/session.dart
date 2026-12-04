@@ -95,10 +95,9 @@ class Session extends ChangeNotifier {
   /// Returns the dev code when the server runs in DEV_MODE (local testing only).
   /// [locale] is the app language, so the code SMS arrives in it.
   Future<String?> requestOtp(String phone, {String? locale}) async {
-    final r = await api.post('/auth/otp', {
-      'phone': phone,
-      'locale': ?locale,
-    }) as Map<String, dynamic>;
+    final r =
+        await api.post('/auth/otp', {'phone': phone, 'locale': ?locale})
+            as Map<String, dynamic>;
     return r['dev_code'] as String?;
   }
 
@@ -110,13 +109,15 @@ class Session extends ChangeNotifier {
     required String audience,
     List<Map<String, dynamic>> consents = const [],
   }) async {
-    final r = await api.post('/auth/verify', {
-      'phone': phone,
-      'code': code,
-      'audience': audience,
-      'attribution': Attribution.get(),
-      'consents': consents,
-    }) as Map<String, dynamic>;
+    final r =
+        await api.post('/auth/verify', {
+              'phone': phone,
+              'code': code,
+              'audience': audience,
+              'attribution': Attribution.get(),
+              'consents': consents,
+            })
+            as Map<String, dynamic>;
     await save(r);
     return r['is_new'] as bool? ?? false;
   }
@@ -125,17 +126,18 @@ class Session extends ChangeNotifier {
   Future<void> staffLogin(String email, String password) async {
     await save(
       await api.post('/auth/staff/login', {
-        'email': email,
-        'password': password,
-      }) as Map<String, dynamic>,
+            'email': email,
+            'password': password,
+          })
+          as Map<String, dynamic>,
     );
   }
 
   /// Enters the password again for sensitive actions. The token lives in memory for its few minutes.
   Future<void> staffStepUp(String password) async {
-    final r = await api.post('/auth/staff/step-up', {
-      'password': password,
-    }) as Map<String, dynamic>;
+    final r =
+        await api.post('/auth/staff/step-up', {'password': password})
+            as Map<String, dynamic>;
     final minutes = (r['valid_minutes'] as num?)?.toInt() ?? 5;
     _stepUp = r['stepup_token'] as String?;
     // Ends a little early, so a call never leaves with a token that dies on the way.
