@@ -87,6 +87,29 @@ async fn brand_slots_are_checked_against_uploads_and_png_size(pool: PgPool) {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{why}: {b}");
         assert_eq!(b["error"]["code"], "invalid_brand_asset", "{why}: {b}");
     }
+    // A customer's chat photo or a team's completion photo is private: pasting its link must not publish it unsigned.
+    for role in ["customer", "pro", "member"] {
+        let theirs = png_upload(&pool, 192, 192, false).await;
+        sqlx::query("INSERT INTO uploads (owner_role, owner_id, file, bytes) VALUES ($1, $2, $3, 24)")
+            .bind(role)
+            .bind(Uuid::now_v7())
+            .bind(theirs.trim_start_matches("/files/"))
+            .execute(&pool)
+            .await
+            .expect("uploads row");
+        let (st, b) = put_business(&app, &admin, json!({"name": "반짝", "brand_assets": {"icon_192": theirs}})).await;
+        assert_eq!(
+            (st, b["error"]["code"].as_str()),
+            (StatusCode::BAD_REQUEST, Some("invalid_brand_asset")),
+            "{role}: {b}"
+        );
+        let (st, b) = put_business(&app, &admin, json!({"name": "반짝", "logo_url": theirs})).await;
+        assert_eq!(
+            (st, b["error"]["code"].as_str()),
+            (StatusCode::BAD_REQUEST, Some("invalid_logo")),
+            "{role}: {b}"
+        );
+    }
     let (st, b) = put_business(&app, &admin, json!({"name": "반짝", "short_name": "반짝", "brand_assets": {"icon_192": good}})).await;
     assert_eq!(st, StatusCode::OK, "{b}");
     assert_eq!(b["brand_assets"]["icon_192"], good.as_str());

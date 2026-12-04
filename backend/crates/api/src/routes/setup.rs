@@ -551,7 +551,7 @@ fn keep_absent(stored: &Value, input: &Value, mut out: Value) -> Value {
 async fn put_business(State(s): State<AppState>, Admin(a): Admin, Json(input): Json<Value>) -> ApiResult<Json<Value>> {
     let value = keep_absent(&business(&s.db).await?, &input, clean_business(&s.config.public_base_url, &input)?);
     if let Some(logo) = value["logo_url"].as_str().filter(|l| l.starts_with("/files/"))
-        && !uploads::owned(&s.db, None, &[logo.to_string()]).await?
+        && !uploads::owned_by_staff(&s.db, &[logo.to_string()]).await?
     {
         return Err(ApiError::BadRequest("invalid_logo"));
     }

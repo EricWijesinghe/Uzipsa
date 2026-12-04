@@ -151,7 +151,7 @@ pub(super) async fn check_assets(s: &AppState, profile: &Value) -> ApiResult<()>
         return Ok(());
     };
     let paths: Vec<String> = assets.values().filter_map(Value::as_str).map(String::from).collect();
-    if !super::uploads::owned(&s.db, None, &paths).await? {
+    if !super::uploads::owned_by_staff(&s.db, &paths).await? {
         return Err(ApiError::BadRequest("invalid_brand_asset"));
     }
     for (k, path) in assets {

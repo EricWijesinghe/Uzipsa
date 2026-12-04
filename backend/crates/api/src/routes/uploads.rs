@@ -177,6 +177,22 @@ pub async fn owned(db: &PgPool, owner: Option<Uuid>, paths: &[String]) -> ApiRes
     Ok(usize::try_from(found).is_ok_and(|n| n == names.len()))
 }
 
+/// Uploader roles whose photos are private (chat, completion, inspection): never a public brand file.
+const PRIVATE_UPLOADER_ROLES: [&str; 3] = ["customer", "pro", "member"];
+
+/// True when every path is an upload by staff. Brand files are served unsigned to anyone, so a
+/// customer's or a team's photo must not become one by an admin pasting its link.
+pub async fn owned_by_staff(db: &PgPool, paths: &[String]) -> ApiResult<bool> {
+    let names: BTreeSet<String> = paths.iter().map(|p| p.trim_start_matches("/files/").to_string()).collect();
+    let names: Vec<String> = names.into_iter().collect();
+    let found: i64 = sqlx::query_scalar("SELECT count(DISTINCT file) FROM uploads WHERE file = ANY($1) AND owner_role <> ALL($2)")
+        .bind(&names)
+        .bind(&PRIVATE_UPLOADER_ROLES[..])
+        .fetch_one(db)
+        .await?;
+    Ok(usize::try_from(found).is_ok_and(|n| n == names.len()))
+}
+
 /// Like [`owned`], for a pro: files uploaded by the pro or by anyone on the pro's team (a member
 /// takes the photos, the owner submits the completion report).
 pub async fn owned_by_team(db: &PgPool, pro: Uuid, paths: &[String]) -> ApiResult<bool> {
