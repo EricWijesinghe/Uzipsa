@@ -919,15 +919,10 @@ mod tests {
         assert!(!deposit_changed(&ApiError::Conflict("already_paid")));
         assert_eq!(refund_reason(&ApiError::Conflict("booking_changed")), "booking_changed");
     }
-}
-
-#[cfg(test)]
-mod virtual_account_tests {
-    use super::check_virtual_account_window;
-    use chrono::{Duration, TimeZone, Utc};
 
     #[test]
     fn a_virtual_account_must_close_before_the_payment_request_does() {
+        use chrono::TimeZone;
         let now = Utc.with_ymd_and_hms(2026, 12, 4, 3, 0, 0).unwrap();
         let visit = Some(now + Duration::days(7));
         let at = |h| Some(now + Duration::hours(h));

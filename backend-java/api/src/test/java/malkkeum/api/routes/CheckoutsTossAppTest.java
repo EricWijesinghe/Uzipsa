@@ -342,6 +342,8 @@ class CheckoutsTossAppTest {
                 Json.obj("payment_method_id", card.toString(), "expected_deposit", 40_000L, "expected_final_price", 40_000L, "expected_quote_message_id", app.quoteMessage(booking)));
         assertEquals(200, paid.status(), paid.toString());
         assertEquals(1L, paid.at("status"));
+        assertEquals(1L, app.count("SELECT count(*) FROM notifications WHERE owner_role = 'customer' AND owner_id = $1 AND kind = 'payment.receipt'", c.id()),
+                "a saved-card payment tells the customer like a Toss window payment");
         List<FakeToss.Call> charges = toss.callsOf("charge");
         assertEquals(1, charges.size());
         assertEquals(FakeToss.BILLING_SK, charges.get(0).secret());

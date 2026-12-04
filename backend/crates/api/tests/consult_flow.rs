@@ -146,6 +146,16 @@ async fn payments(pool: &PgPool, id: Uuid) -> Vec<(String, i64, i64, String)> {
         .expect("payments")
 }
 
+/// Customer inbox rows of one kind.
+async fn notices(pool: &PgPool, user: Uuid, kind: &str) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM notifications WHERE owner_role = 'customer' AND owner_id = $1 AND kind = $2")
+        .bind(user)
+        .bind(kind)
+        .fetch_one(pool)
+        .await
+        .expect("notifications")
+}
+
 async fn system_codes(pool: &PgPool, id: Uuid) -> Vec<String> {
     sqlx::query_scalar(
         "SELECT m.body->>'code' FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
@@ -392,6 +402,7 @@ async fn full_payment_with_a_coupon_is_one_full_payment_and_no_balance(pool: PgP
     );
     assert_eq!(coupon_holder(&e.pool, cp).await, Some(id), "used by the paid booking");
     assert_eq!(system_codes(&e.pool, id).await.last().map(String::as_str), Some("deposit_paid"));
+    assert_eq!(notices(&e.pool, c.user, "payment.receipt").await, 1, "a saved-card payment tells the customer");
     let full: Option<bool> = sqlx::query_scalar(
         "SELECT (m.body->'params'->>'full')::bool FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
           WHERE t.booking_id = $1 AND m.body->>'code' = 'deposit_paid'",
@@ -452,6 +463,12 @@ async fn a_coupon_covering_the_price_confirms_without_a_charge(pool: PgPool) {
         (Some(1), Some(0), Some(true))
     );
     assert!(payments(&e.pool, id).await.is_empty(), "nothing charged");
+    assert_eq!(
+        notices(&e.pool, c.user, "booking.status").await,
+        1,
+        "the customer hears the booking is confirmed"
+    );
+    assert_eq!(notices(&e.pool, c.user, "payment.receipt").await, 0, "no money moved: no receipt");
 
     // An amount above zero still needs a card.
     let c2 = customer(&e.app, &e.pool, "010-7100-0017").await;
