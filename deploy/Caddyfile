@@ -275,8 +275,8 @@
 	# The console gets its own strict policy; the Flutter apps, payment pages and API-rendered pages get the app policy;
 	# the static website gets the strict one after it.
 	@console_csp path /admin /admin/* /dev /dev/*
-	@app_csp path /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
-	@site_csp not path /admin /admin/* /dev /dev/* /v1/* /health /.well-known/* /c/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
+	@app_csp path /v1/* /health /.well-known/* /c/* /en /en/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
+	@site_csp not path /admin /admin/* /dev /dev/* /v1/* /health /.well-known/* /c/* /en /en/* /sitemap.xml /robots.txt /notices.xml /webfonts/* /admin-legacy /admin-legacy/* /app /app/* /pay /pay/*
 	# Console (Expo web, /admin): it keeps the staff refresh token in this origin's localStorage, so no inline or
 	#   third-party script and no call off the origin. Its bundle is external files under /admin/_expo/ (Metro loads
 	#   route chunks with script tags, no eval). style-src 'unsafe-inline': react-native-web and the export's reset
@@ -353,13 +353,14 @@
 		respond `{{.RespHeader.Set "Location" (httpInclude "/v1/public/seller-info?field=apple_icon")}}` 302
 	}
 
-	# Public SEO pages and feeds are rendered by the API from live data (crates/api/src/seo.rs).
-	@seo path /c/* /sitemap.xml /robots.txt /notices.xml
+	# Public SEO pages and feeds are rendered by the API from live data (routes/Seo.java, SeoEnglish.java for /en/).
+	@seo path /c/* /en /en/* /sitemap.xml /robots.txt /notices.xml
 	handle @seo {
 		reverse_proxy api:8080
 	}
-	# Search Console / Search Advisor HTML-file verification (googleTOKEN.html, naverTOKEN.html).
-	@verify path_regexp verify ^/(google|naver)[A-Za-z0-9_-]+\.html$
+	# Search Console / Search Advisor HTML-file verification (googleTOKEN.html, naverTOKEN.html) and the IndexNow key
+	# file (32 hex characters + .txt, routes/IndexNow.java).
+	@verify path_regexp verify ^/((google|naver)[A-Za-z0-9_-]+\.html|[0-9a-f]{32}\.txt)$
 	handle @verify {
 		reverse_proxy api:8080
 	}

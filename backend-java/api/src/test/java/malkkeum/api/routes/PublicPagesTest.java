@@ -118,15 +118,20 @@ class PublicPagesTest {
         assertEquals("45,000원", Seo.krw(45_000));
         assertEquals("1,234,567원", Seo.krw(1_234_567));
         assertEquals("900원", Seo.krw(900));
-        assertEquals("현장 확인 후 견적", Seo.priceText(null));
-        assertEquals("30,000원~50,000원", Seo.priceText(new long[] {30_000, 50_000}));
+        assertEquals("방문 견적", Seo.priceText(null));
+        assertEquals("30,000원부터", Seo.priceText(30_000L));
         assertEquals("4.2", Seo.fmt1(4.25), "Rust {:.1} rounds an exact tie to even");
         assertEquals("4.3", Seo.fmt1(4.35), "4.35 is just below the tie in binary");
         assertEquals("4.5", Seo.fmt1(4.45), "4.45 is just above the tie in binary");
         assertEquals("5.0", Seo.fmt1(5));
         assertEquals("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /app/\nDisallow: /v1/\n\nUser-agent: Yeti\nAllow: /\nDisallow: /admin/\n"
                 + "Disallow: /app/\nDisallow: /v1/\n\nSitemap: https://shop.example/sitemap.xml\n", Seo.robotsTxt(BASE));
-        assertTrue(Seo.sitemapXml(BASE, List.of("/", "/c/a&b/1")).contains("<loc>https://shop.example/c/a&amp;b/1</loc>"));
+        java.util.TreeMap<String, String> entries = new java.util.TreeMap<>();
+        entries.put("/", null);
+        entries.put("/c/a&b/1", "2026-12-04");
+        String sitemap = Seo.sitemapXml(BASE, entries);
+        assertTrue(sitemap.contains("<url><loc>https://shop.example/c/a&amp;b/1</loc><lastmod>2026-12-04</lastmod></url>"), sitemap);
+        assertTrue(sitemap.contains("<url><loc>https://shop.example/</loc></url>"), sitemap);
         String rss = Seo.rssXml(BASE, "다해", List.of(new Seo.Notice("id-1", "<공지>", "본문", Instant.parse("2026-01-05T09:00:00Z"))));
         assertTrue(rss.contains("<title>&lt;공지&gt;</title>"), rss);
         assertTrue(rss.contains("<pubDate>Mon, 5 Jan 2026 09:00:00 +0000</pubDate>"), rss);

@@ -39,7 +39,9 @@ def check_page(url, html):
     except (ValueError, KeyError) as e:
         return problems + [f"JSON-LD does not parse: {e}"]
     types = {node.get("@type") for node in graph}
-    for t in ("LocalBusiness", "Service", "FAQPage"):
+    if not types & {"LocalBusiness", "HomeAndConstructionBusiness"}:
+        problems.append("JSON-LD missing the business (LocalBusiness or HomeAndConstructionBusiness)")
+    for t in ("Service", "FAQPage"):
         if t not in types:
             problems.append(f"JSON-LD missing {t}")
     for node in graph:

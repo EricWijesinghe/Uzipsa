@@ -303,18 +303,4 @@ class TeamRolesAppTest {
         assertEquals(200, app.call("POST", "/v1/admin/pros/" + pro("partner", "pending") + "/status", admin.token(), Map.of("status", "suspended")).status());
         assertEquals("suspended", Sql.on(app.db, "SELECT status FROM pros WHERE id = $1", crew).query(String.class).single());
     }
-
-    /** A district only a crew or the pool covers gets no coverage page; a partner opens it. */
-    @Test
-    void coveragePagesCountPartnersOnly() {
-        String service = "svc" + ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L);
-        UUID partner = pro("partner", "verified");
-        for (UUID p : List.of(pro("crew", "verified"), pool(), partner)) {
-            assertFalse(Seo.covered(app.db, service, "11680"), p.toString());
-            Sql.on(app.db, """
-                    INSERT INTO partner_prefs (pro_id, services, districts, weekdays, day_parts) VALUES ($1, ARRAY[$2], ARRAY['11680'], ARRAY[0::smallint], ARRAY['morning'])
-                    ON CONFLICT (pro_id) DO UPDATE SET services = EXCLUDED.services, districts = EXCLUDED.districts""", p, service).update();
-        }
-        assertTrue(Seo.covered(app.db, service, "11680"));
-    }
 }

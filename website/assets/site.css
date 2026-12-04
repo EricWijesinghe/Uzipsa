@@ -243,3 +243,8 @@ footer .credit { font-size: 0.8rem; margin-top: 4px; }
 .chat-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 40; }
 .chat-fab .fab { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; text-decoration: none; background: var(--brand, #187A8F); color: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
 .chat-fab .fab[hidden] { display: none; }
+
+/* Service page links under the keyword intro (seller-info seo_links): chips that wrap. */
+.kw-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; margin: 0 auto; padding: 0; max-width: 860px; }
+.kw-links a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-weight: 600; text-decoration: none; }
+.kw-links a:hover, .kw-links a:focus-visible { border-color: var(--brand); }

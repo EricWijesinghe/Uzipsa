@@ -92,6 +92,8 @@ public final class SettingsRegistry {
             tightened(integer("review_report_threshold", "business", 1, 50, 3), Tighten.UP),
             integer("noshow_grace_minutes", "business", 10, 240, 30),
             integer("upload_orphan_days", "business", 7, 365, 30),
+            // Tell the search engines (IndexNow) when service or region pages change. Seeded on only for a public address.
+            flag("seo.indexnow", "business", false),
             new Spec("reconcile_interval_secs", "business", Type.INT, 10, 3_600, 60L, null, Applies.REBUILD, true),
             tightened(integer("freq_cap_per_week", "marketing", 1, 7, 2), Tighten.DOWN),
             integer("nudge_rebook_days", "marketing", 7, 180, 30),
@@ -167,6 +169,7 @@ public final class SettingsRegistry {
             case "noshow_grace_minutes" -> cfg.noshowGraceMinutes();
             case "upload_orphan_days" -> cfg.uploadOrphanDays();
             case "reconcile_interval_secs" -> cfg.reconcileIntervalSecs();
+            case "seo.indexnow" -> !Config.isPrivateUrl(cfg.publicBaseUrl()) && cfg.publicBaseUrl().startsWith("https://");
             default -> null;
         };
     }
