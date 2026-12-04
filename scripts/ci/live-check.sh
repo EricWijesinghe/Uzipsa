@@ -19,6 +19,7 @@ trap 'rm -rf "$TMP"' EXIT
 FAILED=0
 BODY="$TMP/body"
 
+# Site text is cut to one line before it is printed, so a page cannot start a workflow command of its own.
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=live site::$1"; FAILED=1; }
 
@@ -33,7 +34,7 @@ expect_200() {
   local code err
   code=$(get "$1")
   if [ "$code" = 200 ]; then return 0; fi
-  err=$(head -c 200 "$TMP/err")
+  err=$(head -c 200 "$TMP/err" | tr -d '[:cntrl:]')
   fail "$1 answered $code${err:+ ($err)}"
   return 1
 }
@@ -41,7 +42,7 @@ expect_200() {
 if expect_200 /health; then
   version=$(grep -o '"version" *: *"[^"]*"' "$BODY" | sed 's/.*"\([^"]*\)"$/\1/')
   if grep -Eq '"ok" *: *true' "$BODY" && [ -n "$version" ]; then pass "/health ok, version $version"
-  else fail "/health has no \"ok\":true and version: $(head -c 200 "$BODY")"; fi
+  else fail "/health has no \"ok\":true and version: $(head -c 200 "$BODY" | tr -d '[:cntrl:]')"; fi
 fi
 
 if expect_200 /; then
@@ -73,7 +74,7 @@ fi
 case "$BASE" in
   https://*)
     host=${BASE#https://}; host=${host%%/*}
-    if echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
+    if echo | timeout 20 openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
         | openssl x509 -noout -checkend $((CERT_MIN_DAYS * 86400)) >/dev/null 2>&1; then
       pass "TLS certificate valid for more than $CERT_MIN_DAYS days"
     else fail "TLS certificate of $host expires within $CERT_MIN_DAYS days (or could not be read)"; fi ;;
