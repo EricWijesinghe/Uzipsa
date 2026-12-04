@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-/// Service area (decision #8): Seoul's 25 districts with official 5-digit codes.
-/// Add rows to open new areas; partners filter jobs by these codes.
+/// Seoul's 25 districts with official 5-digit codes: names for rows saved before nationwide addresses and the
+/// district of a typed Seoul road. Addresses anywhere else take their 시군구 code from the road-address search.
 class District {
   const District(this.code, this.ko, this.en);
   final String code;
@@ -38,6 +38,29 @@ const seoulDistricts = [
   District('11320', '도봉구', 'Dobong-gu'),
   District('11350', '노원구', 'Nowon-gu'),
 ];
+
+/// The Seoul district named in a typed road ("서울 강남구 테헤란로 1" → 11680), or null.
+String? districtOf(String road) {
+  final words = road.split(RegExp(r'\s+'));
+  for (final d in seoulDistricts) {
+    if (words.contains(d.ko)) return d.code;
+  }
+  return null;
+}
+
+/// The district a row shows: the Seoul name for a Seoul code, else the 시·도 and 시·군·구 words the road starts with
+/// ("광주광역시 남구 봉선로 12" → "광주광역시 남구"), else ''.
+String districtLabel(String code, String road, String lang) {
+  final seoul = districtByCode(code);
+  if (seoul != null) return seoul.name(lang);
+  final words = road.trim().split(RegExp(r'\s+'));
+  final out = <String>[if (words.isNotEmpty) words.first];
+  for (final w in words.skip(1).take(2)) {
+    if (!RegExp(r'[시군구]$').hasMatch(w)) break;
+    out.add(w);
+  }
+  return out.length > 1 ? out.join(' ') : '';
+}
 
 District? districtByCode(String code) {
   for (final d in seoulDistricts) {

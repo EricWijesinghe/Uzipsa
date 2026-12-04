@@ -8245,4 +8245,12 @@ class TEn extends T {
 
   @override
   String get apPgBrowserDone => 'I finished paying';
+
+  @override
+  String get addressOutsideArea =>
+      'We do not serve this area yet. You can still ask for a consultation.';
+
+  @override
+  String get addressAreaUnknown =>
+      'We could not tell the area (city or district). Please pick the address from the search.';
 }

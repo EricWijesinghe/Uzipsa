@@ -636,7 +636,7 @@ class _Row extends StatelessWidget {
         ],
       ),
       subtitle: KeepAllText(
-        '${b.number} · ${districtByCode(b.j['district_code'] as String)?.name(context.lang) ?? ''}${amount == null ? '' : ' · ${context.won(amount)}'}${b.teamName == null ? '' : ' · ${b.teamName}'}',
+        '${b.number} · ${districtLabel(b.j['district_code'] as String, b.address['road_address'] as String? ?? '', context.lang)}${amount == null ? '' : ' · ${context.won(amount)}'}${b.teamName == null ? '' : ' · ${b.teamName}'}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

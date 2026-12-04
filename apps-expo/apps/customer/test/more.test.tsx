@@ -70,7 +70,9 @@ const BOOKING = {
   created_at: '2026-11-20T00:00:00Z',
 };
 
-function server(opts: { search?: boolean; cancelled?: boolean; addresses?: number } = {}) {
+function server(
+  opts: { search?: boolean; cancelled?: boolean; addresses?: number; hits?: Record<string, unknown>[] } = {},
+) {
   const route: Server = (call) => {
     switch (`${call.method} ${call.path}`) {
       case 'GET /v1/me':
@@ -132,7 +134,7 @@ function server(opts: { search?: boolean; cancelled?: boolean; addresses?: numbe
       case 'GET /v1/address/search':
         return {
           body: {
-            results: [
+            results: opts.hits ?? [
               { road_address: '서울특별시 마포구 월드컵북로 400', jibun_address: '상암동 1', district_code: '11440' },
             ],
           },
@@ -493,14 +495,42 @@ describe('addresses', () => {
     expect(await screen.findByText('주소를 추가했어요')).toBeTruthy();
   });
 
+  it('fills the district of an address outside Seoul from the search and notes an area not served yet', async () => {
+    const hits = [
+      {
+        road_address: '전라남도 나주시 빛가람로 101',
+        jibun_address: '빛가람동 1',
+        district_code: '46170',
+        in_service_area: false,
+      },
+    ];
+    const { calls } = await setup(ROUTES, server({ hits }), '/more/address-form');
+    await fireEvent.press(await screen.findByRole('button', { name: '주소' }));
+    await fireEvent.changeText(await screen.findByLabelText('도로명, 건물명, 지번으로 검색'), '빛가람로 101');
+    await fireEvent.press(screen.getByRole('button', { name: '검색' }));
+    await fireEvent.press(await screen.findByText('전라남도 나주시 빛가람로 101'));
+    expect(screen.getByText('아직 서비스 지역이 아니에요. 상담 요청은 그대로 남길 수 있어요.')).toBeTruthy();
+    expect(screen.queryByText('지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('상세 주소'), '101동 202호');
+    await fireEvent.changeText(screen.getByLabelText('평수'), '32');
+    // Outside the service regions still saves: the owner decides, the customer can ask for a consultation.
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/me/addresses')).toHaveLength(1));
+    expect(callsTo(calls, 'POST', '/v1/me/addresses')[0]?.body).toMatchObject({
+      road_address: '전라남도 나주시 빛가람로 101',
+      district_code: '46170',
+    });
+  });
+
   it('takes a typed address when the server has no address search', async () => {
     await setup(ROUTES, server({ search: false }), '/more/address-form');
     expect(await screen.findByText(/주소를 직접 입력해 주세요/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('주소'), '서울 테헤란로 1');
-    // No district in the words: the chips ask for it.
-    expect(screen.getByRole('button', { name: '강남구' })).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('주소'), '서울 강남구 테헤란로 1');
+    // No district in the words: a note asks for the search, no Seoul-only chips.
+    expect(screen.getByText('지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '강남구' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('주소'), '서울 강남구 테헤란로 1');
+    expect(screen.queryByText('지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('상세 주소'), '3층');
     await fireEvent.changeText(screen.getByLabelText('평수'), '30');
     expect(screen.getByRole('button', { name: '저장' }).props.accessibilityState).toMatchObject({ disabled: false });

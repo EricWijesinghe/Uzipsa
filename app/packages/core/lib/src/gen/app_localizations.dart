@@ -15113,6 +15113,18 @@ abstract class T {
   /// In ko, this message translates to:
   /// **'결제를 마쳤어요'**
   String get apPgBrowserDone;
+
+  /// No description provided for @addressOutsideArea.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 서비스 지역이 아니에요. 상담 요청은 그대로 남길 수 있어요.'**
+  String get addressOutsideArea;
+
+  /// No description provided for @addressAreaUnknown.
+  ///
+  /// In ko, this message translates to:
+  /// **'지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.'**
+  String get addressAreaUnknown;
 }
 
 class _TDelegate extends LocalizationsDelegate<T> {

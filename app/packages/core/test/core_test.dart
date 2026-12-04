@@ -91,6 +91,19 @@ void main() {
     expect(districtByCode('11680')?.ko, '강남구');
   });
 
+  test(
+    'districts outside Seoul read from the road, old Seoul rows by name',
+    () {
+      expect(districtOf('서울 강남구 테헤란로 1'), '11680');
+      expect(districtOf('전라남도 나주시 빛가람로 101'), isNull);
+      expect(districtLabel('11680', '서울특별시 강남구 테헤란로 1', 'ko'), '강남구');
+      expect(districtLabel('46170', '전라남도 나주시 빛가람로 101', 'ko'), '전라남도 나주시');
+      expect(districtLabel('29155', '광주광역시 남구 봉선로 12', 'en'), '광주광역시 남구');
+      expect(districtLabel('41117', '경기도 수원시 영통구 광교로 1', 'ko'), '경기도 수원시 영통구');
+      expect(districtLabel('46170', '', 'ko'), '');
+    },
+  );
+
   test('every language in the picker has generated translations', () {
     final generated = T.supportedLocales.map((l) => l.languageCode).toSet();
     for (final l in LocaleController.supported) {
