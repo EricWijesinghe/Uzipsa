@@ -1,6 +1,6 @@
 # 35. What is new in the customer app and web
 
-**In this chapter:** the customer app and web features added in 3.7–3.8: the new customer web app, coupons and points when paying now, booking details in the app, booking progress, and finding an old booking number. All start off; the developer turns each on under **[Settings] > Developer settings** (`docs/GO-LIVE.md`, stage 5). The customer screens keep the NTD design.
+**In this chapter:** the customer app and web features added in 3.7–3.10: the new customer web app, coupons and points when paying now, booking details in the app, booking progress, and finding an old booking number (35.1–35.5; all start off and the developer turns each on under **[Settings] > Developer settings**, `docs/GO-LIVE.md` stage 5), and, with no switch, nationwide addresses, coupons from a banner and the language switch (35.6–35.8). The customer screens keep the NTD design.
 
 > **Before you start**
 >
@@ -84,6 +84,48 @@ You should now see: **Old number**, **Booking number now**, **Visit day** and **
 
 - Only bookings on the customer's own account are found. A wrong pair always gets the same answer: **No booking matches. Please check the numbers.**
 - Five tries a minute.
+
+## 35.6 Nationwide addresses (3.10.2)
+
+Customers outside Seoul can add an address and book. Before, only Seoul's 25 districts could be picked.
+
+**What the customer does**
+
+1. Tap **[Add address]**, tap **Address** and search by road name, building or lot number.
+2. Pick a result: the province and city/district come from the address itself (e.g. 전라남도 나주시, 광주광역시 남구). There is no list to pick from.
+3. Enter **Address details** and **Size**, pick a name chip and tap **[Save]**.
+
+You should now see: the new address in the list, ready for a consultation request.
+
+- Outside the console's service areas the app says **We do not serve this area yet. You can still ask for a consultation.** The address is saved and the customer can still ask. With no service areas set, every address is accepted.
+- **We could not tell the area (city or district). Please pick the address from the search.** means the customer typed the address; pick a search result instead.
+- Seoul addresses saved earlier keep working. The console's bookings list and the customer home's nearby-bookings line name any city or district.
+
+## 35.7 Coupons from a banner (3.10.2)
+
+When an admin links a **From a banner** coupon to a banner (22.11), customers take it themselves.
+
+**What the customer does**
+
+1. Tap **[Get coupon]** on the home banner (a guest signs in first).
+2. **Coupon collected. You can find it in My coupons.** appears and the button reads **Collected**.
+3. **My coupons** on home lists it; coupons not taken yet are under **Coupons to collect**. The coupon is picked at payment.
+
+- One per customer. Taken already: **You already have this coupon.** Ended or switched off: **This coupon can no longer be collected.**
+
+## 35.8 Changing the language (3.9–3.10.3)
+
+Every app opens in **Korean** whatever the phone or browser language. English shows only to someone who picks it.
+
+| Where | How |
+|---|---|
+| Customer app (phone, `/app/`) | **[More] > Language** → 한국어 / English |
+| Console | 한국어 / English at the bottom of the menu (chapter 8) |
+| Website | The language picker in the header |
+
+- The choice is remembered on that phone or browser. The old "use device setting" choice is gone; a phone that had it opens in Korean.
+- Texts, notifications and sign-in codes are always Korean.
+- 3.10.3 stops English browsers from auto-translating the Korean pages (the brand showed as "Butler Woo"); the customer web pages ask browsers not to translate.
 
 ---
 

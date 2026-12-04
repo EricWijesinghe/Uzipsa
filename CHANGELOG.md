@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Added
+- Handover documents for the owner and DODA, Korean first with English after (`docs/handover/`): `우집사-운영-가이드.md` (the daily work from 상담함 to 결제 요청, 예약 일정 and 완료 처리, refunds, coupons and banners, prices, icons and photos, staff accounts, what every switch does, who to contact when something breaks, rolling back to the previous version, backups), `DODA-할-일.md` (what DODA still owes and why: the Toss webhook and security key, the deposit choice, the 6 design decisions and 33 open design questions, real before/after photos, service areas, the old systems' data and keys, search registration, store review, first reviews) and `what-is-built.md` (every feature by area, what 3.6 to 3.11 added, what is switched off).
+
+### Changed
+- Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
+
 ## [3.10.3] - Unreleased
 
 ### Changed

@@ -179,6 +179,8 @@ developer-only material lives in chapter 33.
   live keys, off with test keys) is on; rows an older release left on PortOne are never looked up, refunded or charged —
   `payments-setup.md` §4, §7.
 - 12.6 Test each method, refund all tests; then unlock → live keys → check; the "(테스트 키…)" note disappears.
+  3.10.1: same-MID test → live allowed with test payments on the gateway, hidden billing test keys cleared,
+  `cSetupUnlockFirst`, `err_test_mode_payment` (manual 12.8).
 - 12.7 Pause Toss: unlock → turn **사용** off → save (only new Toss payments and new saved cards stop).
 - Sources: `docs/guide/02` §2-1, `payments-setup.md`, `guides['tosspayments']`, CHANGELOG Toss entries.
 - Screenshots: `console-setup-toss`, `console-setup-toss-active`, `console-payments-header-test-keys`, `external-toss-api-keys`, `external-toss-webhook`.
@@ -281,6 +283,8 @@ developer-only material lives in chapter 33.
   `ReviewReportQueue` `modTitle`, `CaseQueue` `consoleCasesTitle` with `caseRefund`/`caseHold`/`caseReassign`,
   acquisition table), `cmTab` (`campaigns.dart`, `campaign_tab.dart`: audience segments, channel push/SMS,
   080 opt-out, consent count, test send, schedule), funnel `anFunnel` (`analytics_view.dart`).
+- 22.11 (3.10) Expo console coupon window (`marketing.tsx`: `v9NewCoupon`, `v9CouponGiveWhen` with `v9Moment*`, `v9CouponUntil`,
+  `v9CouponGiving`) and banner coupons (`v9BannerCoupon`, `v9BannerNoCoupon`).
 - Sources: `docs/guide/04` 마케팅.
 - Screenshots: `console-coupons`, `console-content-editor`, `console-growth-offers`, `console-review-reports`, `console-cases`, `console-campaign-new`, `console-funnel`.
 
@@ -424,7 +428,8 @@ temporary passwords, the breach check and the company vault in 32.3, 32.5 and 32
 
 ### 35. 고객 앱과 웹의 새 기능 · What is new in the customer app and web — `35-customer-app-updates`
 - New customer web app (`customer_web_expo`), coupons and points when paying now (`pay_now_discounts`), booking details in
-  the app (`app_intake`), booking progress (`booking_timeline`), old booking number lookup (`alias_lookup`).
+  the app (`app_intake`), booking progress (`booking_timeline`), old booking number lookup (`alias_lookup`); with no switch,
+  35.6 nationwide addresses (`address-form.tsx`, `addressOutsideArea`), 35.7 banner coupons (`coupon-claim.tsx`), 35.8 language.
 - Sources: `apps-expo/apps/customer` (`paynow-flow.tsx`, `booking-extras.tsx`, `find-booking.tsx`).
 
 ### 36. 팀 앱 · The team app — `36-team-app`
