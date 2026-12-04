@@ -24,6 +24,7 @@ from the release branches; no tags existed for them.
 - The customer address flow uses the saved areas: an address outside them shows "아직 서비스 지역이 아니에요" and can still be saved for a consultation (no change while no area is saved: every address counts as served). Areas in 강원 and 전북 also cover addresses saved under the old 42/45 codes.
 - 예약 일정: a 모든 지역 filter next to 전체 서비스 lists only the bookings in one area (`GET /v1/admin/bookings?area=`); it shows once an area is switched on.
 - Migration 9860: an English name for each region (`regions.name_en`), additive.
+- Live site check: GitHub opens uzipsa.co.kr every 30 minutes without logging in (`.github/workflows/live-check.yml`, `scripts/ci/live-check.sh`) and checks `/health` and its version, the home page price grid without the old "no extra charge" and "book in one minute" promises, `/app/`, `/en/`, `robots.txt`, a sitemap of at least 10 pages and one `/c/` page from it, and that the TLS certificate is valid for more than 14 days. A failure fails the run and GitHub emails it. Read-only; never runs on pull requests (docs/OPERATIONS.md section 8).
 
 ## [3.10.3] - Unreleased
 
