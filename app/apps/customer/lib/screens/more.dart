@@ -176,7 +176,7 @@ class MoreTab extends StatelessWidget {
           'menu_language',
           t.moreLanguage,
           () => _push(context, const LanguageScreen()),
-          trailing: _langName(deps.locale.locale?.languageCode, t),
+          trailing: LocaleController.names[deps.locale.locale.languageCode],
         ),
         row(
           'menu_theme',
@@ -594,31 +594,29 @@ class _LabelValueRow extends StatelessWidget {
   );
 }
 
-String _langName(String? code, T t) =>
-    LocaleController.names[code] ?? t.langSystem;
-
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final deps = Deps.of(context);
-    final current = deps.locale.locale?.languageCode;
+    final current = deps.locale.locale.languageCode;
     final t = context.t;
     return Scaffold(
       appBar: AppBar(title: KeepAllText(t.moreLanguage)),
       body: ListView(
         padding: const EdgeInsets.all(Space.gutter),
         children: [
-          for (final code in [null, ...LocaleController.names.keys])
+          for (final MapEntry(key: code, value: name)
+              in LocaleController.names.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.xs),
               child: OptionCard(
-                title: _langName(code, t),
+                title: name,
                 selected: current == code,
                 onTap: () async {
                   // The app only: server messages (push, SMS) stay Korean.
-                  await deps.locale.set(code == null ? null : Locale(code));
+                  await deps.locale.set(Locale(code));
                 },
               ),
             ),

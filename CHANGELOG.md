@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.3] - Unreleased
+
+### Fixed
+
+- The /app/ web app loading screen shows 우집사 again: an English browser translated the Korean page and showed the brand as "Butler Woo". The customer web pages now tell the browser not to translate them; the app has its own English.
+- The customer app (phones and /app/) opens in Korean whatever the phone or browser language and shows English only after the user picks it. The "use device setting" choice is gone from 더보기 → 언어, and a phone or browser that had it saved now opens in Korean.
+
 ## [3.10.2] - Unreleased
 
 ### Added
