@@ -6,4 +6,6 @@ Pick a cleaning and ask for a consultation: the consultant tells you the price a
 - Move-in, move-out and whole-home cleaning can be requested in the app too.
 - Pay the agreed amount and your booking is confirmed.
 - New Uzipsa app icon and logo.
+- New blue design across the app.
+- Choose Korean or English in the app.
 - Stability and security improvements.
