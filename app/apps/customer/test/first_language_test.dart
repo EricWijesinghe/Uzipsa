@@ -3,9 +3,11 @@
 
 import 'package:core/core.dart';
 import 'package:customer/screens/auth.dart';
+import 'package:customer/screens/more.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_support/test_support.dart';
+import 'package:ui/ui.dart';
 
 import 'support/customer_host.dart';
 
@@ -44,12 +46,37 @@ void main() {
     expect(env.storage.data['app.locale'], 'en');
   });
 
-  test('"follow the device" is remembered', () async {
+  test('a stored English choice reads English on a Korean device', () async {
+    final env = await TestEnv.create(signedIn: false, localeCode: 'en');
+    expect(env.locale.locale, const Locale('en'));
+  });
+
+  testWidgets(
+    'the old "follow the device" value reads Korean on an English browser',
+    (tester) async {
+      tester.platformDispatcher.localesTestValue = [const Locale('en', 'US')];
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final env = await TestEnv.create(signedIn: false, localeCode: 'system');
+      expect(env.locale.locale, const Locale('ko'));
+
+      await env.locale.set(const Locale('en'));
+      expect(env.storage.data['app.locale'], 'en');
+      final again = LocaleController(storage: env.storage);
+      await again.restore();
+      expect(again.locale, const Locale('en'), reason: 'the picked language');
+    },
+  );
+
+  testWidgets('the language screen offers only Korean and English', (
+    tester,
+  ) async {
+    setViewport(tester, phoneSize);
     final env = await TestEnv.create(signedIn: false);
-    await env.locale.set(null);
-    expect(env.storage.data['app.locale'], 'system');
-    final again = LocaleController(storage: env.storage);
-    await again.restore();
-    expect(again.locale, isNull);
+    await pumpCustomerScreen(tester, env, const LanguageScreen());
+    await settle(tester);
+    expect(find.byType(OptionCard), findsNWidgets(2));
+    expect(find.text(koT.langSystem), findsNothing);
+    await unmount(tester);
   });
 }

@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" translate="no">
 <head>
   <!-- Served at /app/ (deploy/Caddyfile). The build's --base-href sets this path. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!-- The app has its own English: a browser translating the Korean splash turned 우집사 into "Butler Woo". -->
+  <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Brand values are filled in on every request by Caddy templates (deploy/Caddyfile, this file only). -->
   <meta name="description" content="{{httpInclude "/v1/public/seller-info?field=name"}} - 검증된 청소 전문가를 1분 만에 예약하세요.">

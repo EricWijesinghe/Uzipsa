@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Eric Wijesinghe. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -180,29 +180,25 @@ class Session extends ChangeNotifier {
   }
 }
 
-/// App language, persisted; null = follow the device (an explicit choice; a fresh install reads Korean).
+/// App language, persisted. Owner rule: every app opens in Korean whatever the device or browser language;
+/// English only after the user picks it (the stored choice).
 class LocaleController extends ChangeNotifier {
   LocaleController({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
   final FlutterSecureStorage _storage;
-  Locale? locale;
+  Locale locale = const Locale('ko');
 
   /// Every app language, named in its own language (one list for all pickers).
   // i18n-archive: extra languages archived in archive/i18n-extra-languages (see README to restore)
   static const names = {'ko': '한국어', 'en': 'English'};
   static final supported = [for (final c in names.keys) Locale(c)];
 
-  /// Stored value meaning "follow the device".
-  static const _system = 'system';
-
-  /// No choice yet reads Korean whatever the device language is; English is one tap away in 더보기 > 언어.
-  /// A language archived after it was chosen reads English, and the stored choice is rewritten.
+  /// The stored choice, else Korean. The old "follow the device" value reads Korean too: a device or browser
+  /// language never picks English. A language archived after it was chosen reads English, and is rewritten.
   Future<void> restore() async {
     final code = await _storage.read(key: 'app.locale').catchError((_) => null);
-    if (code == null) {
+    if (code == null || code == 'system') {
       locale = const Locale('ko');
-    } else if (code == _system) {
-      locale = null;
     } else if (names.containsKey(code)) {
       locale = Locale(code);
     } else {
@@ -212,19 +208,9 @@ class LocaleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> set(Locale? value) async {
+  Future<void> set(Locale value) async {
     locale = value;
-    await _storage.write(
-      key: 'app.locale',
-      value: value?.languageCode ?? _system,
-    );
+    await _storage.write(key: 'app.locale', value: value.languageCode);
     notifyListeners();
-  }
-
-  String get effectiveCode {
-    final l = locale ?? PlatformDispatcher.instance.locale;
-    return supported.any((s) => s.languageCode == l.languageCode)
-        ? l.languageCode
-        : 'ko';
   }
 }

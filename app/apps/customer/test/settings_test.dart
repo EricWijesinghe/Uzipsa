@@ -239,7 +239,7 @@ void main() {
       await tester.tap(find.text(LocaleController.names['en']!));
       await settle(tester, duration: const Duration(milliseconds: 500));
       final en = lookupT(const Locale('en'));
-      expect(env.locale.locale?.languageCode, 'en');
+      expect(env.locale.locale.languageCode, 'en');
       expect(env.storage.data['app.locale'], 'en');
       expect(
         find.text(en.moreLanguage),
@@ -250,7 +250,7 @@ void main() {
 
       await tester.tap(find.text(LocaleController.names['ko']!));
       await settle(tester, duration: const Duration(milliseconds: 500));
-      expect(env.locale.locale?.languageCode, 'ko');
+      expect(env.locale.locale.languageCode, 'ko');
       expect(
         find.text(koT.moreLanguage),
         findsWidgets,

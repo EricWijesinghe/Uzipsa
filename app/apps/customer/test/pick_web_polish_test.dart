@@ -63,6 +63,13 @@ void main() {
     expect(html, isNot(contains('>다해<')));
   });
 
+  test('the browser never translates the shell: 우집사 is a name', () {
+    final html = File('web/index.html').readAsStringSync();
+
+    expect(html, contains('<html lang="ko" translate="no">'));
+    expect(html, contains('<meta name="google" content="notranslate">'));
+  });
+
   test('the web build preloads the Medium weight the first screens use', () {
     final html = File('web/index.html').readAsStringSync();
 
