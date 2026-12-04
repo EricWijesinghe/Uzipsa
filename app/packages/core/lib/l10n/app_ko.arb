@@ -6,6 +6,8 @@
  "addressSearchFailedHint": "주소 검색을 지금 쓸 수 없어요. 주소를 직접 입력해 주세요.",
  "addressSearchMinChars": "두 글자 이상 입력해 주세요",
  "addressNoResults": "검색 결과가 없어요. 다른 단어로 검색해 보세요.",
+ "addressOutsideArea": "아직 서비스 지역이 아니에요. 상담 요청은 그대로 남길 수 있어요.",
+ "addressAreaUnknown": "지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요.",
  "cardRegisterTitle": "카드 등록",
  "cIntJuso": "주소 검색 (도로명주소)",
  "cAppLinkTitle": "앱 링크",
@@ -3910,7 +3912,5 @@
  "webBookNow": "웹에서 바로 예약",
  "webBookSub": "앱 설치 없이 바로 예약해요",
  "apPgBrowserNote": "브라우저에서 결제를 마친 뒤 이 화면으로 돌아와 아래 버튼을 눌러 주세요.",
- "apPgBrowserDone": "결제를 마쳤어요",
- "addressOutsideArea": "아직 서비스 지역이 아니에요. 상담 요청은 그대로 남길 수 있어요.",
- "addressAreaUnknown": "지역(시·군·구)을 알 수 없어요. 주소 검색으로 골라 주세요."
+ "apPgBrowserDone": "결제를 마쳤어요"
 }
