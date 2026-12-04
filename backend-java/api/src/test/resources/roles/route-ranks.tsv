@@ -443,8 +443,12 @@ CUSTOMER	DELETE /v1/waitlist/{id}
 CUSTOMER	POST /v1/waitlist/{id}/accept
 PUBLIC	GET /.well-known/apple-app-site-association
 PUBLIC	GET /.well-known/assetlinks.json
+PUBLIC	GET /c/{service}
 PUBLIC	GET /c/{service}/{district}
 PUBLIC	GET /c/{service}/{district}/og.svg
+PUBLIC	GET /en
+PUBLIC	GET /en/
+PUBLIC	GET /en/c/{service}
 PUBLIC	GET /health
 PUBLIC	GET /internal/legacy-admin
 PUBLIC	GET /internal/tls-ask

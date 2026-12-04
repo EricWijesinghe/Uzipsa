@@ -8,6 +8,18 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.10.1] - Unreleased
+
+### Added
+- Search pages that do not need partners: `/c/{service}` for every active service and `/c/{service}/{region}` for each region in the console's region list (the business address's province when the list is empty, e.g. 광주). Each page has its own title and description with the search words (e.g. "광주 입주청소 가격·상담 예약 | 우집사"), the console's service text, the price as 부터 or 방문 견적, the consultation steps, questions and answers, app links, links to the other services and regions, and structured data (business with its areas, service with the from price, questions). The Seoul partner pages are gone.
+- English pages `/en/` and `/en/c/{service}` (home cleaning, apartment cleaning, move-in and move-out cleaning, Uzipsa), each linked to its Korean page both ways (hreflang).
+- IndexNow: when services, prices or regions change, the server tells Naver and Bing which pages to read again, at most once an hour, and serves its key file. Setting `seo.indexnow` under 운영 규칙 › 사업장 한도, on by default only for a server with a public https address. Each call is logged.
+- docs/SEO.md: why the site was not found, and what the owner does once (Search Console, Search Advisor, sitemap, indexing requests, Naver Smart Place, Google Business Profile), how long it takes, and how the app stores rank.
+
+### Changed
+- Home page: title "우집사 - 입주청소·이사청소·아파트 청소, 홈클리닝 상담 예약", a description and steps for the consultation flow (no more "1분 만에 예약"), a visible paragraph with 아파트 청소, 원룸 청소, 입주청소, 이사청소, 거주청소, 에어컨·매트리스·소파 청소, 방역, 청소업체, 홈클리닝, and links to every service page that work without JavaScript.
+- sitemap.xml lists every page with its last change and follows services and regions at once; the app manifests and the business description in the page data no longer say "1분".
+
 ## [3.10.0] - Unreleased
 
 ### Added

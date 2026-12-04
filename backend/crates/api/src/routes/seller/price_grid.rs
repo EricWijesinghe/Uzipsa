@@ -85,7 +85,7 @@ pub fn card(code: &str, pricing: &Pricing, content: &Value, icon: &Value) -> Str
 }
 
 /// A fixed price, or the cheapest option of a unit or counts service; None for a quote: fromPrice() in site.js.
-fn from_price(p: &Pricing) -> Option<i64> {
+pub(crate) fn from_price(p: &Pricing) -> Option<i64> {
     match p {
         Pricing::Fixed { price, .. } => Some(price.0),
         Pricing::Unit { units } | Pricing::Counts { units, .. } => units.iter().map(|u| u.price.0).min(),

@@ -241,7 +241,7 @@ public record Config(
     }
 
     /** rust: config.rs::is_private_url. True for loopback, localhost and RFC 1918 hosts. */
-    static boolean isPrivateUrl(String url) {
+    public static boolean isPrivateUrl(String url) {
         int at = url.indexOf("//");
         String rest = at < 0 ? "" : url.substring(at + 2);
         int end = 0;

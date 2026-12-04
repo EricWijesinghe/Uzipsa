@@ -3434,6 +3434,7 @@
  "ruleReconcileIntervalSecs": "Payment reconciliation interval (seconds)",
  "ruleReviewReportThreshold": "Review reports before hiding",
  "ruleSameDayCancelAlertPct": "Same-day cancel rate alert above (%)",
+ "ruleSeo.indexnow": "Tell search engines about changed pages (IndexNow)",
  "ruleStaleAccountDays": "Switch off unused staff accounts after (days: 0 = never, else 30 or more)",
  "ruleStaleIncludesAdmins": "Also switch off unused admin accounts",
  "ruleTaxDeadlineRemindDays": "VAT reminder days before the filing day",

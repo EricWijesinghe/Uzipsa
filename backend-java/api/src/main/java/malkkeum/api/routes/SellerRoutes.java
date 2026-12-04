@@ -45,7 +45,7 @@ public class SellerRoutes {
     private static final String DEFAULT_APPLE = "/assets/icon-192.png";
     private static final String DEFAULT_OG = "/assets/og-image.png";
     private static final String DEFAULT_ICON = "/assets/icon-512.png";
-    private static final String SITE_DESCRIPTION = "검증된 청소 전문가가 욕실부터 이사 청소까지. 앱에서 가격을 확인하고 1분 만에 예약하세요.";
+    static final String SITE_DESCRIPTION = "아파트 청소, 원룸 청소, 입주청소, 이사청소부터 에어컨·매트리스·소파 청소, 방역까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.";
 
     /** Database-read fragments by (database, field), kept as long as the business row (a page flood is no DB flood). */
     private record Fragment(long at, String html) {}
@@ -202,6 +202,7 @@ public class SellerRoutes {
             case "legal_privacy" -> legal("privacy");
             case "legal_location" -> legal("location-terms");
             case "price_grid" -> PriceGrid.html(db);
+            case "seo_links" -> Seo.seoLinks(Seo.services(db));
             default -> Long.toString(SettingsRegistry.getInt(db, cfg, field));
         };
         synchronized (DB_FRAGMENTS) {
@@ -226,7 +227,7 @@ public class SellerRoutes {
             case "uses_fcm" -> used(Section.PUSH);
             case "uses_backup" -> used(Section.BACKUP);
             case "uses_juso" -> used(Section.JUSO);
-            case "price_grid" -> fromDb(field);
+            case "price_grid", "seo_links" -> fromDb(field);
             default -> null;
         };
     }

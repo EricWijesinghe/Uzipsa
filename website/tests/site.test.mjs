@@ -307,3 +307,22 @@ test('with no pair (or a path that is not one of our files) the drawn placeholde
   assert.equal(s.run(`pickShowcase(${JSON.stringify(odd)})`), null);
   assert.equal(s.run('pickShowcase(null)'), null);
 });
+
+test('the home page names what people search for, links every service page and points to its English twin', () => {
+  const page = read(site, 'index.html');
+  const title = page.match(/<title>([^<]*)<\/title>/)[1];
+  for (const word of ['입주청소', '이사청소', '아파트 청소', '홈클리닝']) assert.ok(title.includes(word), `title lacks ${word}`);
+  const words = ['아파트 청소', '원룸 청소', '입주청소', '이사청소', '거주청소', '에어컨 청소', '매트리스 청소', '소파 청소', '방역', '청소업체', '홈클리닝'];
+  const intro = page.match(/<p data-t="kw_intro">([^<]*)<\/p>/)[1];
+  for (const word of words) assert.ok(intro.includes(word), `intro lacks ${word}`);
+  assert.match(page, /<ul class="kw-links">\{\{httpInclude "\/v1\/public\/seller-info\?field=seo_links"\}\}<\/ul>/);
+  for (const [lang, path] of [['ko', '/'], ['en', '/en/'], ['x-default', '/']]) {
+    assert.ok(page.includes(`<link rel="alternate" hreflang="${lang}" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}${path}">`), lang);
+  }
+  // The consultation flow: no Toss-era promise of a final price or a one-minute booking, in the page or its copy.
+  for (const text of [page, read(site, 'assets/site.js')]) {
+    for (const bad of ['1분', '추가 금액이 발생하지 않', 'book in a minute', 'One minute to book']) assert.ok(!text.includes(bad), bad);
+  }
+  const { run } = loadSite('ko');
+  assert.equal(run('COPY.ko.kw_intro'), intro, 'the Korean copy table carries the same intro');
+});
