@@ -30,6 +30,7 @@ import {
   type ContentItem,
 } from '../../src/api';
 import { useOpenChat } from '../../src/chat';
+import { ClaimButton, couponKindOf } from '../../src/coupon-claim';
 import { bookingPath, whenLabel } from '../../src/flow';
 import { HomeReviews } from '../../src/home-reviews';
 import { couponName } from '../../src/pay';
@@ -240,6 +241,7 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
     >
       {items.map((b) => {
         const body = pick(b.body?.text, lang);
+        const kind = couponKindOf(b);
         return (
           <View key={b.id} style={[s.bannerPage, { width }]}>
             <View style={[s.banner, { width: cardWidth }]}>
@@ -251,6 +253,11 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
                   <Txt variant="small" color={light.inkSoft}>
                     {body}
                   </Txt>
+                ) : null}
+                {kind ? (
+                  <View style={s.claim}>
+                    <ClaimButton kindId={kind} />
+                  </View>
                 ) : null}
               </View>
               {b.image_url ? <Image source={{ uri: b.image_url }} style={s.bannerArt} contentFit="contain" /> : null}
@@ -320,9 +327,12 @@ function CouponBox() {
   const api = useApi();
   const { signedIn } = useSession();
   const coupons = useCoupons();
+  const banners = useContent('banner');
+  const claimable = <Claimable items={banners.data ?? []} />;
   if (!signedIn) {
     return (
       <>
+        {claimable}
         <View style={s.couponGuest}>
           <Txt variant="titleSmall" weight="700">
             {t('homeCouponsGuestTitle')}
@@ -347,6 +357,7 @@ function CouponBox() {
   const scope = (c: Coupon) => (c.service_code ? service(c.service_code) : t('couponAnyService'));
   return (
     <>
+      {claimable}
       <View style={s.couponSection}>
         <Txt variant="label" weight="400" color={light.inkMuted} style={s.couponLabel}>
           {t('homeCouponsAvailable', { count: usable.length })}
@@ -383,6 +394,31 @@ function CouponBox() {
         {t('homeCouponsNote')}
       </Txt>
     </>
+  );
+}
+
+/** 받을 수 있는 쿠폰: the shown banners that hand out a coupon (배너에서 받기), each with its 쿠폰 받기 button. */
+function Claimable({ items }: { items: readonly ContentItem[] }) {
+  const { t, lang } = useT();
+  const rows = items.flatMap((b) => {
+    const kind = couponKindOf(b);
+    return kind ? [{ b, kind }] : [];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <View style={s.couponSection}>
+      <Txt variant="label" weight="400" color={light.inkMuted} style={s.couponLabel}>
+        {t('homeCouponsClaimable')}
+      </Txt>
+      {rows.map(({ b, kind }) => (
+        <View key={b.id} style={[s.couponRow, s.claimRow]}>
+          <Txt weight="700" style={s.claimTitle}>
+            {pick(b.title, lang)}
+          </Txt>
+          <ClaimButton kindId={kind} />
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -453,6 +489,9 @@ const s = StyleSheet.create({
   },
   bannerText: { flex: 1, gap: space.xs },
   bannerArt: { width: 72, height: 72 },
+  claim: { alignSelf: 'flex-start', paddingTop: space.xs },
+  claimRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  claimTitle: { flex: 1 },
   counter: { position: 'absolute', right: space.md, bottom: 10, fontSize: 12 },
   news: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.sm },
   newsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

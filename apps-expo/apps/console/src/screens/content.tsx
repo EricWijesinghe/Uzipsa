@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   adminContent,
+  couponKinds,
   createContent,
   deleteContent,
   updateContent,
@@ -369,6 +370,7 @@ function ContentForm({
                 autoCapitalize="none"
               />
             ) : null}
+            {banner ? <CouponLink link={d.link} onChange={(link) => set({ link })} /> : null}
             <ToggleRow
               label={t('v9ShowToCustomers')}
               hint={t(banner ? 'v9ShowHintBanner' : 'v9ShowHintPost')}
@@ -406,6 +408,36 @@ function ContentForm({
   );
 }
 
+const COUPON_LINK = 'coupon/';
+
+/**
+ * 배너에서 받기 (x07a): the switched-on banner coupon kinds as chips; one sets the link to `coupon/<id>`, so the
+ * customer app shows 쿠폰 받기 on this banner. 없음 clears only a coupon link. Hidden while there are no such kinds.
+ */
+export function CouponLink({ link, onChange }: { link: string; onChange: (link: string) => void }) {
+  const { t } = useT();
+  const kinds = (useAdmin(['coupon-kinds'], couponKinds).data ?? []).filter((k) => k.moment === 'banner' && k.active);
+  if (kinds.length === 0) return null;
+  const isCoupon = link.startsWith(COUPON_LINK);
+  return (
+    <View style={s.couponLink}>
+      <Txt variant="label" color={light.inkSoft}>
+        {t('v9BannerCoupon')}
+      </Txt>
+      <FilterChips
+        inset={0}
+        wrap
+        options={[
+          { key: '', label: t('v9BannerNoCoupon') },
+          ...kinds.map((k) => ({ key: `${COUPON_LINK}${k.id}`, label: k.name })),
+        ]}
+        value={isCoupon ? link : ''}
+        onChange={(key) => onChange(key || (isCoupon ? '' : link))}
+      />
+    </View>
+  );
+}
+
 const PREVIEW = 104;
 
 const s = StyleSheet.create({
@@ -422,4 +454,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   image: { width: 72, height: 72 },
+  couponLink: { gap: space.xs },
 });

@@ -1,19 +1,15 @@
-// 오픈소스 라이선스 (design v1.9 x05): opened from the foot of the side menu, the main open-source parts and their
-// licenses. The complete list stays in THIRD_PARTY_NOTICES.md at the repository root.
+// 오픈소스 라이선스 (design v1.9 x05): opened from the foot of the side menu, every open-source part and its license.
+// The rows come from licenses.json, which the console build makes from THIRD_PARTY_NOTICES.md at the repository root
+// (scripts/licenses-from-notices.mjs).
 
 import { useT } from '@uzipsa/i18n';
 
 import { Muted, Screen } from '../kit';
+import list from '../licenses.json';
 import { Table, Td, Tr } from './table';
 
-/** Product names, not copy: the same in both languages. */
-export const LICENSES: readonly (readonly [string, string])[] = [
-  ['React · React Native', 'MIT'],
-  ['Expo', 'MIT'],
-  ['Spring Boot', 'Apache-2.0'],
-  ['Material Icons', 'Apache-2.0'],
-  ['Pretendard', 'SIL OFL 1.1'],
-];
+/** Product names and license identifiers, not copy: the same in both languages. */
+export const LICENSES: readonly (readonly string[])[] = list;
 
 export default function LicensesScreen() {
   const { t } = useT();
@@ -26,8 +22,9 @@ export default function LicensesScreen() {
           </Td>
           <Td head>{t('licLicense')}</Td>
         </Tr>
-        {LICENSES.map(([name, license]) => (
-          <Tr key={name}>
+        {LICENSES.map(([name, license], i) => (
+          // Index key: the notices file may list the same row twice.
+          <Tr key={`${i}:${name}`}>
             <Td flex={2}>{name}</Td>
             <Td muted>{license}</Td>
           </Tr>
