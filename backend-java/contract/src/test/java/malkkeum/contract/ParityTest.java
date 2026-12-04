@@ -90,7 +90,7 @@ class ParityTest {
             cases.add(new Case("GET", path, null, none));
         }
         for (String f : List.of("legal_name", "ceo", "registration_no", "mail_order_no", "address", "privacy_officer", "hosting_provider", "support_phone",
-                "support_email", "bizcheck", "name", "name_en", "short_name", "base_url", "primary_color", "logo_img", "favicon", "apple_icon", "og_image",
+                "support_email", "bizcheck", "name", "name_en", "short_name", "base_url", "primary_color", "fill_color", "fill_label", "logo_img", "favicon", "apple_icon", "og_image",
                 "ld_json", "cancel_policy", "upload_orphan_days", "uses_portone", "uses_toss", "uses_solapi", "uses_fcm", "uses_backup", "uses_juso",
                 "legal_terms", "legal_privacy", "legal_location", "tagline", "tagline_en", "privacy_email", "verify_meta", "seo_links", "password", "payment_terms")) {
             cases.add(new Case("GET", "/v1/public/seller-info?field=" + f, null, none));

@@ -484,7 +484,13 @@ describe('설정', () => {
     await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), 'teal');
     await fireEvent.press(screen.getAllByRole('button', { name: t('cSetupSave') })[0]!);
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), '#ff6f00');
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), '#00bcd4');
+    expect(screen.getByText(t('cSetupColorTextHard'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupColor')), '#bf360c');
+    expect(screen.queryByText(t('cSetupColorTextHard'))).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupFill')), '#7a7a7a');
+    expect(screen.getByText(t('cSetupFillHard'))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('cSetupFill')), '#2f6be3');
     await fireEvent.press(screen.getByRole('button', { name: t('cSetupLogo') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/uploads')).toHaveLength(1));
     expect(await screen.findByLabelText(t('cSetupLogo'))).toBeTruthy();
@@ -492,7 +498,8 @@ describe('설정', () => {
     await waitFor(() => expect(sent(calls, 'PUT /v1/admin/setup/business')).toHaveLength(1));
     expect(sent(calls, 'PUT /v1/admin/setup/business')[0]?.body).toMatchObject({
       name: '우집사',
-      primary_color: '#FF6F00',
+      primary_color: '#BF360C',
+      fill_color: '#2F6BE3',
       logo_url: 'https://img.test/logo.png',
       kakao_channel_url: 'https://pf',
       company: { ceo: '대표' },

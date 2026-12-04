@@ -122,6 +122,17 @@ describe('brand', () => {
     const style = StyleSheet.flatten(screen.getByRole('button', { name: '확인' }).props.style);
     expect(style.backgroundColor).toBe('#0D47A1');
   });
+  it('fills buttons with 버튼 채움 when the console keeps it apart from the 대표색', async () => {
+    await mount(
+      { brand: { primary_color: '#1F4FD1', fill_color: '#2F6BE3' } },
+      <PrimaryButton label="확인" onPress={() => undefined} />,
+    );
+    await waitFor(() =>
+      expect(StyleSheet.flatten(screen.getByRole('button', { name: '확인' }).props.style).backgroundColor).toBe(
+        '#2F6BE3',
+      ),
+    );
+  });
   it("falls back to DODA's tagline without a brand answer", async () => {
     await mount({}, <Tagline />);
     expect(await screen.findByText('우리들의 집사')).toBeTruthy();

@@ -70,8 +70,10 @@ import {
   shortService,
 } from '../src/screens/schedule';
 import {
+  brandTextHard,
   businessBody,
   businessForm,
+  fillLabelHard,
   enabledAfter,
   integrationBody,
   isHexColor,
@@ -725,8 +727,29 @@ describe('settings', () => {
     });
     expect(businessBody(saved, { ...f, color: 'teal' })).toBeNull();
     expect(businessBody(saved, { ...f, top: { ...f.top, name: ' ' } })).toBeNull();
+    expect(f.fill).toBe('');
+    expect(body).toMatchObject({ fill_color: '' });
     expect(isHexColor('#ABCDEF')).toBe(true);
     expect(isHexColor('#ABC')).toBe(false);
+  });
+
+  it('keeps 버튼 채움 apart from the 대표색, empty meaning the same colour, and flags hard-to-read colours', () => {
+    const saved = { name: '우집사', primary_color: '#1F4FD1', fill_color: '#2F6BE3' };
+    const f = businessForm(saved);
+    expect(f.fill).toBe('#2F6BE3');
+    expect(businessBody(saved, { ...f, fill: ' #00bcd4 ' })).toMatchObject({
+      primary_color: '#1F4FD1',
+      fill_color: '#00BCD4',
+    });
+    expect(businessBody(saved, { ...f, fill: '' })).toMatchObject({ fill_color: '' });
+    expect(businessBody(saved, { ...f, fill: 'sky' })).toBeNull();
+    expect(brandTextHard('#1F4FD1')).toBe(false);
+    expect(brandTextHard('#00BCD4')).toBe(true);
+    expect(brandTextHard('teal')).toBe(false);
+    expect(fillLabelHard('#2F6BE3')).toBe(false);
+    expect(fillLabelHard('#00BCD4')).toBe(false);
+    expect(fillLabelHard('#7A7A7A')).toBe(true);
+    expect(fillLabelHard('')).toBe(false);
   });
 
   it('sends only typed card fields and checks Toss key shapes', () => {

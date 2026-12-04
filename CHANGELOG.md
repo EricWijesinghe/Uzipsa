@@ -17,6 +17,8 @@ from the release branches; no tags existed for them.
   - Cancelling and refunding follow the cancel policy on what was actually paid: before the work that is the 예약금 only.
   - 재무: the summary lists payments by kind (전액 결제, 예약금, 잔금) and the console shows 예약금 and 잔금 tiles once there are any; the ledger export already names each payment's kind. A partner's settlement waits for the 잔금 as older quotes did.
   - Terms 제4조 on the website follows the switch: today's text in `full`, the 예약금 share, the coupon rule and the refund basis in `percent`. Switching to `percent` changes the terms text customers see, so announce it before switching.
+- Console 설정 › 사업장 정보 (design x04): the 대표색 (text, links, borders) and the 버튼 채움 (button fill) can now be kept apart, as in DODA's drawing. Leaving 버튼 채움 empty keeps today's behaviour: buttons use the 대표색, so a business that saved only one colour sees no change. The form warns when the 대표색 is hard to read as text on white, or when neither white nor dark text reads on the 버튼 채움, and previews both.
+- The customer and console apps paint buttons with the 버튼 채움 when it is set (`fill_color` in `/v1/brand`), else the 대표색 as before. The website does the same through two new page fields, `fill_color` and `fill_label` (`/v1/public/seller-info`); with no 버튼 채움 saved its buttons stay the 대표색 with white text.
 
 ## [3.10.3] - Unreleased
 

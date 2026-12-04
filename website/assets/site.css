@@ -9,6 +9,11 @@
      --brand these give the Dahae teals. Browsers without relative colours keep the literal before each. */
   --brand-deep: #12606F;
   --brand-deep: hsl(from var(--brand) h s calc(l - 8));
+  /* 버튼 채움 (console 설정): pages set --fill and its readable label --on-fill; unset they are the brand colour and white. */
+  --fill: var(--brand);
+  --on-fill: #fff;
+  --fill-deep: var(--brand-deep);
+  --fill-deep: hsl(from var(--fill) h s calc(l - 8));
   --teal: #1E9EBA;
   --teal: hsl(from var(--brand) h s calc(l + 9));
   --sun: #FFD95A;
@@ -99,7 +104,7 @@ select.lang { padding: 0 10px; }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 22px; border-radius: 16px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.btn-primary { background: linear-gradient(135deg, var(--brand), var(--brand-deep)); color: #fff; box-shadow: 0 14px 30px -10px var(--brand); }
+.btn-primary { background: linear-gradient(135deg, var(--fill), var(--fill-deep)); color: var(--on-fill); box-shadow: 0 14px 30px -10px var(--fill); }
 .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
 .btn:hover { transform: translateY(-2px); }
 .btn:active { transform: translateY(1px) scale(0.98); }
@@ -241,7 +246,7 @@ footer .credit { font-size: 0.8rem; margin-top: 4px; }
 
 /* Chat buttons: shown only when the owner configured them (hidden attribute otherwise). */
 .chat-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 40; }
-.chat-fab .fab { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; text-decoration: none; background: var(--brand, #187A8F); color: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
+.chat-fab .fab { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; text-decoration: none; background: var(--fill, #187A8F); color: var(--on-fill, #fff); box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
 .chat-fab .fab[hidden] { display: none; }
 
 /* Service page links under the keyword intro (seller-info seo_links): chips that wrap. */

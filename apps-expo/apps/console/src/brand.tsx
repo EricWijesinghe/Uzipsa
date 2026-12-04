@@ -7,11 +7,18 @@ import { Platform } from 'react-native';
 
 import { getBrand, secureKeyStore, useApi } from '@uzipsa/api';
 import { BrandNameProvider, i18next, pickLang, restoreLang, switchLang, useT, type Lang } from '@uzipsa/i18n';
-import { FillProvider, Icon } from '@uzipsa/ui';
+import { FillProvider, Icon, ownerFill } from '@uzipsa/ui';
 
 import { adminKey } from './kit';
 
-type Brand = { name?: unknown; name_en?: unknown; short_name?: unknown; logo_url?: unknown; primary_color?: unknown };
+type Brand = {
+  name?: unknown;
+  name_en?: unknown;
+  short_name?: unknown;
+  logo_url?: unknown;
+  primary_color?: unknown;
+  fill_color?: unknown;
+};
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
@@ -26,7 +33,7 @@ export function ConsoleBrand({ children }: { children: ReactNode }) {
   const brand = useBrandInfo().data;
   return (
     <BrandNameProvider ko={text(brand?.name)} en={text(brand?.name_en)}>
-      <FillProvider fill={text(brand?.primary_color)}>
+      <FillProvider fill={ownerFill(brand)}>
         <DocumentTitle />
         {children}
       </FillProvider>

@@ -64,7 +64,7 @@ HEAD = """<!doctype html>
   <link rel="preload" href="assets/fonts/DahaeSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <noscript><style>.reveal {{ opacity: 1; transform: none; }}</style></noscript>
-  <style>:root {{ --brand: {color}; }}</style>
+  <style>:root {{ --brand: {color}; --fill: {fill}; --on-fill: {on_fill}; }}</style>
   <script>try {{ const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
   <script defer src="assets/site.js"></script>
 </head>
@@ -78,7 +78,8 @@ HEAD = """<!doctype html>
   <main id="main" class="wrap doc">
 """
 HEAD_VALUES = {"name": NAME, "base": seller("base_url"), "og": seller("og_image"), "favicon": seller("favicon"),
-               "apple": seller("apple_icon"), "color": seller("primary_color"), "logo": seller("logo_img")}
+               "apple": seller("apple_icon"), "color": seller("primary_color"), "fill": seller("fill_color"),
+               "on_fill": seller("fill_label"), "logo": seller("logo_img")}
 
 FOOT = """  </main>
   <footer><div class="wrap cols">
@@ -256,7 +257,7 @@ def self_test():
     page = page_html("terms.html", "t", "d", published("legal_terms", TERMS))
     for field in ("legal_name", "ceo", "registration_no", "mail_order_no", "address", "hosting_provider", "support_phone",
                   "support_email", "name", "base_url", "og_image", "favicon", "apple_icon", "primary_color", "logo_img",
-                  "cancel_policy", "payment_terms"):
+                  "fill_color", "fill_label", "cancel_policy", "payment_terms"):
         assert 'httpInclude "/v1/public/seller-info?field=' + field + '"' in page, field
     assert '{{httpInclude "/v1/public/seller-info"}}' in page, "footer block"
     assert 'httpInclude "/v1/public/seller-info?field=bizcheck"' in page, "FTC lookup link comes from the API"

@@ -1,5 +1,6 @@
 package malkkeum.api.routes;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import malkkeum.api.core.Json;
 import malkkeum.api.core.SerdeJson;
 import malkkeum.domain.Serde;
@@ -88,6 +90,19 @@ class PublicPagesTest {
                 SellerRoutes.brandFragment(BASE, j("{\"google_site_verification\":\"g1\",\"naver_site_verification\":\"n&2\"}"), "verify_meta"));
         assertNull(SellerRoutes.brandFragment(BASE, b, "password"));
         assertEquals("&#123;&#123;env \"DATA_KEY\"&#125;&#125;", SellerRoutes.defuse("{{env \"DATA_KEY\"}}"));
+    }
+
+    @Test
+    void buttonFillFollowsTheBrandColourUntilSetApart() {
+        Function<String, String[]> fill = json -> new String[] {SellerRoutes.brandFragment(BASE, j(json), "fill_color"),
+            SellerRoutes.brandFragment(BASE, j(json), "fill_label")};
+        assertArrayEquals(new String[] {Brand.DEFAULT_COLOR, "#FFFFFF"}, fill.apply("{}"));
+        // Only the 대표색 saved: buttons as today, the 대표색 with white text even on a light colour.
+        assertArrayEquals(new String[] {"#00BCD4", "#FFFFFF"}, fill.apply("{\"primary_color\":\"#00BCD4\"}"));
+        assertArrayEquals(new String[] {"#2F6BE3", "#FFFFFF"}, fill.apply("{\"primary_color\":\"#1F4FD1\",\"fill_color\":\"#2F6BE3\"}"));
+        assertArrayEquals(new String[] {"#00BCD4", SellerRoutes.LABEL_INK}, fill.apply("{\"primary_color\":\"#1F4FD1\",\"fill_color\":\"#00BCD4\"}"));
+        assertArrayEquals(new String[] {"#1F4FD1", "#FFFFFF"}, fill.apply("{\"primary_color\":\"#1F4FD1\",\"fill_color\":\"red;}\"}"));
+        assertEquals(4.9, SellerRoutes.contrast("#2F6BE3", "#FFFFFF"), 0.1);
     }
 
     @Test
