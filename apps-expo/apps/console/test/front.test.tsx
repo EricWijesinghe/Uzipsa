@@ -9,6 +9,7 @@ import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 import BannersScreen from '../src/screens/banners';
 import { CommandPalette } from '../src/screens/command';
 import InboxScreen from '../src/screens/inbox';
+import LicensesScreen, { LICENSES } from '../src/screens/licenses';
 import PricingScreen from '../src/screens/pricing';
 import ScheduleScreen from '../src/screens/schedule';
 import { fail, mount, needsStepUp, sent, STEP_UP, t } from './harness';
@@ -774,5 +775,39 @@ describe('배너', () => {
     expect(await screen.findByText(t('v9BannerDeleteTitle'))).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: t('delete') }).at(-1)!);
     await waitFor(() => expect(sent(calls, 'DELETE /v1/admin/content/c1')).toHaveLength(1));
+  });
+
+  it('links a banner to a switched-on 배너에서 받기 coupon, and 없음 takes it off again', async () => {
+    const { calls } = await mount(<BannersScreen />, {
+      'GET /v1/admin/content': [{ id: 'c4', kind: 'banner', title: { ko: '첫 청소 배너' }, link: 'coupon/k0' }],
+      'GET /v1/admin/coupon-kinds': [
+        { id: 'k1', name: '첫 청소 쿠폰', amount: 15000, moment: 'banner', active: true },
+        { id: 'k2', name: '가입 축하', amount: 5000, moment: 'signup', active: true },
+        { id: 'k3', name: '지난 행사', amount: 3000, moment: 'banner', active: false },
+      ],
+      'PUT /v1/admin/content/c4': (c: FakeCall) => ({ body: { id: 'c4', ...(c.body as object) } }),
+    });
+    await fireEvent.press(await screen.findByText('첫 청소 배너'));
+    expect(await screen.findByText(t('v9BannerCoupon'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '가입 축하' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '지난 행사' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '첫 청소 쿠폰' }));
+    expect(screen.getByDisplayValue('coupon/k1')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('v9BannerNoCoupon') }));
+    expect(screen.queryByDisplayValue('coupon/k1')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '첫 청소 쿠폰' }));
+    await fireEvent.press(screen.getByRole('button', { name: t('save') }));
+    await waitFor(() => expect(sent(calls, 'PUT /v1/admin/content/c4')).toHaveLength(1));
+    expect(sent(calls, 'PUT /v1/admin/content/c4')[0]?.body).toMatchObject({ link: 'coupon/k1' });
+  });
+});
+
+describe('오픈소스 라이선스', () => {
+  it('lists the rows built from THIRD_PARTY_NOTICES.md with the built-automatically note', async () => {
+    await mount(<LicensesScreen />, {});
+    expect(screen.getByText('Caddy 2.11.9')).toBeTruthy();
+    expect(screen.getAllByText('MIT OR Apache-2.0').length).toBeGreaterThan(100);
+    expect(screen.getByText(t('licNote'))).toBeTruthy();
+    expect(LICENSES.length).toBeGreaterThan(400);
   });
 });
