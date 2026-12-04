@@ -114,8 +114,9 @@ public class Refunds {
         }
         int attempts = r.attempts() + 1;
         Refund state = failed == null ? Refund.DONE : Refund.PENDING;
-        // A refusal for a moved balance never succeeds on a retry: staff decide, the drain stops.
-        boolean parked = failed != null && failed.is(ProviderError.Kind.DECLINED) && failed.detail().equals(TossPayments.BALANCE_MOVED);
+        // A refusal for a moved balance or a test payment under live keys never succeeds on a retry: staff decide, the drain stops.
+        boolean testPayment = failed != null && failed.is(ProviderError.Kind.DECLINED) && failed.detail().equals(TossPayments.TEST_MODE_PAYMENT);
+        boolean parked = testPayment || failed != null && failed.is(ProviderError.Kind.DECLINED) && failed.detail().equals(TossPayments.BALANCE_MOVED);
         String error = failed == null ? null : failed.getMessage();
         try {
             Sql.on(db, """
@@ -125,7 +126,7 @@ public class Refunds {
         } catch (RuntimeException e) {
             LOG.error("refund outcome not saved refund={}: {}", r.id(), e.toString());
         }
-        if (parked) parkForStaff(r);
+        if (parked) parkForStaff(r, testPayment);
         if (error != null) {
             if (attempts >= REFUND_ALERT_AFTER) {
                 LOG.error("COMPENSATING REFUND STILL FAILING - check the PG console error={} provider={} tx_id={} amount={} attempts={}", error,
@@ -140,10 +141,11 @@ public class Refunds {
     }
 
     /** Opens the staff case and the ops alert for a refund that will not go through on its own. */
-    private void parkForStaff(QueuedRefund r) {
+    private void parkForStaff(QueuedRefund r, boolean testPayment) {
         try {
-            Cases.insert(db, Cases.NewCase.provider(null,
-                    "A refund was refused by the payment gateway because the payment balance changed (a cancel made outside the app). Check the payment in the payment gateway's console and refund the rest by hand."));
+            Cases.insert(db, Cases.NewCase.provider(null, testPayment
+                    ? "테스트 결제라 실제 환불이 없어요: 토스페이먼츠 테스트 키로 받은 결제(" + r.txId() + ")는 라이브 키로 환불할 수 없고 실제 돈도 오가지 않았어요. A payment made with Toss test keys cannot be refunded with live keys; no real money moved."
+                    : "A refund was refused by the payment gateway because the payment balance changed (a cancel made outside the app). Check the payment in the payment gateway's console and refund the rest by hand."));
         } catch (RuntimeException e) {
             LOG.error("refund review case not opened refund={}: {}", r.id(), e.toString());
         }

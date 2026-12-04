@@ -640,6 +640,19 @@ pub fn merge(section: Section, current: &Map<String, Value>, incoming: &Map<Stri
             out.insert(field.name.to_string(), v);
         }
     }
+    // Saved billing keys of the other mode cannot work beside the new keys (key_mode_mismatch) and the console does
+    // not show them: unless this save sends billing keys, they go.
+    let mode = |k: &str| out.get(k).and_then(Value::as_str).map(toss_key_mode);
+    let sent = |k: &str| incoming.get(k).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty());
+    if section == Section::TossPayments
+        && let (Some(billing), Some(secret)) = (mode("billing_secret_key"), mode("secret_key"))
+        && billing != secret
+        && !sent("billing_secret_key")
+        && !sent("billing_client_key")
+    {
+        out.remove("billing_secret_key");
+        out.remove("billing_client_key");
+    }
     // The Toss switch is stored on save, so the console shows what runs and a later key change keeps it.
     if section == Section::TossPayments && !out.contains_key("active") {
         let live = out.get("secret_key").and_then(Value::as_str).and_then(toss_key_mode) == Some("live");

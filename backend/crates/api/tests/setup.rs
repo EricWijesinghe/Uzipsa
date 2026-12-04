@@ -294,6 +294,96 @@ async fn toss_key_prefix_sets_the_wizard_mode_and_the_key_stays_masked(pool: PgP
     );
 }
 
+/// A paid Toss payment made with keys of `mode` (None: the keys saved now), refundable for a year.
+async fn toss_paid(db: &PgPool, mode: Option<&str>) {
+    common::seed_catalog(db).await;
+    let user: uuid::Uuid = sqlx::query_scalar("INSERT INTO users (phone, name) VALUES ('01070000077', 'mode') RETURNING id")
+        .fetch_one(db)
+        .await
+        .expect("user");
+    let booking: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO bookings (number, user_id, service_code, address, district_code, visit_date, start_hour, status, final_price, list_price, discount)
+         VALUES ('BKM-1', $1, 'studio', '{}'::jsonb, '11680', '2026-03-15', 10, 1, 50000, 50000, 0) RETURNING id",
+    )
+    .bind(user)
+    .fetch_one(db)
+    .await
+    .expect("booking");
+    sqlx::query(
+        "INSERT INTO payments (booking_id, amount, kind, status, provider, provider_tx_id, idempotency_key, provider_mode)
+         VALUES ($1, 50000, 'full', 'paid', 'tosspayments', 'km-order-1', 'km-order-1', $2)",
+    )
+    .bind(booking)
+    .bind(mode)
+    .execute(db)
+    .await
+    .expect("payment");
+}
+
+/// Saves the payment card as the owner's first save (password step-up), then unlocks it for the next save.
+async fn saved_toss_card(app: &axum::Router, pool: &PgPool, keys: Value) -> (String, String) {
+    let (token, secret) = owner_session(app, pool).await;
+    let code = owner_code(pool, &secret).await;
+    let (st, b) = common::call_owner(app, "PUT", "/v1/admin/setup/tosspayments", &token, Some(&code), keys).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    unlock(app, pool, &token, &secret, "tosspayments").await;
+    (token, secret)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn test_keys_move_to_live_keys_with_only_test_payments_and_the_stale_billing_keys_go(pool: PgPool) {
+    ensure_setup_code(&pool, Some("ABCD2345EFGH"), None).await.expect("code");
+    let app = common::app(pool.clone());
+    create_owner(&app, "ABCD2345EFGH").await;
+    let keys = json!({"client_key": "test_ck_km1", "secret_key": "test_sk_km1", "billing_client_key": "test_ck_kmb1", "billing_secret_key": "test_sk_kmb1"});
+    let (token, _) = saved_toss_card(&app, &pool, keys).await;
+    toss_paid(&pool, None).await;
+    let live = json!({"client_key": "live_ck_km1", "secret_key": "live_sk_km1"});
+    let (st, card) = call(&app, "PUT", "/v1/admin/setup/tosspayments", Some(&token), Some(live)).await;
+    assert_eq!(st, StatusCode::OK, "{card}");
+    assert_eq!(card["mode"], "live", "the card shows the live mode at once");
+    let billing = card["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["name"] == "billing_secret_key")
+        .unwrap()
+        .clone();
+    assert_eq!(billing["set"], false, "test billing keys cannot work beside live keys: {card}");
+    let mode: Option<String> = sqlx::query_scalar("SELECT provider_mode FROM payments WHERE provider_tx_id = 'km-order-1'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        mode.as_deref(),
+        Some("test"),
+        "the payment made before the move keeps the mode of the key that made it"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn live_keys_of_another_merchant_or_back_to_test_keys_are_still_refused(pool: PgPool) {
+    ensure_setup_code(&pool, Some("ABCD2345EFGH"), None).await.expect("code");
+    let app = common::app(pool.clone());
+    create_owner(&app, "ABCD2345EFGH").await;
+    let (token, _) = saved_toss_card(&app, &pool, json!({"client_key": "live_ck_km2", "secret_key": "live_sk_km2"})).await;
+    toss_paid(&pool, None).await;
+    let other = json!({"client_key": "live_ck_other", "secret_key": "live_sk_other"});
+    let (st, b) = call(&app, "PUT", "/v1/admin/setup/tosspayments", Some(&token), Some(other)).await;
+    assert_eq!(
+        (st, b["error"]["code"].clone()),
+        (StatusCode::CONFLICT, json!("gateway_account_changed")),
+        "{b}"
+    );
+    let test = json!({"client_key": "test_ck_km2", "secret_key": "test_sk_km2"});
+    let (st, b) = call(&app, "PUT", "/v1/admin/setup/tosspayments", Some(&token), Some(test)).await;
+    assert_eq!(
+        (st, b["error"]["code"].clone()),
+        (StatusCode::CONFLICT, json!("gateway_account_changed")),
+        "{b}"
+    );
+}
+
 /// 64 hex characters, the shape of a Toss 보안 키. Only ever a test value.
 const SECURITY_KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const TOSS_BODY: &str = r#"{"eventType":"payout.changed","entityBody":{"id":"p1"}}"#;

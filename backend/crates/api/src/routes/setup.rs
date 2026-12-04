@@ -763,6 +763,9 @@ async fn put_section(
     if account_changed(&s, sec, &current, &merged).await? {
         return Err(ApiError::Conflict("gateway_account_changed"));
     }
+    if sec == Section::TossPayments {
+        stamp_payment_modes(&s, &current, &merged).await?;
+    }
     if !integrations::save_section(&s.db, &s.config.data_key, sec, &merged, a.id).await? {
         return Err(ApiError::Conflict("card_locked"));
     }
@@ -816,6 +819,10 @@ async fn clear_section(State(s): State<AppState>, Admin(a): Admin, Path(code): P
     {
         return Err(ApiError::Conflict(why));
     }
+    if sec == Section::TossPayments {
+        let saved = integrations::load_section(&s.db, &s.config.data_key, sec).await?;
+        stamp_payment_modes(&s, &saved, &Map::new()).await?;
+    }
     // The row stays, locked and empty: a non-owner admin cannot re-save the card without an unlock.
     if !integrations::save_section(&s.db, &s.config.data_key, sec, &Map::new(), a.id).await? {
         return Err(ApiError::Conflict("card_locked"));
@@ -860,29 +867,47 @@ async fn gateway_in_use(db: &PgPool, gw: Gateway, providers: &[&str]) -> Result<
     })
 }
 
-/// Whether re-saving the payment card with `merged` would send the rows on its gateway to another account: a Toss
-/// secret that cannot read its MID's newest payment (lookups and refunds would go to another MID). A new key of the same account passes, so a leaked key can still be replaced.
+/// Whether re-saving the payment card would send the rows on its gateway to another account: a Toss secret
+/// that cannot read its MID's newest payment. A new key of the same account passes. Like is compared with like:
+/// a live key cannot read test payments, so only payments made in the new key's mode count, and a move from test
+/// to live keys with no live payment yet is allowed. A move from live back to test keys needs a gateway with
+/// nothing on it, so real money is never left without the key that refunds it.
 async fn account_changed(s: &AppState, sec: Section, current: &Map<String, Value>, merged: &Map<String, Value>) -> ApiResult<bool> {
     let field = |m: &Map<String, Value>, k: &str| m.get(k).and_then(Value::as_str).map(str::to_owned);
     let toss = [crate::providers::TOSS, crate::providers::TOSS_BILLING];
     match sec {
         Section::TossPayments => {
-            for (key, provider) in [("secret_key", toss[0]), ("billing_secret_key", toss[1])] {
+            for (key, provider) in TOSS_KEYS {
                 let Some(old) = field(current, key) else { continue };
                 let new = field(merged, key);
                 if new.as_deref() == Some(old.as_str()) {
                     continue;
                 }
+                let old_mode = integrations::toss_key_mode(&old);
+                // Billing keys dropped by a mode move (integrations::merge) go where the card goes.
+                let new_mode = new
+                    .clone()
+                    .or_else(|| field(merged, "secret_key"))
+                    .as_deref()
+                    .and_then(integrations::toss_key_mode);
+                let to_live = old_mode == Some("test") && new_mode == Some("live");
+                let to_test = old_mode == Some("live") && new_mode == Some("test");
+                // Rows without a mode were made with the key being replaced (stamp_payment_modes).
                 let newest: Option<String> = sqlx::query_scalar(
                     "SELECT provider_tx_id FROM payments WHERE provider = $1 AND provider_tx_id IS NOT NULL
+                       AND COALESCE(provider_mode, $2::text) IS NOT DISTINCT FROM $3::text
                        AND NOT EXISTS (SELECT 1 FROM demo_rows d WHERE d.tbl = 'payments' AND d.row_key = payments.id::text)
                      ORDER BY created_at DESC LIMIT 1",
                 )
                 .bind(provider)
+                .bind(old_mode)
+                .bind(new_mode)
                 .fetch_optional(&s.db)
                 .await?;
                 let same_mid = match (new, newest) {
-                    (Some(new), Some(order)) if !s.config.dev_mode => toss_payments::reads_order(&s.providers, &new, &order).await?,
+                    (Some(new), Some(order)) if !to_test && !s.config.dev_mode => toss_payments::reads_order(&s.providers, &new, &order).await?,
+                    // A first move to live keys: nothing a live key could read yet, and test payments move no real money.
+                    (_, None) if to_live => true,
                     // Nothing to read with the new key: only a gateway with nothing on it may change.
                     _ => gateway_in_use(&s.db, Gateway::TossPayments, &toss).await?.is_none(),
                 };
@@ -894,6 +919,28 @@ async fn account_changed(s: &AppState, sec: Section, current: &Map<String, Value
         }
         _ => Ok(false),
     }
+}
+
+/// The payment card's secret fields and the `payments.provider` each one charges and refunds.
+const TOSS_KEYS: [(&str, &str); 2] = [("secret_key", crate::providers::TOSS), ("billing_secret_key", crate::providers::TOSS_BILLING)];
+
+/// Before a Toss key is replaced or cleared, the payments still without a mode get the mode of the key that made
+/// them, so the account check and refunds tell test payments from live ones after a move between test and live keys.
+async fn stamp_payment_modes(s: &AppState, current: &Map<String, Value>, merged: &Map<String, Value>) -> ApiResult<()> {
+    for (key, provider) in TOSS_KEYS {
+        let Some(old) = current.get(key).and_then(Value::as_str) else { continue };
+        if merged.get(key).and_then(Value::as_str) == Some(old) {
+            continue;
+        }
+        if let Some(mode) = integrations::toss_key_mode(old) {
+            sqlx::query("UPDATE payments SET provider_mode = $2 WHERE provider = $1 AND provider_mode IS NULL")
+                .bind(provider)
+                .bind(mode)
+                .execute(&s.db)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// Owner unlock of a saved card for `UNLOCK_TTL_SECS`. Every outcome is audited; no secret is in the record.
