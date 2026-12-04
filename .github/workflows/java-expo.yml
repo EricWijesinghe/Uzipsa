@@ -3,26 +3,54 @@ name: java-expo
 # Java server (backend-java/) and Expo apps (apps-expo/). The Rust reference tree for the Java build and the parity
 # runs is backend/ of the ref under test, so a branch's new migrations are in the Java build, its tests and both servers.
 # GitHub-hosted runners only; no secrets are used: every key below is a fixed CI-only value.
+# Pull requests and master pushes run only the jobs their files can affect (scripts/ci/changes.sh); tags (release.yml),
+# workflow_dispatch and the nightly run at 03:00 KST run every job, the macOS iOS build included.
 on:
   push:
     branches: [master]
   pull_request:
+  schedule:
+    - cron: "0 18 * * *" # 03:00 KST
   workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Master, tags, nightly and release runs are never cancelled or
+# replaced (own group per run): the release gate needs java-expo.yml green on the master head commit.
+# workflow = the caller (release) when called, so the group never matches the caller's own.
 concurrency:
-  group: port-ci-${{ github.workflow }}-${{ github.ref }} # workflow = the caller (release) when called: never cancels a push run
-  cancel-in-progress: true
+  group: port-ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      java: ${{ steps.f.outputs.java }}
+      expo: ${{ steps.f.outputs.expo }}
+      android: ${{ steps.f.outputs.android }}
+      ios: ${{ steps.f.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: f
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: bash scripts/ci/changes.sh >> "$GITHUB_OUTPUT" && cat "$GITHUB_OUTPUT"
+
   java:
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -52,7 +80,7 @@ jobs:
       - run: chmod +x backend-java/gradlew
       - name: Build, unit and API tests
         working-directory: backend-java
-        run: ./gradlew -PrustBackend="$RUST_TREE" build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry-net.sh" ./gradlew -PrustBackend="$RUST_TREE" build # rerun only on a download error (Maven Central 429)
       - name: Database tests (scratch database, wiped)
         working-directory: backend-java
         env: { TEST_DATABASE_URL: "postgres://postgres:localdev@localhost:5432/uzipsa_test" }
@@ -71,6 +99,8 @@ jobs:
   # Rust reference (backend/) and the Java jar share one scratch database for the contract suite
   # (ParityTest diffs them), then the differential replay builds its own databases and runs headless.
   parity: # runs beside java (builds its own jar), for faster feedback
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     services:
@@ -124,7 +154,7 @@ jobs:
         run: cargo build --locked --release -p api
       - name: Build the Java jar against the same Rust tree
         working-directory: backend-java
-        run: chmod +x gradlew && ./gradlew -PrustBackend="$RUST_TREE" :api:bootJar
+        run: chmod +x gradlew && bash "$GITHUB_WORKSPACE/scripts/ci/retry-net.sh" ./gradlew -PrustBackend="$RUST_TREE" :api:bootJar
       - name: PostgreSQL client
         run: command -v psql >/dev/null || sudo apt-get install -y -qq postgresql-client >/dev/null
       - name: Seed the scratch database and start both servers
@@ -213,6 +243,8 @@ jobs:
 
   # Expo customer, console and team apps: type, lint, unit tests, the banned-API scan, and the web bundles' base paths.
   expo:
+    needs: changes
+    if: needs.changes.outputs.expo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -250,6 +282,8 @@ jobs:
   # left-out sections and browser-only modules resolved to their stand-ins, and the check fails a bundle that still
   # carries admin or developer code. Plain JS output (no bytecode) so the check reads the strings. No signing, no upload.
   console-native-bundles:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -281,6 +315,8 @@ jobs:
 
   # Native Android build of the customer app for testing only (debug keystore, not a store build).
   android-apk: # runs beside expo, for faster feedback
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -327,7 +363,7 @@ jobs:
         run: npx expo prebuild -p android --no-install
       - name: Assemble the release APK
         working-directory: apps-expo/apps/customer/android
-        run: chmod +x gradlew && ./gradlew assembleRelease
+        run: chmod +x gradlew && bash "$GITHUB_WORKSPACE/scripts/ci/retry-net.sh" ./gradlew assembleRelease
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -339,6 +375,8 @@ jobs:
   # Team app (M3.1): type check and tests of the team app and the packages it uses, then a release APK signed with the
   # debug keystore, for testing only (no store submission). The API address is a CI placeholder.
   team-android-apk:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -376,7 +414,7 @@ jobs:
         run: npx expo prebuild -p android --no-install
       - name: Assemble the release APK
         working-directory: apps-expo/apps/team/android
-        run: chmod +x gradlew && ./gradlew assembleRelease
+        run: chmod +x gradlew && bash "$GITHUB_WORKSPACE/scripts/ci/retry-net.sh" ./gradlew assembleRelease
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -393,10 +431,14 @@ jobs:
       - name: Compile the console desk app
         working-directory: apps-expo/apps/console/android
         env: { APP_VARIANT: staff }
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: chmod +x gradlew && bash "$GITHUB_WORKSPACE/scripts/ci/retry-net.sh" ./gradlew assembleDebug
 
   # Proves the native iOS code (incl. the legacy-session module) compiles for the simulator; no signing, no upload.
+  # macOS runners are scarce: only when iOS-relevant files change (native code, app config, plugins, native
+  # dependencies), on tags and nightly.
   ios-prebuild:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 100
     env:

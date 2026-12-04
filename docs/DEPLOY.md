@@ -40,12 +40,13 @@ confirmed by the server with the secret key. Turning the switch off brings the F
 ## 0. Release gate
 
 A `v<VER>` tag runs `release.yml`, which first calls `ci.yml` (lint, tests, analyzers, goldens,
-migrations, native and supply-chain checks) and `e2e.yml` on the tagged commit. `e2e.yml` builds and
+migrations, native and supply-chain checks), `java-expo.yml` and `e2e.yml` on the tagged commit, every job of each. `e2e.yml` builds and
 scans both server images on a GitHub-hosted VM and runs the real `deploy/install.sh` against them as
 root (`deploy/e2e-install.sh`: install, backup and restore, re-run upgrade, broken release → automatic
 rollback, update, uninstall). Images are pushed and signed, and the installer is published, only after
-both pass (`images: needs: [test, e2e]`). `e2e.yml` also runs on every push to `master` and on pull
-requests that touch the installer or the server build; `ci.yml` runs on every push and pull request.
+all pass (`images: needs: [test, e2e, java]`). All three also run on every push to `master`, every pull
+request and nightly at 03:00 KST; on a pull request or a master push only the jobs the change can affect
+run (`scripts/ci/changes.sh`, [OPERATIONS.md](OPERATIONS.md) §4 CI).
 
 ## 1. One-time setup (developer)
 
