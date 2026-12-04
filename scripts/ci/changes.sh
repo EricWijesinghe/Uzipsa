@@ -12,9 +12,9 @@ set -euo pipefail
 JOB_GROUPS=(backend app java expo android ios install)
 declare -A RE
 # Rust server tests (ci.yml backend, supply-chain).
-RE[backend]='^(backend/|scripts/smoke\.py$|scripts/ci/backup-drill\.sh$)'
+RE[backend]='^(backend/|scripts/smoke\.py$|scripts/ci/(backup-drill\.sh|check-notices\.py)$)'
 # Flutter apps (ci.yml app-analyze, app-test, goldens).
-RE[app]='^(app/|\.github/actions/|scripts/ci/goldens\.sh$)'
+RE[app]='^(app/|\.github/actions/|scripts/ci/(goldens\.sh|check-notices\.py)$)'
 # Java build, database tests and parity: the Java build reads backend/ (migrations, Rust reference), and the
 # Expo apps' API contract (the OpenAPI copy and its generated types) is shared with the server.
 RE[java]='^(backend-java/|backend/|apps-expo/packages/api/openapi\.json$|apps-expo/packages/api/src/gen/)'
@@ -22,11 +22,12 @@ RE[java]='^(backend-java/|backend/|apps-expo/packages/api/openapi\.json$|apps-ex
 RE[expo]='^(apps-expo/|website/)'
 # Android APKs and the console store bundles.
 RE[android]='^apps-expo/'
-# iOS simulator builds (macOS runner): native code, config, plugins, native dependencies.
-RE[ios]='^apps-expo/(package(-lock)?\.json$|apps/[^/]+/(app\.config\.|eas\.json$|package\.json$|modules/|plugins/))|^apps-expo/.*/ios/'
+# iOS simulator builds (macOS runner): native code, config (and the files app.config.ts imports), plugins, native
+# dependencies (an app's or a shared package's package.json).
+RE[ios]='^apps-expo/(package(-lock)?\.json$|packages/[^/]+/package\.json$|apps/[^/]+/(app\.config\.|eas\.json$|package\.json$|privacy-manifest\.|variants\.|modules/|plugins/))|^apps-expo/.*/ios/'
 # Install end to end: what goes into the images or the installer (the paths e2e.yml filtered pull requests on).
 RE[install]='^(deploy/|backend/(crates/|migrations/|Dockerfile$|\.dockerignore$|Cargo\.lock$|rust-toolchain\.toml$)|backend-java/|apps-expo/|\.dockerignore$|scripts/e2e/|scripts/ci/api-impl\.sh$|scripts/smoke\.py$)'
-RE_ALL='^(scripts/ci/changes\.sh$|\.github/workflows/(ci|java-expo|e2e)\.yml$)'
+RE_ALL='^(scripts/ci/(changes|retry-net)\.sh$|\.github/workflows/(ci|java-expo|e2e)\.yml$)'
 
 all() { for g in "${JOB_GROUPS[@]}"; do echo "$g=true"; done; }
 
@@ -73,6 +74,10 @@ CHANGELOG.md' ''
   check 'apps-expo/apps/console/app.config.ts' 'expo android ios install'
   check 'apps-expo/package-lock.json' 'expo android ios install'
   check 'deploy/install.sh' 'install'
+  check 'apps-expo/packages/ui/package.json' 'expo android ios install'
+  check 'apps-expo/apps/team/privacy-manifest.js' 'expo android ios install'
+  check 'scripts/ci/check-notices.py' 'backend app'
+  check 'scripts/ci/retry-net.sh' 'backend app java expo android ios install'
   check 'app/apps/customer/lib/main.dart' 'app'
   check '.github/workflows/java-expo.yml' 'backend app java expo android ios install'
   check 'scripts/ci/changes.sh' 'backend app java expo android ios install'
