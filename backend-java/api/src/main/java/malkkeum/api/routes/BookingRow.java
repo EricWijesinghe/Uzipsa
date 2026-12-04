@@ -23,7 +23,8 @@ public record BookingRow(UUID id, String number, UUID userId, String serviceCode
         String districtCode, LocalDate visitDate, short startHour, Integer minutes, short status, Object answers, Long estimate, Long finalPrice,
         Long deposit, Long listPrice, long discount, long paidAmount, boolean balancePaid, UUID couponId, String teamName, UUID proId,
         Object visitNotes, Object household, Object reschedule, Instant cancelledAt, Instant completedAt, Instant createdAt, Instant updatedAt,
-        Instant checkedInAt, Instant checkedOutAt, Instant payDueAt, boolean entryCodeSet, UUID threadId, Object photos, boolean reviewed) {
+        Instant checkedInAt, Instant checkedOutAt, Instant payDueAt, boolean entryCodeSet, UUID threadId, Object photos, boolean reviewed,
+        Short depositPercent) {
 
     public static final String BOOKING_COLS = """
             b.id, b.number, b.user_id, b.service_code, b.unit_index, b.unit_counts, b.address, b.district_code, b.visit_date, b.start_hour, b.minutes, b.status,
@@ -32,7 +33,10 @@ public record BookingRow(UUID id, String number, UUID userId, String serviceCode
                 b.pay_due_at, (b.access_code_enc IS NOT NULL) AS entry_code_set,
                 (SELECT t.id FROM chat_threads t WHERE t.booking_id = b.id AND t.audience = 'customer') AS thread_id,
                 (SELECT jsonb_build_object('before', c.before_photos, 'after', c.after_photos) FROM completion_reports c WHERE c.booking_id = b.id) AS photos,
-                EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) AS reviewed""";
+                EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) AS reviewed, b.deposit_percent""";
+
+    /** Sent with deposit_mode percent: the deposit now, the 잔금 after the work (a coupon comes off the 잔금 first). */
+    public boolean splitPay() { return depositPercent != null; }
 
     public BookingStatus statusEnum() {
         return BookingStatus.fromI16(status).orElseThrow(() -> ApiError.internal("bad status", null));
@@ -45,7 +49,7 @@ public record BookingRow(UUID id, String number, UUID userId, String serviceCode
                 json(rs, 13), int8(rs, 14), int8(rs, 15), int8(rs, 16), int8(rs, 17), rs.getLong(18), rs.getLong(19), rs.getBoolean(20),
                 rs.getObject(21, UUID.class), rs.getString(22), rs.getObject(23, UUID.class), json(rs, 24), json(rs, 25), json(rs, 26), ts(rs, 27),
                 ts(rs, 28), ts(rs, 29), ts(rs, 30), ts(rs, 31), ts(rs, 32), ts(rs, 33), rs.getBoolean(34), rs.getObject(35, UUID.class), json(rs, 36),
-                rs.getBoolean(37));
+                rs.getBoolean(37), short2(rs, 38));
     }
 
     static Short short2(ResultSet rs, int i) throws SQLException {

@@ -635,7 +635,7 @@ pub async fn complete_job(s: &AppState, b: &BookingRow, pro: Uuid, member: Optio
     let fee_bps: i32 = sqlx::query_scalar("SELECT fee_bps FROM pros WHERE id = $1").bind(pro).fetch_one(&s.db).await?;
     let p = payout(Won(gross), i64::from(fee_bps));
     // A quote job is paid out only after the customer's balance is in; one paid in full up front waits for nothing.
-    let (payout_on, state) = if b.answers.is_some() && !b.balance_paid {
+    let (payout_on, state) = if (b.answers.is_some() || b.split_pay()) && !b.balance_paid {
         (None, "waiting_balance")
     } else {
         (Some(payout_date(today)), "pending")
@@ -691,6 +691,7 @@ pub async fn complete_job(s: &AppState, b: &BookingRow, pro: Uuid, member: Optio
         best_effort("chat", chat::post_system(s, t, "job_completed", json!({}))).await;
     }
     deliver(s, notice, Utc::now()).await;
+    super::consult::request_balance(s, b).await;
     Ok(Completed {
         net: p.net.0,
         payout_date: payout_on,

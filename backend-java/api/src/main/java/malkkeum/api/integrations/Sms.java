@@ -171,6 +171,8 @@ public class Sms {
     public static final String TPL_COMPLETED = "booking.completed";
     public static final String TPL_RECEIPT = "payment.receipt";
     public static final String TPL_CANCELLED = "booking.cancelled";
+    /** The 잔금 request after the work on a booking sent with deposit_mode percent. */
+    public static final String TPL_BALANCE_DUE = "booking.balance_due";
 
     /**
      * Notify kind + data -> transactional alert template key; empty means in-app and push only. Status codes follow
@@ -186,6 +188,7 @@ public class Sms {
             case "booking.arrival" -> Optional.of(TPL_ARRIVAL);
             case "payment.receipt" -> Optional.of(TPL_RECEIPT);
             case "booking.cancelled" -> Optional.of(TPL_CANCELLED);
+            case "booking.balance_due" -> Optional.of(TPL_BALANCE_DUE);
             default -> Optional.empty();
         };
     }

@@ -82,6 +82,29 @@ public class Consult {
     /** Hours a new payment request stays payable (owner setting payment_request_hours). */
     public long requestHours() { return SettingsRegistry.getInt(db, cfg, "payment_request_hours"); }
 
+    /**
+     * The share of the price a new payment request asks for now (owner settings deposit_mode and deposit_percent), or
+     * null when it asks for the whole price (deposit_mode full, the default).
+     */
+    public Integer depositPercent() {
+        if (!"percent".equals(SettingsRegistry.getText(db, cfg, "deposit_mode"))) return null;
+        return (int) SettingsRegistry.getInt(db, cfg, "deposit_percent");
+    }
+
+    /** {@code percent} of the price rounded to 100 won, at least 100 won and never more than the price. */
+    public static Won depositFor(Won price, long percent) {
+        Won share = price.timesBps(percent * 100).round100();
+        return share.value() < 100 ? new Won(Math.min(100, price.value())) : share.min(price);
+    }
+
+    /**
+     * Amount due now once a coupon of {@code discount} is on a request sent with {@code percent}: the coupon comes off the
+     * 잔금 first, and only the part larger than the 잔금 lowers the deposit.
+     */
+    public static long depositAfterCoupon(long price, long percent, long discount) {
+        return Math.max(0, Math.min(depositFor(new Won(price), percent).value(), price - discount));
+    }
+
     /** What a request asks for, priced as an estimate only. */
     record Ask(Quote.QuoteAnswers answers, Long estimate, Integer minutes, long peak, short[] unitCounts) {}
 
@@ -227,15 +250,16 @@ public class Consult {
         tx.executeWithoutResult(s -> {
             // One coupon change per customer at a time: two requests swapping coupons cannot deadlock on each other's rows.
             Sql.on(db, "SELECT pg_advisory_xact_lock(hashtext($1))", "coupon-user:" + user).query(String.class).optional();
-            record Row(short status, Long price, Long due, long discount, Instant payDue, String serviceCode) {}
-            Row r = Sql.on(db, "SELECT status, final_price, deposit, discount, pay_due_at, service_code FROM bookings WHERE id = $1 FOR UPDATE", id)
-                    .query((rs, n) -> new Row(rs.getShort(1), BookingRow.int8(rs, 2), BookingRow.int8(rs, 3), rs.getLong(4), BookingRow.ts(rs, 5), rs.getString(6)))
+            record Row(short status, Long price, Long due, long discount, Instant payDue, String serviceCode, Short percent) {}
+            Row r = Sql.on(db, "SELECT status, final_price, deposit, discount, pay_due_at, service_code, deposit_percent FROM bookings WHERE id = $1 FOR UPDATE", id)
+                    .query((rs, n) -> new Row(rs.getShort(1), BookingRow.int8(rs, 2), BookingRow.int8(rs, 3), rs.getLong(4), BookingRow.ts(rs, 5), rs.getString(6),
+                            BookingRow.short2(rs, 7)))
                     .single();
             if (r.status() != BookingStatus.CONSULTATION.asI16()) throw ApiError.conflict("already_confirmed");
             if (r.price() == null || r.due() == null) throw ApiError.conflict("quote_not_sent");
             if (r.payDue() != null && !r.payDue().isAfter(Instant.now())) throw ApiError.conflict("payment_request_expired");
-            // A quote paid in two parts (deposit, then balance) takes no coupon.
-            if (r.due() + r.discount() < r.price()) throw ApiError.conflict("coupon_not_allowed");
+            // A quote paid in two parts (deposit, then balance) takes no coupon, unless it was sent with deposit_mode percent.
+            if (r.percent() == null && r.due() + r.discount() < r.price()) throw ApiError.conflict("coupon_not_allowed");
             Sql.on(db, "UPDATE coupons SET used_booking_id = NULL WHERE used_booking_id = $1", id).update();
             long discount = 0;
             if (couponId != null) {
@@ -243,7 +267,8 @@ public class Consult {
                 discount = coupon.discountFor(new Won(r.price()), r.serviceCode(), Instant.now()).value();
                 Sql.on(db, "UPDATE coupons SET used_booking_id = $2 WHERE id = $1", couponId, id).update();
             }
-            Sql.on(db, "UPDATE bookings SET coupon_id = $2, discount = $3, deposit = final_price - $3, updated_at = now() WHERE id = $1", id, couponId, discount).update();
+            long due = r.percent() == null ? r.price() - discount : depositAfterCoupon(r.price(), r.percent(), discount);
+            Sql.on(db, "UPDATE bookings SET coupon_id = $2, discount = $3, deposit = $4, updated_at = now() WHERE id = $1", id, couponId, discount, due).update();
         });
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", id.toString()));
         return BookingRow.load(db, id);
@@ -255,6 +280,7 @@ public class Consult {
         if (b.threadId() != null) Util.bestEffort("chat", () -> chat.postSystem(b.threadId(), "job_completed", new TreeMap<>()));
         notify.notify(Recipient.user(b.userId()), "booking.completed", "청소가 끝났어요", "어떠셨나요? 후기를 남겨 주세요",
                 Json.obj("booking_id", b.id().toString(), "status", (long) BookingStatus.COMPLETED.asI16()));
+        BookingCore.requestBalance(notify, chat, b);
         notify.send(Recipient.STAFF, "booking.updated", Json.obj("booking_id", b.id().toString()));
     }
 
@@ -314,13 +340,13 @@ public class Consult {
 
     /**
      * Paid visits with no partner, from the day after the visit date: completed (owner setting auto_complete_visits).
-     * Only bookings paid through a payment request (pay_due_at set) and paid in full qualify: older bookings, and a
-     * deposit-only payment, stay with staff.
+     * Only bookings paid through a payment request (pay_due_at set) and paid in full qualify, or sent with deposit_mode
+     * percent (their 잔금 request goes out on completion): older bookings, and an older deposit-only quote, stay with staff.
      */
     public int autoCompleteVisits() {
         if (!SettingsRegistry.getFlag(db, cfg, "auto_complete_visits")) return 0;
         String due = "status IN (1, 2) AND pro_id IS NULL AND pay_due_at IS NOT NULL AND visit_date < " + Util.KST_TODAY
-                + " AND (balance_paid OR paid_amount + discount >= final_price) AND " + AUTOMATED;
+                + " AND (balance_paid OR paid_amount + discount >= final_price OR deposit_percent IS NOT NULL) AND " + AUTOMATED;
         List<UUID> ids = Sql.on(db, "SELECT id FROM bookings WHERE " + due + " ORDER BY visit_date LIMIT $1", (long) BATCH).query(UUID.class).list();
         int done = 0;
         for (UUID id : ids) {

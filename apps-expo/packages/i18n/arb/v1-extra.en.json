@@ -1905,5 +1905,21 @@
   "cSetupUnlockFirst": "Unlock first (password check)",
   "err_virtual_account_too_late": "Less than a day is left to pay, so a virtual account cannot be used. Please pay by card or bank transfer.",
   "err_test_mode_payment": "This was a test payment, so there is no real refund. A payment made with test keys cannot be looked up or refunded with live keys. Check it in the Toss Payments developer center's test history.",
-  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine."
+  "err_gateway_account_changed": "Payments or refunds on this gateway still belong to the current Toss Payments merchant (MID), so it can't switch to another merchant's keys. A new key from the same merchant, or moving that merchant from test keys to live keys, is fine.",
+  "ruleDepositMode": "How a payment request is paid",
+  "ruleDepositPercent": "Deposit share (%, with deposit first)",
+  "ruleChoice_full": "Full payment after the consultation",
+  "ruleChoice_percent": "Deposit first, balance after the work",
+  "sys_balance_due": "The work is done. Please pay the balance of {amount}.",
+  "sys_balance_paid": "The balance of {amount} is paid. Thank you.",
+  "splitPayDeposit": "Pay the deposit",
+  "splitQuoteLine": "Pay the {deposit} deposit now and the {balance} balance after the work. A coupon comes off the balance first.",
+  "splitBalanceTitle": "Balance payment",
+  "splitBalancePay": "Pay the balance",
+  "splitBalanceLine": "The work is done. Please pay the rest.",
+  "splitDepositNow": "Deposit to pay now",
+  "splitBalanceLater": "Balance to pay after the work",
+  "err_points_balance_only": "Points can't be used on the deposit. Use them when you pay the balance.",
+  "finPayKind_deposit": "Deposit",
+  "finPayKind_balance": "Balance"
 }

@@ -95,6 +95,8 @@ pub const TPL_ARRIVAL: &str = "booking.arrival";
 pub const TPL_COMPLETED: &str = "booking.completed";
 pub const TPL_RECEIPT: &str = "payment.receipt";
 pub const TPL_CANCELLED: &str = "booking.cancelled";
+/// The 잔금 request after the work on a booking sent with deposit_mode percent (SMS until a template is approved).
+pub const TPL_BALANCE_DUE: &str = "booking.balance_due";
 /// Every key the setup wizard accepts in the solapi `templates` map.
 pub const TEMPLATE_KEYS: [&str; 7] = [
     TPL_CONFIRMED,
@@ -119,6 +121,7 @@ pub fn alert_key(kind: &str, data: &Value) -> Option<&'static str> {
         "booking.arrival" => Some(TPL_ARRIVAL),
         "payment.receipt" => Some(TPL_RECEIPT),
         "booking.cancelled" => Some(TPL_CANCELLED),
+        "booking.balance_due" => Some(TPL_BALANCE_DUE),
         _ => None,
     }
 }

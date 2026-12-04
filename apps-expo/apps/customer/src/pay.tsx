@@ -12,6 +12,7 @@ import {
   listCoupons,
   paymentMethods,
   queryKeys,
+  startBalanceCheckout,
   startCheckout,
   tossPayUrl,
   useApi,
@@ -72,7 +73,8 @@ type Priced = Booking & { final_price: number; deposit: number };
 type Step =
   | { kind: 'coupon'; booking: Booking; quoteId: string; coupons: Coupon[] }
   | { kind: 'confirm'; booking: Priced; quoteId: string }
-  | { kind: 'method'; booking: Priced; quoteId: string; methods: string[] };
+  | { kind: 'method'; booking: Priced; quoteId: string; methods: string[] }
+  | { kind: 'balanceMethod'; bookingId: string; methods: string[] };
 
 /** The server names its built-in coupons `welcome_any` / `welcome_studio`; the console's coupons are free text. */
 const BUILT_IN_COUPONS: Record<string, MessageKey> = {
@@ -97,6 +99,8 @@ function priced(b: Booking): Priced | null {
  */
 export function usePay(): {
   start: (bookingId: string, quoteId: string) => Promise<void>;
+  /** The 잔금 the server asked for after the work (deposit_mode percent): method, then the hosted Toss page. */
+  startBalance: (bookingId: string) => Promise<void>;
   busy: boolean;
   ui: ReactNode;
 } {
@@ -161,6 +165,32 @@ export function usePay(): {
       await openPayPage(api, router, intent, b.id);
     });
 
+  /** The Toss checkout methods this device can open. */
+  const checkoutMethods = async () => {
+    const methods = (await paymentMethods(api))
+      .filter((m) => m.flow === 'checkout' && m.gateway === 'tosspayments')
+      // Apple Pay opens only on Apple devices.
+      .filter((m) => m.code !== 'applepay' || Platform.OS === 'ios')
+      .map((m) => m.code);
+    if (methods.length === 0) throw Object.assign(new Error('disabled'), { code: 'payment_method_disabled' });
+    return methods;
+  };
+
+  const balanceCheckout = (bookingId: string, method: string) =>
+    run(async () => {
+      const intent = await startBalanceCheckout(api, bookingId, method);
+      setStep(null);
+      await openPayPage(api, router, intent, bookingId);
+    });
+
+  const startBalance = (bookingId: string) =>
+    run(async () => {
+      const methods = await checkoutMethods();
+      const only = methods.length === 1 ? methods[0] : undefined;
+      if (only) await balanceCheckout(bookingId, only);
+      else setStep({ kind: 'balanceMethod', bookingId, methods });
+    });
+
   const pay = (b: Priced, quoteId: string) =>
     run(async () => {
       if (b.deposit === 0) {
@@ -175,13 +205,8 @@ export function usePay(): {
         toast(t('apPgDoneTitle'));
         return;
       }
-      const methods = (await paymentMethods(api))
-        .filter((m) => m.flow === 'checkout' && m.gateway === 'tosspayments')
-        // Apple Pay opens only on Apple devices.
-        .filter((m) => m.code !== 'applepay' || Platform.OS === 'ios')
-        .map((m) => m.code);
+      const methods = await checkoutMethods();
       const only = methods.length === 1 ? methods[0] : undefined;
-      if (methods.length === 0) throw Object.assign(new Error('disabled'), { code: 'payment_method_disabled' });
       if (only) await checkout(b, quoteId, only);
       else setStep({ kind: 'method', booking: b, quoteId, methods });
     });
@@ -222,7 +247,9 @@ export function usePay(): {
       <ConfirmDialog
         visible={step?.kind === 'confirm'}
         title={t('payConfirmTitle')}
-        confirmLabel={t('quotePayFull')}
+        confirmLabel={t(
+          step?.kind === 'confirm' && laterBalance(step.booking) > 0 ? 'splitPayDeposit' : 'quotePayFull',
+        )}
         cancelLabel={t('cancel')}
         busy={busy}
         onCancel={close}
@@ -232,8 +259,15 @@ export function usePay(): {
           <View style={s.list}>
             <InfoRow label={t('payQuoteAmount')} value={won(step.booking.final_price)} />
             <InfoRow label={t('payCouponDiscount')} value={`−${won(step.booking.discount ?? 0)}`} />
+            {laterBalance(step.booking) > 0 ? (
+              <InfoRow label={t('splitBalanceLater')} value={won(laterBalance(step.booking))} />
+            ) : null}
             <Hairline />
-            <InfoRow label={t('payDueAmount')} value={won(step.booking.deposit)} strong />
+            <InfoRow
+              label={t(laterBalance(step.booking) > 0 ? 'splitDepositNow' : 'payDueAmount')}
+              value={won(step.booking.deposit)}
+              strong
+            />
           </View>
         ) : null}
       </ConfirmDialog>
@@ -251,10 +285,27 @@ export function usePay(): {
           </View>
         ) : null}
       </BottomSheet>
+      <BottomSheet
+        visible={step?.kind === 'balanceMethod'}
+        title={t('apPgPickMethod')}
+        onClose={close}
+        closeLabel={t('close')}
+      >
+        {step?.kind === 'balanceMethod' ? (
+          <View style={s.list}>
+            {step.methods.map((m) => (
+              <ListRow key={m} title={methodLabel(m, t)} onPress={() => void balanceCheckout(step.bookingId, m)} />
+            ))}
+          </View>
+        ) : null}
+      </BottomSheet>
     </>
   );
-  return { start, busy, ui };
+  return { start, startBalance, busy, ui };
 }
+
+/** The 잔금 left for after the work once the amount due now is paid (deposit_mode percent); 0 when paid in full. */
+export const laterBalance = (b: Priced) => Math.max(0, b.final_price - (b.discount ?? 0) - b.deposit);
 
 const s = StyleSheet.create({
   list: { gap: space.xs, paddingBottom: space.lg },

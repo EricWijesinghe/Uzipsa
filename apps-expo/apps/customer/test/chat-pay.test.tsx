@@ -81,6 +81,9 @@ function server(
     methods?: string[];
     intent?: Record<string, unknown>;
     confirm?: () => { status?: number; body: unknown };
+    /** Body of the payment card m2 (default: paid in full). */
+    quote?: Record<string, unknown>;
+    booking?: unknown;
   } = {},
 ) {
   const sent: unknown[] = [];
@@ -107,7 +110,7 @@ function server(
         return {
           body: [
             msg('m1', 'system', { code: 'consultation_received', params: {} }),
-            msg('m2', 'quote', QUOTE_BODY),
+            msg('m2', 'quote', opts.quote ?? QUOTE_BODY),
             ...(opts.messages ?? []),
             ...sent,
           ],
@@ -127,7 +130,7 @@ function server(
       case 'POST /v1/uploads':
         return { body: { url: 'https://cdn.test/p.jpg' } };
       case 'GET /v1/bookings/b1':
-        return { body: REQUESTED };
+        return { body: opts.booking ?? REQUESTED };
       case 'GET /v1/me/coupons':
         return {
           body: opts.coupons ?? [
@@ -548,5 +551,78 @@ describe('payment confirmation', () => {
     expect(await screen.findByText('입금 계좌가 준비됐어요')).toBeTruthy();
     expect(screen.getByText('국민 123-45')).toBeTruthy();
     expect(screen.getByText('1월 12일까지 입금해 주세요')).toBeTruthy();
+  });
+});
+
+describe('deposit first, balance after the work (owner setting deposit_mode percent)', () => {
+  const SPLIT = { ...QUOTE_BODY, final_price: 300000, deposit: 30000 };
+  const BALANCE_DUE = msg('m5', 'system', { code: 'balance_due', params: { booking_id: 'b1', amount: 270000 } }, NOW);
+
+  it('the payment card asks for the deposit and names the balance; the amount check splits now and later', async () => {
+    const { calls } = await setup(
+      ROUTES,
+      server({
+        quote: SPLIT,
+        booking: booking({ final_price: 300000, deposit: 30000 }),
+        coupons: [],
+        methods: ['card'],
+      }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('300,000원')).toBeTruthy();
+    expect(screen.getByText(/예약금 30,000원을 먼저 결제하고, 잔금 270,000원은 작업이 끝난 뒤 결제해요/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '결제하기' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '예약금 결제하기' }));
+    expect(await screen.findByText('결제 금액 확인')).toBeTruthy();
+    expect(screen.getByText('작업 후 결제할 잔금')).toBeTruthy();
+    expect(screen.getByText('270,000원')).toBeTruthy();
+    expect(screen.getByText('지금 결제할 예약금')).toBeTruthy();
+    expect(screen.getByText('30,000원')).toBeTruthy();
+    await fireEvent.press(lastButton('예약금 결제하기'));
+    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(1));
+    expect(callsTo(calls, 'POST', '/v1/checkouts')[0]?.body).toMatchObject({
+      kind: 'deposit',
+      expected_deposit: 30000,
+      expected_final_price: 300000,
+    });
+  });
+
+  it('after the work the 잔금 card opens the balance checkout', async () => {
+    const { calls } = await setup(
+      ROUTES,
+      server({
+        quote: SPLIT,
+        methods: ['card'],
+        messages: [msg('m3', 'system', { code: 'deposit_paid', params: { amount: 30000, full: false } }), BALANCE_DUE],
+      }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('잔금 결제')).toBeTruthy();
+    expect(screen.getByText('270,000원')).toBeTruthy();
+    expect(screen.getByText('작업이 끝났어요. 남은 금액을 결제해 주세요.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '잔금 결제하기' }));
+    await waitFor(() => expect(callsTo(calls, 'POST', '/v1/checkouts')).toHaveLength(1));
+    const checkout = callsTo(calls, 'POST', '/v1/checkouts')[0]!;
+    expect(checkout.body).toEqual({ kind: 'balance', booking_id: 'b1', method: 'card' });
+    expect(checkout.headers.get('Idempotency-Key')).toBeTruthy();
+    await waitFor(() => expect(mockWeb.props).not.toBeNull());
+  });
+
+  it('a paid 잔금 shows 결제 완료 and the team line, with no pay button', async () => {
+    await setup(
+      ROUTES,
+      server({
+        quote: SPLIT,
+        messages: [
+          msg('m3', 'system', { code: 'deposit_paid', params: { amount: 30000, full: false } }),
+          BALANCE_DUE,
+          msg('m6', 'system', { code: 'balance_paid', params: { amount: 270000 } }, NOW),
+        ],
+      }),
+      '/chat/t1',
+    );
+    expect(await screen.findByText('잔금 270,000원이 결제됐어요. 감사합니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '잔금 결제하기' })).toBeNull();
+    expect(screen.getAllByText('결제 완료').length).toBe(2);
   });
 });

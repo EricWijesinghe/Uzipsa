@@ -16,6 +16,7 @@ import {
   privacyExport,
   requestConsultation,
   sendPaymentRequest,
+  startBalanceCheckout,
   startCheckout,
   tossPayUrl,
   upload,
@@ -123,6 +124,22 @@ describe('V1 customer calls', () => {
     await expect(applyCoupon(over.api, 'b1', null)).rejects.toMatchObject({ code: 'bad_response' });
     const text = fakeApi(() => ({ body: booking({ final_price: '80000', deposit: 80_000 }) }));
     await expect(applyCoupon(text.api, 'b1', null)).rejects.toMatchObject({ code: 'bad_response' });
+    // deposit_mode percent: the coupon comes off the 잔금 first, so the deposit stays below price - discount.
+    const split = fakeApi(() => ({
+      body: booking({ final_price: 300_000, discount: 20_000, deposit: 30_000, coupon_id: 'k' }),
+    }));
+    await expect(applyCoupon(split.api, 'b1', 'k')).resolves.toMatchObject({ deposit: 30_000 });
+  });
+
+  it('starts a Toss checkout for the 잔금 after the work', async () => {
+    const { api, calls } = fakeApi(() => ({ body: intent }));
+    await expect(startBalanceCheckout(api, 'b1', 'card')).resolves.toMatchObject({ channel_key: 'test_ck_x' });
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      path: '/v1/checkouts',
+      body: { kind: 'balance', booking_id: 'b1', method: 'card' },
+    });
+    expect(calls[0]?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
   it('starts a Toss checkout for the full amount and refuses any other gateway', async () => {

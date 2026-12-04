@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.0] - Unreleased
+
+### Added
+- 운영 규칙 → 결제 방식 (`deposit_mode`): DODA's open rollback item 8 is now one switch. 상담 후 전액 결제 (`full`, the default) is today's behaviour, unchanged. 예약금 먼저, 잔금은 작업 후 (`percent`) makes a consultant's payment request in chat ask for 예약금 비율 (`deposit_percent`, default 10%, 1–100) of the confirmed price, rounded to 100원; the rest is the 잔금. Each request keeps the share it was sent with (migration 9850, additive), so changing the setting never changes a request already sent.
+  - After the work (staff completes it, the partner app completes it, or the next-day pass completes a visit with no partner), the customer gets a 잔금 결제 card in the chat (design v1.9 payment card) and the same request as a notice and text message (AlimTalk once a `booking.balance_due` template is approved, plain SMS until then). Paying it adds a 잔금 line to the chat.
+  - Coupons apply to the whole price and come off the 잔금 first; only the part larger than the 잔금 lowers the 예약금. Points pay the 잔금 only (a 예약금 checkout with points is refused with a plain message).
+  - Cancelling and refunding follow the cancel policy on what was actually paid: before the work that is the 예약금 only.
+  - 재무: the summary lists payments by kind (전액 결제, 예약금, 잔금) and the console shows 예약금 and 잔금 tiles once there are any; the ledger export already names each payment's kind. A partner's settlement waits for the 잔금 as older quotes did.
+  - Terms 제4조 on the website follows the switch: today's text in `full`, the 예약금 share, the coupon rule and the refund basis in `percent`. Switching to `percent` changes the terms text customers see, so announce it before switching.
 ## [3.10.3] - Unreleased
 
 ### Changed

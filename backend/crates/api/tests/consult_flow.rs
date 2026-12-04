@@ -1401,3 +1401,53 @@ async fn a_pre_v1_request_with_a_past_visit_is_not_cancelled_by_the_pass(pool: P
     assert_eq!(booking(&e, &c, priced).await["status"], -1);
     assert_eq!(booking(&e, &c, unpriced).await["status"], 0);
 }
+
+/// Owner setting deposit_mode percent: the request asks for the share, a coupon comes off the 잔금 first, the visit is
+/// completed the next day with a 잔금 card and notice, and the 잔금 paid with the saved card adds its chat line.
+#[sqlx::test(migrations = "../../migrations")]
+async fn deposit_mode_percent_takes_the_deposit_then_asks_for_the_balance_after_the_work(pool: PgPool) {
+    let e = env(pool).await;
+    let (st, doc) = put_business(&e, json!({ "deposit_mode": "percent", "deposit_percent": 10 })).await;
+    assert_eq!(st, StatusCode::OK, "{doc}");
+    let c = customer(&e.app, &e.pool, "010-7100-0091").await;
+    let id = request_id(&e, &c, weekday_in(5)).await;
+    let msg = send_ok(&e, id, 50_000, weekday_in(9), 10).await;
+    assert_eq!(
+        (msg["body"]["deposit"].as_i64(), msg["body"]["balance"].as_i64(), msg["body"]["full"].as_bool()),
+        (Some(5_000), Some(45_000), Some(false)),
+        "{msg}"
+    );
+    let cp = coupon(&e.pool, c.user, 5_000).await;
+    let (st, b) = choose_coupon(&e, &c, id, Some(cp)).await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    assert_eq!(
+        (b["deposit"].as_i64(), b["discount"].as_i64()),
+        (Some(5_000), Some(5_000)),
+        "the 잔금 drops first"
+    );
+    let (st, paid) = pay(&e, &c, &b, &msg).await;
+    assert_eq!(st, StatusCode::OK, "{paid}");
+    assert_eq!((paid["paid_amount"].as_i64(), paid["balance_paid"].as_bool()), (Some(5_000), Some(false)));
+    assert_eq!(payments(&e.pool, id).await, [("deposit".to_string(), 5_000, 0, "paid".to_string())]);
+
+    sqlx::query("UPDATE bookings SET visit_date = $2 WHERE id = $1")
+        .bind(id)
+        .bind(api::util::today_kst() - Duration::days(1))
+        .execute(&e.pool)
+        .await
+        .expect("date");
+    assert_eq!(consult::auto_complete_visits(&e.state).await.expect("pass"), 1);
+    assert!(system_codes(&e.pool, id).await.contains(&"balance_due".to_string()));
+    assert_eq!(notices(&e.pool, c.user, "booking.balance_due").await, 1);
+    let (st, done) = call(
+        &e.app,
+        "POST",
+        &format!("/v1/bookings/{id}/balance"),
+        Some(c.token.as_str()),
+        Some(json!({ "payment_method_id": c.card })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{done}");
+    assert_eq!((done["paid_amount"].as_i64(), done["balance_paid"].as_bool()), (Some(45_000), Some(true)));
+    assert_eq!(system_codes(&e.pool, id).await.last().map(String::as_str), Some("balance_paid"));
+}

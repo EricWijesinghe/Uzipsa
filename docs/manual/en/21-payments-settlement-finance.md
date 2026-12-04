@@ -24,6 +24,17 @@
 
 The deposit rate is shown under the **[Quote formula]** tab. A new installation uses 10%, and it applies only when consultation-first is off ([18.6](18-catalog-prices.md#186-move-in-quote-formula-quote-formula)).
 
+### Deposit first (optional)
+
+Set **How a payment request is paid** in [Operating rules](23-rules-notify-privacy.md) to **Deposit first, balance after the work** and every payment request sent after that asks for **Deposit share (%)** of the agreed price (10% at first, rounded to 100 won) instead of the whole price. A new installation uses **Full payment after the consultation**, which works exactly as before.
+
+- A payment request already sent keeps the way it was sent; changing the setting does not change it.
+- When the work is done (staff complete it, the partner app completes it, or a visit without a partner completes itself the next day), the customer gets a **Balance payment** card in the chat plus a notice and a text message, and pays with **[Pay the balance]**.
+- A coupon applies to the whole price and comes off the **balance first**; only the part larger than the balance lowers the deposit. Points can be used on the balance only.
+- Cancelling and refunding follow the cancellation policy on what the customer **actually paid** (before the work, the deposit).
+- **[Finance]** shows deposits and balances apart. A partner's settlement becomes payable once the balance is in (**Waiting for balance**).
+- Article 4 of the website terms follows this setting too. Tell customers about the terms change before you switch.
+
 ### The customer app checkout
 
 1. At the last booking step the customer sees **Choose discounts and payment.**

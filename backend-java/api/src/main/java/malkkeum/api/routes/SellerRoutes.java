@@ -228,8 +228,17 @@ public class SellerRoutes {
             case "uses_backup" -> used(Section.BACKUP);
             case "uses_juso" -> used(Section.JUSO);
             case "price_grid", "seo_links" -> fromDb(field);
+            case "payment_terms" -> paymentTerms("percent".equals(SettingsRegistry.getText(db, cfg, "deposit_mode")),
+                    SettingsRegistry.getInt(db, cfg, "deposit_percent"));
             default -> null;
         };
+    }
+
+    /** Terms 제4조 (예약과 결제) as the owner's deposit_mode has it. rust: live.rs::payment_terms. */
+    static String paymentTerms(boolean percent, long share) {
+        if (!percent) return "예약은 결제가 완료된 때 확정됩니다. 견적형 서비스(이사·입주 청소 등)는 견적 확인 후 예약금 결제로 확정되고, 잔금은 작업 완료 후 결제합니다.";
+        return "예약은 상담 후 안내된 확정 금액의 " + share + "%를 예약금으로 결제한 때 확정되고, 잔금은 작업 완료 후 결제합니다."
+                + " 쿠폰 할인은 잔금에서 먼저 빠지고, 포인트는 잔금 결제에만 쓸 수 있습니다. 취소와 환불은 제5조에 따라 결제한 금액을 기준으로 합니다.";
     }
 
     /** Stored value of a field, trimmed; blank or missing counts as not configured. */

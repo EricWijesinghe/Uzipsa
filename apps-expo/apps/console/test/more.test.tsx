@@ -729,6 +729,37 @@ describe('설정', () => {
 });
 
 describe('운영 규칙', () => {
+  it('switches a payment request to deposit first with its share in one save', async () => {
+    const { calls } = await mount(<RulesScreen />, {
+      'GET /v1/admin/settings/business': {
+        group: 'business',
+        items: [
+          {
+            key: 'deposit_mode',
+            type: 'text',
+            value: 'full',
+            default: 'full',
+            max_length: 16,
+            choices: ['full', 'percent'],
+            source: 'default',
+          },
+          { key: 'deposit_percent', type: 'int', value: 10, default: 10, min: 1, max: 100, source: 'default' },
+        ],
+      },
+      'PUT /v1/admin/settings/business': {},
+    });
+    expect(await screen.findByText(t('ruleDepositMode'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('ruleChoice_full') })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('ruleChoice_percent') }));
+    await fireEvent.changeText(screen.getByLabelText(t('ruleDepositPercent')), '20');
+    await fireEvent.press(screen.getByRole('button', { name: t('rulesSave') }));
+    await waitFor(() =>
+      expect(sent(calls, 'PUT /v1/admin/settings/business')[0]?.body).toEqual({
+        values: { deposit_mode: 'percent', deposit_percent: 20 },
+      }),
+    );
+  });
+
   it('shows the V1 rules and saves only changed values in range', async () => {
     const { calls } = await mount(<RulesScreen />, {
       'GET /v1/admin/settings/business': {

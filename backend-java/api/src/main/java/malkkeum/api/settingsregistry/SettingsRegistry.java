@@ -126,7 +126,11 @@ public final class SettingsRegistry {
             // M10.5 stale accounts (jobs/StaleAccounts, while feature.access_review is on): days without activity before a
             // staff account is switched off, 0 = never. Admins are included only when the developer allows it.
             integer("stale_account_days", "ops", 0, 3_650, 0),
-            flag("stale_includes_admins", "ops", false));
+            flag("stale_includes_admins", "ops", false),
+            // What a payment request asks for: the whole price (full, today's behaviour), or deposit_percent of it now and
+            // the rest (잔금) after the work (percent). A coupon comes off the 잔금 first; points pay the 잔금 only.
+            text("deposit_mode", "business", 16, "full"),
+            integer("deposit_percent", "business", 1, 100, 10));
 
     /**
      * Text keys that take one of a fixed set of words. Consultants cannot hold a passkey, and a team minimum of passkey
@@ -135,7 +139,8 @@ public final class SettingsRegistry {
     public static final Map<String, List<String>> CHOICES = Map.of(
             "auth_min_admin", List.of("password", "totp", "passkey"),
             "auth_min_staff", List.of("password", "totp"),
-            "auth_min_team", List.of("device", "unlock"));
+            "auth_min_team", List.of("device", "unlock"),
+            "deposit_mode", List.of("full", "percent"));
 
     /** Pairs whose order drives the alert levels: the first must stay below the second. */
     static final String[][] ORDERED_PAIRS = {

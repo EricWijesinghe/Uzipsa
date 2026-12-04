@@ -153,6 +153,14 @@ export const startCheckout = (api: Api, p: PayStart) =>
     schema: checkoutIntentSchema,
   });
 
+/** Opens a checkout for the 잔금 the server asked for after the work (deposit_mode percent). */
+export const startBalanceCheckout = (api: Api, bookingId: string, method: string) =>
+  call(api, 'POST', '/v1/checkouts', {
+    body: { kind: 'balance', booking_id: bookingId, method },
+    idempotent: true,
+    schema: checkoutIntentSchema,
+  });
+
 /**
  * Pay-now extras (switch pay_now_discounts): the coupon, the points to use and the total the customer was shown, which
  * the server checks against its own price (409 `price_changed`).

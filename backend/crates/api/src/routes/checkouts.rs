@@ -296,6 +296,14 @@ async fn create(State(s): State<AppState>, Customer(a): Customer, Json(body): Js
             }
         }
     };
+    // deposit_mode percent: points pay the 잔금 only, as a coupon comes off the 잔금 first.
+    if points != 0
+        && intent.kind == "deposit"
+        && let Some(id) = intent.booking_id
+        && load_booking(&s.db, id).await?.split_pay()
+    {
+        return Err(ApiError::BadRequest("points_balance_only"));
+    }
     // Nothing is debited yet; the same rules run again under lock when the checkout settles.
     let points = if points == 0 {
         0
@@ -803,6 +811,10 @@ async fn fulfil(s: &AppState, ck: &CheckoutRow, payment_id: &str) -> ApiResult<U
         None if ck.kind == "deposit" => {
             let after = load_booking(&s.db, booking_id).await?;
             after_deposit(s, &after, ck.amount).await;
+        }
+        None if ck.kind == "balance" => {
+            let after = load_booking(&s.db, booking_id).await?;
+            super::consult::after_balance(s, &after, ck.amount).await;
         }
         None => {}
     }
