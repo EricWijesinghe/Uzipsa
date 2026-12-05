@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.3] - Unreleased
+
+### Changed
+- Website: the app download section is redesigned. Text and buttons sit on the left, and on the right the customer app's home screen shows on a tilted phone, with the app icon and a floating 첫 예약 쿠폰 ticket over soft glass. On phones the two halves stack.
+- The store buttons are now the standard black badges, both the same size: the Apple logo with App Store, and the four-colour Google Play logo with Google Play. Each one shows only when the console has its store link (an https address). The old 곧 출시 placeholders are gone.
+- Booking on the web is a white pill with an arrow under the badges (앱 없이 웹에서 바로 예약), instead of the big yellow button.
+- On a computer the section also shows a QR code for the website's own address with `?download`, drawn in the browser. A phone that opens that address goes straight to its store when the console has the link, otherwise to the download section.
+- The phone and coupon float gently and the badges lift on hover. With reduced motion turned on, nothing moves. The English page uses the English app screenshot and badge text.
+
 ## [3.11.2] - Unreleased
 
 ### Changed

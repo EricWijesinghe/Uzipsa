@@ -29,7 +29,9 @@ const COPY = {
     band_title: '지금 앱을 내려받고 첫 예약 쿠폰을 받으세요', band_sub: '가입하면 바로 쓸 수 있는 쿠폰을 드려요.',
     partner_title: '청소 전문가로 함께해요', partner_sub: '원하는 지역과 시간에 일하고, 매주 수요일 정산받으세요.',
     f_privacy: '개인정보처리방침', f_terms: '이용약관', f_delete: '계정 삭제 안내', f_support: '고객센터', c_bizcheck: '사업자정보확인',
-    store_soon: '곧 출시', svc_generic: '청소 서비스',
+    dl_eyebrow: '첫 예약 혜택', dl_web: '앱 없이 웹에서 바로 예약', dl_qr: '휴대폰 카메라로 스캔하면 앱을 받을 수 있어요',
+    dl_ticket_k: 'WELCOME', dl_ticket: '첫 예약 쿠폰', as_small: '다운로드하기', as_label: 'App Store에서 다운로드',
+    gp_small: '다운로드하기', gp_label: 'Google Play에서 받기', svc_generic: '청소 서비스',
     nf_title: '페이지를 찾을 수 없어요', nf_body: '주소가 바뀌었거나 없어진 페이지예요. 홈에서 원하는 서비스를 찾아보세요.', nf_home: '홈으로 가기',
   },
   en: {
@@ -55,7 +57,9 @@ const COPY = {
     band_title: 'Get the app and your first-booking coupons', band_sub: 'Coupons are ready the moment you sign up.',
     partner_title: 'Work with us as a cleaning pro', partner_sub: 'Choose your areas and hours; get paid every Wednesday.',
     f_privacy: 'Privacy policy', f_terms: 'Terms of service', f_delete: 'Delete your account', f_support: 'Support', c_bizcheck: 'Verify business registration',
-    store_soon: 'Coming soon', svc_generic: 'Cleaning service',
+    dl_eyebrow: 'First-booking perk', dl_web: 'Book on the web, no app needed', dl_qr: 'Scan with your phone camera to get the app',
+    dl_ticket_k: 'WELCOME', dl_ticket: 'First-booking coupon', as_small: 'Download on the', as_label: 'Download on the App Store',
+    gp_small: 'GET IT ON', gp_label: 'Get it on Google Play', svc_generic: 'Cleaning service',
     nf_title: 'Page not found', nf_body: 'This page has moved or no longer exists. Find the service you need from the home page.', nf_home: 'Go to home',
   },
 };
@@ -118,6 +122,8 @@ function applyCopy() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = text(el.dataset.t).replace('{brand}', brandName()); });
   document.querySelectorAll('[data-brand-name]').forEach((el) => { el.textContent = brandName(); });
+  document.querySelectorAll('[data-t-label]').forEach((el) => { el.setAttribute('aria-label', text(el.dataset.tLabel)); });
+  document.querySelectorAll('img[data-lang-src]').forEach((el) => { el.src = el.dataset.langSrc.replace('{lang}', lang); });
   renderServices();
   renderProof();
   renderShowcase();
@@ -214,13 +220,28 @@ async function getJson(path) {
 function applyBrand(b) {
   if (!b) return;
   profile = b;
-  for (const key of ['app_store_url', 'play_store_url']) {
-    if (b[key]) document.querySelectorAll(`[data-link="${key}"]`).forEach((a) => { a.href = b[key]; a.removeAttribute('aria-disabled'); a.removeAttribute('role'); a.querySelector('[data-t="store_soon"]')?.remove(); });
-  }
+  // A store badge shows only once the console has its link (https only, as the server pages take it).
+  const stores = ['app_store_url', 'play_store_url'].filter((key) => String(b[key] || '').startsWith('https://'));
+  for (const key of stores) document.querySelectorAll(`[data-link="${key}"]`).forEach((a) => { a.href = b[key]; a.hidden = false; });
+  if (stores.length) storesShown(b);
   // Chat buttons (Kakao channel, Naver Talk Talk) appear only once the owner has configured them.
   for (const key of ['kakao_channel_url', 'naver_talk_url']) {
     if (b[key]) document.querySelectorAll(`[data-link="${key}"]`).forEach((a) => { a.href = b[key]; a.hidden = false; });
   }
+}
+
+// The scan code on wide screens points to /?download; a phone that lands there goes straight to its store.
+function storesShown(b) {
+  document.querySelector('.dl')?.classList.add('has-store');
+  if (new URLSearchParams(location.search).has('download')) {
+    const ua = navigator.userAgent || '';
+    const to = /iPhone|iPad|iPod/.test(ua) ? b.app_store_url : /Android/.test(ua) ? b.play_store_url : '';
+    if (String(to || '').startsWith('https://')) location.replace(to);
+    else document.getElementById('download')?.scrollIntoView();
+  }
+  const box = document.getElementById('dl-qr');
+  if (!box || !matchMedia('(min-width: 900px)').matches) return;
+  import('./qr.js').then(({ qrSvg }) => { box.innerHTML = qrSvg(`${location.origin}/?download`); }).catch(() => { /* the badges are enough */ });
 }
 
 // Real photos of one home, dusty and clean, from the console (GET /v1/public/showcase); several shown pairs = one per
