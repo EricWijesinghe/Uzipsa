@@ -54,9 +54,9 @@ The website is served by the web image (`COPY website/ /srv/website/`, [deploy/w
 
 ## Rust crates (backend API binary)
 
-Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 Linux). Groups sorted by count.
+Rust crates: 258 (api binary, normal dependencies; union of x86_64 and aarch64 Linux). Groups sorted by count.
 
-### MIT OR Apache-2.0 (133)
+### MIT OR Apache-2.0 (132)
 
 | Crate | Version | License | Source |
 |---|---|---|---|
@@ -74,6 +74,7 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 | https://crates.io/crates/chacha20/0.10.2 |
 | chrono | 0.4.45 | MIT OR Apache-2.0 | https://crates.io/crates/chrono/0.4.45 |
 | cipher | 0.4.4 | MIT OR Apache-2.0 | https://crates.io/crates/cipher/0.4.4 |
+| cpubits | 0.1.1 | MIT OR Apache-2.0 | https://crates.io/crates/cpubits/0.1.1 |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | https://crates.io/crates/cpufeatures/0.2.17 |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 | https://crates.io/crates/cpufeatures/0.3.1 |
 | crc | 3.4.0 | MIT OR Apache-2.0 | https://crates.io/crates/crc/3.4.0 |
@@ -129,7 +130,6 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | num-bigint | 0.4.8 | MIT OR Apache-2.0 | https://crates.io/crates/num-bigint/0.4.8 |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | https://crates.io/crates/num-conv/0.2.2 |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 | https://crates.io/crates/num-integer/0.1.47 |
-| num-iter | 0.1.46 | MIT OR Apache-2.0 | https://crates.io/crates/num-iter/0.1.46 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | https://crates.io/crates/num-traits/0.2.19 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | https://crates.io/crates/once_cell/1.21.4 |
 | opaque-debug | 0.3.1 | MIT OR Apache-2.0 | https://crates.io/crates/opaque-debug/0.3.1 |
@@ -152,7 +152,7 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | regex-automata | 0.4.18 | MIT OR Apache-2.0 | https://crates.io/crates/regex-automata/0.4.18 |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 | https://crates.io/crates/regex-syntax/0.8.11 |
 | reqwest | 0.12.28 | MIT OR Apache-2.0 | https://crates.io/crates/reqwest/0.12.28 |
-| rsa | 0.9.10 | MIT OR Apache-2.0 | https://crates.io/crates/rsa/0.9.10 |
+| rsa | 0.10.0 | MIT OR Apache-2.0 | https://crates.io/crates/rsa/0.10.0 |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | https://crates.io/crates/rustls-pki-types/1.15.1 |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | https://crates.io/crates/scopeguard/1.2.0 |
 | serde | 1.0.229 | MIT OR Apache-2.0 | https://crates.io/crates/serde/1.0.229 |
@@ -161,7 +161,6 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | https://crates.io/crates/serde_json/1.0.154 |
 | serde_path_to_error | 0.1.20 | MIT OR Apache-2.0 | https://crates.io/crates/serde_path_to_error/0.1.20 |
 | sha1 | 0.10.7 | MIT OR Apache-2.0 | https://crates.io/crates/sha1/0.10.7 |
-| sha1 | 0.11.0 | MIT OR Apache-2.0 | https://crates.io/crates/sha1/0.11.0 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | https://crates.io/crates/sha2/0.10.9 |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 | https://crates.io/crates/sha2/0.11.1 |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | https://crates.io/crates/signal-hook-registry/1.4.8 |
@@ -194,7 +193,7 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | windows-targets | 0.48.5 | MIT OR Apache-2.0 | https://crates.io/crates/windows-targets/0.48.5 |
 | windows_x86_64_msvc | 0.48.5 | MIT OR Apache-2.0 | https://crates.io/crates/windows_x86_64_msvc/0.48.5 |
 
-### MIT (41)
+### MIT (40)
 
 | Crate | Version | License | Source |
 |---|---|---|---|
@@ -210,13 +209,12 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | http-body-util | 0.1.5 | MIT | https://crates.io/crates/http-body-util/0.1.5 |
 | hyper | 1.12.0 | MIT | https://crates.io/crates/hyper/1.12.0 |
 | hyper-util | 0.1.21 | MIT | https://crates.io/crates/hyper-util/0.1.21 |
-| jsonwebtoken | 11.1.0 | MIT | https://crates.io/crates/jsonwebtoken/11.1.0 |
-| libm | 0.2.16 | MIT | https://crates.io/crates/libm/0.2.16 |
+| jsonwebtoken | 12.0.0 | MIT | https://crates.io/crates/jsonwebtoken/12.0.0 |
 | matchers | 0.2.0 | MIT | https://crates.io/crates/matchers/0.2.0 |
 | mio | 1.2.4 | MIT | https://crates.io/crates/mio/1.2.4 |
 | multer | 3.1.0 | MIT | https://crates.io/crates/multer/3.1.0 |
 | nu-ansi-term | 0.50.3 | MIT | https://crates.io/crates/nu-ansi-term/0.50.3 |
-| pem | 3.0.6 | MIT | https://crates.io/crates/pem/3.0.6 |
+| pem | 4.0.0 | MIT | https://crates.io/crates/pem/4.0.0 |
 | sharded-slab | 0.1.7 | MIT | https://crates.io/crates/sharded-slab/0.1.7 |
 | slab | 0.4.12 | MIT | https://crates.io/crates/slab/0.4.12 |
 | spin | 0.9.9 | MIT | https://crates.io/crates/spin/0.9.9 |
@@ -240,45 +238,47 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | want | 0.3.2 | MIT | https://crates.io/crates/want/0.3.2 |
 | zmij | 1.0.23 | MIT | https://crates.io/crates/zmij/1.0.23 |
 
-### Apache-2.0 OR MIT (37)
+### Apache-2.0 OR MIT (39)
 
 | Crate | Version | License | Source |
 |---|---|---|---|
 | aes-gcm | 0.10.3 | Apache-2.0 OR MIT | https://crates.io/crates/aes-gcm/0.10.3 |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | https://crates.io/crates/atomic-waker/1.1.2 |
-| base16ct | 0.2.0 | Apache-2.0 OR MIT | https://crates.io/crates/base16ct/0.2.0 |
+| base16ct | 1.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/base16ct/1.0.0 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT | https://crates.io/crates/base64ct/1.8.3 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT | https://crates.io/crates/cmov/0.5.4 |
-| const-oid | 0.9.6 | Apache-2.0 OR MIT | https://crates.io/crates/const-oid/0.9.6 |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT | https://crates.io/crates/const-oid/0.10.3 |
-| crypto-bigint | 0.5.5 | Apache-2.0 OR MIT | https://crates.io/crates/crypto-bigint/0.5.5 |
+| crypto-bigint | 0.7.11 | Apache-2.0 OR MIT | https://crates.io/crates/crypto-bigint/0.7.11 |
+| crypto-primes | 0.7.2 | Apache-2.0 OR MIT | https://crates.io/crates/crypto-primes/0.7.2 |
 | ctutils | 0.4.8 | Apache-2.0 OR MIT | https://crates.io/crates/ctutils/0.4.8 |
-| der | 0.7.10 | Apache-2.0 OR MIT | https://crates.io/crates/der/0.7.10 |
-| ecdsa | 0.16.9 | Apache-2.0 OR MIT | https://crates.io/crates/ecdsa/0.16.9 |
-| ed25519 | 2.2.3 | Apache-2.0 OR MIT | https://crates.io/crates/ed25519/2.2.3 |
-| elliptic-curve | 0.13.8 | Apache-2.0 OR MIT | https://crates.io/crates/elliptic-curve/0.13.8 |
+| der | 0.8.3 | Apache-2.0 OR MIT | https://crates.io/crates/der/0.8.3 |
+| ecdsa | 0.17.0 | Apache-2.0 OR MIT | https://crates.io/crates/ecdsa/0.17.0 |
+| ed25519 | 3.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/ed25519/3.0.0 |
+| elliptic-curve | 0.14.3 | Apache-2.0 OR MIT | https://crates.io/crates/elliptic-curve/0.14.3 |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | https://crates.io/crates/equivalent/1.0.3 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT | https://crates.io/crates/event-listener/5.4.2 |
 | ghash | 0.5.1 | Apache-2.0 OR MIT | https://crates.io/crates/ghash/0.5.1 |
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | https://crates.io/crates/idna_adapter/1.2.2 |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | https://crates.io/crates/indexmap/2.14.2 |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/multiversion_no_op/1.0.0 |
-| p256 | 0.13.2 | Apache-2.0 OR MIT | https://crates.io/crates/p256/0.13.2 |
-| p384 | 0.13.1 | Apache-2.0 OR MIT | https://crates.io/crates/p384/0.13.1 |
+| p256 | 0.14.0 | Apache-2.0 OR MIT | https://crates.io/crates/p256/0.14.0 |
+| p384 | 0.14.0 | Apache-2.0 OR MIT | https://crates.io/crates/p384/0.14.0 |
 | parking | 2.2.1 | Apache-2.0 OR MIT | https://crates.io/crates/parking/2.2.1 |
-| pem-rfc7468 | 0.7.0 | Apache-2.0 OR MIT | https://crates.io/crates/pem-rfc7468/0.7.0 |
+| pem-rfc7468 | 1.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/pem-rfc7468/1.0.0 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://crates.io/crates/pin-project-lite/0.2.19 |
-| pkcs1 | 0.7.5 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs1/0.7.5 |
-| pkcs8 | 0.10.2 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs8/0.10.2 |
+| pkcs1 | 0.8.0 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs1/0.8.0 |
+| pkcs8 | 0.11.0 | Apache-2.0 OR MIT | https://crates.io/crates/pkcs8/0.11.0 |
 | polyval | 0.6.2 | Apache-2.0 OR MIT | https://crates.io/crates/polyval/0.6.2 |
-| primeorder | 0.13.6 | Apache-2.0 OR MIT | https://crates.io/crates/primeorder/0.13.6 |
-| rfc6979 | 0.4.0 | Apache-2.0 OR MIT | https://crates.io/crates/rfc6979/0.4.0 |
-| sec1 | 0.7.3 | Apache-2.0 OR MIT | https://crates.io/crates/sec1/0.7.3 |
-| signature | 2.2.0 | Apache-2.0 OR MIT | https://crates.io/crates/signature/2.2.0 |
-| spki | 0.7.3 | Apache-2.0 OR MIT | https://crates.io/crates/spki/0.7.3 |
+| primefield | 0.14.0 | Apache-2.0 OR MIT | https://crates.io/crates/primefield/0.14.0 |
+| primeorder | 0.14.0 | Apache-2.0 OR MIT | https://crates.io/crates/primeorder/0.14.0 |
+| rfc6979 | 0.6.0 | Apache-2.0 OR MIT | https://crates.io/crates/rfc6979/0.6.0 |
+| sec1 | 0.8.1 | Apache-2.0 OR MIT | https://crates.io/crates/sec1/0.8.1 |
+| signature | 3.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/signature/3.0.0 |
+| spki | 0.8.1 | Apache-2.0 OR MIT | https://crates.io/crates/spki/0.8.1 |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | https://crates.io/crates/utf8_iter/1.1.0 |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | https://crates.io/crates/utf_types/1.0.0 |
 | uuid | 1.29.2 | Apache-2.0 OR MIT | https://crates.io/crates/uuid/1.29.2 |
+| wnaf | 0.14.1 | Apache-2.0 OR MIT | https://crates.io/crates/wnaf/0.14.1 |
 | zeroize | 1.9.1 | Apache-2.0 OR MIT | https://crates.io/crates/zeroize/1.9.1 |
 | zeroize_derive | 1.5.0 | Apache-2.0 OR MIT | https://crates.io/crates/zeroize_derive/1.5.0 |
 
@@ -305,15 +305,14 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 | zerovec | 0.11.9 | Unicode-3.0 | https://crates.io/crates/zerovec/0.11.9 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | https://crates.io/crates/zerovec-derive/0.11.7 |
 
-### MIT/Apache-2.0 (7)
+### MIT/Apache-2.0 (6)
 
 | Crate | Version | License | Source |
 |---|---|---|---|
 | core_detect | 1.0.0 | MIT/Apache-2.0 | https://crates.io/crates/core_detect/1.0.0 |
 | curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 | https://crates.io/crates/curve25519-dalek-derive/0.1.1 |
-| ff | 0.13.1 | MIT/Apache-2.0 | https://crates.io/crates/ff/0.13.1 |
-| group | 0.13.0 | MIT/Apache-2.0 | https://crates.io/crates/group/0.13.0 |
-| num-bigint-dig | 0.8.6 | MIT/Apache-2.0 | https://crates.io/crates/num-bigint-dig/0.8.6 |
+| ff | 0.14.0 | MIT/Apache-2.0 | https://crates.io/crates/ff/0.14.0 |
+| group | 0.14.0 | MIT/Apache-2.0 | https://crates.io/crates/group/0.14.0 |
 | serde_urlencoded | 0.7.1 | MIT/Apache-2.0 | https://crates.io/crates/serde_urlencoded/0.7.1 |
 | stringprep | 0.1.5 | MIT/Apache-2.0 | https://crates.io/crates/stringprep/0.1.5 |
 
@@ -329,8 +328,8 @@ Rust crates: 259 (api binary, normal dependencies; union of x86_64 and aarch64 L
 
 | Crate | Version | License | Source |
 |---|---|---|---|
-| curve25519-dalek | 4.1.3 | BSD-3-Clause | https://crates.io/crates/curve25519-dalek/4.1.3 |
-| ed25519-dalek | 2.2.0 | BSD-3-Clause | https://crates.io/crates/ed25519-dalek/2.2.0 |
+| curve25519-dalek | 5.1.0 | BSD-3-Clause | https://crates.io/crates/curve25519-dalek/5.1.0 |
+| ed25519-dalek | 3.0.0 | BSD-3-Clause | https://crates.io/crates/ed25519-dalek/3.0.0 |
 | subtle | 2.6.1 | BSD-3-Clause | https://crates.io/crates/subtle/2.6.1 |
 
 ### ISC (3)
