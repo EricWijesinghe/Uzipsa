@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { DashboardHome, HomePeriod } from '@uzipsa/api';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, Txt, light, radii, space, MIN_TOUCH } from '@uzipsa/ui';
+import { GlassTabs, useGlass } from '@uzipsa/ui/src/glass';
 
 import { Card } from '../kit';
 
@@ -19,6 +20,7 @@ const PREV: Record<PeriodTab, 'yesterday' | 'prev_week' | 'prev_month'> = {
 };
 const VS: Record<PeriodTab, MessageKey> = { today: 'hmVsToday', week: 'hmVsWeek', month: 'hmVsMonth' };
 const SPARK_HEIGHT = 28;
+const TABS_MAX = 420;
 
 export type Change = { kind: 'up' | 'down' | 'same' | 'new'; pct: number };
 
@@ -98,19 +100,23 @@ export function changeText(t: T, c: Change): string {
 export function Figures({ home }: { home: DashboardHome }) {
   const { t, won } = useT();
   const [tab, setTab] = useState<PeriodTab>('today');
+  const { tier } = useGlass();
   const list = tiles(home.periods[tab], home.periods[PREV[tab]], t, won);
+  const options = [
+    { key: 'today' as const, label: t('hmToday') },
+    { key: 'week' as const, label: t('hmWeek') },
+    { key: 'month' as const, label: t('hmMonth') },
+  ];
   return (
     <Card title={t('hmFigures')}>
-      <FilterChips
-        inset={0}
-        options={[
-          { key: 'today' as const, label: t('hmToday') },
-          { key: 'week' as const, label: t('hmWeek') },
-          { key: 'month' as const, label: t('hmMonth') },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      {tier === 'S' ? (
+        <FilterChips inset={0} options={options} value={tab} onChange={setTab} />
+      ) : (
+        // On glass: one glass pill whose chosen tab slides.
+        <View style={s.tabs}>
+          <GlassTabs tabs={options} value={tab} onChange={setTab} />
+        </View>
+      )}
       <Txt variant="small" color={light.inkMuted}>
         {t(VS[tab])}
       </Txt>
@@ -129,12 +135,13 @@ function TileView({ tile, daily }: { tile: Tile; daily: Daily[] }) {
   const delta = tile.cur !== null && tile.prev !== null ? change(tile.cur, tile.prev) : null;
   const tone = delta?.kind === 'down' ? light.danger : delta?.kind === 'same' ? light.inkMuted : light.brand;
   const label = t(tile.label);
+  const glass = useGlass().tier !== 'S';
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={[label, value, delta ? changeText(t, delta) : ''].filter(Boolean).join(', ')}
       onPress={() => router.push(tile.href)}
-      style={({ hovered }) => [s.tile, hovered ? s.hover : null]}
+      style={({ hovered }) => [s.tile, glass ? s.tileGlass : null, hovered ? s.hover : null]}
     >
       <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
         {label}
@@ -174,6 +181,7 @@ function Spark({ label, daily, pick }: { label: string; daily: Daily[]; pick: (d
 }
 
 const s = StyleSheet.create({
+  tabs: { maxWidth: TABS_MAX },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: {
     flexGrow: 1,
@@ -185,6 +193,13 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: light.line,
     backgroundColor: light.surface,
+  },
+  // On a glass card: frosted tiles with a white rim and a cut line along the bottom.
+  tileGlass: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    boxShadow: '0 1px 3px rgba(23,35,44,0.06), inset 0 -1px 0 rgba(120,140,168,0.22)',
   },
   hover: { backgroundColor: light.surfaceHigh },
   spark: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: SPARK_HEIGHT, marginTop: space.xs },

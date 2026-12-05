@@ -126,7 +126,8 @@ pub(crate) async fn view(s: &AppState, caller: Auth) -> ApiResult<Value> {
     if money && let Some(health) = home.get_mut("health").and_then(Value::as_object_mut) {
         health.insert("toss".into(), json!(toss));
         health.insert("sms_configured".into(), json!(integ.has(Section::Solapi)));
-        health.insert("version".into(), json!(env!("CARGO_PKG_VERSION")));
+        // The running release, the same value /health reports (CARGO_PKG_VERSION stayed at the workspace version).
+        health.insert("version".into(), json!(super::APP_VERSION));
     }
     cache()
         .lock()

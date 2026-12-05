@@ -10,12 +10,13 @@ import {
   View,
   type LayoutChangeEvent,
   type TextInputProps,
+  type ViewStyle,
 } from 'react-native';
 
 import { useFill } from '../fill';
 import { Txt } from '../text';
 import { light, MIN_TOUCH, radii, readableOn, space } from '../tokens';
-import { toneColor, type LiquidTone } from './liquid';
+import { alpha, toneColor, type LiquidTone } from './liquid';
 import { bounce, bounceCss, distance, useSpringTo } from './motion';
 import { GlassIconButton, LiquidBody, useHover } from './pill';
 import { phaseOpacity, usePresence, type Phase } from './presence';
@@ -99,13 +100,16 @@ const KNOB = 26;
 const KNOB_GAP = (TRACK_H - KNOB) / 2;
 const KNOB_TRAVEL = TRACK_W - KNOB - KNOB_GAP * 2;
 
-/** A switch: its coloured, glowing glass fades in under a knob that springs across. Primary follows the fill in use. */
+/**
+ * A switch: its coloured, glowing glass (green unless a tone is given) fades in under a glass knob that springs
+ * across. Primary follows the fill in use.
+ */
 export function GlassToggle({
   value,
   onValueChange,
   accessibilityLabel,
   disabled = false,
-  tone = 'primary',
+  tone = 'success',
 }: {
   value: boolean;
   onValueChange: (on: boolean) => void;
@@ -138,7 +142,7 @@ export function GlassToggle({
   );
 }
 
-/** Tabs on one glass pill; the chosen tab's brighter glass slides under the labels. */
+/** Tabs on one glass pill; the chosen tab's glass, faintly tinted and lit from inside, slides under the labels. */
 export function GlassTabs<K extends string>({
   tabs,
   value,
@@ -149,6 +153,7 @@ export function GlassTabs<K extends string>({
   onChange: (key: K) => void;
 }) {
   const { reduceMotion } = useGlass();
+  const { fill } = useFill();
   const [width, setWidth] = useState(0);
   const step = tabs.length ? width / tabs.length : 0;
   const at = Math.max(
@@ -173,7 +178,12 @@ export function GlassTabs<K extends string>({
               bounceCss(['transform'], reduceMotion),
             ]}
           >
-            <LiquidBody style={s.fill} />
+            <LiquidBody style={[s.fill, { backgroundColor: alpha(fill, CHOSEN_TINT) }]}>
+              <View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, s.chosenGlow, { boxShadow: chosenGlow(fill) }]}
+              />
+            </LiquidBody>
           </Animated.View>
         ) : null}
         {tabs.map((t) => {
@@ -196,6 +206,11 @@ export function GlassTabs<K extends string>({
     </LiquidBody>
   );
 }
+
+/** α of the fill tint on the chosen tab's glass; the label on it stays ink. */
+const CHOSEN_TINT = 0.1;
+const chosenGlow = (fill: string) =>
+  `inset 0 0 12px 1px ${alpha(fill, 0.28)}, inset 0 -6px 10px -6px ${alpha(fill, 0.35)}`;
 
 const TOAST_EXIT_MS = Math.round(bounce.ms * 0.6);
 
@@ -273,11 +288,17 @@ const s = StyleSheet.create({
     height: KNOB,
     borderRadius: KNOB / 2,
     backgroundColor: light.surface,
-    boxShadow: '0 2px 6px rgba(23,35,44,0.25), inset 0 -2px 3px rgba(23,35,44,0.08), inset 0 1px 0 #FFFFFF',
-  },
+    // A glass bead: lit from the top left, a white rim, a shade along its bottom.
+    backgroundImage:
+      'radial-gradient(circle at 35% 25%, #FFFFFF 0%, rgba(255,255,255,0.95) 35%, rgba(222,230,240,0.95) 100%)',
+    boxShadow:
+      '0 2px 6px rgba(23,35,44,0.25), 0 6px 12px -6px rgba(23,35,44,0.25), inset 0 0 0 1.5px rgba(255,255,255,0.95), ' +
+      'inset 0 -3px 4px rgba(96,118,148,0.18), inset 0 1.5px 0 #FFFFFF',
+  } as ViewStyle,
   tabs: { padding: space.xs },
   tabRow: { flexDirection: 'row' },
   indicator: { position: 'absolute', top: 0, bottom: 0, left: 0 },
+  chosenGlow: { borderRadius: radii.pill },
   tab: { flex: 1, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
   toast: { position: 'absolute', left: space.gutter, right: space.gutter, bottom: space.huge, alignItems: 'center' },
   toastBody: { borderWidth: 1.5, paddingHorizontal: space.xl, paddingVertical: space.md, maxWidth: 560 },

@@ -2,6 +2,8 @@
 // dialog material also `inkMuted` (hints) and `danger` (errors); `brand` text stays on opaque surfaces. Every tint
 // keeps α >= 0.85 (plan §11), so text keeps AA even over a black photo with no credit for blur. glass.test.ts fails
 // if a tint drops or a text colour is added.
+import type { ViewStyle } from 'react-native';
+
 import { light } from '../tokens';
 import type { GlassTier } from './tier';
 
@@ -48,6 +50,19 @@ export const elevation = {
   e4: '0 16px 48px rgba(23,35,44,0.18)',
 } as const;
 export type Elevation = keyof typeof elevation;
+
+/**
+ * The page under console glass (owner reference board): a soft cool grey-blue with a lighter middle and a faint
+ * vignette, so the glass has something to show over. Its darkest stop keeps inkMuted page text at AA (tokens test).
+ */
+export const PAGE_BACKDROP_STOPS = ['#F3F6FA', '#E9EEF5', '#E3E9F1'] as const;
+const PAGE_BACKDROP =
+  `radial-gradient(120% 90% at 50% 30%, ${PAGE_BACKDROP_STOPS[0]} 0%, ${PAGE_BACKDROP_STOPS[1]} 55%, ${PAGE_BACKDROP_STOPS[2]} 100%), ` +
+  'radial-gradient(40% 50% at 8% 0%, rgba(150,180,230,0.25), rgba(150,180,230,0) 100%)';
+
+/** The page backdrop for a tier: the cool gradient while glass shows, nothing (the plain canvas) on tier S. */
+export const pageBackdrop = (tier: GlassTier): ViewStyle =>
+  tier === 'S' ? {} : ({ backgroundColor: PAGE_BACKDROP_STOPS[1], backgroundImage: PAGE_BACKDROP } as ViewStyle);
 
 /** Behind sheets and dialogs: lighter where the platform blurs. */
 export const scrimColor = (tier: GlassTier) =>

@@ -3,7 +3,6 @@ package malkkeum.api.routes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -59,7 +58,9 @@ class DashboardHomeAppTest {
         Map<?, ?> admin = home(app.staffToken("admin"));
         assertInstanceOf(Long.class, Json.at(admin, "periods", "month", "revenue"), admin.toString());
         assertEquals(14, ((List<?>) admin.get("daily")).size());
-        assertNotNull(Json.at(admin, "health", "version"));
+        // The server version on the strip is the running release, the same one /health reports.
+        assertEquals(Lifecycle.APP_VERSION, Json.at(admin, "health", "version"));
+        assertEquals(app.call("GET", "/health", null, null).at("version"), Json.at(admin, "health", "version"));
         assertInstanceOf(Boolean.class, Json.at(admin, "health", "sms_configured"));
         // The plain dashboard (the sidebar badge) has no home block.
         Res plain = app.call("GET", "/v1/admin/dashboard", app.staffToken("consultant"), null);
