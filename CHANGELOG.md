@@ -11,7 +11,7 @@ from the release branches; no tags existed for them.
 ## [3.11.5] - Unreleased
 
 ### Security
-- Server sign-in tokens: the token library moves to jsonwebtoken 12.0, which brings rsa 0.10.0 (fixes the Marvin timing attack, GHSA-c38w-74pg-36hr / RUSTSEC-2023-0071) and newer elliptic-curve code (crypto-bigint 0.7, curve25519-dalek 5.1). The three accepted advisories for the old versions (RUSTSEC-2023-0071, RUSTSEC-2026-0387, RUSTSEC-2026-0620) are removed from `backend/deny.toml`. An empty HMAC signing key is now refused by the library as well. `THIRD_PARTY_NOTICES.md` lists the new crate versions.
+- Server sign-in tokens: the token library moves to jsonwebtoken 12.0, which brings rsa 0.10.0 (fixes the Marvin timing attack, GHSA-c38w-74pg-36hr / RUSTSEC-2023-0071) and newer elliptic-curve code (crypto-bigint 0.7, curve25519-dalek 5.1). The three accepted advisories for the old versions (RUSTSEC-2023-0071, RUSTSEC-2026-0387, RUSTSEC-2026-0620) are removed from `backend/deny.toml`. An empty HMAC signing key is now refused by the library as well. `THIRD_PARTY_NOTICES.md` and the console's open-source licence list show the new crate versions.
 - The old rsa 0.9.10 still appears in `backend/Cargo.lock` only as an entry for sqlx's MySQL driver, which the server never builds (we use PostgreSQL only); the Dependabot alert is closed as not used.
 - Expo apps (test tools only): every copy of glob moves to 14.0.7 (GHSA-c6wh-w8c3-cv3g, an `ignore` rule dropped when the folder path has braces), and the old test-exclude 6 that needed glob 7 is replaced by 7.0.2.
 - Counselor desk (installer tools only): glob 7 moves to 14.0.7 for the same advisory. The Windows NSIS installer does not run the old tools' glob walk; `pnpm-workspace.yaml` says why.
