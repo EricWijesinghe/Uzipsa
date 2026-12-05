@@ -191,7 +191,16 @@ describe('고객', () => {
 
 describe('직원', () => {
   const staff = [
-    { id: 'me', name: '사장', email: 'owner@u.kr', role: 'admin', active: true, is_owner: true, has_phone: true },
+    {
+      id: 'me',
+      name: '사장',
+      email: 'owner@u.kr',
+      role: 'admin',
+      active: true,
+      is_owner: true,
+      rank: 'developer',
+      has_phone: true,
+    },
     { id: 's1', name: '김상담', email: 'a@u.kr', role: 'consultant', active: true, has_phone: false },
     { id: 's2', name: '이초대', email: 'b@u.kr', role: 'consultant', active: false, invited: true, has_phone: true },
     { id: 's3', name: '박휴직', email: 'c@u.kr', role: 'admin', active: false, has_phone: true },
@@ -211,6 +220,9 @@ describe('직원', () => {
     expect(screen.getByText('a@u.kr')).toBeTruthy();
     expect(screen.getByText(`${t('cRoleConsultant')} · ${t('cStaffInvitePending')}`)).toBeTruthy();
     expect(screen.getByText(`${t('cRoleAdmin')} · ${t('cStaffInactive')}`)).toBeTruthy();
+    // The developer's account reads only "개발자 · 최고 관리자": no owner or admin tag.
+    expect(screen.getByText(t('cRoleDeveloper'))).toBeTruthy();
+    expect(screen.queryByText(`${t('oaOwnerBadge')} · ${t('cRoleAdmin')}`)).toBeNull();
 
     await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffInvite') })[0]!);
     await fireEvent.press(screen.getByRole('button', { name: t('v9InviteSend') }));
@@ -234,7 +246,8 @@ describe('직원', () => {
     // Gone once faded: the one-time code does not stay behind in the closed dialog.
     await waitFor(() => expect(screen.queryByText('482913', { includeHiddenElements: true })).toBeNull());
 
-    await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffReset') })[1]!);
+    // The developer's own row offers nothing until the switches say the viewer is the developer (none here).
+    await fireEvent.press(screen.getAllByRole('button', { name: t('cStaffReset') })[0]!);
     expect(screen.getByText(t('cStaffPhoneNeeded'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('cStaffSendCode') }));
     expect(await screen.findByText(t('cInvalidValue'))).toBeTruthy();
@@ -262,6 +275,7 @@ describe('개발자만', () => {
     await mount(<StaffScreen />, {
       'GET /v1/admin/features': locked,
       'GET /v1/admin/staff': [
+        { id: 'd1', name: '개발자', email: 'd@u.kr', role: 'admin', active: true, is_owner: true, rank: 'developer' },
         { id: 'a2', name: '다른관리자', email: 'x@u.kr', role: 'admin', active: true, has_phone: true },
         { id: 's1', name: '김상담', email: 'a@u.kr', role: 'consultant', active: true, has_phone: true },
       ],
@@ -385,9 +399,19 @@ describe('내 계정', () => {
   it('owner: alert phone and handover ask for the password again; sign out everywhere signs this device out', async () => {
     const { api, calls } = await mount(
       <AccountScreen />,
-      routes({ id: 'me', is_owner: true, owner_exists: true, active_sessions: 2, alert_phone_masked: '010-****-5678' }),
+      routes({
+        id: 'me',
+        is_owner: true,
+        owner_exists: true,
+        rank: 'developer',
+        active_sessions: 2,
+        alert_phone_masked: '010-****-5678',
+      }),
     );
     expect(await screen.findByText('010-****-5678')).toBeTruthy();
+    // 내 계정 names the developer from the server's rank, never with the owner tag.
+    expect(screen.getByText(t('cRoleDeveloper'))).toBeTruthy();
+    expect(screen.queryByText(t('oaOwnerBadge'))).toBeNull();
     expectAccessiblePressables();
 
     await fireEvent.changeText(screen.getByLabelText(t('oaCurrentPassword')), 'old');

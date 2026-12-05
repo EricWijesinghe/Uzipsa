@@ -454,6 +454,7 @@ async fn alert_phone_is_validated_masked_and_told_to_the_old_number(db: PgPool) 
     assert_eq!(st, StatusCode::OK);
     assert_eq!(account["alert_phone_masked"], json!("010-****-0000"));
     assert_eq!(account["is_owner"], json!(true));
+    assert_eq!(account["rank"], json!("developer"));
     assert!(account.get("two_factor_enrolled").is_none(), "{account}");
 }
 

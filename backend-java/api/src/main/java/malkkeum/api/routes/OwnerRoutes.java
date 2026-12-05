@@ -2,6 +2,7 @@ package malkkeum.api.routes;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import malkkeum.api.security.Lockout;
 import malkkeum.api.security.Owner;
 import malkkeum.api.security.PasswordHygiene;
 import malkkeum.api.security.Passwords;
+import malkkeum.api.security.Rank;
 import malkkeum.api.security.StepUp;
 import malkkeum.domain.Req;
 import org.slf4j.Logger;
@@ -98,12 +100,13 @@ public class OwnerRoutes {
     public ResponseEntity<byte[]> account(HttpServletRequest req) {
         Auth.Caller a = guard.admin(req);
         Object[] row = Sql.on(db, """
-                SELECT is_owner, alert_phone, EXISTS (SELECT 1 FROM staff WHERE is_owner)
+                SELECT is_owner, alert_phone, EXISTS (SELECT 1 FROM staff WHERE is_owner), role
                          FROM staff WHERE id = $1 AND active""", a.id())
-                .query((rs, n) -> new Object[] {rs.getBoolean(1), rs.getString(2), rs.getBoolean(3)}).optional().orElseThrow(ApiError::unauthorized);
+                .query((rs, n) -> new Object[] {rs.getBoolean(1), rs.getString(2), rs.getBoolean(3), Rank.ofStaffRow(rs.getBoolean(1), rs.getString(4))})
+                .optional().orElseThrow(ApiError::unauthorized);
         long sessions = Sql.on(db, "SELECT count(DISTINCT family_id) FROM refresh_tokens WHERE subject = $1 AND revoked_at IS NULL AND expires_at > now()", a.id())
                 .query(Long.class).single();
-        return Http.json(200, Json.obj("id", a.id().toString(), "is_owner", row[0], "owner_exists", row[2],
+        return Http.json(200, Json.obj("id", a.id().toString(), "is_owner", row[0], "owner_exists", row[2], "rank", ((Rank) row[3]).name().toLowerCase(Locale.ROOT),
                 "alert_phone_masked", row[1] == null ? null : Owner.maskPhone((String) row[1]), "active_sessions", sessions));
     }
 

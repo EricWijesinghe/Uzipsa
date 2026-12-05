@@ -396,6 +396,7 @@
  "cAddStaff": "Add staff",
  "cRoleAdmin": "Admin",
  "cRoleConsultant": "Consultant",
+ "cRoleDeveloper": "Developer · Super User",
  "cDeactivate": "Deactivate",
  "cActivate": "Activate",
  "cPasswordRule": "At least 12 characters",

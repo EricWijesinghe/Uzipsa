@@ -18,6 +18,7 @@ from the release branches; no tags existed for them.
 
 ### Fixed
 - Console 홈: the server version in the system strip showed 3.0.0 (an internal build number) instead of the running release. It now shows the same version as `/health`, on both servers.
+- Console 직원 and 내 계정: the developer's account was tagged 소유자 and 관리자. It now reads only 개발자 · 최고 관리자 (Developer · Super User), taken from the rank the server now sends with the staff list and 내 계정 (`rank`: developer, admin or staff, on both servers). The account's stored role, owner flag and permissions are unchanged, and other accounts keep their labels. A lower rank never sees buttons for the developer's account, even while the console is still loading.
 
 ## [3.11.1] - Unreleased
 

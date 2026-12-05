@@ -779,6 +779,7 @@
  "cReviewTitle": "Store review demo account",
  "cRoleAdmin": "Admin",
  "cRoleConsultant": "Consultant",
+ "cRoleDeveloper": "Developer · Super User",
  "cRunPayouts": "Run payouts",
  "cSaved": "Saved",
  "cSchedPast": "Include past",
