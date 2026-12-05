@@ -61,9 +61,11 @@ export default function AccountScreen() {
 function Account({ a }: { a: Json }) {
   const { t } = useT();
   const owner = a.is_owner === true;
+  // The server's rank names the developer's account; it never shows the owner tag its stored row carries.
+  const badge = a.rank === 'developer' ? t('cRoleDeveloper') : owner ? t('oaOwnerBadge') : null;
   return (
     <>
-      <Card title={t('oaTitle')} right={owner ? <StatusPill tone="requested" label={t('oaOwnerBadge')} /> : null}>
+      <Card title={t('oaTitle')} right={badge ? <StatusPill tone="requested" label={badge} /> : null}>
         <InfoRow label={t('oaSessions')} value={str(a.active_sessions ?? '-')} />
         {!owner && a.owner_exists === true ? <Muted>{t('oaNotOwner')}</Muted> : null}
       </Card>

@@ -547,10 +547,12 @@ async fn hold_settlement(State(s): State<AppState>, Admin(a): Admin, Path(id): P
 }
 
 async fn list_staff(State(s): State<AppState>, _a: Admin) -> ApiResult<Json<Value>> {
-    // `has_phone` says whether a reset can be texted; `invited` marks an invite nobody has redeemed yet.
+    // `has_phone` says whether a reset can be texted; `invited` marks an invite nobody has redeemed yet;
+    // `rank` is the row's place in the order (the owner flag is the developer).
     let v: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'name', name, 'role', role, 'active', active,
-                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner) ORDER BY created_at), '[]') FROM staff",
+                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner,
+                'rank', CASE WHEN is_owner THEN 'developer' WHEN role = 'admin' THEN 'admin' ELSE 'staff' END) ORDER BY created_at), '[]') FROM staff",
     )
     .fetch_one(&s.db)
     .await?;

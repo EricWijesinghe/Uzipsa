@@ -660,6 +660,8 @@ describe('people', () => {
       `${t('oaOwnerBadge')} · ${t('cRoleAdmin')}`,
     );
     expect(staffLine(t, { role: 'admin', active: false })).toBe(`${t('cRoleAdmin')} · ${t('cStaffInactive')}`);
+    // The developer's row (server rank) has no owner or admin tag, whatever its stored role and owner flag say.
+    expect(staffLine(t, { role: 'admin', active: true, is_owner: true, rank: 'developer' })).toBe(t('cRoleDeveloper'));
     const f = {
       name: '김상담',
       email: 'a@b.kr',

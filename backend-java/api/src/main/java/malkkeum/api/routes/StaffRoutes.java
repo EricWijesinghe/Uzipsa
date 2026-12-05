@@ -78,13 +78,18 @@ public class StaffRoutes {
         return v;
     }
 
-    /** {@code has_phone} says whether a reset can be texted; {@code invited} marks an invite nobody has redeemed yet. */
+    /**
+     * {@code has_phone} says whether a reset can be texted; {@code invited} marks an invite nobody has redeemed yet;
+     * {@code rank} is the row's place in the order (as Rank.ofStaffRow: the owner flag is the developer).
+     */
     @GetMapping("/v1/admin/staff")
     public ResponseEntity<byte[]> listStaff(HttpServletRequest req) {
         guard.admin(req);
         String v = db.sql("""
                 SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'name', name, 'role', role, 'active', active,
-                                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner) ORDER BY created_at), '[]') FROM staff WHERE deleted_at IS NULL""")
+                                'has_phone', phone IS NOT NULL, 'invited', password_hash = '', 'is_owner', is_owner,
+                                'rank', CASE WHEN is_owner THEN 'developer' WHEN role = 'admin' THEN 'admin' ELSE 'staff' END) ORDER BY created_at), '[]')
+                  FROM staff WHERE deleted_at IS NULL""")
                 .query(String.class).single();
         return Http.json(200, SerdeJson.parse(v));
     }

@@ -506,6 +506,7 @@
  "cAddStaff": "직원 추가",
  "cRoleAdmin": "관리자",
  "cRoleConsultant": "상담원",
+ "cRoleDeveloper": "개발자 · 최고 관리자",
  "cDeactivate": "비활성화",
  "cActivate": "활성화",
  "cPasswordRule": "12자 이상",

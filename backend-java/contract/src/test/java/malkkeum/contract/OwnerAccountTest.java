@@ -231,7 +231,8 @@ class OwnerAccountTest extends AuthSuite {
         assertTrue(account.body().get("is_owner").asBoolean());
         assertFalse(account.body().has("two_factor_enrolled"), account.toString());
         assertFalse(account.body().has("recovery_confirmed"), account.toString());
-        assertEquals(List.of("active_sessions", "alert_phone_masked", "id", "is_owner", "owner_exists"),
+        assertEquals("developer", account.str("rank"));
+        assertEquals(List.of("active_sessions", "alert_phone_masked", "id", "is_owner", "owner_exists", "rank"),
                 new java.util.TreeSet<>(account.body().propertyNames()).stream().toList());
     }
 

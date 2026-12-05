@@ -39,8 +39,12 @@ import { RadioRow } from './table';
 
 type Channel = 'sms' | 'copy';
 
-/** "소유자 · 관리자", "상담원 · 초대 대기 중": roles in faint text, never a status colour (design x02). */
+/**
+ * "상담원 · 초대 대기 중": roles in faint text, never a status colour (design x02). The developer's account (the server's
+ * rank) reads only "개발자 · 최고 관리자", without the owner or admin tag its stored row carries.
+ */
 export function staffLine(t: T, s: Json): string {
+  if (s.rank === 'developer') return t('cRoleDeveloper');
   return [
     s.is_owner === true ? t('oaOwnerBadge') : '',
     s.role === 'admin' ? t('cRoleAdmin') : t('cRoleConsultant'),
@@ -148,7 +152,7 @@ export const staffActionsOpen = (m: Json, devLock: boolean) => m.role !== 'admin
 
 function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   const { t } = useT();
-  const open = staffActionsOpen(m, useDevLock());
+  const devLock = useDevLock();
   const api = useApi();
   const { run, busy } = useRun();
   const [confirmOff, setConfirmOff] = useState(false);
@@ -158,6 +162,8 @@ function StaffCard({ m, onReset }: { m: Json; onReset: () => void }) {
   // Only the developer clears someone's sign-in factors (no admin self-escalation; the server checks it too).
   const features = useAdmin(['features'], adminFeatures).data;
   const developer = features?.viewer_is_developer === true;
+  // The developer's own account offers its actions to the developer alone, also before the switches load.
+  const open = staffActionsOpen(m, devLock) && (m.rank !== 'developer' || developer);
   // 계정 관리: with account control on, or for the developer's preview (the switch's self-test) while it is off.
   const accountControl = features?.features?.account_control === true;
   const manage = (accountControl || developer) && m.is_owner !== true && m.invited !== true;

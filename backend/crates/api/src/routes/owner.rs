@@ -43,14 +43,16 @@ pub fn admin_routes() -> Router<AppState> {
 
 /// Owner-facing status for the 내 계정 screen. Never includes a full phone number or any code.
 async fn account(State(s): State<AppState>, Admin(a): Admin) -> ApiResult<Json<Value>> {
-    let row: Option<(bool, Option<String>, bool)> = sqlx::query_as(
-        "SELECT is_owner, alert_phone, EXISTS (SELECT 1 FROM staff WHERE is_owner)
+    // `rank`: the owner flag is the developer, whatever the role column says.
+    let row: Option<(bool, Option<String>, bool, String)> = sqlx::query_as(
+        "SELECT is_owner, alert_phone, EXISTS (SELECT 1 FROM staff WHERE is_owner),
+                CASE WHEN is_owner THEN 'developer' WHEN role = 'admin' THEN 'admin' ELSE 'staff' END
          FROM staff WHERE id = $1 AND active",
     )
     .bind(a.id)
     .fetch_optional(&s.db)
     .await?;
-    let (is_owner, phone, owner_exists) = row.ok_or(ApiError::Unauthorized)?;
+    let (is_owner, phone, owner_exists, rank) = row.ok_or(ApiError::Unauthorized)?;
     let sessions: i64 =
         sqlx::query_scalar("SELECT count(DISTINCT family_id) FROM refresh_tokens WHERE subject = $1 AND revoked_at IS NULL AND expires_at > now()")
             .bind(a.id)
@@ -60,6 +62,7 @@ async fn account(State(s): State<AppState>, Admin(a): Admin) -> ApiResult<Json<V
         "id": a.id,
         "is_owner": is_owner,
         "owner_exists": owner_exists,
+        "rank": rank,
         "alert_phone_masked": phone.as_deref().map(owner::mask_phone),
         "active_sessions": sessions,
     })))
