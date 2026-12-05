@@ -15,7 +15,7 @@ import {
 import { useFill } from '../fill';
 import { Txt } from '../text';
 import { light, MIN_TOUCH, radii, readableOn, space } from '../tokens';
-import { liquidLook, toneColor, type LiquidTone } from './liquid';
+import { DISPERSION_RING, liquidLook, toneColor, type LiquidTone } from './liquid';
 import { bounceCss, duration, easing, pressScale, transition, useSpringTo } from './motion';
 import { Nested, useGlass } from './state';
 
@@ -34,6 +34,7 @@ export function LiquidBody({
   pressed = false,
   hovered = false,
   scaleTo = pressScale.button,
+  card = false,
   style,
   children,
 }: {
@@ -44,13 +45,15 @@ export function LiquidBody({
   pressed?: boolean;
   hovered?: boolean;
   scaleTo?: number;
+  /** Text may sit anywhere on it (cards, popovers): no see-through edges. */
+  card?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
   const { tier, reduceMotion, native: NativeGlass } = useGlass();
   const nested = useContext(Nested);
   const { fill } = useFill();
-  const look = liquidLook(tier, tone, { fill, nested, glow });
+  const look = liquidLook(tier, tone, { fill, nested, glow, card });
   const still = reduceMotion;
   const scale = useSpringTo(pressed && !still ? scaleTo : 1, still);
   const lift = useSpringTo(hovered && !pressed && !still ? HOVER_LIFT : 0, still);
@@ -82,6 +85,9 @@ export function LiquidBody({
       />
       <Nested.Provider value>{children}</Nested.Provider>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, round, look.rim]} />
+      {tier === 'W' && tone === 'clear' ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, round, DISPERSION_RING]} />
+      ) : null}
     </Animated.View>
   );
 }
@@ -227,6 +233,7 @@ export function GlassPanel({
       {({ pressed }) => (
         <LiquidBody
           radius={radii.card}
+          card
           pressed={pressed && !!onPress}
           scaleTo={pressScale.card}
           style={[s.panel, style]}

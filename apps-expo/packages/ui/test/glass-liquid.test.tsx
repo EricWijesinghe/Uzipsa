@@ -14,11 +14,13 @@ import {
   GlassToast,
   GlassToggle,
   LiteGlassProvider,
+  labelAlpha,
   liquidLook,
   useGlass,
   useSpringTo,
 } from '../src/glass';
-import { light } from '../src/tokens';
+import { composite } from '../src/glass/tokens';
+import { contrast, light, TEXT_CONTRAST } from '../src/tokens';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -59,8 +61,16 @@ describe('liquidLook', () => {
     expect(String(liquidLook('G2', 'clear').body.boxShadow)).not.toContain('0.55)');
     expect(String(liquidLook('G2', 'clear', { glow: 'warning' }).body.boxShadow)).toContain('rgba(227,154,45,0.55)');
   });
-  it('keeps the clear body at the text floor and the highlight out of the label band', () => {
-    expect(liquidLook('W', 'clear').body.backgroundColor).toBe('rgba(255,255,255,0.85)');
+  it('lets the backdrop through at the edges but keeps labels AA over black, with no credit for blur', () => {
+    expect(liquidLook('W', 'clear').body.backgroundColor).toBe('rgba(255,255,255,0.5)');
+    expect(String(liquidLook('W', 'clear').body.backgroundImage)).toContain('rgba(255,255,255,0.5) 28%');
+    expect(liquidLook('W', 'clear', { card: true }).body.backgroundImage).toBeUndefined();
+    for (const tier of ['W', 'G1', 'G2', 'G3', 'G3lite'] as const) {
+      const under = composite(labelAlpha(tier), '#000000');
+      expect(contrast(light.inkSoft, under)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    }
+  });
+  it('keeps the highlight out of the label band', () => {
     expect(String(liquidLook('W', 'primary').sheen.backgroundImage)).toContain('rgba(255,255,255,0) 38%');
     expect(String(liquidLook('W', 'primary').sheen.backgroundImage)).toContain('rgba(0,0,0,0) 62%');
   });
