@@ -32,11 +32,11 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="assets/fonts/DahaeSans-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/DahaeSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/site.css?v=4">
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
   {{httpInclude "/v1/public/seller-info?field=ld_json"}}
   <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; }</style>
-  <script defer src="assets/site.js?v=3"></script>
+  <script defer src="assets/site.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -158,12 +158,33 @@
 
     <section id="download" aria-labelledby="band-title">
       <div class="wrap">
-        <div class="band reveal">
-          <div><h2 id="band-title" data-t="band_title">지금 앱을 내려받고 첫 예약 쿠폰을 받으세요</h2><p data-t="band_sub">가입하면 바로 쓸 수 있는 쿠폰을 드려요.</p></div>
-          <div class="store-badges">
-            <a class="btn btn-web" href="/app/"><span data-web-t="bookNow">웹에서 바로 예약</span><small data-web-t="bookSub">앱 설치 없이 바로 예약해요</small></a>
-            <a class="store" data-link="app_store_url" role="link" aria-disabled="true"><span aria-hidden="true"></span><span><small data-t="store_soon">곧 출시</small><b>App Store</b></span></a>
-            <a class="store" data-link="play_store_url" role="link" aria-disabled="true"><span aria-hidden="true">▶</span><span><small data-t="store_soon">곧 출시</small><b>Google Play</b></span></a>
+        <div class="dl reveal">
+          <div class="dl-copy">
+            <span class="dl-eyebrow"><span class="dl-spark" aria-hidden="true"></span><span data-t="dl_eyebrow">첫 예약 혜택</span></span>
+            <h2 id="band-title" data-t="band_title">지금 앱을 내려받고 첫 예약 쿠폰을 받으세요</h2>
+            <p data-t="band_sub">가입하면 바로 쓸 수 있는 쿠폰을 드려요.</p>
+            <!-- Each badge stays hidden until the console has its store link (site.js applyBrand). -->
+            <div class="dl-stores">
+              <a class="store-badge" data-link="app_store_url" data-t-label="as_label" aria-label="App Store에서 다운로드" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.5 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8C6.9 7.4 5.4 8.3 4.6 9.8c-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.4 1.2-.1 1.6-.8 3-.8s1.8.8 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.3-4.1zM14.3 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>
+                <span><small data-t="as_small">다운로드하기</small><b>App Store</b></span>
+              </a>
+              <a class="store-badge" data-link="play_store_url" data-t-label="gp_label" aria-label="Google Play에서 받기" hidden>
+                <svg viewBox="0 0 466 512" aria-hidden="true"><path fill="#34A853" d="M8 22c-5 6-8 14-8 24v420c0 10 3 18 8 24l2 2 236-236v-5L10 20z"/><path fill="#FBBC04" d="M324 333l-78-79v-5l78-79 2 1 93 53c27 15 27 40 0 55l-93 53z"/><path fill="#EA4335" d="M326 332l-80-80L8 490c9 9 23 10 40 1z"/><path fill="#4285F4" d="M326 172L48 14C31 5 17 6 8 15l238 237z"/></svg>
+                <span><small data-t="gp_small">다운로드하기</small><b>Google Play</b></span>
+              </a>
+            </div>
+            <a class="dl-web" href="/app/"><span data-t="dl_web">앱 없이 웹에서 바로 예약</span><span class="dl-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+            <div class="dl-qr"><span class="dl-qr-code" id="dl-qr"></span><small data-t="dl_qr">휴대폰 카메라로 스캔하면 앱을 받을 수 있어요</small></div>
+          </div>
+          <div class="dl-visual" aria-hidden="true">
+            <span class="dl-glass"></span>
+            <div class="dl-phone"><img src="assets/app-home-ko.webp" data-lang-src="assets/app-home-{lang}.webp" width="480" height="1039" alt="" loading="lazy" decoding="async"></div>
+            <img class="dl-appicon" src="{{httpInclude "/v1/public/seller-info?field=apple_icon"}}" width="72" height="72" alt="" loading="lazy" decoding="async">
+            <div class="dl-ticket">
+              <span class="dl-ticket-main"><small data-t="dl_ticket_k">WELCOME</small><b data-t="dl_ticket">첫 예약 쿠폰</b></span>
+              <span class="dl-ticket-stub"><svg viewBox="0 0 24 24"><path d="M20 12v8H4v-8m16-5H4v5h16zM12 20V7m0 0H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7m0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
           </div>
         </div>
       </div>

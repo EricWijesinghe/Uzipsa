@@ -348,3 +348,69 @@ test('every page that takes the 대표색 also takes the 버튼 채움 and its l
   assert.match(css, /\.btn-primary \{ background: linear-gradient\(135deg, var\(--fill\), var\(--fill-deep\)\); color: var\(--on-fill\);/);
   assert.match(read(site, 'assets/intake.css'), /\.primary \{ width: 100%; background: var\(--fill\); color: var\(--on-fill\);/);
 });
+
+test('the download section has two equal store badges, each hidden until the console has an https link', () => {
+  const page = read(site, 'index.html');
+  const badges = [...page.matchAll(/<a class="store-badge" data-link="(\w+)" data-t-label="(\w+)" aria-label="([^"]+)" hidden>/g)];
+  assert.deepEqual(badges.map((m) => [m[1], m[3]]), [['app_store_url', 'App Store에서 다운로드'], ['play_store_url', 'Google Play에서 받기']]);
+  assert.match(page, /<b>App Store<\/b>/);
+  assert.match(page, /<b>Google Play<\/b>/);
+  for (const fill of ['#34A853', '#FBBC04', '#EA4335', '#4285F4']) assert.ok(page.includes(`fill="${fill}"`), `Play logo colour ${fill}`);
+  assert.match(page, /<a class="dl-web" href="\/app\/">/, 'web booking stays a plain link to the booking app');
+  const css = read(site, 'assets/site.css');
+  assert.equal([...css.matchAll(/\.store-badge \{[^}]*\bwidth: (\d+)px; height: (\d+)px/g)].length, 1, 'one size rule for both badges');
+
+  const { run } = loadSite('en');
+  const copy = JSON.parse(run('JSON.stringify(COPY)'));
+  assert.equal(copy.en.as_label, 'Download on the App Store');
+  assert.equal(copy.en.gp_label, 'Get it on Google Play');
+  assert.equal(copy.ko.gp_label, 'Google Play에서 받기');
+});
+
+test('a store badge shows with its link only when the console has an https one', () => {
+  const { ctx, run } = loadSite('ko');
+  const badge = () => ({ hidden: true, href: '' });
+  const els = { app_store_url: badge(), play_store_url: badge() };
+  const dl = { classes: new Set(), classList: { add(c) { dl.classes.add(c); } } };
+  ctx.document.querySelectorAll = (sel) => { const k = /data-link="(\w+)"/.exec(sel)?.[1]; return els[k] ? [els[k]] : []; };
+  ctx.document.querySelector = (sel) => (sel === '.dl' ? dl : null);
+  ctx.location.search = '';
+  run(`applyBrand({ app_store_url: 'https://apps.apple.com/kr/app/id6838343157', play_store_url: 'javascript:alert(1)' })`);
+  assert.equal(els.app_store_url.hidden, false);
+  assert.equal(els.app_store_url.href, 'https://apps.apple.com/kr/app/id6838343157');
+  assert.equal(els.play_store_url.hidden, true, 'a link that is not https stays hidden');
+  assert.equal(els.play_store_url.href, '');
+  assert.ok(dl.classes.has('has-store'));
+
+  const none = loadSite('ko');
+  const dl2 = { classes: new Set(), classList: { add(c) { dl2.classes.add(c); } } };
+  none.ctx.document.querySelector = (sel) => (sel === '.dl' ? dl2 : null);
+  none.run('applyBrand({ name: "x" })');
+  assert.equal(dl2.classes.size, 0, 'no store link: the badge row and the scan code stay hidden');
+});
+
+test('the download motion stops for reduced motion and the phone keeps its size', () => {
+  const css = read(site, 'assets/site.css');
+  assert.match(css, /\.dl-phone \{[^}]*animation: dl-float/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.store-badge:hover, \.dl-web:hover, \.dl-web:hover \.dl-arrow \{ transform: none; \} \}/);
+  assert.match(read(site, 'index.html'), /data-lang-src="assets\/app-home-\{lang\}\.webp" width="480" height="1039"/, 'sized image: no layout shift');
+  for (const l of ['ko', 'en']) assert.ok(existsSync(new URL(`assets/app-home-${l}.webp`, site)));
+});
+
+test('the scan code matches an independent QR encoder and grows with the link', async () => {
+  const { qrMatrix, qrSvg } = await import(new URL('assets/qr.js', site));
+  // segno 1.6.6, error L, byte mode, mask 0 (with its extra zero byte after an aligned terminator removed).
+  const want = ['1111111000110001001111111', '1000001001111101101000001', '1011101010101010001011101', '1011101001010010001011101',
+    '1011101001110111001011101', '1000001000111111101000001', '1111111010101010101111111', '0000000010001101000000000',
+    '1110111110011100111000100', '1100010001001100111000001', '0011001110101000100100111', '1001110001111111010100010',
+    '0001111010111111011101011', '0110000001101000111001001', '1010101110001100010100111', '0101110101001111101010010',
+    '1000111000011110111111000', '0000000011001011100011011', '1111111011000101101011011', '1000001011001110100011011',
+    '1011101010100100111111010', '1011101000001101100111100', '1011101011100001010010001', '1000001011001101110011010',
+    '1111111010111100101100011'];
+  assert.deepEqual(qrMatrix('https://shop.example/?download', 0).map((r) => r.map((v) => (v ? '1' : '0')).join('')), want);
+  assert.equal(qrMatrix('hi').length, 21);
+  assert.equal(qrMatrix('x'.repeat(106)).length, 37);
+  assert.throws(() => qrMatrix('x'.repeat(107)), /too long/);
+  assert.match(qrSvg('https://shop.example/?download'), /^<svg [^>]*viewBox="0 0 29 29"/);
+});
