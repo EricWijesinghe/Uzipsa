@@ -8,6 +8,17 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.2] - Unreleased
+
+### Changed
+- Console glass now follows the owner's reference board on the web. The page has a soft cool grey-blue backdrop so the glass has something to show over. The main button is a glossy capsule: a bright band over its top, a darker lower half, light pooling at the bottom, a thick bright rim and a blue glow under it. Other buttons and chips are clear glass with a crisp white rim, a grey-blue line inside it, a light streak at the top and a small rainbow glint at one end. Cards are thick glass slabs: a bevel that is light along the top and left and darker along the bottom and right, a frosted body a little brighter than the page, rainbow only at two corners instead of along the whole border, and a deeper shadow.
+- Console 홈: the system strip shows small glass pills whose status dots glow. The quick actions are glass buttons, the first one the page's main button. The period tabs (오늘, 이번 주, 이번 달) are one glass pill whose chosen tab, faintly tinted and lit from inside, slides across. The figure tiles are frosted.
+- Glass switches turn green when on, and the knob is a glass bead with a highlight.
+- 투명 효과 끄기 and the system's reduce transparency still show the solid look, unchanged. Reduce motion still turns off the hover lift, the press and the sliding tab. The customer app does not change while `customer_glass` is off.
+
+### Fixed
+- Console 홈: the server version in the system strip showed 3.0.0 (an internal build number) instead of the running release. It now shows the same version as `/health`, on both servers.
+
 ## [3.11.1] - Unreleased
 
 ### Added

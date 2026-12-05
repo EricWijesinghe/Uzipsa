@@ -22,6 +22,7 @@ import {
   GlassHeader,
   GlassSheet,
   GlassTabBar,
+  pageBackdrop,
   phaseOpacity,
   transition,
   useGlass,
@@ -86,6 +87,7 @@ function useSlot(on: boolean, side: 'width' | 'height', size: number) {
 export default function ConsoleLayout() {
   const { signedIn } = useSession();
   const { width } = useWindowDimensions();
+  const { tier } = useGlass();
   const [drawer, setDrawer] = useState(false);
   const [command, setCommand] = useState(false);
   const openCommand = useCallback(() => {
@@ -103,7 +105,7 @@ export default function ConsoleLayout() {
   const bar = useSlot(!wide, 'height', TOP_BAR);
   if (!signedIn) return <Redirect href="/login" />;
   return (
-    <View style={s.root}>
+    <View style={[s.root, pageBackdrop(tier)]}>
       {rail.mounted ? (
         <View style={rail.style} {...rail.hidden}>
           <Sidebar onCommand={openCommand} />

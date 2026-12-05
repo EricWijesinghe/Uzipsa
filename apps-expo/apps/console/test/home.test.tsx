@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 
 import type { DashboardHome, HomePeriod } from '@uzipsa/api';
 import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
+import { GlassProvider } from '@uzipsa/ui/src/glass';
 
 import { groupsFor, LANDING } from '../src/nav';
 import HomeScreen from '../src/screens/home';
@@ -206,6 +207,26 @@ describe('홈', () => {
     expect(await screen.findByText(t('hmQEmpty'))).toBeTruthy();
     expect(screen.getByText(t('hmNoVisits'))).toBeTruthy();
     expect(screen.getByText(t('hmNoReviews'))).toBeTruthy();
+  });
+
+  it('draws the strip, the actions and the period tabs in liquid glass while the console shows glass', async () => {
+    await mount(
+      <GlassProvider>
+        <HomeScreen />
+      </GlassProvider>,
+      routes(home(true)),
+    );
+    expect(await screen.findByText(t('hmTossLive'))).toBeTruthy();
+    const shadows = JSON.stringify(screen.toJSON());
+    // The first action is the page's primary capsule and glows the fill; the status dots glow their colour.
+    expect(shadows).toContain('0 10px 24px -8px rgba(47,107,227,0.55)');
+    expect(shadows).toContain('0 0 8px 1px rgba(47,107,227,0.55)');
+    // The periods are glass tabs, not chips.
+    await fireEvent.press(screen.getByRole('tab', { name: t('hmMonth') }));
+    expect(screen.getByText(t('hmVsMonth'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: t('hmACoupon') }));
+    expect(router.push).toHaveBeenCalledWith('/marketing');
+    expectAccessiblePressables();
   });
 
   it('goes on to 상담함 when the owner set the console to open there', async () => {

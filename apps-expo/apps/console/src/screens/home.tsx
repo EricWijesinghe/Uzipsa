@@ -5,7 +5,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Redirect, router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import {
   adminFeatures,
@@ -17,7 +17,8 @@ import {
 } from '@uzipsa/api';
 import { addDays, dateLabel, hourLabel } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { ErrorRetry, StatusPill, Txt, light, radii, space, MIN_TOUCH } from '@uzipsa/ui';
+import { ErrorRetry, StatusPill, Txt, light, radii, readableOn, space, useFill, MIN_TOUCH } from '@uzipsa/ui';
+import { alpha, LiquidBody, useGlass, useHover, type LiquidTone } from '@uzipsa/ui/src/glass';
 
 import { Card, Screen, auditStamp, useAdmin, useWide } from '../kit';
 import { homeOff, isAdmin } from '../nav';
@@ -239,25 +240,24 @@ function Health({ h }: { h: HomeHealth }) {
     },
     { label: t('hmVersion'), value: h.version, warn: false, href: '/ops' },
   ];
+  const glass = useGlass().tier !== 'S';
   return (
     <View style={s.strip} accessibilityRole="summary" accessibilityLabel={t('hmHealth')}>
-      {items.map((i) => (
-        <Pressable
-          key={i.label}
-          accessibilityRole="link"
-          accessibilityLabel={`${i.label}, ${i.value}`}
-          onPress={() => router.push(i.href)}
-          style={({ hovered }) => [s.chip, hovered ? s.hover : null]}
-        >
-          <View style={[s.dot, { backgroundColor: i.warn ? light.danger : light.fill }]} />
-          <Txt variant="small" color={light.inkMuted}>
-            {i.label}
-          </Txt>
-          <Txt variant="small" weight="600" numberOfLines={1}>
-            {i.value}
-          </Txt>
-        </Pressable>
-      ))}
+      {items.map((i) => {
+        const hue = i.warn ? light.danger : light.fill;
+        return (
+          <Chip key={i.label} label={`${i.label}, ${i.value}`} href={i.href} box={s.chipBox} solid={s.chip}>
+            <View style={[s.dot, { backgroundColor: hue }, glass ? { boxShadow: dotGlow(hue) } : null]} />
+            {/* inkMuted is not a glass text colour: inkSoft on glass. */}
+            <Txt variant="small" color={glass ? light.inkSoft : light.inkMuted}>
+              {i.label}
+            </Txt>
+            <Txt variant="small" weight="600" numberOfLines={1}>
+              {i.value}
+            </Txt>
+          </Chip>
+        );
+      })}
     </View>
   );
 }
@@ -270,23 +270,71 @@ function Actions({ admin, phoneOrders }: { admin: boolean; phoneOrders: boolean 
     admin ? { label: t('hmABanner'), href: '/banners', icon: 'view-carousel' as const } : null,
     { label: t('hmAPrices'), href: '/pricing', icon: 'sell' as const },
   ].filter((i) => i !== null);
+  const glass = useGlass().tier !== 'S';
+  const { fill } = useFill();
   return (
     <View style={s.actions} accessibilityLabel={t('hmActions')}>
-      {items.map((i) => (
-        <Pressable
-          key={i.href}
-          accessibilityRole="link"
-          accessibilityLabel={i.label}
-          onPress={() => router.push(i.href)}
-          style={({ hovered }) => [s.action, hovered ? s.hover : null]}
-        >
-          <MaterialIcons name={i.icon} size={18} color={light.brand} />
-          <Txt variant="label" color={light.brand}>
-            {i.label}
-          </Txt>
-        </Pressable>
-      ))}
+      {items.map((i, at) => {
+        // On glass the first action is the page's one primary button; the rest are clear glass with ink labels
+        // (brand text stays on opaque surfaces).
+        const tone: LiquidTone = at === 0 ? 'primary' : 'clear';
+        const ink = !glass ? light.brand : tone === 'primary' ? readableOn(fill) : light.ink;
+        return (
+          <Chip key={i.href} label={i.label} href={i.href} box={s.actionBox} solid={s.action} tone={tone}>
+            <MaterialIcons name={i.icon} size={18} color={glass && tone === 'primary' ? ink : light.brand} />
+            <Txt variant="label" color={ink}>
+              {i.label}
+            </Txt>
+          </Chip>
+        );
+      })}
     </View>
+  );
+}
+
+/** A coloured dot that glows its colour, on glass. */
+const dotGlow = (hue: string) => `0 0 0 2px ${alpha(hue, 0.16)}, 0 0 8px 1px ${alpha(hue, 0.55)}`;
+
+/**
+ * A link pill laid out by `box`: the `solid` look on tier S, otherwise a liquid glass capsule (clear, or tinted for `tone`) that lifts
+ * on hover and sinks on press.
+ */
+function Chip({
+  label,
+  href,
+  box,
+  solid,
+  tone = 'clear',
+  children,
+}: {
+  label: string;
+  href: string;
+  box: ViewStyle;
+  solid: ViewStyle;
+  tone?: LiquidTone;
+  children: ReactNode;
+}) {
+  const { tier } = useGlass();
+  const hover = useHover();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={() => router.push(href)}
+      onHoverIn={hover.onHoverIn}
+      onHoverOut={hover.onHoverOut}
+      style={tier === 'S' ? ({ hovered }) => [box, solid, hovered ? s.hover : null] : null}
+    >
+      {({ pressed }) =>
+        tier === 'S' ? (
+          children
+        ) : (
+          <LiquidBody tone={tone} pressed={pressed} hovered={hover.hovered} style={box}>
+            {children}
+          </LiquidBody>
+        )
+      }
+    </Pressable>
   );
 }
 
@@ -333,12 +381,14 @@ const s = StyleSheet.create({
     borderBottomColor: light.line,
   },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: {
+  chipBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
     minHeight: MIN_TOUCH,
     paddingHorizontal: space.md,
+  },
+  chip: {
     borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: light.line,
@@ -346,14 +396,13 @@ const s = StyleSheet.create({
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  action: {
+  actionBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
     minHeight: MIN_TOUCH,
     paddingHorizontal: space.lg,
-    borderRadius: radii.pill,
-    backgroundColor: light.primaryTint,
   },
+  action: { borderRadius: radii.pill, backgroundColor: light.primaryTint },
   skel: { borderRadius: radii.card, backgroundColor: light.surfaceHigh, marginBottom: space.lg },
 });

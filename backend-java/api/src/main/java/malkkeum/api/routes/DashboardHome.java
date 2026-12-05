@@ -10,7 +10,6 @@ import malkkeum.api.core.Sql;
 import malkkeum.api.integrations.Integrations;
 import malkkeum.api.integrations.Integrations.Section;
 import malkkeum.api.integrations.Providers;
-import malkkeum.api.ops.OpsStatus;
 import malkkeum.api.security.Auth;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -135,7 +134,8 @@ public class DashboardHome {
             Map<String, Object> health = (Map<String, Object>) home.get("health");
             health.put("toss", toss);
             health.put("sms_configured", integ.has(Section.SOLAPI));
-            health.put("version", OpsStatus.PKG_VERSION);
+            // The running release, the same value /health reports (PKG_VERSION is the Rust workspace version).
+            health.put("version", Lifecycle.APP_VERSION);
         }
         cache.put(money, new Cached(now + CACHE_NANOS, home));
         return home;
