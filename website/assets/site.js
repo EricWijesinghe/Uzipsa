@@ -122,7 +122,7 @@ function applyCopy() {
   renderProof();
   renderShowcase();
   applyWebCopy();
-  setTheme(document.documentElement.dataset.theme || 'dark'); // theme button label in the new language
+  setTheme('light'); // DODA: white theme only
 }
 
 // Real numbers from /v1/public/proof. The API nulls any count that is too small to persuade; a null hides its line.
@@ -314,10 +314,9 @@ function decorateAppLinks(attr) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  setTheme(store.get('site.theme') || 'dark');
+  setTheme('light'); // DODA: white theme only (design v1.9)
   loadHeroIfCapable();
   decorateAppLinks(captureAttribution());
-  document.getElementById('theme')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
   langPicker();
   beforeAfter();
   reveal();

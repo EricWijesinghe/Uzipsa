@@ -1,4 +1,4 @@
-import { Button, formatPhone } from '@desk/ui';
+import { Button, formatPhone, t } from '@desk/ui';
 
 import { useKeyphoneState, useKeyphoneStore } from '../keyphone/keyphone-context';
 import { troubleOf } from '../keyphone/keyphone-labels';
@@ -20,19 +20,19 @@ export function KeyphoneSetting(): ReactElement | null {
     return (
       <Setting
         icon="link"
-        title="키폰 연결"
-        description={link === 'on' ? '연결됨' : '연결하는 중'}
+        title={t('키폰 연결')}
+        description={link === 'on' ? t('연결됨') : t('연결하는 중')}
       />
     );
   }
   return (
     <Setting
       icon="link-off"
-      title="키폰 연결"
+      title={t('키폰 연결')}
       description={`${trouble.short} · ${trouble.description}`}
       tone="miss"
     >
-      <Button onClick={keyphone.retry}>다시 연결</Button>
+      <Button onClick={keyphone.retry}>{t('다시 연결')}</Button>
     </Setting>
   );
 }
@@ -47,16 +47,16 @@ export function PcSeatSetting(): ReactElement | null {
   }
   const seat = `${pcSeat.label} · ${formatPhone(pcSeat.number070)}`;
   if (!seatMismatch(state)) {
-    return <Setting icon="headset" title="이 PC의 키폰" description={seat} />;
+    return <Setting icon="headset" title={t('이 PC의 키폰')} description={seat} />;
   }
   return (
     <Setting
       icon="headset"
-      title="이 PC의 키폰"
-      description={`${seat} · 배정된 번호와 달라요`}
+      title={t('이 PC의 키폰')}
+      description={t('{0} · 배정된 번호와 달라요', seat)}
       tone="warn"
     >
-      <Button onClick={keyphone.adoptSeat}>배정된 번호로 바꾸기</Button>
+      <Button onClick={keyphone.adoptSeat}>{t('배정된 번호로 바꾸기')}</Button>
     </Setting>
   );
 }

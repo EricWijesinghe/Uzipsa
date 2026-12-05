@@ -1,4 +1,4 @@
-import { Badge, formatDuration, formatPhone, formatWhen, IconButton, Loader } from '@desk/ui';
+import { Badge, formatDuration, formatPhone, formatWhen, IconButton, Loader, t } from '@desk/ui';
 
 import { CallInfo, SameCallerLink } from '../desk/CallInfo';
 import { IdentHero, IdentSub, StatusBadge } from '../desk/CallParts';
@@ -23,28 +23,28 @@ function Head({ detail }: { readonly detail: CallDetail | null }): ReactElement 
 
   return (
     <div className="pane-head">
-      <h2 className="pane-head__title">통화 상세</h2>
+      <h2 className="pane-head__title">{t('통화 상세')}</h2>
       <div className="pane-head__end">
         {number !== null && (
           <IconButton
             icon="copy"
-            label="번호 복사"
+            label={t('번호 복사')}
             onClick={() => {
-              copy(number, '번호를 복사했어요');
+              copy(number, t('번호를 복사했어요'));
             }}
           />
         )}
         {detail !== null && (
           <IconButton
             icon="arrow-up-right"
-            label="상담 화면에서 열기"
+            label={t('상담 화면에서 열기')}
             shortcut="Enter"
             onClick={() => {
               openInDesk(detail.callId);
             }}
           />
         )}
-        <IconButton icon="x" label="상세 닫기" shortcut="Esc" onClick={store.close} />
+        <IconButton icon="x" label={t('상세 닫기')} shortcut="Esc" onClick={store.close} />
       </div>
     </div>
   );
@@ -54,7 +54,7 @@ function Caller({ detail }: { readonly detail: CallDetail }): ReactElement {
   if (detail.callerNumber === null) {
     return (
       <div className="detail__caller">
-        <span className="detail__num t-3">발신번호 표시 제한</span>
+        <span className="detail__num t-3">{t('발신번호 표시 제한')}</span>
       </div>
     );
   }
@@ -62,9 +62,9 @@ function Caller({ detail }: { readonly detail: CallDetail }): ReactElement {
     <div className="detail__caller">
       <span className="detail__num selectable">{formatPhone(detail.callerNumber)}</span>
       {detail.sameCallerCount > 0 ? (
-        <Badge tone="ring">{detail.sameCallerCount + 1}번째 문의</Badge>
+        <Badge tone="ring">{t('{0}번째 문의', detail.sameCallerCount + 1)}</Badge>
       ) : (
-        <Badge>첫 문의</Badge>
+        <Badge>{t('첫 문의')}</Badge>
       )}
     </div>
   );

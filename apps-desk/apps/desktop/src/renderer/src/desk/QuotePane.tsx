@@ -16,6 +16,7 @@ import {
   PaneHead,
   Segmented,
   Select,
+  t,
   Tooltip,
 } from '@desk/ui';
 import { useEffect } from 'react';
@@ -46,7 +47,7 @@ function optionsOf(
 ): readonly Named[] {
   return id === null || list.some((each) => each.id === id)
     ? list
-    : [...list, { id, name: name ?? '목록에 없음' }];
+    : [...list, { id, name: name ?? t('목록에 없음') }];
 }
 
 function nameOf(list: readonly Named[], id: number | string | null): string | null {
@@ -73,26 +74,33 @@ function QuoteHead({ state }: { readonly state: QuoteState }): ReactElement {
   const { basis } = state;
   return (
     <PaneHead
-      title="견적"
+      title={t('견적')}
       actions={
         <>
           {basis !== null && state.fromCall && (
             <Tooltip
-              label={`${basis.callerNumber === null ? '발신번호 표시 제한' : formatPhone(basis.callerNumber)} 통화`}
+              label={t(
+                '{0} 통화',
+                basis.callerNumber === null
+                  ? t('발신번호 표시 제한')
+                  : formatPhone(basis.callerNumber),
+              )}
             >
               <Badge tone="ring">
                 <Icon name="link" size={12} />
-                통화 기준
+                {t('통화 기준')}
               </Badge>
             </Tooltip>
           )}
           {basis !== null && !state.fromCall && (
             <Button variant="accentText" size="s" onClick={quotes.reset}>
               <Icon name="refresh" size={14} />
-              통화 기준으로
+              {t('통화 기준으로')}
             </Button>
           )}
-          {panes.collapsed.quote && <IconButton icon="x" label="견적 닫기" onClick={panes.close} />}
+          {panes.collapsed.quote && (
+            <IconButton icon="x" label={t('견적 닫기')} onClick={panes.close} />
+          )}
         </>
       }
     />
@@ -137,7 +145,7 @@ function QuoteOutput({
           combination={[
             regionName,
             nameOf(lists.brands, quote.brandId),
-            nameOf(lists.inflowSources, quote.inflowSourceId) ?? '유입 경로 없음',
+            nameOf(lists.inflowSources, quote.inflowSourceId) ?? t('유입 경로 없음'),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -147,7 +155,7 @@ function QuoteOutput({
           quote={quote.quote}
           pyeong={quote.pyeong}
           onCopy={() => {
-            copy(copyText(quote), '견적을 복사했어요');
+            copy(copyText(quote), t('견적을 복사했어요'));
           }}
         />
       )}
@@ -182,7 +190,7 @@ export function QuotePane(): ReactElement {
       <div className="pane__scroll">
         <div className="quote__body">
           <div className="quote__grid">
-            <Field label="지역">
+            <Field label={t('지역')}>
               <Select
                 value={combo.regionId ?? ''}
                 onChange={(event) => {
@@ -196,7 +204,7 @@ export function QuotePane(): ReactElement {
                 ))}
               </Select>
             </Field>
-            <Field label="브랜드">
+            <Field label={t('브랜드')}>
               <Select
                 value={combo.brandId ?? ''}
                 onChange={(event) => {
@@ -210,7 +218,7 @@ export function QuotePane(): ReactElement {
                 ))}
               </Select>
             </Field>
-            <Field className="field--wide" label="유입 경로">
+            <Field className="field--wide" label={t('유입 경로')}>
               <Select
                 value={combo.inflowSourceId ?? ''}
                 onChange={(event) => {
@@ -219,7 +227,7 @@ export function QuotePane(): ReactElement {
                   );
                 }}
               >
-                <option value="">없음</option>
+                <option value="">{t('없음')}</option>
                 {lists.inflowSources.map((source) => (
                   <option key={source.id} value={source.id}>
                     {source.name}
@@ -228,19 +236,19 @@ export function QuotePane(): ReactElement {
               </Select>
             </Field>
           </div>
-          <Field className="pyeong" label="평수">
+          <Field className="pyeong" label={t('평수')}>
             <NumberBox
               value={state.pyeong}
               onChange={quotes.setPyeong}
               min={QUOTE_MIN_PYEONG}
               max={QUOTE_MAX_PYEONG}
-              unit="평"
+              unit={t('평')}
               size="l"
             />
             <Segmented
               className="presets"
               size="s"
-              label="자주 쓰는 평수"
+              label={t('자주 쓰는 평수')}
               value={String(state.pyeong)}
               onChange={(value) => {
                 quotes.setPyeong(Number(value));
@@ -249,22 +257,22 @@ export function QuotePane(): ReactElement {
             />
           </Field>
           <div className="quote__opt">
-            <span className="field__label">상태</span>
+            <span className="field__label">{t('상태')}</span>
             <Segmented
-              label="상태"
+              label={t('상태')}
               value={state.condition}
               onChange={quotes.setCondition}
-              options={CONDITION_OPTIONS}
+              options={CONDITION_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
             />
           </div>
           <div className="quote__opt">
-            <span className="field__label">주거 형태</span>
+            <span className="field__label">{t('주거 형태')}</span>
             <Segmented
               className="seg--grid"
-              label="주거 형태"
+              label={t('주거 형태')}
               value={state.housingType}
               onChange={quotes.setHousingType}
-              options={HOUSING_OPTIONS}
+              options={HOUSING_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
             />
           </div>
           <div aria-live="polite">

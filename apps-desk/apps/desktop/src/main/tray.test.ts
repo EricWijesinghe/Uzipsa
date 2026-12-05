@@ -1,3 +1,4 @@
+import { setLang } from '@desk/ui/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
 import { trayTooltip } from './tray';
@@ -14,5 +15,14 @@ describe('알림 영역 아이콘의 글', () => {
     expect(trayTooltip('online')).toBe('상담 데스크 · 연결됨');
     expect(trayTooltip('reconnecting')).toBe('상담 데스크 · 다시 연결하는 중');
     expect(trayTooltip('offline')).toBe('상담 데스크 · 연결 끊김');
+  });
+
+  it('영어를 고르면 영어로 적는다', () => {
+    setLang('en');
+    try {
+      expect(trayTooltip('online')).toBe('Counsel Desk · Connected');
+    } finally {
+      setLang('ko');
+    }
   });
 });

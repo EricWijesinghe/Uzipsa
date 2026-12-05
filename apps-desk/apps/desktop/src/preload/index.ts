@@ -53,6 +53,9 @@ const desktop: DesktopBridge = {
   setWindowTheme: (theme) => {
     ipcRenderer.send(IPC_CHANNEL.windowTheme, theme);
   },
+  setLanguage: (lang) => {
+    ipcRenderer.send(IPC_CHANNEL.language, lang);
+  },
   setWindowMode: (mode) => {
     ipcRenderer.send(IPC_CHANNEL.windowMode, mode);
   },

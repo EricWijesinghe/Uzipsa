@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n';
+
 const numberFormat = new Intl.NumberFormat('ko-KR');
 
 export function formatNumber(value: number): string {
@@ -6,7 +8,7 @@ export function formatNumber(value: number): string {
 
 // 금액과 '원' 사이를 띄우지 않는다.
 export function formatWon(value: number): string {
-  return `${numberFormat.format(value)}원`;
+  return t('{0}원', numberFormat.format(value));
 }
 
 // 배율. 소수 셋째 자리까지만 보이고 끝의 0 은 뗀다(×0.93, ×2).

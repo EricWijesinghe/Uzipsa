@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{httpInclude "/v1/public/seller-info?field=name"}} - 입주청소·이사청소·아파트 청소, 홈클리닝 상담 예약</title>
   <meta name="description" content="아파트 청소, 원룸 청소, 입주청소, 이사청소부터 에어컨·매트리스·소파 청소, 방역까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.">
-  <meta name="theme-color" content="#0B1217">
+  <meta name="theme-color" content="#FFFFFF">
   <!-- Brand values and absolute URLs are filled on the server by Caddy (backend routes/seller/live.rs). -->
   <link rel="canonical" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/">
   <!-- The English home is rendered by the API (routes/SeoEnglish.java). -->
@@ -36,10 +36,6 @@
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
   {{httpInclude "/v1/public/seller-info?field=ld_json"}}
   <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; }</style>
-  <script>
-    // Theme before first paint: no flash of the wrong theme.
-    try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
   <script defer src="assets/site.js?v=3"></script>
 </head>
 <body>
@@ -57,7 +53,7 @@
       </nav>
       <div class="tools">
         <select id="lang" class="lang" aria-label="언어 선택 (Language)"></select>
-        <button id="theme" class="icon-btn" type="button" aria-label="밝은 화면으로 보기" title="밝은 화면으로 보기"><span aria-hidden="true">☀️</span></button>
+        
       </div>
     </div>
   </header>

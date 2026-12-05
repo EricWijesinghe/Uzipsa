@@ -1,3 +1,4 @@
+import { t } from '@desk/ui';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { CONNECTION_CARD } from '../../../shared/popup';
@@ -146,7 +147,7 @@ export function PopupApp({ bridge }: { readonly bridge: PopupBridge }): ReactEle
   const hidden = state.cards.length - visible.length;
 
   return (
-    <div className="popups" ref={stackRef} aria-label="울림 알림창">
+    <div className="popups" ref={stackRef} aria-label={t('울림 알림창')}>
       {hidden > 0 && (
         <button
           type="button"
@@ -155,7 +156,7 @@ export function PopupApp({ bridge }: { readonly bridge: PopupBridge }): ReactEle
             bridge.open(null);
           }}
         >
-          전화 {hidden}통 더
+          {t('전화 {0}통 더', hidden)}
         </button>
       )}
       {visible.map((card) => (

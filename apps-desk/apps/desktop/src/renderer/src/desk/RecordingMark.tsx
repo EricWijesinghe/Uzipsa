@@ -1,4 +1,4 @@
-import { Icon, Tooltip } from '@desk/ui';
+import { Icon, t, Tooltip } from '@desk/ui';
 
 import { useKeyphoneState } from '../keyphone/keyphone-context';
 
@@ -12,18 +12,20 @@ export function RecordingMark(): ReactElement | null {
     return (
       <span className="rec" role="status">
         <i aria-hidden="true" />
-        녹음 중
+        {t('녹음 중')}
       </span>
     );
   }
   if (recording === 'failed') {
     return (
       <Tooltip
-        label={link === 'on' ? '녹음을 시작하지 못했어요' : '키폰 연결이 끊겨 녹음하지 못해요'}
+        label={
+          link === 'on' ? t('녹음을 시작하지 못했어요') : t('키폰 연결이 끊겨 녹음하지 못해요')
+        }
       >
         <span className="rec rec--off" role="alert">
           <Icon name="alert" size={12} />
-          녹음 안 됨
+          {t('녹음 안 됨')}
         </span>
       </Tooltip>
     );

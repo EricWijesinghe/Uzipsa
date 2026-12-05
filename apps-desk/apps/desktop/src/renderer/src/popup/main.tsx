@@ -2,7 +2,7 @@ import '@desk/ui/styles.css';
 import '../styles/appicon.css';
 import '../styles/popup.css';
 
-import { applyStoredTheme } from '@desk/ui';
+import { applyStoredTheme, LangRoot } from '@desk/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -18,6 +18,8 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <PopupApp bridge={window.popup} />
+    <LangRoot>
+      <PopupApp bridge={window.popup} />
+    </LangRoot>
   </StrictMode>,
 );

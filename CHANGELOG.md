@@ -16,10 +16,10 @@ from the release branches; no tags existed for them.
   - Server: `GET /v1/admin/dashboard?view=home` adds the figures in one call, kept 30 seconds per rank; the plain dashboard (the sidebar badge) is unchanged apart from `console_home`. Both servers answer the same. Migration 9880 adds an index on customers' sign-up time (built without locking the table).
   - 예약 일정 opens with a stage (`?stage=`) or a day (`?day=`) from a link.
   - 결제 완료, 매출 and 환불 on 홈 leave out tips (they go to the partner) and payments made with Toss test keys. The refund request row opens the oldest booking waiting for a decision.
-
-## [3.11.0] - Unreleased
-
-### Added
+- Counselor desk (Windows app): English as a second language. The desk still opens in Korean whatever the Windows language is; 설정 › 프로그램 › 언어 switches it to English (and back) at once, without a restart, and remembers the choice on that PC. The call alert window and the tray icon menu follow the same choice.
+  - Every screen text is in one string table with Korean and English side by side; a check fails the desk build when a Korean text has no English, when an English text is left over, or when a text with a value in it is written so it cannot be translated.
+  - Server error messages, quote options (신축 입주, 아파트 …), dates and times (11/3, 6m 18s, ₩120,000) also read in English.
+  - Kept in Korean on purpose: the greeting and the copied quote text (both go to the customer), the connection log files, and the Windows installer and shortcut names.
 - 운영 규칙 → 결제 방식 (`deposit_mode`): DODA's open rollback item 8 is now one switch. 상담 후 전액 결제 (`full`, the default) is today's behaviour, unchanged. 예약금 먼저, 잔금은 작업 후 (`percent`) makes a consultant's payment request in chat ask for 예약금 비율 (`deposit_percent`, default 10%, 1–100) of the confirmed price, rounded to 100원; the rest is the 잔금. Each request keeps the share it was sent with (migration 9850, additive), so changing the setting never changes a request already sent.
   - After the work (staff completes it, the partner app completes it, or the next-day pass completes a visit with no partner), the customer gets a 잔금 결제 card in the chat (design v1.9 payment card) and the same request as a notice and text message (AlimTalk once a `booking.balance_due` template is approved, plain SMS until then). Paying it adds a 잔금 line to the chat.
   - Coupons apply to the whole price and come off the 잔금 first; only the part larger than the 잔금 lowers the 예약금. Points pay the 잔금 only (a 예약금 checkout with points is refused with a plain message).
@@ -42,6 +42,7 @@ from the release branches; no tags existed for them.
 - Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
 
 ### Changed
+- The public website opens in the white theme only, as DODA decided (design v1.9): the dark mode and its button are gone.
 - Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
 
 ## [3.10.3] - Unreleased

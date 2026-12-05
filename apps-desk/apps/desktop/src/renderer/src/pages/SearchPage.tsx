@@ -1,3 +1,4 @@
+import { t } from '@desk/ui';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -62,12 +63,12 @@ export function SearchPage(): ReactElement {
 
   return (
     <>
-      <h1 className="sr-only">검색</h1>
+      <h1 className="sr-only">{t('검색')}</h1>
       <div className="page">
         <SearchToolbar />
         <SplitPane
           storageKey="search"
-          listLabel="고객 번호별 결과"
+          listLabel={t('고객 번호별 결과')}
           list={<SearchResults />}
           detail={group === undefined ? null : <CallerThread key={selected} group={group} />}
           onCloseDetail={() => {
