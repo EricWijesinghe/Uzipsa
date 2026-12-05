@@ -171,6 +171,7 @@ public class PaymentRoutes {
                 "app_intake", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.APP_INTAKE)
                         && malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.INTAKE_LINK),
                 "booking_timeline", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.BOOKING_TIMELINE),
-                "alias_lookup", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.ALIAS_LOOKUP)));
+                "alias_lookup", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.ALIAS_LOOKUP),
+                "customer_glass", malkkeum.api.security.Features.on(db, malkkeum.api.security.Features.CUSTOMER_GLASS)));
     }
 }

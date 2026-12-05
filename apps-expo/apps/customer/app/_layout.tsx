@@ -12,6 +12,7 @@ import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '
 
 import { createAppApi, createQueryClient } from '../src/api';
 import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
+import { CustomerGlass } from '../src/glass';
 import { migrateLegacySession, type MigrationResult } from '../src/legacy';
 import { restoreCustomerLang } from '../src/lang';
 import { NativeServices } from '../src/native';
@@ -78,19 +79,21 @@ export default function RootLayout() {
       <ApiProvider api={api}>
         <QueryClientProvider client={queryClient}>
           <BrandProvider>
-            <ToastProvider>
-              <StatusBar style="dark" />
-              <AppGates>
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
-                  <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
-                  <Stack.Screen
-                    name="pay/[checkoutId]"
-                    options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-                  />
-                </Stack>
-              </AppGates>
-              <NativeServices />
-            </ToastProvider>
+            <CustomerGlass>
+              <ToastProvider>
+                <StatusBar style="dark" />
+                <AppGates>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
+                    <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+                    <Stack.Screen
+                      name="pay/[checkoutId]"
+                      options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+                    />
+                  </Stack>
+                </AppGates>
+                <NativeServices />
+              </ToastProvider>
+            </CustomerGlass>
           </BrandProvider>
         </QueryClientProvider>
       </ApiProvider>

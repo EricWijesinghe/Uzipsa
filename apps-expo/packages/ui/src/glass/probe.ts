@@ -1,9 +1,6 @@
-// What the device can draw and what its owner asked for: Liquid Glass, backdrop-filter, reduce transparency /
+// What the device can draw and what its owner asked for: backdrop-filter, reduce transparency /
 // motion, increased contrast, and the persisted in-app "투명 효과 끄기" switch.
-import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { AccessibilityInfo, Platform } from 'react-native';
-
-import type { TierInput } from './tier';
 
 export type A11y = { reduceTransparency: boolean; reduceMotion: boolean; highContrast: boolean };
 export const NO_A11Y: A11y = { reduceTransparency: false, reduceMotion: false, highContrast: false };
@@ -74,23 +71,6 @@ type Supports = { supports?: (prop: string, value: string) => boolean };
 export function backdropSupported(css: Supports | undefined = (globalThis as { CSS?: Supports }).CSS): boolean {
   const ok = css?.supports;
   return !!ok && (ok('backdrop-filter', 'blur(1px)') || ok('-webkit-backdrop-filter', 'blur(1px)'));
-}
-
-/**
- * The device half of the tier input.
- * shortcut: expo-device and expo-battery are not installed yet (they ride the spec's R2 native release), so memory,
- * year class and low power read as unknown; Android lite tiering uses the API level only until then.
- */
-export function deviceInput(): Omit<TierInput, keyof A11y | 'forceSolid'> {
-  return {
-    os: Platform.OS,
-    liquidGlass: Platform.OS === 'ios' && isLiquidGlassAvailable(),
-    backdropFilter: Platform.OS === 'web' && backdropSupported(),
-    totalMemory: null,
-    yearClass: null,
-    apiLevel: Platform.OS === 'android' ? Number(Platform.Version) : undefined,
-    lowPower: false,
-  };
 }
 
 const SOLID_KEY = 'uzipsa.glass.solid';

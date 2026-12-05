@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View, type ViewStyle } from 'react-native';
 
 import { Txt, light, space, useFill } from '@uzipsa/ui';
+import { GlassTabs, useGlass } from '@uzipsa/ui/src/glass';
 
 /** Underline tabs (design: tabs, not chips, so they never read as a filter). */
 export function Tabs<K extends string>({
@@ -17,6 +18,9 @@ export function Tabs<K extends string>({
   value: K;
   onChange: (key: K) => void;
 }) {
+  const { tier } = useGlass();
+  // While the console shows glass: the chosen tab's glass slides under the labels.
+  if (tier !== 'S') return <GlassTabs tabs={tabs} value={value} onChange={onChange} />;
   return (
     <View style={s.tabs} accessibilityRole="tablist">
       {tabs.map((tb) => {

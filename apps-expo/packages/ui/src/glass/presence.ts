@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
 
-import { easing, transition } from './motion';
+import { easing, transition, type Curve } from './motion';
 
 export type Phase = 'entering' | 'shown' | 'exiting';
 
@@ -43,8 +43,18 @@ export const phaseOpacity = (p: Phase) => (p === 'shown' ? 1 : p === 'entering' 
 
 export type Enter = { translateX?: number | string; translateY?: number | string; scale?: number };
 
-/** Opacity plus a move from `from` over `ms`; under reduce motion a crossfade only, never a cut. */
-export function enterStyle(phase: Phase, from: Enter, reduced: boolean, ms: number, os = Platform.OS): ViewStyle {
+/**
+ * Opacity plus a move from `from` over `ms`; under reduce motion a crossfade only, never a cut. `curve` is the enter
+ * curve (the dialog's bounce); exits always ease out.
+ */
+export function enterStyle(
+  phase: Phase,
+  from: Enter,
+  reduced: boolean,
+  ms: number,
+  os = Platform.OS,
+  curve: Curve = easing.enter,
+): ViewStyle {
   const shown = phase === 'shown';
   const props = reduced ? ['opacity'] : ['opacity', 'transform'];
   // Shown = identity values, so CSS interpolates the same transform list both ways.
@@ -52,6 +62,6 @@ export function enterStyle(phase: Phase, from: Enter, reduced: boolean, ms: numb
   return {
     opacity: phaseOpacity(phase),
     ...(move.length ? { transform: move as ViewStyle['transform'] } : null),
-    ...transition(props, ms, shown ? easing.enter : easing.exit, os),
+    ...transition(props, ms, shown ? curve : easing.exit, os),
   };
 }

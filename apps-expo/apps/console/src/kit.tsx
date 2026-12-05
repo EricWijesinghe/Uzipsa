@@ -18,7 +18,16 @@ import {
 import { adminFeatures, isApiError, queryKeys, useApi, type AdminFeatures, type Api, type Page } from '@uzipsa/api';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { ErrorRetry, Field, SecondaryButton, Txt, light, radii, space, useFill, useToast } from '@uzipsa/ui';
-import { EXIT_FACTOR, distance, duration, enterStyle, useGlass, usePresence } from '@uzipsa/ui/src/glass';
+import {
+  EXIT_FACTOR,
+  GlassPanel,
+  GlassToggle,
+  distance,
+  duration,
+  enterStyle,
+  useGlass,
+  usePresence,
+} from '@uzipsa/ui/src/glass';
 
 import { useStepUp } from './stepup';
 
@@ -180,6 +189,7 @@ export function ToggleRow({
   disabled?: boolean;
 }) {
   const { fill } = useFill();
+  const { tier } = useGlass();
   return (
     <View style={s.toggle}>
       <View style={s.grow}>
@@ -190,23 +200,28 @@ export function ToggleRow({
           </Txt>
         ) : null}
       </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        trackColor={{ true: fill, false: light.switchOff }}
-        thumbColor={light.surface}
-        {...{ activeThumbColor: light.surface }}
-      />
+      {tier !== 'S' ? (
+        <GlassToggle accessibilityLabel={label} value={value} onValueChange={onChange} disabled={disabled} />
+      ) : (
+        <Switch
+          accessibilityLabel={label}
+          value={value}
+          onValueChange={onChange}
+          disabled={disabled}
+          trackColor={{ true: fill, false: light.switchOff }}
+          thumbColor={light.surface}
+          {...{ activeThumbColor: light.surface }}
+        />
+      )}
     </View>
   );
 }
 
-/** White card with a hairline border and an optional title. */
+/** White card with a hairline border and an optional title; a liquid glass card while the console shows glass. */
 export function Card({ title, children, right }: { title?: string; children: ReactNode; right?: ReactNode }) {
-  return (
-    <View style={s.card}>
+  const { tier } = useGlass();
+  const body = (
+    <>
       {title || right ? (
         <View style={s.cardHead}>
           {title ? (
@@ -218,8 +233,9 @@ export function Card({ title, children, right }: { title?: string; children: Rea
         </View>
       ) : null}
       {children}
-    </View>
+    </>
   );
+  return tier === 'S' ? <View style={s.card}>{body}</View> : <GlassPanel>{body}</GlassPanel>;
 }
 
 /**

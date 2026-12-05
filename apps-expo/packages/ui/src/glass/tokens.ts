@@ -35,12 +35,11 @@ export const glassEdge = {
   hairline: 'rgba(23,35,44,0.10)',
   /** Increased contrast: a full-strength line. */
   contrast: light.inkSoft,
-  /** Inner top light on G2, W and G3 (G1 draws its own). */
-  top: 'inset 0 1px 0 rgba(255,255,255,0.90)',
 };
 
-/** Top highlight over the tint (not on G1, G3-lite or S). */
-export const specular = 'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 42%)';
+/** Top highlight over the tint and a softer one at the bottom (not on G1, G3-lite or S). */
+export const specular =
+  'linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 82%, rgba(255,255,255,0.25) 100%)';
 
 export const elevation = {
   e1: '0 1px 2px rgba(23,35,44,0.04), 0 2px 8px rgba(23,35,44,0.04)',

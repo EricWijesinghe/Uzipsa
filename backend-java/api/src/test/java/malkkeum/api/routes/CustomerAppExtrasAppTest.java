@@ -89,6 +89,9 @@ class CustomerAppExtrasAppTest {
         assertEquals(false, f.at("app_intake"));
         assertEquals(false, f.at("booking_timeline"));
         assertEquals(false, f.at("alias_lookup"));
+        assertEquals(false, f.at("customer_glass"));
+        Features.set(app.db, Features.CUSTOMER_GLASS, true);
+        assertEquals(true, app.call("GET", "/v1/features", null, null).at("customer_glass"));
     }
 
     @Test

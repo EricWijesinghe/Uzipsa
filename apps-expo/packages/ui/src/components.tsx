@@ -5,6 +5,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton, TextButton } from './controls';
+import { GlassToast } from './glass/inputs';
+import { GlassPill } from './glass/pill';
+import { useGlass } from './glass/state';
 import { Icon } from './icon';
 import { Txt } from './text';
 import { light, MIN_TOUCH, radii, space, statusHues } from './tokens';
@@ -22,6 +25,8 @@ export function SecondaryButton({
   /** A small line icon before the label (18), as the design draws 주소 추가 and 사진 추가. */
   icon?: ReactNode;
 }) {
+  const { tier } = useGlass();
+  if (tier !== 'S') return <GlassPill compact {...{ label, onPress, disabled, icon }} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -372,10 +377,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+  const { tier } = useGlass();
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {message ? (
+      {tier !== 'S' ? (
+        <GlassToast message={message} tone="primary" />
+      ) : message ? (
         <View style={s.toast} accessibilityLiveRegion="polite" accessibilityRole="alert" pointerEvents="none">
           <Txt variant="body" color={light.surface}>
             {message}

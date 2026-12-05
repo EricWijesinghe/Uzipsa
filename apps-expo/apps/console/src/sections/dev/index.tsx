@@ -20,6 +20,7 @@ import { SecondaryButton, TextButton, light, space, useToast } from '@uzipsa/ui'
 
 import { Card, LabeledField, Loaded, Muted, ToggleRow, useAdmin, useRun } from '../../kit';
 import CutoverScreen from './cutover';
+import GlassPreviewScreen from './glass-preview';
 import ServerScreen from './server';
 import SetupWizardScreen from './setup';
 
@@ -32,6 +33,8 @@ export const DEV_SCREENS: Record<string, ComponentType> = {
   setup: SetupWizardScreen,
   // M7.5: the cutover checklist per old system and the old-domain 301 list.
   cutover: CutoverScreen,
+  // Every liquid glass control on one page, for review.
+  'glass-preview': GlassPreviewScreen,
 };
 
 /** Server switches (`feature.<name>`) in the order the card lists them: name, label, hint. */
@@ -64,6 +67,7 @@ const SWITCHES: readonly [string, MessageKey, MessageKey][] = [
   ['account_control', 'accDevSwitch', 'accDevHint'],
   ['password_link', 'pwlDevSwitch', 'pwlDevHint'],
   ['auto_refund', 'arfDevSwitch', 'arfDevHint'],
+  ['customer_glass', 'cgDevSwitch', 'cgDevHint'],
 ];
 
 /** 개발자 설정: the feature switches, seen only by the developer (the developer lock itself is permanent, never a switch). */

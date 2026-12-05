@@ -8,6 +8,16 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.1] - Unreleased
+
+### Changed
+- Console and team app glass now looks like thick liquid glass: frosted and blurred bodies, a bright light along the top edge and a softer one at the bottom, a thin bright rim with a faint rainbow fringe, layered depth, and a coloured glow under tinted controls (primary buttons glow in the button fill, the success switch green, warning toasts amber). Buttons, switches, tabs, cards, toasts, dialogs, sheets, the header and the side rail all use it. Press shrinks a control to 97 % and dims its light, the pointer lifts it on the web, the switch knob and the tab marker spring across, toasts and dialogs spring in and fade, and a card catches a sweep of light when it gets focus. Everything moves on transform and opacity only.
+- Liquid Glass on iOS 26, background blur on the web, and a frosted look with the same lights elsewhere. 투명 효과 끄기 and the phone's reduce transparency show today's solid look; reduce motion turns the springs off. Text on glass keeps AA contrast.
+
+### Added
+- 개발자 콘솔 › 유리 미리보기 (`/glass-preview`, developer only): every glass control on one page, laid out like the reference board, for review on the web and on a phone.
+- Server switch `customer_glass` (default off): the customer app's buttons and toast in the same glass, without Liquid Glass. Off, the customer app is exactly design v1.9. It is on the developer switch card and in GO-LIVE.md.
+
 ## [3.11.0] - Unreleased
 
 ### Added
