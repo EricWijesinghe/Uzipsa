@@ -6,7 +6,7 @@ Where each field goes and why the app ranks low right now: [aso-checklist.md](as
 
 - App Store Connect → the app → add the language **English (U.S.)** (top right language menu). Name and subtitle go on **App Information**; keywords, promotional text, description and what's new on the **new version** page. Name, subtitle and keywords change when that version is submitted for review.
 - Google Play Console → Store listing → Manage translations → add **English (United States) – en-US**: app name, short description, full description.
-- Keywords: commas only, no spaces after them, and no word that is already in the name or subtitle (Uzipsa, Home, Cleaning, Korea, Move, in, Aircon, Mattress, Pros): Apple already searches those and combines them with the keywords ("deep" + "Cleaning" = "deep cleaning").
+- Keywords: commas only, no spaces after them, and no word that is already in the name or subtitle (Uzipsa, Home, Cleaning, Korea, Move, in, Aircon, Mattress, Pros): Apple already searches those and combines them with the keywords ("deep" + "Cleaning" = "deep cleaning", "Move" + "out" + "Cleaning" = "move out cleaning").
 - No competitor app names as keywords: both stores forbid it.
 - Google Play uses the app name as its title (no subtitle or keyword field there), so the short and full descriptions carry the search words, the important ones in the first lines.
 - Uzipsa is consultation first: the customer picks a cleaning and asks for a consultation, the consultant sets the price and the visit date and sends a payment request. The text below describes exactly that (consultation → price confirmed → payment).
@@ -18,7 +18,7 @@ Where each field goes and why the app ranks low right now: [aso-checklist.md](as
 | App name | 30 | Uzipsa - Home Cleaning Korea |
 | Subtitle (iOS) | 30 | Move-in, Aircon, Mattress Pros |
 | Short description (Google) | 80 | Move-in, move-out & aircon cleaning in Korea. Mattress, sofa, pest control too. |
-| Keywords (iOS) | 100 | cleaner,maid,housekeeping,moveout,ac,sofa,pest,disinfection,apartment,studio,deep,woojipsa,ujipsa |
+| Keywords (iOS) | 100 | cleaner,maid,housekeeping,out,ac,sofa,pest,disinfection,apartment,studio,deep,window,woojipsa,ujipsa |
 | Promotional text (iOS) | 170 | Pick the cleaning you need and ask for a consultation: we confirm the price and visit date, you pay that amount and you are booked. Move-in, aircon, sofa, pest control. |
 | Category | | App Store: Lifestyle (as now) / Google Play: House & Home (recommended change) |
 
