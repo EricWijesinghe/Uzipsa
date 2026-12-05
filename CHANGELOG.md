@@ -8,6 +8,15 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.1] - Unreleased
+
+### Changed
+- Store listings rewritten so the app is found by more search words (`docs/store/listing-uzipsa-ko.md`, `listing-uzipsa-en.md`). Korean: name `우집사 - 입주청소·이사청소 홈클리닝`, subtitle `에어컨·매트리스·소파 청소, 방역·소독 상담`, a full 100-character keyword field with no word repeated from the name or subtitle, a Google Play title `우집사 - 입주청소·이사청소·에어컨청소`, and a description with the main services in its first lines. English (U.S.): `Uzipsa - Home Cleaning Korea`, `Move-in, Aircon, Mattress Pros`, romanized brand spellings in the keywords.
+- `docs/store/keywords.md`: every search word, where it is used (App Store, Google Play, website), why, and how to measure it in App Store Connect, Play Console, Search Console and Search Advisor.
+- `check_listings.py` accepts an optional Google Play title row (30), and refuses filler keywords (앱, 무료, app, free) and the Toss-era promises in the Uzipsa listings.
+- Service pages (`/c/{service}`, `/c/{service}/{region}`, `/en/c/{service}`): each service has a short guide with the phrases people search ('입주청소 가격', '이사청소 비용', '아파트 입주청소', '원룸 청소 업체', '에어컨 청소 비용', '매트리스 청소 업체', '청소대행', '집청소 업체'; 'move-in cleaning', 'aircon cleaning', Korea) and 2-3 real questions with answers, also in the FAQPage data. The Korean text is the same on both servers (`SeoGuide.java`, `seo_guide.rs`; a test checks it). Korean titles read `… 가격·비용 상담 예약`, English ones `… in Korea - price and consultation booking`.
+- The home page intro (Korean and English) names price and long searches in two more sentences.
+
 ## [3.11.0] - Unreleased
 
 ### Added

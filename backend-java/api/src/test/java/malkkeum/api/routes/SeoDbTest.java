@@ -79,7 +79,7 @@ class SeoDbTest {
         assertEquals(404, assertThrows(ApiError.class, () -> seo.placePage("aircon", "old")).status());
         assertEquals(404, assertThrows(ApiError.class, () -> seo.placePage("aircon", "gwangju")).status());
         assertFalse(seo.sitemap().getBody().contains("/c/aircon/gwangju"));
-        assertTrue(seo.placePage("move_in", "naju").getBody().contains("<title>나주 입주청소 가격·상담 예약 | 우집사</title>"));
+        assertTrue(seo.placePage("move_in", "naju").getBody().contains("<title>나주 입주청소 가격·비용 상담 예약 | 우집사</title>"));
     }
 
     @Test

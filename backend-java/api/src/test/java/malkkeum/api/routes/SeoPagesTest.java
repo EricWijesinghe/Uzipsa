@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -63,7 +66,7 @@ class SeoPagesTest {
     @Test
     void regionPageCarriesTheKeywordsPriceStepsAndStructuredData() {
         String html = Seo.renderServicePage(page(MOVE_IN, PLACES.get(0)));
-        assertTrue(html.contains("<title>광주 입주청소 가격·상담 예약 | 우집사</title>"), html);
+        assertTrue(html.contains("<title>광주 입주청소 가격·비용 상담 예약 | 우집사</title>"), html);
         assertTrue(html.contains("<h1>광주 입주청소</h1>") && html.contains("아파트·원룸·빌라 입주청소"), html);
         assertTrue(html.contains("<p class=\"price\">180,000원부터</p>") && html.contains("상담 예약 순서"), html);
         assertTrue(html.contains("<link rel=\"canonical\" href=\"https://uzipsa.example/c/move_in/gwangju\">"), html);
@@ -83,14 +86,50 @@ class SeoPagesTest {
         assertEquals("AggregateOffer", Json.str(service, "offers", "@type"));
         assertEquals(180_000L, Json.at(service, "offers", "lowPrice"));
         List<?> faq = (List<?>) Json.at(node(ld, "FAQPage"), "mainEntity");
-        assertEquals(4, faq.size(), "price, booking, regions, then the owner's");
+        assertEquals(7, faq.size(), "price, booking, regions, the 3 guide questions, then the owner's");
         assertEquals("광주 입주청소 가격은 180,000원부터예요. 집 크기와 상태를 확인한 뒤 상담에서 최종 금액을 안내해요.", Json.str(faq.get(0), "acceptedAnswer", "text"));
+        assertEquals("입주청소는 언제 하는 게 좋나요?", Json.str(faq.get(3), "name"));
+        assertEquals("주차는요?", Json.str(faq.get(6), "name"), "the owner's questions come last");
+    }
+
+    @Test
+    void everyServicePageCarriesItsGuideWithTheSearchedPhrases() {
+        // The long-tail phrases people search, each on the page that answers it (keywords.md keeps the map).
+        String[][] phrases = {{"move_in", "입주청소 가격", "아파트 입주청소", "입주청소 비용"}, {"move_out", "이사청소 비용", "아파트 이사청소"},
+            {"studio", "원룸 청소 업체"}, {"whole_home", "청소대행", "집청소 업체", "거주청소"}, {"bathroom", "화장실 청소", "욕실 청소"},
+            {"kitchen", "주방 청소 업체"}, {"window", "유리창 청소"}, {"mattress", "매트리스 청소 업체", "진드기"},
+            {"aircon", "에어컨 청소 비용", "벽걸이", "천장형"}, {"sofa", "소파 얼룩 제거"}, {"disinfection", "해충 방역", "새집증후군", "빈대"}};
+        for (String[] row : phrases) {
+            String[] kw = Arrays.stream(Seo.KEYWORDS).filter(k -> k[0].equals(row[0])).findFirst().orElseThrow();
+            SeoService s = new SeoService(row[0], kw[1], kw[2], null, "", "", "2026-12-05");
+            String html = Seo.renderServicePage(page(s, null));
+            for (int i = 1; i < row.length; i++) assertTrue(html.contains(row[i]), row[0] + " lacks " + row[i]);
+            List<?> faq = (List<?>) Json.at(node(ld(html), "FAQPage"), "mainEntity");
+            assertTrue(faq.size() >= 6, row[0] + ": price, booking, regions, at least 2 guide questions, the owner's");
+            noForbidden(html);
+            String en = SeoEnglish.renderService(BASE, BUSINESS, BRAND, s, ALL, PLACES, List.of(), List.of());
+            assertTrue(en.contains("<p>" + SeoGuide.intro(SeoGuide.EN, row[0]) + "</p>"), en);
+            assertEquals(4, ((List<?>) Json.at(node(ld(en), "FAQPage"), "mainEntity")).size(), row[0] + " English: price, booking, 2 guide questions");
+        }
+        assertEquals(Seo.KEYWORDS.length, SeoGuide.KO.length, "every keyword service has a Korean guide");
+        assertEquals(Seo.KEYWORDS.length, SeoGuide.EN.length, "and an English one");
+        assertEquals("", SeoGuide.intro(SeoGuide.KO, "cafe"), "a console-only service has no guide");
+    }
+
+    @Test
+    void theRustServerServesTheSameKoreanGuide() throws java.io.IOException {
+        Path rs = Path.of("").toAbsolutePath();
+        while (rs != null && !Files.exists(rs.resolve("backend/crates/api/src/seo_guide.rs"))) rs = rs.getParent();
+        assertTrue(rs != null, "seo_guide.rs not found above " + Path.of("").toAbsolutePath());
+        String rust = Files.readString(rs.resolve("backend/crates/api/src/seo_guide.rs"));
+        for (String[] row : SeoGuide.KO) for (String s : row) assertTrue(rust.contains("\"" + s + "\""), "seo_guide.rs lacks: " + s);
+        assertEquals(SeoGuide.KO.length, rust.split("\n    \\(\n        \"", -1).length - 1, "same number of services");
     }
 
     @Test
     void servicePageLinksEveryRegionAndItsEnglishTwin() {
         String html = Seo.renderServicePage(page(MOVE_IN, null));
-        assertTrue(html.contains("<title>입주청소 가격·상담 예약 | 우집사</title>"), html);
+        assertTrue(html.contains("<title>입주청소 가격·비용 상담 예약 | 우집사</title>"), html);
         assertTrue(html.contains("<link rel=\"alternate\" hreflang=\"ko\" href=\"https://uzipsa.example/c/move_in\">"), html);
         assertTrue(html.contains("<link rel=\"alternate\" hreflang=\"en\" href=\"https://uzipsa.example/en/c/move_in\">"), html);
         assertTrue(html.contains("<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://uzipsa.example/c/move_in\">"), html);
@@ -119,7 +158,8 @@ class SeoPagesTest {
     @Test
     void englishPagesNameTheServicesAndPointBackToKorean() {
         String home = SeoEnglish.renderHome(BASE, BUSINESS, BRAND, ALL, PLACES, List.of(), Seo.stores(BUSINESS));
-        assertTrue(home.contains("<html lang=\"en\">") && home.contains("<title>Uzipsa - Home cleaning, apartment cleaning, move-in and move-out cleaning</title>"), home);
+        assertTrue(home.contains("<html lang=\"en\">") && home.contains("<title>Uzipsa - Home and apartment cleaning in Korea, move-in and move-out cleaning</title>"), home);
+        assertTrue(home.contains("apartment cleaning in Korea") && home.contains("aircon cleaning") && home.contains("move-in cleaning"), home);
         assertTrue(home.contains("<link rel=\"alternate\" hreflang=\"ko\" href=\"https://uzipsa.example/\">"), home);
         assertTrue(home.contains("<link rel=\"alternate\" hreflang=\"en\" href=\"https://uzipsa.example/en/\">"), home);
         assertTrue(home.contains("<a href=\"https://uzipsa.example/en/c/move_in\">Move-in cleaning</a> · From ₩180,000"), home);
