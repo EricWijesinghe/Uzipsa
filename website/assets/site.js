@@ -58,7 +58,7 @@ const COPY = {
     partner_title: 'Work with us as a cleaning pro', partner_sub: 'Choose your areas and hours; get paid every Wednesday.',
     f_privacy: 'Privacy policy', f_terms: 'Terms of service', f_delete: 'Delete your account', f_support: 'Support', c_bizcheck: 'Verify business registration',
     dl_eyebrow: 'First-booking perk', dl_web: 'Book on the web, no app needed', dl_qr: 'Scan with your phone camera to get the app',
-    dl_ticket_k: 'WELCOME', dl_ticket: 'First-booking coupon', as_small: 'Download on the', as_label: 'Download on the App Store',
+    dl_ticket_k: 'WELCOME', dl_ticket: 'Welcome coupon', as_small: 'Download on the', as_label: 'Download on the App Store',
     gp_small: 'GET IT ON', gp_label: 'Get it on Google Play', svc_generic: 'Cleaning service',
     nf_title: 'Page not found', nf_body: 'This page has moved or no longer exists. Find the service you need from the home page.', nf_home: 'Go to home',
   },
@@ -123,7 +123,7 @@ function applyCopy() {
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = text(el.dataset.t).replace('{brand}', brandName()); });
   document.querySelectorAll('[data-brand-name]').forEach((el) => { el.textContent = brandName(); });
   document.querySelectorAll('[data-t-label]').forEach((el) => { el.setAttribute('aria-label', text(el.dataset.tLabel)); });
-  document.querySelectorAll('img[data-lang-src]').forEach((el) => { el.src = el.dataset.langSrc.replace('{lang}', lang); });
+  document.querySelectorAll('[data-lang-src]').forEach((el) => { el[el.tagName === 'SOURCE' ? 'srcset' : 'src'] = el.dataset.langSrc.replace('{lang}', lang); });
   renderServices();
   renderProof();
   renderShowcase();
@@ -239,9 +239,7 @@ function storesShown(b) {
     if (String(to || '').startsWith('https://')) location.replace(to);
     else document.getElementById('download')?.scrollIntoView();
   }
-  const box = document.getElementById('dl-qr');
-  if (!box || !matchMedia('(min-width: 900px)').matches) return;
-  import('./qr.js').then(({ qrSvg }) => { box.innerHTML = qrSvg(`${location.origin}/?download`); }).catch(() => { /* the badges are enough */ });
+  import('./dl-qr.js').catch(() => { /* the badges are enough */ });
 }
 
 // Real photos of one home, dusty and clean, from the console (GET /v1/public/showcase); several shown pairs = one per

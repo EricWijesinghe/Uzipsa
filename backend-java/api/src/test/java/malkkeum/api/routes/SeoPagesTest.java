@@ -174,6 +174,35 @@ class SeoPagesTest {
     }
 
     @Test
+    void englishHomeHasTheDownloadBlockWithABadgePerConsoleStoreLink() {
+        Object both = SerdeJson.parse("""
+                {"name":"우집사","name_en":"Uzipsa","app_store_url":"https://apps.apple.com/kr/app/id1?a=1&b=2","play_store_url":"https://play.google.com/store/apps/details?id=kr.co.uzipsa.customer",
+                 "brand_assets":{"apple_180":"/media/brand/apple.png"}}""");
+        String home = SeoEnglish.renderHome(BASE, both, BrandFacts.from(BASE, both), ALL, PLACES, List.of(), Seo.stores(both));
+        assertTrue(home.contains("<link rel=\"stylesheet\" href=\"https://uzipsa.example/assets/download.css?v=1\">"), home);
+        assertTrue(home.contains("<section id=\"download\" class=\"dl has-store\" aria-labelledby=\"dl-title\">"), home);
+        assertTrue(home.contains("<a class=\"store-badge\" href=\"https://apps.apple.com/kr/app/id1?a=1&amp;b=2\" aria-label=\"Download on the App Store\">"), home);
+        assertTrue(home.contains("<small>Download on the</small><b>App Store</b>"), home);
+        assertTrue(home.contains("<a class=\"store-badge\" href=\"https://play.google.com/store/apps/details?id=kr.co.uzipsa.customer\" aria-label=\"Get it on Google Play\">"), home);
+        assertTrue(home.contains("<small>GET IT ON</small><b>Google Play</b>") && home.contains("fill=\"#4285F4\""), home);
+        assertTrue(home.contains("<span>Book on the web, no app needed</span>") && home.contains("<b>Welcome coupon</b>"), home);
+        assertTrue(home.contains("<source type=\"image/webp\" srcset=\"https://uzipsa.example/assets/app-home-en.webp\">"), home);
+        assertTrue(home.contains("<img class=\"dl-appicon\" src=\"/media/brand/apple.png\""), home);
+        assertTrue(home.contains("id=\"dl-qr\"") && home.contains("<script type=\"module\" src=\"https://uzipsa.example/assets/dl-qr.js\"></script>"), home);
+        assertFalse(home.contains("Get the app:"), "the plain store links are gone");
+
+        // The fixture's Play link is not https: only the App Store badge.
+        String one = SeoEnglish.renderHome(BASE, BUSINESS, BRAND, ALL, PLACES, List.of(), Seo.stores(BUSINESS));
+        assertTrue(one.contains("aria-label=\"Download on the App Store\"") && !one.contains("Google Play"), one);
+        assertTrue(one.contains("src=\"/assets/icon-192.png\""), "the default icon until the console has one");
+
+        Object none = SerdeJson.parse("{\"name\":\"우집사\",\"name_en\":\"Uzipsa\"}");
+        String bare = SeoEnglish.renderHome(BASE, none, BrandFacts.from(BASE, none), ALL, PLACES, List.of(), Seo.stores(none));
+        assertTrue(bare.contains("<section id=\"download\" class=\"dl\"") && bare.contains("Book on the web, no app needed"), bare);
+        assertFalse(bare.contains("store-badge") || bare.contains("dl-qr") || bare.contains("dl-stores"), "no store link: no badges and no scan code");
+    }
+
+    @Test
     void sitemapListsEveryPageWithItsLastChange() {
         TreeMap<String, String> e = Seo.sitemapEntries(ALL, PLACES);
         assertEquals("2026-12-01", e.get("/"), "the home changes with the newest service");

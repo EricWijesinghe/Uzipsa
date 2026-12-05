@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.4] - Unreleased
+
+### Changed
+- Website: the phone in the app download section now shows the customer app's home as it looks today (DODA design v1.9: the 전체 / 내 쿠폰함 switch, the blue look), in Korean and in English. Each picture comes as webp with a png for older browsers, both under 40 KB.
+- The English home page (`/en/`) gets the same download section in English instead of a plain line of store links: the Download on the App Store and GET IT ON Google Play badges, "Book on the web, no app needed", the scan code on a computer, the phone with the app, and a Welcome coupon ticket. Each badge shows only when the console has that store's link (an https address); with neither, the badges and the scan code are left out. The English ticket on the main website now reads Welcome coupon too.
+- The download section's styles moved out of `site.css` into their own file, `download.css`, which both pages load.
+
 ## [3.11.3] - Unreleased
 
 ### Changed

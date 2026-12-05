@@ -61,7 +61,7 @@ public class SeoEnglish {
         local.put("name", Brand.nameFor(business, "en"));
         local.put("alternateName", brand.name());
         h.append("<script type=\"application/ld+json\">").append(Seo.scriptJson(Json.obj("@context", "https://schema.org", "@graph", List.of(local))))
-                .append("</script>\n").append(Seo.PAGE_STYLE);
+                .append("</script>\n").append(Seo.PAGE_STYLE).append(downloadHead(b, brand));
         h.append("</head>\n<body>\n<header><a href=\"").append(b).append("/en/\">").append(full).append("</a> · <a href=\"").append(b)
                 .append("/\" hreflang=\"ko\" lang=\"ko\">한국어</a></header>\n<main>\n");
         h.append("<h1>").append(full).append(": home cleaning by consultation</h1>\n<p>").append(full)
@@ -77,7 +77,7 @@ public class SeoEnglish {
         }
         h.append("</ul></section>\n").append(STEPS_EN);
         h.append("<p><a class=\"cta\" href=\"").append(b).append("/app/?utm_source=seo&amp;utm_medium=organic&amp;utm_campaign=en_home\">Book a consultation</a></p>\n");
-        h.append(Seo.storesHtml(stores, "Get the app"));
+        h.append(downloadHtml(b, Seo.escapeHtml(SellerRoutes.assetPath(business, "apple_180", SellerRoutes.DEFAULT_APPLE)), stores));
         return h.append("</main>\n").append(Seo.footer(brand)).append("</body>\n</html>\n").toString();
     }
 
@@ -127,6 +127,52 @@ public class SeoEnglish {
         h.append("</ul></section>\n<section><h2>Questions</h2>\n");
         for (String[] qa : faq) h.append("<details><summary>").append(Seo.escapeHtml(qa[0])).append("</summary><p>").append(Seo.escapeHtml(qa[1])).append("</p></details>\n");
         return h.append("</section>\n</main>\n").append(Seo.footer(brand)).append("</body>\n</html>\n").toString();
+    }
+
+    /** The website's download block styles (website/assets/download.css), the colours site.css gives it there, and room wider than the text column. */
+    static String downloadHead(String b, BrandFacts brand) {
+        return "<link rel=\"stylesheet\" href=\"" + b + "/assets/download.css?v=1\">\n<style>:root{--brand:" + brand.color() + ";--brand-deep:" + brand.color()
+                + ";--brand-deep:hsl(from var(--brand) h s calc(l - 8));--sun:#FFD95A}.dl{margin:32px calc((100% - min(100vw - 32px, 1080px)) / 2)}</style>\n";
+    }
+
+    /** One store badge as website/index.html draws it: [store label, logo, small line, accessible name]. */
+    private static final Map<String, String[]> BADGES = Map.of(
+            "App Store", new String[] {"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#fff\" d=\"M16.5 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8C6.9 7.4 5.4 8.3 4.6 9.8c-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.4 1.2-.1 1.6-.8 3-.8s1.8.8 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.3-4.1zM14.3 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z\"/></svg>",
+                    "Download on the", "Download on the App Store"},
+            "Google Play", new String[] {"<svg viewBox=\"0 0 466 512\" aria-hidden=\"true\"><path fill=\"#34A853\" d=\"M8 22c-5 6-8 14-8 24v420c0 10 3 18 8 24l2 2 236-236v-5L10 20z\"/><path fill=\"#FBBC04\" d=\"M324 333l-78-79v-5l78-79 2 1 93 53c27 15 27 40 0 55l-93 53z\"/><path fill=\"#EA4335\" d=\"M326 332l-80-80L8 490c9 9 23 10 40 1z\"/><path fill=\"#4285F4\" d=\"M326 172L48 14C31 5 17 6 8 15l238 237z\"/></svg>",
+                    "GET IT ON", "Get it on Google Play"});
+    private static final String ARROW = "<span class=\"dl-arrow\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M5 12h13m-5-6 6 6-6 6\" fill=\"none\" "
+            + "stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>";
+    private static final String GIFT = "<span class=\"dl-ticket-stub\"><svg viewBox=\"0 0 24 24\"><path d=\"M20 12v8H4v-8m16-5H4v5h16zM12 20V7m0 0H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7m0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7\" "
+            + "fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>";
+
+    /**
+     * The website's app download block in English: a badge for each store link the console has (none: no badge row and no
+     * scan code), web booking, and the app on a phone with a welcome coupon. `b` and `icon` arrive escaped.
+     */
+    static String downloadHtml(String b, String icon, List<String[]> stores) {
+        StringBuilder h = new StringBuilder("<section id=\"download\" class=\"dl").append(stores.isEmpty() ? "" : " has-store")
+                .append("\" aria-labelledby=\"dl-title\">\n<div class=\"dl-copy\">\n<span class=\"dl-eyebrow\"><span class=\"dl-spark\" aria-hidden=\"true\"></span>")
+                .append("First-booking perk</span>\n<h2 id=\"dl-title\">Get the app and your first-booking coupons</h2>\n<p>Coupons are ready the moment you sign up.</p>\n");
+        if (!stores.isEmpty()) {
+            h.append("<div class=\"dl-stores\">\n");
+            for (String[] s : stores) {
+                String[] badge = BADGES.get(s[0]);
+                h.append("<a class=\"store-badge\" href=\"").append(Seo.escapeHtml(s[1])).append("\" aria-label=\"").append(badge[2]).append("\">").append(badge[0])
+                        .append("<span><small>").append(badge[1]).append("</small><b>").append(s[0]).append("</b></span></a>\n");
+            }
+            h.append("</div>\n");
+        }
+        h.append("<a class=\"dl-web\" href=\"").append(b).append("/app/?utm_source=seo&amp;utm_medium=organic&amp;utm_campaign=en_download\">")
+                .append("<span>Book on the web, no app needed</span>").append(ARROW).append("</a>\n");
+        if (!stores.isEmpty()) h.append("<div class=\"dl-qr\"><span class=\"dl-qr-code\" id=\"dl-qr\"></span><small>Scan with your phone camera to get the app</small></div>\n");
+        h.append("</div>\n<div class=\"dl-visual\" aria-hidden=\"true\">\n<span class=\"dl-glass\"></span>\n<picture class=\"dl-phone\"><source type=\"image/webp\" srcset=\"")
+                .append(b).append("/assets/app-home-en.webp\"><img src=\"").append(b)
+                .append("/assets/app-home-en.png\" width=\"480\" height=\"1039\" alt=\"\" loading=\"lazy\" decoding=\"async\"></picture>\n<img class=\"dl-appicon\" src=\"")
+                .append(icon).append("\" width=\"72\" height=\"72\" alt=\"\" loading=\"lazy\" decoding=\"async\">\n<div class=\"dl-ticket\"><span class=\"dl-ticket-main\">")
+                .append("<small>WELCOME</small><b>Welcome coupon</b></span>").append(GIFT).append("</div>\n</div>\n</section>\n");
+        if (!stores.isEmpty()) h.append("<script type=\"module\" src=\"").append(b).append("/assets/dl-qr.js\"></script>\n");
+        return h.toString();
     }
 
     private record Facts(String base, Object business, BrandFacts brand, List<SeoService> services, List<Place> places) {}
