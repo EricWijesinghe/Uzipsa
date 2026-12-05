@@ -1,4 +1,4 @@
-import { Count, Icon, Tooltip } from '@desk/ui';
+import { Count, Icon, t, Tooltip } from '@desk/ui';
 import { NavLink, useMatch } from 'react-router';
 
 import { useTodayState } from '../desk/desk-context';
@@ -19,31 +19,31 @@ function RailMark({ path }: { readonly path: string }): ReactElement | null {
   const missed = useTodayState().calls.filter((call) => call.status === 'MISSED').length;
 
   if (path === DESK_PATH && ringing && !onDesk) {
-    return <span className="rail__live" role="img" aria-label="울리는 전화 있음" />;
+    return <span className="rail__live" role="img" aria-label={t('울리는 전화 있음')} />;
   }
   if (path === HISTORY_PATH && missed > 0) {
-    return <Count className="rail__badge" value={missed} label={`부재중 ${missed}통`} />;
+    return <Count className="rail__badge" value={missed} label={t('부재중 {0}통', missed)} />;
   }
   return null;
 }
 
 export function Rail(): ReactElement {
   return (
-    <nav className="rail" aria-label="메뉴">
+    <nav className="rail" aria-label={t('메뉴')}>
       {SHELL_PAGES.map((page) => (
-        <Tooltip key={page.path} label={page.label} shortcut={`Ctrl+${page.digit}`} side="right">
+        <Tooltip key={page.path} label={t(page.label)} shortcut={`Ctrl+${page.digit}`} side="right">
           <NavLink className="rail__item" to={page.path} end draggable={false}>
             <Icon name={page.icon} size={20} />
-            <span>{page.label}</span>
+            <span>{t(page.label)}</span>
             <RailMark path={page.path} />
           </NavLink>
         </Tooltip>
       ))}
       <span className="rail__spacer" />
-      <Tooltip label="설정" side="right">
+      <Tooltip label={t('설정')} side="right">
         <NavLink className="rail__item" to={SETTINGS_PATH} draggable={false}>
           <Icon name="sliders" size={20} />
-          <span>설정</span>
+          <span>{t('설정')}</span>
         </NavLink>
       </Tooltip>
     </nav>

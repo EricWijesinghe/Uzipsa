@@ -1,4 +1,4 @@
-import { Icon, Loader } from '@desk/ui';
+import { Icon, Loader, t } from '@desk/ui';
 import { useEffect, useRef } from 'react';
 
 import { PageTurner } from '../layout/PageTurner';
@@ -19,7 +19,7 @@ function Pager(): ReactElement {
       size={HISTORY_PAGE_SIZE}
       total={total}
       totalPages={totalPages}
-      unit="건"
+      unit={t('건')}
       onTurn={store.setPage}
     />
   );
@@ -30,15 +30,15 @@ function Table(): ReactElement {
     <table className="table calls-table">
       <thead>
         <tr>
-          <th className="c-time">시각</th>
-          <th className="c-st">상태</th>
-          <th className="c-num">고객 번호</th>
-          <th className="c-region">지역</th>
-          <th className="c-brand">브랜드</th>
-          <th className="c-src">유입 경로</th>
-          <th className="c-who">받은 사람</th>
-          <th className="c-dur">통화</th>
-          <th className="c-memo">메모</th>
+          <th className="c-time">{t('시각')}</th>
+          <th className="c-st">{t('상태')}</th>
+          <th className="c-num">{t('고객 번호')}</th>
+          <th className="c-region">{t('지역')}</th>
+          <th className="c-brand">{t('브랜드')}</th>
+          <th className="c-src">{t('유입 경로')}</th>
+          <th className="c-who">{t('받은 사람')}</th>
+          <th className="c-dur">{t('통화')}</th>
+          <th className="c-memo">{t('메모')}</th>
         </tr>
       </thead>
       <tbody>
@@ -65,7 +65,7 @@ function Body(): ReactElement {
     return (
       <div className="empty">
         <Icon name="history" size={24} />
-        <div className="empty__title">통화 없음</div>
+        <div className="empty__title">{t('통화 없음')}</div>
       </div>
     );
   }

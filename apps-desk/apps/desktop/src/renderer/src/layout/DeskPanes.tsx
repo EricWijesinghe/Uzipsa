@@ -1,3 +1,4 @@
+import { t } from '@desk/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useBreakpoint } from '../shell/breakpoint';
@@ -92,27 +93,27 @@ export function DeskPanes({ today, call, quote }: DeskPanesProps): ReactElement 
   return (
     <DeskPanesContext value={state}>
       <div className="desk" data-open={open ?? ''} style={style} onPointerDown={onPointerDown}>
-        <section ref={todayRef} className="pane pane--today" aria-label="오늘 들어온 전화">
+        <section ref={todayRef} className="pane pane--today" aria-label={t('오늘 들어온 전화')}>
           {today}
         </section>
         <Splitter
           name="today"
-          label="목록 너비"
+          label={t('목록 너비')}
           stored={todayWidth}
           range={TODAY_RANGE}
           direction={1}
         />
-        <section className="pane pane--call" aria-label="통화">
+        <section className="pane pane--call" aria-label={t('통화')}>
           {call}
         </section>
         <Splitter
           name="quote"
-          label="견적 너비"
+          label={t('견적 너비')}
           stored={quoteWidth}
           range={QUOTE_RANGE}
           direction={-1}
         />
-        <section ref={quoteRef} className="pane pane--quote" aria-label="견적">
+        <section ref={quoteRef} className="pane pane--quote" aria-label={t('견적')}>
           {quote}
         </section>
       </div>

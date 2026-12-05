@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getLang, setLang } from '@desk/ui/i18n';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IPC_CHANNEL } from '../shared/ipc';
 
@@ -117,6 +118,25 @@ describe('알림창과 주고받는 메시지', () => {
       openFolder: vi.fn(),
       showFile: vi.fn(),
       log,
+    });
+  });
+
+  describe('화면 언어', () => {
+    afterEach(() => {
+      setLang('ko');
+    });
+
+    it('앱 화면이 고른 언어를 main 의 글(알림 영역 메뉴)에도 쓴다', () => {
+      send(IPC_CHANNEL.language, FROM_MAIN, 'en');
+
+      expect(getLang()).toBe('en');
+    });
+
+    it('앱 화면이 아닌 곳에서 온 것과 모르는 언어는 받지 않는다', () => {
+      send(IPC_CHANNEL.language, FROM_OUTSIDE, 'en');
+      send(IPC_CHANNEL.language, FROM_MAIN, 'fr');
+
+      expect(getLang()).toBe('ko');
     });
   });
 

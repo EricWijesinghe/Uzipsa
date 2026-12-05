@@ -12,7 +12,7 @@ const COPY = {
     eyebrow: '오늘 예약하면 내일 방문', h1a: '집안일은 맡기고,', h1b: '반짝이는 하루를.',
     lead: '검증된 청소 전문가가 아파트 청소부터 입주청소·이사청소까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.',
     kw_title: '아파트 청소부터 입주청소·이사청소까지',
-    kw_intro: '아파트 청소, 원룸 청소, 입주청소, 이사청소, 거주청소, 에어컨 청소, 매트리스 청소, 소파 청소, 방역까지 집 청소가 필요할 때 상담으로 시작하세요. 담당자가 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요. 믿을 수 있는 청소업체를 찾는다면 홈클리닝 상담 예약으로 간편하게 맡기세요.',
+    kw_intro: '아파트 청소, 원룸 청소, 입주청소, 이사청소, 거주청소, 에어컨 청소, 매트리스 청소, 소파 청소, 방역까지 집 청소가 필요할 때 상담으로 시작하세요. 담당자가 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요. 믿을 수 있는 청소업체를 찾는다면 홈클리닝 상담 예약으로 간편하게 맡기세요. 입주청소 가격이나 이사청소 비용, 에어컨 청소 비용이 궁금하면 아래 서비스 페이지에서 시작 가격을 먼저 보고, 상담에서 우리 집에 맞는 금액을 안내받으세요. 아파트 입주청소부터 원룸 청소, 매트리스·소파 청소까지 집청소 업체를 따로 찾지 않아도 한 곳에서 청소대행을 맡길 수 있어요.',
     cta_book: '앱으로 예약하기', cta_prices: '가격 보기', chip_a: '✨ 검증된 전문가', chip_b: '💳 간편 결제',
     svc_title: '필요한 청소만, 투명한 가격으로', svc_sub: '아래 가격은 실시간으로 반영돼요.', from: '부터', quote: '방문 견적',
     how_title: '상담으로 시작하는 예약', how_1t: '상담 요청', how_1: '필요한 청소와 원하는 날짜를 골라 상담을 요청해요.',
@@ -38,7 +38,7 @@ const COPY = {
     eyebrow: 'Book today, cleaned tomorrow', h1a: 'Hand over the chores,', h1b: 'keep the sparkle.',
     lead: 'Verified cleaning pros for apartment cleaning, move-in and move-out cleaning. We check your home in a consultation, then confirm the price and visit time.',
     kw_title: 'From apartment cleaning to move-in and move-out cleaning',
-    kw_intro: 'Apartment cleaning, studio cleaning, move-in and move-out cleaning, regular home cleaning, air conditioner, mattress and sofa cleaning, and disinfection: start with a consultation. We check your home and tell you the price and visit time. Looking for a cleaning company you can trust? Book a home cleaning consultation.',
+    kw_intro: 'Apartment cleaning, studio cleaning, move-in and move-out cleaning, regular home cleaning, air conditioner, mattress and sofa cleaning, and disinfection: start with a consultation. We check your home and tell you the price and visit time. Looking for a cleaning company you can trust? Book a home cleaning consultation. Wondering about move-in cleaning prices or aircon cleaning costs? Open a service below to see its starting price, then get the price for your home in the consultation. Apartment cleaning in Korea, from move-in cleaning to studio, mattress and sofa cleaning, all in one place.',
     cta_book: 'Book in the app', cta_prices: 'See prices', chip_a: '✨ Verified pros', chip_b: '💳 Easy payment',
     svc_title: 'Only the cleaning you need, clear prices', svc_sub: 'Prices below are live.', from: 'from', quote: 'On-site quote',
     how_title: 'Booking starts with a consultation', how_1t: 'Ask for a consultation', how_1: 'Pick the cleaning you need and a date.',
@@ -122,7 +122,7 @@ function applyCopy() {
   renderProof();
   renderShowcase();
   applyWebCopy();
-  setTheme(document.documentElement.dataset.theme || 'dark'); // theme button label in the new language
+  setTheme('light'); // DODA: white theme only
 }
 
 // Real numbers from /v1/public/proof. The API nulls any count that is too small to persuade; a null hides its line.
@@ -314,10 +314,9 @@ function decorateAppLinks(attr) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  setTheme(store.get('site.theme') || 'dark');
+  setTheme('light'); // DODA: white theme only (design v1.9)
   loadHeroIfCapable();
   decorateAppLinks(captureAttribution());
-  document.getElementById('theme')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
   langPicker();
   beforeAfter();
   reveal();

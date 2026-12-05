@@ -13,6 +13,7 @@ export const desktop = {
   platform: 'win32',
   getAppVersion: vi.fn<DesktopBridge['getAppVersion']>(),
   setWindowTheme: vi.fn<DesktopBridge['setWindowTheme']>(),
+  setLanguage: vi.fn<DesktopBridge['setLanguage']>(),
   setWindowMode: vi.fn<DesktopBridge['setWindowMode']>(),
   setConnectionStatus: vi.fn<DesktopBridge['setConnectionStatus']>(),
   loadRefreshToken: vi.fn<DesktopBridge['loadRefreshToken']>(),

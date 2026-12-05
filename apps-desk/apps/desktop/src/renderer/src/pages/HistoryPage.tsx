@@ -1,4 +1,4 @@
-import { shiftRange } from '@desk/ui';
+import { shiftRange, t } from '@desk/ui';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -89,12 +89,12 @@ export function HistoryPage(): ReactElement {
 
   return (
     <>
-      <h1 className="sr-only">수신 기록</h1>
+      <h1 className="sr-only">{t('수신 기록')}</h1>
       <div className="page">
         <HistoryToolbar />
         <SplitPane
           storageKey="history"
-          listLabel="통화 목록"
+          listLabel={t('통화 목록')}
           list={<CallsTable />}
           detail={selected ? <CallDetailPane /> : null}
           onCloseDetail={details.close}

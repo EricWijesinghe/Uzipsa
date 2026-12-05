@@ -6,6 +6,7 @@ import {
   formatMonthDay,
   formatPhone,
   formatTime,
+  t,
 } from '@desk/ui';
 import { useNavigate } from 'react-router';
 
@@ -34,7 +35,7 @@ function answeredBy(call: CallSummary, myId: string | null): ReactNode {
   const mobile = call.answeredVia === 'MOBILE';
   if (call.answeredByName === null) {
     // 휴대폰으로 넘겨 받은 전화는 받았다는 것만 알고 누가 받았는지는 모를 수 있다.
-    return mobile ? <span className="t-3">휴대폰</span> : none();
+    return mobile ? <span className="t-3">{t('휴대폰')}</span> : none();
   }
   return (
     <>
@@ -44,13 +45,13 @@ function answeredBy(call: CallSummary, myId: string | null): ReactNode {
       {mobile && (
         <>
           {' '}
-          <span className="t-3">휴대폰</span>
+          <span className="t-3">{t('휴대폰')}</span>
         </>
       )}
       {call.pickedUp && (
         <>
           {' '}
-          <span className="t-3">당겨받음</span>
+          <span className="t-3">{t('당겨받음')}</span>
         </>
       )}
     </>
@@ -64,10 +65,10 @@ function useRowMenu(call: CallSummary, onSelect: () => void, onOpen: () => void)
   const number = call.callerNumber;
   return [
     [
-      { kind: 'item', label: '상세 보기', icon: 'info', onSelect },
+      { kind: 'item', label: t('상세 보기'), icon: 'info', onSelect },
       {
         kind: 'item',
-        label: '상담 화면에서 열기',
+        label: t('상담 화면에서 열기'),
         icon: 'arrow-up-right',
         hint: 'Enter',
         onSelect: onOpen,
@@ -78,15 +79,15 @@ function useRowMenu(call: CallSummary, onSelect: () => void, onOpen: () => void)
       : [
           {
             kind: 'item',
-            label: '번호 복사',
+            label: t('번호 복사'),
             icon: 'copy',
             onSelect: () => {
-              copy(number, '번호를 복사했어요');
+              copy(number, t('번호를 복사했어요'));
             },
           },
           {
             kind: 'item',
-            label: '이 번호 기록 검색',
+            label: t('이 번호 기록 검색'),
             icon: 'search',
             onSelect: () => {
               void navigate(searchPathOf(number));
@@ -146,7 +147,7 @@ function CallCells({ call, myId, talk }: CallCellsProps): ReactElement {
         <StatusBadge status={call.status} />
       </td>
       <td className="c-num">
-        {call.callerNumber === null ? '표시 제한' : formatPhone(call.callerNumber)}
+        {call.callerNumber === null ? t('표시 제한') : formatPhone(call.callerNumber)}
       </td>
       <td className="c-region">
         {call.regionName === null ? (
@@ -158,7 +159,7 @@ function CallCells({ call, myId, talk }: CallCellsProps): ReactElement {
           </>
         )}
       </td>
-      <td className="c-brand">{call.brandName ?? <Badge tone="warn">미확인</Badge>}</td>
+      <td className="c-brand">{call.brandName ?? <Badge tone="warn">{t('미확인')}</Badge>}</td>
       <td className="c-src">{call.inflowSourceName ?? none()}</td>
       <td className="c-who">{answeredBy(call, myId)}</td>
       <td className="c-dur">{talk > 0 ? formatDuration(talk) : none()}</td>
@@ -182,7 +183,7 @@ function DayRow({ day, today }: DayRowProps): ReactElement {
   return (
     <tr className="day-row" aria-hidden="true">
       <td colSpan={COLUMN_COUNT}>
-        {formatMonthDay(date)} ({WEEKDAYS[date.getDay()]}){day === today && ' · 오늘'}
+        {formatMonthDay(date)} ({t(WEEKDAYS[date.getDay()] ?? '')}){day === today && t(' · 오늘')}
       </td>
     </tr>
   );

@@ -1,5 +1,7 @@
 import { ipcMain } from 'electron';
 
+import { isLang, setLang } from '@desk/ui/i18n';
+
 import { isConnectionStatus, isWindowMode, isWindowTheme } from '../shared/bridge';
 import { IPC_CHANNEL } from '../shared/ipc';
 import { isKeyphoneCommand } from '../shared/keyphone';
@@ -69,6 +71,11 @@ export function registerIpcHandlers(options: IpcHandlerOptions): void {
   ipcMain.on(IPC_CHANNEL.windowTheme, (event, theme: unknown) => {
     if (fromApp(event) && isWindowTheme(theme)) {
       window.setTheme(theme);
+    }
+  });
+  ipcMain.on(IPC_CHANNEL.language, (event, lang: unknown) => {
+    if (fromApp(event) && isLang(lang)) {
+      setLang(lang);
     }
   });
   ipcMain.on(IPC_CHANNEL.windowMode, (event, mode: unknown) => {

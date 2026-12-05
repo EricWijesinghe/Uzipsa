@@ -1,5 +1,6 @@
 import { Tooltip } from '../components/Tooltip';
 import { formatMonthDay } from '../format/time';
+import { t } from '../i18n/i18n';
 import { cx } from '../internal/cx';
 
 import { toYmd, weekdayName } from './dates';
@@ -52,7 +53,7 @@ export function CalendarDay({
   onDragOver,
 }: CalendarDayProps): ReactElement {
   const note = count > 0 && countLabel !== undefined ? countLabel(count) : null;
-  const name = `${formatMonthDay(date)} ${weekdayName(date)}요일`;
+  const name = t('{0} {1}요일', formatMonthDay(date), weekdayName(date));
 
   const button = (
     <button

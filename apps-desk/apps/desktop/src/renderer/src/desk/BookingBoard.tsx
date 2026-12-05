@@ -1,4 +1,4 @@
-import { Tag } from '@desk/ui';
+import { t, Tag } from '@desk/ui';
 
 import type { BookingBoard as Board } from '@desk/api';
 import type { ReactElement } from 'react';
@@ -20,17 +20,17 @@ export function BookingBoard({ board, myId }: BookingBoardProps): ReactElement |
   }
   return (
     <table className="board">
-      <caption className="board__title">예약</caption>
+      <caption className="board__title">{t('예약')}</caption>
       <thead>
         <tr>
           <th scope="col">
-            <span className="sr-only">상담사</span>
+            <span className="sr-only">{t('상담사')}</span>
           </th>
           <th scope="col" className="num">
-            오늘
+            {t('오늘')}
           </th>
           <th scope="col" className="num">
-            이번 달
+            {t('이번 달')}
           </th>
         </tr>
       </thead>
@@ -42,7 +42,7 @@ export function BookingBoard({ board, myId }: BookingBoardProps): ReactElement |
               <th scope="row">
                 <span className="board__rank num">{index + 1}</span>
                 <span className="ellipsis">{agent.userName}</span>
-                {mine && <Tag>나</Tag>}
+                {mine && <Tag>{t('나')}</Tag>}
               </th>
               <td className="num">{agent.today}</td>
               <td className="num board__month">{agent.month}</td>

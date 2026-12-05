@@ -1,3 +1,5 @@
+import { t } from '@desk/ui';
+
 import { phaseOf, whereOf } from '../live/live-data';
 
 import type { PopupAction, PopupCard, PopupFeed, PopupLastCall } from '../../../shared/popup';
@@ -54,7 +56,7 @@ export function startPopupFeed(options: PopupFeedOptions): () => void {
       return whereOf(mine, live.getState().calls);
     }
     if (phase === 'ANSWERED') {
-      return mine.card.answeredVia === 'MOBILE' ? '휴대폰' : mine.card.answeredByName;
+      return mine.card.answeredVia === 'MOBILE' ? t('휴대폰') : mine.card.answeredByName;
     }
     return null;
   }

@@ -1,5 +1,6 @@
 package malkkeum.api.routes;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import malkkeum.api.core.ApiError;
@@ -51,9 +52,9 @@ public class SeoEnglish {
         String en = Seo.escapeHtml(Brand.nameFor(business, "en"));
         String full = Seo.escapeHtml(brandEn(business, brand));
         String b = Seo.escapeHtml(base);
-        String title = en + " - Home cleaning, apartment cleaning, move-in and move-out cleaning";
+        String title = en + " - Home and apartment cleaning in Korea, move-in and move-out cleaning";
         String desc = Seo.escapeHtml(Seo.clip(Brand.nameFor(business, "en") + ": home and apartment cleaning in " + areasEn(places)
-                + ". Move-in and move-out cleaning, air conditioner, mattress and sofa cleaning, disinfection. Book a consultation first, then get your price.", 150));
+                + ". Move-in and move-out cleaning, aircon, mattress and sofa cleaning, pest control. Book a consultation first, then get your price.", 150));
         StringBuilder h = Seo.head("en", title, desc, b + "/en/", Seo.escapeHtml(brand.name()), brand.og() != null ? brand.og() : base + Seo.DEFAULT_OG, verify);
         h.append(Seo.hreflang(base, "/", "/en/"));
         Map<String, Object> local = Seo.businessLd(base, brand, places);
@@ -65,8 +66,10 @@ public class SeoEnglish {
                 .append("/\" hreflang=\"ko\" lang=\"ko\">한국어</a></header>\n<main>\n");
         h.append("<h1>").append(full).append(": home cleaning by consultation</h1>\n<p>").append(full)
                 .append(" cleans apartments, studios and houses in ").append(Seo.escapeHtml(areasEn(places)))
-                .append(": move-in and move-out cleaning, whole-home cleaning, air conditioner, mattress and sofa cleaning, and disinfection.")
-                .append(" Tell us about your home, we confirm the price and visit time with you, then our team comes to clean.</p>\n");
+                .append(": move-in and move-out cleaning, whole-home cleaning, aircon (air conditioner), mattress and sofa cleaning, and pest control and disinfection.")
+                .append(" Tell us about your home, we confirm the price and visit time with you, then our team comes to clean.</p>\n<p>")
+                .append("Looking for apartment cleaning in Korea, a move-in cleaning before your new lease starts, or aircon cleaning before summer?")
+                .append(" Each service below shows its starting price; the final price for your home is set in the consultation.</p>\n");
         h.append("<section><h2>Services</h2><ul>\n");
         for (SeoService s : services) {
             h.append("<li><a href=\"").append(b).append("/en/c/").append(Seo.escapeHtml(s.code())).append("\">").append(Seo.escapeHtml(s.english()))
@@ -85,14 +88,16 @@ public class SeoEnglish {
         String name = Seo.escapeHtml(svc.english());
         String path = "/en/c/" + svc.code();
         String price = priceEn(svc.from());
-        String title = name + " - price and consultation booking | " + Seo.escapeHtml(Brand.nameFor(business, "en"));
+        String title = name + " in Korea - price and consultation booking | " + Seo.escapeHtml(Brand.nameFor(business, "en"));
         String desc = Seo.escapeHtml(Seo.clip(svc.english() + " in " + areasEn(places) + ": " + price
                 + ". Apartments and studios. We check your home first, then confirm the price and visit time.", 150));
-        List<String[]> faq = List.of(
+        List<String[]> faq = new ArrayList<>(List.of(
                 new String[] {"How much is " + svc.english().toLowerCase(java.util.Locale.ROOT) + "?", svc.from() == null
                         ? "The price depends on the size and state of your home; we tell you after a short consultation."
                         : "It starts at " + PriceGrid.won(svc.from()) + ". The final price depends on the size and state of your home; we confirm it in the consultation."},
-                new String[] {"How do I book?", "Ask for a consultation in the " + Brand.nameFor(business, "en") + " app or on the web. We confirm the price and visit time with you."});
+                new String[] {"How do I book?", "Ask for a consultation in the " + Brand.nameFor(business, "en") + " app or on the web. We confirm the price and visit time with you."}));
+        faq.addAll(SeoGuide.faq(SeoGuide.EN, svc.code()));
+        String intro = SeoGuide.intro(SeoGuide.EN, svc.code());
         StringBuilder h = Seo.head("en", title, desc, b + Seo.escapeHtml(path), Seo.escapeHtml(brand.name()), brand.og() != null ? brand.og() : base + Seo.DEFAULT_OG,
                 verify);
         h.append(Seo.hreflang(base, "/c/" + svc.code(), path));
@@ -109,7 +114,8 @@ public class SeoEnglish {
         h.append("<h1>").append(name).append("</h1>\n");
         if (!svc.descEn().isEmpty()) h.append("<p>").append(Seo.escapeHtml(svc.descEn())).append("</p>\n");
         h.append("<p>").append(name).append(" for apartments, studios and houses in ").append(Seo.escapeHtml(areasEn(places))).append(", by ").append(full)
-                .append(".</p>\n<section><h2>Price</h2><p class=\"price\">").append(Seo.escapeHtml(price))
+                .append(".</p>\n").append(intro.isEmpty() ? "" : "<p>" + Seo.escapeHtml(intro) + "</p>\n")
+                .append("<section><h2>Price</h2><p class=\"price\">").append(Seo.escapeHtml(price))
                 .append("</p><p>We confirm the final price after checking the size and state of your home.</p></section>\n").append(STEPS_EN);
         h.append("<p><a class=\"cta\" href=\"").append(b).append("/app/?utm_source=seo&amp;utm_medium=organic&amp;utm_campaign=en_").append(Seo.escapeHtml(svc.code()))
                 .append("\">Book a consultation</a></p>\n").append(Seo.storesHtml(stores, "Get the app"));

@@ -1,3 +1,5 @@
+import { t } from '@desk/ui';
+
 import { CallTabs } from '../desk/CallTabs';
 import { CallView } from '../desk/CallView';
 import { IdleView } from '../desk/IdleView';
@@ -26,7 +28,7 @@ export function DeskPage(): ReactElement {
   useDeskShortcuts();
   return (
     <>
-      <h1 className="sr-only">상담</h1>
+      <h1 className="sr-only">{t('상담')}</h1>
       <DeskPanes today={<TodayPane />} call={<CallPane />} quote={<QuotePane />} />
     </>
   );

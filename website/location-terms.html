@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{httpInclude "/v1/public/seller-info?field=name"}} · 위치기반서비스 이용약관</title>
   <meta name="description" content="{{httpInclude "/v1/public/seller-info?field=name"}} 위치기반서비스 이용약관: 현재 위치로 주소 찾기 기능의 위치정보 처리 기준.">
-  <meta name="theme-color" content="#0B1217">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="canonical" href="{{httpInclude "/v1/public/seller-info?field=base_url"}}/location-terms.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{httpInclude "/v1/public/seller-info?field=name"}}">
@@ -22,15 +22,14 @@
   <link rel="stylesheet" href="assets/site.css">
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
   <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; }</style>
-  <script>try { const t = localStorage.getItem('site.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <script defer src="assets/site.js"></script>
+    <script defer src="assets/site.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="nav"><div class="wrap">
     <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">{{httpInclude "/v1/public/seller-info?field=logo_img"}}</span><span data-brand-name>{{httpInclude "/v1/public/seller-info?field=name"}}</span></a>
-    <div class="tools"><select id="lang" class="lang" aria-label="언어 선택 (Language)"></select><button id="theme" class="icon-btn" type="button" aria-label="밝은 화면으로 보기" title="밝은 화면으로 보기"><span aria-hidden="true">☀️</span></button></div>
+    <div class="tools"><select id="lang" class="lang" aria-label="언어 선택 (Language)"></select></div>
   </div></header>
   <main id="main" class="wrap doc">
 {{$o := httpInclude "/v1/public/seller-info?field=legal_location"}}{{if $o}}{{$o}}{{else}}

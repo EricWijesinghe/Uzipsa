@@ -1,4 +1,12 @@
-import { formatDuration, formatPhone, formatWhen, IconButton, Textarea, Tooltip } from '@desk/ui';
+import {
+  formatDuration,
+  formatPhone,
+  formatWhen,
+  IconButton,
+  t,
+  Textarea,
+  Tooltip,
+} from '@desk/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import { StatusBadge } from '../desk/CallParts';
@@ -31,7 +39,7 @@ function MemoText({ memo, query, onEdit }: MemoTextProps): ReactElement {
     }
   };
   return (
-    <Tooltip label="눌러서 고치기" hoverOnly>
+    <Tooltip label={t('눌러서 고치기')} hoverOnly>
       <div
         role="button"
         tabIndex={0}
@@ -47,7 +55,7 @@ function MemoText({ memo, query, onEdit }: MemoTextProps): ReactElement {
         }}
         onKeyDown={onKeyDown}
       >
-        {memo === '' ? '메모 없음' : <Marked text={memo} query={query} />}
+        {memo === '' ? t('메모 없음') : <Marked text={memo} query={query} />}
       </div>
     </Tooltip>
   );
@@ -78,7 +86,7 @@ function MemoEditor({ callId, onDone }: MemoEditorProps): ReactElement {
     <>
       <Textarea
         ref={fieldRef}
-        aria-label="메모"
+        aria-label={t('메모')}
         maxLength={MEMO_MAX_LENGTH}
         spellCheck={false}
         value={memo.text}
@@ -142,7 +150,7 @@ function ThreadItem({ call, query, now }: ThreadItemProps): ReactElement {
         {call.answeredByName !== null && (
           <span className="t-3">
             {call.answeredByName}
-            {call.pickedUp && ' · 당겨받음'}
+            {call.pickedUp && t(' · 당겨받음')}
           </span>
         )}
         {talk > 0 && <span className="t-3 num">{formatDuration(talk)}</span>}
@@ -150,7 +158,7 @@ function ThreadItem({ call, query, now }: ThreadItemProps): ReactElement {
           <IconButton
             size="s"
             icon="arrow-up-right"
-            label="상담 화면에서 열기"
+            label={t('상담 화면에서 열기')}
             onClick={() => {
               openInDesk(call.callId, call);
             }}
@@ -198,22 +206,22 @@ export function CallerThread({ group }: { readonly group: CallerGroup }): ReactE
     <>
       <div className="pane-head">
         <h2 className="pane-head__title num">
-          {number === null ? '발신번호 표시 제한' : formatPhone(number)}
+          {number === null ? t('발신번호 표시 제한') : formatPhone(number)}
         </h2>
-        <span className="pane-head__meta">{group.totalCallCount}건</span>
+        <span className="pane-head__meta">{t('{0}건', group.totalCallCount)}</span>
         <div className="pane-head__end">
           {number !== null && (
             <IconButton
               icon="copy"
-              label="번호 복사"
+              label={t('번호 복사')}
               onClick={() => {
-                copy(number, '번호를 복사했어요');
+                copy(number, t('번호를 복사했어요'));
               }}
             />
           )}
           <IconButton
             icon="x"
-            label="닫기"
+            label={t('닫기')}
             shortcut="Esc"
             onClick={() => {
               store.select(null);
@@ -229,7 +237,7 @@ export function CallerThread({ group }: { readonly group: CallerGroup }): ReactE
         </div>
         {/* 서버는 한 번호의 통화를 다 주지 않을 수 있다. 잘렸으면 그렇다고 적는다. */}
         {group.matchedCount > group.calls.length && (
-          <p className="thread__more">최근 {group.calls.length}건까지 보임</p>
+          <p className="thread__more">{t('최근 {0}건까지 보임', group.calls.length)}</p>
         )}
       </div>
     </>

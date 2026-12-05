@@ -1,4 +1,4 @@
-import { IconButton } from '@desk/ui';
+import { IconButton, t } from '@desk/ui';
 
 import type { ReactElement } from 'react';
 
@@ -29,7 +29,7 @@ export function PageTurner(props: PageTurnerProps): ReactElement {
       <span className="pager__end">
         <IconButton
           icon="chevron-left"
-          label="이전 쪽"
+          label={t('이전 쪽')}
           disabled={page === 0}
           onClick={() => {
             onTurn(page - 1);
@@ -37,7 +37,7 @@ export function PageTurner(props: PageTurnerProps): ReactElement {
         />
         <IconButton
           icon="chevron-right"
-          label="다음 쪽"
+          label={t('다음 쪽')}
           disabled={page >= totalPages - 1}
           onClick={() => {
             onTurn(page + 1);

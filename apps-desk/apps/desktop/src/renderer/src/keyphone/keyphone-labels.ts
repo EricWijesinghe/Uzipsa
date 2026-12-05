@@ -1,3 +1,5 @@
+import { t } from '@desk/ui';
+
 import type { KeyphoneLink } from './keyphone-state';
 import type { StatusTone } from '@desk/ui';
 
@@ -66,5 +68,13 @@ const TROUBLES: Readonly<Partial<Record<KeyphoneLink, KeyphoneTrouble>>> = {
 };
 
 export function troubleOf(link: KeyphoneLink): KeyphoneTrouble | null {
-  return TROUBLES[link] ?? null;
+  const trouble = TROUBLES[link];
+  return trouble === undefined
+    ? null
+    : { title: t(trouble.title), short: t(trouble.short), description: t(trouble.description) };
+}
+
+export function keyphoneLabel(link: KeyphoneLink): string | null {
+  const label = KEYPHONE_LABELS[link];
+  return label === null ? null : t(label);
 }

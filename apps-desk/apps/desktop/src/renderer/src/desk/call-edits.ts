@@ -1,5 +1,5 @@
 import { errorMessage } from '@desk/api';
-import { useToast, withJosa } from '@desk/ui';
+import { t, useToast } from '@desk/ui';
 
 import { useApi } from '../app/api-context';
 import { useHistoryDetailStore } from '../history/history-context';
@@ -29,7 +29,7 @@ function useApplyEdit(): (send: () => Promise<void>) => void {
         today.reload();
       },
       (error: unknown) => {
-        toast(errorMessage(error), { done: false });
+        toast(t(errorMessage(error)), { done: false });
       },
     );
   };
@@ -54,7 +54,7 @@ export function useBrandEntries(callId: number): readonly MenuActionEntry[] {
         tabs.replaceDetail(detail);
         history.replace(detail);
         live.patchCard(callId, { brandId: detail.brandId, brandName: detail.brandName });
-        toast(`브랜드를 ${withJosa(brand.name, '으로')} 정했어요`);
+        toast(t('브랜드를 {0:으로} 정했어요', brand.name));
       });
     },
   }));
@@ -87,7 +87,7 @@ export function useAnsweredByChoice(call: AnsweredCall): MenuChoiceEntry | null 
   const current = currentUserId(call, active);
   return {
     kind: 'choice',
-    label: '받은 사람',
+    label: t('받은 사람'),
     value: current ?? '',
     options: active.map((user) => ({ value: user.id, label: user.name })),
     onChange: (value) => {
@@ -100,7 +100,7 @@ export function useAnsweredByChoice(call: AnsweredCall): MenuChoiceEntry | null 
         tabs.replaceDetail(detail);
         history.replace(detail);
         live.patchCard(call.callId, { answeredByName: detail.answeredByName });
-        toast(`받은 사람을 ${withJosa(picked.name, '으로')} 고쳤어요`);
+        toast(t('받은 사람을 {0:으로} 고쳤어요', picked.name));
       });
     },
   };

@@ -1,3 +1,5 @@
+import { t } from '@desk/ui';
+
 import type { RecordingFetchState } from '../../../shared/recording-fetch';
 
 // 설정의 "녹음 파일 받기" 줄에 적는 말.
@@ -22,9 +24,9 @@ const NOT_FETCHING = '녹음 파일 받기 안 됨';
 export function recordingFetchTrouble(state: RecordingFetchState): RecordingFetchTrouble | null {
   if (state.phase === 'needsCaptcha') {
     return {
-      title: '녹취 인증 필요',
-      description: '보안문자를 넣어야 녹음 파일을 받아요',
-      action: '인증하기',
+      title: t('녹취 인증 필요'),
+      description: t('보안문자를 넣어야 녹음 파일을 받아요'),
+      action: t('인증하기'),
     };
   }
   if (state.phase !== 'failed') {
@@ -34,21 +36,21 @@ export function recordingFetchTrouble(state: RecordingFetchState): RecordingFetc
     case 'rejected':
       // 같은 값으로 다시 로그인하면 또 거절된다. 눌러 볼 것을 두지 않는다.
       return {
-        title: NOT_FETCHING,
-        description: '센트릭스에 로그인하지 못했어요. 관리자에게 알려 주세요',
+        title: t(NOT_FETCHING),
+        description: t('센트릭스에 로그인하지 못했어요. 관리자에게 알려 주세요'),
         action: null,
       };
     case 'unreachable':
       return {
-        title: NOT_FETCHING,
-        description: '센트릭스에 연결하지 못했어요',
-        action: '다시 시도',
+        title: t(NOT_FETCHING),
+        description: t('센트릭스에 연결하지 못했어요'),
+        action: t('다시 시도'),
       };
     case 'unreadable':
       return {
-        title: NOT_FETCHING,
-        description: '녹음 파일 목록을 읽지 못했어요',
-        action: '다시 시도',
+        title: t(NOT_FETCHING),
+        description: t('녹음 파일 목록을 읽지 못했어요'),
+        action: t('다시 시도'),
       };
   }
 }

@@ -10,18 +10,13 @@ from the release branches; no tags existed for them.
 
 ## [3.11.1] - Unreleased
 
-### Changed
-- Console and team app glass now looks like thick liquid glass: frosted and blurred bodies, a bright light along the top edge and a softer one at the bottom, a thin bright rim with a faint rainbow fringe, layered depth, and a coloured glow under tinted controls (primary buttons glow in the button fill, the success switch green, warning toasts amber). Buttons, switches, tabs, cards, toasts, dialogs, sheets, the header and the side rail all use it. Press shrinks a control to 97 % and dims its light, the pointer lifts it on the web, the switch knob and the tab marker spring across, toasts and dialogs spring in and fade, and a card catches a sweep of light when it gets focus. Everything moves on transform and opacity only.
-- Liquid Glass on iOS 26, background blur on the web, and a frosted look with the same lights elsewhere. 투명 효과 끄기 and the phone's reduce transparency show today's solid look; reduce motion turns the springs off. Text on glass keeps AA contrast.
-- Clear glass is now see-through at its edges, with a white band behind its label so text keeps AA contrast even over black; the cut edge shows as a white rim with a grey-blue line inside it, the sides bend the backdrop darker, the bottom lip catches the light, and rainbow glints sit on the corners (a conic rainbow ring on the web). Tinted buttons get a glossy top and lighter colour pooling at the bottom. Cards, where text can sit anywhere, stay frosted all over.
-
 ### Added
 - 개발자 콘솔 › 유리 미리보기 (`/glass-preview`, developer only): every glass control on one page, laid out like the reference board, for review on the web and on a phone.
 - Server switch `customer_glass` (default off): the customer app's buttons and toast in the same glass, without Liquid Glass. Off, the customer app is exactly design v1.9. It is on the developer switch card and in GO-LIVE.md.
-
-## [3.11.0] - Unreleased
-
-### Added
+- Counselor desk (Windows app): English as a second language. The desk still opens in Korean whatever the Windows language is; 설정 › 프로그램 › 언어 switches it to English (and back) at once, without a restart, and remembers the choice on that PC. The call alert window and the tray icon menu follow the same choice.
+  - Every screen text is in one string table with Korean and English side by side; a check fails the desk build when a Korean text has no English, when an English text is left over, or when a text with a value in it is written so it cannot be translated.
+  - Server error messages, quote options (신축 입주, 아파트 …), dates and times (11/3, 6m 18s, ₩120,000) also read in English.
+  - Kept in Korean on purpose: the greeting and the copied quote text (both go to the customer), the connection log files, and the Windows installer and shortcut names.
 - 운영 규칙 → 결제 방식 (`deposit_mode`): DODA's open rollback item 8 is now one switch. 상담 후 전액 결제 (`full`, the default) is today's behaviour, unchanged. 예약금 먼저, 잔금은 작업 후 (`percent`) makes a consultant's payment request in chat ask for 예약금 비율 (`deposit_percent`, default 10%, 1–100) of the confirmed price, rounded to 100원; the rest is the 잔금. Each request keeps the share it was sent with (migration 9850, additive), so changing the setting never changes a request already sent.
   - After the work (staff completes it, the partner app completes it, or the next-day pass completes a visit with no partner), the customer gets a 잔금 결제 card in the chat (design v1.9 payment card) and the same request as a notice and text message (AlimTalk once a `booking.balance_due` template is approved, plain SMS until then). Paying it adds a 잔금 line to the chat.
   - Coupons apply to the whole price and come off the 잔금 first; only the part larger than the 잔금 lowers the 예약금. Points pay the 잔금 only (a 예약금 checkout with points is refused with a plain message).
@@ -44,7 +39,16 @@ from the release branches; no tags existed for them.
 - Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
 
 ### Changed
+- Console and team app glass now looks like thick liquid glass: frosted and blurred bodies, a bright light along the top edge and a softer one at the bottom, a thin bright rim with a faint rainbow fringe, layered depth, and a coloured glow under tinted controls (primary buttons glow in the button fill, the success switch green, warning toasts amber). Buttons, switches, tabs, cards, toasts, dialogs, sheets, the header and the side rail all use it. Press shrinks a control to 97 % and dims its light, the pointer lifts it on the web, the switch knob and the tab marker spring across, toasts and dialogs spring in and fade, and a card catches a sweep of light when it gets focus. Everything moves on transform and opacity only.
+- Liquid Glass on iOS 26, background blur on the web, and a frosted look with the same lights elsewhere. 투명 효과 끄기 and the phone's reduce transparency show today's solid look; reduce motion turns the springs off. Text on glass keeps AA contrast.
+- Clear glass is now see-through at its edges, with a white band behind its label so text keeps AA contrast even over black; the cut edge shows as a white rim with a grey-blue line inside it, the sides bend the backdrop darker, the bottom lip catches the light, and rainbow glints sit on the corners (a conic rainbow ring on the web). Tinted buttons get a glossy top and lighter colour pooling at the bottom. Cards, where text can sit anywhere, stay frosted all over.
+- The public website opens in the white theme only, as DODA decided (design v1.9): the dark mode and its button are gone.
 - Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
+- Store listings rewritten so the app is found by more search words (`docs/store/listing-uzipsa-ko.md`, `listing-uzipsa-en.md`). Korean: name `우집사 - 입주청소·이사청소·에어컨청소 홈클리닝` (also the Google Play title), subtitle `에어컨·매트리스·소파·화장실 청소, 방역·소독 상담`, a full 100-character keyword field with no word repeated from the name or subtitle (입주 and 이사 alone so spaced searches match too; no 가사도우미, which promises cooking and laundry), and a description with the main services in its first lines. English (U.S.): `Uzipsa - Home Cleaning Korea`, `Move-in, Aircon, Mattress Pros`, romanized brand spellings in the keywords.
+- `docs/store/keywords.md`: every search word, where it is used (App Store, Google Play, website), why, and how to measure it in App Store Connect, Play Console, Search Console and Search Advisor.
+- `check_listings.py` accepts an optional Google Play title row (30), and refuses filler keywords (앱, 무료, app, free) and the Toss-era promises in the Uzipsa listings.
+- Service pages (`/c/{service}`, `/c/{service}/{region}`, `/en/c/{service}`): each service has a short guide with the phrases people search ('입주청소 가격', '이사청소 비용', '아파트 입주청소', '원룸 청소 업체', '에어컨 청소 비용', '매트리스 청소 업체', '청소대행', '집청소 업체'; 'move-in cleaning', 'aircon cleaning', Korea) and 2-3 real questions with answers, also in the FAQPage data. The Korean text is the same on both servers (`SeoGuide.java`, `seo_guide.rs`; a test checks it). Korean titles read `… 가격·비용 상담 예약`, English ones `… in Korea - price and consultation booking`.
+- The home page intro (Korean and English) names price and long searches in two more sentences.
 
 ## [3.10.3] - Unreleased
 

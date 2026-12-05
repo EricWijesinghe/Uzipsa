@@ -4,6 +4,7 @@ import type { PopupAction, PopupFeed } from './popup';
 import type { RecordingFetchState } from './recording-fetch';
 import type { RecordingQuery } from './recordings';
 import type { UpdateState } from './update';
+import type { Lang } from '@desk/ui/i18n';
 
 // 화면의 테마. 밝은 테마 하나뿐이다(흰 화면만).
 export type WindowTheme = 'light';
@@ -49,6 +50,8 @@ export interface DesktopBridge {
   readonly getAppVersion: () => Promise<string>;
   // Windows 가 그리는 최소화 · 최대화 · 닫기 단추의 색을 화면 테마에 맞춘다.
   readonly setWindowTheme: (theme: WindowTheme) => void;
+  // 화면이 고른 언어(한국어 · 영어). 알림 영역 메뉴 같은 main 의 글도 그 말로 적는다.
+  readonly setLanguage: (lang: Lang) => void;
   // 창을 로그인 창이나 상담 창 모양으로 바꾼다. 창은 화면이 처음 이것을 부를 때 보인다 —
   // 어느 모양으로 뜰지 정해지기 전에 보이면 크기가 바뀌는 것이 눈에 띈다.
   readonly setWindowMode: (mode: WindowMode) => void;
