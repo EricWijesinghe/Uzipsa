@@ -158,10 +158,13 @@ pub const SPECS: &[Spec] = &[
     // rest (잔금) after the work (percent). A coupon comes off the 잔금 first; points pay the 잔금 only.
     text("deposit_mode", "business", 16, "full"),
     int("deposit_percent", "business", 1, 100, 10),
+    // The screen signing in opens in the console: the home dashboard (the owner's choice), or 상담함 as DODA's design
+    // v1.9 had it (then the 홈 row is not listed).
+    text("console_home", "business", 16, "dashboard"),
 ];
 
 /// Text keys that take one of a fixed set of words (the Java server's sign-in minimums are not kept here).
-const CHOICES: [(&str, &[&str]); 1] = [("deposit_mode", &["full", "percent"])];
+const CHOICES: [(&str, &[&str]); 2] = [("deposit_mode", &["full", "percent"]), ("console_home", &["dashboard", "inbox"])];
 
 fn choices(key: &str) -> Option<&'static [&'static str]> {
     CHOICES.iter().find(|(k, _)| *k == key).map(|(_, c)| *c)

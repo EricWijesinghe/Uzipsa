@@ -16,6 +16,7 @@ pub mod checkout_recon;
 pub mod checkouts;
 pub(crate) mod config;
 pub mod consult;
+mod dashboard_home;
 mod demo_admin;
 mod feed;
 mod finance;

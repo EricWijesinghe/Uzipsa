@@ -8,6 +8,7 @@ import CallsScreen from './calls';
 import CrewScreen from './crew';
 import CustomersScreen from './customers';
 import FieldSettleScreen from './field-settle';
+import HomeScreen from './home';
 import InboxScreen from './inbox';
 import IntakeScreen from './intake';
 import LeadsScreen from './leads';
@@ -30,6 +31,7 @@ import { DEV_SCREENS } from '../sections/dev';
 const SCREENS: Record<string, ComponentType> = {
   ...ADMIN_SCREENS,
   ...DEV_SCREENS,
+  home: HomeScreen,
   inbox: InboxScreen,
   licenses: LicensesScreen,
   schedule: ScheduleScreen,

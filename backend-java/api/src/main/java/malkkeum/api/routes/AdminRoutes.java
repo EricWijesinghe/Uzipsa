@@ -21,6 +21,7 @@ import malkkeum.api.core.SerdeJson;
 import malkkeum.api.core.Sql;
 import malkkeum.api.ops.OpsStatus;
 import malkkeum.api.realtime.Notify;
+import malkkeum.api.settingsregistry.SettingsRegistry;
 import malkkeum.api.realtime.Recipient;
 import malkkeum.api.security.Auth;
 import malkkeum.api.security.Features;
@@ -67,10 +68,12 @@ public class AdminRoutes {
     private final Bookings bookings;
     private final FinanceRoutes finance;
     private final Config cfg;
+    private final DashboardHome home;
 
     public AdminRoutes(JdbcClient db, TransactionTemplate tx, Guard guard, Notify notify, Consult consult, ChatRoutes chat, Bookings bookings,
-            FinanceRoutes finance, Config cfg) {
+            FinanceRoutes finance, Config cfg, DashboardHome home) {
         this.db = db;
+        this.home = home;
         this.cfg = cfg;
         this.tx = tx;
         this.guard = guard;
@@ -85,7 +88,7 @@ public class AdminRoutes {
 
     @GetMapping("/v1/admin/dashboard")
     public ResponseEntity<byte[]> dashboard(HttpServletRequest req) {
-        guard.staff(req);
+        Auth.Caller st = guard.staff(req);
         long[] row = db.sql("""
                 SELECT
                            (SELECT count(*) FROM bookings WHERE visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date AND status BETWEEN 1 AND 3),
@@ -107,6 +110,9 @@ public class AdminRoutes {
                 "revenue_30d", finance.netRevenue30d(), "bookings_30d", row[4], "by_service", byService, "average_rating", growth[0],
                 "referrals_invited", growth[1], "referrals_rewarded", growth[2]);
         out.put("flow", OpsStatus.flowStatus(db));
+        // The screen signing in opens (운영 규칙): the home dashboard, or 상담함 as design v1.9 had it.
+        out.put("console_home", SettingsRegistry.getText(db, cfg, "console_home"));
+        if (req.getQueryString() != null && "home".equals(Query.parse(req.getQueryString()).opt("view").orElse(null))) out.put("home", home.view(st));
         return Http.json(200, out);
     }
 

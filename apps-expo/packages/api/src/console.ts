@@ -45,6 +45,9 @@ export const ownerReset = (api: Api, input: { email: string; code: string; new_p
   call(api, 'POST', '/v1/auth/staff/owner-reset', { body: input });
 
 export const getDashboard = (api: Api) => call<Dashboard>(api, 'GET', '/v1/admin/dashboard');
+/** The console home: the plain dashboard plus `home` (one round trip). */
+export const getDashboardHome = (api: Api) =>
+  call<Dashboard>(api, 'GET', '/v1/admin/dashboard', { query: { view: 'home' } });
 
 // ---- 상담함 ----
 export const adminThreads = (api: Api, cursor?: string | null) =>

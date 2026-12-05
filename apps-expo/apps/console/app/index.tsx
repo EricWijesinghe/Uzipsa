@@ -6,7 +6,7 @@ import { getSetupState, useApi, useSession } from '@uzipsa/api';
 import { LANDING } from '../src/nav';
 
 /**
- * Opening the site lands on 상담함 when signed in. Signed out, a server with no owner yet opens the first-run
+ * Opening the site lands on 홈 when signed in (홈 goes on to 상담함 when 운영 규칙 says so). Signed out, a server with no owner yet opens the first-run
  * form; when the setup state cannot be read the login page is the safe default.
  */
 export default function Index() {
