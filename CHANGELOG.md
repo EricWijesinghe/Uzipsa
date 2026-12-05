@@ -37,6 +37,7 @@ from the release branches; no tags existed for them.
 - Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
 
 ### Changed
+- The public website opens in the white theme only, as DODA decided (design v1.9): the dark mode and its button are gone.
 - Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
 
 ## [3.10.3] - Unreleased
