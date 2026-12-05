@@ -42,7 +42,7 @@ public class SellerRoutes {
     private static final String USED = "이용 중";
     private static final String NOT_USED = "현재 이용하지 않음";
     private static final String DEFAULT_FAVICON = "/assets/favicon.svg";
-    private static final String DEFAULT_APPLE = "/assets/icon-192.png";
+    static final String DEFAULT_APPLE = "/assets/icon-192.png";
     private static final String DEFAULT_OG = "/assets/og-image.png";
     private static final String DEFAULT_ICON = "/assets/icon-512.png";
     static final String SITE_DESCRIPTION = "아파트 청소, 원룸 청소, 입주청소, 이사청소부터 에어컨·매트리스·소파 청소, 방역까지. 상담으로 집 상태를 확인하고 금액과 방문 일정을 안내해 드려요.";
@@ -92,7 +92,7 @@ public class SellerRoutes {
     static String defuse(String html) { return html.replace("{", "&#123;").replace("}", "&#125;"); }
 
     /** A brand file's public path (`/v1/files/x`), or the built-in default. */
-    private static String assetPath(Object b, String slot, String fallback) {
+    static String assetPath(Object b, String slot, String fallback) {
         String p = Json.str(b, "brand_assets", slot);
         return p == null ? fallback : Brand.publicUrl("", p);
     }

@@ -32,11 +32,12 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="assets/fonts/DahaeSans-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/DahaeSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/site.css?v=4">
+  <link rel="stylesheet" href="assets/site.css?v=5">
+  <link rel="stylesheet" href="assets/download.css?v=1">
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
   {{httpInclude "/v1/public/seller-info?field=ld_json"}}
   <style>:root { --brand: {{httpInclude "/v1/public/seller-info?field=primary_color"}}; --fill: {{httpInclude "/v1/public/seller-info?field=fill_color"}}; --on-fill: {{httpInclude "/v1/public/seller-info?field=fill_label"}}; }</style>
-  <script defer src="assets/site.js?v=4"></script>
+  <script defer src="assets/site.js?v=5"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -179,7 +180,7 @@
           </div>
           <div class="dl-visual" aria-hidden="true">
             <span class="dl-glass"></span>
-            <div class="dl-phone"><img src="assets/app-home-ko.webp" data-lang-src="assets/app-home-{lang}.webp" width="480" height="1039" alt="" loading="lazy" decoding="async"></div>
+            <picture class="dl-phone"><source type="image/webp" srcset="assets/app-home-ko.webp" data-lang-src="assets/app-home-{lang}.webp"><img src="assets/app-home-ko.png" data-lang-src="assets/app-home-{lang}.png" width="480" height="1039" alt="" loading="lazy" decoding="async"></picture>
             <img class="dl-appicon" src="{{httpInclude "/v1/public/seller-info?field=apple_icon"}}" width="72" height="72" alt="" loading="lazy" decoding="async">
             <div class="dl-ticket">
               <span class="dl-ticket-main"><small data-t="dl_ticket_k">WELCOME</small><b data-t="dl_ticket">첫 예약 쿠폰</b></span>

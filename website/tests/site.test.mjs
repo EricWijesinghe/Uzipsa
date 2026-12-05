@@ -4,7 +4,7 @@
 // The price grid on the home page: every catalogue service gets a name, art and the same "from" price the app shows.
 // Run:  node --test website/tests/site.test.mjs   (no dependencies). Caddy answers /tests/* with 404, so nothing here is served.
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
@@ -357,7 +357,7 @@ test('the download section has two equal store badges, each hidden until the con
   assert.match(page, /<b>Google Play<\/b>/);
   for (const fill of ['#34A853', '#FBBC04', '#EA4335', '#4285F4']) assert.ok(page.includes(`fill="${fill}"`), `Play logo colour ${fill}`);
   assert.match(page, /<a class="dl-web" href="\/app\/">/, 'web booking stays a plain link to the booking app');
-  const css = read(site, 'assets/site.css');
+  const css = read(site, 'assets/download.css');
   assert.equal([...css.matchAll(/\.store-badge \{[^}]*\bwidth: (\d+)px; height: (\d+)px/g)].length, 1, 'one size rule for both badges');
 
   const { run } = loadSite('en');
@@ -390,12 +390,33 @@ test('a store badge shows with its link only when the console has an https one',
 });
 
 test('the download motion stops for reduced motion and the phone keeps its size', () => {
-  const css = read(site, 'assets/site.css');
+  const css = read(site, 'assets/download.css');
   assert.match(css, /\.dl-phone \{[^}]*animation: dl-float/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.store-badge:hover, \.dl-web:hover, \.dl-web:hover \.dl-arrow \{ transform: none; \} \}/);
-  assert.match(read(site, 'index.html'), /data-lang-src="assets\/app-home-\{lang\}\.webp" width="480" height="1039"/, 'sized image: no layout shift');
-  for (const l of ['ko', 'en']) assert.ok(existsSync(new URL(`assets/app-home-${l}.webp`, site)));
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.dl \*, \.dl \*::before, \.dl \*::after \{ animation: none !important;/,
+    'the block stops its own motion: the English page has no site.css');
+  assert.match(css, /\.store-badge:hover, \.dl-web:hover, \.dl-web:hover \.dl-arrow \{ transform: none; \}\s*\}/);
+  assert.doesNotMatch(read(site, 'assets/site.css'), /\.dl-|\.store-badge/, 'the block lives in download.css only');
+  const page = read(site, 'index.html');
+  assert.match(page, /<link rel="stylesheet" href="assets\/download\.css\?v=\d+">/);
+  assert.match(page, /<source type="image\/webp" srcset="assets\/app-home-ko\.webp" data-lang-src="assets\/app-home-\{lang\}\.webp">/);
+  assert.match(page, /<img src="assets\/app-home-ko\.png" data-lang-src="assets\/app-home-\{lang\}\.png" width="480" height="1039"/, 'sized image: no layout shift');
+  for (const l of ['ko', 'en']) {
+    for (const ext of ['webp', 'png']) {
+      const file = new URL(`assets/app-home-${l}.${ext}`, site);
+      assert.ok(existsSync(file) && statSync(file).size < 150_000, `${l}.${ext} exists and is small`);
+    }
+  }
+});
+
+test('the phone screenshot follows the page language, webp and png alike', () => {
+  const { ctx, run } = loadSite('en');
+  const source = { tagName: 'SOURCE', dataset: { langSrc: 'assets/app-home-{lang}.webp' } };
+  const img = { tagName: 'IMG', dataset: { langSrc: 'assets/app-home-{lang}.png' } };
+  const all = ctx.document.querySelectorAll;
+  ctx.document.querySelectorAll = (sel) => (sel === '[data-lang-src]' ? [source, img] : all(sel));
+  run('applyCopy()');
+  assert.equal(source.srcset, 'assets/app-home-en.webp');
+  assert.equal(img.src, 'assets/app-home-en.png');
 });
 
 test('the scan code matches an independent QR encoder and grows with the link', async () => {
