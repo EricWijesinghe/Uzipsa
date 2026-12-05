@@ -247,7 +247,7 @@ class ConsoleParityTest extends ConsoleSuite {
         String id = open.toString();
         String unknown = UUID.randomUUID().toString();
         List<Case> cases = new ArrayList<>();
-        for (String p : List.of("/v1/admin/dashboard", "/v1/admin/bookings", "/v1/admin/bookings?stage=consult", "/v1/admin/bookings?stage=requested",
+        for (String p : List.of("/v1/admin/dashboard", "/v1/admin/dashboard?view=home", "/v1/admin/bookings", "/v1/admin/bookings?stage=consult", "/v1/admin/bookings?stage=requested",
                 "/v1/admin/bookings?stage=paid", "/v1/admin/bookings?stage=visits", "/v1/admin/bookings?stage=assigned", "/v1/admin/bookings?status=0",
                 "/v1/admin/bookings?status=x", "/v1/admin/bookings?status=99999", "/v1/admin/bookings?limit=0", "/v1/admin/bookings?limit=1",
                 "/v1/admin/bookings?cursor=junk", "/v1/admin/bookings?q=BK-DESK", "/v1/admin/bookings?q=%25", "/v1/admin/bookings?service=studio",

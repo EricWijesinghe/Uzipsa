@@ -51,6 +51,12 @@ export interface ScheduleFilters {
 
 export const NO_FILTERS: ScheduleFilters = { q: '', service: null, past: false, stage: 'all', day: null };
 
+/** Filters a link opens the list with (the home screen's cards): `stage` one of the stages, `day` a YYYY-MM-DD paid day. */
+export function linkedFilters(stage?: string, day?: string): ScheduleFilters {
+  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) return { ...NO_FILTERS, day, stage: 'paid' };
+  return (STAGES as readonly string[]).includes(stage ?? '') ? { ...NO_FILTERS, stage: stage as Stage } : NO_FILTERS;
+}
+
 /**
  * Server query for the filters. From today unless past bookings are included, a search is typed (searches every
  * date) or a day is picked. Consultation and payment request are both status 0: the list splits them afterwards.
@@ -142,8 +148,8 @@ export function areaOf(b: Booking) {
 export default function ScheduleScreen() {
   const wide = useWide();
   const { t } = useT();
-  const { booking: linked } = useLocalSearchParams<{ booking?: string }>();
-  const [filters, setFilters] = useState<ScheduleFilters>(NO_FILTERS);
+  const { booking: linked, stage, day } = useLocalSearchParams<{ booking?: string; stage?: string; day?: string }>();
+  const [filters, setFilters] = useState<ScheduleFilters>(() => linkedFilters(stage, day));
   const [selected, setSelected] = useState<string | null>(linked ?? null);
   const today = seoulDate();
   const set = (patch: Partial<ScheduleFilters>) => setFilters({ ...filters, ...patch });

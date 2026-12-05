@@ -26,14 +26,16 @@ export interface ConsoleGroup {
 }
 
 /**
- * Version 1 sidebar (design v1.9 k00): 상담함 · 예약 일정 · 서비스 가격 · 배너; everything else stays, folded under
- * 더보기. Rows V1 does not use are kept folded, not removed; switched rows and the developer's rows stay hidden until
- * their switch or flag says otherwise.
+ * Version 1 sidebar (design v1.9 k00): 상담함 · 예약 일정 · 서비스 가격 · 배너, under 홈 (the owner's home dashboard,
+ * left out while 운영 규칙 says the console opens on 상담함); everything else stays, folded under 더보기. Rows V1 does not
+ * use are kept folded, not removed; switched rows and the developer's rows stay hidden until their switch or flag says
+ * otherwise.
  */
 export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
   {
     label: 'navGroupMain',
     sections: [
+      { slug: 'home', icon: 'c_dashboard', label: 'navHome', hint: 'navHintHome' },
       { slug: 'inbox', icon: 'c_chat', label: 'cInbox', hint: 'navHintChat' },
       { slug: 'schedule', icon: 'c_bookings', label: 'navSchedule', hint: 'navHintBookings' },
       { slug: 'pricing', icon: 'c_pricing', label: 'navPrices', hint: 'navHintPricing' },
@@ -169,7 +171,11 @@ export const FOOT_SECTIONS: readonly ConsoleSection[] = [
   { slug: 'licenses', icon: 'c_settings', label: 'moreLicenses', hint: 'navHintLicenses' },
 ];
 
-export const LANDING = 'inbox';
+/** Where signing in lands: 홈, which goes on to 상담함 when the console_home setting says so. */
+export const LANDING = 'home';
+
+/** The console_home setting (운영 규칙) as GET /v1/admin/dashboard answers it: 상담함 instead of the home dashboard. */
+export const homeOff = (consoleHome: string | undefined) => consoleHome === 'inbox';
 
 /** An admin, in a build that has the admin screens (the staff native app has none: admins sign in as staff there). */
 export const isAdmin = (role: string | null) => ADMIN_BUILD && role === 'staff_admin';
@@ -185,11 +191,19 @@ const allowed = (sct: ConsoleSection, role: string | null, developer: boolean) =
  * Groups as one role sees them: consultants do not get admin-only rows, only the developer gets developer rows;
  * switched rows show only when their switch is on.
  */
-export function groupsFor(role: string | null, features?: Features, developer = false): ConsoleGroup[] {
+export function groupsFor(
+  role: string | null,
+  features?: Features,
+  developer = false,
+  consoleHome?: string,
+): ConsoleGroup[] {
   return CONSOLE_GROUPS.map((g) => ({
     ...g,
     sections: g.sections.filter(
-      (sct) => allowed(sct, role, developer) && (!sct.feature || features?.[sct.feature] === true),
+      (sct) =>
+        allowed(sct, role, developer) &&
+        (!sct.feature || features?.[sct.feature] === true) &&
+        !(sct.slug === 'home' && homeOff(consoleHome)),
     ),
   })).filter((g) => g.sections.length > 0);
 }

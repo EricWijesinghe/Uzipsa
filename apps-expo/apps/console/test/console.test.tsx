@@ -26,7 +26,7 @@ initI18n('ko');
 describe('nav', () => {
   it('shows admins every Version 1 section and hides admin-only ones from consultants', () => {
     const admin = groupsFor('staff_admin', { intake_link: true }).flatMap((g) => g.sections.map((sct) => sct.slug));
-    expect(admin.slice(0, 4)).toEqual(['inbox', 'schedule', 'pricing', 'banners']);
+    expect(admin.slice(0, 5)).toEqual(['home', 'inbox', 'schedule', 'pricing', 'banners']);
     const consultant = groupsFor('staff_consultant').flatMap((g) => g.sections.map((sct) => sct.slug));
     expect(consultant).not.toContain('banners');
     expect(consultant).not.toContain('staff');
@@ -39,7 +39,7 @@ describe('nav', () => {
     expect(slugs({ intake_link: true })).toContain('intake');
     expect(findSection('intake', 'staff_consultant')?.slug).toBe('intake');
     // 더보기 keeps every folded row, in the order of design v1.9 (k00), then the rows it does not draw
-    expect(admin.slice(4)).toEqual([
+    expect(admin.slice(5)).toEqual([
       'quotes',
       'marketing',
       'partners',
@@ -63,6 +63,7 @@ describe('nav', () => {
     ]);
     // Switched-off rows (assignment, field settlement) never reach the main menu
     expect(groupsFor('staff_admin', { team_app: true })[0]?.sections.map((sct) => sct.slug)).toEqual([
+      'home',
       'inbox',
       'schedule',
       'pricing',
@@ -108,7 +109,7 @@ describe('login', () => {
     return { api, calls };
   }
 
-  it('signs in with email and password only, then lands on 상담함', async () => {
+  it('signs in with email and password only, then lands on 홈', async () => {
     const { api, calls } = await setup();
     await fireEvent.changeText(await screen.findByLabelText('이메일'), 'owner@uzipsa.kr');
     await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'wrong');
@@ -130,8 +131,8 @@ describe('login', () => {
       email: 'owner@uzipsa.kr',
       password: 'right',
     });
-    expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
-    expect(screen.getAllByText('상담함').length).toBeGreaterThan(0);
+    expect(await screen.findByText('오늘 할 일과 이번 달 숫자를 한눈에 봐요')).toBeTruthy();
+    expect(screen.getAllByText('홈').length).toBeGreaterThan(0);
   });
 });
 
@@ -247,8 +248,21 @@ describe('shell', () => {
     }
   });
 
-  it('sends an unknown section to 상담함', async () => {
-    const { api } = fakeApi(() => undefined, 'console');
+  it.each([
+    ['홈', undefined, '오늘 할 일과 이번 달 숫자를 한눈에 봐요'],
+    [
+      '상담함 when 운영 규칙 says the console opens there',
+      'inbox',
+      '고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.',
+    ],
+  ])('sends an unknown section to %s', async (_name, consoleHome, hint) => {
+    const { api } = fakeApi(
+      (c) =>
+        c.path === '/v1/admin/dashboard' && consoleHome
+          ? { body: { unread_threads: 0, console_home: consoleHome } }
+          : undefined,
+      'console',
+    );
     await api.session.save({ access_token: 'a', refresh_token: 'r', role: 'staff_consultant', subject: 'u2' });
     const Layout = () => (
       <ApiProvider api={api}>
@@ -261,7 +275,7 @@ describe('shell', () => {
       { _layout: Layout, '(console)/_layout': ConsoleLayout, '(console)/[section]': SectionPage },
       { initialUrl: '/banners' },
     );
-    expect(await screen.findByText('고객과 상담하고, 금액과 날짜를 정해 결제 요청을 보냅니다.')).toBeTruthy();
+    expect(await screen.findByText(hint)).toBeTruthy();
     expectAccessiblePressables();
   });
 });

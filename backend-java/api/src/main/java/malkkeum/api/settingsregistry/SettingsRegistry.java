@@ -130,7 +130,10 @@ public final class SettingsRegistry {
             // What a payment request asks for: the whole price (full, today's behaviour), or deposit_percent of it now and
             // the rest (잔금) after the work (percent). A coupon comes off the 잔금 first; points pay the 잔금 only.
             text("deposit_mode", "business", 16, "full"),
-            integer("deposit_percent", "business", 1, 100, 10));
+            integer("deposit_percent", "business", 1, 100, 10),
+            // The screen signing in opens in the console: the home dashboard (the owner's choice), or 상담함 as DODA's
+            // design v1.9 had it (then the 홈 row is not listed).
+            text("console_home", "business", 16, "dashboard"));
 
     /**
      * Text keys that take one of a fixed set of words. Consultants cannot hold a passkey, and a team minimum of passkey
@@ -140,7 +143,8 @@ public final class SettingsRegistry {
             "auth_min_admin", List.of("password", "totp", "passkey"),
             "auth_min_staff", List.of("password", "totp"),
             "auth_min_team", List.of("device", "unlock"),
-            "deposit_mode", List.of("full", "percent"));
+            "deposit_mode", List.of("full", "percent"),
+            "console_home", List.of("dashboard", "inbox"));
 
     /** Pairs whose order drives the alert levels: the first must stay below the second. */
     static final String[][] ORDERED_PAIRS = {

@@ -142,9 +142,14 @@ function Sidebar({ onNavigate, onCommand }: { onNavigate?: () => void; onCommand
   const { section } = useGlobalSearchParams<{ section?: string }>();
   // Rows behind a switch stay out until the switches load and say it is on.
   const switches = useAdmin(['features'], adminFeatures).data;
-  const groups = groupsFor(role, switches?.features, switches?.viewer_is_developer === true);
   // 상담함's red badge: refetched with every realtime event like the other admin queries.
   const dashboard = useAdmin(['dashboard'], getDashboard);
+  const groups = groupsFor(
+    role,
+    switches?.features,
+    switches?.viewer_is_developer === true,
+    dashboard.data?.console_home,
+  );
   const unread = dashboard.data?.unread_threads ?? 0;
   const inMore = groups.some((g) => g.collapsible && g.sections.some((sct) => sct.slug === section));
   // Folded or open as the user left it; until they choose, it follows the route (a 더보기 route shows its row).

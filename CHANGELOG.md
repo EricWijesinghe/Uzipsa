@@ -8,6 +8,14 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.1] - Unreleased
+
+### Added
+- Console 홈: a summary dashboard is the new first menu row and where signing in lands. It shows what waits now (chats waiting for a reply, payment requests sent with the ones due within 24 hours, today's and tomorrow's visits, refund requests for admins, unassigned bookings while the team app is on, failed texts and notices with the place to send them again), today / this week / this month against the same days of the period before (new consultations, payments, sales, refunds, average payment, consultation-to-payment rate, new customers, coupons used) with 14-day bars, the next 7 days of visits by day, the latest reviews with the average rating, shortcuts (new phone order when on, coupons, banners, service prices) and, for admins, a status strip (Toss live or test, Solapi connection and balance, last backup, server version). Every card opens the screen behind it, already filtered. Consultants see the work and the counts; money and the status strip are for admins only. Days are Seoul days.
+  - 운영 규칙 → 사업장 → 콘솔 첫 화면 (`console_home`): 홈 대시보드 (default) or 상담함, as DODA's design v1.9 had it; with 상담함 the 홈 row is not listed.
+  - Server: `GET /v1/admin/dashboard?view=home` adds the figures in one call, kept 30 seconds per rank; the plain dashboard (the sidebar badge) is unchanged apart from `console_home`. Both servers answer the same. Migration 9880 adds an index on customers' sign-up time (built without locking the table).
+  - 예약 일정 opens with a stage (`?stage=`) or a day (`?day=`) from a link.
+
 ## [3.11.0] - Unreleased
 
 ### Added

@@ -264,5 +264,72 @@ export interface AdminBookingDetail {
 export interface Dashboard {
   unread_threads: number;
   open_quotes?: number;
+  today_jobs?: number;
+  unassigned?: number;
+  average_rating?: number | null;
+  /** The screen signing in opens (운영 규칙): the home dashboard, or 상담함 as design v1.9 had it. */
+  console_home?: 'dashboard' | 'inbox';
+  /** `?view=home` only. */
+  home?: DashboardHome;
   [extra: string]: unknown;
+}
+
+/** One period's figures; money (`revenue`, `refunds`) is null below admin rank. Dates are Seoul days. */
+export interface HomePeriod {
+  from: string;
+  to: string;
+  consults: number;
+  converted: number;
+  paid: number;
+  coupons: number;
+  customers: number;
+  revenue: number | null;
+  refunds: number | null;
+}
+
+export type HomePeriodKey = 'today' | 'yesterday' | 'week' | 'prev_week' | 'month' | 'prev_month';
+
+export interface HomeVisit {
+  id: string;
+  number: string;
+  visit_date: string;
+  start_hour: number;
+  service_code: string;
+  status: number;
+  team_name: string | null;
+}
+
+export interface HomeReview {
+  booking_id: string;
+  rating: number;
+  body: string;
+  service_code: string;
+  created_at: string;
+}
+
+/** Admin only (null for consultants): Toss key mode, Solapi, the last backup and the server version. */
+export interface HomeHealth {
+  toss: 'live' | 'test' | null;
+  sms_configured: boolean;
+  sms_last_ok_at: string | null;
+  sms_last_fail_at: string | null;
+  sms_balance: number | null;
+  sms_checked_at: string | null;
+  backup_at: string | null;
+  backup_ok: boolean | null;
+  version: string;
+}
+
+/** The console home (`GET /admin/dashboard?view=home`), kept 30 s by the server. */
+export interface DashboardHome {
+  today: string;
+  periods: Record<HomePeriodKey, HomePeriod>;
+  /** The last 14 days, oldest first. */
+  daily: { date: string; consults: number; paid: number; revenue: number | null }[];
+  queue: { requested: number; requested_due_soon: number; refund_requests: number; dead_letters: number };
+  /** Paid visits of the next 7 days (today first), at most 100. */
+  upcoming: HomeVisit[];
+  reviews: HomeReview[];
+  review_count: number;
+  health: HomeHealth | null;
 }

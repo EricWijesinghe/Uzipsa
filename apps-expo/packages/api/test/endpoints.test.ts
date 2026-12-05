@@ -190,6 +190,7 @@ const consoleRows: Row[] = [
     { email: 'e', code: 'c', new_password: 'n' },
   ],
   ['getDashboard', (a) => v1.getDashboard(a), 'GET', '/v1/admin/dashboard'],
+  ['getDashboardHome', (a) => v1.getDashboardHome(a), 'GET', '/v1/admin/dashboard?view=home'],
   ['adminThreads', (a) => v1.adminThreads(a, 'c2'), 'GET', '/v1/admin/threads?audience=customer&cursor=c2'],
   ['adminMessages', (a) => v1.adminMessages(a, 't1'), 'GET', '/v1/admin/threads/t1/messages?limit=50'],
   ['adminMarkRead', (a) => v1.adminMarkRead(a, 't1'), 'POST', '/v1/admin/threads/t1/read'],

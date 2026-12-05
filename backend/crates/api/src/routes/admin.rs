@@ -9,7 +9,7 @@ use super::{
     bookings::{Actor, BOOKING_COLS, BookingRow, MAX_NOTE, apply_cancel, load_booking},
     catalog::load_formula,
     chat::{self, MessageRow, THREAD_COLS, ThreadRow},
-    consult, finance, growth,
+    consult, dashboard_home, finance, growth,
 };
 use crate::{
     auth::{Role, Staff, live_staff_role},
@@ -63,9 +63,19 @@ struct Dashboard {
     referrals_rewarded: i64,
     /// Booking flow: time to assign, unassigned backlog and no-show rate per service (last 30 days). Null if unreadable.
     flow: Option<ops::FlowMetrics>,
+    /// The screen signing in opens (운영 규칙): `dashboard`, or `inbox` as design v1.9 had it.
+    console_home: String,
+    /// `?view=home` only: the console home (dashboard_home.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    home: Option<Value>,
 }
 
-async fn dashboard(State(s): State<AppState>, _st: Staff) -> ApiResult<Json<Dashboard>> {
+#[derive(Deserialize)]
+struct DashboardQuery {
+    view: Option<String>,
+}
+
+async fn dashboard(State(s): State<AppState>, Staff(st): Staff, Query(q): Query<DashboardQuery>) -> ApiResult<Json<Dashboard>> {
     let row: (i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT
            (SELECT count(*) FROM bookings WHERE visit_date = (now() AT TIME ZONE 'Asia/Seoul')::date AND status BETWEEN 1 AND 3),
@@ -94,6 +104,12 @@ async fn dashboard(State(s): State<AppState>, _st: Staff) -> ApiResult<Json<Dash
         referrals_invited: growth.invited,
         referrals_rewarded: growth.rewarded,
         flow: ops::flow_status(&s.db).await,
+        console_home: crate::settings_registry::get_text(&s.db, &s.config, "console_home").await?,
+        home: if q.view.as_deref() == Some("home") {
+            Some(dashboard_home::view(&s, st).await?)
+        } else {
+            None
+        },
     }))
 }
 
