@@ -121,7 +121,9 @@ pub fn issue_stepup(secret: &[u8], staff: Uuid, epoch: i32) -> Result<String, Ap
         kid: Some(key_id(secret)),
         ..Header::default()
     };
-    encode(&header, &claims, &EncodingKey::from_secret(secret)).map_err(|e| ApiError::Internal(e.to_string()))
+    EncodingKey::from_secret(secret)
+        .and_then(|key| encode(&header, &claims, &key))
+        .map_err(|e| ApiError::Internal(e.to_string()))
 }
 
 /// Staff id, session epoch and token id from a step-up token, checked against the same key set as access tokens.
@@ -133,7 +135,9 @@ pub fn verify_stepup(keys: &[&[u8]], token: &str) -> Result<(Uuid, i32, Uuid), A
     validation.set_issuer(&[JWT_ISS]);
     validation.set_audience(&[STEPUP_AUD]);
     validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
-    let data = decode::<StepUpClaims>(token, &DecodingKey::from_secret(key), &validation).map_err(|_| ApiError::Unauthorized)?;
+    let data = DecodingKey::from_secret(key)
+        .and_then(|key| decode::<StepUpClaims>(token, &key, &validation))
+        .map_err(|_| ApiError::Unauthorized)?;
     Ok((data.claims.sub, data.claims.ep, data.claims.jti))
 }
 
@@ -162,7 +166,9 @@ pub fn issue_access_epoch(secret: &[u8], id: Uuid, role: Role, epoch: i32) -> Re
         kid: Some(key_id(secret)),
         ..Header::default()
     };
-    encode(&header, &claims, &EncodingKey::from_secret(secret)).map_err(|e| ApiError::Internal(e.to_string()))
+    EncodingKey::from_secret(secret)
+        .and_then(|key| encode(&header, &claims, &key))
+        .map_err(|e| ApiError::Internal(e.to_string()))
 }
 
 /// Verifies against the key named by the token's `kid`. `keys` is the current secret plus, during
@@ -183,7 +189,8 @@ fn decode_claims(keys: &[&[u8]], token: &str) -> Result<Claims, ApiError> {
     validation.set_issuer(&[JWT_ISS]);
     validation.set_audience(&[JWT_AUD]);
     validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
-    decode::<Claims>(token, &DecodingKey::from_secret(key), &validation)
+    DecodingKey::from_secret(key)
+        .and_then(|key| decode::<Claims>(token, &key, &validation))
         .map(|d| d.claims)
         .map_err(|_| ApiError::Unauthorized)
 }
@@ -417,7 +424,7 @@ mod tests {
 
     fn sign(claims: &Claims, secret: &[u8], kid: Option<String>) -> String {
         let header = Header { kid, ..Header::default() };
-        encode(&header, claims, &EncodingKey::from_secret(secret)).unwrap()
+        encode(&header, claims, &EncodingKey::from_secret(secret).unwrap()).unwrap()
     }
 
     fn claims(exp_offset_secs: i64, iss: &str, aud: &str) -> Claims {

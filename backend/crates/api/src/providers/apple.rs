@@ -306,7 +306,12 @@ mod tests {
         // HS256 keyed with the public modulus: the classic RS/HS confusion.
         let mut h = Header::new(Algorithm::HS256);
         h.kid = Some("k1".into());
-        let hs = encode(&h, &claims(event("account-delete")), &EncodingKey::from_secret(RSA_N.trim().as_bytes())).expect("hs");
+        let hs = encode(
+            &h,
+            &claims(event("account-delete")),
+            &EncodingKey::from_secret(RSA_N.trim().as_bytes()).expect("key"),
+        )
+        .expect("hs");
         assert!(reject(&hs));
         let none = format!("{}.{}.", URL_SAFE_NO_PAD.encode(r#"{"alg":"none","kid":"k1"}"#), parts[1]);
         assert!(reject(&none), "unsigned");
