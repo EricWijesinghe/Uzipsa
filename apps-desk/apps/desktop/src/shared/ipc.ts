@@ -2,6 +2,7 @@
 export const IPC_CHANNEL = {
   appVersion: 'app:version',
   windowTheme: 'window:theme',
+  language: 'app:language',
   windowMode: 'window:mode',
   connectionStatus: 'connection:status',
   refreshTokenLoad: 'refresh-token:load',

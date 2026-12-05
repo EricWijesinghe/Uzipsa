@@ -1,4 +1,4 @@
-import { Button, formatDuration, IconButton } from '@desk/ui';
+import { Button, formatDuration, IconButton, t } from '@desk/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import type { KeyboardEvent, MouseEvent, ReactElement } from 'react';
@@ -77,7 +77,7 @@ export function RecordingPlayer({ fileName, onDuration }: RecordingPlayerProps):
   const showInFolder = (
     <IconButton
       icon="folder"
-      label="폴더에서 보기"
+      label={t('폴더에서 보기')}
       onClick={() => {
         window.desktop.openRecordingFolder(fileName);
       }}
@@ -87,7 +87,7 @@ export function RecordingPlayer({ fileName, onDuration }: RecordingPlayerProps):
   if (url === false || broken) {
     return (
       <div className="rec-player rec-player--broken">
-        <span className="rec-player__note">여기서 들을 수 없는 파일이에요</span>
+        <span className="rec-player__note">{t('여기서 들을 수 없는 파일이에요')}</span>
         {showInFolder}
       </div>
     );
@@ -172,7 +172,7 @@ export function RecordingPlayer({ fileName, onDuration }: RecordingPlayerProps):
       <IconButton
         className="rec-player__play"
         icon={playing ? 'pause' : 'play'}
-        label={playing ? '멈춤' : '재생'}
+        label={playing ? t('멈춤') : t('재생')}
         disabled={url === null}
         onClick={toggle}
       />
@@ -180,7 +180,7 @@ export function RecordingPlayer({ fileName, onDuration }: RecordingPlayerProps):
         className="rec-player__bar"
         role="slider"
         tabIndex={0}
-        aria-label="재생 위치"
+        aria-label={t('재생 위치')}
         aria-valuemin={0}
         aria-valuemax={Math.floor(duration)}
         aria-valuenow={Math.floor(position)}
@@ -192,7 +192,7 @@ export function RecordingPlayer({ fileName, onDuration }: RecordingPlayerProps):
       </div>
       <span className="rec-player__time num">{clock(position)}</span>
       <Button className="rec-player__speed" size="s" variant="subtle" onClick={nextSpeed}>
-        {SPEEDS[speed]}배
+        {t('{0}배', SPEEDS[speed] ?? '')}
       </Button>
       {showInFolder}
     </div>

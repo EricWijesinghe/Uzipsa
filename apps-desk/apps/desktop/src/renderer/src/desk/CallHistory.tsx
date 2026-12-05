@@ -1,4 +1,4 @@
-import { Button, buttonClassName, formatWhen } from '@desk/ui';
+import { Button, buttonClassName, formatWhen, t } from '@desk/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -34,7 +34,7 @@ function HistoryMemo({ memo }: { readonly memo: string }): ReactElement {
             setExpanded(true);
           }}
         >
-          더 보기
+          {t('더 보기')}
         </Button>
       )}
     </>
@@ -56,7 +56,7 @@ function HistoryItem({ call }: { readonly call: PreviousCall }): ReactElement {
       </div>
       {where !== '' && <div className="history__where">{where}</div>}
       {call.memo === null ? (
-        <p className="history__none">메모 없음</p>
+        <p className="history__none">{t('메모 없음')}</p>
       ) : (
         <HistoryMemo memo={call.memo} />
       )}
@@ -74,7 +74,7 @@ function Section({
   return (
     <div className="section">
       <div className="section__head">
-        <h3 className="section__title">지난 상담</h3>
+        <h3 className="section__title">{t('지난 상담')}</h3>
         {head}
       </div>
       {children}
@@ -93,14 +93,14 @@ export function CallHistory({ callerNumber, history }: CallHistoryProps): ReactE
   if (history === null || callerNumber === null) {
     return (
       <Section>
-        <p className="history__none">번호 표시 제한</p>
+        <p className="history__none">{t('번호 표시 제한')}</p>
       </Section>
     );
   }
   if (history.previousCallCount === 0) {
     return (
       <Section>
-        <p className="history__none">없음</p>
+        <p className="history__none">{t('없음')}</p>
       </Section>
     );
   }
@@ -108,12 +108,12 @@ export function CallHistory({ callerNumber, history }: CallHistoryProps): ReactE
     <Section
       head={
         <>
-          <span className="pane-head__meta">{history.previousCallCount}건</span>
+          <span className="pane-head__meta">{t('{0}건', history.previousCallCount)}</span>
           <Link
             className={buttonClassName({ variant: 'accentText', size: 's' }, 'history__all')}
             to={searchPathOf(callerNumber)}
           >
-            모두 보기
+            {t('모두 보기')}
           </Link>
         </>
       }

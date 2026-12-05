@@ -1,4 +1,4 @@
-import { Button, formatWhen, Icon, Textarea, Tooltip } from '@desk/ui';
+import { Button, formatWhen, Icon, t, Textarea, Tooltip } from '@desk/ui';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 
 import { useProfile } from '../app/auth-context';
@@ -19,19 +19,19 @@ export function MemoMeta({ memo }: { readonly memo: MemoState }): ReactElement {
     return (
       <span className="section__meta" data-state="failed" role="alert">
         <Icon name="alert" size={12} />
-        저장하지 못했어요
+        {t('저장하지 못했어요')}
       </span>
     );
   }
   if (memo.status === 'saving') {
-    return <span className="section__meta">저장 중</span>;
+    return <span className="section__meta">{t('저장 중')}</span>;
   }
   if (memo.status === 'saved' && memo.savedAt !== null) {
     const other = memo.savedBy !== null && memo.savedBy.userId !== myId ? memo.savedBy.name : null;
     return (
       <span className="section__meta" data-state="saved">
         <Icon name="check" size={12} />
-        저장됨 {formatWhen(memo.savedAt, now)}
+        {t('저장됨 {0}', formatWhen(memo.savedAt, now))}
         {other !== null && ` · ${other}`}
       </span>
     );
@@ -69,7 +69,7 @@ export function MemoField({ callId, fieldRef, className, children }: MemoFieldPr
     <div className={className === undefined ? 'section' : `section ${className}`}>
       <div className="section__head">
         <h3 className="section__title" id={titleId}>
-          메모
+          {t('메모')}
         </h3>
         <MemoMeta memo={memo} />
       </div>
@@ -146,12 +146,12 @@ export function MemoSection({ callId }: { readonly callId: number }): ReactEleme
     <MemoField callId={callId} fieldRef={fieldRef}>
       {/* 관리자가 태그를 다 지웠거나 아직 못 받았으면 줄 자체가 없다. */}
       {quickTags.length > 0 && (
-        <div className="quicktags" role="group" aria-label="빠른 태그">
+        <div className="quicktags" role="group" aria-label={t('빠른 태그')}>
           {quickTags.map((tag, index) => (
             // 단축키는 앞의 여섯 개에만 붙는다.
             <Tooltip
               key={tag.id}
-              label="태그 넣기"
+              label={t('태그 넣기')}
               shortcut={index < SHORTCUT_COUNT ? `Alt+${index + 1}` : undefined}
             >
               <Button

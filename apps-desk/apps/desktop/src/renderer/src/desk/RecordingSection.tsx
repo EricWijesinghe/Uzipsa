@@ -1,4 +1,4 @@
-import { formatDuration, Icon } from '@desk/ui';
+import { formatDuration, Icon, t } from '@desk/ui';
 import { useEffect, useState } from 'react';
 
 import { useRecordingsState } from '../recordings/recordings-context';
@@ -56,7 +56,7 @@ export function RecordingSection({
   return (
     <div className="section">
       <div className="section__head">
-        <h3 className="section__title">녹취</h3>
+        <h3 className="section__title">{t('녹취')}</h3>
         {typeof local === 'string' && duration?.fileName === local && duration.seconds > 0 && (
           <span className="section__meta num">{formatDuration(duration.seconds)}</span>
         )}
@@ -73,12 +73,12 @@ export function RecordingSection({
       {local === null && elsewhere !== undefined && (
         <p className="rec-where">
           <Icon name="monitor" size={14} />
-          {elsewhere.phone.label} PC에 있어요
+          {t('{0} PC에 있어요', elsewhere.phone.label)}
         </p>
       )}
       {local === null && elsewhere === undefined && (
         <p className="history__none history__none--flush">
-          {status === 'ANSWERED' ? '녹음 없음' : '없음'}
+          {status === 'ANSWERED' ? t('녹음 없음') : t('없음')}
         </p>
       )}
     </div>

@@ -6,6 +6,7 @@ import {
   formatPhone,
   Icon,
   Menu,
+  t,
   Tag,
 } from '@desk/ui';
 import { Link } from 'react-router';
@@ -32,22 +33,22 @@ function answeredBy(detail: CallDetail): ReactNode {
     return (
       <>
         {detail.answeredByName}
-        {detail.answeredVia === 'MOBILE' && <Tag>휴대폰</Tag>}
-        {detail.pickedUp && <Tag>당겨받음</Tag>}
+        {detail.answeredVia === 'MOBILE' && <Tag>{t('휴대폰')}</Tag>}
+        {detail.pickedUp && <Tag>{t('당겨받음')}</Tag>}
       </>
     );
   }
   // 휴대폰으로 넘겨 받은 전화는 받았다는 것만 알고 누가 받았는지는 모른다.
   const mobile = detail.status === 'ANSWERED' && detail.answeredVia === 'MOBILE';
-  return <span className="t-3">{mobile ? '휴대폰 · 누구인지 모름' : '없음'}</span>;
+  return <span className="t-3">{mobile ? t('휴대폰 · 누구인지 모름') : t('없음')}</span>;
 }
 
 // 받은 사람을 무엇으로 알았는가. 받은 키폰이 그 순간에 알렸으면 그것이 가장 확실하다.
 function confirmedBy(detail: CallDetail): string {
   if (detail.programAnswered) {
-    return '키폰 연결';
+    return t('키폰 연결');
   }
-  return detail.inboundConfirmed ? '수신 이력' : '마지막 울림 기준';
+  return detail.inboundConfirmed ? t('수신 이력') : t('마지막 울림 기준');
 }
 
 // 받은 사람이 잘못 잡혔을 때(당겨 받았거나 자리를 바꿔 앉았을 때) 바로잡는다.
@@ -61,7 +62,7 @@ function AnsweredByFix({ detail }: { readonly detail: CallDetail }): ReactElemen
       onOpen={lookups.refresh}
       trigger={
         <Button size="s" className="dl__action" disabled={choice === null}>
-          고치기
+          {t('고치기')}
         </Button>
       }
     />
@@ -77,18 +78,18 @@ export function CallInfo({ detail }: { readonly detail: CallDetail }): ReactElem
     <>
       <div className="section">
         <div className="section__head">
-          <h3 className="section__title">통화 정보</h3>
+          <h3 className="section__title">{t('통화 정보')}</h3>
         </div>
         <dl className="dl">
-          <dt>받은 사람</dt>
+          <dt>{t('받은 사람')}</dt>
           <dd>
             {answeredBy(detail)}
             {detail.status === 'ANSWERED' && <AnsweredByFix detail={detail} />}
           </dd>
-          <dt>받은 자리</dt>
+          <dt>{t('받은 자리')}</dt>
           <dd>
             {detail.answeredPhone === null ? (
-              <span className="t-3">없음</span>
+              <span className="t-3">{t('없음')}</span>
             ) : (
               <>
                 {detail.answeredPhone.label}
@@ -96,17 +97,17 @@ export function CallInfo({ detail }: { readonly detail: CallDetail }): ReactElem
               </>
             )}
           </dd>
-          <dt>통화 시간</dt>
+          <dt>{t('통화 시간')}</dt>
           <dd className="num">
-            {talk > 0 ? formatDuration(talk) : <span className="t-3">없음</span>}
+            {talk > 0 ? formatDuration(talk) : <span className="t-3">{t('없음')}</span>}
           </dd>
-          <dt>확인</dt>
+          <dt>{t('확인')}</dt>
           <dd className="t-2">{confirmedBy(detail)}</dd>
         </dl>
       </div>
       <div className="section">
         <div className="section__head">
-          <h3 className="section__title">울린 순서</h3>
+          <h3 className="section__title">{t('울린 순서')}</h3>
         </div>
         <div className="timeline">
           {detail.rings.map((ring) => {
@@ -123,7 +124,7 @@ export function CallInfo({ detail }: { readonly detail: CallDetail }): ReactElem
                     {ring.phone.label}
                     {ring.userName !== null && ` · ${ring.userName}`}
                   </span>
-                  {hit && <Badge tone="ok">받음</Badge>}
+                  {hit && <Badge tone="ok">{t('받음')}</Badge>}
                   <span className="timeline__time">{timeWithSeconds(ring.rangAt)}</span>
                 </div>
               </div>
@@ -138,7 +139,7 @@ export function CallInfo({ detail }: { readonly detail: CallDetail }): ReactElem
                   {answered.label}
                   {detail.answeredByName !== null && ` · ${detail.answeredByName}`}
                 </span>
-                <Badge tone="ok">당겨받음</Badge>
+                <Badge tone="ok">{t('당겨받음')}</Badge>
                 {detail.connectedAt !== null && (
                   <span className="timeline__time">{timeWithSeconds(detail.connectedAt)}</span>
                 )}
@@ -164,8 +165,9 @@ export function SameCallerLink({ detail }: { readonly detail: CallDetail }): Rea
   return (
     <div className="section">
       <Link className={buttonClassName({ block: true })} to={searchPathOf(detail.callerNumber)}>
-        <Icon name="history" size={16} />이 번호 기록
-        {detail.sameCallerCount > 0 && ` ${detail.sameCallerCount + 1}건`}
+        <Icon name="history" size={16} />
+        {t('이 번호 기록')}
+        {detail.sameCallerCount > 0 && t(' {0}건', detail.sameCallerCount + 1)}
       </Link>
     </div>
   );

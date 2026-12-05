@@ -1,3 +1,4 @@
+import { t } from '@desk/ui';
 import { useEffect, useRef } from 'react';
 
 import { useBreakpoint } from '../shell/breakpoint';
@@ -84,12 +85,12 @@ export function SplitPane({
       </section>
       <Splitter
         name="detail"
-        label="상세 너비"
+        label={t('상세 너비')}
         stored={detailWidth}
         range={DETAIL_RANGE}
         direction={-1}
       />
-      <section ref={detailRef} className="pane pane--detail" aria-label="상세">
+      <section ref={detailRef} className="pane pane--detail" aria-label={t('상세')}>
         {detail}
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { Button, DateSelector, SearchInput, Toggle } from '@desk/ui';
+import { Button, DateSelector, SearchInput, t, Toggle } from '@desk/ui';
 
 import { STATUS_LOOK } from '../desk/call-format';
 import { useLookupState } from '../desk/desk-context';
@@ -16,10 +16,12 @@ import type { ReactElement } from 'react';
 const QUERY_MAX_LENGTH = 50;
 // 끝난 통화의 결과로만 거른다. 울리는 중인 통화는 상담 화면에서 본다.
 const STATUSES = ['ANSWERED', 'MISSED', 'UNKNOWN'] as const;
-const STATUS_OPTIONS: readonly MenuChoiceOption[] = [
-  { value: ALL, label: '전체' },
-  ...STATUSES.map((status) => ({ value: status, label: STATUS_LOOK[status].label })),
-];
+function statusOptions(): readonly MenuChoiceOption[] {
+  return [
+    { value: ALL, label: t('전체') },
+    ...STATUSES.map((status) => ({ value: status, label: t(STATUS_LOOK[status].label) })),
+  ];
+}
 
 // 도구 줄: 날짜 고르기 · 거름 · 번호나 메모로 거르기.
 export function HistoryToolbar(): ReactElement {
@@ -30,7 +32,7 @@ export function HistoryToolbar(): ReactElement {
 
   return (
     <div className="toolbar">
-      <span className="toolbar__title">수신 기록</span>
+      <span className="toolbar__title">{t('수신 기록')}</span>
       <DateSelector
         value={toDateRange(range)}
         today={dateOf(today)}
@@ -47,12 +49,12 @@ export function HistoryToolbar(): ReactElement {
             store.setFilters({ mine });
           }}
         >
-          내가 받은 전화
+          {t('내가 받은 전화')}
         </Toggle>
         <FilterMenu
-          label="상태"
+          label={t('상태')}
           value={filters.status ?? ALL}
-          options={STATUS_OPTIONS}
+          options={statusOptions()}
           onChange={(value) => {
             store.setFilters({
               status: STATUSES.find((status) => status === value) ?? null,
@@ -60,15 +62,15 @@ export function HistoryToolbar(): ReactElement {
           }}
         />
         <FilterMenu
-          label="브랜드"
+          label={t('브랜드')}
           value={filters.brand === null ? ALL : String(filters.brand)}
-          options={[...namedOptions(lookups.brands), { value: 'none', label: '브랜드 미확인' }]}
+          options={[...namedOptions(lookups.brands), { value: 'none', label: t('브랜드 미확인') }]}
           onChange={(value) => {
             store.setFilters({ brand: value === 'none' ? 'none' : idOf(value) });
           }}
         />
         <FilterMenu
-          label="지역"
+          label={t('지역')}
           value={filters.regionId ?? ALL}
           options={namedOptions(lookups.regions)}
           onChange={(value) => {
@@ -76,7 +78,7 @@ export function HistoryToolbar(): ReactElement {
           }}
         />
         <FilterMenu
-          label="유입 경로"
+          label={t('유입 경로')}
           value={filters.inflowSourceId === null ? ALL : String(filters.inflowSourceId)}
           options={namedOptions(lookups.inflowSources)}
           onChange={(value) => {
@@ -84,7 +86,7 @@ export function HistoryToolbar(): ReactElement {
           }}
         />
         <FilterMenu
-          label="받은 사람"
+          label={t('받은 사람')}
           value={filters.answeredByUserId ?? ALL}
           // 그만둔 사람이 받은 지난 통화도 걸러 볼 수 있게 모두 보인다.
           options={namedOptions(lookups.users)}
@@ -94,14 +96,14 @@ export function HistoryToolbar(): ReactElement {
         />
         {filtered && (
           <Button variant="accentText" size="s" onClick={store.resetFilters}>
-            초기화
+            {t('초기화')}
           </Button>
         )}
       </div>
       <div className="toolbar__end">
         <SearchInput
-          label="번호나 메모로 거르기"
-          placeholder="번호 · 메모"
+          label={t('번호나 메모로 거르기')}
+          placeholder={t('번호 · 메모')}
           autoComplete="off"
           maxLength={QUERY_MAX_LENGTH}
           value={filters.query}

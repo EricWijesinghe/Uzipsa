@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { formatMonthDay } from '../format/time';
+import { t } from '../i18n/i18n';
 
 import { CalendarDay } from './CalendarDay';
 import { dateForKey } from './calendar-keys';
@@ -42,7 +43,12 @@ function summary(range: DateRange): string {
   if (isSameDay(range.from, range.to)) {
     return formatMonthDay(range.from);
   }
-  return `${formatMonthDay(range.from)} ~ ${formatMonthDay(range.to)} · ${rangeLength(range)}일`;
+  return t(
+    '{0} ~ {1} · {2}일',
+    formatMonthDay(range.from),
+    formatMonthDay(range.to),
+    rangeLength(range),
+  );
 }
 
 // 하루를 누르면 그날, 끌거나 Shift 를 누른 채 누르면 기간을 고른다. 고르는 즉시 onCommit 을 부른다.
@@ -142,12 +148,12 @@ export function Calendar({
       <div className="cal">
         <div className="cal__head">
           <span className="cal__title num" aria-live="polite">
-            {view.getFullYear()}년 {view.getMonth() + 1}월
+            {t('{0}년 {1}월', view.getFullYear(), view.getMonth() + 1)}
           </span>
           <IconButton
             icon="chevron-up"
             size="s"
-            label="이전 달"
+            label={t('이전 달')}
             shortcut="PageUp"
             disabled={previousMonthOff}
             onClick={() => {
@@ -157,7 +163,7 @@ export function Calendar({
           <IconButton
             icon="chevron-down"
             size="s"
-            label="다음 달"
+            label={t('다음 달')}
             shortcut="PageDown"
             disabled={nextMonthOff}
             onClick={() => {
@@ -210,7 +216,7 @@ export function Calendar({
               onCommit({ from: today, to: today });
             }}
           >
-            오늘
+            {t('오늘')}
           </Button>
           <span className="cal__sel num">{summary(shown)}</span>
         </div>

@@ -1,4 +1,4 @@
-import { formatPhone, Icon } from '@desk/ui';
+import { formatPhone, Icon, t } from '@desk/ui';
 
 import { useProfile } from '../app/auth-context';
 
@@ -44,7 +44,7 @@ export function IdleView(): ReactElement {
   return (
     <div className="idle">
       <Icon name="headset" size={32} />
-      <div className="idle__title">대기 중</div>
+      <div className="idle__title">{t('대기 중')}</div>
       {seat !== undefined && (
         <div className="idle__seat">
           {seat.label} · {formatPhone(seat.number070)}
@@ -52,9 +52,9 @@ export function IdleView(): ReactElement {
       )}
       <div className="idle__panel">
         <div className="idle__stats">
-          <Stat label="내가 받은 전화" value={mine.length} unit="통" />
-          <Stat label="통화 시간" value={Math.round(talk / 60)} unit="분" />
-          <Stat label="부재중" value={missed} unit="통" />
+          <Stat label={t('내가 받은 전화')} value={mine.length} unit={t('통')} />
+          <Stat label={t('통화 시간')} value={Math.round(talk / 60)} unit={t('분')} />
+          <Stat label={t('부재중')} value={missed} unit={t('통')} />
         </div>
         <BookingBoard board={board} myId={profile?.id} />
       </div>

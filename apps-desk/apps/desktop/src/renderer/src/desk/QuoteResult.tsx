@@ -1,4 +1,4 @@
-import { formatMultiplier, formatNumber, formatWon, Icon, IconButton } from '@desk/ui';
+import { formatMultiplier, formatNumber, formatWon, Icon, IconButton, t } from '@desk/ui';
 
 import type { Quote, QuoteBreakdown, QuoteMatrixCell } from '@desk/api';
 import type { ReactElement, ReactNode } from 'react';
@@ -7,7 +7,7 @@ function ResultBox({ children }: { readonly children: ReactNode }): ReactElement
   return (
     <div className="result">
       <div className="result__top">
-        <span className="result__label">예상 견적</span>
+        <span className="result__label">{t('예상 견적')}</span>
       </div>
       {children}
     </div>
@@ -28,11 +28,11 @@ export function QuoteFailed(): ReactElement {
   return (
     <div className="result" role="alert">
       <div className="result__top">
-        <span className="result__label">예상 견적</span>
+        <span className="result__label">{t('예상 견적')}</span>
       </div>
       <div className="result__failed">
         <Icon name="alert" size={14} />
-        견적을 불러오지 못했어요
+        {t('견적을 불러오지 못했어요')}
       </div>
     </div>
   );
@@ -46,29 +46,30 @@ export interface QuoteTotalProps {
 
 // 예상 견적 · 현장 편차 범위 · 산출 내역.
 export function QuoteTotal({ quote, pyeong, onCopy }: QuoteTotalProps): ReactElement {
-  const tier = quote.tierMaxPyeong === null ? '마지막 구간' : `구간 ~${quote.tierMaxPyeong}평`;
+  const tier =
+    quote.tierMaxPyeong === null ? t('마지막 구간') : t('구간 ~{0}평', quote.tierMaxPyeong);
   return (
     <div className="result">
       <div className="result__top">
-        <span className="result__label">예상 견적</span>
-        <IconButton className="result__copy" icon="copy" label="견적 복사" onClick={onCopy} />
+        <span className="result__label">{t('예상 견적')}</span>
+        <IconButton className="result__copy" icon="copy" label={t('견적 복사')} onClick={onCopy} />
       </div>
       <div className="result__total">{formatWon(quote.total)}</div>
       <div className="result__range">
         {formatWon(quote.rangeMin)} ~ {formatWon(quote.rangeMax)}
       </div>
       <dl className="result__why">
-        <dt>평당 기본</dt>
+        <dt>{t('평당 기본')}</dt>
         <dd>{formatWon(quote.pricePerPyeong)}</dd>
         <dt>{tier}</dt>
         <dd>{formatMultiplier(quote.tierMultiplier)}</dd>
-        <dt>평당</dt>
+        <dt>{t('평당')}</dt>
         <dd>{formatWon(quote.tierPricePerPyeong)}</dd>
-        <dt>× {pyeong}평</dt>
+        <dt>{t('× {0}평', pyeong)}</dt>
         <dd>{formatWon(quote.areaAmount)}</dd>
-        <dt>{quote.conditionLabel}</dt>
+        <dt>{t(quote.conditionLabel)}</dt>
         <dd>{formatMultiplier(quote.conditionMultiplier)}</dd>
-        <dt>{quote.housingTypeLabel}</dt>
+        <dt>{t(quote.housingTypeLabel)}</dt>
         <dd>{formatMultiplier(quote.housingTypeMultiplier)}</dd>
       </dl>
     </div>
@@ -79,7 +80,7 @@ export function QuoteTotal({ quote, pyeong, onCopy }: QuoteTotalProps): ReactEle
 export function QuoteUnavailable({ combination }: { readonly combination: string }): ReactElement {
   return (
     <div className="result result--none" role="status">
-      <div className="result__title">가격 없음</div>
+      <div className="result__title">{t('가격 없음')}</div>
       <div className="result__desc">{combination}</div>
     </div>
   );
@@ -112,14 +113,14 @@ export function QuoteMatrix({ quote, regionName, onPick }: QuoteMatrixProps): Re
   return (
     <div className="matrix">
       <div className="matrix__title">
-        {regionName} 다른 조합
-        <span>{quote.pyeong}평 · 원</span>
+        {t('{0} 다른 조합', regionName)}
+        <span>{t('{0}평 · 원', quote.pyeong)}</span>
       </div>
       <table>
         <thead>
           <tr>
             <th scope="col">
-              <span className="sr-only">유입 경로</span>
+              <span className="sr-only">{t('유입 경로')}</span>
             </th>
             {brands.map(([brandId, brandName]) => (
               <th key={brandId} scope="col">
@@ -131,8 +132,8 @@ export function QuoteMatrix({ quote, regionName, onPick }: QuoteMatrixProps): Re
         <tbody>
           {rows.map(([key, name]) => (
             <tr key={key}>
-              <th scope="row" title={name ?? '없음'}>
-                {name ?? '없음'}
+              <th scope="row" title={name ?? t('없음')}>
+                {name ?? t('없음')}
               </th>
               {brands.map(([brandId]) => {
                 const cell = matrix.find(
@@ -141,7 +142,7 @@ export function QuoteMatrix({ quote, regionName, onPick }: QuoteMatrixProps): Re
                 return (
                   <td key={brandId}>
                     {cell === undefined ? (
-                      <span className="matrix__empty" aria-label="가격 없음">
+                      <span className="matrix__empty" aria-label={t('가격 없음')}>
                         -
                       </span>
                     ) : (
@@ -154,7 +155,7 @@ export function QuoteMatrix({ quote, regionName, onPick }: QuoteMatrixProps): Re
                         }}
                       >
                         <b>{formatNumber(cell.total)}</b>
-                        <small>{formatNumber(cell.tierPricePerPyeong)}/평</small>
+                        <small>{t('{0}/평', formatNumber(cell.tierPricePerPyeong))}</small>
                       </button>
                     )}
                   </td>

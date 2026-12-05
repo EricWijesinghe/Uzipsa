@@ -1,4 +1,5 @@
 import { formatMonthDay } from '../format/time';
+import { t } from '../i18n/i18n';
 
 // 날짜 구간. 둘 다 그날 0시이고, 양 끝을 모두 포함한다(서버 API 의 from · to 와 같다).
 export interface DateRange {
@@ -40,11 +41,11 @@ export function diffDays(a: Date, b: Date): number {
 }
 
 export function weekdayName(date: Date): string {
-  return WEEKDAYS[date.getDay()] ?? '';
+  return t(WEEKDAYS[date.getDay()] ?? '');
 }
 
 export function weekdayNames(): readonly string[] {
-  return WEEKDAYS;
+  return WEEKDAYS.map((name) => t(name));
 }
 
 // 주소 · API 에 쓰는 모양(2026-11-10).
@@ -123,9 +124,9 @@ export interface RangeLabel {
 function singleDayNote(day: Date, today: Date): string | null {
   const ago = diffDays(day, today);
   if (ago === 0) {
-    return '오늘';
+    return t('오늘');
   }
-  return ago === 1 ? '어제' : null;
+  return ago === 1 ? t('어제') : null;
 }
 
 export function describeRange(range: DateRange, today: Date): RangeLabel {
@@ -142,12 +143,12 @@ export function describeRange(range: DateRange, today: Date): RangeLabel {
   const months = isSameDay(range.to, today)
     ? LONG_MONTHS.find((count) => isSameDay(range.from, monthsBack(today, count)))
     : undefined;
-  const days = recent ? `최근 ${length}일` : `${length}일`;
+  const days = recent ? t('최근 {0}일', length) : t('{0}일', length);
   return {
     main: sameYear
       ? `${formatMonthDay(range.from)} ~ ${formatMonthDay(range.to)}`
       : `${toYmd(range.from)} ~ ${toYmd(range.to)}`,
-    note: months === undefined ? days : `최근 ${months}개월`,
+    note: months === undefined ? days : t('최근 {0}개월', months),
   };
 }
 
@@ -158,7 +159,7 @@ export function describeRange(range: DateRange, today: Date): RangeLabel {
 export function widestLabel(range: DateRange): { readonly main: string; readonly note: string } {
   const wide = new Date(2000, 11, 28);
   if (isSameDay(range.from, range.to)) {
-    return { main: `${formatMonthDay(wide)} (${weekdayName(wide)})`, note: '오늘' };
+    return { main: `${formatMonthDay(wide)} (${weekdayName(wide)})`, note: t('오늘') };
   }
   const length = rangeLength(range);
   const sameYear = range.from.getFullYear() === range.to.getFullYear();
@@ -175,13 +176,13 @@ const LONG_MONTHS: readonly number[] = [3, 6, 12];
 // 달 단위 기간은 달의 길이에 따라 날 수가 조금씩 다르다. 그 길이일 수 있으면 달 이름의 폭을 잡아 둔다.
 function widestNote(length: number): string {
   if (length === 7 || length === 30) {
-    return `최근 ${length}일`;
+    return t('최근 {0}일', length);
   }
   const months = LONG_MONTHS.find((count) => {
     const days = Math.round(count * 30.44);
     return Math.abs(length - days) <= 3;
   });
-  return months === undefined ? `${length}일` : `최근 ${months}개월`;
+  return months === undefined ? t('{0}일', length) : t('최근 {0}개월', months);
 }
 
 // 오늘까지 n 달: 같은 날짜의 다음 날부터(11월 10일이면 8월 11일 ~ 11월 10일).
@@ -200,14 +201,16 @@ export function rangePresets(limits: DateLimits, long = false): readonly RangePr
   const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   const lastMonth = addMonths(today, -1);
   const candidates: readonly (readonly [string, Date, Date])[] = [
-    ['오늘', today, today],
-    ['어제', addDays(today, -1), addDays(today, -1)],
-    ['최근 7일', addDays(today, -6), today],
-    ['최근 30일', addDays(today, -29), today],
-    ['이번 달', thisMonth, today],
-    ['지난달', lastMonth, addDays(thisMonth, -1)],
+    [t('오늘'), today, today],
+    [t('어제'), addDays(today, -1), addDays(today, -1)],
+    [t('최근 7일'), addDays(today, -6), today],
+    [t('최근 30일'), addDays(today, -29), today],
+    [t('이번 달'), thisMonth, today],
+    [t('지난달'), lastMonth, addDays(thisMonth, -1)],
     ...(long
-      ? LONG_MONTHS.map((count) => [`최근 ${count}개월`, monthsBack(today, count), today] as const)
+      ? LONG_MONTHS.map(
+          (count) => [t('최근 {0}개월', count), monthsBack(today, count), today] as const,
+        )
       : []),
   ];
   return candidates.map(([label, from, to]) => ({

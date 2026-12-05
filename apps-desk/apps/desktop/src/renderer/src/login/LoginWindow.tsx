@@ -1,4 +1,4 @@
-import { Icon, PRODUCT_NAME } from '@desk/ui';
+import { Icon, PRODUCT_NAME, t } from '@desk/ui';
 
 import { useWindowTheme } from '../shell/use-window-theme';
 
@@ -23,7 +23,7 @@ export function LoginWindow({ expired }: LoginWindowProps): ReactElement {
             <span className="appicon" aria-hidden="true">
               <Icon name="phone" size={12} />
             </span>
-            <span className="titlebar__name">{PRODUCT_NAME}</span>
+            <span className="titlebar__name">{t(PRODUCT_NAME)}</span>
           </div>
         </header>
         <main className="login">

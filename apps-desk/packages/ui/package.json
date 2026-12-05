@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles/index.css"
+    "./styles.css": "./src/styles/index.css",
+    "./i18n": "./src/i18n/i18n.ts",
+    "./i18n-table": "./src/i18n/en.ts"
   },
   "scripts": {
     "typecheck": "tsc -b"

@@ -34,6 +34,9 @@ export {
   formatWon,
   withJosa,
 } from './format';
+export { getLang, isLang, setLang, subscribeLang, t } from './i18n/i18n';
+export { LangRoot } from './i18n/LangRoot';
+export { useLang } from './i18n/use-lang';
 export { Icon } from './icons/Icon';
 export { applyStoredTheme } from './theme/theme';
 export { useTheme } from './theme/theme-context';
@@ -49,6 +52,7 @@ export type {
   StatusTone,
   TagProps,
 } from './components/Badge';
+export type { Lang } from './i18n/i18n';
 export type { ButtonProps } from './components/Button';
 export type { ButtonSize, ButtonStyle, ButtonVariant } from './components/button-class';
 export type { CheckboxProps } from './components/Checkbox';

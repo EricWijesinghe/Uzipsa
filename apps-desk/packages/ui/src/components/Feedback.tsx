@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
 import { cx } from '../internal/cx';
 
@@ -28,9 +29,9 @@ export interface LoaderProps {
   readonly className?: string;
 }
 
-export function Loader({ label = '불러오는 중', className }: LoaderProps): ReactElement {
+export function Loader({ label, className }: LoaderProps): ReactElement {
   return (
-    <span className={cx('loader', className)} role="status" aria-label={label}>
+    <span className={cx('loader', className)} role="status" aria-label={label ?? t('불러오는 중')}>
       <i />
       <i />
       <i />

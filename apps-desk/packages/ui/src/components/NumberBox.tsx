@@ -1,5 +1,6 @@
 import { NumberField } from '@base-ui/react/number-field';
 
+import { t } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
 import { cx } from '../internal/cx';
 
@@ -63,10 +64,10 @@ export function NumberBox({
         />
         {unit !== undefined && <span className="numbox__unit">{unit}</span>}
         <span className="numbox__spin">
-          <NumberField.Increment aria-label="늘리기">
+          <NumberField.Increment aria-label={t('늘리기')}>
             <Icon name="chevron-up" size={12} />
           </NumberField.Increment>
-          <NumberField.Decrement aria-label="줄이기">
+          <NumberField.Decrement aria-label={t('줄이기')}>
             <Icon name="chevron-down" size={12} />
           </NumberField.Decrement>
         </span>

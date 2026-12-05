@@ -1,4 +1,14 @@
-import { Button, ContextMenu, Count, Dot, formatPhone, Icon, IconButton, Tooltip } from '@desk/ui';
+import {
+  Button,
+  ContextMenu,
+  Count,
+  Dot,
+  formatPhone,
+  Icon,
+  IconButton,
+  t,
+  Tooltip,
+} from '@desk/ui';
 
 import { PANE_TOGGLE_ATTRIBUTE } from '../layout/DeskPanes';
 import { useDeskPanes } from '../layout/desk-panes-context';
@@ -44,7 +54,7 @@ interface CallTabItemProps {
 function CallTabItem(props: CallTabItemProps): ReactElement {
   const { tab, selected, onSelect, onClose, onCloseOthers } = props;
   const { regionName, callerNumber } = labelOf(tab);
-  const number = callerNumber === null ? '번호 표시 제한' : formatPhone(callerNumber);
+  const number = callerNumber === null ? t('번호 표시 제한') : formatPhone(callerNumber);
   const ringing = tab.kind === 'live' && phaseOf(tab.mine) === 'RINGING';
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -64,10 +74,10 @@ function CallTabItem(props: CallTabItemProps): ReactElement {
     <ContextMenu
       sections={[
         [
-          { kind: 'item', label: '닫기', icon: 'x', hint: 'Ctrl+W', onSelect: onClose },
+          { kind: 'item', label: t('닫기'), icon: 'x', hint: 'Ctrl+W', onSelect: onClose },
           {
             kind: 'item',
-            label: '다른 탭 닫기',
+            label: t('다른 탭 닫기'),
             disabled: onCloseOthers === null,
             onSelect: () => {
               onCloseOthers?.();
@@ -94,13 +104,13 @@ function CallTabItem(props: CallTabItemProps): ReactElement {
           <Dot tone={dotTone(tab)} live={ringing} />
         )}
         <span className="calltab__label">
-          {regionName ?? '지역 모름'}
-          <small>{callerNumber === null ? '표시 제한' : number.slice(-4)}</small>
+          {regionName ?? t('지역 모름')}
+          <small>{callerNumber === null ? t('표시 제한') : number.slice(-4)}</small>
         </span>
         <IconButton
           icon="x"
           size="s"
-          label="탭 닫기"
+          label={t('탭 닫기')}
           shortcut="Ctrl+W"
           onClick={(event) => {
             event.stopPropagation();
@@ -127,7 +137,7 @@ export function CallTabs(): ReactElement | null {
     <div className="calltabs">
       {collapsed.today && (
         <div className="calltabs__tools">
-          <Tooltip label="오늘 들어온 전화">
+          <Tooltip label={t('오늘 들어온 전화')}>
             <Button
               {...toggleProps}
               variant="subtle"
@@ -138,13 +148,13 @@ export function CallTabs(): ReactElement | null {
               }}
             >
               <Icon name="panel-left" size={14} />
-              오늘
-              {missed > 0 && <Count value={missed} label={`부재중 ${missed}통`} />}
+              {t('오늘')}
+              {missed > 0 && <Count value={missed} label={t('부재중 {0}통', missed)} />}
             </Button>
           </Tooltip>
         </div>
       )}
-      <div className="calltabs__list" role="tablist" aria-label="열린 통화">
+      <div className="calltabs__list" role="tablist" aria-label={t('열린 통화')}>
         {tabs.map((tab) => (
           <CallTabItem
             key={tab.callId}
@@ -168,7 +178,7 @@ export function CallTabs(): ReactElement | null {
       </div>
       {collapsed.quote && (
         <div className="calltabs__tools">
-          <Tooltip label="견적">
+          <Tooltip label={t('견적')}>
             <Button
               {...toggleProps}
               variant="subtle"
@@ -179,7 +189,7 @@ export function CallTabs(): ReactElement | null {
               }}
             >
               <Icon name="panel-right" size={14} />
-              견적
+              {t('견적')}
             </Button>
           </Tooltip>
         </div>

@@ -1,4 +1,4 @@
-import { Button } from '@desk/ui';
+import { Button, t } from '@desk/ui';
 import { useEffect, useState } from 'react';
 
 import {
@@ -20,8 +20,8 @@ function RecordingFetchSetting(): ReactElement {
   return (
     <Setting
       icon="download"
-      title="녹음 파일 받기"
-      description={trouble?.description ?? RECORDING_FETCH_LABELS[state.phase]}
+      title={t('녹음 파일 받기')}
+      description={trouble?.description ?? t(RECORDING_FETCH_LABELS[state.phase])}
       {...(trouble === null ? {} : { tone: 'miss' as const })}
       position="last"
     >
@@ -56,10 +56,10 @@ export function RecordingGroup(): ReactElement {
 
   return (
     <>
-      <h3 className="settings__group-title">녹취</h3>
+      <h3 className="settings__group-title">{t('녹취')}</h3>
       <Setting
         icon="folder"
-        title="저장 폴더"
+        title={t('저장 폴더')}
         description={<span className="selectable">{folder ?? ''}</span>}
       >
         <Button
@@ -67,7 +67,7 @@ export function RecordingGroup(): ReactElement {
             window.desktop.openRecordingFolder();
           }}
         >
-          폴더 열기
+          {t('폴더 열기')}
         </Button>
         <Button
           onClick={() => {
@@ -75,7 +75,7 @@ export function RecordingGroup(): ReactElement {
             void window.desktop.chooseRecordingFolder().then(setFolder);
           }}
         >
-          바꾸기
+          {t('바꾸기')}
         </Button>
       </Setting>
       <RecordingFetchSetting />
@@ -87,14 +87,19 @@ export function RecordingGroup(): ReactElement {
 export function VersionSetting({ version }: { readonly version: string }): ReactElement {
   const update = useUpdateState();
   if (update.phase === 'idle') {
-    return <Setting icon="info" title="버전" description={version} position="last" />;
+    return <Setting icon="info" title={t('버전')} description={version} position="last" />;
   }
   const ready = update.phase === 'ready';
   return (
     <Setting
       icon="info"
-      title="버전"
-      description={`${version} · 새 버전 ${update.version} ${ready ? '준비됨' : '받는 중'}`}
+      title={t('버전')}
+      description={t(
+        '{0} · 새 버전 {1} {2}',
+        version,
+        update.version,
+        ready ? t('준비됨') : t('받는 중'),
+      )}
       position="last"
     >
       {ready ? (
@@ -103,7 +108,7 @@ export function VersionSetting({ version }: { readonly version: string }): React
             window.desktop.installUpdate();
           }}
         >
-          다시 시작해서 적용
+          {t('다시 시작해서 적용')}
         </Button>
       ) : undefined}
     </Setting>

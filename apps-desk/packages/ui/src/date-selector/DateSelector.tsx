@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 
 import { IconButton } from '../components/IconButton';
 import { buttonClassName } from '../components/button-class';
+import { t } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
 import { cx } from '../internal/cx';
 
@@ -56,11 +57,11 @@ export function DateSelector({
   };
 
   return (
-    <div className={cx('datesel', className)} role="group" aria-label="날짜">
+    <div className={cx('datesel', className)} role="group" aria-label={t('날짜')}>
       <IconButton
         className="datesel__step"
         icon="chevron-left"
-        label={length > 1 ? `이전 ${length}일` : '전날'}
+        label={length > 1 ? t('이전 {0}일', length) : t('전날')}
         disabled={previous === null}
         onClick={() => {
           step(previous);
@@ -83,7 +84,7 @@ export function DateSelector({
             <Popover.Popup
               ref={popupRef}
               className="calpop"
-              aria-label="날짜 고르기"
+              aria-label={t('날짜 고르기')}
               // 달력이 열리면 고른 날짜에서 화살표 키를 바로 쓸 수 있게 거기에 초점을 둔다.
               initialFocus={() => popupRef.current?.querySelector<HTMLElement>('[tabindex="0"]')}
             >
@@ -105,7 +106,7 @@ export function DateSelector({
       <IconButton
         className="datesel__step"
         icon="chevron-right"
-        label={length > 1 ? `다음 ${length}일` : '다음 날'}
+        label={length > 1 ? t('다음 {0}일', length) : t('다음 날')}
         disabled={next === null}
         onClick={() => {
           step(next);

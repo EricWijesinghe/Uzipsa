@@ -1,3 +1,4 @@
+import { t } from '@desk/ui';
 import { useEffect } from 'react';
 
 import { useDeskStores } from './desk-context';
@@ -49,7 +50,7 @@ export function useDeskShortcuts(): void {
       if (shortcut === 'close-tab') {
         tabs.close(active.callId);
       } else if (shortcut === 'copy-number' && number !== null) {
-        copy(number, '번호를 복사했어요');
+        copy(number, t('번호를 복사했어요'));
       } else {
         tabs.step(shortcut === 'previous-tab' ? -1 : 1);
       }
