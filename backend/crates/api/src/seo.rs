@@ -9,6 +9,7 @@
 
 use crate::{
     error::{ApiError, ApiResult},
+    seo_guide::guide_ko,
     state::AppState,
 };
 use axum::{
@@ -372,7 +373,7 @@ impl ServicePage {
     }
 
     fn title(&self) -> String {
-        format!("{}{} 가격·상담 예약 | {}", self.place_prefix(), self.svc.keyword, self.brand.name)
+        format!("{}{} 가격·비용 상담 예약 | {}", self.place_prefix(), self.svc.keyword, self.brand.name)
     }
 
     fn description(&self) -> String {
@@ -420,6 +421,9 @@ impl ServicePage {
                 format!("{} 가능한 지역은 어디인가요?", self.svc.keyword),
                 format!("{}에서 이용할 수 있어요.", names.join(", ")),
             ));
+        }
+        if let Some((_, faq)) = guide_ko(&self.svc.code) {
+            out.extend(faq.iter().map(|(q, a)| (q.to_string(), a.to_string())));
         }
         out.extend(self.faqs.iter().take(FAQ_LIMIT).cloned());
         out
@@ -534,6 +538,9 @@ pub fn render_service_page(p: &ServicePage) -> String {
     h.push_str(&format!(
         "<p>{w}아파트·원룸·빌라 {kw}, {brand}에서 상담으로 집 상태를 확인한 뒤 전문 팀이 방문해요.</p>\n"
     ));
+    if let Some((intro, _)) = guide_ko(&p.svc.code) {
+        h.push_str(&format!("<p>{}</p>\n", escape_html(intro)));
+    }
     h.push_str(&format!(
         "<section><h2>가격</h2><p class=\"price\">{}</p><p>집 크기와 상태에 따라 상담 후 최종 금액을 안내해요.</p></section>\n",
         escape_html(&price_text(p.svc.from))
@@ -1002,7 +1009,7 @@ mod tests {
     #[test]
     fn region_page_has_keywords_and_escapes_brand() {
         let h = render_service_page(&page(Some(45_000), Some(0), 0));
-        assert!(h.contains("<title>광주 입주청소 가격·상담 예약 | 테스트&lt;청소&gt;</title>"));
+        assert!(h.contains("<title>광주 입주청소 가격·비용 상담 예약 | 테스트&lt;청소&gt;</title>"));
         assert!(h.contains("<link rel=\"canonical\" href=\"https://example.com/c/move_in/gwangju\">"));
         assert!(h.contains("<h1>광주 입주청소</h1>"));
         assert!(h.contains("utm_source=seo&amp;utm_medium=organic&amp;utm_campaign=move_in_gwangju"));
@@ -1020,6 +1027,8 @@ mod tests {
         assert!(h.contains("<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://example.com/c/move_in\">"));
         assert!(h.contains("<a href=\"https://example.com/c/move_in/jeonnam\">전남 입주청소</a>"));
         assert!(h.contains("https://example.com/assets/og-image.png"));
+        assert!(h.contains("<p>아파트 입주청소, 신축 입주청소,"), "the guide intro with the searched phrases");
+        assert!(h.contains("<summary>입주청소 비용은 평수에 따라 달라지나요?</summary>"));
     }
 
     #[test]
@@ -1033,7 +1042,9 @@ mod tests {
         assert_eq!(graph[1]["offers"]["@type"], "AggregateOffer");
         assert_eq!(graph[1]["offers"]["lowPrice"], 59_000);
         assert_eq!(graph[2]["@type"], "FAQPage");
-        assert_eq!(graph[2]["mainEntity"].as_array().unwrap().len(), 4);
+        let faq = graph[2]["mainEntity"].as_array().unwrap();
+        assert_eq!(faq.len(), 7, "price, booking, regions, the 3 guide questions, then the owner's");
+        assert_eq!(faq[3]["name"], "입주청소는 언제 하는 게 좋나요?");
     }
 
     #[test]

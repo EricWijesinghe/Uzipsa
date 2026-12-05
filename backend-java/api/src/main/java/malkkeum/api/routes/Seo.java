@@ -267,7 +267,7 @@ public class Seo {
 
         String path() { return "/c/" + svc.code() + (place == null ? "" : "/" + place.code()); }
 
-        String title() { return where() + svc.keyword() + " 가격·상담 예약 | " + brand.name(); }
+        String title() { return where() + svc.keyword() + " 가격·비용 상담 예약 | " + brand.name(); }
 
         String description() {
             return clip(where() + svc.keyword() + " " + priceText(svc.from()) + ". 아파트·원룸 " + svc.keyword()
@@ -289,6 +289,7 @@ public class Seo {
             if (!places.isEmpty()) {
                 out.add(new String[] {svc.keyword() + " 가능한 지역은 어디인가요?", String.join(", ", places.stream().map(Place::name).toList()) + "에서 이용할 수 있어요."});
             }
+            out.addAll(SeoGuide.faq(SeoGuide.KO, svc.code()));
             out.addAll(faqs.stream().limit(FAQ_LIMIT).toList());
             return out;
         }
@@ -352,6 +353,8 @@ public class Seo {
         h.append("<h1>").append(w).append(kw).append("</h1>\n");
         if (!p.svc().desc().isEmpty()) h.append("<p>").append(escapeHtml(p.svc().desc())).append("</p>\n");
         h.append("<p>").append(w).append("아파트·원룸·빌라 ").append(kw).append(", ").append(brand).append("에서 상담으로 집 상태를 확인한 뒤 전문 팀이 방문해요.</p>\n");
+        String intro = SeoGuide.intro(SeoGuide.KO, p.svc().code());
+        if (!intro.isEmpty()) h.append("<p>").append(escapeHtml(intro)).append("</p>\n");
         h.append("<section><h2>가격</h2><p class=\"price\">").append(escapeHtml(priceText(p.svc().from())))
                 .append("</p><p>집 크기와 상태에 따라 상담 후 최종 금액을 안내해요.</p></section>\n");
         h.append(STEPS_KO);

@@ -5,11 +5,15 @@
 Each listing has, per app section (## ...), a table with rows in this fixed order:
   1. app name (30)  2. iOS subtitle (30)  3. Google short description (80)
   4. iOS keywords (100, comma separated, no spaces)  5. iOS promotional text (170)  6. category (no limit)
+  7. optional: Google Play app name (30), when Play's title differs from the App Store name (Play has no subtitle or
+     keyword field, so its title carries more search words).
 followed by exactly two fenced blocks: the full description (4000) and "what's new" (500: Google Play's release notes
 limit; the App Store allows 4000). The release-notes/*.md templates are held to the same 500.
 The limit column must state the same number the store enforces, and the text must fit it.
 An iOS keyword must not repeat another keyword or a word of the app name or subtitle: Apple already searches those.
 Lengths are counted in characters (Unicode code points), which is what the consoles count for Korean and Japanese.
+Uzipsa listings (listing-uzipsa-*.md) are consultation first: they must not promise a final price before the
+consultation or a one-minute booking, and filler keywords (앱, 무료, app, free) are refused: they waste the field.
 """
 
 import pathlib
@@ -20,7 +24,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 LIMITS = [30, 30, 80, 100, 170]
 BLOCK_LIMIT = 4000
 WHATS_NEW_LIMIT = 500
-ROW_COUNT = 6
+ROW_COUNTS = (6, 7)
+PLAY_NAME_LIMIT = 30
+CONSULT_FIRST_GLOB = "listing-uzipsa-*.md"
+# The Toss-era promises the consultation flow never makes (same list as the website and SEO page tests).
+FORBIDDEN = ("추가 금액이 발생하지 않", "1분 만에 예약", "1분 예약", "book in a minute", "one minute to book")
+FILLER_KEYWORDS = {"앱", "무료", "어플", "app", "free", "best"}
 TABLE_ROW = re.compile(r"^\|(.+)\|\s*$")
 WORD_SPLIT = re.compile(r"[\s·,\-:&/]+")
 
@@ -34,6 +43,16 @@ def wasted_keywords(name, subtitle, keywords):
             wasted.append(k)
         seen.add(k.lower())
     return wasted
+
+
+def consult_first_problems(name, text, keywords):
+    """What a consultation-first listing must not say or waste: Toss-era promises and filler keywords."""
+    lower = text.lower()
+    problems = [f"{name}: says '{f}', which the consultation flow never promises" for f in FORBIDDEN if f.lower() in lower]
+    filler = [k for k in keywords if k.lower() in FILLER_KEYWORDS]
+    if filler:
+        problems.append(f"{name}: filler keywords waste the field: {','.join(filler)}")
+    return problems
 
 
 def parse(path):
@@ -72,6 +91,7 @@ def parse(path):
 def check_file(path):
     problems = []
     sections = parse(path)
+    consult_first = path.match(CONSULT_FIRST_GLOB)
     if not sections:
         return [f"{path.name}: no '## ' app sections found"]
     for title, sec in sections.items():
@@ -79,9 +99,15 @@ def check_file(path):
         rows = sec["rows"]
         if not rows:  # free-text sections such as review notes have no field table
             continue
-        if len(rows) != ROW_COUNT:
-            problems.append(f"{where}: expected {ROW_COUNT} table rows, found {len(rows)}")
+        if len(rows) not in ROW_COUNTS:
+            problems.append(f"{where}: expected {' or '.join(map(str, ROW_COUNTS))} table rows, found {len(rows)}")
             continue
+        if len(rows) == 7:
+            limit_text, value = rows[6]
+            if limit_text != str(PLAY_NAME_LIMIT):
+                problems.append(f"{where}: row 7 (Google Play name) limit column says '{limit_text}', limit is {PLAY_NAME_LIMIT}")
+            if not value or len(value) > PLAY_NAME_LIMIT:
+                problems.append(f"{where}: row 7 (Google Play name) is {len(value)} chars, limit {PLAY_NAME_LIMIT}: {value}")
         for i, limit in enumerate(LIMITS):
             limit_text, value = rows[i]
             if limit_text != str(limit):
@@ -96,6 +122,9 @@ def check_file(path):
         wasted = wasted_keywords(rows[0][1], rows[1][1], keywords)
         if wasted:
             problems.append(f"{where}: keywords repeat the name, subtitle or another keyword: {','.join(wasted)}")
+        if consult_first:
+            text = "\n".join([v for _, v in rows] + sec["blocks"])
+            problems += consult_first_problems(where, text, keywords.split(","))
         if rows[5][1] == "":
             problems.append(f"{where}: category is empty")
         if len(sec["blocks"]) != 2:
@@ -116,8 +145,16 @@ def check_release_notes(path):
     return []
 
 
+def self_check():
+    """The rules on known inputs, so a broken rule cannot pass every listing silently."""
+    assert wasted_keywords("우집사 - 입주청소", "에어컨·소파 청소", "청소,입주청소,에어컨청소,에어컨청소") == ["청소", "입주청소", "에어컨청소"]
+    assert consult_first_problems("x", "상담 후 결제", ["청소업체"]) == []
+    assert len(consult_first_problems("x", "결제 후 추가 금액이 발생하지 않습니다", ["앱", "청소"])) == 2
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    self_check()
     files = sorted(HERE.glob("listing-*.md"))
     if not files:
         print("no listing-*.md files found", file=sys.stderr)

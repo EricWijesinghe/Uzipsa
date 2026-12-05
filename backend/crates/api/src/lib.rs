@@ -55,6 +55,7 @@ pub mod safety;
 pub mod schedule;
 pub mod seed;
 pub mod seo;
+pub mod seo_guide;
 pub mod settings_registry;
 pub mod sms_outbox;
 pub mod state;
