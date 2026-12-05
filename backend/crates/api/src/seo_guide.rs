@@ -5,8 +5,11 @@
 //! (가격, 비용, 업체) and the questions they ask, answered from what each service really does.
 //! Java twin: SeoGuide.java (SeoPagesTest checks every string here is there too).
 
+/// Questions and answers of one service.
+pub type Faq = &'static [(&'static str, &'static str)];
+
 /// (service code, intro, questions and answers). A service not listed gets no guide.
-pub const GUIDE_KO: &[(&str, &str, &[(&str, &str)])] = &[
+pub const GUIDE_KO: &[(&str, &str, Faq)] = &[
     (
         "move_in",
         "아파트 입주청소, 신축 입주청소, 빌라·원룸 입주청소까지 새 집에 들어가기 전 빈집을 구석구석 청소해요. 입주청소 가격은 평수와 집 상태에 따라 달라서, 상담에서 집 정보를 확인하고 입주청소 비용을 안내해요.",
@@ -158,6 +161,6 @@ pub const GUIDE_KO: &[(&str, &str, &[(&str, &str)])] = &[
 ];
 
 /// The guide of one service, if it has one.
-pub fn guide_ko(code: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+pub fn guide_ko(code: &str) -> Option<(&'static str, Faq)> {
     GUIDE_KO.iter().find(|g| g.0 == code).map(|g| (g.1, g.2))
 }
