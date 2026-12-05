@@ -15,6 +15,19 @@ from the release branches; no tags existed for them.
   - Every screen text is in one string table with Korean and English side by side; a check fails the desk build when a Korean text has no English, when an English text is left over, or when a text with a value in it is written so it cannot be translated.
   - Server error messages, quote options (신축 입주, 아파트 …), dates and times (11/3, 6m 18s, ₩120,000) also read in English.
   - Kept in Korean on purpose: the greeting and the copied quote text (both go to the customer), the connection log files, and the Windows installer and shortcut names.
+
+### Changed
+- The public website opens in the white theme only, as DODA decided (design v1.9): the dark mode and its button are gone.
+- Store listings rewritten so the app is found by more search words (`docs/store/listing-uzipsa-ko.md`, `listing-uzipsa-en.md`). Korean: name `우집사 - 입주청소·이사청소·에어컨청소 홈클리닝` (also the Google Play title), subtitle `에어컨·매트리스·소파·화장실 청소, 방역·소독 상담`, a full 100-character keyword field with no word repeated from the name or subtitle (입주 and 이사 alone so spaced searches match too; no 가사도우미, which promises cooking and laundry), and a description with the main services in its first lines. English (U.S.): `Uzipsa - Home Cleaning Korea`, `Move-in, Aircon, Mattress Pros`, romanized brand spellings in the keywords.
+- `docs/store/keywords.md`: every search word, where it is used (App Store, Google Play, website), why, and how to measure it in App Store Connect, Play Console, Search Console and Search Advisor.
+- `check_listings.py` accepts an optional Google Play title row (30), and refuses filler keywords (앱, 무료, app, free) and the Toss-era promises in the Uzipsa listings.
+- Service pages (`/c/{service}`, `/c/{service}/{region}`, `/en/c/{service}`): each service has a short guide with the phrases people search ('입주청소 가격', '이사청소 비용', '아파트 입주청소', '원룸 청소 업체', '에어컨 청소 비용', '매트리스 청소 업체', '청소대행', '집청소 업체'; 'move-in cleaning', 'aircon cleaning', Korea) and 2-3 real questions with answers, also in the FAQPage data. The Korean text is the same on both servers (`SeoGuide.java`, `seo_guide.rs`; a test checks it). Korean titles read `… 가격·비용 상담 예약`, English ones `… in Korea - price and consultation booking`.
+- The home page intro (Korean and English) names price and long searches in two more sentences.
+
+
+## [3.11.0] - 2026-12-05
+
+### Added
 - 운영 규칙 → 결제 방식 (`deposit_mode`): DODA's open rollback item 8 is now one switch. 상담 후 전액 결제 (`full`, the default) is today's behaviour, unchanged. 예약금 먼저, 잔금은 작업 후 (`percent`) makes a consultant's payment request in chat ask for 예약금 비율 (`deposit_percent`, default 10%, 1–100) of the confirmed price, rounded to 100원; the rest is the 잔금. Each request keeps the share it was sent with (migration 9850, additive), so changing the setting never changes a request already sent.
   - After the work (staff completes it, the partner app completes it, or the next-day pass completes a visit with no partner), the customer gets a 잔금 결제 card in the chat (design v1.9 payment card) and the same request as a notice and text message (AlimTalk once a `booking.balance_due` template is approved, plain SMS until then). Paying it adds a 잔금 line to the chat.
   - Coupons apply to the whole price and come off the 잔금 first; only the part larger than the 잔금 lowers the 예약금. Points pay the 잔금 only (a 예약금 checkout with points is refused with a plain message).
@@ -37,13 +50,7 @@ from the release branches; no tags existed for them.
 - Service icons, the logo and the brand files are served to anyone without a signed link, so the console now accepts only pictures uploaded by staff for them: a customer's chat photo or a team's completion photo can no longer be made public by pasting its link (`icon_unknown`, `invalid_brand_asset`, `invalid_logo`).
 
 ### Changed
-- The public website opens in the white theme only, as DODA decided (design v1.9): the dark mode and its button are gone.
 - Manual: 12.8 (moving the Toss card to live keys: same-merchant move with test payments still on the gateway, hidden test billing keys cleared, the lock hint, test payments refused at once after the move), new 22.11 (the coupon window and putting a coupon on a banner), new 35.6 to 35.8 (nationwide addresses, taking a coupon from a banner, the language switch), Korean and English.
-- Store listings rewritten so the app is found by more search words (`docs/store/listing-uzipsa-ko.md`, `listing-uzipsa-en.md`). Korean: name `우집사 - 입주청소·이사청소·에어컨청소 홈클리닝` (also the Google Play title), subtitle `에어컨·매트리스·소파·화장실 청소, 방역·소독 상담`, a full 100-character keyword field with no word repeated from the name or subtitle (입주 and 이사 alone so spaced searches match too; no 가사도우미, which promises cooking and laundry), and a description with the main services in its first lines. English (U.S.): `Uzipsa - Home Cleaning Korea`, `Move-in, Aircon, Mattress Pros`, romanized brand spellings in the keywords.
-- `docs/store/keywords.md`: every search word, where it is used (App Store, Google Play, website), why, and how to measure it in App Store Connect, Play Console, Search Console and Search Advisor.
-- `check_listings.py` accepts an optional Google Play title row (30), and refuses filler keywords (앱, 무료, app, free) and the Toss-era promises in the Uzipsa listings.
-- Service pages (`/c/{service}`, `/c/{service}/{region}`, `/en/c/{service}`): each service has a short guide with the phrases people search ('입주청소 가격', '이사청소 비용', '아파트 입주청소', '원룸 청소 업체', '에어컨 청소 비용', '매트리스 청소 업체', '청소대행', '집청소 업체'; 'move-in cleaning', 'aircon cleaning', Korea) and 2-3 real questions with answers, also in the FAQPage data. The Korean text is the same on both servers (`SeoGuide.java`, `seo_guide.rs`; a test checks it). Korean titles read `… 가격·비용 상담 예약`, English ones `… in Korea - price and consultation booking`.
-- The home page intro (Korean and English) names price and long searches in two more sentences.
 
 ## [3.10.3] - Unreleased
 
