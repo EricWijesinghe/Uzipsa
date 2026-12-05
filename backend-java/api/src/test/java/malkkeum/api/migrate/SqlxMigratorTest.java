@@ -51,7 +51,7 @@ class SqlxMigratorTest {
             assertArrayEquals(SqlxMigrator.sha384(src), embedded.get(i).checksum(), files.get(i).toString());
             if (embedded.get(i).noTx()) noTx++;
         }
-        assertEquals(30, noTx, "files starting with -- no-transaction (00-plan.md §1)");
+        assertEquals(31, noTx, "files starting with -- no-transaction (00-plan.md §1)");
     }
 
     @Test

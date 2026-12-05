@@ -15,6 +15,7 @@ from the release branches; no tags existed for them.
   - 운영 규칙 → 사업장 → 콘솔 첫 화면 (`console_home`): 홈 대시보드 (default) or 상담함, as DODA's design v1.9 had it; with 상담함 the 홈 row is not listed.
   - Server: `GET /v1/admin/dashboard?view=home` adds the figures in one call, kept 30 seconds per rank; the plain dashboard (the sidebar badge) is unchanged apart from `console_home`. Both servers answer the same. Migration 9880 adds an index on customers' sign-up time (built without locking the table).
   - 예약 일정 opens with a stage (`?stage=`) or a day (`?day=`) from a link.
+  - 결제 완료, 매출 and 환불 on 홈 leave out tips (they go to the partner) and payments made with Toss test keys. The refund request row opens the oldest booking waiting for a decision.
 
 ## [3.11.0] - Unreleased
 

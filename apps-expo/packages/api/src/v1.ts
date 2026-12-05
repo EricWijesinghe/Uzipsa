@@ -326,7 +326,14 @@ export interface DashboardHome {
   periods: Record<HomePeriodKey, HomePeriod>;
   /** The last 14 days, oldest first. */
   daily: { date: string; consults: number; paid: number; revenue: number | null }[];
-  queue: { requested: number; requested_due_soon: number; refund_requests: number; dead_letters: number };
+  queue: {
+    requested: number;
+    requested_due_soon: number;
+    refund_requests: number;
+    /** The booking of the oldest pending refund request, opened from the queue. */
+    refund_request_booking: string | null;
+    dead_letters: number;
+  };
   /** Paid visits of the next 7 days (today first), at most 100. */
   upcoming: HomeVisit[];
   reviews: HomeReview[];

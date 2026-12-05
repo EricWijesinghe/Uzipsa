@@ -25,7 +25,8 @@ use std::{
 
 const CACHE_FOR: Duration = Duration::from_secs(30);
 
-/// $1 today (KST), $2 whether money is shown. Periods: today, the week from Monday, the month from the 1st, and the
+/// $1 today (KST), $2 whether money is shown, $3 / $4 the mode of the Toss window and billing keys saved now (payments
+/// without a mode were made with them); 결제 and 환불 leave out tips and Toss test-key payments. Periods: today, the week from Monday, the month from the 1st, and the
 /// same days of the period before (a month-to-date past the end of a shorter previous month stops at its last day).
 const SQL: &str = r#"WITH p AS (
   SELECT t, t - 1 AS yday, w, m, w - 7 AS pw, t - 7 AS pw_end, pm, LEAST(pm + (t - m), m - 1) AS pm_end,
@@ -40,10 +41,14 @@ bk AS (SELECT (b.created_at AT TIME ZONE 'Asia/Seoul')::date AS d, count(*) AS c
 pay AS (SELECT (py.created_at AT TIME ZONE 'Asia/Seoul')::date AS d, count(*) AS paid, sum(py.amount) AS revenue,
                count(DISTINCT py.booking_id) FILTER (WHERE b.coupon_id IS NOT NULL) AS coupons
           FROM payments py JOIN bookings b ON b.id = py.booking_id CROSS JOIN lo
-         WHERE py.status IN ('paid', 'partially_refunded', 'refunded') AND py.created_at >= lo.a AND py.created_at < lo.b GROUP BY 1),
+         WHERE py.status IN ('paid', 'partially_refunded', 'refunded') AND py.kind <> 'tip'
+           AND COALESCE(py.provider_mode, CASE py.provider WHEN 'tosspayments' THEN $3::text WHEN 'tosspayments_billing' THEN $4::text END, 'live') <> 'test'
+           AND py.created_at >= lo.a AND py.created_at < lo.b GROUP BY 1),
 rf AS (SELECT (COALESCE(b.cancelled_at, py.created_at) AT TIME ZONE 'Asia/Seoul')::date AS d, sum(py.refunded_amount) AS refunds
          FROM payments py JOIN bookings b ON b.id = py.booking_id CROSS JOIN lo
-        WHERE py.refunded_amount > 0 AND COALESCE(b.cancelled_at, py.created_at) >= lo.a AND COALESCE(b.cancelled_at, py.created_at) < lo.b
+        WHERE py.refunded_amount > 0 AND py.kind <> 'tip'
+          AND COALESCE(py.provider_mode, CASE py.provider WHEN 'tosspayments' THEN $3::text WHEN 'tosspayments_billing' THEN $4::text END, 'live') <> 'test'
+          AND COALESCE(b.cancelled_at, py.created_at) >= lo.a AND COALESCE(b.cancelled_at, py.created_at) < lo.b
         GROUP BY 1),
 cu AS (SELECT (u.created_at AT TIME ZONE 'Asia/Seoul')::date AS d, count(*) AS customers
          FROM users u CROSS JOIN lo WHERE u.created_at >= lo.a AND u.created_at < lo.b GROUP BY 1),
@@ -70,6 +75,7 @@ SELECT jsonb_build_object(
     'requested', (SELECT count(*) FROM bookings WHERE status = 0 AND final_price IS NOT NULL),
     'requested_due_soon', (SELECT count(*) FROM bookings WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at < now() + interval '24 hours'),
     'refund_requests', (SELECT count(*) FROM refund_requests WHERE state = 'pending'),
+    'refund_request_booking', (SELECT booking_id FROM refund_requests WHERE state = 'pending' ORDER BY created_at LIMIT 1),
     'dead_letters', (SELECT count(*) FROM notification_outbox WHERE dead_at IS NOT NULL)),
   'upcoming', COALESCE((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.visit_date, x.start_hour, x.number) FROM (
       SELECT b.id, b.number, b.visit_date, b.start_hour, b.service_code, b.status, b.team_name
@@ -96,8 +102,8 @@ fn cache() -> &'static Mutex<HashMap<bool, (Instant, Value)>> {
 }
 
 /// The figures as of `today`; money and the database half of health only when `money`.
-pub(crate) async fn figures(db: &PgPool, today: NaiveDate, money: bool) -> ApiResult<Value> {
-    let text: String = sqlx::query_scalar(SQL).bind(today).bind(money).fetch_one(db).await?;
+pub(crate) async fn figures(db: &PgPool, today: NaiveDate, money: bool, toss: Option<&str>, billing: Option<&str>) -> ApiResult<Value> {
+    let text: String = sqlx::query_scalar(SQL).bind(today).bind(money).bind(toss).bind(billing).fetch_one(db).await?;
     serde_json::from_str(&text).map_err(|e| ApiError::Internal(e.to_string()))
 }
 
@@ -109,10 +115,16 @@ pub(crate) async fn view(s: &AppState, caller: Auth) -> ApiResult<Value> {
     {
         return Ok(home.clone());
     }
-    let mut home = figures(&s.db, today_kst(), money).await?;
+    let integ = s.providers.integ();
+    let toss = integ.toss_payments.as_ref().and_then(|t| toss_key_mode(&t.secret_key));
+    let billing = integ
+        .toss_payments
+        .as_ref()
+        .and_then(|t| t.billing.as_ref())
+        .and_then(|(_, sk)| toss_key_mode(sk));
+    let mut home = figures(&s.db, today_kst(), money, toss, billing).await?;
     if money && let Some(health) = home.get_mut("health").and_then(Value::as_object_mut) {
-        let integ = s.providers.integ();
-        health.insert("toss".into(), json!(integ.toss_payments.as_ref().and_then(|t| toss_key_mode(&t.secret_key))));
+        health.insert("toss".into(), json!(toss));
         health.insert("sms_configured".into(), json!(integ.has(Section::Solapi)));
         health.insert("version".into(), json!(env!("CARGO_PKG_VERSION")));
     }

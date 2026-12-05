@@ -27,7 +27,9 @@ public class DashboardHome {
 
     /**
      * Periods (today, week from Monday, month from the 1st) and the same days of the period before; a month-to-date that
-     * runs past the end of a shorter previous month stops at its last day. $1 today (KST), $2 whether money is shown.
+     * runs past the end of a shorter previous month stops at its last day. $1 today (KST), $2 whether money is shown,
+     * $3 / $4 the mode of the Toss keys saved now (payments without a mode were made with them). 결제 and 환불 leave out
+     * tips (all to the partner) and payments made with Toss test keys, which move no money.
      */
     static final String SQL = """
             WITH p AS (
@@ -43,10 +45,14 @@ public class DashboardHome {
             pay AS (SELECT (py.created_at AT TIME ZONE 'Asia/Seoul')::date AS d, count(*) AS paid, sum(py.amount) AS revenue,
                            count(DISTINCT py.booking_id) FILTER (WHERE b.coupon_id IS NOT NULL) AS coupons
                       FROM payments py JOIN bookings b ON b.id = py.booking_id CROSS JOIN lo
-                     WHERE py.status IN ('paid', 'partially_refunded', 'refunded') AND py.created_at >= lo.a AND py.created_at < lo.b GROUP BY 1),
+                     WHERE py.status IN ('paid', 'partially_refunded', 'refunded') AND py.kind <> 'tip'
+                       AND COALESCE(py.provider_mode, CASE py.provider WHEN 'tosspayments' THEN $3::text WHEN 'tosspayments_billing' THEN $4::text END, 'live') <> 'test'
+                       AND py.created_at >= lo.a AND py.created_at < lo.b GROUP BY 1),
             rf AS (SELECT (COALESCE(b.cancelled_at, py.created_at) AT TIME ZONE 'Asia/Seoul')::date AS d, sum(py.refunded_amount) AS refunds
                      FROM payments py JOIN bookings b ON b.id = py.booking_id CROSS JOIN lo
-                    WHERE py.refunded_amount > 0 AND COALESCE(b.cancelled_at, py.created_at) >= lo.a AND COALESCE(b.cancelled_at, py.created_at) < lo.b
+                    WHERE py.refunded_amount > 0 AND py.kind <> 'tip'
+                      AND COALESCE(py.provider_mode, CASE py.provider WHEN 'tosspayments' THEN $3::text WHEN 'tosspayments_billing' THEN $4::text END, 'live') <> 'test'
+                      AND COALESCE(b.cancelled_at, py.created_at) >= lo.a AND COALESCE(b.cancelled_at, py.created_at) < lo.b
                     GROUP BY 1),
             cu AS (SELECT (u.created_at AT TIME ZONE 'Asia/Seoul')::date AS d, count(*) AS customers
                      FROM users u CROSS JOIN lo WHERE u.created_at >= lo.a AND u.created_at < lo.b GROUP BY 1),
@@ -73,6 +79,7 @@ public class DashboardHome {
                 'requested', (SELECT count(*) FROM bookings WHERE status = 0 AND final_price IS NOT NULL),
                 'requested_due_soon', (SELECT count(*) FROM bookings WHERE status = 0 AND final_price IS NOT NULL AND pay_due_at < now() + interval '24 hours'),
                 'refund_requests', (SELECT count(*) FROM refund_requests WHERE state = 'pending'),
+                'refund_request_booking', (SELECT booking_id FROM refund_requests WHERE state = 'pending' ORDER BY created_at LIMIT 1),
                 'dead_letters', (SELECT count(*) FROM notification_outbox WHERE dead_at IS NOT NULL)),
               'upcoming', COALESCE((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.visit_date, x.start_hour, x.number) FROM (
                   SELECT b.id, b.number, b.visit_date, b.start_hour, b.service_code, b.status, b.team_name
@@ -104,10 +111,13 @@ public class DashboardHome {
         this.providers = providers;
     }
 
-    /** The figures as of {@code today}; money and the database half of health only when {@code money}. */
+    /**
+     * The figures as of {@code today}; money and the database half of health only when {@code money}. {@code tossMode}
+     * and {@code billingMode}: "test", "live" or null, the mode of the Toss window and billing keys saved now.
+     */
     @SuppressWarnings("unchecked")
-    static Map<String, Object> figures(JdbcClient db, LocalDate today, boolean money) {
-        return (Map<String, Object>) SerdeJson.parse(Sql.on(db, SQL, today, money).query(String.class).single());
+    static Map<String, Object> figures(JdbcClient db, LocalDate today, boolean money, String tossMode, String billingMode) {
+        return (Map<String, Object>) SerdeJson.parse(Sql.on(db, SQL, today, money, tossMode, billingMode).query(String.class).single());
     }
 
     /** The home block for this caller: money and health for a live admin only (rust: live_staff_role). */
@@ -117,11 +127,13 @@ public class DashboardHome {
         long now = System.nanoTime();
         Cached hit = cache.get(money);
         if (hit != null && now - hit.until() < 0) return hit.home();
-        Map<String, Object> home = figures(db, RustTime.todayKst(), money);
+        Integrations integ = providers.integ();
+        String toss = integ.tossPayments().map(t -> Integrations.tossKeyMode(t.secretKey())).orElse(null);
+        String billing = integ.tossPayments().filter(t -> t.billing()).map(t -> Integrations.tossKeyMode(t.billingSecretKey())).orElse(null);
+        Map<String, Object> home = figures(db, RustTime.todayKst(), money, toss, billing);
         if (money) {
-            Integrations integ = providers.integ();
             Map<String, Object> health = (Map<String, Object>) home.get("health");
-            health.put("toss", integ.tossPayments().map(t -> Integrations.tossKeyMode(t.secretKey())).orElse(null));
+            health.put("toss", toss);
             health.put("sms_configured", integ.has(Section.SOLAPI));
             health.put("version", OpsStatus.PKG_VERSION);
         }

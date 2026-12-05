@@ -52,7 +52,13 @@ function home(money: boolean, extra: Partial<DashboardHome> = {}): DashboardHome
       paid: 1,
       revenue: m(1000),
     })),
-    queue: { requested: 3, requested_due_soon: 1, refund_requests: 2, dead_letters: 1 },
+    queue: {
+      requested: 3,
+      requested_due_soon: 1,
+      refund_requests: 2,
+      refund_request_booking: 'bk-refund',
+      dead_letters: 1,
+    },
     upcoming: [
       {
         id: 'b1',
@@ -177,7 +183,8 @@ describe('홈', () => {
   it('shows an admin money, the change against the period before and the system strip', async () => {
     await mount(<HomeScreen />, routes(home(true)));
     expect(await screen.findByText(t('hmKRevenue'))).toBeTruthy();
-    expect(screen.getByText(t('hmQRefunds'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: `${t('hmQRefunds')}, ${t('hmCount', { n: 2 })}` }));
+    expect(router.push).toHaveBeenCalledWith('/schedule?booking=bk-refund');
     expect(screen.getByText(t('hmTossLive'))).toBeTruthy();
     expect(screen.getAllByText(t('hmUp', { pct: 50 })).length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByText(t('hmMonth')));
@@ -187,7 +194,7 @@ describe('홈', () => {
 
   it('says so when nothing waits, no visits are coming and there are no reviews', async () => {
     const quiet = home(false, {
-      queue: { requested: 0, requested_due_soon: 0, refund_requests: 0, dead_letters: 0 },
+      queue: { requested: 0, requested_due_soon: 0, refund_requests: 0, refund_request_booking: null, dead_letters: 0 },
       upcoming: [],
       reviews: [],
       review_count: 0,

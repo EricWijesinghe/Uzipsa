@@ -102,6 +102,29 @@ class DashboardHomeAppTest {
                 VALUES ($1, $2, 'full', 'paid', 'dev', $3, $4)""", booking, amount, "dh-" + UUID.randomUUID(), OffsetDateTime.parse(createdAt)).update();
     }
 
+    private static void payment(UUID booking, long amount, String kind, String provider, String mode, long refunded) {
+        Sql.on(app.db, """
+                INSERT INTO payments (booking_id, amount, kind, status, provider, provider_mode, refunded_amount, idempotency_key, created_at)
+                VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, '2002-06-12T03:00:00Z')""", booking, amount, kind, provider, mode, refunded, "dh-" + UUID.randomUUID())
+                .update();
+    }
+
+    @Test
+    void revenueLeavesOutTipsAndTossTestPayments() {
+        LocalDate today = LocalDate.of(2002, 6, 12);
+        UUID b = booking(user("2002-06-12T01:00:00Z"), "2002-06-12T02:00:00Z", 1);
+        payment(b, 80_000, "full", "tosspayments", "live", 30_000);
+        payment(b, 5_000, "tip", "tosspayments", "live", 0);
+        payment(b, 70_000, "full", "tosspayments", "test", 70_000);
+        payment(b, 60_000, "full", "tosspayments", null, 0); // made with the keys saved now
+        payment(b, 40_000, "full", "tosspayments_billing", null, 0);
+
+        Map<?, ?> live = period(DashboardHome.figures(app.db, today, true, "live", "live"), "today");
+        assertEquals(List.of(3L, 180_000L, 30_000L), List.of(live.get("paid"), live.get("revenue"), live.get("refunds")));
+        Map<?, ?> testKeys = period(DashboardHome.figures(app.db, today, true, "test", "live"), "today");
+        assertEquals(List.of(2L, 120_000L, 30_000L), List.of(testKeys.get("paid"), testKeys.get("revenue"), testKeys.get("refunds")));
+    }
+
     private static Map<?, ?> period(Map<?, ?> home, String name) { return (Map<?, ?>) Json.at(home, "periods", name); }
 
     @Test
@@ -115,7 +138,7 @@ class DashboardHomeAppTest {
         booking(u, "2001-03-30T14:00:00Z", 0); // yesterday, not paid
         booking(u, "2001-02-28T14:59:59Z", 0); // 02-28 23:59 in Seoul: inside the previous month's 1st to 28th
         booking(u, "2001-03-19T00:00:00Z", 3); // Monday of the week before
-        Map<String, Object> home = DashboardHome.figures(app.db, today, true);
+        Map<String, Object> home = DashboardHome.figures(app.db, today, true, null, null);
 
         Map<?, ?> day = period(home, "today");
         assertEquals("2001-03-31", day.get("from"));
@@ -143,7 +166,7 @@ class DashboardHomeAppTest {
         assertEquals(List.of("2001-03-31", 1L, 1L, 50_000L), List.of(Json.at(daily.get(13), "date"), Json.at(daily.get(13), "consults"),
                 Json.at(daily.get(13), "paid"), Json.at(daily.get(13), "revenue")));
 
-        Map<String, Object> staff = DashboardHome.figures(app.db, today, false);
+        Map<String, Object> staff = DashboardHome.figures(app.db, today, false, null, null);
         assertNull(period(staff, "today").get("revenue"));
         assertEquals(1L, period(staff, "today").get("paid"));
         assertNull(staff.get("health"));

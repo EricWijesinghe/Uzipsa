@@ -96,7 +96,13 @@ function Queue({ d, home, admin, teamApp }: { d: Dashboard; home: DashboardHome;
     { key: 'replies', label: t('hmQReplies'), count: d.unread_threads, href: '/inbox' },
     { key: 'requested', label: t('hmQRequested'), count: home.queue.requested, href: '/schedule?stage=requested' },
     { key: 'visits', label: t('hmQVisits'), count: soon.length, href: '/schedule?stage=paid' },
-    { key: 'refunds', label: t('hmQRefunds'), count: admin ? home.queue.refund_requests : 0, href: '/inbox' },
+    {
+      key: 'refunds',
+      label: t('hmQRefunds'),
+      count: admin ? home.queue.refund_requests : 0,
+      // Refund requests are approved in the booking: the oldest one waiting.
+      href: `/schedule?booking=${encodeURIComponent(home.queue.refund_request_booking ?? '')}`,
+    },
     { key: 'unassigned', label: t('hmQUnassigned'), count: teamApp ? (d.unassigned ?? 0) : 0, href: '/assign' },
     { key: 'dead', label: t('hmQDead'), count: home.queue.dead_letters, href: admin ? '/settings' : '/ops' },
   ].filter((r) => r.count > 0);
