@@ -160,6 +160,7 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'server', icon: 'c_monitor', label: 'navServer', hint: 'navHintServer', devOnly: true },
       { slug: 'setup', icon: 'c_settings', label: 'navSetupWizard', hint: 'navHintSetupWizard', devOnly: true },
       { slug: 'cutover', icon: 'c_monitor', label: 'cutTitle', hint: 'navHintCutover', devOnly: true },
+      { slug: 'glass-preview', icon: 'c_settings', label: 'gpTitle', hint: 'gpHint', devOnly: true },
     ],
   },
 ];

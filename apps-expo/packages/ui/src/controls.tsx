@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useFill } from './fill';
+import { GlassPill } from './glass/pill';
+import { useGlass } from './glass/state';
 import { textFont, Txt } from './text';
 import { light, MIN_TOUCH, radii, space } from './tokens';
 
@@ -25,7 +27,13 @@ export function PrimaryButton({
 }) {
   const off = disabled || busy;
   const brandFill = useFill();
+  const { tier } = useGlass();
   const { fill, label: fillLabel } = danger ? { fill: light.danger, label: light.surface } : brandFill;
+  // Inside a glass provider (console, team, customer_glass) the button is liquid glass; outside it, as before.
+  if (tier !== 'S') {
+    const tone = danger ? 'danger' : 'primary';
+    return <GlassPill fit={compact} {...{ label, onPress, disabled, busy, compact, tone }} />;
+  }
   return (
     <Pressable
       accessibilityRole="button"

@@ -1,8 +1,9 @@
 import { GlassView } from 'expo-glass-effect';
-import { createContext, useContext, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
 
-import { useGlass } from './provider';
+import { surfaceLight } from './liquid';
+import { Nested, useGlass } from './state';
 import type { GlassTier } from './tier';
 import {
   elevation as shadows,
@@ -15,9 +16,6 @@ import {
 } from './tokens';
 
 export type GlassEdge = 'top' | 'bottom' | 'left' | 'right' | 'none';
-
-// Glass over glass is banned: a surface inside another one draws no fill of its own.
-const Nested = createContext(false);
 
 const EDGE_WIDTH = 1;
 
@@ -35,7 +33,15 @@ export function surfaceStyle(
     side && tier !== 'G1' ? { [`border${side}Width`]: EDGE_WIDTH, [`border${side}Color`]: line } : {};
   if (tier === null) return edges;
   const lit = tier === 'G2' || tier === 'W' || tier === 'G3';
-  const boxShadow = [lift ? shadows[lift] : null, lit ? glassEdge.top : null].filter(Boolean).join(', ');
+  // Lit tiers draw the liquid inner light; floating surfaces (e3, e4) add the rainbow fringe at their rim.
+  const floating = lift === 'e3' || lift === 'e4';
+  const boxShadow = [
+    lift ? shadows[lift] : null,
+    lit && floating ? surfaceLight.disperse : null,
+    lit ? surfaceLight.inner : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return {
     ...edges,
     ...(tier === 'G1' ? null : { backgroundColor: tintColor(material, tier) }),

@@ -139,10 +139,15 @@ public final class Features {
      * 취소 정책 tab (AdminContentRoutes) as well as the developer here.
      */
     public static final String AUTO_REFUND = "auto_refund";
+    /**
+     * m28: the customer app's buttons and messages in liquid glass. Design v1.9 draws the customer app flat, so it starts
+     * off and off is exactly that look; the app reads it from GET /v1/features.
+     */
+    public static final String CUSTOMER_GLASS = "customer_glass";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
             NATIVE_PASSKEYS, LEGACY_ADMIN_OFF, ACCOUNT_CONTROL, SIGN_IN_CHOICES, AUTOFILL_LINKS, ACCESS_REVIEW, BREACH_CHECK, COMPANY_VAULT,
             IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS,
-            APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP, PASSWORD_LINK, AUTO_REFUND);
+            APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP, PASSWORD_LINK, AUTO_REFUND, CUSTOMER_GLASS);
 
     private Features() {}
 

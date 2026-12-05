@@ -41,7 +41,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 | 2. 앱 로그인 (새 앱 빌드 필요) | `native_passkeys`, `autofill_links`, `sign_in_choices` | 직원, 팀 |
 | 3. 사무실 업무 | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk`, `password_link`, `auto_refund` | 상담원, 고객 문자 |
 | 4. 팀 | `team_app`, `sms.worker` | 팀장, 팀원 |
-| 5. 고객 앱·웹 | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake` | 고객 |
+| 5. 고객 앱·웹 | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake`, `customer_glass` | 고객 |
 | 6. 옛 시스템 가져오기와 전환 | `cutover_tools`, `import.counselor` → `import.cleanus` → `import.brain`, 그다음 `alias_lookup` | 사장님, 고객 |
 | 7. 마무리 | `legacy_admin_off` | 모두 (이전 콘솔이 닫혀요) |
 
@@ -189,6 +189,12 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - 끄기: 스위치를 끄면 링크 페이지만 돼요.
 - 위험: 팀이 배정되면 양식은 읽기만 돼요.
 
+**`customer_glass` · 고객 앱 유리 효과**
+- 바뀌는 것: 켜면 고객 앱의 버튼과 알림이 유리 모양(반투명, 빛나는 테두리, 부드러운 움직임)으로 보여요. 꺼져 있으면(처음 상태) 디자인 가이드 v1.9 그대로예요.
+- 준비: DODA 가 디자인 변경을 승인해요. 개발자 콘솔의 **[유리 미리보기]** 에서 모양을 먼저 봐요.
+- 끄기: 스위치를 끄면 다음에 앱을 열 때 원래 모양으로 돌아가요.
+- 위험: 없어요. 휴대폰의 투명도 줄이기와 동작 줄이기 설정은 항상 지켜요.
+
 #### 6단계: 옛 시스템 가져오기와 전환
 
 **`cutover_tools` · 시스템 전환 도구**
@@ -277,7 +283,7 @@ each switch: what it changes, what must be ready first, how to switch it back of
 | 2. App sign-in (new app builds) | `native_passkeys`, `autofill_links`, `sign_in_choices` | staff, team |
 | 3. Office work | `phone_orders`, `intake_link`, `sms.customer`, `office_money`, `leads`, `call_desk`, `password_link`, `auto_refund` | consultants, customer texts |
 | 4. Team | `team_app`, `sms.worker` | team leaders, workers |
-| 5. Customer app and web | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake` | customers |
+| 5. Customer app and web | `customer_web_expo`, `pay_now_discounts`, `booking_timeline`, `app_intake`, `customer_glass` | customers |
 | 6. Old system imports and cutover | `cutover_tools`, `import.counselor` → `import.cleanus` → `import.brain`, then `alias_lookup` | owner, customers |
 | 7. Finish | `legacy_admin_off` | everyone (the previous console closes) |
 
@@ -424,6 +430,12 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - Ready: `intake_link` on.
 - Off: only the link page works.
 - Risk: once a team is assigned the form only reads.
+
+**`customer_glass` · Customer app glass**
+- Changes: on, the customer app's buttons and messages use the glass look (translucent, bright rims, soft motion). Off (the start), the app is exactly design guide v1.9.
+- Ready: DODA approves the design change. Look at it first on **[Glass preview]** in the developer console.
+- Off: the app goes back to its usual look the next time it opens.
+- Risk: none. The phone's reduce transparency and reduce motion settings always win.
 
 #### Stage 6: old system imports and cutover
 

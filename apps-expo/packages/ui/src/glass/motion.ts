@@ -1,6 +1,7 @@
 // Motion tokens (design spec §3.6). Values only: Reanimated ships with a later native release, so the web plays them
 // as CSS transitions (compositor-driven, retargeted from the current value when interrupted).
-import { Platform, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Platform, type ViewStyle } from 'react-native';
 
 /** Critically damped only (dampingRatio >= 1): nothing overshoots. */
 export const spring = {
@@ -12,7 +13,7 @@ export const spring = {
   gesture: { mass: 1, stiffness: 300, damping: 35 },
 } as const;
 export const duration = { micro: 120, short: 200, medium: 280, long: 380, reduced: 150, sweep: 900 } as const;
-type Curve = readonly [number, number, number, number];
+export type Curve = readonly [number, number, number, number];
 export const easing = {
   enter: [0.05, 0.7, 0.1, 1],
   exit: [0.3, 0, 0.8, 0.15],
@@ -40,4 +41,37 @@ export function transition(props: string[], ms: number, curve: Curve = easing.mo
     transitionDuration: `${ms}ms`,
     transitionTimingFunction: cssEase(curve),
   } as ViewStyle;
+}
+
+/**
+ * The liquid controls' spring (owner request 2026-12-05): a light overshoot on the toggle knob, the tab indicator,
+ * press release and toast entry. The only motion that overshoots; reduce motion drops it.
+ */
+export const bounce = {
+  ms: 420,
+  curve: [0.34, 1.35, 0.64, 1] as Curve,
+  native: { stiffness: 380, damping: 26, mass: 1 },
+} as const;
+
+/** Web: the bounce as a CSS transition on `props`; none under reduce motion (values then change at once). */
+export const bounceCss = (props: string[], reduced: boolean, os = Platform.OS): ViewStyle =>
+  reduced ? {} : transition(props, bounce.ms, bounce.curve, os);
+
+/**
+ * A number that springs to `to`: on native an Animated value driven on the UI thread (transform and opacity only),
+ * on the web the plain number for a CSS transition (`bounceCss`). Under reduce motion it jumps.
+ */
+export function useSpringTo(to: number, reduced: boolean, os = Platform.OS): Animated.Value | number {
+  const [value] = useState(() => new Animated.Value(to));
+  useEffect(() => {
+    if (os === 'web') return undefined;
+    if (reduced) {
+      value.setValue(to);
+      return undefined;
+    }
+    const run = Animated.spring(value, { toValue: to, useNativeDriver: true, ...bounce.native });
+    run.start();
+    return () => run.stop();
+  }, [to, reduced, os, value]);
+  return os === 'web' ? to : value;
 }

@@ -15,9 +15,9 @@ import {
 import { PrimaryButton, TextButton } from '../controls';
 import { Txt } from '../text';
 import { light, radii, space } from '../tokens';
-import { duration, easing, EXIT_FACTOR, spring, transition } from './motion';
+import { bounce, duration, easing, EXIT_FACTOR, spring, transition } from './motion';
 import { enterStyle, phaseOpacity, usePresence, type Enter, type Phase } from './presence';
-import { useGlass } from './provider';
+import { useGlass } from './state';
 import { GlassSurface } from './surface';
 import type { GlassTier } from './tier';
 import { scrimColor } from './tokens';
@@ -69,7 +69,15 @@ export function overlayStyles(
     ),
   };
   const surface: ViewStyle = {
-    ...enterStyle(phase, FROM[placement], reduceMotion, closing ? exitMs : enterMs, os),
+    // A dialog springs in; sheets and the drawer slide (an overshoot would open a gap at the screen edge).
+    ...enterStyle(
+      phase,
+      FROM[placement],
+      reduceMotion,
+      closing ? exitMs : enterMs,
+      os,
+      placement === 'center' ? bounce.curve : easing.enter,
+    ),
     ...(blurScrim || (stacked && tier === 'W') ? NO_BLUR : null),
   };
   return { scrim, surface };

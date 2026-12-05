@@ -6,7 +6,7 @@ import { Platform, View, type ViewStyle } from 'react-native';
 
 import { duration, easing, EXIT_FACTOR, transition } from './motion';
 import { phaseOpacity, usePresence, type Phase } from './presence';
-import { useGlass } from './provider';
+import { useGlass } from './state';
 
 /** `appear`: the row opens when it mounts (false for the rows of the first paint, which are simply there). */
 export type Kept<T> = { key: string; item: T; leaving: boolean; appear: boolean };
