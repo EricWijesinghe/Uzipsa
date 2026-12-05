@@ -1,7 +1,8 @@
 import { failure, json, serverResponses } from '@desk/api/testing';
+import { setLang } from '@desk/ui';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { createTestApp } from '../test-app';
 import { desktop } from '../test-setup';
@@ -125,5 +126,33 @@ describe('Windows 시작 때 자동 실행', () => {
 
     expect(toggle).not.toBeChecked();
     expect(toggle).toBeDisabled();
+  });
+});
+
+describe('언어', () => {
+  afterEach(() => {
+    act(() => {
+      setLang('ko');
+    });
+  });
+
+  it('처음에는 운영체제 언어와 상관없이 한국어다', async () => {
+    await renderSettings();
+
+    expect(navigator.language).toMatch(/^en/);
+    expect(screen.getByRole('radio', { name: '한국어' })).toBeChecked();
+    expect(settings()).toHaveTextContent('설정');
+  });
+
+  it('영어를 고르면 다시 켜지 않아도 바로 영어로 바뀌고, 고른 것을 이 PC 에 남긴다', async () => {
+    const user = userEvent.setup();
+    await renderSettings();
+
+    await user.click(screen.getByRole('radio', { name: 'English' }));
+
+    expect(await within(settings()).findByText('Settings')).toBeInTheDocument();
+    expect(settings()).toHaveTextContent('agent02 · Counselor');
+    expect(screen.getByRole('radio', { name: 'English' })).toBeChecked();
+    expect(window.localStorage.getItem('desk.language')).toBe('en');
   });
 });

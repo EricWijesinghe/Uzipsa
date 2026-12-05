@@ -9,7 +9,7 @@ import './styles/callparts.css';
 import './styles/login.css';
 import './styles/settings.css';
 
-import { applyStoredTheme, UiProvider } from '@desk/ui';
+import { applyStoredTheme, getLang, PRODUCT_NAME, subscribeLang, t, UiProvider } from '@desk/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createHashRouter } from 'react-router';
@@ -41,6 +41,14 @@ import { DESK_PATH } from './shell/pages';
 import type { LogEntry } from '../../shared/log';
 
 applyStoredTheme();
+// 알림 영역 메뉴처럼 main 이 그리는 글도 이 창이 고른 언어로 적게 한다.
+// 작업 표시줄에 보이는 창 이름도 그 말로 적는다.
+function tellLanguage(): void {
+  window.desktop.setLanguage(getLang());
+  document.title = t(PRODUCT_NAME);
+}
+tellLanguage();
+subscribeLang(tellLanguage);
 
 const container = document.getElementById('root');
 if (container === null) {

@@ -1,9 +1,9 @@
-import { Avatar, formatPhone, Icon, Menu, PRODUCT_NAME, SearchInput, Tooltip } from '@desk/ui';
+import { Avatar, formatPhone, Icon, Menu, PRODUCT_NAME, SearchInput, t, Tooltip } from '@desk/ui';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuthState, useAuthStore } from '../app/auth-context';
-import { KEYPHONE_LABELS, troubleOf } from '../keyphone/keyphone-labels';
+import { keyphoneLabel, troubleOf } from '../keyphone/keyphone-labels';
 
 import { SEARCH_PATH, SETTINGS_PATH } from './pages';
 
@@ -42,8 +42,8 @@ function SearchBox({ searchRef }: Pick<TitleBarProps, 'searchRef'>): ReactElemen
     <SearchInput
       ref={searchRef}
       className="titlebar__search"
-      label="번호나 메모로 검색"
-      placeholder="번호 · 메모 검색"
+      label={t('번호나 메모로 검색')}
+      placeholder={t('번호 · 메모 검색')}
       autoComplete="off"
       maxLength={SEARCH_MAX_LENGTH}
       shortcutKeys={['Ctrl', 'K']}
@@ -80,7 +80,7 @@ function MeMenu({ profile }: Pick<TitleBarProps, 'profile'>): ReactElement {
     [
       {
         kind: 'item',
-        label: '설정',
+        label: t('설정'),
         icon: 'sliders',
         onSelect: () => {
           void navigate(SETTINGS_PATH);
@@ -93,7 +93,7 @@ function MeMenu({ profile }: Pick<TitleBarProps, 'profile'>): ReactElement {
           [
             {
               kind: 'item',
-              label: '로그아웃',
+              label: t('로그아웃'),
               icon: 'logout',
               onSelect: () => {
                 void auth.logout();
@@ -111,7 +111,7 @@ function MeMenu({ profile }: Pick<TitleBarProps, 'profile'>): ReactElement {
         <button
           type="button"
           className="me-btn"
-          aria-label={profile === null ? '메뉴' : `${profile.name} 메뉴`}
+          aria-label={profile === null ? t('메뉴') : t('{0} 메뉴', profile.name)}
         >
           {profile === null ? (
             <span className="avatar" aria-hidden="true">
@@ -129,7 +129,7 @@ function MeMenu({ profile }: Pick<TitleBarProps, 'profile'>): ReactElement {
 export function TitleBar({ profile, keyphone, searchRef }: TitleBarProps): ReactElement {
   const location = useLocation();
   const seat = profile?.phones[0];
-  const keyphoneLabel = KEYPHONE_LABELS[keyphone];
+  const keyphoneText = keyphoneLabel(keyphone);
 
   return (
     <header className="titlebar">
@@ -137,7 +137,7 @@ export function TitleBar({ profile, keyphone, searchRef }: TitleBarProps): React
         <span className="appicon" aria-hidden="true">
           <Icon name="phone" size={12} />
         </span>
-        <span className="titlebar__name">{PRODUCT_NAME}</span>
+        <span className="titlebar__name">{t(PRODUCT_NAME)}</span>
       </div>
       <div className="titlebar__center">
         {/* 검색 화면에서 주소의 검색어가 바뀌면 칸의 글자도 그 값으로 새로 시작한다. */}
@@ -146,7 +146,7 @@ export function TitleBar({ profile, keyphone, searchRef }: TitleBarProps): React
       <div className="titlebar__end">
         {seat !== undefined && (
           <Tooltip
-            label={[seat.label, formatPhone(seat.number070), keyphoneLabel]
+            label={[seat.label, formatPhone(seat.number070), keyphoneText]
               .filter((part) => part !== null)
               .join(' · ')}
           >

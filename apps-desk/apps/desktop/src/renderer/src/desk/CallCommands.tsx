@@ -1,4 +1,4 @@
-import { Button, buttonClassName, Icon, Menu, Tooltip } from '@desk/ui';
+import { Button, buttonClassName, Icon, Menu, t, Tooltip } from '@desk/ui';
 import { Link, useNavigate } from 'react-router';
 
 import { useAnsweredByChoice, useBrandEntries } from './call-edits';
@@ -35,7 +35,7 @@ function useMoreSections(call: CommandCall): MenuRootSections {
   if (call.brandName === null) {
     edits.push({
       kind: 'step',
-      label: '브랜드 정하기',
+      label: t('브랜드 정하기'),
       icon: 'tag',
       disabled: brands.length === 0,
       sections: [brands],
@@ -44,7 +44,7 @@ function useMoreSections(call: CommandCall): MenuRootSections {
   if (call.status === 'ANSWERED') {
     edits.push({
       kind: 'step',
-      label: '받은 사람 고치기',
+      label: t('받은 사람 고치기'),
       icon: 'user',
       disabled: answeredBy === null,
       sections: answeredBy === null ? [] : [[answeredBy]],
@@ -53,7 +53,7 @@ function useMoreSections(call: CommandCall): MenuRootSections {
   if (callerNumber !== null) {
     edits.push({
       kind: 'item',
-      label: '이 번호 기록 검색',
+      label: t('이 번호 기록 검색'),
       icon: 'search',
       onSelect: () => {
         void navigate(searchPathOf(callerNumber));
@@ -65,7 +65,7 @@ function useMoreSections(call: CommandCall): MenuRootSections {
     [
       {
         kind: 'item',
-        label: '탭 닫기',
+        label: t('탭 닫기'),
         icon: 'x',
         hint: 'Ctrl+W',
         onSelect: () => {
@@ -86,36 +86,36 @@ export function CallCommands({ call, greeting }: CallCommandsProps): ReactElemen
   return (
     <div className="cmdbar__actions">
       {callerNumber !== null && (
-        <Tooltip label="번호 복사" shortcut="Ctrl+Shift+C">
+        <Tooltip label={t('번호 복사')} shortcut="Ctrl+Shift+C">
           <Button
             variant="subtle"
             onClick={() => {
-              copy(callerNumber, '번호를 복사했어요');
+              copy(callerNumber, t('번호를 복사했어요'));
             }}
           >
             <Icon name="copy" size={16} />
-            <span className="cmdbar__label">번호 복사</span>
+            <span className="cmdbar__label">{t('번호 복사')}</span>
           </Button>
         </Tooltip>
       )}
       {greeting !== null && (
-        <Tooltip label="인사말 복사">
+        <Tooltip label={t('인사말 복사')}>
           <Button
             variant="subtle"
             onClick={() => {
-              copy(greeting, '인사말을 복사했어요');
+              copy(greeting, t('인사말을 복사했어요'));
             }}
           >
             <Icon name="message" size={16} />
-            <span className="cmdbar__label">인사말 복사</span>
+            <span className="cmdbar__label">{t('인사말 복사')}</span>
           </Button>
         </Tooltip>
       )}
       {callerNumber !== null && (
-        <Tooltip label="이 번호 기록 검색">
+        <Tooltip label={t('이 번호 기록 검색')}>
           <Link className={buttonClassName({ variant: 'subtle' })} to={searchPathOf(callerNumber)}>
             <Icon name="search" size={16} />
-            <span className="cmdbar__label">기록 검색</span>
+            <span className="cmdbar__label">{t('기록 검색')}</span>
           </Link>
         </Tooltip>
       )}
@@ -125,7 +125,7 @@ export function CallCommands({ call, greeting }: CallCommandsProps): ReactElemen
         sections={sections}
         onOpen={lookups.refresh}
         trigger={
-          <button type="button" className="icon-btn" aria-label="더 보기">
+          <button type="button" className="icon-btn" aria-label={t('더 보기')}>
             <Icon name="more" size={16} />
           </button>
         }

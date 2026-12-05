@@ -1,4 +1,4 @@
-import { ContextMenu, Empty, formatWhen, Loader } from '@desk/ui';
+import { ContextMenu, Empty, formatWhen, Loader, t } from '@desk/ui';
 import { useEffect, useRef } from 'react';
 
 import { useCopy } from '../desk/use-copy';
@@ -26,15 +26,15 @@ function useGroupMenu(callerNumber: string | null): MenuSections {
     [
       {
         kind: 'item',
-        label: '번호 복사',
+        label: t('번호 복사'),
         icon: 'copy',
         onSelect: () => {
-          copy(callerNumber, '번호를 복사했어요');
+          copy(callerNumber, t('번호를 복사했어요'));
         },
       },
       {
         kind: 'item',
-        label: '이 번호만 보기',
+        label: t('이 번호만 보기'),
         icon: 'filter',
         onSelect: () => {
           store.setCallerNumber(callerNumber);
@@ -78,13 +78,13 @@ function GroupRow(props: GroupRowProps): ReactElement {
         <span className="row__main">
           <span className="row__title">
             {group.callerNumber === null ? (
-              '발신번호 표시 제한'
+              t('발신번호 표시 제한')
             ) : (
               <MarkedNumber number={group.callerNumber} query={query} />
             )}
           </span>
           <span className="group-row__meta">
-            {where === '' ? '지역 모름' : where}
+            {where === '' ? t('지역 모름') : where}
             {group.agentNames.length > 0 && ` · ${group.agentNames.join(', ')}`}
           </span>
           {memo !== null && (
@@ -98,10 +98,10 @@ function GroupRow(props: GroupRowProps): ReactElement {
           <span className="group-row__count">
             {group.matchedCount < group.totalCallCount ? (
               <>
-                <b>{group.matchedCount}</b> / {group.totalCallCount}건
+                <b>{group.matchedCount}</b> / {t('{0}건', group.totalCallCount)}
               </>
             ) : (
-              `${group.totalCallCount}건`
+              t('{0}건', group.totalCallCount)
             )}
           </span>
         </span>
@@ -161,7 +161,7 @@ function Body(): ReactElement {
   const store = useSearchStore();
   const { status, groups } = useSearchState();
   if (status === 'failed') {
-    return <LoadFailed title="기록을 불러오지 못했어요" onRetry={store.reload} />;
+    return <LoadFailed title={t('기록을 불러오지 못했어요')} onRetry={store.reload} />;
   }
   if (status === 'loading') {
     return (
@@ -171,7 +171,7 @@ function Body(): ReactElement {
     );
   }
   if (groups.length === 0) {
-    return <Empty icon="search" title="찾은 기록 없음" />;
+    return <Empty icon="search" title={t('찾은 기록 없음')} />;
   }
   return <Rows />;
 }
@@ -194,8 +194,8 @@ export function SearchResults(): ReactElement {
   return (
     <>
       <div className="pane-head">
-        <span className="pane-head__title">{query === '' ? '최근 고객' : `“${query}”`}</span>
-        {status === 'ready' && <span className="pane-head__meta">{total}명</span>}
+        <span className="pane-head__title">{query === '' ? t('최근 고객') : `“${query}”`}</span>
+        {status === 'ready' && <span className="pane-head__meta">{t('{0}명', total)}</span>}
       </div>
       <div ref={scrollRef} className="pane__scroll">
         <Body />
@@ -206,7 +206,7 @@ export function SearchResults(): ReactElement {
           size={SEARCH_PAGE_SIZE}
           total={total}
           totalPages={totalPages}
-          unit="명"
+          unit={t('명')}
           onTurn={store.setPage}
         />
       )}

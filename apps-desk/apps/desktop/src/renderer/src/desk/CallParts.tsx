@@ -1,4 +1,4 @@
-import { Badge, formatPhone, Icon, IconButton, Menu, Tooltip } from '@desk/ui';
+import { Badge, formatPhone, Icon, IconButton, Menu, t, Tooltip } from '@desk/ui';
 
 import { useBrandEntries } from './call-edits';
 import { STATUS_LOOK } from './call-format';
@@ -17,7 +17,7 @@ export function StatusBadge({ status, large = false }: StatusBadgeProps): ReactE
   const look = STATUS_LOOK[status];
   return (
     <Badge tone={look.tone} size={large ? 'l' : 'm'}>
-      {look.label}
+      {t(look.label)}
     </Badge>
   );
 }
@@ -37,7 +37,7 @@ function BrandPicker({ callId }: { readonly callId: number }): ReactElement {
           disabled={brands.length === 0}
         >
           <Icon name="alert" size={16} />
-          브랜드 정하기
+          {t('브랜드 정하기')}
           <Icon name="chevron-down" size={14} />
         </button>
       }
@@ -79,7 +79,7 @@ export function IdentHero(props: IdentHeroProps): ReactElement {
         <span className="ident__brand">{brandName}</span>
       )}
       {regionName === null ? (
-        <span className="ident__region ident__region--none">지역 모름</span>
+        <span className="ident__region ident__region--none">{t('지역 모름')}</span>
       ) : (
         <>
           <span className="ident__region">{regionName}</span>
@@ -106,12 +106,12 @@ export function IdentSub({
     <div className="ident__sub">
       {(inflowSourceName !== null || regionName !== null) && (
         <>
-          <span>{inflowSourceName ?? '유입 경로 없음'}</span>
+          <span>{inflowSourceName ?? t('유입 경로 없음')}</span>
           <i aria-hidden="true" />
         </>
       )}
       {virtualNumber !== null && (
-        <Tooltip label="걸려 온 050">
+        <Tooltip label={t('걸려 온 050')}>
           <span className="ident__vn">{formatPhone(virtualNumber)}</span>
         </Tooltip>
       )}
@@ -139,12 +139,12 @@ export function CallIdent(props: CallIdentProps): ReactElement {
       />
       <div className="ident__caller">
         {callerNumber === null ? (
-          <span className="ident__hidden">발신번호 표시 제한</span>
+          <span className="ident__hidden">{t('발신번호 표시 제한')}</span>
         ) : (
           <>
             <span className="ident__num selectable">{formatPhone(callerNumber)}</span>
-            {previous > 0 && <Badge tone="ring">{previous + 1}번째 문의</Badge>}
-            {previous === 0 && props.showFirst && <Badge>첫 문의</Badge>}
+            {previous > 0 && <Badge tone="ring">{t('{0}번째 문의', previous + 1)}</Badge>}
+            {previous === 0 && props.showFirst && <Badge>{t('첫 문의')}</Badge>}
           </>
         )}
       </div>
@@ -156,13 +156,13 @@ export function Greeting({ text }: { readonly text: string }): ReactElement {
   const copy = useCopy();
   return (
     <div className="greeting">
-      <span className="greeting__label">인사말</span>
+      <span className="greeting__label">{t('인사말')}</span>
       <span className="greeting__text selectable">{text}</span>
       <IconButton
         icon="copy"
-        label="인사말 복사"
+        label={t('인사말 복사')}
         onClick={() => {
-          copy(text, '인사말을 복사했어요');
+          copy(text, t('인사말을 복사했어요'));
         }}
       />
     </div>
@@ -187,12 +187,12 @@ export function TodayLine(props: TodayLineProps): ReactElement | null {
     <div className="today-line">
       {region && (
         <span>
-          오늘 {props.regionName} <b>{props.sameRegionCount}번째</b>
+          {t('오늘 {0}', props.regionName)} <b>{t('{0}번째', props.sameRegionCount)}</b>
         </span>
       )}
       {inflow && (
         <span>
-          {props.inflowSourceName} <b>{props.sameInflowSourceCount}번째</b>
+          {props.inflowSourceName} <b>{t('{0}번째', props.sameInflowSourceCount)}</b>
         </span>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { formatPhone } from '@desk/ui';
+import { formatPhone, t } from '@desk/ui';
 
 import { SEARCH_PATH } from '../shell/pages';
 
@@ -20,7 +20,7 @@ export const STATUS_LOOK: Readonly<Record<CallStatus, StatusLook>> = {
 
 // 번호를 숨기고 건 전화는 서버가 번호를 비워 보낸다.
 export function callerLabel(callerNumber: string | null): string {
-  return callerNumber === null ? '발신번호 표시 제한' : formatPhone(callerNumber);
+  return callerNumber === null ? t('발신번호 표시 제한') : formatPhone(callerNumber);
 }
 
 // 받자마자 읽을 인사말. 브랜드와 지역을 다 알 때만 만든다.

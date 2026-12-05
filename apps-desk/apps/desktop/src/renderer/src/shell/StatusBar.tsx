@@ -1,7 +1,7 @@
-import { Dot, formatPhone } from '@desk/ui';
+import { Dot, formatPhone, t } from '@desk/ui';
 
 import { CONNECTION_LABELS } from '../../../shared/bridge';
-import { KEYPHONE_LABELS, KEYPHONE_TONES, troubleOf } from '../keyphone/keyphone-labels';
+import { KEYPHONE_TONES, keyphoneLabel, troubleOf } from '../keyphone/keyphone-labels';
 import { recordingFetchTrouble } from '../recordings/recording-fetch-labels';
 import { useRecordingFetch } from '../recordings/use-recording-fetch';
 
@@ -30,7 +30,7 @@ export function StatusBar({ profile, connection, keyphone }: StatusBarProps): Re
   const version = useAppVersion();
   const seat = profile?.phones[0];
   const connectionLabel = CONNECTION_LABELS[connection];
-  const keyphoneLabel = KEYPHONE_LABELS[keyphone];
+  const keyphoneText = keyphoneLabel(keyphone);
   const fetchTrouble = recordingFetchTrouble(useRecordingFetch());
 
   return (
@@ -38,17 +38,17 @@ export function StatusBar({ profile, connection, keyphone }: StatusBarProps): Re
       {connectionLabel !== null && (
         <span className="statusbar__item" role="status">
           <Dot tone={CONNECTION_TONES[connection]} />
-          서버 {connectionLabel}
+          {t('서버 {0}', t(connectionLabel))}
         </span>
       )}
-      {keyphoneLabel !== null && (
+      {keyphoneText !== null && (
         <span
           className="statusbar__item"
           role="status"
           data-tone={troubleOf(keyphone) === null ? undefined : 'miss'}
         >
           <Dot tone={KEYPHONE_TONES[keyphone]} />
-          {keyphoneLabel}
+          {keyphoneText}
         </span>
       )}
       {fetchTrouble !== null && (

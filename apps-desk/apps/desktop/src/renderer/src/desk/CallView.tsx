@@ -8,6 +8,7 @@ import {
   formatWhen,
   Icon,
   Loader,
+  t,
 } from '@desk/ui';
 
 import { useLiveState, useLiveStore } from '../live/live-context';
@@ -47,7 +48,7 @@ function OpenStatus({ mine }: { readonly mine: MyCard }): ReactElement {
       <>
         <Badge size="l">
           <Icon name="phone-forward" size={12} />
-          {phase === 'TAKEN' ? '다른 자리에서 당겨받음' : '넘어감'}
+          {phase === 'TAKEN' ? t('다른 자리에서 당겨받음') : t('넘어감')}
         </Badge>
         {where !== null && <span>{where}</span>}
       </>
@@ -59,10 +60,10 @@ function OpenStatus({ mine }: { readonly mine: MyCard }): ReactElement {
       <>
         <Badge tone="ok" size="l">
           <Dot tone="ok" />
-          통화 중
+          {t('통화 중')}
         </Badge>
         <Elapsed since={card.answeredAt} />
-        {card.pickedUp && <span>당겨받음</span>}
+        {card.pickedUp && <span>{t('당겨받음')}</span>}
         <RecordingMark />
       </>
     );
@@ -72,7 +73,7 @@ function OpenStatus({ mine }: { readonly mine: MyCard }): ReactElement {
     <>
       <Badge tone="ring" size="l">
         <Dot tone="ring" live />
-        울리는 중
+        {t('울리는 중')}
       </Badge>
       {/* 받은 시각은 우리 서버의 시계로 잰 것을 쓴다. 통화 시작 시각은 업체의 시계다. */}
       <Elapsed since={ringing?.receivedAt ?? card.startedAt} />
@@ -88,14 +89,14 @@ function LiveStatus({ mine }: { readonly mine: MyCard }): ReactElement {
     return <OpenStatus mine={mine} />;
   }
   if (card.status === 'ANSWERED') {
-    const who = card.answeredVia === 'MOBILE' ? '휴대폰' : card.answeredByName;
+    const who = card.answeredVia === 'MOBILE' ? t('휴대폰') : card.answeredByName;
     return (
       <>
         <StatusBadge status="ANSWERED" large />
         {who !== null && (
           <span>
             {who}
-            {card.pickedUp && ' · 당겨받음'}
+            {card.pickedUp && t(' · 당겨받음')}
           </span>
         )}
       </>
@@ -117,8 +118,8 @@ function PastStatus({ detail }: { readonly detail: CallDetail }): ReactElement {
       {detail.answeredByName !== null && (
         <span>
           {detail.answeredByName}
-          {detail.answeredVia === 'MOBILE' && ' · 휴대폰'}
-          {detail.pickedUp && ' · 당겨받음'}
+          {detail.answeredVia === 'MOBILE' && t(' · 휴대폰')}
+          {detail.pickedUp && t(' · 당겨받음')}
         </span>
       )}
     </>
@@ -139,7 +140,7 @@ function Frame({ status, statusLine, lead, side, call, greeting }: FrameProps): 
     <article
       className="callview"
       data-status={status}
-      aria-label={`${callerLabel(call.callerNumber)} 통화`}
+      aria-label={t('{0} 통화', callerLabel(call.callerNumber))}
     >
       <div className="cmdbar">
         <div className="cmdbar__status">{statusLine}</div>
@@ -228,13 +229,13 @@ export function CallView({ tab }: { readonly tab: CallTab }): ReactElement {
     <div className="idle">
       {tab.failed ? (
         <>
-          <Empty icon="alert" title="통화를 불러오지 못했어요" />
+          <Empty icon="alert" title={t('통화를 불러오지 못했어요')} />
           <Button
             onClick={() => {
               tabs.reload(tab.callId);
             }}
           >
-            다시 불러오기
+            {t('다시 불러오기')}
           </Button>
         </>
       ) : (

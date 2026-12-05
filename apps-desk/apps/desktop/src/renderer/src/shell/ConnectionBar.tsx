@@ -1,4 +1,4 @@
-import { Button, formatPhone, InfoBar } from '@desk/ui';
+import { Button, formatPhone, InfoBar, t } from '@desk/ui';
 
 import type { KeyphoneTrouble } from '../keyphone/keyphone-labels';
 import type { PcSeat } from '../keyphone/pc-seat';
@@ -19,17 +19,17 @@ export function ConnectionBar({ status, onRetry }: ConnectionBarProps): ReactEle
         <InfoBar
           tone="miss"
           icon="link-off"
-          title="서버 연결 끊김"
+          title={t('서버 연결 끊김')}
           actions={
             <Button size="s" onClick={onRetry}>
-              다시 연결
+              {t('다시 연결')}
             </Button>
           }
         >
-          울림이 오지 않아요
+          {t('울림이 오지 않아요')}
         </InfoBar>
       ) : (
-        <InfoBar tone="warn" icon="refresh" title="다시 연결하는 중" />
+        <InfoBar tone="warn" icon="refresh" title={t('다시 연결하는 중')} />
       )}
     </div>
   );
@@ -51,7 +51,7 @@ export function KeyphoneBar({ trouble, onRetry }: KeyphoneBarProps): ReactElemen
         title={trouble.title}
         actions={
           <Button size="s" onClick={onRetry}>
-            다시 연결
+            {t('다시 연결')}
           </Button>
         }
       >
@@ -103,8 +103,8 @@ function seatText(seat: PcSeat): string {
 export function SeatBar({ pcSeat, mySeat }: SeatBarProps): ReactElement {
   return (
     <div className="conn-slot">
-      <InfoBar tone="warn" icon="alert" title="배정된 번호와 이 PC의 키폰 번호가 달라요">
-        이 PC: {seatText(pcSeat)} · 배정: {seatText(mySeat)}
+      <InfoBar tone="warn" icon="alert" title={t('배정된 번호와 이 PC의 키폰 번호가 달라요')}>
+        {t('이 PC: {0} · 배정: {1}', seatText(pcSeat), seatText(mySeat))}
       </InfoBar>
     </div>
   );
@@ -121,14 +121,14 @@ export function UpdateBar({ version, onRestart }: UpdateBarProps): ReactElement 
     <div className="conn-slot">
       <InfoBar
         icon="download"
-        title={`새 버전 ${version} 준비됨`}
+        title={t('새 버전 {0} 준비됨', version)}
         actions={
           <Button size="s" onClick={onRestart}>
-            다시 시작
+            {t('다시 시작')}
           </Button>
         }
       >
-        다시 시작하면 적용돼요
+        {t('다시 시작하면 적용돼요')}
       </InfoBar>
     </div>
   );

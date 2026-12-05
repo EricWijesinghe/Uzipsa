@@ -12,6 +12,7 @@ import {
   PaneHead,
   Segmented,
   StaticListRow,
+  t,
 } from '@desk/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -44,21 +45,26 @@ function useRowMenu(callerNumber: string | null, onOpen: (() => void) | null): M
   const navigate = useNavigate();
   const entries: MenuEntry[] = [];
   if (onOpen !== null) {
-    entries.push({ kind: 'item', label: '탭으로 열기', icon: 'arrow-up-right', onSelect: onOpen });
+    entries.push({
+      kind: 'item',
+      label: t('탭으로 열기'),
+      icon: 'arrow-up-right',
+      onSelect: onOpen,
+    });
   }
   if (callerNumber !== null) {
     entries.push(
       {
         kind: 'item',
-        label: '번호 복사',
+        label: t('번호 복사'),
         icon: 'copy',
         onSelect: () => {
-          copy(callerNumber, '번호를 복사했어요');
+          copy(callerNumber, t('번호를 복사했어요'));
         },
       },
       {
         kind: 'item',
-        label: '이 번호 기록 검색',
+        label: t('이 번호 기록 검색'),
         icon: 'search',
         onSelect: () => {
           void navigate(searchPathOf(callerNumber));
@@ -105,11 +111,11 @@ function LiveRow({ call, openable, here, selected, onOpen }: LiveRowProps): Reac
     title: callerLabel(call.callerNumber),
     description: (
       <>
-        {call.brandName ?? '브랜드 미확인'}
+        {call.brandName ?? t('브랜드 미확인')}
         {unlocated && (
           <>
             {' · '}
-            <span className="t-warn">울리는 자리 없음</span>
+            <span className="t-warn">{t('울리는 자리 없음')}</span>
           </>
         )}
         {!unlocated &&
@@ -123,7 +129,7 @@ function LiveRow({ call, openable, here, selected, onOpen }: LiveRowProps): Reac
         <span className="call-row__time">
           {formatClock(elapsedSeconds(call.answeredAt ?? call.receivedAt, now))}
         </span>
-        {here && <span className="call-row__who call-row__who--me">내 자리</span>}
+        {here && <span className="call-row__who call-row__who--me">{t('내 자리')}</span>}
       </>
     ),
   };
@@ -147,15 +153,15 @@ interface TodayRowProps {
 
 function resultOf(call: CallSummary, mine: boolean): ReactNode {
   if (call.status === 'MISSED') {
-    return <Badge tone="miss">부재중</Badge>;
+    return <Badge tone="miss">{t('부재중')}</Badge>;
   }
   if (call.status === 'UNKNOWN') {
-    return <Badge>미확인</Badge>;
+    return <Badge>{t('미확인')}</Badge>;
   }
   return (
     <span className={mine ? 'call-row__who call-row__who--me' : 'call-row__who'}>
-      {mine ? '나' : (call.answeredByName ?? '')}
-      {call.pickedUp && ' · 당겨받음'}
+      {mine ? t('나') : (call.answeredByName ?? '')}
+      {call.pickedUp && t(' · 당겨받음')}
     </span>
   );
 }
@@ -184,7 +190,7 @@ function TodayRow({ call, mine, selected, onOpen }: TodayRowProps): ReactElement
           </span>
         }
         title={callerLabel(call.callerNumber)}
-        description={where.length === 0 ? '050 정보 없음' : where.join(' · ')}
+        description={where.length === 0 ? t('050 정보 없음') : where.join(' · ')}
         trailing={
           <>
             <span className="call-row__time">{formatTime(call.startedAt)}</span>
@@ -237,24 +243,24 @@ export function TodayPane(): ReactElement {
   return (
     <>
       <PaneHead
-        title="오늘"
-        meta={`${ended.length + live.calls.length}통`}
+        title={t('오늘')}
+        meta={t('{0}통', ended.length + live.calls.length)}
         actions={
           panes.collapsed.today ? (
-            <IconButton icon="x" label="목록 닫기" onClick={panes.close} />
+            <IconButton icon="x" label={t('목록 닫기')} onClick={panes.close} />
           ) : undefined
         }
       />
       <div className="today__filter">
         <Segmented
-          label="목록 거르기"
+          label={t('목록 거르기')}
           size="s"
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: '전체' },
-            { value: 'mine', label: '내가 받은 전화' },
-            { value: 'missed', label: `부재중 ${missed.length}` },
+            { value: 'all', label: t('전체') },
+            { value: 'mine', label: t('내가 받은 전화') },
+            { value: 'missed', label: t('부재중 {0}', missed.length) },
           ]}
         />
       </div>
@@ -262,8 +268,8 @@ export function TodayPane(): ReactElement {
         {showLive && ringing.length > 0 && (
           <>
             <GroupHead>
-              울리는 중
-              <Count quiet value={ringing.length} label={`울리는 전화 ${ringing.length}통`} />
+              {t('울리는 중')}
+              <Count quiet value={ringing.length} label={t('울리는 전화 {0}통', ringing.length)} />
             </GroupHead>
             {ringing.map(liveRow)}
           </>
@@ -271,13 +277,17 @@ export function TodayPane(): ReactElement {
         {showLive && talking.length > 0 && (
           <>
             <GroupHead>
-              통화 중
-              <Count quiet value={talking.length} label={`통화 중인 전화 ${talking.length}통`} />
+              {t('통화 중')}
+              <Count
+                quiet
+                value={talking.length}
+                label={t('통화 중인 전화 {0}통', talking.length)}
+              />
             </GroupHead>
             {talking.map(liveRow)}
           </>
         )}
-        {showLive && <GroupHead>지난 전화</GroupHead>}
+        {showLive && <GroupHead>{t('지난 전화')}</GroupHead>}
         {shown.map((call) => (
           <TodayRow
             key={call.callId}
@@ -291,7 +301,7 @@ export function TodayPane(): ReactElement {
         ))}
         {shown.length === 0 && loaded && (
           <div className="empty">
-            <div className="empty__desc">{EMPTY_LABELS[filter]}</div>
+            <div className="empty__desc">{t(EMPTY_LABELS[filter])}</div>
           </div>
         )}
         {!loaded && (

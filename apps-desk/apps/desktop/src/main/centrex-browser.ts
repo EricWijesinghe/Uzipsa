@@ -1,5 +1,7 @@
 import { BrowserWindow, session } from 'electron';
 
+import { t } from '@desk/ui/i18n';
+
 import { isCentrexUrl } from './centrex-pages';
 
 import type { CentrexBrowser } from './recording-fetch-types';
@@ -73,7 +75,7 @@ export function createCentrexBrowser(options: CentrexBrowserOptions): CentrexBro
       width: WIDTH,
       height: HEIGHT,
       show: false,
-      title: options.title,
+      title: t(options.title),
       autoHideMenuBar: true,
       minimizable: false,
       maximizable: false,

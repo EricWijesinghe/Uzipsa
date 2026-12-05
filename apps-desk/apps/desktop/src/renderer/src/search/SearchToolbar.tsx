@@ -1,4 +1,4 @@
-import { buttonClassName, formatPhone, IconButton, Segmented, Toggle } from '@desk/ui';
+import { buttonClassName, formatPhone, IconButton, Segmented, t, Toggle } from '@desk/ui';
 
 import { useLookupState } from '../desk/desk-context';
 import { FilterMenu } from '../history/FilterMenu';
@@ -24,14 +24,14 @@ export function SearchToolbar(): ReactElement {
 
   return (
     <div className="toolbar">
-      <span className="toolbar__title">검색</span>
+      <span className="toolbar__title">{t('검색')}</span>
       {callerNumber !== null && (
         <span className={buttonClassName({ size: 's' }, 'filter-btn filter-chip')} data-set="true">
-          고객 번호 <b>{formatPhone(callerNumber)}</b>
+          {t('고객 번호')} <b>{formatPhone(callerNumber)}</b>
           <IconButton
             size="s"
             icon="x"
-            label="번호 조건 지우기"
+            label={t('번호 조건 지우기')}
             onClick={() => {
               store.setCallerNumber(null);
             }}
@@ -40,9 +40,9 @@ export function SearchToolbar(): ReactElement {
       )}
       <Segmented
         size="s"
-        label="기간"
+        label={t('기간')}
         value={period}
-        options={PERIODS}
+        options={PERIODS.map((option) => ({ ...option, label: t(option.label) }))}
         onChange={store.setPeriod}
       />
       <span className="toolbar__sep" aria-hidden="true" />
@@ -53,18 +53,18 @@ export function SearchToolbar(): ReactElement {
           store.setFilters({ mine });
         }}
       >
-        내가 받은 전화
+        {t('내가 받은 전화')}
       </Toggle>
       <FilterMenu
-        label="브랜드"
+        label={t('브랜드')}
         value={filters.brand === null ? ALL : String(filters.brand)}
-        options={[...namedOptions(lookups.brands), { value: 'none', label: '브랜드 미확인' }]}
+        options={[...namedOptions(lookups.brands), { value: 'none', label: t('브랜드 미확인') }]}
         onChange={(value) => {
           store.setFilters({ brand: value === 'none' ? 'none' : idOf(value) });
         }}
       />
       <FilterMenu
-        label="지역"
+        label={t('지역')}
         value={filters.regionId ?? ALL}
         options={namedOptions(lookups.regions)}
         onChange={(value) => {
@@ -72,7 +72,7 @@ export function SearchToolbar(): ReactElement {
         }}
       />
       <FilterMenu
-        label="유입 경로"
+        label={t('유입 경로')}
         value={filters.inflowSourceId === null ? ALL : String(filters.inflowSourceId)}
         options={namedOptions(lookups.inflowSources)}
         onChange={(value) => {
@@ -80,7 +80,7 @@ export function SearchToolbar(): ReactElement {
         }}
       />
       <FilterMenu
-        label="받은 사람"
+        label={t('받은 사람')}
         value={filters.answeredByUserId ?? ALL}
         // 그만둔 사람이 받은 지난 통화도 찾을 수 있게 모두 보인다.
         options={namedOptions(lookups.users)}

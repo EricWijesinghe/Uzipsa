@@ -1,5 +1,5 @@
 import { errorMessage, hasErrorCode } from '@desk/api';
-import { Button, Checkbox, Field, Icon, IconButton, InfoBar, Input } from '@desk/ui';
+import { Button, Checkbox, Field, Icon, IconButton, InfoBar, Input, t } from '@desk/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import { useAuthStore } from '../app/auth-context';
@@ -97,9 +97,9 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
       <span className="login__mark" aria-hidden="true">
         <Icon name="phone" size={24} />
       </span>
-      <h1 className="login__title">상담 데스크</h1>
+      <h1 className="login__title">{t('상담 데스크')}</h1>
       <form className="login__form" noValidate onSubmit={onSubmit}>
-        <Field label="이메일">
+        <Field label={t('이메일')}>
           <Input
             ref={loginIdRef}
             autoComplete="username"
@@ -112,7 +112,7 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
             }}
           />
         </Field>
-        <Field label="비밀번호">
+        <Field label={t('비밀번호')}>
           <div className="login__pw">
             <Input
               ref={passwordRef}
@@ -126,7 +126,7 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
             />
             <IconButton
               icon={revealed ? 'lock' : 'eye'}
-              label={revealed ? '비밀번호 가리기' : '비밀번호 보기'}
+              label={revealed ? t('비밀번호 가리기') : t('비밀번호 보기')}
               pressed={revealed}
               onClick={() => {
                 setRevealed((current) => !current);
@@ -135,7 +135,7 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
           </div>
         </Field>
         {askingCode && (
-          <Field label="인증 코드">
+          <Field label={t('인증 코드')}>
             <Input
               ref={codeRef}
               inputMode="numeric"
@@ -150,10 +150,10 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
         )}
         <div className="login__row">
           <Checkbox checked={remember} onChange={setRemember}>
-            아이디 기억
+            {t('아이디 기억')}
           </Checkbox>
         </div>
-        {notice !== null && <InfoBar tone={notice.tone}>{notice.text}</InfoBar>}
+        {notice !== null && <InfoBar tone={notice.tone}>{t(notice.text)}</InfoBar>}
         <Button
           type="submit"
           variant="primary"
@@ -162,7 +162,7 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
           className="login__submit"
           loading={loading}
         >
-          로그인
+          {t('로그인')}
         </Button>
       </form>
       <div className="login__links">
@@ -173,7 +173,7 @@ export function LoginForm({ expired }: LoginFormProps): ReactElement {
             setNotice(FORGOT);
           }}
         >
-          비밀번호를 잊었어요
+          {t('비밀번호를 잊었어요')}
         </Button>
       </div>
       <div className="login__foot">{version}</div>
