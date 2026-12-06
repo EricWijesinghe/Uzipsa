@@ -1,6 +1,5 @@
-// The flowing tab bar (owner, m36): a pill glides to the chosen tab with a liquid stretch, the icons crossfade from
-// outline to filled. On glass the bar floats as `bar` glass over the cool backdrop; on tier S it is the flat bar of
-// the design guide, the pill a faint tint. Structural props, so expo-router's `tabBar` passes its own straight in.
+// The flowing tab bar (m36): a pill glides to the chosen tab, icons crossfade outline to filled; tier S is the flat
+// bar of the design guide. Structural props, so expo-router's `tabBar` passes its own straight in.
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,

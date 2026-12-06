@@ -16,8 +16,7 @@ export const GLASS_TEXT = [light.ink, light.inkSoft] as const;
 /** Dialogs hold forms: hints and errors too, which is why the dialog tint is the densest. */
 export const DIALOG_TEXT = [...GLASS_TEXT, light.inkMuted, light.danger] as const;
 
-// α of the white tint per material and tier. G2 (iOS 15-25) has no live blur until expo-blur ships with a native
-// release, so it takes the fake-glass (G3) values.
+// α of the white tint per material and tier. G2 takes the G3 values: phones without expo-blur draw no live blur.
 export const glassAlpha: Record<GlassMaterial, Record<GlassTier, number>> = {
   bar: { G1: 0.85, W: 0.85, G2: 0.9, G3: 0.9, G3lite: 0.94, S: 1 },
   sheet: { G1: 0.86, W: 0.86, G2: 0.96, G3: 0.96, G3lite: 0.98, S: 1 },
