@@ -15,6 +15,8 @@ import {
   FlowPressable,
   FlowTabBar,
   flowTo,
+  showsContent,
+  withFlow,
   GlassProvider,
   LiteGlassProvider,
   sheetFlow,
@@ -122,6 +124,19 @@ describe('screen flow', () => {
       Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
       delete (globalThis as { document?: unknown }).document;
     }
+  });
+
+  it('waits for a pushed screen to show words, not its empty container, and wraps the router on the web only', () => {
+    expect(showsContent([{ type: 'childList', addedNodes: [{ textContent: '' }] }])).toBe(false);
+    expect(showsContent([{ type: 'attributes' }])).toBe(false);
+    expect(showsContent([{ type: 'childList', addedNodes: [{ textContent: '예약 상세' }] }])).toBe(true);
+    expect(showsContent([{ type: 'childList', removedNodes: [{}] }])).toBe(true);
+    const r = { push: jest.fn(), canGoBack: () => true };
+    expect(withFlow(r, 'ios')).toBe(r);
+    const wrapped = withFlow(r, 'web');
+    wrapped.push('/x'); // no view transitions here: the push runs at once
+    expect(r.push).toHaveBeenCalledWith('/x');
+    expect(wrapped.canGoBack()).toBe(true);
   });
 
   it('keeps a crossfade under reduce motion', () => {
@@ -252,7 +267,9 @@ describe('FlowTabBar', () => {
         <FlowTabBar {...props} />
       </LiteGlassProvider>,
     );
-    expect(JSON.stringify(screen.toJSON())).toContain('radial-gradient');
+    // Floats over the page (which scrolls on under the glass), with no backdrop strip behind it.
+    expect(JSON.stringify(screen.toJSON())).toContain('"position":"absolute"');
+    expect(JSON.stringify(screen.toJSON())).not.toContain('radial-gradient');
     await render(
       <LiteGlassProvider on={false}>
         <FlowTabBar {...props} />

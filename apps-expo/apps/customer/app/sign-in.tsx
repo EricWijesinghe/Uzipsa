@@ -1,6 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../src/router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,7 +81,8 @@ export default function SignIn() {
   return (
     <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView style={s.screen} behavior="padding">
-        {step.kind === 'code' ? (
+        {/* Why sign-in opened (a gated action), on the first step only; opened directly, there is nothing to explain. */}
+        {reason && step.kind === 'phone' ? (
           <View style={s.sheetHead}>
             <Txt variant="title">{t(REASON_TITLE[reason ?? 'generic'] ?? 'guestSheetTitle')}</Txt>
             <Txt variant="small" color={light.inkSoft}>

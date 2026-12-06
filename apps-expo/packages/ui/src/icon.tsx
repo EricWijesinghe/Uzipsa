@@ -8,13 +8,14 @@ const ALIAS: Record<string, IconId> = {
   svc_appliance: 'group_appliance_clean',
   group_move_clean: 'svc_move',
   c_banner: 'c_marketing',
-  c_owner_account: 'c_settings',
-  c_audit: 'c_monitor',
-  c_privacy: 'c_customers',
-  c_rules: 'c_staff',
-  c_notify: 'c_chat',
-  c_renewals: 'c_bookings',
-  c_phone_orders: 'c_customers',
+  // Each side-menu entry keeps its own picture: no two rows of the console menu share one.
+  c_owner_account: 'manager_avatar',
+  c_audit: 'notice_pin',
+  c_privacy: 'menu_privacy',
+  c_rules: 'menu_terms',
+  c_notify: 'news_megaphone',
+  c_renewals: 'menu_subscriptions',
+  c_phone_orders: 'chat_hours',
 };
 
 /** An office's own icon: the public link the server sends in place of a bundled key. */

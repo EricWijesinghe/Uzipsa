@@ -2,7 +2,7 @@
 // home 내 쿠폰함 carry a 쿠폰 받기 button; the server gives each customer one (POST /v1/me/coupon-kinds/{id}/claim).
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from './router';
 import { useState } from 'react';
 
 import { claimCouponKind, isApiError, queryKeys, useApi } from '@uzipsa/api';

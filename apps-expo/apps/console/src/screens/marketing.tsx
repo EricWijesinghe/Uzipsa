@@ -173,7 +173,8 @@ function Coupons() {
                       : t('v9CouponOffState')}
                   </Td>
                   <Td muted>{untilText(t, lang, k)}</Td>
-                  <Td muted>{`${k.used} / ${k.given}`}</Td>
+                  {/* Older servers and new kinds may leave the counts out: they read as 0, never "undefined". */}
+                  <Td muted>{`${k.used ?? 0} / ${k.given ?? 0}`}</Td>
                 </Tr>
               ))}
             </Table>

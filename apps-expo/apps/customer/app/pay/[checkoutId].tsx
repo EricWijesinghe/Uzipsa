@@ -1,6 +1,7 @@
-import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useRef, useState } from 'react';
-import { Linking, StyleSheet } from 'react-native';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
@@ -90,21 +91,24 @@ export default function PayPage() {
     <SafeAreaView style={s.screen}>
       <BackHeader title={t('apPgTitle')} />
       {url ? null : <Loading error={{ code: 'not_found' }} onRetry={() => router.back()} />}
-      <WebView
-        source={{ uri: url ?? 'about:blank' }}
-        originWhitelist={['*']}
-        onShouldStartLoadWithRequest={onRequest}
-        // Android drops some card-app links fired inside a card company's frame; they show up here instead.
-        onError={(e) => {
-          if (!isWebUrl(e.nativeEvent.url)) handoff(e.nativeEvent.url);
-        }}
-        javaScriptEnabled
-        domStorageEnabled
-        thirdPartyCookiesEnabled
-        sharedCookiesEnabled
-        setSupportMultipleWindows={false}
-        style={s.web}
-      />
+      {/* The web build pays on Toss's own page (openPayPage); this screen holds the in-app page on phones only. */}
+      {url && Platform.OS !== 'web' ? (
+        <WebView
+          source={{ uri: url ?? 'about:blank' }}
+          originWhitelist={['*']}
+          onShouldStartLoadWithRequest={onRequest}
+          // Android drops some card-app links fired inside a card company's frame; they show up here instead.
+          onError={(e) => {
+            if (!isWebUrl(e.nativeEvent.url)) handoff(e.nativeEvent.url);
+          }}
+          javaScriptEnabled
+          domStorageEnabled
+          thirdPartyCookiesEnabled
+          sharedCookiesEnabled
+          setSupportMultipleWindows={false}
+          style={s.web}
+        />
+      ) : null}
       <ConfirmDialog
         visible={leave !== null}
         title={t('payLeaveTitle')}

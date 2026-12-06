@@ -95,7 +95,7 @@ describe('browse', () => {
     expect(await screen.findByText('추천 서비스')).toBeTruthy();
     expect(await screen.findByText('주방만 깔끔하게')).toBeTruthy();
     expect(screen.getByText('파트너 모집 중')).toBeTruthy();
-    expect(screen.getByText('1 / 1')).toBeTruthy();
+    expect(screen.queryByText('1 / 1')).toBeNull(); // one banner: no pager
     await fireEvent.press(screen.getByText('싱크대와 가스레인지까지'));
     expect(await screen.findByText('상담 신청')).toBeTruthy();
   });

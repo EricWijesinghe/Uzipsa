@@ -31,7 +31,8 @@ function SignOffCard({ row }: { row: CutoverSignOffRow }) {
       ) : (
         <>
           <Txt color={light.inkSoft}>{t('cutLastRun', { when: stamp(last.committed_at) })}</Txt>
-          {last.summary_ko ? <Txt>{last.summary_ko}</Txt> : null}
+          {/* The server writes the summary in Korean only: English shows the hash and the run, not Korean text. */}
+          {last.summary_ko && lang === 'ko' ? <Txt>{last.summary_ko}</Txt> : null}
           <Muted>{t('cutHash', { hash: (last.report_hash ?? '').slice(0, 12) })}</Muted>
           {signedCurrent(row) && row.signed ? (
             <Txt>{t('cutSigned', { by: row.signed.by ?? '', when: stamp(row.signed.at) })}</Txt>

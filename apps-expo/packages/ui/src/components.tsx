@@ -2,10 +2,11 @@
 // Copy comes in through props: this package does not know the language.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { PrimaryButton, TextButton } from './controls';
+import { PrimaryButton } from './controls';
 import { GlassToast } from './glass/inputs';
+import { GlassDialog, GlassSheet } from './glass/overlays';
 import { GlassPill } from './glass/pill';
 import { useGlass } from './glass/state';
 import { Icon } from './icon';
@@ -18,15 +19,18 @@ export function SecondaryButton({
   onPress,
   disabled = false,
   icon,
+  tall = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   /** A small line icon before the label (18), as the design draws 주소 추가 and 사진 추가. */
   icon?: ReactNode;
+  /** Beside a PrimaryButton in a footer: as tall as it (52). */
+  tall?: boolean;
 }) {
   const { tier } = useGlass();
-  if (tier !== 'S') return <GlassPill compact {...{ label, onPress, disabled, icon }} />;
+  if (tier !== 'S') return <GlassPill compact={!tall} {...{ label, onPress, disabled, icon }} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +38,7 @@ export function SecondaryButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.secondary, pressed ? s.pressed : null]}
+      style={({ pressed }) => [s.secondary, tall ? s.tall : null, pressed ? s.pressed : null]}
     >
       {icon}
       <Txt variant="label" color={disabled ? light.inkMuted : light.ink}>
@@ -94,7 +98,7 @@ export function FilterChips<K extends string>({
         style={s.chipHit}
       >
         <View style={[s.chip, on ? s.chipOn : null]}>
-          <Txt variant="label" color={on ? light.brand : light.inkSoft}>
+          <Txt variant="label" weight={on ? '700' : undefined} color={on ? light.brand : light.inkSoft}>
             {o.label}
           </Txt>
         </View>
@@ -108,7 +112,8 @@ export function FilterChips<K extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       style={s.chipsRow}
-      contentContainerStyle={[s.chips, { paddingHorizontal: inset }]}
+      // The end keeps a gutter even inside a card, so the last chip never sits flush on the screen edge.
+      contentContainerStyle={[s.chips, { paddingLeft: inset, paddingRight: Math.max(inset, space.gutter) }]}
     >
       {chips}
     </ScrollView>
@@ -175,48 +180,19 @@ export function PayCard({
   );
 }
 
-/** Sheet from the bottom, top radius 28. */
-export function BottomSheet({
-  visible,
-  title,
-  onClose,
-  closeLabel,
-  children,
-}: {
+/** Sheet from the bottom, top radius 28: the glass sheet (the scrim fades in place, only the sheet springs up). */
+export function BottomSheet(props: {
   visible: boolean;
   title: string;
   onClose: () => void;
   closeLabel: string;
   children: ReactNode;
 }) {
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.scrim} accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} />
-      <View style={s.sheet} accessibilityViewIsModal>
-        <View style={s.sheetHead}>
-          <Txt variant="title">{title}</Txt>
-          <TextButton label={closeLabel} onPress={onClose} color={light.inkSoft} />
-        </View>
-        {children}
-      </View>
-    </Modal>
-  );
+  return <GlassSheet {...props} />;
 }
 
-/** Title, one or two lines, a text cancel button and a primary button. */
-export function ConfirmDialog({
-  visible,
-  title,
-  body,
-  confirmLabel,
-  cancelLabel,
-  onConfirm,
-  onCancel,
-  busy = false,
-  confirmDisabled = false,
-  danger = false,
-  children,
-}: {
+/** Title, one or two lines, a cancel and a primary button: the glass dialog (the same on every app). */
+export function ConfirmDialog(props: {
   visible: boolean;
   title: string;
   body?: string;
@@ -231,35 +207,7 @@ export function ConfirmDialog({
   danger?: boolean;
   children?: ReactNode;
 }) {
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={s.dialogScrim}>
-        <View style={s.dialog} accessibilityViewIsModal accessibilityRole="alert">
-          <Txt variant="titleSmall" weight="700">
-            {title}
-          </Txt>
-          {body ? (
-            <Txt variant="small" color={light.inkSoft}>
-              {body}
-            </Txt>
-          ) : null}
-          {children}
-          <View style={s.dialogActions}>
-            <TextButton label={cancelLabel} onPress={onCancel} color={light.inkSoft} disabled={busy} />
-            <View style={s.grow}>
-              <PrimaryButton
-                label={confirmLabel}
-                onPress={onConfirm}
-                busy={busy}
-                disabled={confirmDisabled}
-                danger={danger}
-              />
-            </View>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
+  return <GlassDialog {...props} />;
 }
 
 /** Console page header: title and a one-line hint, optional actions on the right. */
@@ -402,6 +350,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(ToastContext);
 
 const s = StyleSheet.create({
+  tall: { minHeight: 52 },
   secondary: {
     minHeight: MIN_TOUCH,
     borderRadius: radii.pill,
@@ -429,7 +378,8 @@ const s = StyleSheet.create({
     paddingHorizontal: space.md + 2,
     backgroundColor: light.surface,
   },
-  chipOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
+  // The chosen chip reads stronger than the rest: tint, a brand rim and a bold label.
+  chipOn: { backgroundColor: light.primaryTint, borderColor: light.brand },
   info: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, minHeight: 32 },
   // The label keeps its words whole (up to half the row); a long value takes the rest and ends in an ellipsis.
   infoLabel: { flexShrink: 0, maxWidth: '50%' },
@@ -442,27 +392,6 @@ const s = StyleSheet.create({
     padding: space.lg,
     gap: space.sm,
   },
-  scrim: { flex: 1, backgroundColor: 'rgba(23,35,44,0.4)' },
-  sheet: {
-    backgroundColor: light.surface,
-    borderTopLeftRadius: radii.sheet,
-    borderTopRightRadius: radii.sheet,
-    paddingHorizontal: space.gutter,
-    paddingBottom: space.xxl,
-    maxHeight: '85%',
-  },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 },
-  dialogScrim: { flex: 1, backgroundColor: 'rgba(23,35,44,0.4)', justifyContent: 'center', padding: space.xxl },
-  dialog: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 520,
-    backgroundColor: light.surface,
-    borderRadius: radii.card,
-    padding: space.xxl,
-    gap: space.md,
-  },
-  dialogActions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   grow: { flex: 1 },
   pageHeader: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg },
   center: { alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xxl },

@@ -124,7 +124,8 @@ describe('V1 components', () => {
       </BottomSheet>,
     );
     expect(screen.getByText('목록')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    // The glass sheet names both its scrim and its close button 닫기.
+    await fireEvent.press(screen.getAllByRole('button', { name: '닫기' })[0]!);
     expect(onClose).toHaveBeenCalled();
     await unmount();
   });

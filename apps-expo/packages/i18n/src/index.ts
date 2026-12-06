@@ -78,13 +78,29 @@ export function BrandNameProvider({
   return createElement(BrandNameContext.Provider, { value: { ko: ko ?? '', en: en ?? '' } }, children);
 }
 
+const HANGUL = /[\uac00-\ud7a3]/;
+
+/**
+ * The name for `lang`. English without an English name borrows the Korean one only when it is not Hangul, so an
+ * English sentence never reads "우집사 News" (the fallback name stands in).
+ */
+export function brandName(named: Record<Lang, string>, lang: Lang): string {
+  const own = named[lang].trim();
+  if (own) return own;
+  const ko = named.ko.trim();
+  return ko && (lang === 'ko' || !HANGUL.test(ko)) ? ko : FALLBACK_BRAND[lang];
+}
+
+/** A server text for `lang`: Korean-only copy (support hours) is empty in English, so the caller's English stands in. */
+export const textFor = (value: string, lang: Lang): string => (lang === 'en' && HANGUL.test(value) ? '' : value);
+
 /** Typed translate function plus the label helpers that depend on server codes. */
 export function useT() {
   const { t, i18n } = useTranslation();
   const named = useContext(BrandNameContext);
   const lang: Lang = i18n.language === 'en' ? 'en' : 'ko';
   const tt: T = (key, params) => (params ? t(key, params) : t(key));
-  const brand = named[lang].trim() || named.ko.trim() || FALLBACK_BRAND[lang];
+  const brand = brandName(named, lang);
   return { t: tt, lang, ...labels(tt, lang), brand };
 }
 

@@ -72,6 +72,14 @@ export function layoutsFor(home: Home | null): string[] {
 export const QUOTE_STEPS: readonly Step[] = ['type', 'basic', 'space', 'estimate'];
 export const QUESTION_PAGES = 3;
 
+/** The services the move questions (cleaning kind, how full the home is) belong to. */
+const MOVE_QUOTES = new Set(['move_in', 'move_out', 'whole_home']);
+export const asksMoveType = (service: string) => MOVE_QUOTES.has(service);
+
+/** The pages of `service`'s estimate: any other quote service (window, ...) skips the move questions. */
+export const quoteSteps = (service: string): readonly Step[] =>
+  asksMoveType(service) ? QUOTE_STEPS : QUOTE_STEPS.filter((s) => s !== 'type');
+
 /**
  * Start answers: the home picked on the older chooser answers 건물 유형, else it is filed as 기타 (Version 1 asks seven
  * questions and the building type is not one of them); whole-home is a lived-in deep clean.
@@ -79,7 +87,7 @@ export const QUESTION_PAGES = 3;
 export function initialAnswers(service: string, home: Home | null): Answers {
   const wholeHome = service === 'whole_home';
   return {
-    cleaning_type: wholeHome ? 'lived_in_deep_clean' : null,
+    cleaning_type: wholeHome ? 'lived_in_deep_clean' : asksMoveType(service) ? null : 'standard',
     luggage: wholeHome ? 'fully_lived_in' : 'empty',
     building: home === 'apartment' ? 'apartment' : home === 'villa_house' ? 'villa' : 'other',
     home_type: home,

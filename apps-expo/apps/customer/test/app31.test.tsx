@@ -85,7 +85,7 @@ describe('progress timeline (booking_timeline on)', () => {
     await setup(ROUTES, server({ ...OFF, booking_timeline: true }), '/booking/b2');
     expect(await screen.findByText('진행 상황')).toBeTruthy();
     expect(screen.getByText('팀 배정')).toBeTruthy();
-    expect(screen.getByText('01-10 09:00')).toBeTruthy();
+    expect(screen.getByText('1월 10일 오전 9:00')).toBeTruthy();
     expect(screen.getByText('방문 안내')).toBeTruthy();
     expect(screen.getByText('완료')).toBeTruthy();
     expect(screen.queryByText('도착')).toBeNull();

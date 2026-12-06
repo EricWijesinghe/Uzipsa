@@ -230,7 +230,8 @@ describe('chat list labels', () => {
     const clock = () => 'CLOCK';
     expect(threadTime('2030-01-10T01:00:00Z', t, clock, now)).toBe('CLOCK');
     expect(threadTime('2030-01-09T01:00:00Z', t, clock, now)).toBe('어제');
-    expect(threadTime('2030-01-02T01:00:00Z', t, clock, now)).toBe('01.02');
+    expect(threadTime('2030-01-02T01:00:00Z', t, clock, now)).toBe('1월 2일');
+    expect(threadTime('2030-01-02T01:00:00Z', t, clock, now, 'en')).toBe('Jan 2');
   });
 
   it('labels Toss methods and keeps unknown codes', () => {

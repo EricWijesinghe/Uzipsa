@@ -1,12 +1,13 @@
-import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { EmptyState, ListRow, SecondaryButton, Txt, light } from '@uzipsa/ui';
+import { Chevron, EmptyState, ListRow, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { useBooking } from '../../src/api';
 import { methodLabel } from '../../src/flow';
 import { dayLabel, isRefund, useCheckouts, type Checkout } from '../../src/payments';
 import { Loading, Screen } from '../../src/screen';
+import { useRouter } from '../../src/router';
 
 const STATUS: Record<string, MessageKey> = {
   paid: 'paid',
@@ -38,10 +39,14 @@ function PaymentRow({ c }: { c: Checkout }) {
       ]
         .filter(Boolean)
         .join(' · ')}
+      // A refund reads as money back (minus, brand colour); a row that opens its receipt keeps its chevron.
       trailing={
-        <Txt weight="700" color={refund ? light.inkMuted : light.ink}>
-          {won(c.amount)}
-        </Txt>
+        <View style={s.trail}>
+          <Txt weight="700" color={refund ? light.brand : light.ink}>
+            {refund ? `−${won(c.amount)}` : won(c.amount)}
+          </Txt>
+          {opens ? <Chevron /> : null}
+        </View>
       }
       onPress={opens ? () => router.push({ pathname: '/more/payment', params: { id: c.id } }) : undefined}
     />
@@ -56,7 +61,7 @@ export default function Payments() {
   return (
     <Screen title={t('payHistoryTitle')} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {list.data === undefined ? <Loading error={list.error} onRetry={() => void list.refetch()} /> : null}
-      {list.data && items.length === 0 ? <EmptyState message={t('payHistoryEmpty')} /> : null}
+      {list.data && items.length === 0 ? <EmptyState art="pay_wallet" message={t('payHistoryEmpty')} /> : null}
       {items.map((c, i) => (
         <PaymentRow key={c.id || String(i)} c={c} />
       ))}
@@ -64,3 +69,5 @@ export default function Payments() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({ trail: { flexDirection: 'row', alignItems: 'center', gap: space.sm } });

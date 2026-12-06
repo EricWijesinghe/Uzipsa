@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from './router';
 
 import { createThread, listThreads, queryKeys, useApi } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';

@@ -374,7 +374,7 @@ describe('account', () => {
     );
     await savePushToken(api, 'fcm-1');
     expect(await screen.findByText('010-1234-5678')).toBeTruthy();
-    expect(screen.getByText('2026.01.02 가입')).toBeTruthy();
+    expect(screen.getByText('2026년 1월 2일 가입')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('이름'), '김우집');
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(callsTo(calls, 'PATCH', '/v1/me')[0]?.body).toEqual({ name: '김우집' }));
@@ -404,7 +404,7 @@ describe('account', () => {
     await fireEvent.press(screen.getByRole('button', { name: '내려받기 요청' }));
     await waitFor(() => expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('"name": "김고객"') }));
     expect(await screen.findByText('요청했어요. 준비되면 알림을 보내 드릴게요')).toBeTruthy();
-    expect(await screen.findByText('2026.01.02 가입')).toBeTruthy();
+    expect(await screen.findByText('2026년 1월 2일 가입')).toBeTruthy();
   });
 
   it('keeps required consents on and saves the optional ones', async () => {

@@ -19,28 +19,24 @@ import { seoulDate } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { CheckRow, Field, FilterChips, InfoRow, SecondaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
+import { momentLabel } from './flow';
 import { Section } from './screen';
 
 const HOUSE = ['new', 'old', 'occupied'] as const;
 const SLOTS = ['morning', 'afternoon', 'between', 'any'] as const;
 const TEXT_MAX = 300;
-const SEOUL_OFFSET_MS = 9 * 3_600_000;
 
 export function useFeatures() {
   const api = useApi();
   return useQuery({ queryKey: ['features'], queryFn: () => getFeatures(api) }).data ?? {};
 }
 
-/** '01-10 10:05' in Korea time. */
-const seoulTime = (iso: string) =>
-  new Date(Date.parse(iso) + SEOUL_OFFSET_MS).toISOString().slice(5, 16).replace('T', ' ');
-
 /** A 404 (no live link, switch off) shows nothing; the query never retries it. */
 const quiet404 = (count: number, e: unknown) => !(isApiError(e) && e.status === 404) && count < 2;
 
 /** 진행 상황: the steps reached with their time, then the before/after photos the team shared at completion. */
 export function BookingTimeline({ bookingId }: { bookingId: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const api = useApi();
   const on = useFeatures().booking_timeline === true;
   const q = useQuery({
@@ -64,19 +60,21 @@ export function BookingTimeline({ bookingId }: { bookingId: string }) {
       </View>
     ) : null;
   return (
-    <Section title={t('cxTimelineTitle')}>
-      {q.data.steps.length === 0 ? (
-        <Txt variant="small" color={light.inkMuted}>
-          {t('cxTimelineEmpty')}
-        </Txt>
-      ) : (
-        q.data.steps.map((st) => (
-          <InfoRow key={st.step} label={t(`cxStep_${st.step}` as MessageKey)} value={seoulTime(st.at)} />
-        ))
-      )}
-      {photos('before', 'cxPhotosBefore')}
-      {photos('after', 'cxPhotosAfter')}
-    </Section>
+    <View style={s.gutter}>
+      <Section title={t('cxTimelineTitle')}>
+        {q.data.steps.length === 0 ? (
+          <Txt variant="small" color={light.inkMuted}>
+            {t('cxTimelineEmpty')}
+          </Txt>
+        ) : (
+          q.data.steps.map((st) => (
+            <InfoRow key={st.step} label={t(`cxStep_${st.step}` as MessageKey)} value={momentLabel(st.at, lang)} />
+          ))
+        )}
+        {photos('before', 'cxPhotosBefore')}
+        {photos('after', 'cxPhotosAfter')}
+      </Section>
+    </View>
   );
 }
 
@@ -99,15 +97,17 @@ export function BookingIntake({ bookingId }: { bookingId: string }) {
   });
   if (!on || !q.data) return null;
   return (
-    <Section title={t('cxIntakeTitle')}>
-      {q.data.editable === true ? (
-        <IntakeForm bookingId={bookingId} view={q.data} />
-      ) : (
-        <Txt variant="small" color={light.inkMuted}>
-          {t('cxIntakeReadOnly')}
-        </Txt>
-      )}
-    </Section>
+    <View style={s.gutter}>
+      <Section title={t('cxIntakeTitle')}>
+        {q.data.editable === true ? (
+          <IntakeForm bookingId={bookingId} view={q.data} />
+        ) : (
+          <Txt variant="small" color={light.inkMuted}>
+            {t('cxIntakeReadOnly')}
+          </Txt>
+        )}
+      </Section>
+    </View>
   );
 }
 
@@ -236,6 +236,8 @@ const PHOTO = 88;
 const CONTRACT_H = 360;
 
 const s = StyleSheet.create({
+  // The booking screen lays these out edge to edge: they keep the 20 px gutter every other section has.
+  gutter: { paddingHorizontal: space.gutter },
   photoBlock: { gap: space.xs },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   photo: { width: PHOTO, height: PHOTO, borderRadius: radii.card },

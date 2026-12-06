@@ -1,14 +1,26 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getBrand, listMessages, useApi, type Booking } from '@uzipsa/api';
+import { getBrand, isApiError, listMessages, useApi, type Booking } from '@uzipsa/api';
 import { dateLabel, isActive, seoulDate, serviceIcon, v1Stage } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Icon, MIN_TOUCH, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
+import {
+  EmptyState,
+  Icon,
+  MIN_TOUCH,
+  PrimaryButton,
+  SecondaryButton,
+  TextButton,
+  Txt,
+  light,
+  radii,
+  space,
+} from '@uzipsa/ui';
 
 import { useBooking, useServices } from '../../src/api';
 import { BookingIntake, BookingTimeline } from '../../src/booking-extras';
@@ -35,13 +47,23 @@ const ticked = new Map<string, Set<string>>();
 export default function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useT();
+  const router = useRouter();
   const booking = useBooking(id);
   const b = booking.data;
+  // A request (상담 중, 결제 요청) opened from a push or a link shows its tracker, with its pay and cancel actions.
+  if (b && b.status === 0) return <Redirect href={`/request/${b.id}`} />;
+  const missing = isApiError(booking.error) && booking.error.status === 404;
   return (
     <SafeAreaView style={s.screen}>
       <BackHeader title={t('detailTitle')} />
       {b ? (
         <Detail b={b} refreshing={booking.isRefetching} onRefresh={() => void booking.refetch()} />
+      ) : missing ? (
+        <EmptyState
+          art="box_empty"
+          message={t('bkNotFound')}
+          action={<PrimaryButton label={t('bkGoBookings')} onPress={() => router.replace('/bookings')} />}
+        />
       ) : (
         <Loading error={booking.error} onRetry={() => void booking.refetch()} />
       )}
@@ -67,7 +89,9 @@ function Detail({ b, refreshing, onRefresh }: { b: Booking; refreshing: boolean;
   const phone = typeof support === 'string' && support.trim() !== '' ? support.trim() : null;
   const footer = cancelled ? (
     <>
-      <SecondaryButton label={t('bkOpenChat')} onPress={chat} />
+      <View style={s.grow}>
+        <SecondaryButton tall label={t('bkOpenChat')} onPress={chat} />
+      </View>
       <View style={s.grow}>
         <PrimaryButton label={t('bkRequestAgain')} onPress={() => router.push(`/service/${b.service_code}`)} />
       </View>
@@ -81,7 +105,7 @@ function Detail({ b, refreshing, onRefresh }: { b: Booking; refreshing: boolean;
         disabled={cancel.busy}
       />
       <View style={s.grow}>
-        <SecondaryButton label={t('bkOpenChat')} onPress={chat} />
+        <SecondaryButton tall label={t('bkOpenChat')} onPress={chat} />
       </View>
     </>
   ) : null;
@@ -163,17 +187,16 @@ function Detail({ b, refreshing, onRefresh }: { b: Booking; refreshing: boolean;
   );
 }
 
-/** 예약 확정 → 서비스 완료, the step reached filled, the current one a ring (c20, c22). */
+/** 예약 확정 → 서비스 완료: every step reached is filled, the one still ahead an empty grey ring (c20, c22). */
 function Steps({ b }: { b: Booking }) {
   const { t, lang } = useT();
   const done = v1Stage(b) === 'done';
   const finished = typeof b.completed_at === 'string' ? b.completed_at : null;
-  const steps: { label: string; on: boolean; current: boolean; note?: string }[] = [
-    { label: t('bkStepConfirmedV1'), on: true, current: !done },
+  const steps: { label: string; on: boolean; note?: string }[] = [
+    { label: t('bkStepConfirmedV1'), on: true },
     {
       label: t('bkStepCompleted'),
       on: done,
-      current: done,
       note: done && finished ? monthDay(seoulDate(new Date(finished)), lang) : undefined,
     },
   ];
@@ -182,12 +205,9 @@ function Steps({ b }: { b: Booking }) {
       {steps.map((st, i) => (
         <View key={st.label} style={[s.step, i < steps.length - 1 ? s.stepGap : null]}>
           {i < steps.length - 1 ? <View style={[s.rail, steps[i + 1]?.on ? s.railOn : null]} /> : null}
-          <View style={[s.dot, st.on ? s.dotOn : null, st.current ? s.dotCurrent : null]} />
+          <View style={[s.dot, st.on ? s.dotOn : null]} />
           <View style={s.grow}>
-            <Txt
-              weight={st.on || st.current ? '600' : undefined}
-              color={st.on || st.current ? light.ink : light.inkMuted}
-            >
+            <Txt weight={st.on ? '600' : undefined} color={st.on ? light.ink : light.inkMuted}>
               {st.label}
             </Txt>
             {st.note ? (
@@ -369,7 +389,6 @@ const s = StyleSheet.create({
     backgroundColor: light.surface,
   },
   dotOn: { backgroundColor: light.brand, borderColor: light.brand },
-  dotCurrent: { backgroundColor: light.surface, borderColor: light.brand },
   review: {
     flexDirection: 'row',
     alignItems: 'center',

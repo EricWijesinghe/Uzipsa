@@ -11,6 +11,7 @@ import { adminBookings, adminFeatures, adminServices, useSession, type Booking }
 import { v1Stage, visitLabel, STAGE_KEYS } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { Icon, StatusPill, Txt, light, radii, space } from '@uzipsa/ui';
+import { GlassSurface } from '@uzipsa/ui/src/glass';
 
 import { useAdmin } from '../kit';
 import { groupsFor } from '../nav';
@@ -137,7 +138,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   return (
     <View style={s.scrim}>
       <Pressable accessibilityLabel={t('close')} style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View style={s.window} accessibilityViewIsModal>
+      <GlassSurface material="dialog" elevation="e4" style={s.window} accessibilityViewIsModal>
         <View style={s.field}>
           <MaterialIcons name="search" size={20} color={light.inkMuted} />
           <TextInput
@@ -168,7 +169,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         <Txt variant="small" color={light.inkMuted} style={s.hint}>
           {t('cmdKeysHint')}
         </Txt>
-      </View>
+      </GlassSurface>
     </View>
   );
 }
@@ -211,7 +212,7 @@ const s = StyleSheet.create({
     gap: space.sm,
     padding: space.lg,
     borderRadius: radii.card,
-    backgroundColor: light.surface,
+    overflow: 'hidden',
   },
   field: {
     flexDirection: 'row',
@@ -224,7 +225,8 @@ const s = StyleSheet.create({
     borderColor: light.fill,
     backgroundColor: light.surfaceHigh,
   },
-  input: { flex: 1, minHeight: 44, fontSize: 16, color: light.ink },
+  // The field's own ring shows focus; the browser's black outline inside the rounded field goes.
+  input: { flex: 1, minHeight: 44, fontSize: 16, color: light.ink, outlineStyle: 'none' } as object,
   group: { paddingTop: space.sm, paddingHorizontal: space.xs },
   row: {
     flexDirection: 'row',

@@ -11,7 +11,7 @@ import {
   Hairline,
   InfoRow,
   PrimaryButton,
-  TextButton,
+  SecondaryButton,
   Txt,
   light,
   space,
@@ -92,6 +92,7 @@ export function useCancel(bookingId: string, onDone: () => void, couponDiscount 
         confirmLabel={t('cancelBooking')}
         cancelLabel={t('close')}
         busy={busy}
+        danger
         confirmDisabled={!preview.can_cancel}
         onConfirm={() => void confirm(preview)}
         onCancel={() => setPreview(null)}
@@ -145,11 +146,19 @@ export function useCancel(bookingId: string, onDone: () => void, couponDiscount 
                 options={REASONS.map((r) => ({ key: r, label: t(REASON_KEYS[r]) }))}
                 value={reason ?? ('' as Reason)}
                 onChange={(r) => setReason(r === reason ? null : r)}
+                // The sheet already has the gutter: chips line up with the title and wrap instead of running off.
+                inset={0}
+                wrap
               />
-              <PrimaryButton label={cancelCta(preview, t, won)} busy={busy} onPress={() => void confirm(preview)} />
+              <PrimaryButton
+                label={cancelCta(preview, t, won)}
+                busy={busy}
+                danger
+                onPress={() => void confirm(preview)}
+              />
             </>
           ) : null}
-          <TextButton label={t('cancelKeep')} onPress={() => setPreview(null)} color={light.inkSoft} />
+          <SecondaryButton tall label={t('cancelKeep')} onPress={() => setPreview(null)} />
         </View>
       ) : null}
     </BottomSheet>

@@ -1,13 +1,26 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { logout, useApi, useSession } from '@uzipsa/api';
 import { couponUsable, formatKoreanPhone } from '@uzipsa/domain';
 import { LANG_NAMES, useT, type Lang } from '@uzipsa/i18n';
-import { BottomSheet, Chevron, Hairline, Icon, ListRow, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import {
+  BottomSheet,
+  Chevron,
+  ConfirmDialog,
+  Hairline,
+  Icon,
+  ListRow,
+  SecondaryButton,
+  Txt,
+  light,
+  space,
+} from '@uzipsa/ui';
+import { TAB_BAR_SPACE } from '@uzipsa/ui/src/glass';
 
 import { useCoupons, useMe } from '../../src/api';
 import { setCustomerLang } from '../../src/lang';
@@ -17,8 +30,6 @@ import { requireSignIn } from '../../src/sign-in';
 const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 const ICON = 28;
-/** ListRow's own height, so 로그아웃 sits in the same 56 pt row. */
-const ROW_HEIGHT = 56;
 /** A menu row with its flat menu picture in front (m01). */
 const icon = (id: string) => <Icon id={id} size={ICON} />;
 
@@ -34,6 +45,7 @@ export default function More() {
   const me = useMe();
   const coupons = (useCoupons().data ?? []).filter((c) => couponUsable(c));
   const [langSheet, setLangSheet] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const chooseLang = (next: Lang) => {
     setLangSheet(false);
     void setCustomerLang(next);
@@ -118,13 +130,12 @@ export default function More() {
           }
         />
         {signedIn ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void dropPushToken(api).then(() => logout(api))}
-            style={s.logout}
-          >
-            <Txt color={light.inkMuted}>{t('logout')}</Txt>
-          </Pressable>
+          <ListRow
+            leading={<MaterialIcons name="logout" size={ICON} color={light.inkMuted} />}
+            title={t('logout')}
+            trailing={<View />}
+            onPress={() => setLeaving(true)}
+          />
         ) : null}
       </ScrollView>
       <BottomSheet
@@ -135,10 +146,30 @@ export default function More() {
       >
         <View style={s.sheet}>
           {(['ko', 'en'] as const).map((code) => (
-            <ListRow key={code} title={LANG_NAMES[code]} selected={lang === code} onPress={() => chooseLang(code)} />
+            <ListRow
+              key={code}
+              title={LANG_NAMES[code]}
+              selected={lang === code}
+              inset={0}
+              // A choice, not a page: a check on the chosen language instead of a chevron.
+              trailing={lang === code ? <MaterialIcons name="check" size={22} color={light.brand} /> : <View />}
+              onPress={() => chooseLang(code)}
+            />
           ))}
         </View>
       </BottomSheet>
+      <ConfirmDialog
+        visible={leaving}
+        title={t('logoutAsk')}
+        confirmLabel={t('logout')}
+        cancelLabel={t('close')}
+        danger
+        onConfirm={() => {
+          setLeaving(false);
+          void dropPushToken(api).then(() => logout(api));
+        }}
+        onCancel={() => setLeaving(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -147,10 +178,8 @@ const s = StyleSheet.create({
   sheet: { gap: space.sm, paddingBottom: space.lg },
   screen: { flex: 1, backgroundColor: light.surface },
   title: { paddingHorizontal: space.gutter, paddingTop: space.lg, paddingBottom: space.xs },
-  body: { paddingBottom: space.huge },
+  body: { paddingBottom: TAB_BAR_SPACE },
   profile: { paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.lg, gap: space.xs },
   trail: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
   trailText: { flexShrink: 1 },
-  // The label lines up with the row titles after their 28 pt picture and 12 pt gap.
-  logout: { minHeight: ROW_HEIGHT, justifyContent: 'center', paddingLeft: space.gutter + ICON + space.md },
 });

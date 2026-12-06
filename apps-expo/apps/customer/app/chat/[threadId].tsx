@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +31,7 @@ import {
   type BalanceState,
   type QuoteState,
 } from '@uzipsa/domain';
-import { useT } from '@uzipsa/i18n';
+import { textFor, useT } from '@uzipsa/i18n';
 import { Txt, light, radii, space, useToast } from '@uzipsa/ui';
 
 import { useBooking, useThreads } from '../../src/api';
@@ -83,7 +84,9 @@ export default function ChatRoom() {
   });
   const pay = usePay();
   const brandInfo = useQuery({ queryKey: ['brand'], queryFn: () => getBrand(api) });
-  const hours = typeof brandInfo.data?.support_hours === 'string' ? brandInfo.data.support_hours : t('chatHours');
+  const hours =
+    textFor(typeof brandInfo.data?.support_hours === 'string' ? brandInfo.data.support_hours : '', lang) ||
+    t('chatHours');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -134,16 +137,18 @@ export default function ChatRoom() {
   const state = quoteState(list);
   const balance = balanceState(list);
   const general = !thread?.booking_id;
+  // Only a thread that loaded with no message is new: a failed load is still the existing conversation.
+  const fresh = messages.data !== undefined && count === 0;
   const title = !general
     ? t('chatTeamName', { brand })
     : thread?.topic === 'other' || !thread
-      ? count === 0
+      ? fresh
         ? t('chatNew')
         : t('chatGeneral')
       : threadTitle(thread.topic, t, service);
   const stage = booking ? v1Stage(booking) : null;
   const quick = general
-    ? count === 0
+    ? fresh
       ? QUICK_NEW
       : thread?.topic === 'other'
         ? QUICK_GENERAL

@@ -1,6 +1,8 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useEffect, type ComponentProps } from 'react';
+import { Platform } from 'react-native';
 
 import { useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
@@ -20,7 +22,7 @@ function icon(off: Glyph, on: Glyph = off) {
 }
 
 /**
- * 홈 · 내 예약 · 상담 · 더보기 on the flowing tab bar (its pill glides, pages cross-dissolve with a slight shift). Tabs
+ * 홈 · 내 예약 · 상담 · 더보기 on the flowing tab bar (its pill glides, pages cross-dissolve). Tabs
  * stay mounted, so each keeps its scroll position. The 상담 tab shows the unread
  * count; a payment left pending on this device for this member is asked about again on start.
  */
@@ -42,7 +44,15 @@ export default function TabsLayout() {
   }, [signedIn, subject, router]);
 
   return (
-    <Tabs tabBar={(p) => <FlowTabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
+    <Tabs
+      tabBar={(p) => <FlowTabBar {...p} />}
+      // The web dissolves pages in the tab bar (a view transition); native fades over the page colour, never white.
+      screenOptions={{
+        headerShown: false,
+        animation: Platform.OS === 'web' ? 'none' : 'fade',
+        sceneStyle: { backgroundColor: light.surface },
+      }}
+    >
       <Tabs.Screen name="index" options={{ title: t('tabHome'), tabBarIcon: icon('home') }} />
       <Tabs.Screen
         name="bookings"

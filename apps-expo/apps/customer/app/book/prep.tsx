@@ -50,6 +50,7 @@ export default function Prep() {
         </View>
       </Section>
       <ListRow
+        inset={0}
         title={t('dfNoTools')}
         subtitle={t('dfNoToolsBody')}
         onPress={() => void openChat(draft?.service ?? 'other')}

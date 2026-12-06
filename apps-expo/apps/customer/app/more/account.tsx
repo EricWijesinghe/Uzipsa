@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 
 import { queryKeys, updateMe, useApi } from '@uzipsa/api';
@@ -8,6 +8,7 @@ import { useT } from '@uzipsa/i18n';
 import { Field, Hairline, InfoRow, ListRow, SecondaryButton, Txt, light, useToast } from '@uzipsa/ui';
 
 import { useMe } from '../../src/api';
+import { fullDate } from '../../src/flow';
 import { Loading, Screen, Section } from '../../src/screen';
 
 const NAME_MAX = 40;
@@ -17,7 +18,7 @@ const NAME_MAX = 40;
  * No identity verification in V1.
  */
 export default function Account() {
-  const { t, error } = useT();
+  const { t, error, lang } = useT();
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -62,7 +63,7 @@ export default function Account() {
       </Section>
       <InfoRow label={t('accountPhone')} value={formatKoreanPhone(me.data.phone)} />
       <Txt variant="small" color={light.inkMuted}>
-        {t('accountJoined', { date: me.data.created_at.slice(0, 10).replace(/-/g, '.') })}
+        {t('accountJoined', { date: fullDate(me.data.created_at.slice(0, 10), lang) })}
       </Txt>
       <Hairline />
       <ListRow inset={0} title={t('pvManage')} onPress={() => router.push('/more/consents')} />

@@ -1,8 +1,9 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useT } from '@uzipsa/i18n';
-import { EmptyState, ListRow } from '@uzipsa/ui';
+import { EmptyState, ListRow, light } from '@uzipsa/ui';
 
 import { pick, useContent } from '../../src/api';
 import { LegalList, News } from '../../src/more-content';
@@ -16,13 +17,18 @@ function Faq() {
   return (
     <Screen title={t('moreFaq')} onRefresh={() => void content.refetch()} refreshing={content.isRefetching}>
       {content.data === undefined ? <Loading error={content.error} onRetry={() => void content.refetch()} /> : null}
-      {content.data?.length === 0 ? <EmptyState message={t('noContent')} /> : null}
+      {content.data?.length === 0 ? <EmptyState art="faq_bubble" message={t('noContent')} /> : null}
       {(content.data ?? []).map((c) => (
         <ListRow
           key={c.id}
           title={pick(c.title, lang)}
-          subtitle={open === c.id ? pick(c.body?.text, lang) : c.created_at?.slice(0, 10).replace(/-/g, '.')}
+          subtitle={open === c.id ? pick(c.body?.text, lang) : undefined}
           selected={open === c.id}
+          inset={0}
+          // It opens in place: the chevron points down, and up once open (not the arrow of a page that opens).
+          trailing={
+            <MaterialIcons name={open === c.id ? 'expand-less' : 'expand-more'} size={24} color={light.inkMuted} />
+          }
           onPress={() => setOpen(open === c.id ? null : c.id)}
         />
       ))}

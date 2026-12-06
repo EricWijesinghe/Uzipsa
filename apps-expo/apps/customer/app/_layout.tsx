@@ -3,7 +3,7 @@ import { loadAsync } from 'expo-font';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
@@ -29,6 +29,11 @@ const queryClient = createQueryClient();
 const realtime = new Realtime(api);
 bindRealtime(queryClient, realtime, 'customer');
 installErrorReporting(api);
+
+// A desktop browser shows the app as one centred column (amounts next to their labels, tiles keep their badges).
+const DESKTOP_COLUMN = 720;
+const WIDE =
+  Platform.OS === 'web' ? { width: '100%' as const, maxWidth: DESKTOP_COLUMN, alignSelf: 'center' as const } : null;
 
 /** A screen that throws while rendering: the error is reported and the customer can try again (expo-router). */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -87,7 +92,7 @@ export default function RootLayout() {
                   <Stack
                     screenOptions={{
                       headerShown: false,
-                      contentStyle: { backgroundColor: light.surface },
+                      contentStyle: [{ backgroundColor: light.surface }, WIDE],
                       ...stackFlow,
                     }}
                   >

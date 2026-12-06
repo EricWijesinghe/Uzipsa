@@ -17,10 +17,10 @@ import { useFill } from '../fill';
 import { Txt } from '../text';
 import { light, radii, space } from '../tokens';
 import { alpha, surfaceLight } from './liquid';
+import { flowFade } from './flow';
 import { duration, springs } from './motion';
 import { useGlass } from './state';
 import { GlassSurface } from './surface';
-import { pageBackdrop } from './tokens';
 
 const NATIVE = Platform.OS !== 'web';
 
@@ -43,8 +43,14 @@ export type FlowTabBarProps = {
 /** How far the pill stretches while it travels (scaleX), the liquid in-between. */
 export const STRETCH = 1.28;
 const ICON = 26;
-const BAR_H = 56;
-const PILL_INSET = 6;
+const BAR_H = 60;
+const PILL_INSET_X = 3;
+const PILL_INSET_Y = 4;
+/**
+ * Room a tab page leaves at the end of its scroll for the floating bar (bar, its padding and a phone's home
+ * indicator): content scrolls on under the glass and still ends above it.
+ */
+export const TAB_BAR_SPACE = 112;
 
 /** The pill's travel: it slides to `x` and stretches out and back on the way; a new tap mid-way retargets. */
 function usePill(x: number, reduced: boolean) {
@@ -114,7 +120,7 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
           pointerEvents="none"
           style={[
             s.pill,
-            { width: step - PILL_INSET * 2, transform: [{ translateX: pos }, { scaleX: stretch }] },
+            { width: step - PILL_INSET_X * 2, transform: [{ translateX: pos }, { scaleX: stretch }] },
             glass
               ? { backgroundColor: 'rgba(255,255,255,0.72)', boxShadow: lit ? surfaceLight.inner : undefined }
               : { backgroundColor: alpha(fill, 0.08) },
@@ -127,7 +133,7 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
         const label = options.title ?? route.name;
         const press = () => {
           const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !e.defaultPrevented) navigateToTab(route.key);
+          if (!focused && !e.defaultPrevented) flowFade(() => navigateToTab(route.key));
         };
         return (
           <Pressable
@@ -139,7 +145,7 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
             style={s.tab}
           >
             <TabIcon render={options.tabBarIcon} focused={focused} reduced={reduceMotion} />
-            <Txt variant="label" weight="600" color={focused ? light.ink : light.inkMuted}>
+            <Txt variant="label" weight="600" numberOfLines={1} color={focused ? light.ink : light.inkMuted}>
               {label}
             </Txt>
             {options.tabBarBadge !== undefined ? (
@@ -156,7 +162,8 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
   );
   if (!glass) return <View style={[s.flat, { paddingBottom: insets.bottom }]}>{row}</View>;
   return (
-    <View style={[pageBackdrop(tier), s.dock, { paddingBottom: insets.bottom + space.sm }]}>
+    // No strip behind the bar: it floats over the page, which scrolls on under the glass (TAB_BAR_SPACE).
+    <View pointerEvents="box-none" style={[s.dock, { paddingBottom: insets.bottom + space.sm }]}>
       <GlassSurface material="bar" elevation="e2" style={s.floating}>
         {row}
       </GlassSurface>
@@ -168,17 +175,17 @@ const BADGE = 18;
 
 const s = StyleSheet.create({
   flat: { backgroundColor: light.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: light.line },
-  dock: { paddingHorizontal: space.md, paddingTop: space.xs },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, paddingTop: space.xs },
   floating: { borderRadius: radii.sheet, borderCurve: 'continuous', overflow: 'hidden' },
   row: { flexDirection: 'row', height: BAR_H },
   pill: {
     position: 'absolute',
-    top: PILL_INSET,
-    bottom: PILL_INSET,
-    left: PILL_INSET,
+    top: PILL_INSET_Y,
+    bottom: PILL_INSET_Y,
+    left: PILL_INSET_X,
     borderRadius: radii.pill,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: space.xs },
   icon: { width: ICON, height: ICON },
   layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   badge: {

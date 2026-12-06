@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { PrimaryButton, TextButton } from '../controls';
+import { GlassPill } from './pill';
 import { Txt } from '../text';
 import { light, radii, space } from '../tokens';
 import { bounce, duration, easing, EXIT_FACTOR, spring, transition } from './motion';
@@ -189,6 +190,10 @@ export function GlassModal({
   );
 }
 
+const SIDE_BY_SIDE_CHARS = 18;
+/** True when the two labels do not fit side by side on a phone ("Send from office number"). */
+export const stackActions = (confirm: string, cancel: string) => confirm.length + cancel.length > SIDE_BY_SIDE_CHARS;
+
 /** ConfirmDialog on glass: same props, same layout. */
 export function GlassDialog({
   visible,
@@ -215,6 +220,7 @@ export function GlassDialog({
   danger?: boolean;
   children?: ReactNode;
 }) {
+  const stacked = stackActions(confirmLabel, cancelLabel);
   return (
     <GlassModal visible={visible} onRequestClose={onCancel} accessibilityRole="alert" style={s.dialog}>
       <Txt variant="title">{title}</Txt>
@@ -224,9 +230,12 @@ export function GlassDialog({
         </Txt>
       ) : null}
       {children}
-      <View style={s.dialogActions}>
-        <TextButton label={cancelLabel} onPress={onCancel} color={light.inkSoft} disabled={busy} />
-        <View style={s.grow}>
+      {/* Two equal buttons (a real target for cancel too); long labels stack, the action on top. */}
+      <View style={stacked ? s.dialogStack : s.dialogActions}>
+        <View style={stacked ? null : s.grow}>
+          <GlassPill label={cancelLabel} onPress={onCancel} disabled={busy} />
+        </View>
+        <View style={stacked ? null : s.grow}>
           <PrimaryButton
             label={confirmLabel}
             onPress={onConfirm}
@@ -291,7 +300,8 @@ const s = StyleSheet.create({
     padding: space.xxl,
     gap: space.md,
   },
-  dialogActions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
+  dialogActions: { flexDirection: 'row', alignItems: 'stretch', gap: space.md, marginTop: space.sm },
+  dialogStack: { flexDirection: 'column-reverse', gap: space.sm, marginTop: space.sm },
   grow: { flex: 1 },
   sheet: {
     borderTopLeftRadius: radii.sheet,
@@ -301,5 +311,6 @@ const s = StyleSheet.create({
     maxHeight: '85%',
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 },
-  drawer: { height: '100%' },
+  // The drawer's content keeps off the screen edge and the status bar.
+  drawer: { height: '100%', paddingTop: space.sm, paddingLeft: space.sm },
 });

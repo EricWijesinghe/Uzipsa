@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../src/router';
 import { useState } from 'react';
 
 import { useT } from '@uzipsa/i18n';
@@ -27,12 +28,14 @@ export default function MoveChooser() {
       {askBuild ? (
         <Section>
           <ListRow
+            inset={0}
             title={t('hgNewBuild')}
             subtitle={t('hgNewBuildBody')}
             selected={isNew === true}
             onPress={() => setIsNew(true)}
           />
           <ListRow
+            inset={0}
             title={t('hgOldBuild')}
             subtitle={t('hgOldBuildBody')}
             selected={isNew === false}
@@ -45,6 +48,7 @@ export default function MoveChooser() {
           {homes.map((h) => (
             <ListRow
               key={h}
+              inset={0}
               title={t(HOME_KEYS[h])}
               subtitle={t('hgEstimateOnly')}
               onPress={() => router.push({ pathname: '/quote/[code]', params: { code: service, home: h } })}

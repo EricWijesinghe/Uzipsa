@@ -2,7 +2,7 @@
 // bubbles, the request card, the payment card in its three states, quick replies and the composer. Customer app only;
 // the shared PayCard in @uzipsa/ui has no paid or closed look, so the chat draws its own.
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useRouter } from 'expo-router';
+import { useRouter } from './router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -35,7 +35,7 @@ export function ChatHeader({ title, subtitle, right }: { title: string; subtitle
           {title}
         </Txt>
         {subtitle ? (
-          <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
+          <Txt variant="small" color={light.inkMuted} numberOfLines={2}>
             {subtitle}
           </Txt>
         ) : null}
@@ -239,6 +239,8 @@ export function Composer({
         accessibilityLabel={t('chatHint')}
         maxLength={maxLength}
         multiline
+        // One line to start (the web drew two), so the hint sits level with the camera and send buttons.
+        numberOfLines={1}
         style={s.input}
       />
       <Pressable
@@ -349,7 +351,16 @@ const s = StyleSheet.create({
     borderTopColor: light.line,
   },
   icon: { width: MIN_TOUCH - 8, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: MIN_TOUCH, maxHeight: 120, borderRadius: radii.pill, fontSize: 15, paddingVertical: 10 },
+  input: {
+    flex: 1,
+    minHeight: MIN_TOUCH,
+    maxHeight: 120,
+    borderRadius: radii.pill,
+    fontSize: 15,
+    lineHeight: 20,
+    paddingVertical: 12,
+    textAlignVertical: 'center',
+  },
   send: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,

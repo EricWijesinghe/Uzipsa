@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from './router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 

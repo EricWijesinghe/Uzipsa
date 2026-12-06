@@ -1,16 +1,18 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { cancelBooking, queryKeys, useApi, type Booking } from '@uzipsa/api';
-import { dateLabel, hourLabel, isActive, v1Stage } from '@uzipsa/domain';
+import { cancelBooking, listMessages, queryKeys, useApi, type Booking } from '@uzipsa/api';
+import { dateLabel, isActive, v1Stage } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import {
   ConfirmDialog,
   Icon,
   InfoRow,
+  PrimaryButton,
   SecondaryButton,
   TextButton,
   Txt,
@@ -22,7 +24,8 @@ import {
 
 import { useBooking, useServices } from '../../src/api';
 import { useOpenChat } from '../../src/chat';
-import { hourWindow, PREP_TOOLS } from '../../src/flow';
+import { addressLine, hourRange, hourWindow, PREP_TOOLS } from '../../src/flow';
+import { usePay } from '../../src/pay';
 import { notesPreview } from '../../src/notes';
 import { Loading, Screen, StageChip } from '../../src/screen';
 
@@ -42,6 +45,8 @@ export default function RequestStatus() {
   const needsPrep = useServices().data?.find((x) => x.code === booking.data?.service_code)?.needs_preparation;
   const [asking, setAsking] = useState(false);
   const cancel = useCancelRequest(id, () => setAsking(false));
+  const pay = usePay();
+  const api = useApi();
   const b = booking.data;
   if (!b) {
     return (
@@ -50,6 +55,14 @@ export default function RequestStatus() {
       </Screen>
     );
   }
+  const requested = v1Stage(b) === 'requested' && b.final_price != null;
+  // 결제 요청: pay right here (the same flow as the chat card, against the latest price card in the chat).
+  const payNow = async () => {
+    const lines = b.thread_id ? await listMessages(api, b.thread_id).catch(() => []) : [];
+    const card = [...lines].reverse().find((m) => m.kind === 'quote');
+    if (card) await pay.start(b.id, card.id);
+    else await openChat(b.service_code, b.id, b.thread_id);
+  };
   return (
     <Screen
       title={t('detailTitle')}
@@ -62,10 +75,17 @@ export default function RequestStatus() {
           ) : null}
           <View style={s.grow}>
             <SecondaryButton
+              tall
               label={t('reqOpenChat')}
               onPress={() => void openChat(b.service_code, b.id, b.thread_id)}
             />
           </View>
+          {requested ? (
+            <View style={s.grow}>
+              <PrimaryButton label={t('quotePayFull')} onPress={() => void payNow()} busy={pay.busy} />
+            </View>
+          ) : null}
+          {pay.ui}
           {/* In the footer so the dialog's buttons come after the page's own in reading order. */}
           <ConfirmDialog
             visible={asking}
@@ -76,6 +96,7 @@ export default function RequestStatus() {
             onConfirm={() => void cancel.run()}
             onCancel={() => setAsking(false)}
             busy={cancel.busy}
+            danger
           />
         </View>
       }
@@ -157,7 +178,7 @@ function Head({ booking: b }: { booking: Booking }) {
         <Txt variant="title">
           {consult
             ? `${t('bkWished')} ${day}\n${hourWindow(b.start_hour, lang)}`
-            : `${day}\n${hourLabel(b.start_hour, lang)}`}
+            : `${day}\n${hourRange(b.start_hour, b.minutes, lang)}`}
         </Txt>
         <Txt variant="small" color={light.inkMuted}>
           {minutes > 0
@@ -192,16 +213,17 @@ function Next({ booking: b }: { booking: Booking }) {
   );
 }
 
-/** Two steps, the team step left out: 예약 확정 (current: payment confirms it), then 서비스 완료. */
+/** Two steps, the team step left out: 예약 확정 (ahead: payment confirms it), then 서비스 완료. */
 function VSteps() {
   const { t } = useT();
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: 2, now: 1 }}>
       <View style={s.step}>
         <View style={s.rail} />
-        <View style={[s.dot, s.dotCur]} />
+        {/* Not reached yet (payment confirms it): an empty ring like the step after it, its hint says what comes. */}
+        <View style={s.dot} />
         <View style={s.grow}>
-          <Txt weight="600">{t('reqStepConfirmed')}</Txt>
+          <Txt>{t('reqStepConfirmed')}</Txt>
           <Txt variant="small" color={light.inkMuted}>
             {t('reqStepConfirmedHint')}
           </Txt>
@@ -224,7 +246,7 @@ function PrepCheck() {
     <>
       <View style={s.partHead}>
         <Txt variant="titleSmall" weight="700" accessibilityRole="header">
-          {t('reqPrepTitle')}
+          {t('prepCheck')}
         </Txt>
         <Txt variant="small" color={light.inkMuted}>{`${done.length} / ${PREP_TOOLS.length}`}</Txt>
       </View>
@@ -252,12 +274,11 @@ function PrepCheck() {
 
 function Place({ booking: b }: { booking: Booking }) {
   const { t } = useT();
-  const a = (b.address ?? {}) as { road_address?: unknown; detail?: unknown; size_pyeong?: unknown };
-  const line = [
-    a.road_address,
-    a.detail,
-    typeof a.size_pyeong === 'number' ? t('pyeong', { n: a.size_pyeong }) : null,
-  ].filter((v): v is string => typeof v === 'string' && v !== '');
+  const a = (b.address ?? {}) as { size_pyeong?: unknown };
+  // The address reads as on the booking screen ("월드컵북로 400 101호"); the size follows after a dot.
+  const line = [addressLine(b), typeof a.size_pyeong === 'number' ? t('pyeong', { n: a.size_pyeong }) : ''].filter(
+    (v) => v !== '',
+  );
   if (line.length === 0) return null;
   return (
     <View style={s.line}>
@@ -297,7 +318,6 @@ const s = StyleSheet.create({
     backgroundColor: light.surface,
     marginTop: 5,
   },
-  dotCur: { borderColor: light.brand },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tool: {
     minHeight: 36,

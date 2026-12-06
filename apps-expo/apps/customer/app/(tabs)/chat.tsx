@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { getBrand, useApi } from '@uzipsa/api';
 import { timeLabel } from '@uzipsa/domain';
-import { useT } from '@uzipsa/i18n';
+import { textFor, useT } from '@uzipsa/i18n';
 import { EmptyState, Icon, ListRow, PrimaryButton, SecondaryButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { pick, useContent, useThreads } from '../../src/api';
@@ -13,6 +13,7 @@ import { threadPreview, threadTime, threadTitle } from '../../src/flow';
 import { SignInGate } from '../../src/gate';
 import { Loading } from '../../src/screen';
 import { requireSignIn } from '../../src/sign-in';
+import { TAB_BAR_SPACE } from '@uzipsa/ui/src/glass';
 
 export default function Chat() {
   const { t } = useT();
@@ -35,7 +36,8 @@ function Threads() {
   const openChat = useOpenChat();
   const threads = useThreads();
   const brand = useQuery({ queryKey: ['brand'], queryFn: () => getBrand(api) });
-  const hours = typeof brand.data?.support_hours === 'string' ? brand.data.support_hours : t('chatHours');
+  const hours =
+    textFor(typeof brand.data?.support_hours === 'string' ? brand.data.support_hours : '', lang) || t('chatHours');
   const listed = (threads.data ?? []).filter((th) => th.booking_id || th.last_message);
   const waiting = (threads.data ?? []).find((th) => !th.booking_id && !th.last_message && th.topic === 'other');
 
@@ -62,7 +64,7 @@ function Threads() {
             trailing={
               <View style={s.meta}>
                 <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
-                  {threadTime(th.last_message_at, t, (at) => timeLabel(at, lang))}
+                  {threadTime(th.last_message_at, t, (at) => timeLabel(at, lang), undefined, lang)}
                 </Txt>
                 {(th.unread_member ?? 0) > 0 ? (
                   <View style={s.badge}>
@@ -91,7 +93,7 @@ function GuestFaq() {
   const router = useRouter();
   const faq = useContent('faq');
   return (
-    <ScrollView contentContainerStyle={s.guest}>
+    <ScrollView contentContainerStyle={[s.guest, { paddingBottom: TAB_BAR_SPACE }]}>
       <Txt variant="title">{t('guestFaqTitle')}</Txt>
       {(faq.data ?? []).slice(0, 5).map((f) => (
         <View key={f.id} style={s.faq}>
@@ -126,7 +128,8 @@ const s = StyleSheet.create({
     backgroundColor: light.badge,
     alignItems: 'center',
   },
-  footer: { padding: space.gutter },
+  // The floating tab bar covers the bottom: the button sits above it.
+  footer: { padding: space.gutter, paddingBottom: TAB_BAR_SPACE },
   guest: { paddingHorizontal: space.gutter, paddingBottom: space.gutter, gap: space.md },
   faq: {
     gap: space.xs,

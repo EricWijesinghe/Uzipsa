@@ -19,7 +19,20 @@ import { isMobile, phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { InfoRow, PrimaryButton, SecondaryButton, StatusPill, Txt, light, space, useToast } from '@uzipsa/ui';
 
-import { Card, LabeledField, Loaded, Muted, Screen, str, toInt, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
+import {
+  auditStamp,
+  Card,
+  LabeledField,
+  Loaded,
+  Muted,
+  Screen,
+  str,
+  toInt,
+  ToggleRow,
+  useAdmin,
+  useDevLock,
+  useRun,
+} from '../kit';
 import { DeveloperGuardSection } from '../sections/dev';
 
 const LEVELS: Record<string, { tone: 'paid' | 'consult' | 'cancelled'; label: MessageKey }> = {
@@ -120,8 +133,12 @@ export default function OpsScreen() {
   );
 }
 
+/** Plain names of the outside services (a code the build does not know shows as it is). */
+const INTEGRATION_KEYS: Record<string, MessageKey> = { solapi: 'cIntSolapi', juso: 'cIntJuso', push: 'cIntPush' };
+
 function Status({ st }: { st: Json }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const at = (v: unknown) => auditStamp(str(v), lang);
   const overall = level(st.level);
   const up = Number(st.uptime_secs ?? 0);
   return (
@@ -168,14 +185,14 @@ function Status({ st }: { st: Json }) {
         {((st.integrations ?? []) as Json[]).map((i) => (
           <InfoRow
             key={str(i.code)}
-            label={str(i.code)}
+            label={INTEGRATION_KEYS[str(i.code)] ? t(INTEGRATION_KEYS[str(i.code)]!) : str(i.code)}
             value={
               i.configured !== true
                 ? t('oIntNotSet')
                 : i.last_fail_at
-                  ? t('oIntLastFail', { at: str(i.last_fail_at), code: str(i.last_error) })
+                  ? t('oIntLastFailAt', { at: at(i.last_fail_at) })
                   : i.last_ok_at
-                    ? t('oIntLastOk', { at: str(i.last_ok_at) })
+                    ? t('oIntLastOk', { at: at(i.last_ok_at) })
                     : t('oIntNever')
             }
           />

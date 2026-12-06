@@ -87,7 +87,7 @@ export default function Reviews() {
           pages.data === undefined ? (
             <Loading error={pages.error} onRetry={() => void pages.refetch()} />
           ) : (
-            <EmptyState message={t('reviewsEmpty')} />
+            <EmptyState art="tip_bulb" message={t('reviewsEmpty')} />
           )
         }
         renderItem={({ item, index }) => (
