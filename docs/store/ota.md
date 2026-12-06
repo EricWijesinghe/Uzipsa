@@ -52,6 +52,8 @@ GitHub repository → Settings → Environments → `store`:
    Upload and publish the artifact `update-<platform>.zip` as in `backend-java/docs/app-updates.md`. Rollback sends apps back to their store build's screens.
 3. **주의:** 앱은 런타임 버전만 보고 업데이트를 받아요. 워크플로는 실행한 커밋의 JavaScript 를 그대로 보내요. 3.0.0 앱에 보낼 때는 3.0.0 에 없는 네이티브 모듈을 쓰는 화면이 들어가면 안 돼요. 3.1.0 이 나온 뒤에는 3.1.0 런타임으로 보내는 게 안전해요.
    **Caution:** apps take an update by runtime version alone, and the workflow sends the JavaScript of the commit it runs on. An update for 3.0.0 apps must not use a native module 3.0.0 lacks. Once 3.1.0 is out, target its runtime.
+4. 3.2.0 스토어 빌드에는 실시간 블러와 Liquid Glass(`expo-blur`, `expo-glass-effect`)가 들어가서 런타임 버전이 3.1.0 과 달라요. 3.1.0 앱에 보내는 업데이트는 계속 1항 표의 런타임으로 보내고, 3.2.0 앱에는 3.2.0 EAS 빌드 페이지의 런타임으로 따로 보내요.
+   The 3.2.0 store build adds live blur and Liquid Glass (`expo-blur`, `expo-glass-effect`), so its runtime version differs from 3.1.0's. Updates for 3.1.0 apps keep targeting the runtimes in the section 1 table; 3.2.0 apps get their own run with the runtime from the 3.2.0 EAS build page.
 
 ## 5. 키를 잃어버렸거나 샜을 때 / If the key is lost or leaked
 
