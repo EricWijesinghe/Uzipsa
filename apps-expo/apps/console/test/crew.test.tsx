@@ -53,6 +53,24 @@ const THREAD: CrewThread = {
   team_name: '1팀',
 };
 
+// Only the date is fixed; timers stay real so the screen's queries and waitFor run as usual.
+const REAL_TIMERS = [
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'nextTick',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'hrtime',
+  'performance',
+] as const;
+
 describe('팀 nav and helpers', () => {
   it('lists 팀 only while the team app switch is on, and keeps its link reachable', () => {
     const slugs = (f?: Record<string, boolean>) =>
@@ -90,6 +108,8 @@ describe('팀 screen', () => {
   });
 
   it('shows the totals and each leader for the chosen range', async () => {
+    // Mid-month: on the 7th the 7-day and month ranges are the same days and nothing is fetched again.
+    jest.useFakeTimers({ now: Date.UTC(2030, 0, 15, 3), doNotFake: [...REAL_TIMERS] });
     const { calls } = await mount(
       <CrewScreen />,
       { 'GET /v1/admin/features': ON, 'GET /v1/admin/team-stats': STATS },
@@ -101,6 +121,7 @@ describe('팀 screen', () => {
     expect(screen.getByText(t('crwTotals'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('crwRangeMonth') }));
     await waitFor(() => expect(sent(calls, 'GET /v1/admin/team-stats').length).toBeGreaterThan(1));
+    jest.useRealTimers();
   });
 
   it('lists crew threads with who wrote, and opens one', async () => {

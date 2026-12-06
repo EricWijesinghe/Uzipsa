@@ -56,6 +56,24 @@ async function setup(server: (c: FakeCall) => Answer, initialUrl: string, role: 
 
 const caps = (actor: string) => ({ body: { actor, capabilities: {} } });
 
+// Only the date is fixed; timers stay real so the screen's queries and waitFor run as usual.
+const REAL_TIMERS = [
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'nextTick',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'hrtime',
+  'performance',
+] as const;
+
 describe('comms helpers', () => {
   // 2030-01-10 23:30 KST = 14:30 UTC.
   const NOW = Date.UTC(2030, 0, 10, 14, 30);
@@ -74,6 +92,8 @@ describe('comms helpers', () => {
 
 describe('통계', () => {
   it('shows a leader their revenue, jobs, rating and on-time arrivals', async () => {
+    // Mid-month: on the 7th the 7-day and month ranges are the same days and nothing is fetched again.
+    jest.useFakeTimers({ now: Date.UTC(2030, 0, 15, 3), doNotFake: [...REAL_TIMERS] });
     const { calls } = await setup(
       (c) => {
         if (route(c) === 'GET /v1/me/capabilities') return caps('team_leader');
@@ -106,6 +126,7 @@ describe('통계', () => {
     await fireEvent.press(screen.getByRole('button', { name: '이번 달' }));
     await waitFor(() => expect(calls.filter((c) => c.path === '/v1/team/stats').length).toBe(2));
     expect(calls.some((c) => c.path === '/v1/team/worker/stats')).toBe(false);
+    jest.useRealTimers();
   });
 
   it('shows a worker their days and pay, and the days still without a wage', async () => {
