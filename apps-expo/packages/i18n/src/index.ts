@@ -1,3 +1,5 @@
+// Before i18next-icu formats anything: Hermes on phones has no Intl.PluralRules.
+import './plural-rules';
 import { createInstance, type i18n as I18n } from 'i18next';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import ICU from 'i18next-icu';

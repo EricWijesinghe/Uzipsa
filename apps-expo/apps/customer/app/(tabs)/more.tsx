@@ -77,7 +77,7 @@ export default function More() {
           trailing={
             signedIn ? (
               <View style={s.trail}>
-                <Txt variant="label" color={light.brand}>
+                <Txt variant="label" color={light.brand} numberOfLines={1} style={s.trailText}>
                   {t('moreCouponCount', { n: coupons.length })}
                 </Txt>
                 <Chevron />
@@ -102,7 +102,7 @@ export default function More() {
           leading={icon('menu_language')}
           title={t('moreLanguage')}
           trailing={
-            <Txt variant="small" color={light.inkMuted}>
+            <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
               {LANG_NAMES[lang]}
             </Txt>
           }
@@ -112,7 +112,7 @@ export default function More() {
           leading={icon('menu_version')}
           title={t('moreVersionInfo')}
           trailing={
-            <Txt variant="small" color={light.inkMuted}>
+            <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
               {APP_VERSION}
             </Txt>
           }
@@ -149,7 +149,8 @@ const s = StyleSheet.create({
   title: { paddingHorizontal: space.gutter, paddingTop: space.lg, paddingBottom: space.xs },
   body: { paddingBottom: space.huge },
   profile: { paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.lg, gap: space.xs },
-  trail: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  trail: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
+  trailText: { flexShrink: 1 },
   // The label lines up with the row titles after their 28 pt picture and 12 pt gap.
   logout: { minHeight: ROW_HEIGHT, justifyContent: 'center', paddingLeft: space.gutter + ICON + space.md },
 });

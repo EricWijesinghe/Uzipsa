@@ -132,7 +132,7 @@ export function ListRow({
           </Txt>
         ) : null}
       </View>
-      {trailing ?? (onPress ? <Chevron /> : null)}
+      <View style={s.rowTrail}>{trailing ?? (onPress ? <Chevron /> : null)}</View>
     </Pressable>
   );
 }
@@ -246,7 +246,10 @@ const s = StyleSheet.create({
   rowInCard: { paddingVertical: 0 },
   rowOn: { backgroundColor: light.primaryTint },
   rowPressed: { backgroundColor: light.surfaceHigh },
-  rowText: { flex: 1, gap: 2 },
+  // The title keeps at least half the row: a long trailing value is capped (and cut with an ellipsis by the caller's
+  // numberOfLines) instead of squeezing the title to one letter per line. A long title wraps between words.
+  rowText: { flex: 1, minWidth: '40%', gap: 2 },
+  rowTrail: { flexShrink: 1, maxWidth: '50%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   field: {
     minHeight: 56,
     borderRadius: radii.input,
