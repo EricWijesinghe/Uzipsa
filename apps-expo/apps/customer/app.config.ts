@@ -154,7 +154,7 @@ export function buildConfig(env: Env): ExpoConfig {
     slug: 'uzipsa',
     // `uzipsapay` brings the customer back from ISP and app-card apps (Toss card.appScheme, src/paylinks.ts).
     scheme: ['uzipsa', 'uzipsapay'],
-    version: '3.1.0',
+    version: '3.2.0',
     runtimeVersion: { policy: 'fingerprint' },
     updates: updatesConfig(env),
     orientation: 'portrait',

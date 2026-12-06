@@ -10,6 +10,9 @@ from the release branches; no tags existed for them.
 
 ## [3.12.1] - Unreleased
 
+### Changed
+- Customer app 3.2.0 for the stores, with live blur and Liquid Glass built in, and new release notes in Korean and English (smoother screens, glass design, text fixes). Phones on 3.1.0 keep getting their screen updates as before.
+
 ### Fixed
 - Phone apps already installed from the store (3.1.0) take this update safely: they have no live blur or Liquid Glass built in, so their bars, tabs, headers and sheets keep the frosted see-through look instead of failing to open.
 
