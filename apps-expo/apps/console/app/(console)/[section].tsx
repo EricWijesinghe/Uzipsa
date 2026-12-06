@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { adminFeatures, useSession } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, ErrorRetry, Txt, light, space } from '@uzipsa/ui';
+import { GlassSurface } from '@uzipsa/ui/src/glass';
 
 import { DetailOpenContext, LegacyConsoleLink, useAdmin, useWide } from '../../src/kit';
 import { findSection, isGated, LANDING } from '../../src/nav';
@@ -29,7 +30,8 @@ export default function SectionPage() {
   return (
     <View style={s.page}>
       {wide || (section.hint && !detailOpen) ? (
-        <View style={[s.header, wide ? s.headerWide : s.headerNarrow]}>
+        // The same bar glass as the top bar above it (opaque with glass off), not a flat white strip.
+        <GlassSurface material="bar" edge="bottom" style={[s.header, wide ? s.headerWide : s.headerNarrow]}>
           {wide ? (
             <Txt variant="title" accessibilityRole="header">
               {t(section.label)}
@@ -40,7 +42,7 @@ export default function SectionPage() {
               {t(section.hint)}
             </Txt>
           ) : null}
-        </View>
+        </GlassSurface>
       ) : null}
       {screen ? (
         <SectionBoundary key={section.slug}>
@@ -79,9 +81,6 @@ const s = StyleSheet.create({
     gap: 2,
     paddingHorizontal: space.xl,
     paddingVertical: space.lg,
-    backgroundColor: light.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: light.line,
   },
   // Design v1.9: 60 tall, the title and its hint on one line.
   headerWide: {

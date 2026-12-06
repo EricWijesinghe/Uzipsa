@@ -537,14 +537,18 @@ function ChatPhoto({ url, label, failed }: { url: string; label: string; failed:
       </View>
     );
   }
+  // The placeholder sits under the picture: a photo that never paints (no error event on some browsers) still shows it.
   return (
-    <Image
-      source={{ uri: url }}
-      style={s.photo}
-      contentFit="cover"
-      accessibilityLabel={label}
-      onError={() => setBroken(true)}
-    />
+    <View style={[s.photo, s.photoBroken]}>
+      <MaterialIcons name="image" size={32} color={light.inkMuted} />
+      <Image
+        source={{ uri: url }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        accessibilityLabel={label}
+        onError={() => setBroken(true)}
+      />
+    </View>
   );
 }
 
@@ -703,7 +707,13 @@ const s = StyleSheet.create({
   right: { alignSelf: 'flex-end' },
   cardWrap: { width: 320, maxWidth: '90%', gap: space.xs },
   photo: { width: 220, height: 220, borderRadius: radii.input },
-  photoBroken: { alignItems: 'center', justifyContent: 'center', gap: space.xs, backgroundColor: light.surfaceHigh },
+  photoBroken: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    backgroundColor: light.surfaceHigh,
+    overflow: 'hidden',
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

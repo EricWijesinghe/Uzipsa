@@ -37,8 +37,15 @@ export function apiBase(): string {
 
 export const createAppApi = () => createApi({ baseUrl: apiBase(), session: new Session(secureKeyStore, 'customer') });
 
+/**
+ * Two more tries for a dropped connection or a server error; none for an answer the server meant (a missing booking,
+ * no access): retrying a 404 kept a screen on its placeholder for seconds before it could say "not found".
+ */
+export const retryQuery = (count: number, e: unknown) =>
+  !(isApiError(e) && e.status >= 400 && e.status < 500) && count < 2;
+
 export const createQueryClient = () =>
-  new QueryClient({ defaultOptions: { queries: { retry: 2, staleTime: 60_000 }, mutations: { retry: 0 } } });
+  new QueryClient({ defaultOptions: { queries: { retry: retryQuery, staleTime: 60_000 }, mutations: { retry: 0 } } });
 
 export function useServices() {
   const api = useApi();

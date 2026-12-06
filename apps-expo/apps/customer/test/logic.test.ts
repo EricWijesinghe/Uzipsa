@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { memoryKeyStore } from '@uzipsa/api';
+import { ApiError, memoryKeyStore } from '@uzipsa/api';
 import type { Service } from '@uzipsa/domain';
 import { initI18n, labels, i18next, type T } from '@uzipsa/i18n';
 
+import { retryQuery } from '../src/api';
 import { districtOf, isDistrict, parsePyeong } from '../src/districts';
 import { consultDraft, getDraft, setDraft, updateDraft } from '../src/draft';
 import { appendNote, notesPreview, notesText } from '../src/notes';
@@ -367,5 +368,15 @@ describe('design v1.9 booking helpers', () => {
     expect(notesPreview({ visit_notes: {} })).toBe('');
     expect(appendNote('', '반려동물이 있어요')).toBe('반려동물이 있어요.');
     expect(appendNote('비번 1234 ', '주차 공간이 없어요')).toBe('비번 1234 주차 공간이 없어요.');
+  });
+});
+
+describe('query retries', () => {
+  it('retries a dropped connection or a server error twice, never an answer like 404', () => {
+    expect(retryQuery(0, new ApiError(0, 'network'))).toBe(true);
+    expect(retryQuery(1, new ApiError(503, 'http_503'))).toBe(true);
+    expect(retryQuery(2, new ApiError(503, 'http_503'))).toBe(false);
+    expect(retryQuery(0, new ApiError(404, 'not_found'))).toBe(false);
+    expect(retryQuery(0, new ApiError(403, 'forbidden'))).toBe(false);
   });
 });
