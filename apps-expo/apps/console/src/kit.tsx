@@ -339,9 +339,14 @@ export function useDetailParam(
 ): [string | undefined, (id: string) => void, () => void] {
   const linked = useLocalSearchParams<Record<string, string | undefined>>()[name] || undefined;
   const [id, setId] = useState(linked);
+  const [seen, setSeen] = useState(linked);
   const pushed = useRef(false);
-  // The address changed under the screen (browser or phone back, a link): the screen follows it.
-  useEffect(() => setId(linked), [linked]);
+  // The address changed under the screen (browser or phone back, a link): the screen follows it (set while
+  // rendering, React's way to follow a changed input without an extra pass).
+  if (seen !== linked) {
+    setSeen(linked);
+    setId(linked);
+  }
   const open = (next: string) => {
     if (next === id) return;
     const go = () => {

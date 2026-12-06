@@ -2,8 +2,8 @@ import { act, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { EN } from './en';
 import { LangRoot } from './LangRoot';
+import { EN } from './en';
 import { getLang, setLang, t } from './i18n';
 
 function Title(): string {
@@ -82,6 +82,6 @@ describe('화면 언어', () => {
         .filter(([, , out]) => /[{}]/.test(out));
     });
 
-    expect(bad).toEqual([]);
+    expect(bad).toStrictEqual([]);
   });
 });
