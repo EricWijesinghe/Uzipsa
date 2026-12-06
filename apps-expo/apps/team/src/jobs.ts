@@ -1,6 +1,8 @@
 import type { MessageKey } from '@uzipsa/i18n';
 import type { TeamJob } from '@uzipsa/api';
 
+import { progressKey } from './progress';
+
 export type Span = 'today' | 'tomorrow' | 'week';
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -24,6 +26,10 @@ export function statusKey(status: number): MessageKey {
   if (status >= 3) return 'tmSt3';
   return (['tmSt0', 'tmSt1', 'tmSt2'] as const)[status] ?? 'tmSt2';
 }
+
+/** The job's pill, the same in the list and the detail: the field step while a confirmed job runs, else the status. */
+export const jobPillKey = (job: Pick<TeamJob, 'status' | 'progress'>): MessageKey =>
+  job.progress && job.status === 2 ? progressKey(job.progress) : statusKey(job.status);
 
 /** Pill colour of a booking status. */
 export function statusTone(status: number) {

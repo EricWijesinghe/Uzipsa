@@ -27,18 +27,18 @@ export function TeamVaultCard() {
   if (items.isError && isApiError(items.error, 'not_found')) return null;
   const list = items.data?.items ?? [];
   if (list.length === 0) return items.isSuccess ? <EmptyState message={t('vltEmpty')} /> : null;
+  // The screen's title already names the page: the hint, then one card per login, evenly spaced.
   return (
-    <Card>
-      <T variant="label" color={light.inkMuted}>
-        {t('vltTeamTitle')}
-      </T>
+    <View style={s.list}>
       <T variant="small" color={light.inkMuted}>
         {t('vltTeamHint')}
       </T>
       {list.map((it) => (
-        <VaultLine key={it.id} item={it} />
+        <Card key={it.id}>
+          <VaultLine item={it} />
+        </Card>
       ))}
-    </Card>
+    </View>
   );
 }
 
@@ -90,5 +90,6 @@ function VaultLine({ item }: { item: VaultItem }) {
 }
 
 const s = StyleSheet.create({
-  line: { gap: space.xs, paddingVertical: space.sm },
+  list: { gap: space.lg },
+  line: { gap: space.xs },
 });

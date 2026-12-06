@@ -16,7 +16,7 @@ import {
   space,
   StatusPill,
 } from '@uzipsa/ui';
-import { stagger } from '@uzipsa/ui/src/glass';
+import { GlassDialog, stagger } from '@uzipsa/ui/src/glass';
 
 import { settleDraft, settleItems, settleKey, type DraftRow } from '../../src/field';
 import { BigButton, Busy, Card, FadeIn, T, TeamScreen } from '../../src/kit';
@@ -33,12 +33,13 @@ export default function Settle() {
   const today = seoulDate();
   return (
     <TeamScreen title={t('tmTabSettle')} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
+      {/* The day on its own line, the two buttons under it: "Today · Sun, Dec 6" never squeezes between them. */}
+      <T weight="700" accessibilityRole="header" style={s.day}>
+        {day === today ? `${t('tmToday')} · ${dateLabel(day, lang)}` : dateLabel(day, lang)}
+      </T>
       <View style={s.row}>
         <SecondaryButton label={t('tmPrevDay')} onPress={() => setDay(addDays(day, -1))} />
-        <T weight="700" accessibilityRole="header">
-          {day === today ? `${t('tmToday')} · ${dateLabel(day, lang)}` : dateLabel(day, lang)}
-        </T>
-        <SecondaryButton label={t('tmNextDay')} onPress={() => setDay(addDays(day, 1))} disabled={day >= today} />
+        {day >= today ? null : <SecondaryButton label={t('tmNextDay')} onPress={() => setDay(addDays(day, 1))} />}
       </View>
       {q.isPending ? (
         <Busy />
@@ -60,9 +61,12 @@ function Form({ day }: { day: SettleDay }) {
   const [draft, setDraft] = useState(() => settleDraft(day.items));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Sending the day's money is one-off: it asks first, like every other one-off action.
+  const [asking, setAsking] = useState(false);
   const edit = (id: string, patch: Partial<DraftRow>) =>
     setDraft((d) => ({ ...d, [id]: { ...(d[id] ?? { collect: 'office', expense: '', note: '' }), ...patch } }));
-  const send = async () => {
+  /** The items to send, or null after showing what to fix (checked before the confirm, so it never asks in vain). */
+  const checked = () => {
     const built = settleItems(day.items, draft);
     if (!('items' in built)) {
       const row = day.items.find((r) => r.booking_id === built.bookingId);
@@ -73,12 +77,18 @@ function Form({ day }: { day: SettleDay }) {
             ? 'tmSettleNoteBad'
             : 'err_nothing_to_collect';
       setProblem(`${row?.number ?? ''} · ${t(key)}`);
-      return;
+      return null;
     }
+    setProblem(null);
+    return built.items;
+  };
+  const send = async () => {
+    const items = checked();
+    if (!items) return;
     setBusy(true);
     setProblem(null);
     try {
-      qc.setQueryData(settleKey(day.date), await submitSettle(api, day.date, built.items));
+      qc.setQueryData(settleKey(day.date), await submitSettle(api, day.date, items));
     } catch (e) {
       setProblem(error(e));
     } finally {
@@ -105,7 +115,19 @@ function Form({ day }: { day: SettleDay }) {
         <InfoRow label={t('fldPayout')} value={won(day.totals.payout)} />
       </Card>
       {problem ? <T color={light.danger}>{problem}</T> : null}
-      {open ? <BigButton label={t('tmSettleSend')} onPress={() => void send()} busy={busy} /> : null}
+      {open ? <BigButton label={t('tmSettleSend')} onPress={() => setAsking(checked() !== null)} busy={busy} /> : null}
+      <GlassDialog
+        visible={asking}
+        title={t('tmSettleSend')}
+        body={t('tmSettleSendAsk')}
+        confirmLabel={t('tmSettleSend')}
+        cancelLabel={t('tmCancel')}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          void send();
+        }}
+      />
     </FadeIn>
   );
 }
@@ -162,4 +184,5 @@ function Row({ r, d, onEdit }: { r: SettleRow; d: DraftRow | undefined; onEdit: 
 const s = StyleSheet.create({
   stack: { gap: space.lg },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  day: { textAlign: 'center' },
 });

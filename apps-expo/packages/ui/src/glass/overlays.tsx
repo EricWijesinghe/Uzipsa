@@ -212,7 +212,8 @@ export function GlassDialog({
   title: string;
   body?: string;
   confirmLabel: string;
-  cancelLabel: string;
+  /** Left out for a notice with one way out (the confirm button closes it). */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
@@ -220,7 +221,7 @@ export function GlassDialog({
   danger?: boolean;
   children?: ReactNode;
 }) {
-  const stacked = stackActions(confirmLabel, cancelLabel);
+  const stacked = cancelLabel !== undefined && stackActions(confirmLabel, cancelLabel);
   return (
     <GlassModal visible={visible} onRequestClose={onCancel} accessibilityRole="alert" style={s.dialog}>
       <Txt variant="title">{title}</Txt>
@@ -232,9 +233,11 @@ export function GlassDialog({
       {children}
       {/* Two equal buttons (a real target for cancel too); long labels stack, the action on top. */}
       <View style={stacked ? s.dialogStack : s.dialogActions}>
-        <View style={stacked ? null : s.grow}>
-          <GlassPill label={cancelLabel} onPress={onCancel} disabled={busy} />
-        </View>
+        {cancelLabel === undefined ? null : (
+          <View style={stacked ? null : s.grow}>
+            <GlassPill label={cancelLabel} onPress={onCancel} disabled={busy} />
+          </View>
+        )}
         <View style={stacked ? null : s.grow}>
           <PrimaryButton
             label={confirmLabel}

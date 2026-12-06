@@ -112,7 +112,7 @@ describe('app config', () => {
   });
 
   it('reads the API base without a trailing slash', () => {
-    expect(apiBase({ EXPO_PUBLIC_API_BASE: 'https://work.example.kr/' })).toBe('https://work.example.kr');
-    expect(() => apiBase({})).toThrow('EXPO_PUBLIC_API_BASE');
+    expect(apiBase('https://work.example.kr/')).toBe('https://work.example.kr');
+    expect(() => apiBase('')).toThrow('EXPO_PUBLIC_API_BASE');
   });
 });

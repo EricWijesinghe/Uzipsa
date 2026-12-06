@@ -11,6 +11,8 @@ import {
   View,
   type ColorValue,
   type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
 import { useFill } from '../fill';
@@ -29,6 +31,8 @@ type Options = {
   tabBarIcon?: (p: { focused: boolean; color: ColorValue; size: number }) => ReactNode;
   tabBarBadge?: number | string;
   tabBarAccessibilityLabel?: string;
+  /** `display: 'none'` keeps a route off the bar (a page reached from 더보기); it takes no slot. */
+  tabBarItemStyle?: StyleProp<ViewStyle>;
 };
 export type FlowTabBarProps = {
   state: { index: number; routes: readonly { key: string; name: string }[] };
@@ -109,13 +113,18 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const { tier, reduceMotion } = useGlass();
   const { fill } = useFill();
   const [width, setWidth] = useState(0);
-  const step = state.routes.length ? width / state.routes.length : 0;
-  const { pos, stretch } = usePill(state.index * step, reduceMotion);
+  const shown = state.routes
+    .map((route, i) => ({ route, i }))
+    .filter(({ route }) => StyleSheet.flatten(descriptors[route.key]?.options.tabBarItemStyle)?.display !== 'none');
+  const step = shown.length ? width / shown.length : 0;
+  // On a page with no button of its own (under 더보기) the pill rests out of sight instead of on a wrong tab.
+  const at = shown.findIndex(({ i }) => i === state.index);
+  const { pos, stretch } = usePill(Math.max(at, 0) * step, reduceMotion);
   const glass = tier !== 'S';
   const lit = tier === 'G2' || tier === 'W' || tier === 'G3';
   const row = (
     <View style={s.row} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-      {step > 0 ? (
+      {step > 0 && at >= 0 ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -127,7 +136,7 @@ export function FlowTabBar({ state, descriptors, emitter, navigateToTab, insets 
           ]}
         />
       ) : null}
-      {state.routes.map((route, i) => {
+      {shown.map(({ route, i }) => {
         const { options } = descriptors[route.key] ?? { options: {} };
         const focused = state.index === i;
         const label = options.title ?? route.name;

@@ -2,7 +2,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../../src/router';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -207,7 +208,8 @@ export default function FieldScreen() {
               <>
                 <Field
                   value={extraForm.amount}
-                  onChangeText={(amount) => setExtra({ ...extraForm, amount })}
+                  // Digits only (a pasted "abc" or "5,000원" keeps just its number).
+                  onChangeText={(amount) => setExtra({ ...extraForm, amount: amount.replace(/\D/g, '') })}
                   keyboardType="number-pad"
                   accessibilityLabel={t('fldExtraAmount')}
                   placeholder={t('fldExtraAmount')}
@@ -219,6 +221,12 @@ export default function FieldScreen() {
                   placeholder={t('fldExtraNote')}
                   maxLength={200}
                 />
+                {/* Says why 저장 is off: an amount needs its reason. */}
+                {!extraBody && extraForm.amount && !extraForm.note.trim() ? (
+                  <T variant="small" color={light.inkSoft}>
+                    {t('fldExtraNeedNote')}
+                  </T>
+                ) : null}
                 <SecondaryButton
                   label={t('tmExtraSave')}
                   disabled={!extraBody || busy !== null}

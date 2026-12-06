@@ -137,7 +137,8 @@ describe('job detail with the outbox', () => {
     expect(typeof body.at).toBe('string');
     expect(await screen.findByRole('button', { name: '작업 시작' })).toBeTruthy();
     expectAccessiblePressables();
-    expect(screen.getByText('도착')).toBeTruthy();
+    // The detail's pill and its progress card both name the step.
+    expect(screen.getAllByText('도착').length).toBeGreaterThan(0);
   });
 
   it('queues a memo on the version the leader saw', async () => {

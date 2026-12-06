@@ -133,6 +133,8 @@ export interface UnlockSetupLabels {
   save: string;
   biometric: string;
   off: string;
+  /** Closes the PIN fields without saving (the screen's own 취소). */
+  cancel?: string;
 }
 
 /** The settings card's body: the unlock now, a PIN (entered twice), fingerprint / face on top of it, or none. */
@@ -144,7 +146,10 @@ export function UnlockSetup({
   onPin,
   onBiometric,
   onOff,
+  required = false,
 }: {
+  /** The office requires a lock: no "opens without a lock" line, and setting a PIN is the screen's main button. */
+  required?: boolean;
   kind: LockKind;
   biometricAvailable: boolean;
   labels: UnlockSetupLabels;
@@ -160,7 +165,7 @@ export function UnlockSetup({
   const ready = a.length === PIN_DIGITS && a === b;
   return (
     <View style={s.setup}>
-      <Txt>{labels.state[kind]}</Txt>
+      {required && kind === 'none' ? null : <Txt>{labels.state[kind]}</Txt>}
       {editing ? (
         <>
           <Field
@@ -183,7 +188,6 @@ export function UnlockSetup({
           />
           {b.length === PIN_DIGITS && a !== b ? <Txt color={light.danger}>{labels.mismatch}</Txt> : null}
           <PrimaryButton
-            compact
             label={labels.save}
             disabled={!ready}
             busy={busy}
@@ -194,7 +198,20 @@ export function UnlockSetup({
               setB('');
             }}
           />
+          {labels.cancel ? (
+            <TextButton
+              label={labels.cancel}
+              onPress={() => {
+                setEditing(false);
+                setA('');
+                setB('');
+              }}
+              disabled={busy}
+            />
+          ) : null}
         </>
+      ) : required ? (
+        <PrimaryButton label={labels.setPin} onPress={() => setEditing(true)} disabled={busy} />
       ) : (
         <TextButton label={labels.setPin} onPress={() => setEditing(true)} disabled={busy} />
       )}

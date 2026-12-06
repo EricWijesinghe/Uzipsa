@@ -27,8 +27,10 @@ import {
   EXIT_FACTOR,
   GlassHeader,
   indicator,
+  TAB_BAR_SPACE,
   toneScale,
   useGlass,
+  useGlassLook,
 } from '@uzipsa/ui/src/glass';
 
 /** Text one step up from the shared scale: +2 pt, and +4 on the line (spec §3.4 field scale). */
@@ -269,7 +271,10 @@ export function Chips<K extends string>({
   );
 }
 
-/** A tab or pushed screen: glass header (solid unless glass is switched on), scrolling paper body. */
+/**
+ * A tab or pushed screen: the glass header floats over the body, which scrolls on under it (the glass shows the page
+ * through it), over the page backdrop; tab pages end above the floating tab bar.
+ */
 export function TeamScreen({
   title,
   left,
@@ -286,24 +291,39 @@ export function TeamScreen({
   /** Off while a finger draws on the screen (the signature pad). */
   scrollEnabled?: boolean;
 }) {
-  // Tab screens end above the floating tab bar (undefined on a pushed screen, outside the tabs).
-  const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  // Tab screens end above the floating tab bar (the context is undefined on a pushed screen, outside the tabs).
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const look = useGlassLook();
+  const [head, setHead] = useState(HEADER_MIN);
   return (
-    <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
-      <GlassHeader style={s.header}>
-        {left}
-        <T variant="title" accessibilityRole="header">
-          {title}
-        </T>
-      </GlassHeader>
-      <ScrollView
-        contentContainerStyle={[s.body, { paddingBottom: tabBar + space.huge }]}
-        scrollEnabled={scrollEnabled}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
-      >
-        {children}
-      </ScrollView>
+    <SafeAreaView style={[s.screen, look.page]} edges={['top', 'left', 'right']}>
+      {/* Its own box: the header sits at the top of the safe area, not under the status bar. */}
+      <View style={s.grow}>
+        <ScrollView
+          contentContainerStyle={[
+            s.body,
+            { paddingTop: head + space.gutter, paddingBottom: (inTabs ? TAB_BAR_SPACE : 0) + space.huge },
+          ]}
+          scrollIndicatorInsets={{ top: head }}
+          scrollEnabled={scrollEnabled}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={head} />
+            ) : undefined
+          }
+        >
+          {children}
+        </ScrollView>
+        <View style={s.headerDock} onLayout={(e) => setHead(e.nativeEvent.layout.height)}>
+          <GlassHeader style={s.header}>
+            {left}
+            <T variant="title" accessibilityRole="header" numberOfLines={1} style={s.grow}>
+              {title}
+            </T>
+          </GlassHeader>
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -356,10 +376,14 @@ export function Busy() {
   );
 }
 
+const HEADER_MIN = 60;
+
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.canvas },
+  headerDock: { position: 'absolute', top: 0, left: 0, right: 0 },
+  grow: { flex: 1 },
   header: {
-    minHeight: 60,
+    minHeight: HEADER_MIN,
     paddingHorizontal: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',

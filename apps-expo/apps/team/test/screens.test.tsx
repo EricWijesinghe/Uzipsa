@@ -371,7 +371,7 @@ describe('worker pool (근무)', () => {
       '/crew',
       'member',
     );
-    expect(await screen.findByText('01.02 한빛 팀장')).toBeTruthy();
+    expect(await screen.findByText('01.02 · 한빛')).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.getByText('전날 23시까지 응답이 없으면 수락으로 처리돼요.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '수락' }));

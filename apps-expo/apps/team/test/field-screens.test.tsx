@@ -262,6 +262,11 @@ describe('정산', () => {
     expectAccessiblePressables();
     await fireEvent.changeText(screen.getByLabelText(`BK-1 ${tr('tmSettleNote')}`), '주차비');
     await fireEvent.press(screen.getByRole('button', { name: tr('tmSettleSend') }));
+    // It asks first; nothing is sent until the confirm.
+    expect(await screen.findByText(tr('tmSettleSendAsk'))).toBeTruthy();
+    expect(at(calls, 'POST /v1/team/settle')).toHaveLength(0);
+    const sends = screen.getAllByRole('button', { name: tr('tmSettleSend') });
+    await fireEvent.press(sends[sends.length - 1]!);
     await waitFor(() =>
       expect(at(calls, 'POST /v1/team/settle')[0]?.body).toEqual({
         date: day,

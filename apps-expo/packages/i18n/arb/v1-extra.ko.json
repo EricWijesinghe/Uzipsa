@@ -933,7 +933,7 @@
   "crTab": "근무",
   "crNoDays": "제안받은 근무가 없어요",
   "crNoCrew": "이번 주 함께하는 작업자가 없어요",
-  "crDayWith": "{date} {leader} 팀장",
+  "crDayWith": "{date} · {leader}",
   "crDayPending": "응답 대기",
   "crDayAccepted": "수락",
   "crDayAuto": "자동 수락",
@@ -2007,5 +2007,10 @@
   "couponsPastTitle": "지난 쿠폰",
   "cxFindOff": "지금은 예전 예약 찾기를 쓸 수 없어요. 궁금한 점은 상담으로 물어봐 주세요.",
   "svcDesc_disinfection": "방역과 소독을 한 번에 맡겨 주세요",
-  "oIntLastFailAt": "마지막 실패 {at}"
+  "oIntLastFailAt": "마지막 실패 {at}",
+  "tmChatOther": "안내 메시지",
+  "tmKeep": "그대로 두기",
+  "crAskCancelAsk": "{date} 인력 요청을 취소할까요?",
+  "tmSettleSendAsk": "이 날의 정산을 사무실로 보낼까요? 보낸 뒤에는 사무실 확인 전까지 고칠 수 없어요.",
+  "fldExtraNeedNote": "추가금 사유를 적어 주세요."
 }

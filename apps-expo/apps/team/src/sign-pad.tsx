@@ -11,9 +11,12 @@ import type { Point, Stroke } from './signature';
 const MIN_STEP = 2;
 const LINE = 4;
 
-/** One segment from `a` to `b` as a rotated bar centred between them. */
+/**
+ * One segment from `a` to `b` as a rotated bar centred between them, one line width longer so its round ends overlap
+ * the next segment's: the stroke reads as one line, not dashes.
+ */
 export function segmentStyle(a: Point, b: Point) {
-  const len = Math.max(LINE, Math.hypot(b.x - a.x, b.y - a.y));
+  const len = Math.hypot(b.x - a.x, b.y - a.y) + LINE;
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
   return {
     left: (a.x + b.x) / 2 - len / 2,
