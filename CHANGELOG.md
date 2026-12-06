@@ -8,6 +8,13 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.12.0] - Unreleased
+
+### Fixed
+- On phones in English, counts such as "5 coupons", "1 booking" and "3 stars" now read as words instead of the raw `{n, plural, ...}` text: the apps carry the English and Korean plural rules themselves, since the phone engine has none.
+- A list row's label (such as "Coupons" on the More screen) keeps at least 40% of the row and wraps between words; a long value on the right is capped at half the row and ends in an ellipsis. Applies to every list row in the customer, console and team apps.
+- A test renders every message in Korean and English (apps and desk app) with sample values and fails if any brace, plural keyword or bare key reaches the screen.
+
 ## [3.11.6] - Unreleased
 
 ### Fixed

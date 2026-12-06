@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { EN } from './en';
 import { LangRoot } from './LangRoot';
 import { getLang, setLang, t } from './i18n';
 
@@ -70,5 +71,17 @@ describe('화면 언어', () => {
     });
 
     expect(screen.getByRole('heading')).toHaveTextContent('Settings');
+  });
+
+  it('표의 모든 문구가 두 말 모두에서 자리를 다 채우고, 덜 바뀐 표시가 남지 않는다', () => {
+    const values = ['서울', 3, '1.1', '오후 2:00', 5, 6, 7, 8, 9, 10];
+    const bad = (['ko', 'en'] as const).flatMap((lang) => {
+      setLang(lang);
+      return Object.keys(EN)
+        .map((key) => [lang, key, t(key, ...values)] as const)
+        .filter(([, , out]) => /[{}]/.test(out));
+    });
+
+    expect(bad).toEqual([]);
   });
 });

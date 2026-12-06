@@ -52,7 +52,7 @@ export default function CustomersScreen() {
                   leading={<Initial name={str(c.name)} />}
                   onPress={() => setOpen(c)}
                   trailing={
-                    <Txt variant="small" color={light.inkMuted}>
+                    <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
                       {t('cBookingsCount', { n: Number(c.bookings ?? 0) })}
                     </Txt>
                   }

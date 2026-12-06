@@ -119,10 +119,15 @@ export function FilterChips<K extends string>({
 export function InfoRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <View style={s.info}>
-      <Txt variant="small" color={light.inkMuted}>
+      <Txt variant="small" color={light.inkMuted} style={s.infoLabel}>
         {label}
       </Txt>
-      <Txt variant={strong ? 'titleSmall' : 'body'} weight={strong ? '700' : undefined}>
+      <Txt
+        variant={strong ? 'titleSmall' : 'body'}
+        weight={strong ? '700' : undefined}
+        numberOfLines={2}
+        style={s.infoValue}
+      >
         {value}
       </Txt>
     </View>
@@ -426,6 +431,9 @@ const s = StyleSheet.create({
   },
   chipOn: { backgroundColor: light.primaryTint, borderColor: light.primaryTint },
   info: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, minHeight: 32 },
+  // The label keeps its words whole (up to half the row); a long value takes the rest and ends in an ellipsis.
+  infoLabel: { flexShrink: 0, maxWidth: '50%' },
+  infoValue: { flexShrink: 1, textAlign: 'right' },
   payCard: {
     borderWidth: 1.5,
     borderColor: light.brand,

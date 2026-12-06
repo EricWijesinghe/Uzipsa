@@ -61,7 +61,7 @@ function Threads() {
             subtitle={threadPreview(th.last_message, t, system)}
             trailing={
               <View style={s.meta}>
-                <Txt variant="small" color={light.inkMuted}>
+                <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
                   {threadTime(th.last_message_at, t, (at) => timeLabel(at, lang))}
                 </Txt>
                 {(th.unread_member ?? 0) > 0 ? (
