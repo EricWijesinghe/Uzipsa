@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { v1Stage, STAGE_KEYS, type StageInput } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
 import { ErrorRetry, StatusPill, Txt, light, space } from '@uzipsa/ui';
+import { Shimmer } from '@uzipsa/ui/src/glass';
 
 import { BackHeader } from './header';
 
@@ -45,11 +46,17 @@ export function Screen({
   );
 }
 
-/** Loading spinner or an error card with retry, for a query that has no data yet. */
+/** Skeleton rows that breathe while loading, or an error card with retry, for a query that has no data yet. */
 export function Loading({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
   const { t, error: message } = useT();
   if (error) return <ErrorRetry message={message(error)} retryLabel={t('retry')} onRetry={onRetry} />;
-  return <ActivityIndicator color={light.brand} style={s.spinner} />;
+  return (
+    <View style={s.skeleton} accessibilityState={{ busy: true }}>
+      {SKELETON_ROWS.map((h, i) => (
+        <Shimmer key={i} height={h} />
+      ))}
+    </View>
+  );
 }
 
 /** A titled group of rows. */
@@ -96,6 +103,7 @@ export function Steps({ current }: { current: number }) {
 }
 
 const DOT = 10;
+const SKELETON_ROWS = [72, 72, 48] as const;
 
 const s = StyleSheet.create({
   steps: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -111,6 +119,6 @@ const s = StyleSheet.create({
     borderTopColor: light.line,
     backgroundColor: light.surface,
   },
-  spinner: { padding: space.xl },
+  skeleton: { padding: space.gutter, gap: space.md },
   section: { gap: space.sm },
 });

@@ -9,6 +9,7 @@ import { listAddresses, queryKeys, useApi } from '@uzipsa/api';
 import { countCap, listMinutes, listPrice, serviceIcon, type Service } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { CheckRow, Icon, MIN_TOUCH, PrimaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { flowName } from '@uzipsa/ui/src/glass';
 
 import { useServices } from '../../src/api';
 import { CheckList, NoteLines, NumberedSteps, RadioRow } from '../../src/design-rows';
@@ -121,7 +122,10 @@ function Detail({ s }: { s: Service }) {
       <BackHeader />
       <ScrollView contentContainerStyle={st.scroll}>
         <View style={st.head}>
-          <Art s={s} label={name} />
+          {/* The tapped tile or row grows into this art (web matched geometry, flowTo on home). */}
+          <View style={flowName(`svc-${s.code}`)}>
+            <Art s={s} label={name} />
+          </View>
           <View style={st.headText}>
             <Txt variant="headline">{name}</Txt>
             {serviceDesc(s.code) ? (

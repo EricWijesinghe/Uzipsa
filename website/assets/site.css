@@ -225,9 +225,30 @@ footer .credit { font-size: 0.8rem; margin-top: 4px; }
 .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.2,.8,.2,1); }
 .reveal.in { opacity: 1; transform: none; }
 
+/* Flow (m36, the same motion as the apps): reveals settle on the apps' gentle spring, cards in a row rise one after
+   another, and pages cross-dissolve into each other (cross-document view transitions; other browsers just load). */
+@supports (transition-timing-function: linear(0, 1)) {
+  .reveal { transition-timing-function: ease, linear(0, 0.05, 0.17, 0.33, 0.49, 0.63, 0.74, 0.83, 0.89, 0.93, 0.96, 0.98, 0.99, 1); }
+}
+.grid > .reveal:nth-child(2), .steps > .reveal:nth-child(2), .trust > .reveal:nth-child(2) { transition-delay: 40ms; }
+.grid > .reveal:nth-child(3), .steps > .reveal:nth-child(3), .trust > .reveal:nth-child(3) { transition-delay: 80ms; }
+.grid > .reveal:nth-child(4), .steps > .reveal:nth-child(4) { transition-delay: 120ms; }
+.grid > .reveal:nth-child(n+5) { transition-delay: 160ms; }
+/* Subtle glass: the cards blur the aurora behind them and catch a soft top light, like the apps' glass. */
+.card, .step, .trust .item, .faq details { backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+.card, .step, .trust .item { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 38%); }
+.hero .eyebrow, .float-chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 30px -12px rgba(0, 0, 0, 0.35); }
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 0.22s ease both site-out; }
+::view-transition-new(root) { animation: 0.38s cubic-bezier(.05, .7, .1, 1) both site-in; }
+@keyframes site-out { to { opacity: 0; } }
+@keyframes site-in { from { opacity: 0; transform: translateY(12px); } }
+.nav { view-transition-name: site-nav; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
+  @view-transition { navigation: none; }
 }
 
 /* Chat buttons: shown only when the owner configured them (hidden attribute otherwise). */

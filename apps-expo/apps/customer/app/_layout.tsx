@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
 import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '@uzipsa/ui';
+import { sheetFlow, stackFlow } from '@uzipsa/ui/src/glass';
 
 import { createAppApi, createQueryClient } from '../src/api';
 import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
@@ -83,8 +84,14 @@ export default function RootLayout() {
               <ToastProvider>
                 <StatusBar style="dark" />
                 <AppGates>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
-                    <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: light.surface },
+                      ...stackFlow,
+                    }}
+                  >
+                    <Stack.Screen name="sign-in" options={sheetFlow} />
                     <Stack.Screen
                       name="pay/[checkoutId]"
                       options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

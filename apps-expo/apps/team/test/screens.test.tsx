@@ -315,8 +315,10 @@ describe('worker and devices', () => {
     expect(screen.queryByText('작업')).toBeNull();
     expect(screen.getByText('android 34')).toBeTruthy();
 
-    await fireEvent(screen.getByLabelText('투명 효과'), 'valueChange', true);
-    await waitFor(() => expect(store.data.get(GLASS_KEY)).toBe('1'));
+    // Glass is on from the start (m36); the switch turns it off and the phone keeps that.
+    expect(screen.getByLabelText('투명 효과').props.value).toBe(true);
+    await fireEvent(screen.getByLabelText('투명 효과'), 'valueChange', false);
+    await waitFor(() => expect(store.data.get(GLASS_KEY)).toBe('0'));
 
     // 언어: one tap turns every screen English and the phone keeps it; the next tap brings Korean back.
     await fireEvent.press(screen.getByRole('button', { name: '언어, 한국어' }));

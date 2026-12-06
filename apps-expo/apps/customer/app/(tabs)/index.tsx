@@ -18,6 +18,7 @@ import {
 } from '@uzipsa/domain';
 import { useT, type Lang } from '@uzipsa/i18n';
 import { Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
+import { FlowIn, FlowPressable, flowTo, pressScale } from '@uzipsa/ui/src/glass';
 
 import {
   pick,
@@ -101,14 +102,23 @@ export default function Home() {
             ) : (
               <GroupGrid groups={groups.data ?? []} />
             )}
-            <Upcoming />
-            <View style={s.gutter}>
-              <Hairline />
-            </View>
-            <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
-            <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
-            <HomeReviews />
-            <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
+            {/* The sections rise in one after another (the grid's tiles stagger on their own). */}
+            <FlowIn index={2}>
+              <Upcoming />
+              <View style={s.gutter}>
+                <Hairline />
+              </View>
+            </FlowIn>
+            <FlowIn index={3}>
+              <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
+            </FlowIn>
+            <FlowIn index={4}>
+              <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
+            </FlowIn>
+            <FlowIn index={5}>
+              <HomeReviews />
+              <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
+            </FlowIn>
           </>
         ) : (
           <CouponBox />
@@ -121,27 +131,30 @@ export default function Home() {
 function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
   const router = useRouter();
   const { t, lang } = useT();
-  const open = (g: ServiceGroup) => {
+  // The tapped tile's art grows into the service page's art (web; native slides the page in).
+  const open = (g: ServiceGroup, from: unknown) => {
     const only = g.services.length === 1 ? g.services[0] : undefined;
-    if (g.chooser === 'direct' && only) router.push(`/service/${only}`);
-    else router.push(`/group/${g.code}`);
+    if (g.chooser === 'direct' && only) flowTo(() => router.push(`/service/${only}`), from, `svc-${only}`);
+    else flowTo(() => router.push(`/group/${g.code}`));
   };
   return (
     <View style={s.grid}>
-      {groups.map((g) => (
-        <Pressable key={g.code} accessibilityRole="button" onPress={() => open(g)} style={s.gridItem}>
-          <Icon id={g.icon} size={60} />
-          {g.badge ? (
-            <View style={s.hot}>
-              <Txt variant="label" color="#FFFFFF" style={s.hotText}>
-                {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
-              </Txt>
-            </View>
-          ) : null}
-          <Txt variant="small" weight="600" style={s.center} numberOfLines={2}>
-            {groupTitle(g, lang)}
-          </Txt>
-        </Pressable>
+      {groups.map((g, i) => (
+        <FlowIn key={g.code} index={i} style={s.gridItem}>
+          <FlowPressable accessibilityRole="button" onPress={(e) => open(g, e.currentTarget)} style={s.gridTap}>
+            <Icon id={g.icon} size={60} />
+            {g.badge ? (
+              <View style={s.hot}>
+                <Txt variant="label" color="#FFFFFF" style={s.hotText}>
+                  {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
+                </Txt>
+              </View>
+            ) : null}
+            <Txt variant="small" weight="600" style={s.center} numberOfLines={2}>
+              {groupTitle(g, lang)}
+            </Txt>
+          </FlowPressable>
+        </FlowIn>
       ))}
     </View>
   );
@@ -163,10 +176,11 @@ function Upcoming() {
   const days = dDay(next.visit_date);
   return (
     <View style={[s.gutter, s.upcoming]}>
-      <Pressable
+      <FlowPressable
         accessibilityRole="button"
-        onPress={() => router.push(bookingPath(next))}
-        style={({ pressed }) => [s.card, pressed ? s.pressed : null]}
+        scale={pressScale.card}
+        onPress={() => flowTo(() => router.push(bookingPath(next)))}
+        style={s.card}
       >
         <Txt variant="label" weight="400" color={light.inkMuted}>
           {paid ? `${t('homeUpcoming')} · ${t('dDay', { days: Math.max(0, days) })}` : t('homeRequestWaiting')}
@@ -181,7 +195,7 @@ function Upcoming() {
           </View>
           <SecondaryButton label={t('homeOpenChat')} onPress={() => void openChat(next.service_code, next.id)} />
         </View>
-      </Pressable>
+      </FlowPressable>
     </View>
   );
 }
@@ -202,10 +216,11 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
       </Txt>
       {rows.map(({ p, sv }) =>
         sv ? (
-          <Pressable
+          <FlowPressable
             key={p.id}
             accessibilityRole="button"
-            onPress={() => router.push(`/service/${sv.code}`)}
+            scale={pressScale.card}
+            onPress={(e) => flowTo(() => router.push(`/service/${sv.code}`), e.currentTarget, `svc-${sv.code}`)}
             style={s.recRow}
           >
             <Icon id={serviceIcon(sv)} size={60} />
@@ -218,7 +233,7 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
               ) : null}
             </View>
             <MaterialIcons name="chevron-right" size={22} color={light.inkMuted} />
-          </Pressable>
+          </FlowPressable>
         ) : null,
       )}
     </View>
@@ -448,7 +463,8 @@ const s = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: space.lg,
   },
-  gridItem: { width: '25%', alignItems: 'center', gap: 6, paddingVertical: space.sm },
+  gridItem: { width: '25%' },
+  gridTap: { alignItems: 'center', gap: 6, paddingVertical: space.sm, borderRadius: radii.tile },
   hot: {
     position: 'absolute',
     top: 0,
@@ -471,7 +487,6 @@ const s = StyleSheet.create({
     gap: space.xs,
     backgroundColor: light.surface,
   },
-  pressed: { backgroundColor: light.surfaceHigh },
   cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs },
   cardService: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   rec: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.xs },

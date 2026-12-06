@@ -7,6 +7,7 @@ import type { Booking } from '@uzipsa/api';
 import { addDays, dateLabel, hourLabel, isActive, seoulDate, serviceIcon, shiftMonth, v1Stage } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { EmptyState, Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { FlowIn, FlowPressable, flowTo, pressScale } from '@uzipsa/ui/src/glass';
 
 import { useBookings, useServices } from '../../src/api';
 import { useFeatures } from '../../src/booking-extras';
@@ -71,16 +72,21 @@ function MemberBookings() {
     setMonth({ year: Number(d.slice(0, 4)), month: Number(d.slice(5, 7)) });
   };
   const open = (b: Booking) =>
-    v1Stage(b) === 'requested' ? void openChat(b.service_code, b.id, b.thread_id) : router.push(bookingPath(b));
-  const row = (b: Booking) => (
-    <Pressable key={b.id} accessibilityRole="button" onPress={() => open(b)} style={s.row}>
-      <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
-      <View style={s.grow}>
-        <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
-        <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>
-      </View>
-      <StageChip booking={b} />
-    </Pressable>
+    v1Stage(b) === 'requested'
+      ? void openChat(b.service_code, b.id, b.thread_id)
+      : flowTo(() => router.push(bookingPath(b)));
+  // Rows rise in one after another and give way under the finger.
+  const row = (b: Booking, i: number) => (
+    <FlowIn key={b.id} index={i}>
+      <FlowPressable accessibilityRole="button" scale={pressScale.card} onPress={() => open(b)} style={s.row}>
+        <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
+        <View style={s.grow}>
+          <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
+          <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>
+        </View>
+        <StageChip booking={b} />
+      </FlowPressable>
+    </FlowIn>
   );
   return (
     <ScrollView
