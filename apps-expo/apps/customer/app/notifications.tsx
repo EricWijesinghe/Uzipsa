@@ -6,6 +6,7 @@ import { useT } from '@uzipsa/i18n';
 import { EmptyState, ListRow, SecondaryButton } from '@uzipsa/ui';
 
 import { pick } from '../src/api';
+import { momentLabel } from '../src/flow';
 import { Loading, Screen } from '../src/screen';
 
 /** 알림: paged, newest first; opening the screen marks them all read. */
@@ -30,15 +31,13 @@ export default function Notifications() {
   return (
     <Screen title={t('nAlerts')} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {list.data === undefined ? <Loading error={list.error} onRetry={() => void list.refetch()} /> : null}
-      {list.data && items.length === 0 ? <EmptyState message={t('nEmpty')} /> : null}
+      {list.data && items.length === 0 ? <EmptyState art="news_megaphone" message={t('nEmpty')} /> : null}
       {items.map((n, i) => (
         <ListRow
           key={typeof n.id === 'string' ? n.id : String(i)}
+          inset={0}
           title={pick(n.title, lang)}
-          subtitle={[
-            pick(n.body, lang),
-            typeof n.created_at === 'string' ? n.created_at.slice(0, 10).replace(/-/g, '.') : '',
-          ]
+          subtitle={[pick(n.body, lang), typeof n.created_at === 'string' ? momentLabel(n.created_at, lang) : '']
             .filter(Boolean)
             .join('\n')}
         />

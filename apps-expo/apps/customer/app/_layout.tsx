@@ -3,12 +3,13 @@ import { loadAsync } from 'expo-font';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
 import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '@uzipsa/ui';
+import { sheetFlow, stackFlow } from '@uzipsa/ui/src/glass';
 
 import { createAppApi, createQueryClient } from '../src/api';
 import { AppGates, BrandProvider, CONFIG_KEY, CrashScreen, installErrorReporting } from '../src/gates';
@@ -28,6 +29,11 @@ const queryClient = createQueryClient();
 const realtime = new Realtime(api);
 bindRealtime(queryClient, realtime, 'customer');
 installErrorReporting(api);
+
+// A desktop browser shows the app as one centred column (amounts next to their labels, tiles keep their badges).
+const DESKTOP_COLUMN = 720;
+const WIDE =
+  Platform.OS === 'web' ? { width: '100%' as const, maxWidth: DESKTOP_COLUMN, alignSelf: 'center' as const } : null;
 
 /** A screen that throws while rendering: the error is reported and the customer can try again (expo-router). */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -83,8 +89,14 @@ export default function RootLayout() {
               <ToastProvider>
                 <StatusBar style="dark" />
                 <AppGates>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.surface } }}>
-                    <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: [{ backgroundColor: light.surface }, WIDE],
+                      ...stackFlow,
+                    }}
+                  >
+                    <Stack.Screen name="sign-in" options={sheetFlow} />
                     <Stack.Screen
                       name="pay/[checkoutId]"
                       options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

@@ -3,10 +3,12 @@
 // 쿠폰 · 콘텐츠 and 견적 데스크; not in the foundation's components yet, so they live beside those screens.
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions, type ViewStyle } from 'react-native';
 
 import { Txt, light, space, useFill } from '@uzipsa/ui';
-import { GlassTabs, useGlass } from '@uzipsa/ui/src/glass';
+import { GlassTabs, useGlass, useGlassLook } from '@uzipsa/ui/src/glass';
+
+import { WIDE } from '../kit';
 
 /** Underline tabs (design: tabs, not chips, so they never read as a filter). */
 export function Tabs<K extends string>({
@@ -43,10 +45,21 @@ export function Tabs<K extends string>({
   );
 }
 
-/** Hairline-ruled table on the surface colour. */
-export const Table = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => (
-  <View style={[s.table, style]}>{children}</View>
-);
+/** Narrowest a table is drawn: a phone scrolls it sideways instead of wrapping each cell one word per line. */
+export const TABLE_MIN = 640;
+
+/** Hairline-ruled table on glass (the surface colour without glass); scrolls sideways when the screen is narrower. */
+export function Table({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const { width } = useWindowDimensions();
+  const look = useGlassLook();
+  const body = <View style={[s.table, look.card, s.square, style]}>{children}</View>;
+  if (width >= WIDE) return body;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.scroll}>
+      {body}
+    </ScrollView>
+  );
+}
 
 /** One row: 52 high (40 and grey for the header), cells side by side 16 apart; `faded` for switched-off rows. */
 export function Tr({
@@ -202,6 +215,9 @@ const s = StyleSheet.create({
   tab: { paddingVertical: space.md, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   tabOn: { borderBottomColor: light.ink },
   table: { borderTopWidth: 1, borderTopColor: light.line, backgroundColor: light.surface },
+  // The glass card look without its round corners (rows run to the edges) and shadow-free on a phone's scroller.
+  square: { borderRadius: 0 },
+  scroll: { minWidth: TABLE_MIN, flexGrow: 1 },
   tr: {
     flexDirection: 'row',
     alignItems: 'center',

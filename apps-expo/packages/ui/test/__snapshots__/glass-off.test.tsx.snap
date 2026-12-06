@@ -334,6 +334,7 @@ exports[`without glass draws the buttons as before 1`] = `
           "paddingHorizontal": 20,
         },
         null,
+        null,
       ]
     }
   >

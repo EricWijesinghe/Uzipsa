@@ -12,12 +12,12 @@ import {
   type TeamDevice,
 } from '@uzipsa/api';
 import { LANG_NAMES, switchLang, useT } from '@uzipsa/i18n';
-import { light, MIN_TOUCH, space, StatusPill, useToast } from '@uzipsa/ui';
+import { ErrorRetry, light, MIN_TOUCH, space, StatusPill, useToast } from '@uzipsa/ui';
 import { GlassDialog } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
 import { AppLockCard } from '../../src/lock';
-import { BigButton, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
+import { BigButton, Busy, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
 import { appStore, LANG_KEY, useGlassPref } from '../../src/store';
 
 /** Who is signed in, the bound phone and any phone waiting to take over, the language and glass switches and sign-out. */
@@ -51,8 +51,9 @@ export default function Me() {
     <TeamScreen title={t('tmTabMe')} onRefresh={() => void devices.refetch()} refreshing={devices.isRefetching}>
       <FadeIn style={s.stack}>
         <Card>
+          {/* A leader has no worker record to name them: the role once, not "팀장 / 팀장". */}
           <T variant="title">{record.data?.name || role}</T>
-          <T color={light.inkSoft}>{role}</T>
+          {record.data?.name ? <T color={light.inkSoft}>{role}</T> : null}
           {record.data ? (
             <FadeIn>
               <StatusPill
@@ -84,9 +85,14 @@ export default function Me() {
               </FadeIn>
             ),
           )}
+          {devices.isPending ? <Busy /> : null}
           {devices.isError ? (
             <FadeIn>
-              <T color={light.danger}>{error(devices.error)}</T>
+              <ErrorRetry
+                message={error(devices.error)}
+                retryLabel={t('retry')}
+                onRetry={() => void devices.refetch()}
+              />
             </FadeIn>
           ) : null}
         </Card>

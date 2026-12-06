@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listAddresses, queryKeys, useApi } from '@uzipsa/api';
 import { countCap, listMinutes, listPrice, serviceIcon, type Service } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
-import { CheckRow, Icon, MIN_TOUCH, PrimaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { CheckRow, EmptyState, Icon, MIN_TOUCH, PrimaryButton, Txt, light, radii, space, useToast } from '@uzipsa/ui';
+import { flowName } from '@uzipsa/ui/src/glass';
 
 import { useServices } from '../../src/api';
 import { CheckList, NoteLines, NumberedSteps, RadioRow } from '../../src/design-rows';
@@ -16,6 +18,8 @@ import { setDraft, updateDraft } from '../../src/draft';
 import { addressStep, serviceRoute } from '../../src/flow';
 import { BackHeader } from '../../src/header';
 import { useConsultFirst } from '../../src/gates';
+import { asksMoveType } from '../../src/quote';
+import { Loading } from '../../src/screen';
 import { requireSignIn } from '../../src/sign-in';
 
 /**
@@ -26,24 +30,18 @@ import { requireSignIn } from '../../src/sign-in';
 export default function ServiceScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const services = useServices();
-  const { t, error } = useT();
+  const { t, service: serviceName } = useT();
   const service = services.data?.find((sv) => sv.code === code);
   if (service) return <Detail key={service.code} s={service} />;
+  // Loading and errors look as on every other screen: the title, then skeleton rows or the error card with retry.
   return (
     <SafeAreaView style={st.screen}>
-      <BackHeader />
-      <View style={st.gutter}>
-        {services.isError ? (
-          <>
-            <Txt color={light.danger}>{error(services.error)}</Txt>
-            <PrimaryButton label={t('retry')} onPress={() => void services.refetch()} />
-          </>
-        ) : services.isPending ? (
-          <ActivityIndicator color={light.brand} />
-        ) : (
-          <Txt color={light.inkMuted}>{t('noContent')}</Txt>
-        )}
-      </View>
+      <BackHeader title={code ? serviceName(code) : undefined} />
+      {services.data === undefined ? (
+        <Loading error={services.error} onRetry={() => void services.refetch()} />
+      ) : (
+        <EmptyState message={t('noContent')} />
+      )}
     </SafeAreaView>
   );
 }
@@ -74,7 +72,7 @@ function Detail({ s }: { s: Service }) {
   const priceLabel = t(consult ? 'estimate' : 'dfPriceVat');
   const priceNote = consult ? t('svcPriceNote') : t('vatIncluded');
   const notes = [
-    ...(s.max_pyeong ? [t('svcStudioLimit', { max: s.max_pyeong })] : []),
+    ...(s.max_pyeong ? [t(s.code === 'studio' ? 'svcStudioLimit' : 'svcSizeLimit', { max: s.max_pyeong })] : []),
     ...(s.needs_preparation && type !== 'quote' ? [t('svcTools')] : []),
     ...serviceNotes(s.code),
   ];
@@ -121,7 +119,10 @@ function Detail({ s }: { s: Service }) {
       <BackHeader />
       <ScrollView contentContainerStyle={st.scroll}>
         <View style={st.head}>
-          <Art s={s} label={name} />
+          {/* The tapped tile or row grows into this art (web matched geometry, flowTo on home). */}
+          <View style={flowName(`svc-${s.code}`)}>
+            <Art s={s} label={name} />
+          </View>
           <View style={st.headText}>
             <Txt variant="headline">{name}</Txt>
             {serviceDesc(s.code) ? (
@@ -172,7 +173,16 @@ function Detail({ s }: { s: Service }) {
             </Txt>
             <NumberedSteps
               steps={[
-                { title: t('svcStep1'), body: t(s.code === 'whole_home' ? 'svcStep1BodyWhole' : 'svcStep1Body') },
+                {
+                  title: t('svcStep1'),
+                  body: t(
+                    s.code === 'whole_home'
+                      ? 'svcStep1BodyWhole'
+                      : asksMoveType(s.code)
+                        ? 'svcStep1Body'
+                        : 'svcStep1BodyHome',
+                  ),
+                },
                 { title: t('svcStep2'), body: t('svcStep2Body') },
                 { title: t('consultAskButton'), body: t('svcStep3Body') },
               ]}
@@ -247,8 +257,9 @@ function Detail({ s }: { s: Service }) {
             <Txt variant="label" weight="400" color={light.inkMuted}>
               {priceLabel}
             </Txt>
+            {/* Nothing picked yet: ask for a choice instead of showing ₩0. */}
             <Txt variant="titleSmall" weight="700">
-              {won(price ?? 0)}
+              {type === 'counts' && items === 0 ? t('svcPickPrompt') : won(price ?? 0)}
             </Txt>
           </View>
           <View style={st.barButton}>
@@ -350,7 +361,6 @@ const ART = 88;
 
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.surface },
-  gutter: { paddingHorizontal: space.gutter, gap: space.md },
   scroll: { paddingHorizontal: space.gutter, paddingBottom: space.huge, gap: space.xl },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   headText: { flex: 1, gap: 2 },

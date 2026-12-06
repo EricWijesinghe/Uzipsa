@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {
 } from '@uzipsa/domain';
 import { useT, type Lang } from '@uzipsa/i18n';
 import { Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, radii, space } from '@uzipsa/ui';
+import { FlowIn, FlowPressable, flowFade, flowTo, pressScale, TAB_BAR_SPACE, useGlassLook } from '@uzipsa/ui/src/glass';
 
 import {
   pick,
@@ -38,6 +39,8 @@ import { Loading } from '../../src/screen';
 import { requireSignIn } from '../../src/sign-in';
 
 type View_ = 'all' | 'coupons';
+// The customer app's desktop column (app/_layout.tsx): banners page by its width, not the window's.
+const DESKTOP_COLUMN = 720;
 
 /**
  * Home (c01, c05, c05b): 전체 / 내 쿠폰함 switch and bell, service groups, the open booking card, recommended services,
@@ -52,6 +55,7 @@ export default function Home() {
   const banners = useContent('banner');
   const notices = useContent('notice');
   const tips = useContent('tip');
+  const look = useGlassLook();
   const items = banners.data ?? [];
   const refreshing = groups.isRefetching || banners.isRefetching || notices.isRefetching;
   const refresh = () => {
@@ -62,16 +66,17 @@ export default function Home() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={s.screen}>
+    <SafeAreaView edges={['top']} style={[s.screen, look.page]}>
       <View style={s.header}>
-        <View style={s.toggle} accessibilityRole="tablist">
+        <View style={[s.toggle, look.track]} accessibilityRole="tablist">
           {(['all', 'coupons'] as const).map((v) => (
             <Pressable
               key={v}
               accessibilityRole="tab"
               accessibilityState={{ selected: view === v }}
-              onPress={() => setView(v)}
-              style={[s.toggleItem, view === v ? s.toggleOn : null]}
+              // The other half dissolves in (web) instead of cutting.
+              onPress={() => view !== v && flowFade(() => setView(v))}
+              style={[s.toggleItem, view === v ? [s.toggleOn, look.card] : null]}
             >
               <Txt variant="body" weight={view === v ? '700' : '500'} color={view === v ? light.ink : light.inkMuted}>
                 {v === 'all' ? t('dhHomeAll') : t('homeCoupons')}
@@ -90,28 +95,40 @@ export default function Home() {
           <MaterialIcons name="notifications-none" size={28} color={light.ink} />
         </Pressable>
       </View>
-      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      >
         {view === 'all' ? (
-          <>
-            {groups.isError ? (
-              <View style={s.failed} accessibilityLiveRegion="polite">
-                <Txt color={light.inkMuted}>{t('errorGeneric')}</Txt>
-                <TextButton label={t('retry')} onPress={() => void groups.refetch()} />
-              </View>
+          <FlowIn key="all">
+            {/* Skeleton while loading and the same error card as every list (no pop-in, one error look). */}
+            {groups.data === undefined ? (
+              <Loading error={groups.error} onRetry={() => void groups.refetch()} />
             ) : (
-              <GroupGrid groups={groups.data ?? []} />
+              <GroupGrid groups={groups.data} />
             )}
-            <Upcoming />
-            <View style={s.gutter}>
-              <Hairline />
-            </View>
-            <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
-            <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
-            <HomeReviews />
-            <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
-          </>
+            {/* The sections rise in one after another (the grid's tiles stagger on their own). */}
+            <FlowIn index={2}>
+              <Upcoming />
+              <View style={s.gutter}>
+                <Hairline />
+              </View>
+            </FlowIn>
+            <FlowIn index={3}>
+              <Recommended picks={items.filter((b) => pickServiceCode(b) !== null)} />
+            </FlowIn>
+            <FlowIn index={4}>
+              <Banners items={items.filter((b) => pickServiceCode(b) === null)} />
+            </FlowIn>
+            <FlowIn index={5}>
+              <HomeReviews />
+              <News notice={notices.data?.[0]} tip={tips.data?.[0]} />
+            </FlowIn>
+          </FlowIn>
         ) : (
-          <CouponBox />
+          <FlowIn key="coupons">
+            <CouponBox />
+          </FlowIn>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -121,27 +138,30 @@ export default function Home() {
 function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
   const router = useRouter();
   const { t, lang } = useT();
-  const open = (g: ServiceGroup) => {
+  // The tapped tile's art grows into the service page's art (web; native slides the page in).
+  const open = (g: ServiceGroup, from: unknown) => {
     const only = g.services.length === 1 ? g.services[0] : undefined;
-    if (g.chooser === 'direct' && only) router.push(`/service/${only}`);
-    else router.push(`/group/${g.code}`);
+    if (g.chooser === 'direct' && only) flowTo(() => router.push(`/service/${only}`), from, `svc-${only}`);
+    else flowTo(() => router.push(`/group/${g.code}`));
   };
   return (
     <View style={s.grid}>
-      {groups.map((g) => (
-        <Pressable key={g.code} accessibilityRole="button" onPress={() => open(g)} style={s.gridItem}>
-          <Icon id={g.icon} size={60} />
-          {g.badge ? (
-            <View style={s.hot}>
-              <Txt variant="label" color="#FFFFFF" style={s.hotText}>
-                {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
-              </Txt>
-            </View>
-          ) : null}
-          <Txt variant="small" weight="600" style={s.center} numberOfLines={2}>
-            {groupTitle(g, lang)}
-          </Txt>
-        </Pressable>
+      {groups.map((g, i) => (
+        <FlowIn key={g.code} index={i} style={s.gridItem}>
+          <FlowPressable accessibilityRole="button" onPress={(e) => open(g, e.currentTarget)} style={s.gridTap}>
+            <Icon id={g.icon} size={60} />
+            {g.badge ? (
+              <View style={s.hot}>
+                <Txt variant="label" color="#FFFFFF" style={s.hotText}>
+                  {g.badge === 'HOT' ? t('dhBadgeHot') : t('dhBadgeNew')}
+                </Txt>
+              </View>
+            ) : null}
+            <Txt variant="small" weight="600" style={s.center} numberOfLines={3}>
+              {groupTitle(g, lang)}
+            </Txt>
+          </FlowPressable>
+        </FlowIn>
       ))}
     </View>
   );
@@ -154,6 +174,7 @@ function GroupGrid({ groups }: { groups: readonly ServiceGroup[] }) {
 function Upcoming() {
   const router = useRouter();
   const openChat = useOpenChat();
+  const look = useGlassLook();
   const { t, lang, service } = useT();
   const next = (useBookings().data ?? [])
     .filter(isActive)
@@ -163,10 +184,11 @@ function Upcoming() {
   const days = dDay(next.visit_date);
   return (
     <View style={[s.gutter, s.upcoming]}>
-      <Pressable
+      <FlowPressable
         accessibilityRole="button"
-        onPress={() => router.push(bookingPath(next))}
-        style={({ pressed }) => [s.card, pressed ? s.pressed : null]}
+        scale={pressScale.card}
+        onPress={() => flowTo(() => router.push(bookingPath(next)))}
+        style={[s.card, look.card]}
       >
         <Txt variant="label" weight="400" color={light.inkMuted}>
           {paid ? `${t('homeUpcoming')} · ${t('dDay', { days: Math.max(0, days) })}` : t('homeRequestWaiting')}
@@ -181,7 +203,7 @@ function Upcoming() {
           </View>
           <SecondaryButton label={t('homeOpenChat')} onPress={() => void openChat(next.service_code, next.id)} />
         </View>
-      </Pressable>
+      </FlowPressable>
     </View>
   );
 }
@@ -202,10 +224,11 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
       </Txt>
       {rows.map(({ p, sv }) =>
         sv ? (
-          <Pressable
+          <FlowPressable
             key={p.id}
             accessibilityRole="button"
-            onPress={() => router.push(`/service/${sv.code}`)}
+            scale={pressScale.card}
+            onPress={(e) => flowTo(() => router.push(`/service/${sv.code}`), e.currentTarget, `svc-${sv.code}`)}
             style={s.recRow}
           >
             <Icon id={serviceIcon(sv)} size={60} />
@@ -218,7 +241,7 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
               ) : null}
             </View>
             <MaterialIcons name="chevron-right" size={22} color={light.inkMuted} />
-          </Pressable>
+          </FlowPressable>
         ) : null,
       )}
     </View>
@@ -228,7 +251,9 @@ function Recommended({ picks }: { picks: readonly ContentItem[] }) {
 /** Banner carousel on the light grey surface with a page counter; it stays out when there are none. */
 function Banners({ items }: { items: readonly ContentItem[] }) {
   const { lang } = useT();
-  const { width } = useWindowDimensions();
+  const look = useGlassLook();
+  const { width: screen } = useWindowDimensions();
+  const width = Math.min(screen, DESKTOP_COLUMN);
   const [page, setPage] = useState(0);
   if (items.length === 0) return null;
   const cardWidth = width - space.gutter * 2;
@@ -244,7 +269,7 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
         const kind = couponKindOf(b);
         return (
           <View key={b.id} style={[s.bannerPage, { width }]}>
-            <View style={[s.banner, { width: cardWidth }]}>
+            <View style={[s.banner, look.card, { width: cardWidth }]}>
               <View style={s.bannerText}>
                 <Txt variant="titleSmall" weight="700">
                   {pick(b.title, lang)}
@@ -261,9 +286,11 @@ function Banners({ items }: { items: readonly ContentItem[] }) {
                 ) : null}
               </View>
               {b.image_url ? <Image source={{ uri: b.image_url }} style={s.bannerArt} contentFit="contain" /> : null}
-              <Txt variant="label" color={light.inkMuted} style={s.counter}>
-                {`${page + 1} / ${items.length}`}
-              </Txt>
+              {items.length > 1 ? (
+                <Txt variant="label" color={light.inkMuted} style={s.counter}>
+                  {`${page + 1} / ${items.length}`}
+                </Txt>
+              ) : null}
             </View>
           </View>
         );
@@ -376,7 +403,7 @@ function CouponBox() {
       {rest.length > 0 ? (
         <View style={s.couponSection}>
           <Txt variant="label" weight="400" color={light.inkMuted} style={s.couponLabel}>
-            {t('couponsUsedTitle')}
+            {t('couponsPastTitle')}
           </Txt>
           {rest.map((c) => (
             <View key={c.id} style={s.couponRow}>
@@ -424,7 +451,7 @@ function Claimable({ items }: { items: readonly ContentItem[] }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.surface },
-  failed: { alignItems: 'center', gap: space.sm, padding: space.xl },
+  scroll: { paddingBottom: TAB_BAR_SPACE },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -448,7 +475,8 @@ const s = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: space.lg,
   },
-  gridItem: { width: '25%', alignItems: 'center', gap: 6, paddingVertical: space.sm },
+  gridItem: { width: '25%' },
+  gridTap: { alignItems: 'center', gap: 6, paddingVertical: space.sm, borderRadius: radii.tile },
   hot: {
     position: 'absolute',
     top: 0,
@@ -471,7 +499,6 @@ const s = StyleSheet.create({
     gap: space.xs,
     backgroundColor: light.surface,
   },
-  pressed: { backgroundColor: light.surfaceHigh },
   cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs },
   cardService: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   rec: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.xs },

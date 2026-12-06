@@ -1,5 +1,5 @@
 // The glass state every glass piece reads, with no native glass import: the shared buttons, the liquid controls and
-// the customer app (which has no expo-glass-effect) use this file; provider.tsx adds Liquid Glass on top.
+// the customer app's switch use this file; provider.tsx adds Liquid Glass on top.
 import {
   createContext,
   useCallback,

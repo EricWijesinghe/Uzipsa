@@ -223,9 +223,10 @@ describe('liquid controls', () => {
     expect(screen.getByRole('button', { name: '추가' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '카드' })).toBeTruthy();
     // The switch is on: its glass glows green unless a tone is given; the chosen tab is tinted and lit from inside.
-    const tabRow = screen.getByRole('tab', { name: '가' }).parent;
-    if (!tabRow) throw new Error('no tab row');
-    await fireEvent(tabRow, 'layout', { nativeEvent: { layout: { width: 200, height: 44 } } });
+    // Each tab measures itself: the chosen glass takes the chosen tab's place and width.
+    await fireEvent(screen.getByRole('tab', { name: '가' }), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 44 } },
+    });
     expect(styles().some((st) => String(st.boxShadow ?? '').includes('rgba(18,148,108,0.55)'))).toBe(true);
     expect(styles().some((st) => st.backgroundColor === 'rgba(47,107,227,0.1)')).toBe(true);
     expect(styles().some((st) => String(st.boxShadow ?? '').startsWith('inset 0 0 12px 1px rgba(47,107,227'))).toBe(

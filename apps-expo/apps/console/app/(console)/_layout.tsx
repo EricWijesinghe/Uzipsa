@@ -1,5 +1,5 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Link, Redirect, Slot, useGlobalSearchParams } from 'expo-router';
+import { Redirect, Slot, router, useGlobalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
@@ -18,6 +18,7 @@ import { Icon, MIN_TOUCH, Txt, light, radii, space } from '@uzipsa/ui';
 import {
   duration,
   easing,
+  flowFade,
   GlassButton,
   GlassHeader,
   GlassSheet,
@@ -178,9 +179,12 @@ function Sidebar({ onNavigate, onCommand }: { onNavigate?: () => void; onCommand
         <Txt variant="small" color={light.inkMuted} style={s.navLabel}>
           {t('cmdSearch')}
         </Txt>
-        <Txt variant="small" color={light.inkMuted} style={s.kbd}>
-          {t('cmdShortcut')}
-        </Txt>
+        {/* The keyboard shortcut means nothing on a phone (the drawer). */}
+        {onNavigate ? null : (
+          <Txt variant="small" color={light.inkMuted} style={s.kbd}>
+            {t('cmdShortcut')}
+          </Txt>
+        )}
       </Pressable>
       <ScrollView contentContainerStyle={s.railBody}>
         {groups.map((g) => {
@@ -257,7 +261,7 @@ function Sidebar({ onNavigate, onCommand }: { onNavigate?: () => void; onCommand
           style={s.footerRow}
         >
           <MaterialIcons name="blur-off" size={20} color={light.inkSoft} />
-          <Txt color={light.inkSoft} style={[s.navLabel, s.footText]}>
+          <Txt color={light.inkSoft} numberOfLines={1} style={[s.navLabel, s.footText]}>
             {t('cGlassOff')}
           </Txt>
           <Switch
@@ -272,14 +276,17 @@ function Sidebar({ onNavigate, onCommand }: { onNavigate?: () => void; onCommand
             {...{ activeThumbColor: light.surface }}
           />
         </Pressable>
-        <Link href="/licenses" asChild onPress={onNavigate}>
-          <Pressable accessibilityRole="link" hitSlop={slopTo(FOOT_ROW)} style={s.footerRow}>
-            <MaterialIcons name="description" size={20} color={light.inkSoft} />
-            <Txt color={light.inkSoft} style={s.footText}>
-              {t('moreLicenses')}
-            </Txt>
-          </Pressable>
-        </Link>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => goTo('/licenses', onNavigate)}
+          hitSlop={slopTo(FOOT_ROW)}
+          style={s.footerRow}
+        >
+          <MaterialIcons name="description" size={20} color={light.inkSoft} />
+          <Txt color={light.inkSoft} style={s.footText}>
+            {t('moreLicenses')}
+          </Txt>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => void logout(api)}
@@ -316,10 +323,10 @@ function NavRow({
   // The rail scrolls: a selected row below the fold (설정, 활동 기록 …) is brought into view.
   useEffect(() => {
     if (selected && Platform.OS === 'web') {
-      (box.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
+      // Centred: never flush against the footer line or under the search box.
+      (box.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'center' });
     }
   }, [selected]);
-  // Link asChild hands its child one flattened style object: a style function would be dropped, so hover is state.
   const style = StyleSheet.flatten([
     s.navRow,
     small ? s.navRowSmall : null,
@@ -328,35 +335,43 @@ function NavRow({
   ]);
   return (
     <View ref={box}>
-      <Link href={`/${section.slug}`} asChild onPress={onNavigate}>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityState={{ selected }}
-          {...{ 'aria-current': selected ? 'page' : undefined }}
-          onHoverIn={() => setHovered(true)}
-          onHoverOut={() => setHovered(false)}
-          hitSlop={small ? slopTo(MORE_ROW) : undefined}
-          style={style}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityState={{ selected }}
+        onPress={() => goTo(`/${section.slug}`, onNavigate)}
+        {...{ 'aria-current': selected ? 'page' : undefined }}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        hitSlop={small ? slopTo(MORE_ROW) : undefined}
+        style={style}
+      >
+        <Icon id={section.icon} size={small ? 20 : 24} />
+        <Txt
+          weight={selected ? '700' : '400'}
+          color={selected ? NAV_ON_TEXT : small ? light.inkSoft : light.ink}
+          style={[s.navLabel, small ? s.smallText : null]}
         >
-          <Icon id={section.icon} size={small ? 20 : 24} />
-          <Txt
-            weight={selected ? '700' : '400'}
-            color={selected ? NAV_ON_TEXT : small ? light.inkSoft : light.ink}
-            style={[s.navLabel, small ? s.smallText : null]}
-          >
-            {t(section.label)}
-          </Txt>
-          {badge > 0 ? (
-            <View style={s.badge} accessibilityLabel={t('unreadCount', { n: badge })}>
-              <Txt variant="label" weight="700" color={light.surface} style={s.badgeText}>
-                {String(badge)}
-              </Txt>
-            </View>
-          ) : null}
-        </Pressable>
-      </Link>
+          {t(section.label)}
+        </Txt>
+        {badge > 0 ? (
+          <View style={s.badge} accessibilityLabel={t('unreadCount', { n: badge })}>
+            <Txt variant="label" weight="700" color={light.surface} style={s.badgeText}>
+              {String(badge)}
+            </Txt>
+          </View>
+        ) : null}
+      </Pressable>
     </View>
   );
+}
+
+/**
+ * A menu tap: the router changes the page in place, the new section dissolving in (a Link around a Pressable lost its
+ * click to the Pressable on the web, so the browser followed the href and reloaded the whole console).
+ */
+function goTo(path: string, onNavigate?: () => void) {
+  onNavigate?.();
+  flowFade(() => router.navigate(path as never));
 }
 
 // Hover and selection tints fade instead of snapping (spec §9, P6).

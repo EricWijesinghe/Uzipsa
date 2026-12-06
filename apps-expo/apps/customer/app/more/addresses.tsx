@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 
 import { deleteAddress, queryKeys, useApi, type Address } from '@uzipsa/api';
@@ -46,7 +46,7 @@ export default function Addresses() {
       {addresses.data === undefined ? (
         <Loading error={addresses.error} onRetry={() => void addresses.refetch()} />
       ) : null}
-      {addresses.data?.length === 0 ? <EmptyState message={t('addressEmpty')} /> : null}
+      {addresses.data?.length === 0 ? <EmptyState art="ui_pin" message={t('addressEmpty')} /> : null}
       {list.map((a) => (
         <ListRow
           key={a.id}

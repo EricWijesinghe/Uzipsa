@@ -75,3 +75,33 @@ export function useSpringTo(to: number, reduced: boolean, os = Platform.OS): Ani
   }, [to, reduced, os, value]);
   return os === 'web' ? to : value;
 }
+
+/**
+ * The flow springs (owner, m36: "flowing from one to another everywhere"), as Animated.spring configs on native.
+ * gentle: content settling (lists, sheets); snappy: press and indicators; bouncy: the liquid overshoot (= bounce).
+ */
+export const springs = {
+  gentle: { stiffness: 170, damping: 26, mass: 1 },
+  snappy: { stiffness: 420, damping: 36, mass: 1 },
+  bouncy: bounce.native,
+} as const;
+export type SpringName = keyof typeof springs;
+
+/**
+ * A spring as a CSS `linear()` easing over its settle time, so the web plays the same curve as native (the bezier
+ * cannot overshoot and settle). Samples x(t) of a damped spring from 0 to 1 at rest.
+ */
+export function springLinear(name: SpringName, points = 24): { css: string; ms: number } {
+  const { stiffness: k, damping: c, mass: m } = springs[name];
+  const w0 = Math.sqrt(k / m);
+  const zeta = c / (2 * Math.sqrt(k * m));
+  // Settled when the envelope is under 0.1%: e^(-zeta w0 t) < 0.001.
+  const settle = Math.log(1000) / (zeta * w0);
+  const at = (t: number) => {
+    if (zeta >= 1) return 1 - (1 + w0 * t) * Math.exp(-w0 * t);
+    const wd = w0 * Math.sqrt(1 - zeta * zeta);
+    return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+  };
+  const stops = Array.from({ length: points + 1 }, (_, i) => (i === points ? 1 : at((settle * i) / points)));
+  return { css: `linear(${stops.map((v) => Math.round(v * 1000) / 1000).join(', ')})`, ms: Math.round(settle * 1000) };
+}

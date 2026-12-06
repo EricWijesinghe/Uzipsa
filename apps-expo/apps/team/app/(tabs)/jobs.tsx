@@ -1,21 +1,20 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { teamJobs, useApi, type TeamJob } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { EmptyState, ErrorRetry, light, space, StatusPill } from '@uzipsa/ui';
-import { stagger } from '@uzipsa/ui/src/glass';
+import { flowTo, stagger } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
-import { addressLine, spanRange, statusKey, statusTone, type Span } from '../../src/jobs';
+import { addressLine, jobPillKey, spanRange, statusTone, type Span } from '../../src/jobs';
 import { Busy, Card, Chips, FadeIn, T, TeamScreen } from '../../src/kit';
 import { OfflineBanner, orStored, useOffline } from '../../src/offline';
-import { progressKey } from '../../src/progress';
 
 /** One job: time, service and status; the customer and address only while the server opens them. */
-export function JobRow({ job, onPress }: { job: TeamJob; onPress: () => void }) {
+export function JobRow({ job, onPress }: { job: TeamJob; onPress: (e: GestureResponderEvent) => void }) {
   const { t, service } = useT();
   const address = addressLine(job);
   return (
@@ -25,10 +24,7 @@ export function JobRow({ job, onPress }: { job: TeamJob; onPress: () => void }) 
           <T variant="titleSmall" weight="700">
             {t('tmJobAt', { date: job.visit_date.slice(5).replace('-', '.'), hour: job.start_hour })}
           </T>
-          <StatusPill
-            tone={statusTone(job.status)}
-            label={t(job.progress && job.status === 2 ? progressKey(job.progress) : statusKey(job.status))}
-          />
+          <StatusPill tone={statusTone(job.status)} label={t(jobPillKey(job))} />
         </View>
         <T>{`${service(job.service_code)} · ${job.number}`}</T>
         <T color={light.inkSoft}>{job.customer_name}</T>
@@ -90,7 +86,16 @@ export default function Jobs() {
       ) : (
         q.data.map((job, i) => (
           <FadeIn key={job.id} delay={Math.min(i, stagger.max) * stagger.step}>
-            <JobRow job={job} onPress={() => router.push({ pathname: '/job/[id]', params: { id: job.id } })} />
+            <JobRow
+              job={job}
+              onPress={(e) =>
+                flowTo(
+                  () => router.push({ pathname: '/job/[id]', params: { id: job.id } }),
+                  e.currentTarget,
+                  `job-${job.id}`,
+                )
+              }
+            />
           </FadeIn>
         ))
       )}

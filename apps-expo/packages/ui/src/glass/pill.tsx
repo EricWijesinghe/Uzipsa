@@ -15,9 +15,10 @@ import {
 import { useFill } from '../fill';
 import { Txt } from '../text';
 import { light, MIN_TOUCH, radii, readableOn, space } from '../tokens';
-import { DISPERSION_RING, liquidLook, toneColor, type LiquidTone } from './liquid';
+import { DISPERSION_RING, liquidLook, surfaceLight, toneColor, type LiquidTone } from './liquid';
 import { bounceCss, duration, easing, pressScale, transition, useSpringTo } from './motion';
 import { Nested, useGlass } from './state';
+import { pageBackdrop } from './tokens';
 
 /** How far the press dims the highlight: the light shifts as the glass is pushed in. */
 const PRESSED_SHEEN = 0.55;
@@ -142,10 +143,15 @@ export function GlassPill({
       style={fit ? s.fit : null}
     >
       {({ pressed }) => (
-        <LiquidBody tone={look} pressed={pressed} hovered={hover.hovered} style={compact ? s.compact : s.full}>
+        <LiquidBody
+          tone={look}
+          pressed={pressed}
+          hovered={hover.hovered}
+          style={[compact ? s.compact : s.full, disabled && !busy ? s.off : null]}
+        >
           {busy ? <ActivityIndicator color={ink} /> : icon}
           {busy ? null : (
-            <Txt variant={compact ? 'label' : 'titleSmall'} weight="700" color={ink}>
+            <Txt variant={compact ? 'label' : 'titleSmall'} weight="700" color={ink} numberOfLines={2} style={s.label}>
               {label}
             </Txt>
           )}
@@ -266,8 +272,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
   },
   fit: { alignSelf: 'flex-start' },
+  // Disabled reads as resting, not as a broken enabled button.
+  off: { opacity: 0.5 },
+  label: { textAlign: 'center', flexShrink: 1 },
   compact: {
     minHeight: MIN_TOUCH,
     flexDirection: 'row',
@@ -275,6 +285,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xl,
+    paddingVertical: space.xs,
   },
   icon: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   panel: { padding: space.lg, gap: space.sm },
@@ -288,3 +299,19 @@ const s = StyleSheet.create({
     backgroundImage: SHIMMER,
   } as ViewStyle,
 });
+
+/**
+ * Static glass looks for plain Views a screen already lays out (cards, banners, a segmented switch, the page under
+ * them). Tier S returns empty styles, so the flat design look stays as it is.
+ */
+export function useGlassLook(): { page: ViewStyle; card: ViewStyle; track: ViewStyle } {
+  const { tier } = useGlass();
+  const { fill } = useFill();
+  if (tier === 'S') return { page: {}, card: {}, track: {} };
+  const card = liquidLook(tier, 'clear', { fill, card: true }).body;
+  return {
+    page: pageBackdrop(tier),
+    card: { ...card, borderColor: 'rgba(255,255,255,0.8)' },
+    track: { backgroundColor: 'rgba(255,255,255,0.45)', boxShadow: surfaceLight.inner } as ViewStyle,
+  };
+}

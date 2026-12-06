@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { ApiProvider } from '@uzipsa/api';
 import { initI18n, restoreLang } from '@uzipsa/i18n';
 import { light, ToastProvider } from '@uzipsa/ui';
+import { stackFlow } from '@uzipsa/ui/src/glass';
 
 import { createQueryClient, createTeamApi } from '../src/api';
 import { createTeamLock, TeamLockGate } from '../src/lock';
@@ -46,7 +47,7 @@ export default function RootLayout() {
                   screenOptions={{
                     headerShown: false,
                     contentStyle: { backgroundColor: light.canvas },
-                    animation: 'fade',
+                    ...stackFlow,
                   }}
                 />
               </TeamLockGate>

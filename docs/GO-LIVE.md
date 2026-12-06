@@ -190,8 +190,8 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - 위험: 팀이 배정되면 양식은 읽기만 돼요.
 
 **`customer_glass` · 고객 앱 유리 효과**
-- 바뀌는 것: 켜면 고객 앱의 버튼과 알림이 유리 모양(반투명, 빛나는 테두리, 부드러운 움직임)으로 보여요. 꺼져 있으면(처음 상태) 디자인 가이드 v1.9 그대로예요.
-- 준비: DODA 가 디자인 변경을 승인해요. 개발자 콘솔의 **[유리 미리보기]** 에서 모양을 먼저 봐요.
+- 바뀌는 것: 켜져 있으면(처음 상태, 대표님 결정) 고객 앱의 탭 바, 버튼, 알림이 유리 모양(반투명, 빛나는 테두리, 부드러운 움직임)으로 보여요. 끄면 디자인 가이드 v1.9 그대로예요.
+- 준비: 없어요. 개발자 콘솔의 **[유리 미리보기]** 에서 모양을 볼 수 있어요.
 - 끄기: 스위치를 끄면 다음에 앱을 열 때 원래 모양으로 돌아가요.
 - 위험: 없어요. 휴대폰의 투명도 줄이기와 동작 줄이기 설정은 항상 지켜요.
 
@@ -432,8 +432,8 @@ each switch: what it changes, what must be ready first, how to switch it back of
 - Risk: once a team is assigned the form only reads.
 
 **`customer_glass` · Customer app glass**
-- Changes: on, the customer app's buttons and messages use the glass look (translucent, bright rims, soft motion). Off (the start), the app is exactly design guide v1.9.
-- Ready: DODA approves the design change. Look at it first on **[Glass preview]** in the developer console.
+- Changes: on (the start, the owner's call), the customer app's tab bar, buttons and messages use the glass look (translucent, bright rims, soft motion). Off, the app is exactly design guide v1.9.
+- Ready: nothing. **[Glass preview]** in the developer console shows the look.
 - Off: the app goes back to its usual look the next time it opens.
 - Risk: none. The phone's reduce transparency and reduce motion settings always win.
 

@@ -69,7 +69,13 @@ export default function ScopeScreen() {
     <SafeAreaView edges={['top']} style={s.screen}>
       <BackHeader title={t('moreScope')} />
       <ScrollView contentContainerStyle={s.body}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Runs edge to edge with the gutter inside, so a chip is never cut flush at the screen's side.
+          style={s.bleed}
+          contentContainerStyle={s.row}
+        >
           {SCOPE_GROUPS.map((g) => (
             <Chip
               key={g}
@@ -126,7 +132,8 @@ function Chip({
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.surface },
   body: { padding: space.gutter, gap: space.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  bleed: { marginHorizontal: -space.gutter, flexGrow: 0 },
+  row: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.gutter },
   chip: {
     minHeight: MIN_TOUCH - 8,
     justifyContent: 'center',

@@ -1,5 +1,5 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useT } from '@uzipsa/i18n';

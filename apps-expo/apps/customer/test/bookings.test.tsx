@@ -185,7 +185,7 @@ describe('request status', () => {
     expect(screen.getByText('결제하면 확정돼요')).toBeTruthy();
     expect(screen.queryByText('상담요청')).toBeNull();
     expect(screen.queryByText(/전후 사진/)).toBeNull();
-    expect(screen.getByText('서울 마포구 월드컵북로 400 · 101호 · 8평')).toBeTruthy();
+    expect(screen.getByText('서울 마포구 월드컵북로 400 101호 · 8평')).toBeTruthy();
     expect(screen.getByText('지하 2층')).toBeTruthy();
     expect(screen.getByText('0 / 7')).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: '청소기' }));

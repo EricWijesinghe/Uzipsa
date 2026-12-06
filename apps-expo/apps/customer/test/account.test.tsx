@@ -169,6 +169,9 @@ describe('sign-in for a new account', () => {
   it('더보기 does not ask a member who has a name, and signs out', async () => {
     const { api } = await setup('/more', { name: '김우집' }, true);
     await fireEvent.press(await screen.findByText('로그아웃'));
+    // Signing out asks first; the dialog's 로그아웃 confirms.
+    const confirm = await screen.findAllByRole('button', { name: '로그아웃' });
+    await fireEvent.press(confirm[confirm.length - 1]!);
     expect(screen.queryByText('이름을 알려 주세요')).toBeNull();
     await waitFor(() => expect(api.session.snapshot().signedIn).toBe(false));
   });
@@ -216,7 +219,7 @@ describe('service detail', () => {
   it('a counts service starts empty, adds items and applies the multi-item discount', async () => {
     await setup('/service/sofa');
     expect(await screen.findByText('어떤 소파인가요?')).toBeTruthy();
-    expect(screen.getByText('0원')).toBeTruthy();
+    expect(screen.getByText('먼저 골라 주세요')).toBeTruthy();
     expect(screen.getByRole('button', { name: '상담 신청', disabled: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '1~2인용 +' }));
     expect(screen.getAllByText('79,000원')).toHaveLength(2); // the option line and the bottom bar

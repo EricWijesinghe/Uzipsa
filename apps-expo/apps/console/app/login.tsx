@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -19,8 +19,10 @@ import {
 } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { Field, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { flowFade } from '@uzipsa/ui/src/glass';
 
 import { LabeledField } from '../src/kit';
+import { BrandMark } from '../src/brand';
 import { CodeField, RecoveryCodes, TotpSetupForm } from '../src/mfa';
 import { LANDING, isAdmin } from '../src/nav';
 import { holdChangeToken } from '../src/pending-change';
@@ -51,7 +53,12 @@ export default function Login() {
   const [codes, setCodes] = useState<{ codes: string[]; finish: () => Promise<void> } | null>(null);
   // Set before the recovery code is sent: the session lands first, and a lost authenticator is replaced under 내 계정.
   const [recovering, setRecovering] = useState(false);
-  if (signedIn && !codes) return <Redirect href={recovering && isAdmin(role) ? '/account' : `/${LANDING}`} />;
+  // Signed in: home dissolves in over this screen (a view transition on the web), instead of a cut to a blank page.
+  const target = recovering && isAdmin(role) ? '/account' : `/${LANDING}`;
+  const leaving = signedIn && !codes;
+  useEffect(() => {
+    if (leaving) flowFade(() => router.replace(target as never));
+  }, [leaving, target]);
   // Plain http on a LAN address cannot keep the session: say so instead of a sign-in that fails after the server
   // has issued tokens.
   if (!secureStorageReady()) {
@@ -95,10 +102,14 @@ export default function Login() {
     }
   };
 
+  // The house mark on every sign-in screen, as on 비밀번호 and 비밀번호 재설정.
   const head = (
-    <Txt variant="headline" accessibilityRole="header">
-      {t('consoleName', { brand })}
-    </Txt>
+    <>
+      <BrandMark size={48} />
+      <Txt variant="headline" accessibilityRole="header">
+        {t('consoleName', { brand })}
+      </Txt>
+    </>
   );
 
   if (codes) {

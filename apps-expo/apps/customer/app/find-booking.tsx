@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { isApiError, lookupOldBooking, useApi, useSession, type OldBooking } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
-import { Field, InfoRow, PrimaryButton, Txt, light, radii, space } from '@uzipsa/ui';
+import { EmptyState, Field, InfoRow, PrimaryButton, Txt, light, radii, space } from '@uzipsa/ui';
 
 import { useFeatures } from '../src/booking-extras';
+import { useRouter } from '../src/router';
 import { Screen } from '../src/screen';
 
 const NUMBER_MAX = 64;
@@ -25,13 +26,22 @@ export default function FindBooking() {
 function Find() {
   const { t, error, service } = useT();
   const api = useApi();
+  const router = useRouter();
   const on = useFeatures().alias_lookup === true;
   const [number, setNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<OldBooking | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!on) return null;
+  // Switched off by the office: say so and lead back, instead of a blank page.
+  if (!on)
+    return (
+      <EmptyState
+        art="box_empty"
+        message={t('cxFindOff')}
+        action={<PrimaryButton label={t('bkGoBookings')} onPress={() => router.replace('/bookings')} />}
+      />
+    );
   const find = async () => {
     setBusy(true);
     setFound(null);

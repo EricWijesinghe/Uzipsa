@@ -1,5 +1,5 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import type { Booking } from '@uzipsa/api';
 import { addDays, dateLabel, hourLabel, isActive, seoulDate, serviceIcon, shiftMonth, v1Stage } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import { EmptyState, Hairline, Icon, PrimaryButton, SecondaryButton, TextButton, Txt, light, space } from '@uzipsa/ui';
+import { FlowIn, FlowPressable, flowTo, pressScale, TAB_BAR_SPACE } from '@uzipsa/ui/src/glass';
 
 import { useBookings, useServices } from '../../src/api';
 import { useFeatures } from '../../src/booking-extras';
@@ -37,12 +38,12 @@ export default function Bookings() {
 /** "희망 11월 25일 (수) 오전" until the visit is paid, then "11월 27일 (금) 오전 9시~10시" (c25). */
 function rowWhen(b: Booking, t: (k: MessageKey) => string, lang: 'ko' | 'en'): string {
   const stage = v1Stage(b);
-  const day = dateLabel(b.visit_date, lang);
-  if (stage === 'consult' || stage === 'requested') {
-    const half = lang === 'ko' ? hourLabel(b.start_hour, lang).split(' ')[0] : hourLabel(b.start_hour, lang);
-    return `${t('bkWished')} ${day} ${half}`;
-  }
-  return `${day} ${hourRange(b.start_hour, typeof b.minutes === 'number' ? b.minutes : null, lang)}`;
+  // The day never breaks inside ("Sun, Dec / 13"); English puts a comma between the day and the hours.
+  const day = dateLabel(b.visit_date, lang).replace(/ /g, '\u00a0');
+  const gap = lang === 'en' ? ', ' : ' ';
+  if (stage === 'consult' || stage === 'requested')
+    return `${t('bkWished')} ${day}${gap}${hourLabel(b.start_hour, lang)}`;
+  return `${day}${gap}${hourRange(b.start_hour, typeof b.minutes === 'number' ? b.minutes : null, lang)}`;
 }
 
 /**
@@ -71,16 +72,21 @@ function MemberBookings() {
     setMonth({ year: Number(d.slice(0, 4)), month: Number(d.slice(5, 7)) });
   };
   const open = (b: Booking) =>
-    v1Stage(b) === 'requested' ? void openChat(b.service_code, b.id, b.thread_id) : router.push(bookingPath(b));
-  const row = (b: Booking) => (
-    <Pressable key={b.id} accessibilityRole="button" onPress={() => open(b)} style={s.row}>
-      <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
-      <View style={s.grow}>
-        <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
-        <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>
-      </View>
-      <StageChip booking={b} />
-    </Pressable>
+    v1Stage(b) === 'requested'
+      ? void openChat(b.service_code, b.id, b.thread_id)
+      : flowTo(() => router.push(bookingPath(b)));
+  // Rows rise in one after another and give way under the finger.
+  const row = (b: Booking, i: number) => (
+    <FlowIn key={b.id} index={i}>
+      <FlowPressable accessibilityRole="button" scale={pressScale.card} onPress={() => open(b)} style={s.row}>
+        <Icon id={serviceIcon(catalog.find((x) => x.code === b.service_code) ?? { code: b.service_code })} size={40} />
+        <View style={s.grow}>
+          <Txt weight="700">{rowWhen(b, t, lang)}</Txt>
+          <Txt variant="small" color={light.inkMuted}>{`${service(b.service_code)} ›`}</Txt>
+        </View>
+        <StageChip booking={b} />
+      </FlowPressable>
+    </FlowIn>
   );
   return (
     <ScrollView
@@ -131,7 +137,11 @@ function MemberBookings() {
       {bookings.hasNextPage ? (
         <SecondaryButton label={t('audLoadMore')} onPress={() => void bookings.fetchNextPage()} />
       ) : null}
-      {findOld ? <TextButton label={t('cxFindLink')} onPress={() => router.push('/find-booking')} /> : null}
+      {findOld ? (
+        <View style={s.gutter}>
+          <TextButton label={t('cxFindLink')} onPress={() => router.push('/find-booking')} />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -188,7 +198,7 @@ function DotCalendar({
                 <View style={[s.num, d === selected ? s.sel : null]}>
                   <Txt
                     weight={d === today ? '800' : out ? '400' : '600'}
-                    color={d === today ? light.brand : out ? light.inkFaint : light.ink}
+                    color={d === today ? light.brand : out ? light.inkMuted : light.ink}
                     style={s.numText}
                   >
                     {String(Number(d.slice(8)))}
@@ -231,9 +241,12 @@ const MARK = 5;
 
 const s = StyleSheet.create({
   body: { paddingHorizontal: space.gutter, paddingBottom: space.gutter, gap: space.md },
-  member: { paddingBottom: space.gutter },
+  member: { paddingBottom: TAB_BAR_SPACE },
+  // The text button's own padding is 8: the link starts on the 20 px gutter like everything above it.
+  gutter: { paddingHorizontal: space.gutter - space.sm, alignItems: 'flex-start' },
   guest: { paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.lg },
-  footer: { padding: space.gutter },
+  // The floating tab bar covers the bottom: the button sits above it.
+  footer: { padding: space.gutter, paddingBottom: TAB_BAR_SPACE },
   grow: { flex: 1 },
   monthBar: {
     flexDirection: 'row',

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,8 +25,7 @@ import {
   luggageFor,
   luggageKey,
   MAX_ROOM_COUNT,
-  QUESTION_PAGES,
-  QUOTE_STEPS,
+  quoteSteps,
   stepDone,
   TYPE_KEYS,
   type Answers,
@@ -51,9 +51,11 @@ export default function QuoteFlow() {
   const [index, setIndex] = useState(0);
   const [a, setA] = useState<Answers>(() => initialAnswers(code, home));
   const [busy, setBusy] = useState(false);
-  const step = QUOTE_STEPS[index] ?? 'estimate';
+  const steps = quoteSteps(code);
+  const pages = steps.length - 1;
+  const step = steps[index] ?? 'estimate';
   const set = (patch: Partial<Answers>) => setA((prev) => ({ ...prev, ...patch }));
-  const complete = QUOTE_STEPS.every((s) => stepDone(s, a));
+  const complete = steps.every((s) => stepDone(s, a));
   const body = { ...answersBody(a), service_code: code };
   const estimate = useQuery({
     queryKey: ['quote-estimate', body],
@@ -124,9 +126,9 @@ export default function QuoteFlow() {
         title={serviceName(code)}
         onBack={index > 0 ? () => setIndex(index - 1) : undefined}
         right={
-          index < QUESTION_PAGES ? (
+          index < pages ? (
             <Txt variant="small" color={light.inkMuted} style={s.counter}>
-              {`${index + 1} / ${QUESTION_PAGES}`}
+              {`${index + 1} / ${pages}`}
             </Txt>
           ) : null
         }

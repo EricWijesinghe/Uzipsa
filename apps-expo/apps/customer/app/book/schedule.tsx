@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getSlots, useApi } from '@uzipsa/api';
 import { dateLabel, listMinutes } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import { Icon, PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
+import { PrimaryButton, SecondaryButton, Txt, light, space } from '@uzipsa/ui';
 
 import { useServices } from '../../src/api';
 import { ConsultButton } from '../../src/consult';
@@ -54,7 +54,6 @@ export default function Schedule() {
             </Txt>
           ) : null}
         </View>
-        <Icon id="manager_avatar" size={60} />
       </View>
       <View style={s.rows}>
         {minutes > 0 ? <Fact label={t('dfServiceTime')} value={t('about', { value: duration(minutes) })} /> : null}

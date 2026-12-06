@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import { GlassView } from 'expo-glass-effect';
 import { useContext, type ReactNode } from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
@@ -52,6 +53,13 @@ export function surfaceStyle(
   };
 }
 
+/**
+ * Live blur under the tint on iOS before Liquid Glass (G2): bars, sheets and dialogs only, never `thin` (captions,
+ * list cards), so a long list never blurs. Android keeps the static frosted tint (G3): its blur costs frames.
+ */
+export const blurs = (tier: GlassTier | null, material: GlassMaterial) => tier === 'G2' && material !== 'thin';
+const BLUR_INTENSITY: Record<GlassMaterial, number> = { bar: 40, sheet: 50, dialog: 60, thin: 0 };
+
 export type GlassSurfaceProps = ViewProps & {
   material: GlassMaterial;
   /** Where the hairline goes, toward the content. */
@@ -60,7 +68,10 @@ export type GlassSurfaceProps = ViewProps & {
   children?: ReactNode;
 };
 
-/** The material: Liquid Glass on iOS 26, backdrop-filter on the web, tint + highlight elsewhere, opaque on tier S. */
+/**
+ * The material: Liquid Glass on iOS 26, live blur + tint on older iOS, backdrop-filter on the web, tint + highlight on
+ * Android, opaque on tier S.
+ */
 export function GlassSurface({ material, edge = 'none', elevation, style, children, ...rest }: GlassSurfaceProps) {
   const { tier, highContrast } = useGlass();
   const nested = useContext(Nested);
@@ -77,6 +88,18 @@ export function GlassSurface({ material, edge = 'none', elevation, style, childr
       >
         {body}
       </GlassView>
+    );
+  }
+  if (!nested && blurs(tier, material)) {
+    return (
+      <BlurView
+        intensity={BLUR_INTENSITY[material]}
+        tint="light"
+        style={[look, style, { overflow: 'hidden' }]}
+        {...rest}
+      >
+        {body}
+      </BlurView>
     );
   }
   return (

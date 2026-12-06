@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { StyleSheet, View } from 'react-native';
 
 import { dateLabel } from '@uzipsa/domain';

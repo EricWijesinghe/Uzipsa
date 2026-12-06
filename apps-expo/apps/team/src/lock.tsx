@@ -3,7 +3,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import {
   AppLock,
@@ -17,10 +16,10 @@ import {
 } from '@uzipsa/api';
 import { nativeBiometrics } from '@uzipsa/api/src/biometrics';
 import { useT, type T as Translate } from '@uzipsa/i18n';
-import { LockGate, UnlockSetup, light, space, useToast, type LockLabels, type UnlockSetupLabels } from '@uzipsa/ui';
+import { LockGate, UnlockSetup, light, useToast, type LockLabels, type UnlockSetupLabels } from '@uzipsa/ui';
 
 import { teamKeys } from './api';
-import { Card, T } from './kit';
+import { Card, SoftButton, T, TeamScreen } from './kit';
 import { appStore } from './store';
 
 /** A fifth wrong PIN signs out on the server too. */
@@ -43,6 +42,7 @@ const setupLabels = (t: Translate): UnlockSetupLabels => ({
   save: t('lockSave'),
   biometric: t('lockUseBiometric'),
   off: t('lockOff'),
+  cancel: t('tmCancel'),
 });
 
 export const unlockPolicyKey = [...teamKeys.all, 'sign-in'] as const;
@@ -105,6 +105,7 @@ export function AppLockCard({ onKind }: { onKind?: (k: UnlockKind) => void }) {
         kind={kind}
         biometricAvailable={bio}
         labels={setupLabels(t)}
+        required={policy.data.unlock_required}
         busy={busy}
         onPin={(pin) => void apply(() => lock.setPin(pin).then(() => true), 'pin')}
         onBiometric={() =>
@@ -125,18 +126,17 @@ export function RequireUnlock({ children }: { children: ReactNode }) {
   const api = useApi();
   const lock = useMemo(() => createTeamLock(api), [api]);
   const policy = useUnlockPolicy();
+  const { t } = useT();
   const [kind, setKind] = useState<UnlockKind | null>(null);
   useEffect(() => {
     void lock.kind().then(setKind);
   }, [lock]);
   if (policy.data?.unlock_required !== true || kind === null || kind !== 'none') return <>{children}</>;
+  // A screen of its own with a title, and a way out for someone who should not set a lock on this phone.
   return (
-    <View style={s.page}>
+    <TeamScreen title={t('lockCardTitle')}>
       <AppLockCard onKind={setKind} />
-    </View>
+      <SoftButton label={t('tmSignOut')} onPress={() => void logout(api)} />
+    </TeamScreen>
   );
 }
-
-const s = StyleSheet.create({
-  page: { flex: 1, justifyContent: 'center', padding: space.gutter, backgroundColor: light.canvas },
-});

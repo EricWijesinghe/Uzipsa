@@ -3,9 +3,12 @@ import { Platform } from 'react-native';
 
 import { createApi, secureKeyStore, Session } from '@uzipsa/api';
 
-/** API origin: EXPO_PUBLIC_API_BASE at build time, the install's work host (team routes answer only there). */
-export function apiBase(env: Record<string, string | undefined> = process.env): string {
-  const fromEnv = env.EXPO_PUBLIC_API_BASE;
+/**
+ * API origin: EXPO_PUBLIC_API_BASE at build time, the install's work host (team routes answer only there). Read as
+ * `process.env.EXPO_PUBLIC_API_BASE` literally: the bundler inlines only that exact form, so a `process.env` passed
+ * through a parameter stayed empty in exported and release bundles.
+ */
+export function apiBase(fromEnv: string | undefined = process.env.EXPO_PUBLIC_API_BASE): string {
   if (!fromEnv) throw new Error('EXPO_PUBLIC_API_BASE is not set');
   return fromEnv.replace(/\/+$/, '');
 }

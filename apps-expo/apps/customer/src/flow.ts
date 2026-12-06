@@ -104,13 +104,19 @@ export function threadPreview(
   }
 }
 
-/** Thread time: today the clock, yesterday 어제, older MM.dd (Korea time). */
-export function threadTime(at: string, t: T, clock: (at: string) => string, now: Date = new Date()): string {
+/** Thread time: today the clock, yesterday 어제, older "12월 4일" / "Dec 4" (Korea time), as every other screen. */
+export function threadTime(
+  at: string,
+  t: T,
+  clock: (at: string) => string,
+  now: Date = new Date(),
+  lang: DateLang = 'ko',
+): string {
   const day = seoulDate(new Date(at));
   const today = seoulDate(now);
   if (day === today) return clock(at);
   if (day === addDays(today, -1)) return t('chatYesterday');
-  return `${day.slice(5, 7)}.${day.slice(8, 10)}`;
+  return monthDay(day, lang);
 }
 
 const METHOD_KEYS: Record<string, MessageKey> = {
@@ -147,6 +153,25 @@ export function hourRange(start: number, minutes: number | null | undefined, lan
   const half = from.split(' ')[0] ?? '';
   return `${from}~${to.startsWith(`${half} `) ? to.slice(half.length + 1) : to}`;
 }
+
+/** "11월 26일 오후 12:42" / "Nov 26, 12:42 PM": a moment in Korea time (progress steps, notices, coupons). */
+export const momentLabel = (iso: string, lang: DateLang) =>
+  new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+    month: lang === 'ko' ? 'long' : 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Seoul',
+  }).format(Date.parse(iso));
+
+/** "2026년 9월 13일" / "Sep 13, 2026": a day with its year (joined, receipts). */
+export const fullDate = (ymd: string, lang: DateLang) =>
+  new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+    year: 'numeric',
+    month: lang === 'ko' ? 'long' : 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${ymd}T00:00:00Z`));
 
 /** "11월 28일" / "Nov 28": a day without the weekday (steps, reviews, coupon ends). */
 export const monthDay = (ymd: string, lang: DateLang) =>

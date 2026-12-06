@@ -68,7 +68,7 @@ export default function PriceMatrixScreen() {
   if (features && !on) {
     return (
       <Screen>
-        <Muted>{t('ldOff')}</Muted>
+        <Muted>{t('pmOff')}</Muted>
       </Screen>
     );
   }

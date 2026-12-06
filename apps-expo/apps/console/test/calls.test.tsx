@@ -275,7 +275,7 @@ describe('call desk screens', () => {
     expect(await screen.findByText(t('cdNoPhones'))).toBeTruthy();
     expectAccessiblePressables();
     // Adding waits for the ring address, so the one-time token is never shown without it.
-    expect(await screen.findByText('centrex_ring · https://x.kr/v1/webhooks/centrex/ring.html')).toBeTruthy();
+    expect(await screen.findByText('https://x.kr/v1/webhooks/centrex/ring.html')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('cdPhoneNumber')), '070-1234-5678');
     await fireEvent.changeText(screen.getAllByLabelText(t('cdPhoneLabel'))[0]!, '1번');
     await fireEvent.press(screen.getByRole('button', { name: t('cdPhoneAdd') }));

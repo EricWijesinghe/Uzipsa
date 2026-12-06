@@ -17,19 +17,9 @@ import {
   type CrewDay,
   type WorkerDay,
 } from '@uzipsa/api';
+import { dateLabel } from '@uzipsa/domain';
 import { useT } from '@uzipsa/i18n';
-import {
-  EmptyState,
-  ErrorRetry,
-  FilterChips,
-  Field,
-  light,
-  SecondaryButton,
-  space,
-  StatusPill,
-  TextButton,
-  useToast,
-} from '@uzipsa/ui';
+import { EmptyState, ErrorRetry, FilterChips, Field, light, space, StatusPill, useToast } from '@uzipsa/ui';
 import { GlassDialog, stagger, useHeld } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
@@ -76,7 +66,7 @@ function useChange<A>(fn: (a: A) => Promise<unknown>, done?: Parameters<ReturnTy
 
 function WorkerDays() {
   const api = useApi();
-  const { t, won, error } = useT();
+  const { t, won, error, lang } = useT();
   const [from, to] = ahead(WORKER_DAYS_AHEAD);
   const q = useQuery({ queryKey: [...crewKey, 'worker', from, to], queryFn: () => myWorkDays(api, from, to) });
   const answer = useChange((a: { id: number; accept: boolean; reason?: string }) =>
@@ -108,21 +98,28 @@ function WorkerDays() {
                 <Show when={d.wage !== null}>
                   <T color={light.inkSoft}>{t('crWage', { amount: won(d.wage ?? 0) })}</T>
                 </Show>
-                <Show when={!!d.leader_phone}>
-                  <TextButton
-                    label={t('crCallLeader')}
-                    onPress={() => void Linking.openURL(dialUrl('tel', d.leader_phone ?? ''))}
-                  />
-                </Show>
+                {/* The worker's main decision on the big buttons a gloved thumb hits (BIG_BUTTON), like the leader's. */}
                 <Show when={canAnswer(d, from)}>
-                  <View style={s.row}>
-                    <SecondaryButton
+                  <View style={s.stack}>
+                    <BigButton
                       label={t('crAccept')}
                       disabled={answer.isPending}
                       onPress={() => answer.mutate({ id: d.id, accept: true })}
                     />
-                    <TextButton label={t('crReject')} onPress={() => setRejecting(d)} disabled={answer.isPending} />
+                    <BigButton
+                      outline
+                      label={t('crReject')}
+                      onPress={() => setRejecting(d)}
+                      disabled={answer.isPending}
+                    />
                   </View>
+                </Show>
+                <Show when={!!d.leader_phone}>
+                  <BigButton
+                    outline
+                    label={t('crCallLeader')}
+                    onPress={() => void Linking.openURL(dialUrl('tel', d.leader_phone ?? ''))}
+                  />
                 </Show>
                 <Show when={d.status === 'pending'}>
                   <T variant="small" color={light.inkMuted}>
@@ -150,14 +147,11 @@ function WorkerDays() {
                   disabled={disabled}
                   onPress={() => off.mutate({ date, off: !isOff })}
                 >
-                  <T color={locked ? light.inkMuted : light.ink}>{shortDate(date)}</T>
-                  <Switch
-                    accessible={false}
-                    importantForAccessibility="no-hide-descendants"
-                    value={isOff}
-                    disabled={disabled}
-                    onValueChange={(v) => off.mutate({ date, off: v })}
-                  />
+                  <T color={locked ? light.inkMuted : light.ink}>{dateLabel(date, lang)}</T>
+                  {/* Only a picture of the state: the row is the one switch a screen reader announces. */}
+                  <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+                    <Switch accessible={false} value={isOff} disabled={disabled} />
+                  </View>
                 </Pressable>
               );
             })}
@@ -213,6 +207,9 @@ function LeaderCrew() {
   const [releasing, setReleasing] = useState<CrewDay | null>(null);
   // The dialog keeps the worker's name while it fades out.
   const releaseHeld = useHeld(releasing);
+  // 요청 취소 asks first, like 근무 빼기 on the same screen.
+  const [cancelling, setCancelling] = useState<CrewAsk | null>(null);
+  const cancelHeld = useHeld(cancelling);
   return (
     <TeamScreen title={t('crTab')} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <BigButton label={t('crAsk')} onPress={() => setAsking(true)} />
@@ -245,7 +242,10 @@ function LeaderCrew() {
                     onPress={() => void Linking.openURL(dialUrl('tel', d.phone ?? ''))}
                   />
                 </Show>
-                <BigButton outline label={t('crRelease')} onPress={() => setReleasing(d)} />
+                {/* A day the worker already turned down has nothing to take off. */}
+                <Show when={d.status !== 'rejected'}>
+                  <BigButton outline label={t('crRelease')} onPress={() => setReleasing(d)} />
+                </Show>
               </Card>
             </FadeIn>
           ))}
@@ -268,7 +268,7 @@ function LeaderCrew() {
                   <BigButton
                     outline
                     label={t('crAskCancel')}
-                    onPress={() => cancel.mutate(a)}
+                    onPress={() => setCancelling(a)}
                     disabled={cancel.isPending}
                   />
                 </Show>
@@ -278,6 +278,19 @@ function LeaderCrew() {
         </>
       )}
       {askHeld ? <AskDialog visible={asking} onClose={() => setAsking(false)} /> : null}
+      <GlassDialog
+        visible={cancelling !== null}
+        title={t('crAskCancel')}
+        body={t('crAskCancelAsk', { date: cancelHeld ? shortDate(cancelHeld.date) : '' })}
+        confirmLabel={t('crAskCancel')}
+        cancelLabel={t('tmKeep')}
+        danger
+        busy={cancel.isPending}
+        onCancel={() => setCancelling(null)}
+        onConfirm={() => {
+          if (cancelling) cancel.mutate(cancelling, { onSettled: () => setCancelling(null) });
+        }}
+      />
       <GlassDialog
         visible={releasing !== null}
         title={t('crRelease')}

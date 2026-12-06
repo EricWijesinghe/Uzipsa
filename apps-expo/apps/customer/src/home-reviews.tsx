@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter } from './router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { publicProof, useApi, type Json } from '@uzipsa/api';

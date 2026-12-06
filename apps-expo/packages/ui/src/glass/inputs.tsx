@@ -5,6 +5,7 @@ import {
   Animated,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -142,7 +143,10 @@ export function GlassToggle({
   );
 }
 
-/** Tabs on one glass pill; the chosen tab's glass, faintly tinted and lit from inside, slides under the labels. */
+/**
+ * Tabs on one glass pill; the chosen tab's glass, faintly tinted and lit from inside, slides under the labels. Each tab
+ * is as wide as its label at least (one line, never a syllable per line); with more tabs than fit, the row scrolls.
+ */
 export function GlassTabs<K extends string>({
   tabs,
   value,
@@ -154,28 +158,33 @@ export function GlassTabs<K extends string>({
 }) {
   const { reduceMotion } = useGlass();
   const { fill } = useFill();
-  const [width, setWidth] = useState(0);
-  const step = tabs.length ? width / tabs.length : 0;
+  const [cells, setCells] = useState<Record<number, { x: number; w: number }>>({});
   const at = Math.max(
     0,
     tabs.findIndex((t) => t.key === value),
   );
-  const x = useSpringTo(at * step, reduceMotion);
+  const cur = cells[at];
+  const x = useSpringTo(cur?.x ?? 0, reduceMotion);
+  const measure = (i: number) => (e: LayoutChangeEvent) => {
+    const { x: left, width } = e.nativeEvent.layout;
+    setCells((c) => (c[i]?.x === left && c[i]?.w === width ? c : { ...c, [i]: { x: left, w: width } }));
+  };
   return (
     <LiquidBody style={s.tabs}>
-      <View
-        style={s.tabRow}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={s.tabRow}
         accessibilityRole="tablist"
-        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       >
-        {step > 0 ? (
+        {cur ? (
           <Animated.View
             pointerEvents="none"
             style={[
               s.indicator,
-              { width: step },
+              { width: cur.w },
               { transform: [{ translateX: x }] },
-              bounceCss(['transform'], reduceMotion),
+              bounceCss(['transform', 'width'], reduceMotion),
             ]}
           >
             <LiquidBody style={[s.fill, { backgroundColor: alpha(fill, CHOSEN_TINT) }]}>
@@ -186,7 +195,7 @@ export function GlassTabs<K extends string>({
             </LiquidBody>
           </Animated.View>
         ) : null}
-        {tabs.map((t) => {
+        {tabs.map((t, i) => {
           const on = t.key === value;
           return (
             <Pressable
@@ -194,15 +203,16 @@ export function GlassTabs<K extends string>({
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               onPress={() => onChange(t.key)}
+              onLayout={measure(i)}
               style={s.tab}
             >
-              <Txt variant="body" weight={on ? '700' : '600'} color={on ? light.ink : light.inkSoft}>
+              <Txt variant="body" weight={on ? '700' : '600'} color={on ? light.ink : light.inkSoft} numberOfLines={1}>
                 {t.label}
               </Txt>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </LiquidBody>
   );
 }
@@ -295,11 +305,17 @@ const s = StyleSheet.create({
       '0 2px 6px rgba(23,35,44,0.25), 0 6px 12px -6px rgba(23,35,44,0.25), inset 0 0 0 1.5px rgba(255,255,255,0.95), ' +
       'inset 0 -3px 4px rgba(96,118,148,0.18), inset 0 1.5px 0 #FFFFFF',
   } as ViewStyle,
-  tabs: { padding: space.xs },
-  tabRow: { flexDirection: 'row' },
+  tabs: { padding: space.xs, alignSelf: 'stretch' },
+  tabRow: { flexDirection: 'row', flexGrow: 1 },
   indicator: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   chosenGlow: { borderRadius: radii.pill },
-  tab: { flex: 1, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
+  tab: {
+    flexGrow: 1,
+    minHeight: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
   toast: { position: 'absolute', left: space.gutter, right: space.gutter, bottom: space.huge, alignItems: 'center' },
   toastBody: { borderWidth: 1.5, paddingHorizontal: space.xl, paddingVertical: space.md, maxWidth: 560 },
 });

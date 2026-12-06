@@ -49,7 +49,7 @@ describe('팀 앱 기기', () => {
       'POST /v1/admin/team/devices/d2/approve': needsStepUp({ ok: true }),
       'POST /v1/admin/team/devices/d1/revoke': needsStepUp({ ok: true }),
     });
-    expect(await screen.findByText(/김팀장 \(팀장\) · 01012345678 · android 35/)).toBeTruthy();
+    expect(await screen.findByText(/김팀장 \(팀장\) · 010-1234-5678 · Android/)).toBeTruthy();
     expectAccessiblePressables();
     expect(screen.queryByText(t('tdReviewTitle'))).toBeNull();
 
@@ -58,7 +58,8 @@ describe('팀 앱 기기', () => {
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/team/devices/d2/approve')).toHaveLength(2));
 
     await fireEvent.press(screen.getByRole('button', { name: t('tdShowAll') }));
-    expect(await screen.findByText(/android 34/)).toBeTruthy();
+    // Both phones listed: the bound one brings its 끊기 button.
+    expect(await screen.findByRole('button', { name: t('tdRevoke') })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('tdRevoke') }));
     await waitFor(() => expect(sent(calls, 'POST /v1/admin/team/devices/d1/revoke').length).toBeGreaterThan(0));
     expect(sent(calls, 'POST /v1/admin/team/devices/d1/revoke').at(-1)?.headers.get('X-Step-Up')).toBe('su1');

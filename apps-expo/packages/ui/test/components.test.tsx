@@ -10,6 +10,7 @@ import {
   ErrorRetry,
   FilterChips,
   InfoRow,
+  ListRow,
   MIN_TOUCH,
   MonthCalendar,
   PageHeader,
@@ -92,6 +93,29 @@ describe('V1 components', () => {
     expect(screen.getByText('70,000원')).toBeTruthy();
   });
 
+  it('keeps a row label whole beside a long value', async () => {
+    await render(<InfoRow label="Coupons" value={'A very long value '.repeat(6)} />);
+    const label = StyleSheet.flatten(screen.getByText('Coupons').props.style);
+    const value = screen.getByText(/A very long value/);
+    expect(label.flexShrink).toBe(0);
+    expect(value.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(value.props.style).flexShrink).toBe(1);
+  });
+
+  it('keeps a list row title at least 40% wide and caps the trailing value at half', async () => {
+    await render(<ListRow title="Coupons" trailing={<Text numberOfLines={1}>{'12345 coupons '.repeat(5)}</Text>} />);
+    // The nearest box above the text that sets the given width rule.
+    const boxWith = (node: ReturnType<typeof screen.getByText>, key: string) => {
+      for (let n = node.parent; n; n = n.parent) {
+        const style = StyleSheet.flatten(n.props.style) as Record<string, unknown> | undefined;
+        if (style && key in style) return style;
+      }
+      return undefined;
+    };
+    expect(boxWith(screen.getByText('Coupons'), 'minWidth')?.minWidth).toBe('40%');
+    expect(boxWith(screen.getByText(/12345 coupons/), 'maxWidth')).toMatchObject({ flexShrink: 1, maxWidth: '50%' });
+  });
+
   it('closes a bottom sheet', async () => {
     const onClose = jest.fn();
     const { unmount } = await render(
@@ -100,7 +124,8 @@ describe('V1 components', () => {
       </BottomSheet>,
     );
     expect(screen.getByText('목록')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    // The glass sheet names both its scrim and its close button 닫기.
+    await fireEvent.press(screen.getAllByRole('button', { name: '닫기' })[0]!);
     expect(onClose).toHaveBeenCalled();
     await unmount();
   });

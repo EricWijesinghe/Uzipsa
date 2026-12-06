@@ -32,7 +32,7 @@ import {
   MIN_TOUCH,
 } from '@uzipsa/ui';
 
-import { Loaded, MoreButton, str, useAdmin, useAdminPages, useDetailOpen, useWide } from '../kit';
+import { Loaded, MoreButton, str, useAdmin, useAdminPages, useDetailOpen, useDetailParam, useWide } from '../kit';
 import { BookingDetail } from './booking-detail';
 import { DropMenu } from './drop-menu';
 
@@ -148,18 +148,19 @@ export function areaOf(b: Booking) {
 export default function ScheduleScreen() {
   const wide = useWide();
   const { t } = useT();
-  const { booking: linked, stage, day } = useLocalSearchParams<{ booking?: string; stage?: string; day?: string }>();
+  const { stage, day } = useLocalSearchParams<{ stage?: string; day?: string }>();
   const [filters, setFilters] = useState<ScheduleFilters>(() => linkedFilters(stage, day));
-  const [selected, setSelected] = useState<string | null>(linked ?? null);
+  const [booking, open, close] = useDetailParam('booking', '/schedule', wide);
+  const selected = booking ?? null;
   const today = seoulDate();
   const set = (patch: Partial<ScheduleFilters>) => setFilters({ ...filters, ...patch });
   const pickDay = (day: string) => setFilters({ ...filters, day, stage: 'paid' });
 
   useDetailOpen(!wide && selected !== null);
-  const list = <BookingList filters={filters} set={set} today={today} selected={selected} onSelect={setSelected} />;
+  const list = <BookingList filters={filters} set={set} today={today} selected={selected} onSelect={open} />;
   const calendar = <PaidCalendar today={today} picked={filters.day} onPick={pickDay} />;
   if (!wide) {
-    if (selected) return <BookingDetail id={selected} onBack={() => setSelected(null)} />;
+    if (selected) return <BookingDetail id={selected} onBack={close} />;
     return (
       <View style={s.grow}>
         <Collapsible title={t('cCalTitle')}>{calendar}</Collapsible>
@@ -172,7 +173,7 @@ export default function ScheduleScreen() {
       <View style={s.listPane}>{list}</View>
       <View style={s.grow}>
         {selected ? (
-          <BookingDetail id={selected} onBack={() => setSelected(null)} key={selected} />
+          <BookingDetail id={selected} onBack={close} key={selected} />
         ) : (
           <ScrollView contentContainerStyle={s.pad}>
             <Txt variant="titleSmall" weight="700" accessibilityRole="header">
@@ -466,6 +467,9 @@ function PaidCalendar({
   );
 }
 
+/** Narrowest the booking search is drawn; below it the filters move to the next line. */
+const SEARCH_MIN = 280;
+
 const s = StyleSheet.create({
   grow: { flex: 1 },
   split: { flex: 1, flexDirection: 'row' },
@@ -480,9 +484,11 @@ const s = StyleSheet.create({
     borderBottomColor: light.line,
     backgroundColor: light.surface,
   },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // A phone gives the search its own line and the two filters wrap under it (never a 100 px field).
+  searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   search: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: SEARCH_MIN,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,

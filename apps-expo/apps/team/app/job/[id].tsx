@@ -1,6 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../src/router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -8,10 +9,10 @@ import { teamEntryCode, teamJob, useApi, type TeamJob } from '@uzipsa/api';
 import { useT } from '@uzipsa/i18n';
 import { memoOp, stepOp, type OutboxOp } from '@uzipsa/offline';
 import { ErrorRetry, Field, light, space, StatusPill } from '@uzipsa/ui';
-import { GlassButton, GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
+import { flowName, GlassButton, GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { teamKeys } from '../../src/api';
-import { addressLine, dialUrl, notesLines, statusKey, statusTone } from '../../src/jobs';
+import { addressLine, dialUrl, jobPillKey, notesLines, statusTone } from '../../src/jobs';
 import { BigButton, Busy, Card, FadeIn, SoftButton, T, TeamScreen } from '../../src/kit';
 import { OfflineBanner, orStored, useOffline } from '../../src/offline';
 import { nextStep, progressKey, shownProgress } from '../../src/progress';
@@ -99,10 +100,11 @@ export default function JobDetail() {
       ) : (
         <FadeIn style={s.stack}>
           <OfflineBanner />
-          <Card>
+          {/* The tapped 작업 card grows into this one (web matched geometry, flowTo on the list). */}
+          <Card style={flowName(`job-${job.id}`)}>
             <View style={s.row}>
               <T variant="title">{service(job.service_code)}</T>
-              <StatusPill tone={statusTone(job.status)} label={t(statusKey(job.status))} />
+              <StatusPill tone={statusTone(job.status)} label={t(jobPillKey(job))} />
             </View>
             <T>{t('tmJobAt', { date: job.visit_date, hour: job.start_hour })}</T>
             {job.minutes ? (
@@ -207,7 +209,6 @@ export default function JobDetail() {
         visible={code !== null}
         title={t('tmEntryCodeTitle')}
         confirmLabel={t('tmClose')}
-        cancelLabel={t('tmCancel')}
         onConfirm={() => setCode(null)}
         onCancel={() => setCode(null)}
       >

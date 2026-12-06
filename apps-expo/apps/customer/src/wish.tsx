@@ -78,7 +78,11 @@ export function HourSheet({
   const visit = (h: number) => t(h < 12 ? 'dfAmVisit' : 'dfPmVisit');
   const chips = (hours: number[]) => (
     <FilterChips
-      options={hours.map((h) => ({ key: String(h), label: quote ? visit(h) : t('wishHourChip', { h: h % 12 || 12 }) }))}
+      options={hours.map((h) => ({
+        key: String(h),
+        // English reads "9 AM" as everywhere else, not "9:00".
+        label: quote ? visit(h) : lang === 'ko' ? t('wishHourChip', { h: h % 12 || 12 }) : hourLabel(h, lang),
+      }))}
       value={pick === undefined ? '' : String(pick)}
       onChange={(k) => setPick(Number(k))}
       inset={0}

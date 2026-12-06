@@ -23,7 +23,7 @@ jest.setTimeout(30_000);
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
-  router: { push: (href: string) => mockPush(href), replace: jest.fn() },
+  router: { push: (href: string) => mockPush(href), replace: jest.fn(), back: jest.fn() },
 }));
 jest.mock('../src/files', () => ({
   pickFile: async () => new Blob(['png'], { type: 'image/png' }),

@@ -34,7 +34,9 @@ function Bubble({ m }: { m: ChatMessage }) {
   const { t } = useT();
   const mine = isMine(m);
   const body = (m.body ?? {}) as { text?: unknown; url?: unknown };
-  const text = m.kind === 'text' && typeof body.text === 'string' ? body.text : t('tmPhoto');
+  // A system or card line (배정이 변경되었습니다) carries its own text; only a photo without words reads 사진.
+  const text =
+    typeof body.text === 'string' && body.text ? body.text : m.kind === 'photo' ? t('tmPhoto') : t('tmChatOther');
   const url = m.kind === 'photo' && typeof body.url === 'string' ? body.url : null;
   return (
     <View
@@ -106,7 +108,10 @@ export default function Chat() {
       </GlassHeader>
       <KeyboardAvoidingView style={s.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {failed ? (
-          <ErrorRetry message={error(failed.error)} retryLabel={t('retry')} onRetry={() => void failed.refetch()} />
+          // Fills the space like the list would, so the composer stays at the bottom.
+          <View style={s.grow}>
+            <ErrorRetry message={error(failed.error)} retryLabel={t('retry')} onRetry={() => void failed.refetch()} />
+          </View>
         ) : !messages.data ? (
           <Busy />
         ) : messages.data.length === 0 ? (

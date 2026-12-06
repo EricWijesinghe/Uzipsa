@@ -8,6 +8,34 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.12.0] - Unreleased
+
+### Added
+- Flowing motion in every app: screens slide in like iOS with the page behind drifting aside, swipe-back works from anywhere on the screen and follows the finger, and sign-in springs up as a sheet. On the web a tapped service tile or recommended row grows into the service page's picture and shrinks back into it on 뒤로, and other page changes cross-dissolve.
+- Customer app: a new tab bar whose pill glides to the chosen tab with a little stretch, icons that fade from outline to filled, and pages that cross-dissolve with a slight shift. Home sections, service tiles and booking rows rise in one after another; tiles, cards and rows give way under the finger and spring back; loading shows softly breathing placeholder rows instead of a spinner.
+- Console: the dashboard figures count up when they appear and roll to the new number when the period changes.
+- Website: cards blur the background behind them like the apps' glass, cards in a row appear one after another as you scroll, and moving between pages cross-dissolves in browsers that support it.
+- Glass on older iPhones (before iOS 26) now blurs what is behind the bars, sheets and dialogs. Android keeps the lighter frosted look, and lists never blur, so scrolling stays smooth.
+
+### Changed
+- Customer app glass (`customer_glass`) is now on from the start. Turning the switch off still brings back the flat design v1.9 look.
+- Team app glass is now on from the start. 투명 효과 in 내 정보 still turns it off for bright sunlight, and the phone remembers that choice.
+- Reduce motion turns every movement into a plain fade, and reduce transparency still shows the solid look.
+
+### Fixed
+- On phones in English, counts such as "5 coupons", "1 booking" and "3 stars" now read as words instead of the raw `{n, plural, ...}` text: the apps carry the English and Korean plural rules themselves, since the phone engine has none.
+- A list row's label (such as "Coupons" on the More screen) keeps at least 40% of the row and wraps between words; a long value on the right is capped at half the row and ends in an ellipsis. Applies to every list row in the customer, console and team apps.
+- A test renders every message in Korean and English (apps and desk app) with sample values and fails if any brace, plural keyword or bare key reaches the screen.
+- Customer web app: moving to a new screen no longer freezes for four seconds and then cuts; every screen change (rows, cards, tiles, back) now slides in while the old screen drifts aside, tabs and the 전체/내 쿠폰함 switch cross-dissolve instead of blinking white, and a bottom sheet's dim fades over the whole screen while only the sheet springs up.
+- Customer app glass: sheets, dialogs, the tab bar, the upcoming-booking card, the banner and the segment switch are now see-through glass like the reference, and the active tab pill always fits its label.
+- Customer app screens: the 진행 상황 and 기재사항 sections keep the 20 px side margin; an unknown booking shows "can't find this booking" with a way back; the payment screen in a browser no longer shows a developer message; window cleaning asks its own questions; a failed chat load keeps the conversation's title; bookings opened from a link show their footer and pay action; 결제 요청 has a 결제하기 button; the progress steps show the right step; English category names, dates, times, review counts and coupon dates read correctly; cancel buttons are red; list rows, sheets, error, loading and empty states line up the same way on every screen; sign-out asks first; the desktop web app keeps a readable column width.
+- Console: menu taps change the section in place with a cross-dissolve instead of reloading the whole page; the search palette is glass with no black focus box; tables on a phone scroll sideways instead of wrapping word by word; the call desk, system status, cutover report, coupon table and price matrix no longer show internal codes, Korean in English, "undefined" or the wrong off message.
+- Team app: the tab bar is the floating glass bar with the gliding pill, its tabs no longer squeeze into the left half with clipped labels, tab changes cross-dissolve over the page colour instead of flashing grey, a 작업 card grows into the job's detail, back slides away, and the header floats as glass over the scrolling page. A team leader reloading /jobs or /settle stays there, and the bar no longer jumps from four tabs to five.
+- Team app screens: chat shows the office's update text instead of "사진", the composer stays at the bottom when chat fails to load, 요청 취소 and 정산 보내기 ask first, 근무 빼기 is gone from a day the worker turned down, the worker's 수락 / 거절 are big buttons, days off show the weekday, the leader's name card no longer says 팀장 twice, 내 정보 offers 다시 시도, the lock screen has a title, a clear PIN button, a way to cancel and a sign-out, the 공동현관 비밀번호 dialog has one close button, the job list and detail show the same status, 추가금 takes digits only and says when a reason is missing, the signature draws one continuous line, and English plurals and wording read naturally. The team app's web and release builds read the server address correctly.
+- Console: opening a thread, booking or customer is now a step in the browser's history, so back returns to the list instead of leaving the section; on a phone the detail slides in and slides away, side by side on a wide screen it dissolves in. Signing in dissolves into home instead of cutting to a blank page, and login and first-run carry the house mark.
+- Console screens: the team stats table has column headers and scrolls sideways on a phone, the booking search keeps its width with the filters wrapping under it, the finance partner table shows its last column, a photo that cannot load shows a placeholder, team phones show formatted numbers, the phone type and the console's date form, the settings page shows the review phone formatted and drops the "confmKey" jargon, 정산 and 정기 청소 구독 have the right subtitle, and the customer list says "no customers yet" before anything is searched. The web builds always start from a clean bundle.
+- A booking that no longer exists says so at once instead of showing placeholders for seconds: the apps stop retrying answers the server meant (not found, no access) and retry only dropped connections and server errors. The console's page header is bar glass like the top bar, and a chat photo shows a picture placeholder until it loads or when it cannot.
+
 ## [3.11.6] - Unreleased
 
 ### Fixed

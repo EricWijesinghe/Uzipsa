@@ -18,7 +18,7 @@ import {
   useApi,
   type Json,
 } from '@uzipsa/api';
-import { phoneDigits } from '@uzipsa/domain';
+import { formatKoreanPhone, phoneDigits } from '@uzipsa/domain';
 import { useT, type MessageKey } from '@uzipsa/i18n';
 import {
   PrimaryButton,
@@ -35,7 +35,19 @@ import {
 } from '@uzipsa/ui';
 
 import { pickFile } from '../files';
-import { Card, LabeledField, Loaded, Muted, Screen, str, ToggleRow, useAdmin, useDevLock, useRun } from '../kit';
+import {
+  Card,
+  dayStamp,
+  LabeledField,
+  Loaded,
+  Muted,
+  Screen,
+  str,
+  ToggleRow,
+  useAdmin,
+  useDevLock,
+  useRun,
+} from '../kit';
 import { IntegrationCard, V1_CARDS } from './integration-card';
 
 export { integrationBody, SETUP_RESULTS, tossFormatError } from './integration-card';
@@ -342,7 +354,7 @@ function ReviewCard({ account }: { account: Json | null }) {
     <Card title={t('cReviewTitle')}>
       <Muted>{t('cReviewHint')}</Muted>
       {account?.expires_at ? (
-        <Txt>{`${str(account.phone)} · ${t('cReviewActiveUntil', { date: new Date(str(account.expires_at)).toLocaleDateString(lang === 'ko' ? 'ko-KR' : 'en-US') })}`}</Txt>
+        <Txt>{`${formatKoreanPhone(str(account.phone))} · ${t('cReviewActiveUntil', { date: dayStamp(str(account.expires_at), lang === 'en' ? 'en' : 'ko') })}`}</Txt>
       ) : null}
       <LabeledField label={t('cReviewPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
       <LabeledField

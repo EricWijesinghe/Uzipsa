@@ -1,6 +1,7 @@
 package malkkeum.api.security;
 
 import java.util.List;
+import java.util.Set;
 import malkkeum.api.core.Sql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -140,8 +141,8 @@ public final class Features {
      */
     public static final String AUTO_REFUND = "auto_refund";
     /**
-     * m28: the customer app's buttons and messages in liquid glass. Design v1.9 draws the customer app flat, so it starts
-     * off and off is exactly that look; the app reads it from GET /v1/features.
+     * m28: the customer app in liquid glass (m36: with the flowing glass tab bar). On from the start since m36, the
+     * owner's call; off is design v1.9's flat look. The app reads it from GET /v1/features.
      */
     public static final String CUSTOMER_GLASS = "customer_glass";
     public static final List<String> NAMES = List.of(TEAM_APP, STAFF_MFA, PHONE_ORDERS, OFFICE_MONEY, INTAKE_LINK, SMS_CUSTOMER, LEADS, SMS_WORKER, CALL_DESK,
@@ -149,12 +150,15 @@ public final class Features {
             IMPORT_COUNSELOR, IMPORT_BRAIN, IMPORT_CLEANUS, CUSTOMER_WEB_EXPO, PAY_NOW_DISCOUNTS, CUTOVER_TOOLS,
             APP_INTAKE, BOOKING_TIMELINE, ALIAS_LOOKUP, PASSWORD_LINK, AUTO_REFUND, CUSTOMER_GLASS);
 
+    /** Switches that read on until someone sets them; every other switch starts off. */
+    static final Set<String> DEFAULT_ON = Set.of(CUSTOMER_GLASS);
+
     private Features() {}
 
     static String key(String name) { return "feature." + name; }
 
     public static boolean on(JdbcClient db, String name) {
-        return Sql.on(db, "SELECT value = 'true'::jsonb FROM settings WHERE key = $1", key(name)).query(Boolean.class).optional().orElse(false);
+        return Sql.on(db, "SELECT value = 'true'::jsonb FROM settings WHERE key = $1", key(name)).query(Boolean.class).optional().orElse(DEFAULT_ON.contains(name));
     }
 
     public static void set(JdbcClient db, String name, boolean on) {

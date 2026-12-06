@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { DashboardHome, HomePeriod } from '@uzipsa/api';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import { FilterChips, Txt, light, radii, space, MIN_TOUCH } from '@uzipsa/ui';
-import { GlassTabs, useGlass } from '@uzipsa/ui/src/glass';
+import { CountUp, GlassTabs, useGlass } from '@uzipsa/ui/src/glass';
 
 import { Card } from '../kit';
 
@@ -146,9 +146,14 @@ function TileView({ tile, daily }: { tile: Tile; daily: Daily[] }) {
       <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
         {label}
       </Txt>
-      <Txt variant="title" weight="700">
-        {value}
-      </Txt>
+      {/* The figure counts up when it appears and rolls to the new one when the period changes. */}
+      {tile.cur === null ? (
+        <Txt variant="title" weight="700">
+          {value}
+        </Txt>
+      ) : (
+        <CountUp variant="title" weight="700" value={tile.cur} format={tile.text} />
+      )}
       {delta ? (
         <Txt variant="small" weight="600" color={tone}>
           {changeText(t, delta)}

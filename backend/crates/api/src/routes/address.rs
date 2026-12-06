@@ -120,8 +120,7 @@ async fn features(State(s): State<AppState>) -> Json<Value> {
         "app_intake": false,
         "booking_timeline": false,
         "alias_lookup": false,
-        // The Java server's customer_glass switch (customer app buttons and toasts in liquid glass): off here, so the
-        // customer app keeps design v1.9.
-        "customer_glass": false,
+        // The Java server's customer_glass switch (customer app in liquid glass): on, as its default since m36.
+        "customer_glass": true,
     }))
 }

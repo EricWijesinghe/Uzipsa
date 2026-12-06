@@ -85,7 +85,10 @@ export default function CallDeskScreen() {
             <Card title={t('cdWebhooks')}>
               <Muted>{t('cdWebhooksHint')}</Muted>
               {Object.entries(d.webhooks).map(([k, url]) => (
-                <Txt key={k} selectable variant="small">{`${k} · ${url}`}</Txt>
+                // The address only: the internal name of the hook means nothing to the office.
+                <Txt key={k} selectable variant="small">
+                  {url}
+                </Txt>
               ))}
             </Card>
             {d.cards.map((c) => (

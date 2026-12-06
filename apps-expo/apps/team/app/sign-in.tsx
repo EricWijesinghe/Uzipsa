@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from '../src/router';
 import { useEffect, useState } from 'react';
 // shortcut: React Native's KeyboardAvoidingView until keyboard-controller ships in the R2 native release (spec §10).
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
