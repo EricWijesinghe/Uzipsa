@@ -23,6 +23,7 @@ from the release branches; no tags existed for them.
 - Reduce motion turns every movement into a plain fade, and reduce transparency still shows the solid look.
 
 ### Fixed
+- Phone apps already installed from the store (3.1.0) take this update safely: they have no live blur or Liquid Glass built in, so their bars, tabs, headers and sheets keep the frosted see-through look instead of failing to open.
 - On phones in English, counts such as "5 coupons", "1 booking" and "3 stars" now read as words instead of the raw `{n, plural, ...}` text: the apps carry the English and Korean plural rules themselves, since the phone engine has none.
 - A list row's label (such as "Coupons" on the More screen) keeps at least 40% of the row and wraps between words; a long value on the right is capped at half the row and ends in an ellipsis. Applies to every list row in the customer, console and team apps.
 - A test renders every message in Korean and English (apps and desk app) with sample values and fails if any brace, plural keyword or bare key reaches the screen.
