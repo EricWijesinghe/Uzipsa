@@ -1,9 +1,8 @@
-import { BlurView } from 'expo-blur';
-import { GlassView } from 'expo-glass-effect';
 import { useContext, type ReactNode } from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
 
 import { surfaceLight } from './liquid';
+import { blurKit, glassKit } from './native';
 import { Nested, useGlass } from './state';
 import type { GlassTier } from './tier';
 import {
@@ -77,7 +76,9 @@ export function GlassSurface({ material, edge = 'none', elevation, style, childr
   const nested = useContext(Nested);
   const look = surfaceStyle(material, nested ? null : tier, edge, highContrast, elevation);
   const body = <Nested.Provider value>{children}</Nested.Provider>;
-  if (!nested && tier === 'G1') {
+  const GlassView = !nested && tier === 'G1' ? glassKit()?.GlassView : undefined;
+  const BlurView = !nested && blurs(tier, material) ? blurKit()?.BlurView : undefined;
+  if (GlassView) {
     return (
       <GlassView
         glassEffectStyle={material === 'thin' ? 'clear' : 'regular'}
@@ -90,7 +91,7 @@ export function GlassSurface({ material, edge = 'none', elevation, style, childr
       </GlassView>
     );
   }
-  if (!nested && blurs(tier, material)) {
+  if (BlurView) {
     return (
       <BlurView
         intensity={BLUR_INTENSITY[material]}
