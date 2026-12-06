@@ -37,11 +37,7 @@ export const flowName = (name: string, os = Platform.OS): ViewStyle =>
 const CSS_ID = 'uz-flow';
 const ms = (n: number) => `${n}ms`;
 
-/**
- * The transition's look, once per page: spring geometry for shared elements; for the page, the new screen dissolves in
- * over the old one (never both half-faded, which dips to white), sliding in like the iOS push. Back runs it in reverse
- * (the old screen on top slides away); a tab switch only dissolves. Reduce motion: a crossfade.
- */
+/** Once per page: spring geometry; the new page dissolves in over the old (no white dip) and slides; back reverses; tabs only dissolve. */
 export function flowCss(): string {
   const move = springLinear('gentle');
   const ease = 'cubic-bezier(.2,.8,.2,1)';
@@ -72,9 +68,8 @@ function ensureCss(d: Doc) {
   d.head.appendChild(el);
 }
 
-// The new screen is in the DOM once it stops changing: a route chunk may load first, and the router renders in a
-// transition. Never rAF here: the browser pauses rendering (and rAF) while this callback is pending, so waiting for a
-// frame deadlocks until Chrome aborts the flow after 4 s. Timers and mutation records still run.
+// Never rAF here: rendering (and rAF) pauses while the update callback runs, so it deadlocked until Chrome's 4 s abort.
+// Wait for the DOM to go quiet instead (timers and mutation records still run).
 const QUIET = 48; // ms without a DOM change after the first one
 const FIRST = 900; // ms to wait for the first change (a lazy route chunk)
 const CAP = 1500; // ms at most, well under the browser's 4 s timeout
@@ -83,10 +78,7 @@ type MutationRecordLike = { type: string; addedNodes?: ArrayLike<Added>; removed
 type Observer = { observe: (n: unknown, o: object) => void; disconnect: () => void };
 type ObserverCtor = new (cb: (records: MutationRecordLike[]) => void) => Observer;
 
-/**
- * True when a change shows a screen's content: words added (a pushed screen's title and body, not just its empty
- * container while the route's code still loads) or a screen taken away (back).
- */
+/** A change that shows content: words added (not an empty container while code loads) or a screen removed. */
 export function showsContent(records: readonly MutationRecordLike[]): boolean {
   return records.some(
     (r) =>
