@@ -103,9 +103,8 @@ export function useStacked(mounted: boolean): boolean {
 }
 
 /**
- * The last non-null `value` until an overlay opened with it has faded out, then null. A parent that would mount a
- * dialog as `{x ? <D visible /> : null}` writes `{held ? <D visible={x !== null} … /> : null}` with
- * `held = useHeld(x)`: the dialog fades out instead of vanishing, and still starts fresh on the next open.
+ * The last non-null `value` until an overlay opened with it has faded out, then null: write
+ * `{held ? <D visible={x !== null} … /> : null}` with `held = useHeld(x)` so the dialog fades out instead of vanishing.
  */
 export function useHeld<T>(value: T | null, placement: GlassPlacement = 'center'): T | null {
   const { reduceMotion } = useGlass();

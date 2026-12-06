@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.12.1] - Unreleased
+
+### Fixed
+- Phone apps already installed from the store (3.1.0) take this update safely: they have no live blur or Liquid Glass built in, so their bars, tabs, headers and sheets keep the frosted see-through look instead of failing to open.
+
 ## [3.12.0] - Unreleased
 
 ### Added

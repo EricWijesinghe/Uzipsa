@@ -1,5 +1,5 @@
-// Liquid glass controls: the body every pill, card and field is drawn on, the buttons, and the card. No native glass
-// import here (the customer app bundles this file): Liquid Glass comes in through the provider's `native` view.
+// Liquid glass controls: the body every pill, card and field is drawn on, the buttons, and the card. Liquid Glass
+// comes in through the provider's `native` view.
 import { useContext, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
