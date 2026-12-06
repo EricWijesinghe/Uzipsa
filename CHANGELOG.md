@@ -10,6 +10,18 @@ from the release branches; no tags existed for them.
 
 ## [3.12.0] - Unreleased
 
+### Added
+- Flowing motion in every app: screens slide in like iOS with the page behind drifting aside, swipe-back works from anywhere on the screen and follows the finger, and sign-in springs up as a sheet. On the web a tapped service tile or recommended row grows into the service page's picture and shrinks back into it on 뒤로, and other page changes cross-dissolve.
+- Customer app: a new tab bar whose pill glides to the chosen tab with a little stretch, icons that fade from outline to filled, and pages that cross-dissolve with a slight shift. Home sections, service tiles and booking rows rise in one after another; tiles, cards and rows give way under the finger and spring back; loading shows softly breathing placeholder rows instead of a spinner.
+- Console: the dashboard figures count up when they appear and roll to the new number when the period changes.
+- Website: cards blur the background behind them like the apps' glass, cards in a row appear one after another as you scroll, and moving between pages cross-dissolves in browsers that support it.
+- Glass on older iPhones (before iOS 26) now blurs what is behind the bars, sheets and dialogs. Android keeps the lighter frosted look, and lists never blur, so scrolling stays smooth.
+
+### Changed
+- Customer app glass (`customer_glass`) is now on from the start. Turning the switch off still brings back the flat design v1.9 look.
+- Team app glass is now on from the start. 투명 효과 in 내 정보 still turns it off for bright sunlight, and the phone remembers that choice.
+- Reduce motion turns every movement into a plain fade, and reduce transparency still shows the solid look.
+
 ### Fixed
 - On phones in English, counts such as "5 coupons", "1 booking" and "3 stars" now read as words instead of the raw `{n, plural, ...}` text: the apps carry the English and Korean plural rules themselves, since the phone engine has none.
 - A list row's label (such as "Coupons" on the More screen) keeps at least 40% of the row and wraps between words; a long value on the right is capped at half the row and ends in an ellipsis. Applies to every list row in the customer, console and team apps.

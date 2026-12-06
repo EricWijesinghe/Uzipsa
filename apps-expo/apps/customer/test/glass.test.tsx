@@ -1,4 +1,4 @@
-// customer_glass: off (the start) keeps design v1.9's flat look; on, the shared buttons turn liquid glass.
+// customer_glass: on (the start since m36) the app is liquid glass; off keeps design v1.9's flat look.
 import { describe, expect, it } from '@jest/globals';
 import { screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
@@ -37,6 +37,11 @@ describe('customer_glass', () => {
     expect(await screen.findByText('inner S')).toBeTruthy();
     const style = JSON.stringify(screen.getByRole('button', { name: '예약하기' }).props.style);
     expect(style).not.toContain('boxShadow');
+  });
+
+  it('a server that does not send the switch: glass, the default', async () => {
+    await setup({ probe: Probe }, () => undefined, '/probe');
+    await waitFor(() => expect(screen.getByText('inner G2')).toBeTruthy());
   });
 
   it('on: glass without Liquid Glass, and the button glows', async () => {

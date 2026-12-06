@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ApiProvider, bindRealtime, Realtime } from '@uzipsa/api';
 import { initI18n } from '@uzipsa/i18n';
 import { light, setTextFont, TEXT_FACES, TEXT_FONT_FILES, ToastProvider } from '@uzipsa/ui';
-import { GlassProvider } from '@uzipsa/ui/src/glass';
+import { GlassProvider, stackFlow } from '@uzipsa/ui/src/glass';
 
 import { createConsoleApi, createQueryClient } from '../src/api';
 import { ConsoleBrand, restoreConsoleLang, startLang } from '../src/brand';
@@ -59,7 +59,13 @@ export default function RootLayout() {
             <ToastProvider>
               <StepUpProvider>
                 <ConsoleLockGate lock={lock}>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: light.canvas } }} />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: light.canvas },
+                      ...stackFlow,
+                    }}
+                  />
                 </ConsoleLockGate>
               </StepUpProvider>
             </ToastProvider>
