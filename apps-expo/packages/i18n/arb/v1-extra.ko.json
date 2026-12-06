@@ -228,7 +228,7 @@
   "setupField_pf_id": "카카오 채널 ID (pfId)",
   "setupField_templates": "알림톡 템플릿 ID",
   "setupField_service_account": "서비스 계정 키 (.json 내용)",
-  "setupField_confm_key": "도로명주소 API 키 (confmKey)",
+  "setupField_confm_key": "도로명주소 검색 키",
   "setupField_endpoint": "엔드포인트",
   "setupField_region": "리전",
   "setupField_bucket": "버킷 이름",
@@ -2012,5 +2012,10 @@
   "tmKeep": "그대로 두기",
   "crAskCancelAsk": "{date} 인력 요청을 취소할까요?",
   "tmSettleSendAsk": "이 날의 정산을 사무실로 보낼까요? 보낸 뒤에는 사무실 확인 전까지 고칠 수 없어요.",
-  "fldExtraNeedNote": "추가금 사유를 적어 주세요."
+  "fldExtraNeedNote": "추가금 사유를 적어 주세요.",
+  "cNoCustomers": "아직 고객이 없어요",
+  "navHintSettlements": "파트너 정산과 지급을 확인하고 처리합니다.",
+  "navHintSubscriptions": "정기 청소 구독과 다음 방문 일정을 봅니다.",
+  "cPhotoFailed": "사진을 불러오지 못했어요",
+  "crwTeam": "팀"
 }

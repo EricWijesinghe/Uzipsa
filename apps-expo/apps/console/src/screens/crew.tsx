@@ -24,7 +24,6 @@ import {
 import { addDays, seoulDate } from '@uzipsa/domain';
 import { useT, type MessageKey, type T } from '@uzipsa/i18n';
 import {
-  DataRow,
   EmptyState,
   FilterChips,
   InfoRow,
@@ -40,6 +39,7 @@ import { GlassDialog, useHeld } from '@uzipsa/ui/src/glass';
 
 import { Card, LabeledField, Loaded, Muted, Screen, ToggleRow, useAdmin, useDetailOpen, useRun, useWide } from '../kit';
 import { isAdmin } from '../nav';
+import { Table, Td, Tr } from './table';
 import { previewText, ThreadView } from './inbox';
 
 type Tab = 'stats' | 'chat' | 'notices';
@@ -128,27 +128,52 @@ function Stats() {
                   <Muted>{t('crwCancelled', { count: d.totals.jobs_cancelled })}</Muted>
                 ) : null}
               </Card>
-              <Card>
-                {d.leaders.length === 0 ? (
+              {/* One row per team under named columns; a phone scrolls the table sideways instead of cutting cells. */}
+              {d.leaders.length === 0 ? (
+                <Card>
                   <Muted>{t('asgNoLeaders')}</Muted>
-                ) : (
-                  d.leaders.map((l) => {
+                </Card>
+              ) : (
+                <Table>
+                  <Tr head>
+                    <Td head flex={2}>
+                      {t('crwTeam')}
+                    </Td>
+                    <Td head flex={2}>
+                      {t('crwTabStats')}
+                    </Td>
+                    <Td head flex={2}>
+                      {t('crwRevenue')}
+                    </Td>
+                    <Td head flex={2}>
+                      {t('crwRating')}
+                    </Td>
+                    <Td head flex={2}>
+                      {t('crwOnTime')}
+                    </Td>
+                  </Tr>
+                  {d.leaders.map((l) => {
                     const x = tallyLines(t, l);
                     return (
-                      <DataRow
-                        key={l.id}
-                        cells={[
-                          { text: l.team_name || l.name || t('nameNone'), flex: 2 },
-                          { text: x.done, flex: 2, muted: true },
-                          { text: won(l.revenue), flex: 2 },
-                          { text: x.rating, flex: 2, muted: true },
-                          { text: x.onTime, flex: 2, muted: true },
-                        ]}
-                      />
+                      <Tr key={l.id}>
+                        <Td flex={2} strong>
+                          {l.team_name || l.name || t('nameNone')}
+                        </Td>
+                        <Td flex={2} muted>
+                          {x.done}
+                        </Td>
+                        <Td flex={2}>{won(l.revenue)}</Td>
+                        <Td flex={2} muted>
+                          {x.rating}
+                        </Td>
+                        <Td flex={2} muted>
+                          {x.onTime}
+                        </Td>
+                      </Tr>
                     );
-                  })
-                )}
-              </Card>
+                  })}
+                </Table>
+              )}
             </>
           );
         }}

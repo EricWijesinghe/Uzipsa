@@ -2,7 +2,8 @@
 // actions that ask for the password when the server wants it and report with a toast, labelled form fields, cards.
 
 import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -25,6 +26,9 @@ import {
   distance,
   duration,
   enterStyle,
+  flowBack,
+  flowFade,
+  flowTo,
   useGlass,
   usePresence,
 } from '@uzipsa/ui/src/glass';
@@ -55,6 +59,17 @@ export function auditStamp(iso: string, lang: 'ko' | 'en' = 'ko'): string {
   const k = new Date(seoul).toISOString();
   return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`;
 }
+
+/** "2026.11.26" / "Nov 26, 2026": the day part of {@link auditStamp}, the one date form across the console. */
+export function dayStamp(iso: string, lang: 'ko' | 'en' = 'ko'): string {
+  const full = auditStamp(iso, lang);
+  if (full === iso) return iso;
+  return lang === 'en' ? full.replace(/,\s*\d{1,2}:\d{2}\s*[AP]M$/, '') : full.slice(0, 10);
+}
+
+/** "Android" / "iPhone": the phone the app reported ("android 35"), without its system version. */
+export const deviceKind = (label: string) =>
+  /^android\b/i.test(label) ? 'Android' : /^ios\b/i.test(label) ? 'iPhone' : label;
 
 /** Every console query lives under `['admin', …]`: one realtime event refetches them all, as the Flutter console did. */
 export const adminKey = (...parts: unknown[]) => [...queryKeys.admin, ...parts];
@@ -309,6 +324,45 @@ export function useDetailOpen(open: boolean) {
     setOpen(open);
     return () => setOpen(false);
   }, [open, setOpen]);
+}
+
+/**
+ * The open detail of a list screen (a thread, a booking, a customer) lives in the address as `?name=id`: opening one
+ * is a step in the browser's history, so back (the browser's, the phone's or the screen's own) returns to the list
+ * instead of leaving the section. On a phone the detail slides in over the list and slides away on back; side by
+ * side on a wide screen it dissolves in.
+ */
+export function useDetailParam(
+  name: string,
+  path: string,
+  wide: boolean,
+): [string | undefined, (id: string) => void, () => void] {
+  const linked = useLocalSearchParams<Record<string, string | undefined>>()[name] || undefined;
+  const [id, setId] = useState(linked);
+  const pushed = useRef(false);
+  // The address changed under the screen (browser or phone back, a link): the screen follows it.
+  useEffect(() => setId(linked), [linked]);
+  const open = (next: string) => {
+    if (next === id) return;
+    const go = () => {
+      setId(next);
+      pushed.current = true;
+      router.push(`${path}?${name}=${encodeURIComponent(next)}` as never);
+    };
+    if (wide) flowFade(go);
+    else flowTo(go);
+  };
+  const close = () => {
+    const was = pushed.current;
+    pushed.current = false;
+    flowBack(() => {
+      setId(undefined);
+      // Opened by a link (no step of ours to go back to): the list replaces it.
+      if (was) router.back();
+      else router.replace(path as never);
+    });
+  };
+  return [id, open, close];
 }
 
 /** Scrolling page body under the page title's left edge, at most `max` wide. */

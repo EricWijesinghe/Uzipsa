@@ -10,7 +10,7 @@ import { dateLabel, formatKoreanPhone, phoneDigits, v1Stage, STAGE_KEYS } from '
 import { useT, type T } from '@uzipsa/i18n';
 import { EmptyState, Field, Icon, ListRow, StatusPill, TextButton, Txt, light, space } from '@uzipsa/ui';
 
-import { Card, Loaded, MoreButton, Screen, str, useAdmin, useAdminPages } from '../kit';
+import { Card, Loaded, MoreButton, Screen, str, useAdmin, useAdminPages, useDetailParam } from '../kit';
 import { Table, Td, Tr } from './table';
 
 /** "010-1234-5678 · 가입 11월 2일 (월)". */
@@ -25,8 +25,10 @@ export default function CustomersScreen() {
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const pages = useAdminPages(['customers', q], (api, cursor) => adminCustomers(api, q || undefined, cursor));
-  const [open, setOpen] = useState<Json | null>(null);
-  if (open) return <CustomerDetail c={open} onBack={() => setOpen(null)} />;
+  const [picked, setPicked] = useState<Json | null>(null);
+  const [id, open, close] = useDetailParam('customer', '/customers', false);
+  const current = !id ? null : str(picked?.id) === id ? picked : (pages.rows.find((c) => str(c.id) === id) ?? null);
+  if (current) return <CustomerDetail c={current} onBack={close} />;
   return (
     <Screen>
       <Field
@@ -40,7 +42,8 @@ export default function CustomersScreen() {
       <Loaded query={pages}>
         {() =>
           pages.rows.length === 0 ? (
-            <EmptyState message={t('cNoResults')} />
+            // Nothing searched yet: no customers at all, not "no results".
+            <EmptyState message={t(q ? 'cNoResults' : 'cNoCustomers')} />
           ) : (
             <Card>
               {pages.rows.map((c) => (
@@ -50,7 +53,10 @@ export default function CustomersScreen() {
                   title={str(c.name) || t('nameNone')}
                   subtitle={customerSubtitle(t, c, lang)}
                   leading={<Initial name={str(c.name)} />}
-                  onPress={() => setOpen(c)}
+                  onPress={() => {
+                    setPicked(c);
+                    open(str(c.id));
+                  }}
                   trailing={
                     <Txt variant="small" color={light.inkMuted} numberOfLines={1}>
                       {t('cBookingsCount', { n: Number(c.bookings ?? 0) })}

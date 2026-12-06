@@ -322,7 +322,8 @@ function Partners({ partners }: { partners: Json[] }) {
       {partners.length === 0 ? (
         <Muted>{t('fNoRecords')}</Muted>
       ) : (
-        <ScrollView horizontal>
+        // Scrolls sideways on a phone, with its bar showing and room after the last column (정산 총액 원 never cut).
+        <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={st.tableScroll}>
           <View style={st.table}>
             <DataRow cells={head.map((k, i) => ({ text: t(k), flex: i === 0 ? 2 : 1, muted: true }))} />
             {partners.map((p) => (
@@ -424,4 +425,5 @@ const st = StyleSheet.create({
   fill: { height: '100%', borderRadius: 6, backgroundColor: light.brand },
   meterValue: { minWidth: 100, textAlign: 'right' },
   table: { minWidth: 720 },
+  tableScroll: { paddingRight: space.lg, paddingBottom: space.sm },
 });

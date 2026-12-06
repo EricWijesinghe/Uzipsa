@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "build": "node ../../scripts/licenses-from-notices.mjs && expo export --platform web --output-dir dist && node ../../scripts/check-web-shell.mjs console",
+    "build": "node ../../scripts/licenses-from-notices.mjs && expo export --platform web --output-dir dist --clear && node ../../scripts/check-web-shell.mjs console",
     "build:dev": "node ../../scripts/licenses-from-notices.mjs && APP_VARIANT=developer expo export --platform web --clear --output-dir dist-dev && node ../../scripts/check-web-shell.mjs console:dist-dev"
   },
   "dependencies": {

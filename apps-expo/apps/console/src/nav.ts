@@ -53,10 +53,16 @@ export const CONSOLE_GROUPS: readonly ConsoleGroup[] = [
       { slug: 'customers', icon: 'c_customers', label: 'cCustomers', hint: 'navHintCustomers' },
       { slug: 'staff', icon: 'c_staff', label: 'cStaff', hint: 'navHintStaff', adminOnly: true },
       // M5.2a: every settlement and payout route is admin rank on the server.
-      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintPayments', adminOnly: true },
+      { slug: 'settlements', icon: 'c_payments', label: 'cSettlements', hint: 'navHintSettlements', adminOnly: true },
       { slug: 'finance', icon: 'c_payouts', label: 'fFinance', hint: 'navHintFinance', adminOnly: true },
       // Admin-only like its server routes (GET /v1/admin/subscriptions is ADMIN).
-      { slug: 'subscriptions', icon: 'c_subscriptions', label: 'cSubsTitle', adminOnly: true },
+      {
+        slug: 'subscriptions',
+        icon: 'c_subscriptions',
+        label: 'cSubsTitle',
+        hint: 'navHintSubscriptions',
+        adminOnly: true,
+      },
       { slug: 'account', icon: 'c_owner_account', label: 'oaTitle', hint: 'navHintOwnerAccount', adminOnly: true },
       { slug: 'settings', icon: 'c_settings', label: 'cSetup', hint: 'navHintSettings', adminOnly: true },
       { slug: 'rules', icon: 'c_rules', label: 'rulesTab', hint: 'navHintRules', adminOnly: true },

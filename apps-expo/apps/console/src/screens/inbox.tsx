@@ -6,7 +6,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -64,6 +64,7 @@ import {
   useAdmin,
   useAdminPages,
   useDetailOpen,
+  useDetailParam,
   useRun,
   useWide,
 } from '../kit';
@@ -113,22 +114,25 @@ export const topicTitle = (l: Pick<Labels, 't' | 'service'>, topic: string) =>
 
 export default function InboxScreen() {
   const wide = useWide();
-  const { thread: linked } = useLocalSearchParams<{ thread?: string }>();
+  const [linked, open, back] = useDetailParam('thread', '/inbox', wide);
+  // The tapped row, until the list has it (a thread linked from 예약 일정 is found in the list).
   const [selected, setSelected] = useState<ChatThread | null>(null);
-  // A thread linked from 예약 일정 opens once; going back shows the list.
-  const [linkDone, setLinkDone] = useState(false);
   const pages = useAdminPages(['threads'], (api, cursor) => adminThreads(api, cursor));
-  const current = selected ?? (linkDone ? null : pages.rows.find((th) => th.id === linked)) ?? null;
-  const back = () => {
-    setSelected(null);
-    setLinkDone(true);
+  const current = !linked
+    ? null
+    : selected?.id === linked
+      ? selected
+      : (pages.rows.find((th) => th.id === linked) ?? null);
+  const select = (th: ChatThread) => {
+    setSelected(th);
+    open(th.id);
   };
 
   useDetailOpen(!wide && current !== null);
   const list = (
     <View style={s.grow}>
       <PendingRefunds />
-      <ThreadList pages={pages} selectedId={current?.id} onSelect={setSelected} />
+      <ThreadList pages={pages} selectedId={current?.id} onSelect={select} />
     </View>
   );
   if (!wide) {
@@ -507,7 +511,7 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
   return (
     <View style={[s.bubble, mine && m.kind !== 'card' ? [s.right, s.mine] : [s.left, s.theirs]]}>
       {m.kind === 'photo' && typeof b.url === 'string' ? (
-        <Image source={{ uri: b.url }} style={s.photo} contentFit="cover" accessibilityLabel={t('chatPhoto')} />
+        <ChatPhoto url={b.url} label={t('chatPhoto')} failed={t('cPhotoFailed')} />
       ) : (
         <Txt selectable style={s.text14}>
           {text}
@@ -517,6 +521,30 @@ function Message({ m, resendable, bookingId }: { m: ChatMessage; resendable: boo
         {timeLabel(m.created_at, lang)}
       </Txt>
     </View>
+  );
+}
+
+/** A photo, or a grey tile with an icon and words when it cannot load (never a blank white bubble). */
+function ChatPhoto({ url, label, failed }: { url: string; label: string; failed: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return (
+      <View style={[s.photo, s.photoBroken]} accessibilityLabel={failed}>
+        <MaterialIcons name="broken-image" size={32} color={light.inkMuted} />
+        <Txt variant="small" color={light.inkMuted}>
+          {failed}
+        </Txt>
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={{ uri: url }}
+      style={s.photo}
+      contentFit="cover"
+      accessibilityLabel={label}
+      onError={() => setBroken(true)}
+    />
   );
 }
 
@@ -675,6 +703,7 @@ const s = StyleSheet.create({
   right: { alignSelf: 'flex-end' },
   cardWrap: { width: 320, maxWidth: '90%', gap: space.xs },
   photo: { width: 220, height: 220, borderRadius: radii.input },
+  photoBroken: { alignItems: 'center', justifyContent: 'center', gap: space.xs, backgroundColor: light.surfaceHigh },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

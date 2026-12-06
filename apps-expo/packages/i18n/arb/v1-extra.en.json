@@ -232,7 +232,7 @@
   "setupField_pf_id": "Kakao channel ID (pfId)",
   "setupField_templates": "AlimTalk template IDs",
   "setupField_service_account": "Service account key (.json contents)",
-  "setupField_confm_key": "Road-address API key (confmKey)",
+  "setupField_confm_key": "Road-address search key",
   "setupField_endpoint": "Endpoint",
   "setupField_region": "Region",
   "setupField_bucket": "Bucket name",
@@ -2047,5 +2047,10 @@
   "tmKeep": "Keep it",
   "crAskCancelAsk": "Cancel the request for workers on {date}?",
   "tmSettleSendAsk": "Send this day's settlement to the office? You can't change it until the office has checked it.",
-  "fldExtraNeedNote": "Add a reason for the extra charge."
+  "fldExtraNeedNote": "Add a reason for the extra charge.",
+  "cNoCustomers": "No customers yet",
+  "navHintSettlements": "Review and pay out partner settlements.",
+  "navHintSubscriptions": "Regular cleaning subscriptions and their next visits.",
+  "cPhotoFailed": "Couldn't load the photo",
+  "crwTeam": "Team"
 }

@@ -13,10 +13,11 @@ import {
   useApi,
   type Json,
 } from '@uzipsa/api';
+import { formatKoreanPhone } from '@uzipsa/domain';
 import { useT, type T } from '@uzipsa/i18n';
 import { FilterChips, light, SecondaryButton, space, StatusPill, TextButton, Txt } from '@uzipsa/ui';
 
-import { Card, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
+import { Card, dayStamp, deviceKind, Loaded, Muted, Screen, str, useAdmin, useRun } from '../kit';
 import { TeamReviewCard } from '../sections/dev';
 
 type Show = 'pending' | 'all';
@@ -24,13 +25,13 @@ type Show = 'pending' | 'all';
 /** One row's text: who, their number, the phone's model and since when. */
 export function deviceLine(t: T, row: Json, lang: string): string {
   const at = row.approved_at ?? row.created_at;
-  const day = typeof at === 'string' ? new Date(at).toLocaleDateString(lang === 'ko' ? 'ko-KR' : 'en-US') : '';
+  const day = typeof at === 'string' ? dayStamp(at, lang === 'en' ? 'en' : 'ko') : '';
   const role = row.actor_kind === 'pro' ? t('tmLeader') : t('tmWorker');
   return t('tdLine', {
     name: str(row.name) || '-',
     role,
-    phone: str(row.phone),
-    label: str(row.label) || '-',
+    phone: formatKoreanPhone(str(row.phone)),
+    label: deviceKind(str(row.label)) || '-',
     date: day,
   });
 }
@@ -42,7 +43,8 @@ export default function TeamDevicesScreen() {
   const features = useAdmin(['features'], adminFeatures);
   return (
     <Screen>
-      <Card title={t('tdTitle')}>
+      {/* The page title already says 팀 앱 기기: the card carries no second one. */}
+      <Card>
         <Muted>{t('tdHint')}</Muted>
         <FilterChips
           inset={0}
