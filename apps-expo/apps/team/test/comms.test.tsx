@@ -104,7 +104,9 @@ describe('통계', () => {
     expect(screen.getByText('4.5점 (2건)')).toBeTruthy();
     expect(screen.getByText('50% (1/2)')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '이번 달' }));
-    await waitFor(() => expect(calls.filter((c) => c.path === '/v1/team/stats').length).toBe(2));
+    // On days 1-7 of a month the two spans cover the same dates, so no second fetch is needed.
+    const sameDates = statsRange('week').join() === statsRange('month').join();
+    await waitFor(() => expect(calls.filter((c) => c.path === '/v1/team/stats').length).toBe(sameDates ? 1 : 2));
     expect(calls.some((c) => c.path === '/v1/team/worker/stats')).toBe(false);
   });
 

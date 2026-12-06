@@ -6,6 +6,7 @@ import { expectAccessiblePressables } from '@uzipsa/ui/src/a11y-check';
 
 import { findSection, groupsFor } from '../src/nav';
 import CrewScreen, { rangeFor, tallyLines } from '../src/screens/crew';
+import { seoulDate } from '@uzipsa/domain';
 import { mount, sent, t } from './harness';
 
 jest.setTimeout(30_000);
@@ -100,7 +101,9 @@ describe('팀 screen', () => {
     expect(screen.getByText('최반장')).toBeTruthy();
     expect(screen.getByText(t('crwTotals'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('crwRangeMonth') }));
-    await waitFor(() => expect(sent(calls, 'GET /v1/admin/team-stats').length).toBeGreaterThan(1));
+    // On days 1-7 of a month '7 days' and 'this month' cover the same dates, so no second fetch is needed.
+    const sameDates = rangeFor('7d', seoulDate()).join() === rangeFor('month', seoulDate()).join();
+    await waitFor(() => expect(sent(calls, 'GET /v1/admin/team-stats').length).toBe(sameDates ? 1 : 2));
   });
 
   it('lists crew threads with who wrote, and opens one', async () => {
