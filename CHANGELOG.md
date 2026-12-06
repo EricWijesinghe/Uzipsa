@@ -8,6 +8,11 @@ from the release branches; no tags existed for them.
 
 ## [Unreleased]
 
+## [3.11.6] - Unreleased
+
+### Fixed
+- The Korean website pages ask browsers not to auto-translate them (Chrome turned 우집사 into "Butler Woo"); the English site at /en/ stays the place for English readers.
+
 ## [3.11.5] - Unreleased
 
 ### Security
